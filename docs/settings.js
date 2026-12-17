@@ -26,7 +26,9 @@ function loadCustom() {
   })
 }
 function download(data, filename) {
-  const obj = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }))
+  const obj = URL.createObjectURL(
+    new Blob([JSON.stringify(data, null, data?.app === 'LiHuaGo' ? 0 : 2)], { type: 'application/json' })
+  )
   const a = document.createElement('a')
   a.href = obj
   a.download = filename + '.json'
@@ -86,28 +88,23 @@ function selectJSON(callback) {
     const file = input.files[0]
     if (!file) return
     try {
-      if (file.size > 6000000) throw Error()
+      if (file.size > 16000000) throw Error()
       const data = JSON.parse(await file.text())
       callback(data)
     } catch {
-      $('message').textContent = '无法读取文件。请检查 JSON 格式、章节和答案，文件应小于 6 MB。'
+      $('message').textContent = '无法读取文件。请检查 JSON 格式、章节和答案，文件应小于 16 MB。'
     }
   }
   input.click()
 }
 function replaceData(next) {
-  const orig = localStorage.getItem(keyName)
-  try {
-    // On a training screen, pagehide also saves progress. It must see the new state.
-    pauseTime()
-    localStorage.setItem(keyName, JSON.stringify(next))
-    db = next
-    location.reload()
-  } catch {
-    if (orig != null) localStorage.setItem(keyName, orig)
+  pauseTime()
+  if (!replaceProgress(next)) {
     closePop()
-    toast('浏览器存储空间不足，导入失败。')
+    toast('导入未完成，当前存档已保留。')
+    return
   }
+  location.reload()
 }
 handlers.upload = () =>
   selectJSON((list) => {

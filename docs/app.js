@@ -189,7 +189,7 @@ function render(scroll = true) {
     '<div class="wrap"><span>理化岛　 /　' +
     subjects[db.subject] +
     '　·　原创高考题型训练</span>' +
-    btn(storageOK ? '进度保存在本机' : '未能保存，点此导出', 'settings', 'text') +
+    btn(storageOK ? '进度保存在本机' : '未能保存，点此导出', 'settings', 'text', 'id="storageLink"') +
     '</div>'
   $('app').className = 'wrap ' + route
   pages[route](...args)
@@ -225,9 +225,7 @@ function init() {
       if (e.clientX < b.left || e.clientX > b.right || e.clientY < b.top || e.clientY > b.bottom) closePop()
     }
   })
-  window.addEventListener('storage', (e) => {
-    if (e.key === keyName && e.newValue) toast('另一窗口已更新进度，请刷新后继续。')
-  })
+  listenToStorage()
   render()
 }
 handlers.motion = islandMotion.toggle

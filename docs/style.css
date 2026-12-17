@@ -1641,3 +1641,42 @@ dialog .actions {
     transition: none !important;
   }
 }
+
+#storageNotice {
+  margin: 14px auto 0;
+  color: #773f14;
+  font-size: 14px;
+}
+#storageNotice > div {
+  padding: 13px 19px;
+  background: #fff2d6;
+  border: 1px solid #f0d19f;
+  border-radius: 12px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+}
+#storageNotice p {
+  flex: 1 1 240px;
+}
+#storageNotice .actions {
+  gap: 14px;
+}
+#storageNotice .btn {
+  font-size: 14px;
+  padding: 7px 13px;
+}
+#storageNotice .text {
+  color: #753e17;
+}
+@media (max-width: 480px) {
+  #storageNotice > div > svg {
+    display: none;
+  }
+}
+@media print {
+  #storageNotice {
+    display: none;
+  }
+}

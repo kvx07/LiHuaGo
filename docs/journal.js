@@ -58,7 +58,7 @@ function editJournal(key, extra = '') {
     lab ? lab[1] + ' · 实验结论' : s.name + (q ? ' · 解题笔记' : ' · 课堂笔记'),
     `<div class="jot-dialog"><p>${esc(clue)}</p>
     <label for="jotField">${lab ? '用哪组观察或读数支持你的结论？' : q ? '哪条条件最容易忽略？' : '再遇到这种题，准备先做什么？'}</label>
-    <textarea id="jotField" rows="5" maxlength="720" placeholder="${lab ? '控制……不变，我观察到……。据此判断……。还可能受……影响。' : q ? '下次先检查……' : '用自己的话写下判断依据或第一步……'}">${esc(value)}</textarea>
+    <textarea id="jotField" data-key="${esc(key)}" rows="5" maxlength="720" placeholder="${lab ? '控制……不变，我观察到……。据此判断……。还可能受……影响。' : q ? '下次先检查……' : '用自己的话写下判断依据或第一步……'}">${esc(value)}</textarea>
     <div class="actions"><small id="jotLimit"></small><div class="spacer"></div>${btn('取消', 'close', 'text muted')}
     <button type="button" id="saveJot" class="btn primary">保存笔记</button></div></div>`
   )

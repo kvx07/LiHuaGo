@@ -119,20 +119,6 @@ function initial() {
 }
 let db = initial(),
   storageOK = true
-try {
-  const stored = JSON.parse(localStorage.getItem(keyName))
-  if (stored) db = { ...db, ...stored }
-} catch {
-  storageOK = false
-}
-function save() {
-  try {
-    localStorage.setItem(keyName, JSON.stringify(db))
-  } catch {
-    storageOK = false
-    toast('浏览器无法保存进度。请到设置中导出备份。')
-  }
-}
 function record(q, correct, help, seconds, mode, result) {
   const old = db.answers[q.key] || {},
     prev = old.streak || 0,
