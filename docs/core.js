@@ -1,0 +1,214 @@
+'use strict'
+const books = {
+  P: [
+    ['必修第一册', '运动的描述', '匀变速直线运动的研究', '相互作用 · 力', '运动和力的关系'],
+    ['必修第二册', '抛体运动', '圆周运动', '万有引力与宇宙航行', '机械能守恒定律'],
+    [
+      '必修第三册',
+      '静电场及其应用',
+      '静电场中的能量',
+      '电路及其应用',
+      '电能与能量守恒定律',
+      '电磁感应与电磁波初步',
+    ],
+    ['选择性必修第一册', '动量守恒定律', '机械振动', '机械波', '光'],
+    ['选择性必修第二册', '安培力与洛伦兹力', '电磁感应', '交变电流', '电磁振荡与电磁波', '传感器'],
+    ['选择性必修第三册', '分子动理论', '气体、固体和液体', '热力学定律', '原子结构和波粒二象性', '原子核'],
+    ['选修拓展', '物理学与社会发展', '物理学与技术应用', '近代物理学初步'],
+    ['综合专题', '力学过程综合', '电磁场综合', '实验设计与图像'],
+  ],
+  C: [
+    ['必修第一册', '物质及其变化', '海水中的重要元素 · 钠和氯', '铁与金属材料', '物质结构与元素周期律'],
+    ['必修第二册', '化工生产中的重要非金属元素', '化学反应与能量', '有机化合物', '化学与可持续发展'],
+    [
+      '选择性必修一 · 化学反应原理',
+      '化学反应的热效应',
+      '化学反应速率与化学平衡',
+      '水溶液中的离子反应与平衡',
+      '化学反应与电能',
+    ],
+    ['选择性必修二 · 物质结构与性质', '原子结构与性质', '分子结构与性质', '晶体结构与性质'],
+    [
+      '选择性必修三 · 有机化学基础',
+      '有机化合物的结构特点与研究方法',
+      '烃',
+      '烃的衍生物',
+      '生物大分子',
+      '合成高分子',
+    ],
+    ['选修拓展', '实验化学', '化学与社会', '发展中的化学科学'],
+    ['综合专题', '无机工艺流程', '实验综合探究', '结构推断与反应原理综合'],
+  ],
+}
+const subjects = { P: '物理', C: '化学' },
+  stages = ['理解', '巩固', '串联', '深入'],
+  priorities = ['', '主攻', '基础', '拓展']
+const chapters = {},
+  skills = [],
+  bySkill = {},
+  questions = {},
+  experimentsList = []
+for (const sub of ['P', 'C']) {
+  let n = 0
+  books[sub].forEach(([book, ...titles], i) =>
+    titles.forEach((title, j) => {
+      const code = sub + String(++n).padStart(2, '0')
+      chapters[code] = { code, sub, title, book, i, num: book.startsWith('必修') ? n : j + 1, list: [] }
+    })
+  )
+}
+function skill(code, name, priority, lead, why, rule, trap, items) {
+  const ch = chapters[code],
+    id = code + '-' + (ch.list.length + 1)
+  const s = { ch, code, id, name, priority, lead, why, rule, trap, sub: ch.sub }
+  s.qs = items.map(([text, ans, hint, solution], level) => {
+    const key = id + '_' + level
+    return (questions[key] = {
+      s,
+      key,
+      text,
+      ans,
+      hint,
+      solution,
+      level,
+      type: Array.isArray(ans) ? 'pick' : typeof ans === 'number' ? 'number' : 'written',
+    })
+  })
+  ch.list.push(s)
+  bySkill[id] = s
+  skills.push(s)
+}
+function experiments(list) {
+  experimentsList.push(...list)
+}
+function shuffle(input) {
+  const a = input.slice()
+  for (let n = a.length - 1; n > 0; n--) {
+    const j = Math.floor(Math.random() * (n + 1))
+    ;[a[n], a[j]] = [a[j], a[n]]
+  }
+  return a
+}
+const today = () => {
+  let now = new Date()
+  return Math.floor(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()) / 86400000)
+}
+const keyName = 'lihuago:1'
+function initial() {
+  return {
+    subject: 'P',
+    answers: {},
+    seen: {},
+    runs: {},
+    last: {},
+    experiments: {},
+    custom: [],
+    reports: [],
+    history: [],
+    star: {},
+  }
+}
+let db = initial(),
+  storageOK = true
+try {
+  const stored = JSON.parse(localStorage.getItem(keyName))
+  if (stored) db = { ...db, ...stored }
+} catch {
+  storageOK = false
+}
+function save() {
+  try {
+    localStorage.setItem(keyName, JSON.stringify(db))
+  } catch {
+    storageOK = false
+    toast('浏览器无法保存进度。请到设置中导出备份。')
+  }
+}
+function record(q, correct, help, seconds, mode) {
+  const old = db.answers[q.key] || {},
+    prev = old.streak || 0,
+    day = today()
+  const independent = correct && !help
+  const streak = independent ? Math.min(5, prev + Number(old.day !== day || !old.independent)) : 0
+  const a = (db.answers[q.key] = {
+    day,
+    attempts: (old.attempts || 0) + 1,
+    correct,
+    help,
+    independent,
+    streak,
+    due: day + [1, 1, 3, 7, 14, 30][streak],
+    miss: (old.miss || 0) + Number(!correct),
+    error: old.error || '',
+    time: Math.round(seconds),
+    best: old.best || independent,
+    first: old.first ?? day,
+    mode,
+    reviewed: old.reviewed || (independent && old.first != null && day - old.first >= 7),
+  })
+  db.history.unshift([q.key, day, independent, Math.round(seconds), mode])
+  db.history = db.history.slice(0, 4500)
+  return a
+}
+function parseNumber(str) {
+  str = String(str).normalize('NFKC').trim().replace(/[−﹣]/g, '-').replace(/。/g, '.')
+  if (!/^[+-]?(?:\d+\.?\d*|\.\d+)(e[+-]?\d+)?$/i.test(str)) return NaN
+  const v = Number(str)
+  return Number.isFinite(v) ? v : NaN
+}
+function grade(q, answer) {
+  if (q.type === 'pick') return answer === 0
+  if (q.type === 'number') {
+    const a = parseNumber(answer)
+    return Number.isFinite(a) && Math.abs(a - q.ans) <= Math.abs(q.ans) * 1e-8
+  }
+  return q.ans.points.every((_, i) => answer.includes(i))
+}
+function subSkills() {
+  return skills.filter((s) => s.sub === db.subject)
+}
+function subQuestions() {
+  return subSkills().flatMap((s) => (s.transfer ? [...s.qs, s.transfer] : s.qs))
+}
+function stat(q) {
+  return db.answers[q.key] || {}
+}
+function won(q) {
+  return !!stat(q).independent
+}
+function due(q) {
+  return (q.level === 4 && !stat(q).attempts && firstSeen(q.s) + 7 <= today()) || stat(q).due <= today()
+}
+function missed(q) {
+  return stat(q).miss > 0 && !won(q)
+}
+function done(s) {
+  return s.qs.filter(won).length
+}
+function complete(s) {
+  return done(s) === s.qs.length
+}
+function mainline(s) {
+  return s.ch.i < books[s.sub].length - 2 && !s.custom
+}
+function mastered(s) {
+  return complete(s) && s.transfer && won(s.transfer) && stat(s.transfer).day >= firstSeen(s) + 7
+}
+function transfer(code, name, [text, ans, hint, solution]) {
+  const s = chapters[code].list.find((s) => s.name === name)
+  if (!s || s.transfer) throw Error('找不到唯一关联关卡 ' + code + name)
+  const key = s.id + '_4'
+  s.transfer = questions[key] = {
+    s,
+    key,
+    text,
+    ans,
+    hint,
+    solution,
+    level: 4,
+    type: Array.isArray(ans) ? 'pick' : typeof ans === 'number' ? 'number' : 'written',
+  }
+}
+function firstSeen(s) {
+  return Math.min(...s.qs.map((q) => stat(q).first ?? Infinity))
+}

@@ -10,3 +10,5 @@ playwright-report/
 *.local
 .vite/
 *.tsbuildinfo
+__pycache__/
+*.pyc

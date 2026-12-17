@@ -1,0 +1,225 @@
+'use strict'
+function customValid(c) {
+  if (
+    !c ||
+    !Object.hasOwn(chapters, c.code) ||
+    !/^([PC])\d\d$/.test(c.code) ||
+    ![c.name, c.text, c.hint, c.solution].every((x) => typeof x === 'string' && x.trim() && x.length < 4000)
+  )
+    return false
+  let a = c.answer
+  const texts = (t) =>
+    Array.isArray(t) && t.every((x) => typeof x === 'string' && x.trim() && x.length < 1000)
+  return (
+    Number.isFinite(a) ||
+    (texts(a) && [3, 4].includes(a.length) && new Set(a).size === a.length) ||
+    (texts(a?.points) && a.points.length > 0 && a.points.length <= 12)
+  )
+}
+function loadCustom() {
+  db.custom.filter(customValid).forEach((c, i) => {
+    skill(c.code, c.name, 2, c.hint, c.solution, c.name, '注意题设条件和单位。', [
+      [c.text, c.answer, c.hint, c.solution],
+    ])
+    const s = skills.at(-1)
+    s.custom = true
+  })
+}
+function download(data, filename) {
+  const obj = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }))
+  const a = document.createElement('a')
+  a.href = obj
+  a.download = filename + '.json'
+  a.click()
+  setTimeout(() => URL.revokeObjectURL(obj), 3000)
+}
+handlers.settings = () => {
+  const count = skills.filter((s) => !s.custom).length
+  pop(
+    '学习设置',
+    '<h3>本机进度</h3><p>学习记录保存在当前浏览器。清理站点数据或切换设备前，请先导出。恢复备份将替换本机记录。</p><div class="actions">' +
+      btn('导出进度', 'backup') +
+      btn('恢复备份', 'restore') +
+      '</div>' +
+      '<h3>教师题库 · ' +
+      db.custom.length +
+      ' 题</h3><p>导入原创练习，放入指定章节。选择题的第一项设为正确答案，展示时自动打乱。数值题不写单位，主观题按得分点自评。</p><div class="actions">' +
+      btn('下载模板', 'template') +
+      btn('导入题目', 'upload') +
+      (db.custom.some((c) => c.code[0] === ss()) ? btn('练习自编题', 'teacher', 'btn primary') : '') +
+      '</div><p role="status" class="importstatus" id="message"></p>' +
+      '<h3>关于理化岛</h3><p>按人教版高中教材组织 ' +
+      count +
+      ' 个考点和专题，覆盖 47 章主线及选修拓展。题目为原创训练，主攻标签依据模型复用和解题价值划分，不代表历年考频。实验索引参照 2017 年版 2020 年修订课标，考试范围以当地当届要求为准。</p><a href="https://github.com/kvx07/LiHuaGo" target="_blank" rel="noopener" class="text">项目仓库与问题反馈 ' +
+      icon('arrow', 16) +
+      '</a>'
+  )
+}
+handlers.teacher = () =>
+  start(
+    subSkills()
+      .filter((s) => s.custom)
+      .flatMap((s) => s.qs),
+    'custom'
+  )
+handlers.backup = () =>
+  download({ app: 'LiHuaGo', version: 1, data: db }, 'LiHuaGo-' + new Date().toISOString().slice(0, 10))
+handlers.template = () => {
+  const code = ss() === 'P' ? 'P05' : 'C01'
+  download(
+    chapters[code].list[1].qs.map((q) => ({
+      code,
+      name: '自编 · ' + q.s.name,
+      text: q.text,
+      answer: q.ans,
+      hint: q.hint,
+      solution: q.solution,
+    })),
+    'LiHuaGo-questions'
+  )
+}
+function selectJSON(callback) {
+  const input = document.createElement('input')
+  input.type = 'file'
+  input.accept = '.json,application/json'
+  input.onchange = async () => {
+    const file = input.files[0]
+    if (!file) return
+    try {
+      if (file.size > 3000000) throw Error()
+      const data = JSON.parse(await file.text())
+      callback(data)
+    } catch {
+      $('message').textContent = '无法读取文件。请检查 JSON 格式、章节和答案，文件应小于 3 MB。'
+    }
+  }
+  input.click()
+}
+function replaceData(next) {
+  const orig = localStorage.getItem(keyName)
+  try {
+    localStorage.setItem(keyName, JSON.stringify(next))
+    location.reload()
+  } catch {
+    if (orig != null) localStorage.setItem(keyName, orig)
+    closePop()
+    toast('浏览器存储空间不足，导入失败。')
+  }
+}
+handlers.upload = () =>
+  selectJSON((list) => {
+    if (
+      !Array.isArray(list) ||
+      !list.length ||
+      !list.every(customValid) ||
+      db.custom.length + list.length > 500
+    )
+      throw Error()
+    const extra = list.filter(
+      (c, i) => list.findIndex((t) => t.text === c.text) === i && !db.custom.some((t) => t.text === c.text)
+    )
+    if (!extra.length) {
+      $('message').textContent = '题目已存在。'
+      return
+    }
+    replaceData({ ...db, custom: [...db.custom, ...extra] })
+  })
+let backup
+handlers.restore = () =>
+  selectJSON((obj) => {
+    const x = obj?.data
+    if (
+      obj?.app !== 'LiHuaGo' ||
+      obj.version !== 1 ||
+      !x ||
+      !['P', 'C'].includes(x.subject) ||
+      !Array.isArray(x.custom) ||
+      x.custom.length > 500 ||
+      !x.custom.every(customValid)
+    )
+      throw Error()
+    const arrays = ['history', 'reports'],
+      maps = ['answers', 'experiments', 'star', 'last', 'runs']
+    if (
+      !arrays.every((k) => Array.isArray(x[k])) ||
+      !maps.every((k) => x[k] && typeof x[k] === 'object' && !Array.isArray(x[k]))
+    )
+      throw Error()
+    const validId = (k) => typeof k === 'string' && /^[PC]\d{2}-\d{1,3}_[0-4]$/.test(k)
+    if (
+      !Object.keys(x.answers).every(
+        (k) =>
+          validId(k) &&
+          x.answers[k] &&
+          Number.isInteger(x.answers[k].day) &&
+          typeof x.answers[k].error === 'string'
+      ) ||
+      !x.history.every((t) => Array.isArray(t) && validId(t[0])) ||
+      !x.reports.every(
+        (r) =>
+          Array.isArray(r.keys) &&
+          r.keys.every((k) => validId(k) && r.results[k]) &&
+          Number.isSafeInteger(r.date) &&
+          Array.isArray(r.weak)
+      ) ||
+      Object.values(x.runs).some(
+        (r) =>
+          !Array.isArray(r.keys) ||
+          !r.keys.every(validId) ||
+          !Number.isInteger(r.index) ||
+          !r.keys[r.index] ||
+          !r.results ||
+          !r.order ||
+          !r.draft ||
+          !r.time
+      ) ||
+      Object.values(x.focus || {}).some(
+        (list) => !Array.isArray(list) || list.some((id) => !/^([PC])\d\d-\d+$/.test(id))
+      ) ||
+      Object.values(x.last).some((id) => !/^([PC])\d\d-\d+$/.test(id))
+    )
+      throw Error()
+    const ids = new Set(Object.keys(questions).filter((k) => !questions[k].s.custom))
+    const counts = Object.fromEntries(
+      Object.values(chapters).map((ch) => [ch.code, ch.list.filter((s) => !s.custom).length])
+    )
+    for (const c of x.custom) ids.add(c.code + '-' + ++counts[c.code] + '_0')
+    const modes = (r) => Object.hasOwn(modeNames, r.mode) && ['P', 'C'].includes(r.sub ?? x.subject)
+    if (
+      x.reports.some(
+        (r) =>
+          !modes(r) ||
+          r.keys.some((k) => !ids.has(k)) ||
+          !r.weak.every((id) => typeof id === 'string' && ids.has(id + '_0')) ||
+          !Number.isFinite(r.duration)
+      ) ||
+      Object.values(x.runs).some(
+        (r) =>
+          !modes(r) ||
+          !r.help ||
+          !r.revealed ||
+          !Number.isFinite(r.start) ||
+          r.keys.some(
+            (k) =>
+              !ids.has(k) ||
+              (r.order[k] && (!Array.isArray(r.order[k]) || !r.order[k].every(Number.isInteger)))
+          )
+      )
+    )
+      throw Error()
+    backup = x
+    pop(
+      '恢复本机记录',
+      '<p>备份中有 ' +
+        Object.keys(x.answers).length +
+        ' 道题的学习记录和 ' +
+        x.custom.length +
+        ' 道自编题。恢复后，本机现有记录将被替换。</p><div class="actions">' +
+        btn('取消', 'close') +
+        btn('确认恢复', 'applyBackup', 'btn primary') +
+        '</div>'
+    )
+  })
+handlers.applyBackup = () => {
+  if (backup) replaceData(backup)
+}

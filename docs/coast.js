@@ -1,0 +1,305 @@
+// The two disciplines share a shoreline. Draw on an integer grid, then scale with nearest-neighbour pixels.
+function drawCoast(canvas, chemistry = false) {
+  const ctx = canvas.getContext('2d'),
+    w = 560,
+    h = 154
+  canvas.width = w
+  canvas.height = h
+  let n = 5908
+  const r = (m) => Math.floor(((n = (1664525 * n + 1013904223) >>> 0) / 4294967296) * m)
+  const rect = (x, y, a, b, c) => {
+    ctx.fillStyle = c
+    ctx.fillRect(Math.round(x), Math.round(y), Math.round(a), Math.round(b))
+  }
+  const line = (x, y, x1, y1, c, k = 1) => {
+    let d = Math.max(1, Math.ceil(Math.max(Math.abs(x1 - x), Math.abs(y1 - y))))
+    for (let i = 0; i <= d; i++) rect(x + ((x1 - x) * i) / d, y + ((y1 - y) * i) / d, k, k, c)
+  }
+  const disc = (x, y, z, c) => {
+    for (let j = -z; j <= z; j++) {
+      let a = Math.round(Math.sqrt(z * z - j * j))
+      rect(x - a, y + j, a * 2 + 1, 1, c)
+    }
+  }
+  const poly = (pts, c) => {
+    let ys = pts.map((p) => p[1])
+    for (let y = Math.min(...ys); y < Math.max(...ys); y++) {
+      let a = []
+      pts.forEach(([x1, y1], i) => {
+        let [x2, y2] = pts[(i + 1) % pts.length]
+        if ((y1 <= y && y < y2) || (y2 <= y && y < y1))
+          a.push(Math.round(x1 + ((y - y1) * (x2 - x1)) / (y2 - y1)))
+      })
+      a.sort((x, y) => x - y)
+      for (let k = 0; k + 1 < a.length; k += 2) rect(a[k], y, a[k + 1] - a[k], 1, c)
+    }
+  }
+  const navy = '#203e49',
+    pine = '#215557',
+    green = '#37775f',
+    lime = '#c1cd75',
+    deep = '#2c605d',
+    sun = '#fff5cd',
+    paper = '#fff7df',
+    red = '#cf5637',
+    orange = '#fa9151'
+  const fill = ctx.createLinearGradient(0, 0, 0, 106)
+  fill.addColorStop(0, chemistry ? '#9ac4ce' : '#8ecadd')
+  fill.addColorStop(0.7, '#e0eded')
+  fill.addColorStop(1, '#fff2d3')
+  rect(0, 0, w, h, fill)
+  function cloud(x, y, width) {
+    let count = width / 4
+    for (let i = 0; i < count; i++) {
+      let p = i / count,
+        z =
+          Math.round(
+            (Math.max(
+              0,
+              Math.sin(p * Math.PI) + 0.33 * Math.sin(4 * p * Math.PI) + 0.12 * Math.sin(11 * p * Math.PI)
+            ) *
+              width) /
+              9
+          ) + r(2)
+      rect(x + i * 4, y - z, 4, z + 1, '#faf6e2')
+      if (i % 3 !== 0) rect(x + i * 4, y, 5, r(2) + 1, '#f6eede')
+    }
+    rect(x - 11, y + 3, 24, 1, paper)
+    rect(x + width - 16, y + 3, 32, 1, paper)
+  }
+  cloud(253, 51, 73)
+  cloud(335, 70, 47)
+  cloud(458, 57, 103)
+  cloud(522, 24, 51)
+  cloud(216, 84, 66)
+  disc(359, 43, 15, '#fff1bb')
+  disc(359, 43, 13, '#fff4ce')
+  rect(337, 51, 34, 1, paper)
+  for (let j = 0; j < 3; j++) {
+    for (let x = 146; x < 560; x++) {
+      let d = Math.sin(x * 0.061 + j * 2.1) * 7 + Math.sin(x * 0.122 + j) * 2.6 + Math.sin(x * 0.37 + j) * 1.1
+      let t =
+        99 +
+        j * 6 -
+        Math.max(0, 1 - Math.abs(x - [309, 271, 423][j]) / 59) * 20 -
+        Math.max(0, 1 - Math.abs(x - [488, 523, 545][j]) / 62) * 32 +
+        d
+      let y = Math.min(108, Math.round(t / 2) * 2)
+      if (y < 106) rect(x, y, 1, 107 - y, ['#abcdd0', '#83b4bb', '#6e9fa6'][j])
+      if (j == 1 && r(3) == 0) rect(x, y - r(3), 1, 4, '#83b4bb')
+    }
+  }
+  for (let x = 0; x < 560; x++)
+    for (let y = 106; y < 154; y += 3) {
+      rect(
+        x,
+        y,
+        1,
+        3,
+        ['#81c5c0', '#7fc5be', '#6ebcb9', '#66b9b5', '#62b6b3', '#57adac', '#4aa5a3', '#479fa0'][
+          Math.floor((y - 106) / 6)
+        ]
+      )
+    }
+  rect(0, 106, 560, 1, paper)
+  for (let i = 0; i < 600; i++) {
+    let x = r(560),
+      y = 107 + r(48)
+    rect(
+      x,
+      y,
+      1 + r(10),
+      1,
+      Math.abs(x - 360) < 4 + r(17) ? sun : ['#d6ead0', '#83c9be', '#88c8c6', '#529fa4'][r(4)]
+    )
+  }
+  function boat(x, y, s) {
+    line(x, y, x, y - 12 * s, navy)
+    poly(
+      [
+        [x - 1, y - 12 * s],
+        [x - 1, y - 2],
+        [x - 6 * s, y - 2],
+      ],
+      paper
+    )
+    poly(
+      [
+        [x + 2, y - 8 * s],
+        [x + 2, y - 2],
+        [x + 5 * s, y - 2],
+      ],
+      sun
+    )
+    rect(x - 6 * s, y, 13 * s, 1, navy)
+    rect(x - 4 * s, y + 1, 8 * s, 1, deep)
+    rect(x - 2, y + 3, 10, 1, paper)
+  }
+  boat(330, 123, 1.2)
+  boat(376, 111, 0.7)
+  function tree(x, y, s, c1, c2) {
+    rect(x - 1, y - s, 2, s, navy)
+    for (let k = 0; k < 5; k++) {
+      let b = Math.round(s * (0.38 + k * 0.13))
+      for (let j = 0; j < Math.round(s * 0.32); j += 2) {
+        let z = 1 + Math.floor(j * 0.47) + r(2)
+        rect(x - z, y - s + b + j - Math.floor(s * 0.32), z * 2 + 1, 2, c1)
+        rect(x - z, y - s + b + j - Math.floor(s * 0.32), Math.floor(z * 0.76), 1, c2)
+      }
+    }
+  }
+  poly(
+    [
+      [173, 155],
+      [239, 138],
+      [263, 144],
+      [276, 148],
+      [296, 150],
+      [308, 155],
+    ],
+    '#5c928c'
+  )
+  for (let x = 197; x < 268; x += 3) tree(x, 144 + r(12), 8 + r(13), '#588780', '#92b5a3')
+  const cliff = [
+    [366, 153],
+    [377, 144],
+    [387, 143],
+    [387, 134],
+    [398, 131],
+    [402, 115],
+    [410, 113],
+    [412, 102],
+    [424, 102],
+    [432, 95],
+    [462, 95],
+    [519, 81],
+    [560, 87],
+    [560, 155],
+    [366, 155],
+  ]
+  poly(cliff, '#456166')
+  for (let i = 0; i < 150; i++) {
+    let x = 384 + r(178),
+      y = Math.max(93, 146 - (x - 382) * 0.84) + r(46)
+    let a = 2 + r(10),
+      b = 5 + r(22)
+    rect(x, y, a, b, ['#35585c', '#718078', '#586962', '#294f58', '#948a75'][r(5)])
+    rect(x, y, a, 2, '#b1a17b')
+  }
+  for (let i = 0; i < 75; i++) {
+    let x = 387 + r(173),
+      y = Math.max(94, 141 - (x - 386) * 0.96) - r(5)
+    rect(x, y, 7 + r(10), 6 + r(5), ['#719355', '#719251', '#82a35c', deep][r(4)])
+    rect(x, y, 9, 2, lime)
+  }
+  for (let i = 0; i < 13; i++) tree(493 + r(70), 92 + r(9), 21 + r(34), pine, '#558760')
+  for (let i = 0; i < 6; i++) tree(410 + r(25), 108 - r(6), 12 + r(18), green, '#82a157')
+  function house(x, y, z) {
+    rect(x, y - 11, z, 12, paper)
+    rect(x + z - 7, y - 11, 7, 12, '#94afa6')
+    rect(x + 4, y - 6, 4, 7, navy)
+    rect(x + 12, y - 8, 4, 4, pine)
+    rect(x + z - 6, y - 6, 3, 4, navy)
+    rect(x + z - 9, y - 21, 3, 8, navy)
+    poly(
+      [
+        [x - 3, y - 11],
+        [x + 3, y - 17],
+        [x + z - 4, y - 17],
+        [x + z + 3, y - 11],
+      ],
+      red
+    )
+    rect(x + 3, y - 17, z - 6, 1, orange)
+    rect(x - 3, y - 11, z + 6, 2, '#774c3c')
+  }
+  house(474, 95, 29)
+  house(497, 100, 23)
+  if (!chemistry) {
+    const x = 456
+    rect(x - 16, 95, 35, 5, navy)
+    for (let i = 0; i < 60; i++) {
+      let a = 8 + Math.floor(i * 0.1),
+        stripe = (i >= 13 && i < 23) || (i >= 39 && i < 49)
+      rect(x - a, 36 + i, a * 2, 1, stripe ? red : paper)
+      rect(x + 4, 36 + i, a - 4, 1, stripe ? '#a33f32' : '#a1b6ac')
+      rect(x - a, 36 + i, 3, 1, stripe ? orange : sun)
+    }
+    for (let y of [41, 65, 87]) {
+      rect(x - 3, y, 4, 6, navy)
+      rect(x - 4, y + 6, 6, 1, '#86948c')
+    }
+    rect(x - 9, 21, 18, 15, navy)
+    rect(x - 7, 23, 14, 10, '#ffb959')
+    rect(x - 5, 24, 6, 9, sun)
+    for (let a of [-4, 3]) rect(x + a, 22, 1, 11, navy)
+    rect(x - 14, 34, 28, 3, navy)
+    rect(x - 13, 29, 26, 1, navy)
+    for (let i = -13; i <= 13; i += 4) rect(x + i, 29, 1, 6, navy)
+    poly(
+      [
+        [x - 11, 21],
+        [x, 11],
+        [x + 11, 21],
+      ],
+      red
+    )
+    line(x - 9, 20, x, 12, orange)
+    rect(x - 11, 20, 22, 2, navy)
+    rect(x, 5, 1, 9, navy)
+    rect(x + 1, 5, 6, 3, red)
+  } else {
+    rect(429, 54, 49, 44, navy)
+    rect(431, 55, 44, 42, paper)
+    rect(460, 55, 16, 42, '#a3bcb3')
+    disc(453, 58, 25, navy)
+    disc(453, 58, 23, '#5a8788')
+    disc(449, 57, 20, '#98b8b1')
+    disc(447, 56, 17, paper)
+    for (let x of [447, 451]) line(x, 34, x - 7, 57, navy, 3)
+    rect(427, 56, 52, 4, navy)
+    rect(431, 61, 42, 2, red)
+    for (let x = 435; x < 471; x += 8) rect(x, 69, 4, 14, navy)
+    rect(435, 90, 40, 8, pine)
+    rect(444, 87, 10, 11, navy)
+    line(449, 50, 418, 23, navy, 7)
+    line(449, 50, 418, 23, '#557073', 4)
+    line(414, 26, 423, 17, navy, 4)
+  }
+  for (let x = 414; x < 520; x += 7) {
+    let y = x < 444 ? 103 : 100
+    rect(x, y - 5, 1, 6, navy)
+    rect(x, y - 4, 7, 1, deep)
+  }
+  for (let i = 0; i < 60; i++) {
+    let x = 397 + r(170),
+      y = Math.max(98, 139 - (x - 390) * 0.69) + r(9)
+    rect(x, y, 3 + r(9), 4 + r(5), [green, pine, '#578948', '#739944'][r(4)])
+  }
+  for (let i = 0; i < 17; i++)
+    tree(478 + r(90), 163 + r(12), 32 + r(46), [navy, '#1f4648', pine][r(3)], '#447761')
+  for (let i = 0; i < 20; i++) {
+    let x = 349 + r(128),
+      y = 160 - r(10)
+    disc(x, y, 3 + r(8), pine)
+    rect(x, y - 6, 5, 2, green)
+  }
+  for (let [x, y] of [
+    [319, 36],
+    [309, 31],
+    [329, 29],
+    [392, 60],
+    [398, 57],
+    [276, 67],
+  ]) {
+    rect(x - 2, y, 2, 1, navy)
+    rect(x, y + 1, 1, 1, navy)
+    rect(x + 1, y, 2, 1, navy)
+  }
+  const mist = ctx.createLinearGradient(135, 0, 335, 15)
+  mist.addColorStop(0, '#e8f1e9')
+  mist.addColorStop(0.37, '#e8f1e9e8')
+  mist.addColorStop(0.77, '#e8f1e933')
+  mist.addColorStop(1, '#e8f1e900')
+  rect(0, 0, w, h, mist)
+}
