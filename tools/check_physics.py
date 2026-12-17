@@ -26,7 +26,30 @@ REV = "212a753852ebf4ea02a70f8b2f1d6c7c6d511197"
 BLOB = f"https://github.com/{REPO}/blob/{REV}/"
 RAW = f"https://raw.githubusercontent.com/{REPO}/{REV}/"
 # 必需的整卷集合，防止删除整个文件后检查仍通过。
-REQUIRED = {(year, area) for year in range(2022, 2027) for area in ("山东", "江苏", "广东", "北京")}
+COMMON = set("1月浙江 6月浙江 上海 北京 天津 山东 广东 江苏 河北 海南 湖北 湖南 福建 重庆".split())
+NEW_24 = set("安徽 广西 江西 甘肃 贵州".split())
+NEW_25 = set("云南 四川 河南".split())
+REGIONS = {
+    2022: COMMON | {"辽宁"},
+    2023: COMMON | {"辽宁"},
+    2024: COMMON | NEW_24 | {"辽宁"},
+    2025: COMMON | NEW_24 | NEW_25 | {"陕晋宁青", "黑吉辽内"},
+    2026: COMMON | NEW_24 - {"江西", "安徽"} | NEW_25 | {"陕晋青宁", "黑吉辽"},
+}
+REQUIRED = {(year, area) for year, areas in REGIONS.items() for area in areas}
+EXTRAS = {(2026, "江西", n) for n in range(1, 16) if n != 9}
+
+# 以原始题号计数，合并同号的两组实验。保留第一组的定位行。
+PAIRED = {(2024, "天津", 9), (2026, "天津", 9), (2024, "海南", 14)}
+# (归档注释值, 两份来源交叉核对后的印刷分值)，页面另列 PDF 和页码。
+CORRECTIONS = {
+    (2026, "1月浙江", 14): (2, 14),  # 正文列出 6 + 6 + 2 分
+    (2025, "6月浙江", 14): (7, 14),
+    (2026, "6月浙江", 14): (8, 14),
+    (2025, "湖北", 10): (6, 4),
+    (2026, "河北", 11): (4, 8),
+}
+ELECTIVES = {"广东", "河北", "湖南", "重庆"}
 
 
 def load_entries():
@@ -66,7 +89,7 @@ def read_source(folder, year, area, fetch):
     text = raw.decode("utf-8-sig")
     if f"\\chapter{{{year}年{area}}}" not in text:
         raise ValueError("原卷年份或地区不符")
-    records = {}
+    records, paired = {}, {}
     for line_no, line in enumerate(text.splitlines(), 1):
         match = re.match(r"^%% (number|score|type|answer):\s*(.*)$", line)
         if not match:
@@ -75,7 +98,9 @@ def read_source(folder, year, area, fetch):
         if field == "number":
             num = int(value)
             if num in records:
-                raise ValueError(f"原卷题号 {num} 重复")
+                if (year, area, num) not in PAIRED or num in paired or num != list(records)[-1]:
+                    raise ValueError(f"原卷题号 {num} 重复")
+                paired[num] = records[num]
             record = records[num] = {"line": line_no}
         elif records:
             record[field] = value.strip()
@@ -95,6 +120,19 @@ def read_source(folder, year, area, fetch):
             raise ValueError(f"原卷第 {num} 题缺失题型或分值")
         if "选" in rec["type"] and not re.fullmatch("[A-D]+", rec.get("answer", "")):
             raise ValueError(f"原卷第 {num} 题缺失有效选择题答案")
+    for y, a, i in PAIRED:
+        if (y, a) != (year, area):
+            continue
+        if i not in paired or any((r.get("score"), r.get("type")) != ("6", "实验题")
+                                  for r in (records[i], paired[i])):
+            raise ValueError(f"原卷第 {i} 题两部分应各为 6 分实验题")
+        records[i] = {**paired[i], "score": "12"}
+    for (y, a, i), (old, score) in CORRECTIONS.items():
+        if (y, a) != (year, area):
+            continue
+        if records.get(i, {}).get("score") != str(old):
+            raise ValueError(f"原卷第 {i} 题注释有改动，请重新核对分值")
+        records[i]["score"] = str(score)
     if not path:
         folder.mkdir(parents=True, exist_ok=True)
         flat.write_bytes(raw)
@@ -115,7 +153,7 @@ def main():
     counts = Counter()
     locations = {}
     for file, extra, sub, year, region, url, origin, data in load_entries():
-        area = "6月浙江" if region == "浙江（6月）" else region
+        area = {"浙江（6月）": "6月浙江", "浙江（1月）": "1月浙江"}.get(region, region)
         label = f"{file} {year} {region}"
         if sub != "P" or not isinstance(year, int) or not re.fullmatch(r"[0-9一-龥]+", area):
             errors.append(f"{label} 学科、年份或地区有误")
@@ -140,7 +178,7 @@ def main():
             numbers = list(range(1, len(source) + 1))
             if [row[0] for row in rows] != numbers or list(source) != numbers:
                 errors.append(f"{label} 题号、顺序或题数与原卷不一致")
-            locations[f"P{year}-{area}"] = [rec["line"] for rec in source.values()]
+            locations[f"P{year}-{region}"] = [rec["line"] for rec in source.values()]
         total = 0
         for row in rows:
             num, score, _, _, _, method, *flag = row
@@ -163,7 +201,7 @@ def main():
                 if not match or match[1] != answer:
                     errors.append(f"{key} 原卷选择题答案为 {answer}，核对速解末尾的选项")
                 counts["choice"] += 1
-            elective = pair == (2022, "广东") and num in (15, 16)
+            elective = year == 2022 and area in ELECTIVES and num in (15, 16)
             if flag != (["选考"] if elective else []):
                 errors.append(f"{key} 选考标记有误")
             total += score / 2 if elective else score
@@ -172,6 +210,8 @@ def main():
             errors.append(f"{label} 折算后为 {total:g} 分，应为 100 分")
     for year, area in sorted(REQUIRED - full):
         errors.append(f"缺少整卷 {year} {area}")
+    for year, area, num in sorted(EXTRAS - seen):
+        errors.append(f"缺少补充题 {year} {area} {num}")
     if not errors and args.write_lines:
         entries = [f"  {json.dumps(key, ensure_ascii=False)}: {values}"
                    for key, values in sorted(locations.items())]

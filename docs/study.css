@@ -630,3 +630,31 @@
     display: inline;
   }
 }
+.examcredits {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem 0.8rem;
+  flex-wrap: wrap;
+  padding: 0.2rem 0 0.6rem;
+  color: var(--muted);
+}
+.examcredits .text,
+.examcredits small,
+.examitem .examcredits p {
+  font-size: 13px;
+}
+.examitem .examcredits p {
+  margin: 0;
+  flex: 1 1 100%;
+  line-height: 1.75;
+}
+.examcredits p a {
+  margin-left: 8px;
+}
+.sourcebar .student-paper + button {
+  margin-left: auto;
+}
+.sourcebar .student-paper {
+  white-space: normal;
+  line-height: 1.5;
+}

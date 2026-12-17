@@ -89,12 +89,17 @@ for(const p of [...papers,...fieldExamples.map(it=>it.p)]){
  assert(!paperSet.has(p.id),'duplicate paper '+p.id)
  if(!p.extra) {
    paperSet.add(p.id)
-   assert(p.items.length>=10 && Math.abs(p.items.reduce((t,q)=>t+q.points*q.weight,0)-100)<1e-7,p.id+' total')
+   assert(p.items.length>=(p.sub==='P'&&p.region==='上海'&&p.year>=2024?6:10) && Math.abs(p.items.reduce((t,q)=>t+q.points*q.weight,0)-100)<1e-7,p.id+' total')
    assert([0,2].includes(p.items.filter(it=>it.weight===0.5).length),p.id+' invalid option count')
    assert(p.items.every((it,i)=>it.num===i+1),p.id+' numbering')
  }
  for (const it of p.items){
    const key=it.key
+   if(p.sub==='P'){
+     const pdf=studentBooklet(it)
+     assert(pdf&&pdf.page>0&&pdf.last>=pdf.page&&pdf.url.endsWith('#page='+pdf.page),key+' student edition')
+     assert(fixedSource(it).includes('.tex#L'),key+' source')
+   }
    assert(Number.isInteger(it.num)&&it.num>0 && it.points>0 && [1,2,3].includes(it.level),key)
    assert(textOK(it.task) && textOK(it.method) && it.method.length>=14,key+' incomplete')
    assert(it.ids.length && new Set(it.ids).size===it.ids.length && it.ids.every(id=>bySkill[id].sub===p.sub),key)

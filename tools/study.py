@@ -108,7 +108,9 @@ INTERACTIONS = r"""() => {
         const it=p.items[i]
         row.querySelector('summary').click()
         fail(row.textContent.includes(it.task) && row.textContent.includes(it.method),'missing text '+it.key)
-        fail(row.querySelector('a').getAttribute('href').startsWith(p.url),'wrong link '+it.key)
+        fail(row.querySelector('a.original-paper').getAttribute('href')===fixedSource(it) && fixedSource(it).startsWith(p.url),'wrong link '+it.key)
+        const booklet=studentBooklet(it)
+        if(p.sub==='P')fail(booklet && row.querySelector('.sourcebar .student-paper').getAttribute('href')===booklet.url && booklet.page>0,'wrong PDF '+it.key)
       }
       width('whole '+p.id)
     }

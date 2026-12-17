@@ -1,91 +1,76 @@
 singleExample(
   'P',
   2026,
-  '河北',
-  'https://github.com/YLXDXX/gaokao-physics-archive/blob/212a753852ebf4ea02a70f8b2f1d6c7c6d511197/试卷/2026/河北/河北.tex#L296',
+  '江西',
+  'https://github.com/YLXDXX/gaokao-physics-archive/blob/212a753852ebf4ea02a70f8b2f1d6c7c6d511197/试卷/2026/江西/江西.tex#L9',
   'Gaokao Physics Archive · 物理高考真题整理',
   [
-    9,
-    6,
-    2,
-    'P05-1 P01-1 P06-1',
-    '千斤顶的两侧铰点每秒靠近 2 mm，杆与水平成 45° 时，顶点和两侧铰点怎样运动？',
-    '两侧铰点的水平分速度相向，各为 1 mm/s。它们沿垂直于下杆的方向运动，竖直分速度也各为 1 mm/s。顶点上升速度是侧点的两倍，两侧点的相对速度水平且大小为 2 mm/s。选 BD。',
-  ]
-)
-singleExample(
-  'P',
-  2024,
-  '甘肃',
-  'https://github.com/YLXDXX/gaokao-physics-archive/blob/212a753852ebf4ea02a70f8b2f1d6c7c6d511197/试卷/2024/甘肃/甘肃.tex#L441',
-  'Gaokao Physics Archive · 物理高考真题整理',
-  [
-    12,
-    9,
-    2,
-    'P12-3 P33-2 P11-3',
-    '用伏安法测干电池参数，如何从 U–I 图线中扣除电流表内阻，并判断另一接法失败的原因？',
-    '由 0.60 V 和 0.58 A 测得电流表内阻约 1.0 Ω。写出 U＝E−I(r＋Rₐ)，纵截距给 E＝1.40 V，斜率绝对值 2.0 Ω 扣掉表阻得 r＝1.0 Ω。电压表串入后电流过小，末问选 D。',
-  ]
-)
-singleExample(
-  'P',
-  2025,
-  '海南',
-  'https://github.com/YLXDXX/gaokao-physics-archive/blob/212a753852ebf4ea02a70f8b2f1d6c7c6d511197/试卷/2025/海南/海南.tex#L137',
-  'Gaokao Physics Archive · 物理高考真题整理',
-  [
-    5,
-    3,
-    2,
-    'P16-2 P16-1',
-    '两幅向右传播的波形相隔 0.5 s，周期大于时间间隔，求波速并判断质点 M 的起始振动方向。',
-    '沿正向把实线移到虚线，时间差为 (n＋3/4)T。因不足一个周期，只能取 n＝0，故 T＝2/3 s。波长 10 cm，波速 15 cm/s，M 初始向下。选 D。',
+    1,
+    4,
+    1,
+    'P27-2',
+    '钨核吸收一个 γ 光子放出中子，反应后剩余核的质子数和质量数如何变化？',
+    '光子不带电且不贡献质量数。出射的中子从质量数中扣 1，质子数仍为 74，新核质量数为 183。选 C。',
   ]
 )
 singleExample(
   'P',
   2026,
-  '黑吉辽',
-  'https://github.com/YLXDXX/gaokao-physics-archive/blob/212a753852ebf4ea02a70f8b2f1d6c7c6d511197/试卷/2026/黑吉辽/黑吉辽.tex#L376',
+  '江西',
+  'https://github.com/YLXDXX/gaokao-physics-archive/blob/212a753852ebf4ea02a70f8b2f1d6c7c6d511197/试卷/2026/江西/江西.tex#L37',
   'Gaokao Physics Archive · 物理高考真题整理',
   [
-    11,
-    8,
     2,
-    'P21-2 P29-1 P17-1',
-    '激光测距仪隔着玻璃测厚为什么会偏大？用折射率实验和装满水的杯子检验猜想。',
-    '记录入射和出射点，用同半径圆把正弦比写成 n＝xₚ/xₙ。仪器按 cΔt/2 换算往返时间，水中实际速度为 c/n，示数是实际深度的 n 倍。16.0 cm 水深应显示约 21.3 cm。',
-  ]
-)
-singleExample(
-  'P',
-  2025,
-  '广西',
-  'https://github.com/YLXDXX/gaokao-physics-archive/blob/212a753852ebf4ea02a70f8b2f1d6c7c6d511197/试卷/2025/广西/广西.tex#L269',
-  'Gaokao Physics Archive · 物理高考真题整理',
-  [
-    8,
-    6,
+    4,
     1,
-    'P23-2 P23-1',
-    '油膜法估测油酸分子大小时，如何简化分子形状、判断分子运动和处理边界格？',
-    '用紧密排列的球形分子近似单分子层，膜厚约为分子直径。油膜稳定后分子仍做热运动。边界大半格应计入，酒精稀释有助铺展。选 AB。',
+    'P14-1',
+    '投篮落地时屈膝缓冲，地面平均作用力与冲击时间如何变化？',
+    '取向上为正。由 (F−mg)Δt＝mv 得 F＝mg＋mv/Δt。同样的落地速度下，屈膝延长减速时间，可以减小平均冲击力。选 A。',
   ]
 )
 singleExample(
   'P',
-  2023,
-  '浙江（6月）',
-  'https://github.com/YLXDXX/gaokao-physics-archive/blob/212a753852ebf4ea02a70f8b2f1d6c7c6d511197/试卷/2023/6月浙江/6月浙江.tex#L466',
+  2026,
+  '江西',
+  'https://github.com/YLXDXX/gaokao-physics-archive/blob/212a753852ebf4ea02a70f8b2f1d6c7c6d511197/试卷/2026/江西/江西.tex#L71',
   'Gaokao Physics Archive · 物理高考真题整理',
   [
-    14,
     3,
+    4,
+    2,
+    'P10-1 P09-3',
+    '两块不平行的带电板间给出等势线，怎样判断场线和电子轨迹？',
+    '先在等势线上作法线，从高电势指向低电势。等势线密处场强较大。电子受力与场强反向，轨迹凹向正板一侧。选 B。',
+  ]
+)
+singleExample(
+  'P',
+  2026,
+  '江西',
+  'https://github.com/YLXDXX/gaokao-physics-archive/blob/212a753852ebf4ea02a70f8b2f1d6c7c6d511197/试卷/2026/江西/江西.tex#L102',
+  'Gaokao Physics Archive · 物理高考真题整理',
+  [
+    4,
+    4,
     1,
-    'P24-3 P16-3 P25-2 P30-1',
-    '辨析液面张力方向、热传递的自发方向、惯性系中的物理规律及波源接近时的频率。',
-    '表面张力沿液面切向，相互靠近时接收频率升高。低温物体向高温物体净传热需要外界作用，各惯性系中物理规律的形式相同。选 BD。',
+    'P07-2 P07-1',
+    '组网卫星在离地面约 600 km 的圆轨道运行，估算线速度。',
+    '轨道半径用地球半径加高度，约为 7.0×10⁶ m。引力提供向心力，v＝√(GM/r)，代入得约 7.6 km/s。选 C。',
+  ]
+)
+singleExample(
+  'P',
+  2026,
+  '江西',
+  'https://github.com/YLXDXX/gaokao-physics-archive/blob/212a753852ebf4ea02a70f8b2f1d6c7c6d511197/试卷/2026/江西/江西.tex#L145',
+  'Gaokao Physics Archive · 物理高考真题整理',
+  [
+    5,
+    4,
+    1,
+    'P01-2',
+    '为减轻机械冲击，机器人的速度曲线在加速、匀速、减速段之间应如何衔接？',
+    '沿 v–t 图像移动一条切线。加速度是斜率，进入与离开匀速段时，斜率都要连续过渡到零，不能有折角。选 B。',
   ]
 )
 singleExample(
@@ -105,46 +90,121 @@ singleExample(
 )
 singleExample(
   'P',
-  2025,
-  '河北',
-  'https://github.com/YLXDXX/gaokao-physics-archive/blob/212a753852ebf4ea02a70f8b2f1d6c7c6d511197/试卷/2025/河北/河北.tex#L505',
+  2026,
+  '江西',
+  'https://github.com/YLXDXX/gaokao-physics-archive/blob/212a753852ebf4ea02a70f8b2f1d6c7c6d511197/试卷/2026/江西/江西.tex#L239',
   'Gaokao Physics Archive · 物理高考真题整理',
   [
-    13,
-    8,
+    7,
+    4,
     2,
-    'P29-1 P17-1 P26-2',
-    '光纤光谱仪把光送到探测器，求玻璃丝内全反射最小入射角和光阴极截止频率。',
-    '先看传输，玻璃丝外是真空，sin C＝1/n＝√3/2，故临界角 60°。再看接收，单个光子需达到逸出功，截止频率为 W₀/h＝1.5×10¹⁴ Hz。',
+    'P03-3',
+    '斜拉桥塔顶承受一根正索和两根等张力背索的作用，求两类索的张力比。',
+    '先合成对称的背索，两力在对称面外的分量抵消，合力为 2T₂cosβ。垂直刚性杆投影，T₁sin(θ−α)＝2T₂cosβsinγ。选 A。',
   ]
 )
 singleExample(
   'P',
-  2025,
-  '浙江（6月）',
-  'https://github.com/YLXDXX/gaokao-physics-archive/blob/212a753852ebf4ea02a70f8b2f1d6c7c6d511197/试卷/2025/6月浙江/6月浙江.tex#L385',
+  2026,
+  '江西',
+  'https://github.com/YLXDXX/gaokao-physics-archive/blob/212a753852ebf4ea02a70f8b2f1d6c7c6d511197/试卷/2026/江西/江西.tex#L282',
+  'Gaokao Physics Archive · 物理高考真题整理',
+  [
+    8,
+    6,
+    2,
+    'P19-3 P11-2',
+    '自感线圈串联灯 A₁，与含灯 A₂ 的支路并联。合闸与断电时两灯有何变化？',
+    '合闸时线圈电流逐渐建立，A₁ 渐亮。断开电源后线圈要维持原电流，两条支路形成回路，A₂ 中的电流因此反向。选 BD。',
+  ]
+)
+singleExample(
+  'P',
+  2026,
+  '江西',
+  'https://github.com/YLXDXX/gaokao-physics-archive/blob/212a753852ebf4ea02a70f8b2f1d6c7c6d511197/试卷/2026/江西/江西.tex#L317',
+  'Gaokao Physics Archive · 物理高考真题整理',
+  [
+    10,
+    6,
+    3,
+    'P19-2 P01-2 P20-1',
+    '反向交替的磁场带平移，线圈与磁场速度差为正弦项加常数，怎样求加速度与速度增量？',
+    '两边切割的电动势相加，取向右为正，合力为 4B²L²(u−v)/R。k＜b 时一直向右加速。代入 k＝b＝1 后对一周期求面积，正弦项抵消，速度增加 6 m/s。选 AD。',
+  ]
+)
+singleExample(
+  'P',
+  2026,
+  '江西',
+  'https://github.com/YLXDXX/gaokao-physics-archive/blob/212a753852ebf4ea02a70f8b2f1d6c7c6d511197/试卷/2026/江西/江西.tex#L380',
   'Gaokao Physics Archive · 物理高考真题整理',
   [
     11,
-    4,
-    1,
-    'P30-1 P25-2 P19-3 P22-1',
-    '判断实验室中高速粒子的寿命，以及自发传热、变压器和电阻式传感器的说法。',
-    '同类粒子的固有平均寿命相同，实验室测得的平均寿命为 γτ，速度越大反而越长，排除 B。低温向高温净传热不能自发进行。副线圈靠变化磁场感应，热敏和应变元件都能把非电量转成电阻变化。选 CD。',
+    7,
+    2,
+    'P11-2 P11-3',
+    '用 100 μA、内阻 1.3 kΩ 的表头改装双量程电压表，怎样选串联电阻并校准？',
+    '满偏总电阻等于量程除以满偏电流。200 mV 档先串入 0.7 kΩ，2 V 档再加 18 kΩ。校准时两表并联，先把待测电压调到零再接通。',
   ]
 )
 singleExample(
   'P',
-  2025,
-  '安徽',
-  'https://github.com/YLXDXX/gaokao-physics-archive/blob/212a753852ebf4ea02a70f8b2f1d6c7c6d511197/试卷/2025/安徽/安徽.tex#L557',
+  2026,
+  '江西',
+  'https://github.com/YLXDXX/gaokao-physics-archive/blob/212a753852ebf4ea02a70f8b2f1d6c7c6d511197/试卷/2026/江西/江西.tex#L431',
+  'Gaokao Physics Archive · 物理高考真题整理',
+  [
+    12,
+    8,
+    2,
+    'P17-1',
+    '盐水折射后，激光落点在槽底偏移 s，如何用水深和偏移量求折射率并拟合浓度关系？',
+    '入射角 45°，由底边 h−s、高 h 的三角形求折射角的正弦，再取正弦比。卡尺读出 2.320 cm。以浓度为横轴，用趋势直线得 n≈0.213c＋1.326。',
+  ]
+)
+singleExample(
+  'P',
+  2026,
+  '江西',
+  'https://github.com/YLXDXX/gaokao-physics-archive/blob/212a753852ebf4ea02a70f8b2f1d6c7c6d511197/试卷/2026/江西/江西.tex#L501',
+  'Gaokao Physics Archive · 物理高考真题整理',
+  [
+    13,
+    10,
+    1,
+    'P25-1 P24-1',
+    '雁鱼灯内定量气体等压吸热，已知初温、初末体积和吸热量，求末温与内能变化。',
+    '等压时 V/T 不变，故 T₁＝T₀V₁/V₀。对外做功取 p–V 图上矩形面积，用吸热量扣去它，得 ΔU＝Q−p₀(V₁−V₀)。',
+  ]
+)
+singleExample(
+  'P',
+  2026,
+  '江西',
+  'https://github.com/YLXDXX/gaokao-physics-archive/blob/212a753852ebf4ea02a70f8b2f1d6c7c6d511197/试卷/2026/江西/江西.tex#L550',
   'Gaokao Physics Archive · 物理高考真题整理',
   [
     14,
-    14,
+    11,
     3,
-    'P31-3 P06-2 P08-3 P05-2',
-    '绳系小球绕两根等高细钉转动，绳断后平抛，求断绳速度、最大拉力、射程和过顶临界初速。',
-    '断绳前上升 2L，机械能守恒给 v＝4√5 m/s，按此刻半径 L 得最大拉力 17 N。从高 2L 处平抛，射程 4 m。另问过 N 正上方时半径为 2L，取张力为零，再补上升 5L 的势能，最小初速为 2√15 m/s。',
+    'P04-2 P03-2 P08-2',
+    '加速箱体后壁上两块物体先后处在不下滑的临界状态，求两段拉力及摩擦力对滑块所做的功。',
+    '对临界块列 μma＝mg，分别得 40、20 m/s²。第一段整体算出 138 N。第二段 A 下滑，地面支持力要改为 27.5 N，拉力 76.5 N。A 滑落 2.5 m，摩擦力做功 −6.25 J。',
+  ]
+)
+singleExample(
+  'P',
+  2026,
+  '江西',
+  'https://github.com/YLXDXX/gaokao-physics-archive/blob/212a753852ebf4ea02a70f8b2f1d6c7c6d511197/试卷/2026/江西/江西.tex#L618',
+  'Gaokao Physics Archive · 物理高考真题整理',
+  [
+    15,
+    18,
+    3,
+    'P18-3 P14-3 P18-2 P10-3',
+    '冷靶分裂出电子和反冲离子，电磁场沿轴线反向。由离子的飞行时间和落点反推初动量与电子落点。',
+    '离子飞行时间表明轴向初速为零，横向初动量等于 M 乘横向位移除以时间，电子取反。离子末速的轴向分量大小为 2L/t。电子飞行 5.5 个回旋周期，横向位移就是从起点穿过圆心的直径。',
   ]
 )

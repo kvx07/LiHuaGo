@@ -4,19 +4,34 @@ let examView = { sub: '', region: '', year: '', mode: 'rank', search: '', sort: 
 function paperDiagram(item) {
   return item.p.sub === 'P' ? examVisualP(item) : examVisualC(item)
 }
+function examLink(href, label, origin, role) {
+  return `<a class="text ${role}" href="${esc(href)}" target="_blank" rel="noopener noreferrer" title="${esc(origin)}">${esc(label)}${icon('external', 15)}</a>`
+}
 function examSource(item) {
+  const booklet = studentBooklet(item)
+  if (booklet) {
+    const label = `学生卷第 ${booklet.location} 页${booklet.label === String(item.num) ? '' : ` · 第 ${booklet.label} 题`}`
+    return examLink(booklet.url, label, '打开高考物理真题档案学生版 PDF，含题图和选项', 'student-paper')
+  }
   const p = item.p
-  const line = typeof paperLines === 'undefined' ? null : paperLines[p.id]?.[item.num - 1]
-  return (
-    '<a class="text" href="' +
-    esc(p.url + (line ? '#L' + line : p.url.endsWith('题目.md') ? '#第' + item.num + '题' : '')) +
-    '" target="_blank" rel="noopener noreferrer" title="' +
-    esc(p.source) +
-    '">' +
-    (p.url.endsWith('.docx') ? '查原卷 DOCX' : p.url.includes('.tex') ? '原题定位' : '查原卷') +
-    icon('external', 15) +
-    '</a>'
+  return examLink(
+    fixedSource(item),
+    p.url.endsWith('.docx') ? '查原卷 DOCX' : p.url.includes('.tex') ? '原题定位' : '查原卷',
+    p.source,
+    'original-paper'
   )
+}
+function sourceCredit(item) {
+  const note = sourceNote(item)
+  const fallback = studentBooklet(item)
+    ? examLink(fixedSource(item), '查题源', item.p.source, 'original-paper')
+    : ''
+  const reference = note?.[1] ? examLink(note[1], '对照卷 · ' + note[2], '核对卷面分值', 'proof-paper') : ''
+  const credit =
+    fallback || note
+      ? `<div class="examcredits">${fallback}<small>${esc(item.p.source)}</small>${note ? `<p>${esc(note[0])}${reference}</p>` : ''}</div>`
+      : ''
+  return credit
 }
 function examLabel(item) {
   const { p, num } = item
@@ -31,10 +46,10 @@ function questionCard(item, topic = '') {
    <div class="examinfo"><b>${esc(examLabel(item))}</b><small>${weight < 1 ? '选考 · ' : ''}${split ? '约 ' : ''}${points} 分${split ? '（均摊）' : ''}　${difficulty[level]}${p.extra ? ' · 补充例题' : topic && topic !== primary ? ' · 关联考点' : ''}</small></div>
    <p>${esc(task)}</p>${paperDiagram(item)}
    <details class="solution"><summary>${icon('bolt', 16)}快速解题思路${icon('down', 14)}</summary>
-   <p>${esc(method)}</p>
+   <p>${esc(method)}</p>${sourceCredit(item)}
    <div class="studyvote"><small>这道题的切入点能独立想出吗？</small>${selfRate('exam', key, seen)}</div>
    <div class="related">${ids.map((id) => btn(icon('book', 15) + esc(bySkill[id].name), 'go:lesson/' + id, 'text')).join('')}</div></details>
-   <div class="sourcebar">${examSource(item)}<small>${esc(p.source)}</small>${btn('练同类题' + icon('arrow', 15), 'learn:' + owner.id, 'text')}</div>
+   <div class="sourcebar">${examSource(item)}${studentBooklet(item) ? '' : '<small>' + esc(p.source) + '</small>'}${btn('练同类题' + icon('arrow', 15), 'learn:' + owner.id, 'text')}</div>
   </article>`
 }
 function selfRate(kind, key, seen) {
