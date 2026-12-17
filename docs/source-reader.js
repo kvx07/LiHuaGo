@@ -104,7 +104,7 @@ function setupPaperReader(item) {
     if (chem.lead) {
       const material = document.createElement('p')
       material.className = 'reader-context'
-      material.textContent = '共用材料　' + chem.lead
+      material.textContent = /^(?:据图练习|题图说明)　/.test(chem.lead) ? chem.lead : '共用材料　' + chem.lead
       $('examImages').append(material)
     }
     if (chem.context) image(chem.context, '共用材料', chem.context, chem.contextBounds)

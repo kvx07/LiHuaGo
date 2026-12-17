@@ -113,11 +113,24 @@
 | 2023 | 北京 | 19 | 5 | 0 | [北京卷 · 公开试题整理](https://github.com/qingshuo/China-Gaokao-Papers-Collection/blob/b33ea3dd5427afa963a944808d3a6c0183fc454e/papers/2023/BJ/%E5%8C%96%E5%AD%A6/%E5%8C%97%E4%BA%AC%E5%8C%96%E5%AD%A6-%E8%AF%95%E9%A2%98-p.pdf) |  |
 | 2023 | 广东 | 20 | 4 | 0 | [GitHub · chenghuaning](https://github.com/chenghuaning/Gaokao_Chemistry/blob/ee1a660c3a287ff3dcc44b16cc9856142d5a7edf/%E8%AF%95%E5%8D%B7%E4%B8%8E%E7%BB%83%E4%B9%A0%E9%A2%98/%E9%AB%98%E8%80%83/2023/2023%E5%B9%B4%E9%AB%98%E8%80%83%E5%B9%BF%E4%B8%9C%E5%8D%B7%E5%8C%96%E5%AD%A6%E7%9C%9F%E9%A2%98.docx) |  |
 | 2023 | 湖北 | 19 | 4 | 0 | [湖北卷原题](https://github.com/chenghuaning/Gaokao_Chemistry/blob/ee1a660c3a287ff3dcc44b16cc9856142d5a7edf/%E8%AF%95%E5%8D%B7%E4%B8%8E%E7%BB%83%E4%B9%A0%E9%A2%98/%E9%AB%98%E8%80%83/2023/2023%E5%B9%B4%E9%AB%98%E8%80%83%E6%B9%96%E5%8C%97%E5%8D%B7%E5%8C%96%E5%AD%A6%E7%9C%9F%E9%A2%98%EF%BC%88%E5%8E%9F%E5%8D%B7%E7%89%88%EF%BC%89.docx) |  |
+| 2024 | 安徽 | 18 | 4 | 0 | [中国高考真题收集 · 公开整理版](https://github.com/qingshuo/China-Gaokao-Papers-Collection/blob/b33ea3dd5427afa963a944808d3a6c0183fc454e/papers/2024/AH/%E5%8C%96%E5%AD%A6/%E5%AE%89%E5%BE%BD%E5%8C%96%E5%AD%A6-%E8%AF%95%E9%A2%98-p.pdf) |  |
 | 2024 | 北京 | 19 | 5 | 0 | [北京卷 · 公开试题整理](https://github.com/qingshuo/China-Gaokao-Papers-Collection/blob/b33ea3dd5427afa963a944808d3a6c0183fc454e/papers/2024/BJ/%E5%8C%96%E5%AD%A6/%E5%8C%97%E4%BA%AC%E5%8C%96%E5%AD%A6-%E8%AF%95%E9%A2%98-p.pdf) |  |
+| 2024 | 重庆 | 18 | 4 | 0 | [化学真题地图 · 公开整理版](https://my.feishu.cn/file/ZRtnbaTRfoaof4xPXp9cf1hLnug) |  |
+| 2024 | 福建 | 14 | 4 | 0 | [化学真题地图 · 公开整理版](https://my.feishu.cn/file/GRHWblAXwou9u9x1oJDcFfMPnOA) |  |
+| 2024 | 甘肃 | 18 | 4 | 0 | [中国高考真题收集 · 公开整理版](https://github.com/qingshuo/China-Gaokao-Papers-Collection/blob/b33ea3dd5427afa963a944808d3a6c0183fc454e/papers/2024/GS/%E5%8C%96%E5%AD%A6/%E7%94%98%E8%82%83%E5%8C%96%E5%AD%A6-%E8%AF%95%E9%A2%98-p.pdf) |  |
 | 2024 | 广东 | 20 | 4 | 0 | [中国教育在线](https://gaokao.eol.cn/shiti/hx/202407/t20240711_2623153.shtml) |  |
+| 2024 | 广西 | 18 | 4 | 0 | [化学真题地图 · 公开整理版](https://my.feishu.cn/file/QuD7bUtAeokg0RxpEtmc3ujFnjg) |  |
+| 2024 | 贵州 | 18 | 4 | 0 | [化学真题地图 · 公开整理版](https://my.feishu.cn/file/PN5DbCPJOoJEPuxklZ3ccRRqn9c) |  |
+| 2024 | 海南 | 19 | 5 | 0 | [化学真题地图 · 公开整理版](https://my.feishu.cn/file/Qp0DbYa4coTGIIx7V0QcLexrnT3) |  |
 | 2024 | 河北 | 18 | 4 | 0 | [河北卷原题及图版](https://github.com/wangshangdian/gaokao-physics-chemistry-md/blob/58cb4b9e29b3d546ff02336a34229124a40b6f59/%E5%8C%96%E5%AD%A6/2024_%E6%B2%B3%E5%8C%97%E5%8D%B7_%E5%8C%96%E5%AD%A6/%E9%A2%98%E7%9B%AE.md) |  |
+| 2024 | 黑吉辽 | 19 | 4 | 0 | [中国高考真题收集 · 公开整理版](https://github.com/qingshuo/China-Gaokao-Papers-Collection/blob/b33ea3dd5427afa963a944808d3a6c0183fc454e/papers/2024/LN/%E5%8C%96%E5%AD%A6/%E8%BE%BD%E5%AE%81%E5%8C%96%E5%AD%A6-%E8%AF%95%E9%A2%98-p.pdf) |  |
 | 2024 | 湖北 | 19 | 4 | 0 | [湖北卷原题](https://github.com/qingshuo/China-Gaokao-Papers-Collection/blob/b33ea3dd5427afa963a944808d3a6c0183fc454e/papers/2024/HB/%E5%8C%96%E5%AD%A6/%E6%B9%96%E5%8C%97%E5%8C%96%E5%AD%A6-%E8%AF%95%E9%A2%98-p.pdf) |  |
+| 2024 | 湖南 | 18 | 4 | 0 | [中国高考真题收集 · 公开整理版](https://github.com/qingshuo/China-Gaokao-Papers-Collection/blob/b33ea3dd5427afa963a944808d3a6c0183fc454e/papers/2024/HN/%E5%8C%96%E5%AD%A6/%E6%B9%96%E5%8D%97%E5%8C%96%E5%AD%A6-%E8%AF%95%E9%A2%98-p.pdf) |  |
+| 2024 | 江苏 | 17 | 4 | 0 | [中国高考真题收集 · 公开整理版](https://github.com/qingshuo/China-Gaokao-Papers-Collection/blob/b33ea3dd5427afa963a944808d3a6c0183fc454e/papers/2024/JS/%E5%8C%96%E5%AD%A6/%E6%B1%9F%E8%8B%8F%E5%8C%96%E5%AD%A6-%E8%AF%95%E9%A2%98-p.pdf) |  |
+| 2024 | 江西 | 18 | 4 | 0 | [化学真题地图 · 公开整理版](https://my.feishu.cn/file/HyslbYfJfo7keZx7JeDcbgqUnrf) |  |
 | 2024 | 山东 | 20 | 5 | 0 | [GitHub · chenghuaning](https://github.com/chenghuaning/Gaokao_Chemistry/blob/ee1a660c3a287ff3dcc44b16cc9856142d5a7edf/%E8%AF%95%E5%8D%B7%E4%B8%8E%E7%BB%83%E4%B9%A0%E9%A2%98/%E9%AB%98%E8%80%83/2024/2024%E5%B9%B4%E5%B1%B1%E4%B8%9C%E9%AB%98%E8%80%83%E5%8C%96%E5%AD%A6%E8%AF%95%E5%8D%B7%E8%AF%95%E9%A2%98%E7%9C%9F%E9%A2%98%E5%8F%8A%E7%AD%94%E6%A1%88%E8%AF%A6%E8%A7%A3%EF%BC%88%E7%B2%BE%E6%A0%A1%E6%89%93%E5%8D%B0%E7%89%88%EF%BC%89.pdf) |  |
+| 2024 | 浙江（1月） | 21 | 0 | 0 | [公开整理版 · 高中化学档案](https://github.com/qingshuo/China-Gaokao-Papers-Collection/blob/b33ea3dd5427afa963a944808d3a6c0183fc454e/papers/2024/ZJ/%E5%8C%96%E5%AD%A6/%E6%B5%99%E6%B1%9F%E5%8C%96%E5%AD%A6-1%E6%9C%88-%E8%AF%95%E9%A2%98-p.pdf) |  |
+| 2024 | 浙江（6月） | 21 | 0 | 0 | [中国高考真题收集 · 公开整理版](https://github.com/qingshuo/China-Gaokao-Papers-Collection/blob/b33ea3dd5427afa963a944808d3a6c0183fc454e/papers/2024/ZJ/%E5%8C%96%E5%AD%A6/%E6%B5%99%E6%B1%9F%E5%8C%96%E5%AD%A6-6%E6%9C%88-%E8%AF%95%E9%A2%98-p.pdf) |  |
 | 2025 | 安徽 | 18 | 4 | 0 | [化学真题地图 · 公开整理版](https://my.feishu.cn/file/UwxibpHSJopmOBxe78HcgQI1n4c) |  |
 | 2025 | 北京 | 19 | 0 | 0 | [化学真题地图 · 公开整理版](https://my.feishu.cn/file/EKIobO11ooPe8gxYb8Oc6bjwnUc) |  |
 | 2025 | 重庆 | 18 | 4 | 0 | [化学真题地图 · 公开整理版](https://my.feishu.cn/file/Bpxkb3wtDok2uWxKtivcVIczndc) |  |
@@ -191,8 +204,22 @@
 [化学题图索引、校对说明和文件摘要](chemistry-sources.csv) 逐题列出题图、上下文页面和可参考的解析。链接参考波波老师、让潘叔先来的[化学真题地图](https://github.com/tanzhiping01/gkchem-exam-map/tree/988c5f60836bdba4b3cd697ca9f07beb6d60bbb7)。本站不分发外部原卷或题图文件。选择题按链接中选项顺序核对，个别配套答案、排版或文字有误，优先看项目内的核对说明。回忆题或题面不完整的题不会自动评分。
 
 - 2023 湖北 第 7 题　公开索引字母与选项不符。按题给低温溶解、回温不稳定的事实，D 与题意矛盾。
+- 2024 福建 第 3 题　原图 D 的可逆符号未正常显示，按碳酸的第一级电离平衡判断。
+- 2024 福建 第 6 题　整理版 D 把“物质的量”误写成“分子数”，配套说明中的孤电子对总数也不准确。按八电子计为 8 对，按 D 问物质的量的原意选 B，仅作研读。
+- 2024 福建 第 14 题　公开图在末问催化剂表处中断，前三问可独立研读。
+- 2024 贵州 第 11 题　整理版解析错套了水氧化直接析氧的反应。按题中光阳极两式相加，每消耗两份水，两极各生成一份过氧化氢，选 C 的结论不变。
+- 2024 贵州 第 18 题　公开题图仅保留合成路线，未显示下一页的小问。配合原图给出等价的读图练习，原问详见整理版。
+- 2024 黑吉辽 第 1、2 题　公开题目索引的字母与原卷选项错位。按原卷逐项核对，前两题分别为 A、C。
+- 2024 黑吉辽 第 18 题　整理版第（2）问把 −285.8 误排为 −258.8。燃烧热以生成液态水为准，须扣除 44.0 kJ/mol 的汽化热。
 - 2024 湖北 第 2 题　部分索引的选项错位，按本卷选项判 D。涂漆是用外层屏障隔绝环境。
 - 2024 湖北 第 4 题　按本卷选项判 B。中性配体不改变 Cu⁺ 所在配离子的总电荷。
+- 2024 湖南 第 3 题　这是一道纸笔题。现实中的化学品暴露应立即寻求现场应急和医疗帮助，切勿自行配制溶液中和。
+- 2024 湖南 第 14 题　依公开整理版保留 D 供对照。题面未指明 K 对应哪条反应，仅凭两种产物相对分布也难单独确定各自的反应热，不作自动评分。
+- 2024 湖南 第 15 题　公开题图中部分用量未正常显示。按同卷 PDF，铜盐晶体 3.71 g、铜粉 0.76 g，合并产品 5.32 g。
+- 2024 江苏 第 16 题　公开解析中的还原式有误。按铁过量时 Fe 失去两个电子、两个 AgCl 各得到一个电子配平，盐酸与铁放氢为另一反应。
+- 2024 浙江（1月） 第 12 题　外站对亚硫酸根的空间构型说明有误。中心硫周围三个成键方向加一对孤电子，电子域呈四面体，离子为三角锥形。
+- 2024 浙江（1月） 第 14 题　以题图中的酰氧键断裂为准。连接乙基的 O 保留在乙醇中，标在羰基或氢氧根上的氧不会随乙氧基离去。
+- 2024 浙江（6月） 第 1 题　题图首行公式上缘缺损，按同卷 PDF 第 1 页补足为 KAl(SO₄)₂·12H₂O。
 - 2025 安徽 第 6、7 题　关于氨的共用材料在第 5 题下方。
 - 2025 安徽 第 11 题　速率式和部分选项的角标缺失。仅利用曲线辨认峰值和平衡值的区别。
 - 2025 重庆 第 18 题　公开整理版开头药名等文字缺失，合成路线中 A、D、E 的结构仍可辨读。
@@ -225,6 +252,9 @@
 - 2026 四川 第 14 题　公开索引缺字母，配套详解列 D，按半径关系复算新参数约 1.44。
 - 2026 浙江（1月） 第 12 题　参考解析以 OH⁻ 跨膜补给阳极为前提，仅凭两侧均为 KOH 的示意图无法排除其他工作方式。
 - 2026 浙江（1月） 第 13 题　题图 C 项印为乙酸，配套解析按乙醇处理。电离式按 B 讲解，本题不自动评分。
+- 2026 浙江（1月） 第 20 题　公开题图止于第（5）问，末问设计路线的思路依据配套解析补充。
+- 2024 天津 第 1、4、7、9、12、14 题　回忆整理版只留有七题，图中按 1 至 7 重排，本站沿用题目索引的原卷题号。仅作补充。
+- 2024 天津 第 15 题　回忆整理版只留有七题，图中按 1 至 7 重排，本站沿用题目索引的原卷题号。仅作补充。公开页仅覆盖流程与前两问。
 - 2025 上海 第 2、8 题　回忆版的部分条件或选项缺失。仅按第一步所示的可逆反应讨论，不参与评分。
 - 2025 上海 第 4 题　回忆题面中键的符号未显示，按配套的题型说明统计 σ 键。
 - 2025 上海 第 10 题　灯丝用途的选项未完整保留。这里区分发光时的要求与加工时的要求。
