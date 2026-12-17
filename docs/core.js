@@ -102,6 +102,7 @@ function initial() {
     answers: {},
     seen: {},
     probes: {},
+    treks: {},
     journal: {},
     practicalDone: {},
     examStudy: {},

@@ -7,7 +7,7 @@ function probeRecord(m, i, key) {
   r.tries++
   r.seen |= bit
   r.day = today()
-  if (key === changeTask(m, i).key) r.weak &= ~bit
+  if (key === (i === 5 ? grounds[m.id] : changeTask(m, i)).key) r.weak &= ~bit
   else r.weak |= bit
   save()
 }
@@ -64,7 +64,9 @@ function mountProbe(el, id) {
     actions.className = 'probe-tools'
     actions.innerHTML =
       `<button type="button" class="text retry">${icon('repeat', 16)}再试一次</button>` +
-      (again ? `<button type="button" class="btn advance">下一种情况${icon('arrow', 16)}</button>` : '')
+      (again
+        ? `<button type="button" class="btn advance">下一种情况${icon('arrow', 16)}</button>`
+        : btn('再辨一道' + icon('right', 16), 'ground:' + id, 'btn extra-check'))
     area.append(actions)
     actions.querySelector('.retry').onclick = () => {
       history.delete(i)
@@ -356,4 +358,24 @@ function mountCurve(root, m) {
       }
   setTarget()
   update()
+}
+handlers.ground = (id) => {
+  const task = grounds[id]
+  pop(
+    '再辨一道 · ' + bySkill[id].name,
+    `<div id="extraGround"><p class="probe-prompt">${esc(task.prompt)}</p>
+       ${probeOptions(task, shuffle([0, 1, 2]))}<div class="ground-result"></div></div>`
+  )
+  const el = $('extraGround')
+  for (const b of el.querySelectorAll('[data-forecast]'))
+    b.onclick = () => {
+      const k = +b.dataset.forecast
+      probeRecord(changes[id], 5, k)
+      const result = el.querySelector('.ground-result')
+      result.innerHTML =
+        markForecast(el, task, k) +
+        `<div class="actions">${k !== task.key ? btn(icon('repeat', 16) + '再试一次', 'ground:' + id, 'text') : ''}${btn('返回讲解', 'close', 'btn')}</div>`
+      result.tabIndex = -1
+      result.focus()
+    }
 }

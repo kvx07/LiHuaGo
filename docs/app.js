@@ -135,14 +135,15 @@ function render(scroll = true) {
         : target === 'experiment'
           ? experimentsList[Number(detail)]?.[0]?.[0]
           : stations[target]?.[0]
-  if (route === 'exams') deep = target
+  if (route === 'exams' || route === 'expedition') deep = target
   if (route === 'course') deep = chapters[target]?.sub
   if (['P', 'C'].includes(deep) && deep !== db.subject) {
     db.subject = deep
     save()
   }
   const playing = route === 'run'
-  const current = navs.find((v) => v[0] === route)
+  const current =
+    navs.find((v) => v[0] === route) || (route === 'expedition' ? ['expedition', '灯塔挑战'] : null)
   document.title =
     (route === 'lesson'
       ? bySkill[args[0]]?.name || '知识讲解'
@@ -165,7 +166,11 @@ function render(scroll = true) {
               '<a href="#/' +
               k +
               '" ' +
-              (route === k || (route === 'lesson' && k === 'course') ? 'aria-current="page"' : '') +
+              (route === k ||
+              (route === 'lesson' && k === 'course') ||
+              (route === 'expedition' && k === 'home')
+                ? 'aria-current="page"'
+                : '') +
               '>' +
               label +
               '</a>'
@@ -236,9 +241,11 @@ handlers.sub = (k) => {
         ? 'lab/experiments/' + k
         : route === 'lesson'
           ? 'course'
-          : navs.some((a) => a[0] === route)
-            ? route
-            : 'home',
+          : route === 'expedition'
+            ? 'expedition/' + k
+            : navs.some((a) => a[0] === route)
+              ? route
+              : 'home',
       true
     )
   }

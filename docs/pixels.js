@@ -1090,6 +1090,33 @@ const pixelArt = (() => {
         rect(4, 16, 16, 1, gold)
         rect(6, 17, 12, 2, ochre)
         break
+      case 'beacon':
+        rect(11, 1, 1, 4)
+        rect(12, 1, 5, 2, coral)
+        rect(15, 2, 3, 2, coral)
+        for (let j = 0; j < 4; j++) {
+          rect(11 - j, 4 + j, 2 + 2 * j, ink)
+          if (j > 0) rect(12 - j, 4 + j, 2 * j, coral)
+        }
+        rect(7, 8, 10, 5)
+        rect(8, 9, 8, 3, gold)
+        rect(9, 9, 2, 3, lemon)
+        rect(12, 9, 1, 3, ochre)
+        rect(6, 12, 12, 2)
+        for (let n = 0; n < 9; n++) {
+          const r = 4 + Math.floor(n / 4)
+          rect(12 - r, 14 + n, 2 * r, 1)
+          rect(13 - r, 14 + n, 2 * r - 2, 1, n === 3 || n === 4 ? coral : ivory)
+          rect(10 + r, 14 + n, 1, 1, n === 3 || n === 4 ? scarlet : steel)
+        }
+        rect(11, 15, 2, 2)
+        rect(11, 20, 2, 3)
+        rect(4, 22, 16, 1)
+        for (const side of [3, 19]) {
+          rect(side - 1, 10, 3, 1, ochre)
+          dot(side, 8, gold)
+        }
+        break
       case 'player':
         // Explorer, facing right
         rect(6, 12, 6, 8)

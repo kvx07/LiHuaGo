@@ -1,0 +1,434 @@
+.home .paths {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 15px;
+}
+.home .paths .shortcut {
+  gap: 12px;
+  padding: 14px 16px;
+}
+.home .paths .shortcut .skillmain {
+  min-width: 0;
+}
+.home .paths .shortcut small {
+  overflow-wrap: anywhere;
+}
+.home .paths .shortcut svg:last-child {
+  margin-left: auto;
+}
+.walk-head,
+.trip-state,
+.walk-status,
+.trail-caption,
+.trail-caption span,
+.trail-foot,
+.trip-pips,
+.walk-row,
+.walk-head h1,
+.trip-mark {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.walk-head {
+  margin: 2px 0 23px;
+  gap: 21px;
+}
+.walk-head h1 {
+  font-size: 27px;
+}
+.walk-head .choose-trek {
+  min-width: 0;
+  font-size: 15px;
+  text-align: left;
+}
+.walk-head .walk-back {
+  margin-left: auto;
+}
+.trek-layout {
+  display: grid;
+  grid-template-columns: minmax(345px, 0.95fr) minmax(0, 1.14fr);
+  gap: 24px;
+  align-items: start;
+}
+.walk-panel {
+  overflow: hidden;
+  position: sticky;
+  top: 20px;
+}
+.trail-scene {
+  position: relative;
+  background: #233a60;
+}
+.trail-scene canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+  image-rendering: pixelated;
+}
+.trail-scene .motion-switch {
+  background: #0e203bbc;
+}
+.trip-state,
+.trail-caption,
+.walk-row {
+  justify-content: space-between;
+}
+.trip-state {
+  padding: 20px 23px 14px;
+  scroll-margin-top: 7px;
+}
+.walk-status {
+  font-size: 14px;
+  gap: 9px;
+  color: #476462;
+  flex: none;
+}
+.walk-status b {
+  font-family: ui-monospace, monospace;
+  letter-spacing: 0.01em;
+  font-size: 18px;
+  color: var(--deep);
+  white-space: nowrap;
+}
+.step-light {
+  display: grid;
+  place-items: center;
+  height: 33px;
+  width: 33px;
+  border-radius: 8px;
+  color: var(--muted);
+  background: #eef3ef;
+  font:
+    600 14px/1 ui-monospace,
+    monospace;
+}
+.step-light:disabled {
+  opacity: 1;
+}
+.step-light.on {
+  color: var(--accent);
+  box-shadow: inset 0 0 0 1.6px currentColor;
+}
+.step-light.lit {
+  background: #167263;
+  color: white;
+}
+.step-light.fixed {
+  background: #f9e9cd;
+  color: #8d410e;
+}
+.step-light:not(:disabled):hover {
+  outline: 2px solid #96b7ac;
+  outline-offset: 2px;
+}
+.step-light svg {
+  stroke-width: 2.25;
+}
+.trail-foot {
+  color: var(--muted);
+  font-size: 14px;
+  padding: 0 23px 18px;
+  gap: 7px;
+  align-items: start;
+}
+.trail-foot svg:not(.pixel) {
+  margin-top: 3px;
+}
+.next-station {
+  padding: 27px 33px;
+  overflow-wrap: anywhere;
+  scroll-margin-top: 12px;
+}
+.trail-caption {
+  font-size: 14px;
+  color: var(--accent);
+  margin-bottom: 16px;
+  font-weight: 600;
+  min-height: 32px;
+}
+.trail-caption span i {
+  height: 4px;
+  width: 4px;
+  background: currentColor;
+}
+.trail-caption small,
+.trail-caption .text {
+  font-weight: 400;
+  font-size: 14px;
+}
+.walk-given {
+  font-size: 16px;
+  line-height: 1.85;
+  color: #374e4d;
+}
+#taskStem {
+  font-size: 20px;
+  line-height: 1.76;
+  margin: 9px 0 21px;
+  outline: none;
+}
+#trailAnswer:focus,
+.ground-result:focus {
+  outline: none;
+}
+.next-station .forecast-options {
+  grid-template-columns: 1fr;
+}
+.next-station .forecast-options button {
+  min-height: 54px;
+  font-size: 16px;
+  padding: 11px 15px;
+  gap: 13px;
+}
+.next-station .forecast-key {
+  width: 27px;
+  height: 27px;
+}
+.next-station .change-response {
+  margin-top: 20px;
+  padding: 15px 18px;
+  font-size: 15px;
+  border-radius: 10px;
+  background: var(--light);
+}
+.next-station .change-response.revise {
+  background: #fff5e9;
+}
+.next-station .change-response p {
+  margin: 5px 0 0;
+}
+.next-station .actions,
+.walk-record + .actions {
+  margin: 18px 0 0;
+}
+#trailAnswer .actions {
+  gap: 4px;
+  scroll-margin-bottom: 20px;
+}
+#trailAnswer {
+  scroll-margin-bottom: 18px;
+}
+.walk-recap #taskStem {
+  margin: 0 0 6px;
+  font-size: 24px;
+}
+.walk-recap p strong {
+  color: var(--accent);
+}
+.trek-list {
+  margin: 12px 0;
+}
+.walk-row {
+  width: 100%;
+  text-align: left;
+  font-size: 15px;
+  min-height: 52px;
+  gap: 12px;
+  padding: 7px 0;
+}
+.walk-row b {
+  margin-right: auto;
+  font-weight: 550;
+  line-height: 1.55;
+}
+.walk-row:hover b {
+  color: var(--accent);
+}
+.walk-row span {
+  font-size: 13px;
+  white-space: nowrap;
+  color: var(--accent);
+}
+.walk-row .repaired {
+  color: var(--warm);
+}
+.walk-row + .walk-row,
+.walk-record + .walk-record {
+  border-top: 1px solid var(--line);
+}
+.walk-record {
+  padding: 12px 0;
+  overflow-wrap: anywhere;
+}
+.walk-record p {
+  font-size: 15px;
+  margin: 6px 0;
+}
+.walk-record .trip-mark,
+.trip-alert {
+  color: var(--warm);
+}
+.walk-record .correct {
+  color: var(--accent);
+}
+.walk-record .trip-mark {
+  gap: 7px;
+}
+#extraGround .forecast-options {
+  grid-template-columns: 1fr;
+}
+#extraGround p {
+  color: var(--ink);
+}
+#walkCurve {
+  margin-top: 12px;
+}
+@media (max-width: 1060px) {
+  .next-station {
+    padding: 21px;
+  }
+  .trip-pips {
+    gap: 5px;
+  }
+  .trip-state,
+  .trail-foot {
+    padding-left: 15px;
+    padding-right: 15px;
+  }
+  .home .paths {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
+  .trek-layout {
+    gap: 15px;
+  }
+}
+@media (max-width: 900px) {
+  .step-light {
+    width: 31px;
+    height: 32px;
+  }
+  .walk-head h1 {
+    font-size: 24px;
+  }
+  .next-station .forecast-options button {
+    font-size: 15px;
+  }
+}
+@media (max-width: 760px) {
+  .trek-layout {
+    display: block;
+    max-width: 576px;
+    margin: auto;
+  }
+  .walk-head {
+    max-width: 576px;
+    margin: 0 auto 14px;
+    gap: 10px;
+  }
+  .walk-head .walk-back {
+    display: none;
+  }
+  .walk-head h1 {
+    font-size: 21px;
+    gap: 6px;
+    flex: none;
+  }
+  .walk-head h1 svg {
+    width: 29px;
+    height: 29px;
+  }
+  .walk-head .choose-trek {
+    margin-left: auto;
+    font-size: 14px;
+    text-align: right;
+  }
+  .walk-panel {
+    position: static;
+    margin-bottom: 12px;
+  }
+  .trip-state {
+    padding: 10px 14px;
+  }
+  .trail-foot {
+    display: none;
+  }
+  .trail-scene .motion-switch {
+    width: 32px;
+    height: 32px;
+    bottom: 9px;
+    right: 9px;
+  }
+  .next-station {
+    padding: 16px 18px 18px;
+  }
+  .trail-caption {
+    margin-bottom: 8px;
+    min-height: 24px;
+  }
+  #taskStem {
+    font-size: 18px;
+    line-height: 1.68;
+    margin: 7px 0 13px;
+  }
+  .walk-given {
+    font-size: 15px;
+    line-height: 1.74;
+  }
+  .next-station .forecast-options button {
+    min-height: 48px;
+    gap: 9px;
+    padding: 10px;
+  }
+  .next-station .change-response {
+    padding: 12px 15px;
+  }
+  .walk-row {
+    gap: 8px;
+  }
+  .walk-status {
+    gap: 6px;
+  }
+  .walk-status b {
+    font-size: 16px;
+  }
+  .walk-recap #taskStem {
+    font-size: 21px;
+  }
+}
+@media (max-width: 520px) {
+  .home .paths {
+    grid-template-columns: 1fr;
+    gap: 9px;
+  }
+  .home .paths .shortcut {
+    padding: 12px 17px;
+  }
+}
+@media (max-width: 375px) {
+  .step-light {
+    width: 27px;
+    height: 29px;
+  }
+  .trip-pips {
+    gap: 4px;
+  }
+  .trip-state {
+    padding: 9px 10px;
+  }
+  .next-station {
+    padding: 13px;
+  }
+  .walk-row {
+    font-size: 14px;
+  }
+  #trailAnswer .primary {
+    padding: 9px 11px;
+    font-size: 14px;
+  }
+  .walk-head h1 {
+    font-size: 19px;
+  }
+}
+
+#taskStem,
+.probe-prompt {
+  text-wrap: balance;
+}
+.walk-given,
+.change-response p {
+  text-wrap: pretty;
+}
+#walkView {
+  scroll-margin-top: 8px;
+}

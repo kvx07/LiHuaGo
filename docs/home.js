@@ -150,6 +150,7 @@ function sideQuest(s) {
   return (
     '<div class="paths">' +
     [
+      ['beacon', '灯塔挑战', trekLabel(), 'go:expedition/' + ss()],
       [
         'flask',
         n !== -1 ? '配套实验' : '实验室',

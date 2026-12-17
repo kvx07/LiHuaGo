@@ -186,8 +186,8 @@ handlers.restore = () =>
         'star',
         'last',
         'runs',
-        ...['practicalDone', 'examStudy', 'seen', 'scope', 'focus', 'journal', 'probes'].filter((k) =>
-          Object.hasOwn(x, k)
+        ...['practicalDone', 'examStudy', 'seen', 'scope', 'focus', 'journal', 'probes', 'treks'].filter(
+          (k) => Object.hasOwn(x, k)
         ),
       ]
     if (
@@ -239,6 +239,7 @@ handlers.restore = () =>
     const modes = (r) => Object.hasOwn(modeNames, r.mode) && ['P', 'C'].includes(r.sub ?? x.subject)
     if (
       !validJournal(x, ids) ||
+      !validTreks(x.treks) ||
       x.reports.some(
         (r) =>
           !modes(r) ||

@@ -1,7 +1,6 @@
 import { readFileSync } from 'node:fs'
 import vm from 'node:vm'
 import assert from 'node:assert/strict'
-;('use strict')
 // Reference readings, calculated from the givens in the prompt. Each entry gives y at the
 // original setting and at the changed one, then any boundary cases as additional x/y pairs.
 const readings = {
@@ -126,10 +125,11 @@ const state = vm.runInNewContext(
   files
     .filter((f) => f === 'core.js' || f.startsWith('data/'))
     .map(read)
-    .join('\n;\n') + '\n;({skills,changes,changeTask,changeFmt})',
+    .join('\n;\n') + '\n;({skills,questions,grounds,changes,changeTask,changeFmt})',
   { localStorage: { getItem: () => null } }
 )
-const { skills, changes, changeTask, changeFmt } = state
+const { skills, questions, grounds, changes, changeTask, changeFmt } = state
+const stems = new Set(Object.values(questions).map((q) => q.text))
 const prompts = new Set()
 const expect = (actual, expected, label, tol = 2e-6) =>
   assert(Math.abs(actual - expected) < tol, label + ' measured ' + actual + ', expected ' + expected)
@@ -138,6 +138,14 @@ let sliders = 0,
   tests = 0,
   values = 0
 for (const { id } of skills) {
+  const g = grounds[id]
+  assert(g && g.prompt?.length >= 12 && g.explanation.length > 18, id + ' grounding')
+  assert(
+    g.options[g.key] && g.options.every((t) => t.trim()) && new Set(g.options).size === 3,
+    id + ' grounding options'
+  )
+  assert(!stems.has(g.prompt), id + ' duplicate check')
+  stems.add(g.prompt)
   const m = changes[id]
   assert(m && m.id === id, 'missing prediction ' + id)
   assert(
@@ -220,6 +228,8 @@ console.log(
   'classification tasks,',
   prompts.size,
   'predictions,',
+  Object.keys(grounds).length,
+  'remediation checks,',
   tests,
   'reference readings,',
   values,

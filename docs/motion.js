@@ -66,6 +66,7 @@ const islandMotion = (() => {
   function refresh() {
     document.querySelectorAll('.motion-switch').forEach((b) => (b.outerHTML = control()))
     document.body.classList.toggle('still', !enabled())
+    for (const scene of scenes.values()) scene.draw(frame)
     update()
   }
   function toggle() {
@@ -78,5 +79,5 @@ const islandMotion = (() => {
   document.addEventListener('visibilitychange', update)
   reduce.addEventListener?.('change', refresh)
   refresh()
-  return { reset, register, control, toggle, drop }
+  return { reset, register, control, toggle, drop, enabled }
 })()
