@@ -77,6 +77,19 @@ vm.runInContext(
   `
 indexExams()
 const paperSet=new Set(), questionSet=new Set(), statements=new Set()
+const pairedItems=new Set(), twinPrompts=new Set()
+for(const skill of skills){
+ const group=comparisons[skill.id]
+ assert(group?.s===skill && group.tasks.length===3 && group.title && group.rule, skill.id+' missing comparison')
+ for(const [i,t] of group.tasks.entries()) {
+  assert(!twinPrompts.has(t.prompt) && !stems.has(t.prompt),skill.id+' duplicate comparison')
+  twinPrompts.add(t.prompt)
+  if(i===2){assert(!t.item);continue}
+  assert(t.item && t.item.ids.includes(skill.id) && !pairedItems.has(t.item.key), skill.id+' duplicate comparison source')
+  pairedItems.add(t.item.key)
+ }
+}
+console.log('Comparisons',Object.keys(comparisons).length,'pairs,',pairedItems.size,'sources,',twinPrompts.size,'tasks')
 const textOK=t=>typeof t==='string' && t.trim().length>0
 for(const s of skills){
  const n=notes[s.id], a=topicStats[s.id]

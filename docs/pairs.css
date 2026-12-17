@@ -152,7 +152,40 @@
   margin: 4px 0 0;
 }
 .pair-refs {
-  margin-top: 12px;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  margin-top: 13px;
+}
+.pair-refs .btn {
+  margin-left: auto;
+}
+.pair-refs small {
+  font-size: 12px;
+}
+.pair-step .artboard {
+  width: 100%;
+  margin: 4px auto 0;
+  max-width: 444px;
+}
+.pair-step .artboard .enlarge svg,
+.associate-art .artboard .enlarge svg,
+#checkAgain .artboard .enlarge svg {
+  margin: 0;
+}
+.pair-step .artboard .island-fig,
+.associate-art .artboard .island-fig,
+#checkAgain .artboard .island-fig {
+  margin-top: 26px;
+}
+@media (max-width: 480px) {
+  .pair-refs {
+    gap: 8px 10px;
+  }
+  .pair-refs .btn {
+    margin-left: 0;
+  }
 }
 .pair-refs .text {
   font-size: 13px;

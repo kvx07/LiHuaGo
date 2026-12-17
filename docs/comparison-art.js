@@ -2,7 +2,7 @@
 const comparisonArt = Object.create(null)
 function pairedFigure(pair, i) {
   if (i === 2 || !comparisonArt[pair.id]) return ''
-  return comparisonArt[pair.id](i)
+  return figureFrame(comparisonArt[pair.id](i), '放大' + pair.tasks[i].caption + '图示')
 }
 ;(() => {
   const {

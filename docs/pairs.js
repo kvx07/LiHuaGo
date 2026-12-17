@@ -92,6 +92,7 @@ function comparisonList() {
     .sort((a, b) => byFocus(a.s, b.s))
 }
 let compareFilter = 'all'
+const compareSearch = { P: '', C: '' }
 function pairsIndex() {
   const all = comparisonList()
   const done = all.filter((p) => db.pairs[p.id]?.rounds).length,
@@ -103,7 +104,10 @@ function pairsIndex() {
   const lead =
     active || all.find((p) => db.pairs[p.id]?.weak) || all.find((p) => !db.pairs[p.id]?.rounds) || all[0]
   const start = lead
-    ? action(active ? '继续对读' : weak ? '复习易错组' : '开始对读', 'go:pairs/' + ss() + '/' + lead.id)
+    ? action(
+        active ? '继续对读' : weak ? '订正判断' : done === all.length ? '回看对读' : '开始对读',
+        !active && weak ? 'go:errors/checks/' + ss() : 'go:pairs/' + ss() + '/' + lead.id
+      )
     : ''
   $('app').innerHTML = `
  <div class="lessontrail">${btn(icon('back', 16) + '返回真题库', 'go:exams/' + ss(), 'text muted')}<small>完成 ${done} / ${all.length} 组</small></div>
@@ -115,24 +119,25 @@ function pairsIndex() {
  ]
    .map(([id, text]) => btn(text, 'compareFilter:' + id, id === compareFilter ? 'active' : ''))
    .join('')}</div>
- <label class="search">${icon('search')}<input type="search" id="pairSearch" placeholder="搜索考点或省卷" aria-label="搜索考点或省卷"></label>
+ <label class="search">${icon('search')}<input type="search" id="pairSearch" value="${esc(compareSearch[ss()])}" placeholder="考点、题干、年份、地区" aria-label="搜索考点、题干、年份与地区"></label>
  </div><section id="pairList"></section>`
   const refresh = () => {
-    const q = searchKey($('pairSearch').value)
+    compareSearch[ss()] = $('pairSearch').value.slice(0, 120)
+    const terms = compareSearch[ss()].trim().split(/\s+/).map(searchKey)
     const list = all.filter(({ s, id, tasks, title }) => {
       const pass =
         compareFilter === 'weak' ? db.pairs[id]?.weak : compareFilter === 'new' ? !db.pairs[id]?.rounds : true
-      return (
-        pass &&
-        searchKey(
-          [
-            s.name,
-            s.ch.title,
-            title,
-            ...tasks.slice(0, 2).map((t) => examLabel(t.item) + t.caption + t.prompt),
-          ].join(' ')
-        ).includes(q)
+      if (!pass) return false
+      const data = searchKey(
+        [
+          s.id,
+          s.name,
+          s.ch.title,
+          title,
+          ...tasks.map((t) => (t.item ? examLabel(t.item) : '') + t.caption + t.prompt),
+        ].join(' ')
       )
+      return terms.every((term) => data.includes(term))
     })
     $('pairList').className = list.length ? 'pair-list' : ''
     $('pairList').innerHTML =
@@ -146,10 +151,14 @@ function pairsIndex() {
             'surface pair-tile'
           )
         })
-        .join('') || blank('没有匹配的题组', '换个关键词或查看全部对读。', '全部对读', 'compareFilter:all')
+        .join('') || blank('没有匹配的题组', '换个关键词或查看全部对读。', '全部对读', 'resetCompare')
   }
   $('pairSearch').oninput = refresh
   refresh()
+}
+handlers.resetCompare = () => {
+  compareSearch[ss()] = ''
+  handlers.compareFilter('all')
 }
 handlers.compareFilter = (mode) => {
   compareFilter = mode
@@ -163,6 +172,7 @@ handlers.restartPair = (id) => {
 }
 function showPair(pair) {
   const { id, s, tasks, rule } = pair
+  document.title = pair.title + ' · 真题对读 · 理化岛'
   const rec = db.pairs[id] || blankPair()
   const { answers, seed } = rec
   const order = (i) => pairOrders[Math.floor(seed / 6 ** i) % 6]
@@ -173,7 +183,7 @@ function showPair(pair) {
  ${pairedFigure(pair, i)}
  <h2>${esc(task.prompt)}</h2>
  ${probeOptions(task, order(i))}<div class="pair-reveal"></div>
- ${task.item ? `<div class="pair-refs">${examSource(task.item)}</div>` : ''}</section>`
+ ${task.item ? `<div class="pair-refs">${examSource(task.item)}${workLink(task.item)}${answerLetters(task.item) ? originalDoor(task.item) : task.item.p.extra ? '<small>补充材料</small>' : chemistrySource(task.item)?.choice ? '<small>原题仅研读</small>' : ''}</div>` : ''}</section>`
   $('app').innerHTML = `
  <div class="lessontrail">${btn(icon('back', 16) + '全部真题对读', 'go:pairs/' + ss(), 'text muted')}${btn(icon('book', 16) + esc(s.name), 'go:lesson/' + id, 'text')}</div>
  <div class="pair-heading">${pixelArt(s.code, 48)}<div><h1>${esc(pair.title)}</h1><p>按真题条件改编。两题都选好后，自动展开思路。</p></div><div id="pairSteps" role="status"></div></div>

@@ -18,7 +18,7 @@ INSTALL = r"""() => {
    need(document.documentElement.scrollWidth<=innerWidth+1,'horizontal scroll')
    for(const el of document.querySelectorAll('#app button, #app input, #app h1, #app h2, #app a')) {
      const a=el.getBoundingClientRect()
-     need(!a.width || a.left>=-1&&a.right<=innerWidth+1&&el.scrollWidth<=el.clientWidth+2,el.innerText+' clipped')
+     need(!a.width || a.left>=-1&&a.right<=innerWidth+1&&el.scrollWidth<=el.clientWidth+2,(el.innerText||el.className)+' clipped')
    }
  }
  function fig(svg){
@@ -29,7 +29,7 @@ INSTALL = r"""() => {
        const v=el.getAttribute(name)
        need(v===null||CSS.supports('color',v)||v==='none',name+' '+v)
      }
-     need(!/NaN|Infinity|undefined/.test(el.outerHTML),'bad svg coordinates')
+     need([...el.attributes].every(({value})=>!/NaN|Infinity|undefined/.test(value)),'bad svg coordinates '+el.outerHTML.slice(0,120))
    }
    const labels=Array.from(svg.querySelectorAll('text'))
    labels.forEach((a,i)=>{
@@ -53,8 +53,10 @@ INSTALL = r"""() => {
      need(!one('#choice2').getClientRects().length,'transfer concealed')
      for(let i=0;i<2;i++){
        const root=$('choice'+i), t=pair.tasks[i]
-       const a=root.querySelector('a')
-       need(a?.getAttribute('href')===(studentBooklet(t.item)?.url||fixedSource(t.item)),'source '+i)
+       const a=root.querySelector('a.student-paper, a.original-paper')
+       need(a?.getAttribute('href')===(studentBooklet(t.item)?.url||chemistrySource(t.item)?.url||fixedSource(t.item)),'source '+i)
+       need(root.querySelector('.pair-refs [data-act="'+itemAct(t.item)+'"]'),'missing study link '+i)
+       need(!!root.querySelector('.pair-refs [data-act="'+sheetAct('one-'+t.item.key)+'"]')===!!answerLetters(t.item),'grading mismatch '+i)
        need(root.innerText.includes(t.prompt),'missing question '+i)
        const s=root.querySelector('.island-fig svg')
        need(s,'missing drawing')
@@ -136,10 +138,22 @@ def run(browser,url):
       ['answers','weak','seed','rounds'].every(k=>!validPairs({'P15-2':{...r,[k]:-1}}))
     }""")
     js(INSTALL)
+    js("jump('pairs/C')")
+    pg.locator('#pairSearch').fill('2024 重庆 晶胞')
+    act('go:pairs/C/C15-2')
+    pg.locator('#choice1 .enlarge').click()
+    assert 'V' in pg.locator('#paperSheet').text_content()
+    pg.locator('[data-tool="in"]').click()
+    act('close')
+    act('go:pairs/C')
+    assert pg.locator('#pairSearch').input_value()=='2024 重庆 晶胞'
+    pg.locator('#pairSearch').fill('2024 不可能匹配该字串')
+    act('resetCompare')
+    assert pg.locator('.pair-tile').count()==80
     groups=js('Object.keys(comparisons)')
     for w in [320,360,375,440,520,760,800,801,900,1024,1140,1280]:
         pg.set_viewport_size({'width':w,'height':810})
-        js("""()=>{jump('pairs/P');pairQA.width();jump('pairs/P/P15-2');pairQA.width()}""")
+        js("""()=>{for(const path of ['P','P/P15-2','C','C/C01-2']){jump('pairs/'+path);pairQA.width()}}""")
     pg.set_viewport_size({'width':320,'height':722})
     for start in range(0,len(groups),10):
         js('g=>pairQA.sweep(g,true)',groups[start:start+10])
