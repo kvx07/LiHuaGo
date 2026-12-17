@@ -203,7 +203,7 @@ function entry(run, q, out) {
   return html
 }
 function diagram(q) {
-  return q.s.sub === 'P' ? physicsFig(q) : chemistryFig(q)
+  return q.s.sub === 'P' ? physicsFig(q) || drawPhysics(q) : chemistryFig(q) || drawChemistry(q)
 }
 function label(q) {
   return { pick: '单项选择', number: '数值填空', written: '纸笔作答' }[q.type]
@@ -273,10 +273,15 @@ pages.run = () => {
       available = !blind && !view
     if (help)
       body +=
-        '<aside class="help"><b>第一步</b>　' + esc(q.hint) + (help === 2 ? principle(s) : '') + '</aside>'
+        '<aside class="help"><b>第一步</b>　' +
+        esc(q.hint) +
+        (help === 2 ? hintLesson(s) + principle(s) : '') +
+        '</aside>'
     body +=
       '<div class="answerbar"><div class="actions">' +
-      (available && help < 2 ? btn(icon('bulb') + (help ? '回看原理' : '给个提示'), 'help', 'text') : '') +
+      (available && help < 2
+        ? btn(icon('bulb') + (help ? '看图解与原理' : '给个提示'), 'help', 'text')
+        : '') +
       (!view ? btn('暂时不会', 'skip', 'text muted') : '') +
       '</div>' +
       action(written ? (view ? '确认自评' : '完成，核对步骤') : '提交答案', 'submit') +
@@ -303,8 +308,18 @@ pages.run = () => {
       icon('down') +
       '</summary>' +
       principle(s) +
+      (s.custom
+        ? ''
+        : '<details class="solution"><summary>' +
+          icon('book', 16) +
+          '展开知识图解' +
+          icon('down', 15) +
+          '</summary>' +
+          hintLesson(s) +
+          '</details>') +
       '</details>' +
       '<div class="answerbar"><div class="actions">' +
+      (s.custom ? '' : btn(icon('book', 16) + '讲解与真题', 'go:lesson/' + s.id, 'text')) +
       (labFor(s) ? btn(icon('flask') + '去实验室', 'go:lab/' + labFor(s), 'text') : '') +
       '</div>' +
       action(isEnd ? '查看结果' : '下一题', isEnd ? 'finish' : 'next') +

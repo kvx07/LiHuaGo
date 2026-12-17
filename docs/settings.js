@@ -50,7 +50,7 @@ handlers.settings = () => {
       '</div><p role="status" class="importstatus" id="message"></p>' +
       '<h3>关于理化岛</h3><p>按人教版高中教材组织 ' +
       count +
-      ' 个考点和专题，覆盖 47 章主线及选修拓展。题目为原创训练，主攻标签依据模型复用和解题价值划分，不代表历年考频。实验索引参照 2017 年版 2020 年修订课标，考试范围以当地当届要求为准。</p><a href="https://github.com/kvx07/LiHuaGo" target="_blank" rel="noopener" class="text">项目仓库与问题反馈 ' +
+      ' 个考点和专题，覆盖 47 章主线及选修拓展。闯关题为原创训练。真题库单独标明原卷出处、题号、教学难度和统计方法。主攻标签依据整卷样本排序。实验模拟参照 2017 年版 2020 年修订课标，考试范围以当地当届要求为准。</p><a href="https://github.com/kvx07/LiHuaGo" target="_blank" rel="noopener" class="text">项目仓库与问题反馈 ' +
       icon('arrow', 16) +
       '</a>'
   )
@@ -142,7 +142,14 @@ handlers.restore = () =>
     )
       throw Error()
     const arrays = ['history', 'reports'],
-      maps = ['answers', 'experiments', 'star', 'last', 'runs']
+      maps = [
+        'answers',
+        'experiments',
+        'star',
+        'last',
+        'runs',
+        ...['practicalDone', 'examStudy', 'seen'].filter((k) => Object.hasOwn(x, k)),
+      ]
     if (
       !arrays.every((k) => Array.isArray(x[k])) ||
       !maps.every((k) => x[k] && typeof x[k] === 'object' && !Array.isArray(x[k]))

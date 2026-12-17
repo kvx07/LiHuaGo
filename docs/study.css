@@ -1,0 +1,632 @@
+/* 图解课程、实验和真题索引 */
+.studyrow,
+.lessontrail,
+.exambars,
+.examinfo,
+.sourcebar,
+.studyvote,
+.pagepiece h2,
+.recall > summary,
+.solution > summary {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.studyrow + .studyrow {
+  border-top: 1px solid #e7ece9;
+}
+.studyrow {
+  gap: 20px;
+}
+.studyrow .skillrow {
+  min-width: 0;
+  flex: 1;
+}
+.studyrow .skillrow > svg {
+  display: none;
+}
+.faststart {
+  flex: none;
+  font-size: 14px;
+}
+.lessontrail,
+.exambars,
+.studyvote {
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.lessontrail {
+  margin-bottom: 20px;
+  font-size: 14px;
+}
+.lessontrail button {
+  white-space: normal;
+  text-align: left;
+}
+.lessontrail .text svg,
+.pagepiece h2 svg,
+.solution svg,
+.recall > summary svg,
+.related svg {
+  flex: none;
+}
+.studygrid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.65fr) minmax(300px, 1fr);
+  gap: 24px;
+  align-items: start;
+}
+.studygrid > * {
+  min-width: 0;
+}
+.pagepiece,
+.paperbody {
+  padding: 26px 30px;
+  margin-bottom: 20px;
+  overflow-wrap: anywhere;
+}
+.studygrid aside .pagepiece {
+  padding: 24px;
+}
+.pagepiece h2 {
+  font-size: 18px;
+}
+.pagepiece h2 svg,
+.doneflag,
+#practicalState {
+  color: var(--accent);
+}
+.doneflag {
+  margin-left: 10px;
+}
+.pagepiece .rowhead {
+  margin-bottom: 16px;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.studygrid .text,
+.exams .text,
+.sourcebar .text,
+.recall > summary,
+.solution > summary {
+  font-size: 14px;
+}
+.studygrid p,
+.examitem p,
+.hintlesson p,
+.method p {
+  margin: 12px 0;
+  line-height: 1.85;
+}
+.pagepiece > .actions {
+  margin-top: 20px;
+  justify-content: space-between;
+}
+.inquiry {
+  font: 700 22px/1.65 var(--serif);
+  color: var(--deep);
+  margin: 8px 0;
+}
+.derivation {
+  list-style: none;
+  margin: 20px 0;
+  padding: 0;
+  counter-reset: step;
+}
+.derivation li {
+  position: relative;
+  padding-left: 36px;
+  margin-bottom: 12px;
+  line-height: 1.9;
+  counter-increment: step;
+}
+.derivation li:before {
+  content: counter(step);
+  position: absolute;
+  left: 0;
+  top: 3px;
+  width: 23px;
+  text-align: center;
+  color: var(--accent);
+  background: var(--light);
+  font:
+    600 13px/23px ui-monospace,
+    monospace;
+  border-radius: 6px;
+}
+.teachingfig,
+.hintlesson svg {
+  max-width: 100%;
+}
+.teachingfig,
+.hintlesson {
+  margin: 15px 0;
+}
+.hintlesson p {
+  font-size: 15px;
+}
+.recall {
+  border-top: 1px solid var(--line);
+  margin-top: 20px;
+  padding-top: 15px;
+}
+.recall > summary,
+.solution > summary {
+  gap: 6px;
+  color: var(--accent);
+  font-weight: 600;
+  min-height: 32px;
+}
+.recall > summary {
+  font-size: 16px;
+}
+.recall > summary svg:last-child {
+  margin-left: auto;
+}
+.recalloptions,
+.related {
+  display: flex;
+  gap: 8px 14px;
+  flex-wrap: wrap;
+}
+.related {
+  margin: 13px 0 0;
+}
+.related .text {
+  white-space: normal;
+  text-align: left;
+  min-height: 32px;
+}
+.recalloptions .btn {
+  white-space: normal;
+  font-size: 14px;
+  padding: 6px 12px;
+}
+.recalloptions .matched,
+.btn.mini[aria-pressed='true'] {
+  background: var(--light);
+  border-color: var(--accent);
+  color: var(--accent);
+  opacity: 1;
+}
+.recalloptions .mismatch {
+  color: var(--warm);
+  border-color: var(--warm);
+}
+.matchresult {
+  font-size: 15px;
+  color: var(--deep);
+}
+.solution[open] {
+  padding: 12px 16px;
+  background: #f5f8f6;
+  border-radius: 8px;
+}
+.solution p,
+.studygrid aside p,
+.examitem p {
+  font-size: 15px;
+}
+.solution .actions {
+  gap: 8px;
+}
+.btn.mini {
+  padding: 5px 9px;
+  font-size: 13px;
+  min-height: 33px;
+}
+.studyvote {
+  border-top: 1px dashed #cfdcd6;
+  padding-top: 12px;
+}
+.frequency {
+  color: var(--accent);
+  font-size: 14px;
+  padding: 9px 12px;
+  background: var(--light);
+  border-radius: 6px;
+}
+.exambars {
+  margin: 10px 0 16px;
+}
+.exambars .actions {
+  gap: 8px;
+}
+.exams select {
+  padding: 8px 12px;
+  font-size: 14px;
+  min-width: 100px;
+  max-width: 100%;
+  height: 43px;
+  border: 1px solid var(--line);
+  background: white;
+  border-radius: 8px;
+  color: var(--deep);
+}
+.exams .search {
+  flex: 1;
+  min-width: 0;
+}
+.ranklist {
+  overflow: hidden;
+}
+.rankhead,
+.model > summary {
+  display: grid;
+  grid-template-columns: 33px minmax(0, 1fr) 20% 15% 9% 20px;
+  align-items: center;
+  gap: 12px;
+  padding: 16px 24px;
+  font-variant-numeric: tabular-nums;
+}
+.rankhead {
+  font-size: 14px;
+  color: var(--muted);
+  background: #edf3ef;
+  padding-block: 12px;
+}
+.rankhead span:first-child {
+  grid-column: 1/3;
+}
+.model + .model,
+.examitem + .examitem,
+.paperbody > .examitem,
+.matchbody {
+  border-top: 1px solid #e4ebe7;
+}
+.model[open] > summary,
+.model > summary:hover {
+  background: #f4f8f6;
+}
+.model > summary {
+  font-size: 15px;
+}
+.ranknum {
+  color: #6c827a;
+  font:
+    14px ui-monospace,
+    monospace;
+}
+.ranktitle {
+  display: grid;
+  gap: 2px;
+}
+.ranktitle b,
+.freqbar b {
+  font-weight: 600;
+}
+.ranktitle small {
+  font-size: 13px;
+}
+.freqbar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--accent);
+}
+.freqbar b {
+  min-width: 46px;
+}
+.freqbar i {
+  height: 6px;
+  border-radius: 2px;
+  width: min(100px, 55%);
+  background: linear-gradient(90deg, #258574 var(--share), #e4efea var(--share));
+}
+.matchbody {
+  padding: 18px 32px 4px 68px;
+}
+.rowhead.topiclinks {
+  justify-content: flex-start;
+  gap: 26px;
+  margin: 0;
+}
+.examitem {
+  padding: 18px 0;
+  overflow-wrap: anywhere;
+}
+.examinfo,
+.sourcebar {
+  flex-wrap: wrap;
+  gap: 4px 12px;
+}
+.examinfo b {
+  color: var(--deep);
+  font-size: 16px;
+}
+.examinfo small,
+.sourcebar small {
+  font-size: 13px;
+  color: var(--muted);
+}
+.sourcebar {
+  margin-top: 10px;
+}
+.sourcebar small {
+  flex: 1;
+  min-width: 80px;
+}
+.sourcebar a {
+  white-space: nowrap;
+}
+.lesson .sourcebar small {
+  order: 3;
+  flex: 0 0 100%;
+}
+.lesson .sourcebar {
+  justify-content: space-between;
+}
+.examfoot {
+  margin-top: 22px;
+  color: var(--muted);
+  font-size: 14px;
+}
+.papergrid {
+  display: grid;
+  grid-template-columns: 195px minmax(0, 1fr);
+  gap: 32px;
+  align-items: start;
+}
+.papergrid aside {
+  display: grid;
+  gap: 4px;
+}
+.method h3 {
+  font-size: 17px;
+  margin: 20px 0 10px;
+}
+#examList,
+.model {
+  scroll-margin-top: 14px;
+}
+.recap .actions {
+  margin: 15px 0;
+}
+@media (max-width: 1050px) {
+  nav {
+    gap: 21px;
+    margin-left: 10px;
+  }
+  .pagepiece,
+  .studygrid aside .pagepiece,
+  .paperbody {
+    padding: 20px;
+  }
+  .studygrid {
+    gap: 17px;
+    grid-template-columns: minmax(0, 1.45fr) minmax(290px, 1fr);
+  }
+  .studyrow {
+    gap: 13px;
+  }
+  .matchbody {
+    padding: 16px 22px;
+  }
+}
+@media (max-width: 880px) {
+  nav {
+    gap: 14px;
+    margin-left: 0;
+  }
+  .rankhead,
+  .model > summary {
+    grid-template-columns: 25px minmax(0, 1fr) 18% 15% 9% 16px;
+    gap: 8px;
+    padding: 13px 18px;
+  }
+  .papergrid {
+    gap: 14px;
+    grid-template-columns: 156px minmax(0, 1fr);
+  }
+}
+@media (max-width: 760px) {
+  .studygrid,
+  .papergrid {
+    display: block;
+  }
+  .lesson .sourcebar small {
+    order: 0;
+    flex: auto;
+  }
+  .papergrid aside {
+    display: flex;
+    overflow: auto;
+    margin-bottom: 12px;
+    gap: 7px;
+  }
+  .papergrid .book {
+    flex: none;
+    width: auto;
+    padding: 6px 12px;
+  }
+  .papergrid .book svg {
+    display: none;
+  }
+  .studyrow .dots {
+    display: none;
+  }
+  .studyrow .prio {
+    display: none;
+  }
+  .lessontrail .text {
+    font-size: 13px;
+  }
+  .ranklevel {
+    display: none;
+  }
+  .rankhead,
+  .model > summary {
+    grid-template-columns: 23px minmax(0, 1fr) 16% 18% 14px;
+    gap: 6px;
+    padding: 14px 13px;
+  }
+  .rankhead {
+    font-size: 13px;
+  }
+  .freqbar i {
+    display: none;
+  }
+}
+@media (max-width: 520px) {
+  .studyrow {
+    gap: 8px;
+  }
+  .studyrow .faststart {
+    font-size: 13px;
+  }
+  .inquiry {
+    font-size: 19px;
+  }
+  .pagepiece,
+  .studygrid aside .pagepiece,
+  .paperbody {
+    padding: 18px 16px;
+  }
+  .pagepiece .rowhead .text {
+    font-size: 13px;
+  }
+  .lesson .sourcebar small,
+  .exams .sourcebar small {
+    order: 3;
+    flex-basis: 100%;
+  }
+  .exams .sourcebar {
+    justify-content: space-between;
+  }
+  .exams .tools {
+    display: flex;
+    flex-flow: row nowrap;
+    align-items: center;
+    gap: 8px;
+  }
+  .exams .tools input {
+    width: 0;
+    flex: 1;
+  }
+  .exambars .actions,
+  .exambars .segments {
+    width: 100%;
+  }
+  .exambars select,
+  .exambars .segments button {
+    flex: 1;
+  }
+  .exams select {
+    padding: 5px;
+    font-size: 13px;
+    min-width: 84px;
+  }
+  .ranknum,
+  .model > summary small:not(.ranktitle small) {
+    display: none;
+  }
+  .rankhead,
+  .model > summary {
+    grid-template-columns: minmax(0, 1fr) 15% 20% 14px;
+    gap: 5px;
+    padding: 13px 11px;
+    font-size: 14px;
+  }
+  .rankhead span:first-child {
+    grid-column: 1;
+  }
+  .rankhead {
+    font-size: 12px;
+  }
+  .freqbar b {
+    min-width: 0;
+  }
+  .ranktitle small {
+    font-size: 12px;
+  }
+  .matchbody {
+    padding: 15px;
+  }
+  .solution[open] {
+    padding: 10px;
+  }
+}
+@media (max-width: 375px) {
+  nav {
+    gap: 3px;
+  }
+  nav a {
+    font-size: 12px;
+  }
+  .pagepiece .rowhead {
+    align-items: flex-start;
+  }
+}
+.annual {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 12px;
+  margin: 6px 0 15px;
+  max-width: 650px;
+}
+.annual small,
+.annual b {
+  display: block;
+  font-size: 14px;
+}
+.annual b {
+  font-variant-numeric: tabular-nums;
+  color: var(--deep);
+}
+.annual i {
+  display: block;
+  height: 4px;
+  background: linear-gradient(90deg, #258574 var(--share), #e4efea var(--share));
+  margin: 5px 0;
+}
+.exportrow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: -7px 0 12px;
+  gap: 14px;
+}
+.exportrow button {
+  white-space: nowrap;
+  flex: none;
+  font-size: 14px;
+}
+.exams .examfoot {
+  margin: 0 0 12px;
+}
+.quick .timer {
+  padding: 3px 8px;
+}
+.quick .btn {
+  gap: 5px;
+}
+.quick h3 {
+  overflow-wrap: anywhere;
+}
+@media (max-width: 500px) {
+  .annual {
+    gap: 9px;
+  }
+  .annual small,
+  .annual b,
+  .exportrow button {
+    font-size: 13px;
+  }
+  .exportrow small {
+    font-size: 12px;
+  }
+  .quick .btn {
+    min-height: 40px;
+    font-size: 14px;
+    padding: 7px 12px;
+  }
+}
+
+.compactlevel {
+  display: none;
+}
+@media (max-width: 760px) {
+  .compactlevel {
+    display: inline;
+  }
+}

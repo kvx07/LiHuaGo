@@ -99,6 +99,8 @@ function initial() {
     subject: 'P',
     answers: {},
     seen: {},
+    practicalDone: {},
+    examStudy: {},
     runs: {},
     last: {},
     experiments: {},
@@ -211,4 +213,91 @@ function transfer(code, name, [text, ans, hint, solution]) {
 }
 function firstSeen(s) {
   return Math.min(...s.qs.map((q) => stat(q).first ?? Infinity))
+}
+
+// 原有题号和关卡 ID 保持不变。学习排序是数据的视图，不重排章节数组。
+const notes = Object.create(null),
+  papers = [],
+  fieldExamples = []
+function teach(id, question, steps, example, solution, recall, check) {
+  if (!bySkill[id] || notes[id]) throw Error('讲解编号重复或不存在 ' + id)
+  notes[id] = { question, steps, example, solution, recall, check }
+}
+function paper(sub, year, region, url, source, rows) {
+  const p = { sub, year, region, url, source, id: sub + year + '-' + region }
+  p.items = rows.map(([num, points, level, tags, task, method, choice]) => ({
+    p,
+    num,
+    points,
+    level,
+    ids: tags.trim().split(/\s+/),
+    task,
+    method,
+    split: choice === '均摊',
+    weight: choice === '选考' ? 0.5 : 1,
+    key: p.id + '-' + num,
+  }))
+  papers.push(p)
+}
+// 只签入单题的出处不参与整卷分母计算。
+function singleExample(sub, year, region, url, source, row) {
+  paper(sub, year, region, url, source, [row])
+  const p = papers.pop()
+  p.extra = true
+  fieldExamples.push(p.items[0])
+}
+function examStats(sub, selection = papers) {
+  const sample = selection.filter((p) => p.sub === sub)
+  const table = Object.create(null)
+  for (const s of skills)
+    if (s.sub === sub && !s.custom)
+      table[s.id] = { s, total: sample.length, hits: 0, points: 0, items: [], level: 0, average: 0, score: 0 }
+  for (const p of sample) {
+    const visited = new Set()
+    for (const item of p.items) {
+      item.ids.forEach((id, i) => {
+        const a = table[id]
+        if (!a) throw Error(item.key + ' 考点不存在 ' + id)
+        if (!visited.has(id)) a.hits++
+        visited.add(id)
+        if (i === 0) a.points += item.points * item.weight
+        a.items.push(item)
+        a.level += item.level
+      })
+    }
+  }
+  for (const a of Object.values(table)) {
+    if (!a.hits) continue
+    a.average = a.points / a.total
+    a.level /= a.items.length
+    a.score = (50 * a.hits) / a.total + 35 * Math.min(a.average / 8, 1) + (15 * (4 - a.level)) / 3
+    a.items.sort((x, y) => y.p.year - x.p.year || x.level - y.level || x.num - y.num)
+  }
+  return Object.values(table).sort(
+    (a, b) => b.score - a.score || b.points - a.points || a.s.id.localeCompare(b.s.id)
+  )
+}
+const topicStats = Object.create(null)
+function indexExams() {
+  for (const sub of ['P', 'C']) {
+    const data = examStats(sub)
+    // 每科前 1/3 主攻，其余保留基础课，另列课本选修拓展。
+    const top = new Set(
+      data
+        .filter((a) => a.hits && a.s.ch.book !== '选修拓展')
+        .slice(0, Math.ceil(data.length / 3))
+        .map((a) => a.s.id)
+    )
+    data.forEach((a, i) => {
+      a.rank = i + 1
+      topicStats[a.s.id] = a
+      if (a.s.ch.book !== '选修拓展') a.s.priority = top.has(a.s.id) ? 1 : 2
+    })
+  }
+}
+function examScore(s) {
+  return topicStats[s.id]?.score || 0
+}
+function byFocus(a, b) {
+  return examScore(b) - examScore(a) || a.priority - b.priority
 }

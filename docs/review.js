@@ -9,7 +9,7 @@ function smart(qs, n) {
     used = new Set(),
     arr = []
   function value(q) {
-    return (missed(q) ? 50 : due(q) ? 35 : stat(q).attempts ? 0 : 16) + (q.s.priority === 1 ? 6 : 0)
+    return (missed(q) ? 50 : due(q) ? 35 : stat(q).attempts ? 0 : 16) + examScore(q.s) / 10
   }
   for (const q of list)
     if (!used.has(q.s)) {
@@ -106,7 +106,9 @@ pages.review = () => {
     subSkills().filter(mastered).length +
     ' 关稳定</b><p class="muted ruletext">独立完成四阶训练算过关。过关且在首次学习至少七天后独立完成迁移题，记为稳定。</p>' +
     (last ? btn('查看上次结果' + icon('arrow'), 'go:result/' + last.date, 'text') : '') +
-    '</div></div></aside></div>'
+    '</div></div>' +
+    recallPanel() +
+    '</aside></div>'
 }
 handlers.diag = () => {
   pop(
@@ -124,12 +126,12 @@ handlers.diagnose = () => {
       (chosen === 'first' ? s.ch.i === 0 : chosen === 'comp' ? s.ch.book.startsWith('必修') : true)
   )
   const bybook = []
-  for (const s of shuffle(pool)) {
+  for (const s of shuffle(pool).sort(byFocus)) {
     bybook[s.ch.i] ??= []
     bybook[s.ch.i].push(s)
   }
   const first = bybook.filter(Boolean).map((s) => s[0]),
-    rest = shuffle(pool.filter((s) => !first.includes(s)))
+    rest = shuffle(pool.filter((s) => !first.includes(s))).sort(byFocus)
   const list = [...first, ...rest].slice(0, 6)
   const qs = list.map(
     (s, i) =>

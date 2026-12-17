@@ -1,0 +1,114 @@
+// Regenerate a reviewable, row-by-row index from the scripts actually included on Pages.
+import { readFileSync, writeFileSync, mkdirSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
+import path from 'node:path'
+import vm from 'node:vm'
+const base = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
+const read = (name) => readFileSync(path.join(base, 'docs', name), 'utf8')
+const scripts = [...read('index.html').matchAll(/<script src="(.*?)"/g)].map((m) => m[1])
+const result = []
+const context = vm.createContext({ result })
+for (const file of scripts) {
+  if (file === 'core.js' || file.startsWith('data/')) vm.runInContext(read(file), context, { filename: file })
+}
+vm.runInContext(
+  `
+indexExams()
+for(const sub of ['P','C']){
+ const sample=papers.filter(p=>p.sub===sub).sort((a,b)=>a.year-b.year||a.region.localeCompare(b.region,'zh'))
+ const extra=fieldExamples.filter(it=>it.p.sub===sub)
+ const ranked=examStats(sub)
+ const line=it=>paperLines[it.p.id]?.[it.num-1]
+ const url=it=>it.p.url+(line(it)?'#L'+line(it):it.p.url.endsWith('题目.md')?'#第'+it.num+'题':'')
+ const items=[...sample.flatMap(p=>p.items),...extra]
+ result.push({
+  name:subjects[sub],
+  summary:ranked.map((a,i)=>[i+1,a.s.id,a.s.name,priorities[a.s.priority],a.hits,a.total,a.items.length,
+    ...[a.points,a.average,a.level||null,a.score].map(v=>v===null?'':Number(v.toFixed(3))),
+    ...[2022,2023,2024,2025,2026].map(year=>new Set(a.items.filter(it=>it.p.year===year).map(it=>it.p.id)).size)]),
+  rows:items.map(it=>[it.p.extra?'补充':'整卷',it.p.year,it.p.region,it.num,it.points,it.split?'均摊估计':it.weight<1?'二选一':'单题',it.weight,it.level,it.ids[0],it.ids.slice(1).join(' '),it.task,it.method,url(it)]),
+  papers:sample.map(p=>[p.year,p.region,p.items.length,p.items.filter(it=>it.split).length,p.items.filter(it=>it.weight<1).length,p.source,p.url]),
+ })
+}
+`,
+  context
+)
+const out = path.join(base, 'data')
+mkdirSync(out, { recursive: true })
+function write(name, content) {
+  const file = path.join(out, name)
+  if (process.argv.includes('--check')) {
+    if (readFileSync(file, 'utf8') !== content) throw Error('Stale exam index: ' + name)
+  } else writeFileSync(file, content)
+}
+function csv(rows) {
+  return (
+    '\uFEFF' +
+    rows.map((row) => row.map((v) => '"' + String(v).replaceAll('"', '""') + '"').join(',')).join('\n') +
+    '\n'
+  )
+}
+write(
+  'topics.csv',
+  csv([
+    [
+      '科目',
+      '顺位',
+      '考点编号',
+      '考点',
+      '课程分类',
+      '命中卷数',
+      '总卷数',
+      '关联题量',
+      '归入分值',
+      '卷均分值',
+      '平均教学难度',
+      '综合分',
+      '2022命中卷数',
+      '2023命中卷数',
+      '2024命中卷数',
+      '2025命中卷数',
+      '2026命中卷数',
+    ],
+    ...result.flatMap((t) => t.summary.map((row) => [t.name, ...row])),
+  ])
+)
+write(
+  'questions.csv',
+  csv([
+    [
+      '科目',
+      '取样',
+      '年份',
+      '试卷',
+      '题号',
+      '分值',
+      '分值口径',
+      '计分权重',
+      '教学难度',
+      '主考点',
+      '关联考点',
+      '题意摘要',
+      '快速思路',
+      '来源',
+    ],
+    ...result.flatMap((t) => t.rows.map((row) => [t.name, ...row])),
+  ])
+)
+let md =
+  '# 新高考整卷样本\n\n整卷按卷面总分 100 分核算。选考题保留两个题号，各按一半权重计分。均摊题只有题组总分可核，在组内等分估算。[逐题索引](questions.csv) 另含补充例题，不进入整卷统计。排序规则见 [项目说明](../README.md)。\n'
+for (const t of result) {
+  md +=
+    '\n## ' +
+    t.name +
+    '\n\n| 年份 | 试卷 | 题号数 | 均摊题数 | 二选一题号数 | 原卷来源 |\n| --- | --- | ---: | ---: | ---: | --- |\n'
+  for (const [year, region, n, est, opt, label, source] of t.papers) {
+    md +=
+      '| ' + [year, region, n, est, opt, '[' + label + '](' + encodeURI(source) + ')'].join(' | ') + ' |\n'
+  }
+}
+write('README.md', md)
+console.log(
+  'Exam index',
+  result.map((t) => [t.name, t.papers.length, t.rows.length, t.summary.length])
+)

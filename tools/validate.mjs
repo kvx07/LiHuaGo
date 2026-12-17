@@ -71,3 +71,52 @@ console.log('Total',Object.keys(questions).length,counts)
 `,
   env
 )
+
+// Validate full papers and every association independently from the rendered UI.
+vm.runInContext(
+  `
+indexExams()
+const paperSet=new Set(), questionSet=new Set(), statements=new Set()
+const textOK=t=>typeof t==='string' && t.trim().length>0
+for(const s of skills){
+ const n=notes[s.id], a=topicStats[s.id]
+ assert(n && n.steps.length===3 && [n.question,...n.steps,n.example,n.solution,n.recall,n.check].every(textOK),s.id+' missing lesson')
+ assert(a.items.length || fieldExamples.some(q=>q.ids.includes(s.id)), s.id+' no real example')
+}
+for(const p of [...papers,...fieldExamples.map(it=>it.p)]){
+ assert(p.year>=2022 && p.year<=2026 && Number.isInteger(p.year),p.id)
+ assert(subjects[p.sub] && /^https:\\/\\//.test(p.url) && textOK(p.source),p.id)
+ assert(!paperSet.has(p.id),'duplicate paper '+p.id)
+ if(!p.extra) {
+   paperSet.add(p.id)
+   assert(p.items.length>=10 && Math.abs(p.items.reduce((t,q)=>t+q.points*q.weight,0)-100)<1e-7,p.id+' total')
+   assert([0,2].includes(p.items.filter(it=>it.weight===0.5).length),p.id+' invalid option count')
+   assert(p.items.every((it,i)=>it.num===i+1),p.id+' numbering')
+ }
+ for (const it of p.items){
+   const key=it.key
+   assert(Number.isInteger(it.num)&&it.num>0 && it.points>0 && [1,2,3].includes(it.level),key)
+   assert(textOK(it.task) && textOK(it.method) && it.method.length>=14,key+' incomplete')
+   assert(it.ids.length && new Set(it.ids).size===it.ids.length && it.ids.every(id=>bySkill[id].sub===p.sub),key)
+   assert(!questionSet.has(key) && !statements.has(it.task),key+' duplicate')
+   questionSet.add(key)
+   statements.add(it.task)
+ }
+}
+for(const sub of ['P','C']){
+ const sample=papers.filter(p=>p.sub===sub)
+ assert.equal(new Set(sample.map(p=>p.year)).size,5)
+ const rows=examStats(sub)
+ assert(Math.abs(rows.reduce((t,r)=>t+r.points,0)-sample.length*100)<1e-7,'points counted twice')
+ for(const a of rows){
+   assert.equal(a.hits,new Set(a.items.map(it=>it.p.id)).size)
+   assert.equal(a.items.length,sample.flatMap(p=>p.items).filter(it=>it.ids.includes(a.s.id)).length)
+   assert(a.hits<=a.total && a.score>=0 && a.score<=100 && a.level<=3,a.s.id)
+ }
+ const items=sample.flatMap(p=>p.items)
+ console.log(sub,sample.length,'complete papers:',items.length,'questions,',items.filter(it=>it.split).length,'equal allocations,',fieldExamples.filter(it=>it.p.sub===sub).length,'supplemental')
+}
+console.log('Verified', Object.keys(notes).length, 'lessons and', questionSet.size,'exam items')
+`,
+  env
+)

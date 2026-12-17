@@ -17,7 +17,8 @@ function labLinks(k) {
     (k === 'balance' ? btn('练习 · 平衡移动' + icon('arrow'), 'learn:C10-3', 'text') : '')
   )
 }
-pages.lab = (k) => {
+pages.lab = (k, index) => {
+  if (k === 'experiment' && Number.isInteger(+index) && experimentsList[+index]) return practicalPage(+index)
   const labs = Object.keys(stations).filter((i) => stations[i][0] === ss())
   if (!labs.includes(k) && k !== 'experiments') k = labs[0]
   const list = experimentsList
@@ -37,7 +38,11 @@ pages.lab = (k) => {
       .join('') +
     '</div>' +
     (k === 'experiments'
-      ? '<p class="muted">这里记录预习与复盘进度。实际操作请在学校实验室按教师指导完成。</p><div class="sect">' +
+      ? '<p class="muted">模拟完成 ' +
+        list.filter((l) => db.practicalDone[l.i]).length +
+        ' / ' +
+        list.length +
+        '　·　请在教师指导下完成真实实验。</p><div class="sect">' +
         list
           .map(
             (l, index) =>
@@ -45,6 +50,7 @@ pages.lab = (k) => {
               String(index + 1).padStart(2, '0') +
               '</small><span>' +
               esc(l.name) +
+              (db.practicalDone[l.i] ? '<small class="doneflag">已模拟</small>' : '') +
               '</span><small id="labtag' +
               l.i +
               '">' +
@@ -53,7 +59,14 @@ pages.lab = (k) => {
               icon('down', 16) +
               '</summary><p>' +
               esc(l.test) +
-              '</p><details class="memo"><summary>核对实验思路' +
+              '</p><div class="actions">' +
+              btn(
+                icon('flask') + (db.practicalDone[l.i] ? '再次模拟' : '开始模拟'),
+                'go:lab/experiment/' + l.i,
+                'btn primary'
+              ) +
+              btn('知识讲解' + icon('book'), 'go:lesson/' + labTopics[l.i][0], 'text') +
+              '</div><details class="memo"><summary>核对实验思路' +
               icon('down') +
               '</summary><p>' +
               esc(l.desc) +
@@ -502,6 +515,7 @@ function setupIsland(el, chem) {
     (b) =>
       (b.onclick = () => {
         prediction = +b.dataset.pred
+        $('prediction').textContent = ''
         el.querySelectorAll('[data-pred]').forEach((c) => {
           c.classList.toggle('primary', c === b)
           c.setAttribute('aria-pressed', c === b ? 'true' : 'false')
@@ -560,4 +574,33 @@ function setupIsland(el, chem) {
     }
     anim = requestAnimationFrame(run)
   }
+}
+
+function practicalPage(index) {
+  const [code, name, test, desc, trap] = experimentsList[index]
+  const next = experimentsList[index + 1]?.[0]?.[0] === ss()
+  $('app').innerHTML =
+    `<div class="lessontrail">${btn(icon('back', 16) + '必做实验', 'go:lab/experiments', 'text muted')}
+   <span id="practicalState" role="status">${db.practicalDone[index] ? '已完成模拟' : '模拟中'}</span></div>
+   ${title(name, test)}
+   <section class="surface labcard"><div id="practical"></div>
+   <details class="memo"><summary>复盘原理与误差${icon('down')}</summary><p>${esc(desc)}</p>
+    <p class="formula">${esc(trap)}</p><label class="toggle"><input id="checkedLab" type="checkbox" ${db.experiments[index] ? 'checked' : ''}>已复盘</label></details>
+   <div class="actions lablinks">${labTopics[index].map((id) => btn(icon('book') + esc(bySkill[id].name), 'go:lesson/' + id, 'text')).join('')}
+   ${currentRun() ? btn('继续训练', 'resume', 'btn') : btn('练习本考点', 'learn:' + labTopics[index][0], 'btn')}
+   ${next ? btn('下一项实验' + icon('arrow'), 'go:lab/experiment/' + (index + 1), 'text') : btn('返回实验列表', 'go:lab/experiments', 'text')}</div></section>
+   <p class="examfoot">模拟中的数据按教学模型生成。真实实验请在学校实验室按教师指导完成。</p>`
+  $('checkedLab').onchange = (e) => {
+    db.experiments[index] = e.target.checked
+    save()
+  }
+  $('practical').addEventListener('practical-complete', (e) => {
+    if (e.detail.index !== index) return
+    db.practicalDone[index] = true
+    save()
+    $('practicalState').textContent = '已完成模拟'
+    toast('模拟已完成，可展开下方的原理与误差复盘。')
+  })
+  const startLab = ss() === 'P' ? setupPhysicsPractical : setupChemistryPractical
+  startLab($('practical'), index)
 }
