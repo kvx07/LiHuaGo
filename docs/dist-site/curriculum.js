@@ -111,6 +111,7 @@ function initial() {
     practicalDone: {},
     benches: {},
     examStudy: {},
+    pairs: {},
     runs: {},
     last: {},
     experiments: {},

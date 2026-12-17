@@ -139,7 +139,7 @@ function render(scroll = true) {
         : target === 'experiment'
           ? experimentsList[Number(detail)]?.[0]?.[0]
           : stations[target]?.[0]
-  if (route === 'exams' || route === 'expedition') deep = target
+  if (route === 'exams' || route === 'expedition' || route === 'pairs') deep = target
   if (route === 'errors') deep = detail
   if (route === 'course') deep = chapters[target]?.sub
   if (['P', 'C'].includes(deep) && deep !== db.subject) {
@@ -148,7 +148,8 @@ function render(scroll = true) {
   }
   const playing = route === 'run'
   const current =
-    navs.find((v) => v[0] === route) || (route === 'expedition' ? ['expedition', '灯塔挑战'] : null)
+    navs.find((v) => v[0] === route) ||
+    (route === 'expedition' ? ['expedition', '灯塔挑战'] : route === 'pairs' ? ['pairs', '真题对读'] : null)
   document.title =
     (route === 'lesson'
       ? bySkill[args[0]]?.name || '知识讲解'
@@ -173,6 +174,7 @@ function render(scroll = true) {
               '" ' +
               (route === k ||
               (route === 'lesson' && k === 'course') ||
+              (route === 'pairs' && k === 'exams') ||
               (route === 'expedition' && k === 'home')
                 ? 'aria-current="page"'
                 : '') +
@@ -248,8 +250,8 @@ handlers.sub = (k) => {
           ? 'errors/' + args[0] + '/' + k
           : route === 'lesson'
             ? 'course'
-            : route === 'expedition'
-              ? 'expedition/' + k
+            : route === 'expedition' || route === 'pairs'
+              ? route + '/' + k
               : navs.some((a) => a[0] === route)
                 ? route
                 : 'home',
@@ -436,6 +438,7 @@ const progressStore = (() => {
   }
   function protectedEntry(name, key) {
     return (
+      (name === 'pairs' && route === 'pairs' && args[1] === key) ||
       (name === 'runs' && route === 'run' && key === ss()) ||
       (name === 'treks' && route === 'expedition' && key === ss()) ||
       (name === 'benches' && route === 'lab' && args[0] === 'experiment' && args[1] === key) ||
@@ -8299,19 +8302,34 @@ let examView = { sub: '', region: '', year: '', mode: 'rank', search: '', sort: 
 function paperDiagram(item) {
   return item.p.sub === 'P' ? examVisualP(item) : examVisualC(item)
 }
+function examLink(href, label, origin, role) {
+  return `<a class="text ${role}" href="${esc(href)}" target="_blank" rel="noopener noreferrer" title="${esc(origin)}">${esc(label)}${icon('external', 15)}</a>`
+}
 function examSource(item) {
+  const booklet = studentBooklet(item)
+  if (booklet) {
+    const label = `学生卷第 ${booklet.location} 页${booklet.label === String(item.num) ? '' : ` · 第 ${booklet.label} 题`}`
+    return examLink(booklet.url, label, '打开高考物理真题档案学生版 PDF，含题图和选项', 'student-paper')
+  }
   const p = item.p
-  const line = typeof paperLines === 'undefined' ? null : paperLines[p.id]?.[item.num - 1]
-  return (
-    '<a class="text" href="' +
-    esc(p.url + (line ? '#L' + line : p.url.endsWith('题目.md') ? '#第' + item.num + '题' : '')) +
-    '" target="_blank" rel="noopener noreferrer" title="' +
-    esc(p.source) +
-    '">' +
-    (p.url.endsWith('.docx') ? '查原卷 DOCX' : p.url.includes('.tex') ? '原题定位' : '查原卷') +
-    icon('external', 15) +
-    '</a>'
+  return examLink(
+    fixedSource(item),
+    p.url.endsWith('.docx') ? '查原卷 DOCX' : p.url.includes('.tex') ? '原题定位' : '查原卷',
+    p.source,
+    'original-paper'
   )
+}
+function sourceCredit(item) {
+  const note = sourceNote(item)
+  const fallback = studentBooklet(item)
+    ? examLink(fixedSource(item), '查题源', item.p.source, 'original-paper')
+    : ''
+  const reference = note?.[1] ? examLink(note[1], '对照卷 · ' + note[2], '核对卷面分值', 'proof-paper') : ''
+  const credit =
+    fallback || note
+      ? `<div class="examcredits">${fallback}<small>${esc(item.p.source)}</small>${note ? `<p>${esc(note[0])}${reference}</p>` : ''}</div>`
+      : ''
+  return credit
 }
 function examLabel(item) {
   const { p, num } = item
@@ -8326,10 +8344,10 @@ function questionCard(item, topic = '') {
    <div class="examinfo"><b>${esc(examLabel(item))}</b><small>${weight < 1 ? '选考 · ' : ''}${split ? '约 ' : ''}${points} 分${split ? '（均摊）' : ''}　${difficulty[level]}${p.extra ? ' · 补充例题' : topic && topic !== primary ? ' · 关联考点' : ''}</small></div>
    <p>${esc(task)}</p>${paperDiagram(item)}
    <details class="solution"><summary>${icon('bolt', 16)}快速解题思路${icon('down', 14)}</summary>
-   <p>${esc(method)}</p>
+   <p>${esc(method)}</p>${sourceCredit(item)}
    <div class="studyvote"><small>这道题的切入点能独立想出吗？</small>${selfRate('exam', key, seen)}</div>
    <div class="related">${ids.map((id) => btn(icon('book', 15) + esc(bySkill[id].name), 'go:lesson/' + id, 'text')).join('')}</div></details>
-   <div class="sourcebar">${examSource(item)}<small>${esc(p.source)}</small>${btn('练同类题' + icon('arrow', 15), 'learn:' + owner.id, 'text')}</div>
+   <div class="sourcebar">${examSource(item)}${studentBooklet(item) ? '' : '<small>' + esc(p.source) + '</small>'}${btn('练同类题' + icon('arrow', 15), 'learn:' + owner.id, 'text')}</div>
   </article>`
 }
 function selfRate(kind, key, seen) {
@@ -8404,6 +8422,7 @@ function topicExamples(s, items) {
   const list = [...items, ...extra]
   return (
     annualBreakdown(s, sampleFor()) +
+    pairDoor(s) +
     '<div class="rowhead topiclinks">' +
     btn(icon('book') + '知识讲解', 'go:lesson/' + s.id, 'text') +
     btn('开始闯关' + icon('arrow', 16), 'learn:' + s.id, 'text') +
@@ -8544,6 +8563,7 @@ pages.exams = (sub, id) => {
       '2022 – 2026 新高考样本　 /　' + sample.length + ' 份整卷 · ' + n + ' 道题。逐题查出处、看速解。',
       '<div class="actions">' +
         btn(icon('chart') + '统计口径', 'examMethod', 'text') +
+        (comparisonList().length ? btn(icon('layers') + '真题对读', 'go:pairs/' + ss(), 'btn') : '') +
         btn(icon('bolt') + '真题速练', 'sprint:exam', 'btn') +
         '</div>'
     ) +
@@ -9274,7 +9294,7 @@ pages.lesson = (id) => {
           <section class="surface pagepiece paper-piece" id="paperPiece" tabindex="-1">
             <div class="rowhead"><h2>${pixelArt('chart', 26)}真题怎么考</h2>${btn('统计口径', 'examMethod', 'text muted')}</div>
             <div class="frequency">${a.hits} / ${a.total} 份样卷涉及　·　主考点卷均 ${rankFmt(a.average)} 分</div>
-            ${featuredQuestions(s)}
+            ${pairDoor(s)}${featuredQuestions(s)}
           </section>
           ${readMore(s)}
         </aside>
@@ -9915,6 +9935,2816 @@ handlers.ground = (id) => {
       result.tabIndex = -1
       result.focus()
     }
+}
+;
+// comparison-art.js
+'use strict'
+const comparisonArt = Object.create(null)
+function pairedFigure(pair, i) {
+  if (i === 2 || !comparisonArt[pair.id]) return ''
+  return comparisonArt[pair.id](i)
+}
+;(() => {
+  const {
+    ink,
+    teal,
+    gold,
+    rust,
+    gray,
+    pale,
+    warm,
+    blue,
+    sky,
+    white,
+    t,
+    p,
+    l,
+    b,
+    o,
+    ellipse,
+    rep,
+    g,
+    arrow,
+    dim,
+    lab,
+    graph,
+    pic,
+    grid,
+    wave,
+    cup,
+    drop,
+    split,
+    particle,
+  } = plateKit
+  const plot = (name, body, y = 'U', x = 'I') =>
+    pic(
+      name,
+      grid(67, 15, 228, 84, 38, 21) +
+        arrow(67, 99, 311, 99, gray) +
+        arrow(67, 99, 67, 6, gray) +
+        t(44, 17, y) +
+        t(324, 104, x) +
+        t(56, 114, 'O', gray, 13) +
+        body,
+      121
+    )
+  comparisonArt['P12-3'] = (i) =>
+    i
+      ? plot(
+          '两张图上的截距。图Ⅰ的纵轴读数为 1.80 V，图Ⅱ的横轴读数为 0.40 A。',
+          l(67, 17, 272.2, 99, teal, 2.6) +
+            l(67, 21.56, 295, 99, rust, 2.6) +
+            o(67, 17, 3, teal, teal) +
+            t(54, 38, '1.80', teal, 13, 'end') +
+            o(295, 99, 3, rust, rust) +
+            t(295, 116, '0.40', rust) +
+            t(135, 78, '图Ⅰ', teal) +
+            t(226, 52, '图Ⅱ', rust),
+          'U/V',
+          'I/A'
+        )
+      : plot(
+          '修正横坐标，在同一电压下横坐标增加 U 除以电压表内阻。',
+          l(67, 30, 260, 99, ink, 2) +
+            o(130, 52.5, 4, teal, teal) +
+            arrow(138, 52.5, 209, 52.5, rust) +
+            o(214, 52.5, 4, white, rust) +
+            t(181, 37, '＋U/Rᵥ', rust, 15) +
+            t(120, 75, 'I', ink) +
+            t(236, 76, 'I＋U/Rᵥ', rust)
+        )
+  comparisonArt['P15-2'] = (i) =>
+    i
+      ? pic(
+          '纵轴为线长 l，横轴为周期平方。画直线时没有要求经过原点。',
+          grid(62, 12, 238, 91, 34, 22.75) +
+            arrow(62, 84, 314, 84, gray) +
+            arrow(62, 108, 62, 6, gray) +
+            t(43, 15, 'l') +
+            t(331, 90, 'T²') +
+            t(48, 99, 'O', gray) +
+            l(62, 103, 296, 13, teal, 2) +
+            rep(5, (i) => o(127 + 39 * i, 78 - 15 * i, 4, white, teal, 2)) +
+            l(62, 103, 35, 103, rust, 1.5, '3 3') +
+            t(25, 109, '?', rust, 16),
+          121
+        )
+      : pic(
+          '悬点到球顶之间是线长 l。球顶到球心还隔着半径 r。',
+          p('M89 14H245', ink, 3) +
+            rep(15, (j) => l(96 + 10 * j, 14, 103 + 10 * j, 7, gray, 1)) +
+            o(157, 14, 3, ink) +
+            l(157, 14, 157, 73) +
+            o(157, 93, 20, warm, rust, 2) +
+            o(157, 93, 3, rust, rust) +
+            l(157, 73, 157, 93, rust) +
+            l(157, 73, 214, 73, gray, 1, '4 4') +
+            l(157, 93, 214, 93, gray, 1, '4 4') +
+            p('M210 14v59m-5 0h10', teal, 1.6) +
+            l(210, 73, 210, 93, rust, 1.6) +
+            t(226, 49, 'l', teal, 16) +
+            t(226, 87, 'r', rust, 16) +
+            t(118, 99, '球心', rust, 14, 'end') +
+            t(135, 41, '悬点', teal, 14, 'end'),
+          121
+        )
+})()
+;
+// contrasts-motion.js
+;(() => {
+  const {
+    ink,
+    teal,
+    gold,
+    rust,
+    gray,
+    pale,
+    warm,
+    blue,
+    sky,
+    white,
+    t,
+    p,
+    l,
+    b,
+    o,
+    ellipse,
+    rep,
+    g,
+    arrow,
+    dim,
+    lab,
+    graph,
+    pic,
+    grid,
+    wave,
+    cup,
+    drop,
+    split,
+    particle,
+    compare,
+    flow,
+  } = plateKit
+  const A = comparisonArt
+  const axes = (y, x, h = 97) =>
+    arrow(48, h, 318, h, gray) +
+    arrow(48, h, 48, 7, gray) +
+    t(332, h + 5, x) +
+    (y === 'v' ? t(44, 50, 'v/(m/s)', ink, 12, 'end') : t(24, 18, y)) +
+    t(36, h + 15, 'O', gray, 13)
+  A['P01-1'] = (i) =>
+    i
+      ? pic(
+          '沿弯曲道路从甲地到乙地。道路长 7500 km，直线距离 2000 km。',
+          p('M34 66 C72 -46 103 138 153 66 S220 8 237 55 S274 128 326 66', teal, 3) +
+            l(34, 66, 326, 66, rust, 1.6, '5 4') +
+            t(177, 92, '2,000 km', rust) +
+            t(123, 20, '7,500 km', teal) +
+            o(34, 66, 4) +
+            o(326, 66, 4) +
+            t(34, 90, '甲') +
+            t(326, 45, '乙'),
+          121
+        )
+      : pic(
+          '哑铃由下向上移动 0.50 m 后放回。',
+          rep(2, (j) =>
+            g(
+              158,
+              j ? 94 : 28,
+              b(-39, -3, 78, 6, gray, ink, 1) +
+                rep(
+                  2,
+                  (k) =>
+                    b(k ? 28 : -37, -15, 9, 30, j ? pale : warm, ink, 2) +
+                    b(k ? 37 : -44, -10, 7, 20, ink, ink, 1)
+                )
+            )
+          ) +
+            arrow(94, 94, 94, 28, teal) +
+            arrow(222, 28, 222, 94, rust) +
+            t(55, 67, '0.50 m') +
+            t(284, 66, '× 10 组', teal),
+          121
+        )
+  A['P01-2'] = (i) =>
+    pic(
+      i ? '时间 t 对树编号 N 的折线，先陡后缓。' : '位置 x 对时间 t 的折线，先陡后缓。',
+      grid(48, 13, 244, 84, 61, 21) +
+        axes(i ? 't' : 'x', i ? 'N' : 't') +
+        p('M48 97 170 34 292 13', i ? rust : teal, 2.6) +
+        l(170, 34, 170, 97, gray, 1.2, '3 3') +
+        rep(5, (k) =>
+          o(48 + 61 * k, 97 - 31.5 * Math.min(k, 2) - 10.5 * Math.max(0, k - 2), 3, white, i ? rust : teal)
+        ) +
+        t(170, 114, i ? '2' : '10') +
+        t(292, 114, i ? '4' : '20') +
+        t(134, 24, '前段', teal) +
+        t(241, 49, '后段', rust),
+      121
+    )
+  A['P02-1'] = (i) =>
+    pic(
+      i ? '速度起止均为零，在 2 秒时达峰。' : '速度从 60 线性减至 50 米每秒。',
+      axes('v', 't/s') +
+        (i
+          ? p('M48 97L168 24L288 97Z', teal, 2, pale) +
+            l(168, 24, 168, 97, gray, 1.4, '4 4') +
+            t(168, 17, 'vₘ', rust) +
+            t(168, 114, '2') +
+            t(288, 114, '4')
+          : p('M48 19L288 32V97H48Z', teal, 2, pale) +
+            t(30, 24, '60', ink, 13) +
+            t(288, 24, '50') +
+            t(288, 114, '200') +
+            t(169, 67, '匀减速', teal)),
+      121
+    )
+  A['P02-2'] = (i) =>
+    pic(
+      i ? '从 30 米每秒开始制动，2 秒时仍在制动。' : '速度降到零后保持静止。',
+      axes('v', 't/s') +
+        (i
+          ? p('M48 97V19L208 71V97Z', 'none', 0, pale) +
+            l(48, 19, 272, 91, teal, 2.5) +
+            l(208, 71, 208, 97, rust, 1.4, '3 3') +
+            t(208, 58, '?', rust, 17) +
+            t(24, 24, '30') +
+            t(226, 25, 'F＝2×10⁴ N', rust)
+          : p('M48 97V19L208 97Z', 'none', 0, pale) +
+            p('M48 19L208 97H288', teal, 2.5) +
+            t(24, 24, '10') +
+            t(249, 71, '停车', rust) +
+            t(288, 114, '3')) +
+        t(208, 114, '2'),
+      121
+    )
+  A['P02-3'] = (i) =>
+    i
+      ? pic(
+          '原子团竖直上升后又回落。',
+          l(162, 18, 162, 110, gray, 1, '4 4') +
+            rep(3, (k) =>
+              g(
+                162,
+                20 + 21 * k * k,
+                rep(7, (a) =>
+                  o(
+                    Math.cos(a * 0.9) * 8,
+                    Math.sin(a * 0.9) * 8,
+                    2,
+                    k === 0 ? warm : pale,
+                    k === 0 ? rust : teal
+                  )
+                )
+              )
+            ) +
+            arrow(123, 98, 123, 43) +
+            t(93, 75, '上行', teal) +
+            arrow(202, 43, 202, 98, rust) +
+            t(235, 75, '下行', rust) +
+            t(222, 24, '最高点', rust),
+          121
+        )
+      : pic(
+          '一块石头单独下落，另两块从同一高度绑在一起下落。',
+          l(46, 18, 312, 18, gray, 1, '4 4') +
+            o(92, 37, 18, pale, teal) +
+            o(234, 37, 18, pale, teal) +
+            o(268, 37, 16, warm, rust) +
+            b(214, 33, 73, 8, gold, ink, 3) +
+            rep(2, (j) => arrow(92 + 159 * j, 61, 92 + 159 * j, 92, gray)) +
+            t(92, 112, '单独') +
+            t(251, 112, '绑成整体'),
+          121
+        )
+})()
+;(() => {
+  const {
+    ink,
+    teal,
+    gold,
+    rust,
+    gray,
+    pale,
+    warm,
+    blue,
+    sky,
+    white,
+    t,
+    p,
+    l,
+    b,
+    o,
+    ellipse,
+    rep,
+    g,
+    arrow,
+    dim,
+    lab,
+    graph,
+    pic,
+    grid,
+    wave,
+    cup,
+    drop,
+    split,
+    particle,
+    compare,
+    flow,
+  } = plateKit
+  const A = comparisonArt
+  const floor = (x, y, w) =>
+    p(`M${x} ${y}h${w}`, ink, 2) +
+    rep(Math.floor(w / 12), (j) => l(x + 12 * j + 5, y + 1, x + 12 * j - 1, y + 7, gray, 1))
+  A['P03-1'] = (i) =>
+    i
+      ? pic(
+          '雪车在斜面上滑行，斜面对车的支持力垂直斜面向上。',
+          g(
+            174,
+            66,
+            floor(-130, 12, 260) +
+              p('M-40 -17H29Q53 -17 57 4H-27Z', teal, 1.8, pale) +
+              p('M-23 4v8h50l9 -8') +
+              arrow(1, 7, 1, -49, rust, 2),
+            18
+          ) +
+            t(225, 26, '支持力', rust) +
+            arrow(230, 58, 282, 75) +
+            t(268, 49, '下滑', teal),
+          121
+        )
+      : pic(
+          '接力时甲推乙，接触处产生相互作用。',
+          floor(36, 94, 288) +
+            rep(2, (j) =>
+              g(
+                135 + 80 * j,
+                55,
+                o(4, -21, 10, j ? warm : pale, j ? rust : teal) +
+                  p('M4 -11L-7 13 3 21 -16 35M-7 13L22 33M0 -3L20 3 39 -2', j ? rust : teal, 5) +
+                  l(-25, 36, -9, 36, ink, 2) +
+                  l(16, 35, 32, 35, ink, 2)
+              )
+            ) +
+            l(174, 53, 210, 60, teal, 4) +
+            t(93, 58, '甲', teal, 16) +
+            t(275, 58, '乙', rust, 16) +
+            arrow(206, 14, 266, 14),
+          121
+        )
+  A['P03-2'] = (i) =>
+    i
+      ? pic(
+          '墨条相对砚台向左滑动，砚台保持静止。',
+          floor(37, 94, 286) +
+            b(93, 69, 174, 25, pale, teal, 9) +
+            b(104, 66, 152, 6, teal, teal, 3) +
+            g(164, 66, b(-8, -55, 16, 53, ink, ink, 2), 20) +
+            t(183, 87, '砚台', teal) +
+            arrow(151, 28, 83, 28, rust) +
+            t(118, 20, '研磨', rust) +
+            t(220, 32, '墨条'),
+          121
+        )
+      : pic(
+          '钢管斜靠在地面，上端悬挂的绳子竖直。',
+          floor(46, 100, 272) +
+            l(222, 11, 285, 11, ink, 3) +
+            l(254, 11, 254, 44, teal, 2) +
+            g(110, 95, b(0, -5, 153, 10, warm, rust, 4), -20) +
+            t(279, 35, '绳', teal) +
+            t(174, 46, '钢管', rust) +
+            t(76, 88, '粗糙面', gray),
+          121
+        )
+  A['P03-3'] = (i) =>
+    i
+      ? pic(
+          '水平风力向右，重力竖直向下。',
+          floor(60, 77, 240) +
+            p('M139 77L118 50L155 22L205 18L234 43L221 77Z', ink, 1.8, pale) +
+            arrow(40, 47, 110, 47, teal, 2.5) +
+            t(74, 36, '75 N', teal) +
+            o(175, 47, 3) +
+            arrow(175, 47, 175, 110, rust, 2.5) +
+            t(209, 109, '100 N', rust),
+          121
+        )
+      : pic(
+          '两股绳对称悬吊钢管，各自与中线成 60 度角。',
+          p('M61 82L180 13L299 82', teal, 2) +
+            b(30, 82, 300, 18, pale, ink, 4) +
+            l(180, 13, 180, 76, gray, 1, '4 3') +
+            p('M149 31Q159 48 180 49Q201 48 211 31', rust, 1.2) +
+            t(148, 61, '60°', rust) +
+            t(212, 61, '60°', rust) +
+            o(180, 13, 4) +
+            t(180, 96, '100 N'),
+          121
+        )
+  A['P04-1'] = (i) =>
+    i
+      ? pic(
+          '撤去动力后列车向右滑行，阻力向左。',
+          floor(31, 87, 299) +
+            p('M95 40H198Q228 43 267 75Q272 82 264 82H95Z', ink, 2, pale) +
+            p('M205 46L221 59H237Q215 46 205 46', teal, 1.4, teal) +
+            rep(4, (j) => b(104 + 24 * j, 48, 15, 10, sky, teal, 2)) +
+            arrow(93, 61, 31, 61, rust) +
+            t(63, 49, '阻力', rust) +
+            arrow(207, 25, 278, 25) +
+            t(295, 30, 'v', teal),
+          121
+        )
+      : pic(
+          '火箭推力向上，重力向下。',
+          p('M154 25L166 7L178 25V83H154Z', ink, 1.8, pale) +
+            b(146, 51, 8, 34, sky, teal) +
+            b(178, 51, 8, 34, sky, teal) +
+            o(166, 32, 6, white, teal) +
+            p('M158 87L166 111L174 87', rust, 1.6, gold) +
+            arrow(124, 71, 124, 10, teal, 2.5) +
+            t(72, 33, '推力 F', teal) +
+            arrow(207, 50, 207, 101, rust, 2.5) +
+            t(254, 84, '重力 mg', rust),
+          121
+        )
+  A['P04-2'] = (i) =>
+    i
+      ? pic(
+          '伞下的返回舱下降，前后的速度箭头都向下，后一个更短。',
+          p('M101 42C121 -4 195 -4 215 42Q196 32 177 42Q158 32 139 42Q120 32 101 42Z', rust, 2, warm) +
+            p('M101 42L147 86L139 42M215 42L169 86L177 42', gray, 1.4) +
+            p('M145 84H171L184 106H132Z', teal, 2, pale) +
+            arrow(66, 20, 66, 90, teal, 2.5) +
+            arrow(271, 20, 271, 55, teal, 2.5) +
+            t(66, 111, '开伞前', teal) +
+            t(271, 80, '减速中', teal),
+          121
+        )
+      : pic(
+          '秤在上行电梯内，向上的速度箭头越来越长。',
+          b(122, 9, 100, 100, pale, ink, 2) +
+            b(145, 94, 52, 9, white, ink, 3) +
+            o(171, 33, 9, warm, rust) +
+            p('M171 44V68L159 91M171 68L184 91M150 60L171 49L191 60', teal, 4) +
+            arrow(74, 93, 74, 60) +
+            t(74, 47, '起初', teal) +
+            arrow(277, 93, 277, 18) +
+            t(310, 49, '稍后', teal),
+          121
+        )
+  const belt = (alt) =>
+    g(
+      183,
+      alt ? 73 : 77,
+      b(-115, -8, 230, 28, pale, teal, 14) +
+        rep(2, (j) => o(j ? 101 : -101, 6, 10, white, teal)) +
+        rep(10, (j) => l(j * 20 - 92, 1, j * 20 - 85, 11, teal)) +
+        b(-30, -41, 60, 32, warm, rust) +
+        arrow(44, -21, 106, -21) +
+        t(75, -31, '带速', teal),
+      alt ? -17 : 0
+    )
+  A['P04-3'] = (i) =>
+    pic(
+      i ? '倾斜传送带向上，物块随带匀速。' : '水平传送带向右，物块随带匀速。',
+      belt(i) +
+        (i
+          ? p('M142 106H242', gray, 1, 'none', '4 3') +
+            p('M199 89Q203 96 203 106', ink, 1) +
+            t(216, 101, 'θ') +
+            t(65, 33, '匀速上行', teal)
+          : t(96, 39, '匀速', teal)),
+      121
+    )
+  A['P04-4'] = (i) =>
+    pic(
+      i ? '板向右压缩弹簧。' : '牵引力与地面摩擦力方向相反。',
+      floor(38, 96, 277) +
+        b(98, 72, 150, 22, pale, teal) +
+        b(132, 37, 63, 34, warm, rust) +
+        t(164, 59, 'm', rust) +
+        arrow(122, 20, 202, 20) +
+        t(229, 25, '共速', teal) +
+        (i
+          ? p('M248 83h6l4 -10 6 20 6 -20 6 20 6 -20 6 20 6 -20 6 10h9', teal) + l(309, 52, 309, 96, ink, 3)
+          : arrow(249, 83, 322, 83, teal, 2) +
+            arrow(97, 94, 24, 94, rust, 2) +
+            t(283, 68, '牵引力', teal) +
+            t(55, 78, '摩擦力', rust)),
+      121
+    )
+})()
+;(() => {
+  const {
+    ink,
+    teal,
+    gold,
+    rust,
+    gray,
+    pale,
+    warm,
+    blue,
+    sky,
+    white,
+    t,
+    p,
+    l,
+    b,
+    o,
+    ellipse,
+    rep,
+    g,
+    arrow,
+    dim,
+    lab,
+    graph,
+    pic,
+    grid,
+    wave,
+    cup,
+    drop,
+    split,
+    particle,
+    compare,
+    flow,
+  } = plateKit
+  const A = comparisonArt
+  A['P05-1'] = (i) =>
+    i
+      ? pic(
+          '两颗行星在太阳两侧，两者均沿逆时针方向公转。',
+          o(173, 61, 27, 'none', gray) +
+            o(173, 61, 52, 'none', gray) +
+            o(173, 61, 11, gold, rust) +
+            o(146, 61, 6, sky, blue) +
+            o(225, 61, 5, warm, rust) +
+            arrow(146, 67, 146, 107, blue) +
+            arrow(225, 56, 225, 26, rust) +
+            t(94, 61, '地球', blue) +
+            t(272, 61, '火星', rust) +
+            t(173, 23, '日', rust, 13),
+          121
+        )
+      : pic(
+          '桥架向东平移 8 米，小车相对桥架向北走 6 米。',
+          grid(70, 12, 204, 84, 17, 14) +
+            arrow(101, 96, 213, 96) +
+            arrow(213, 96, 213, 12, rust) +
+            l(101, 96, 213, 12, blue, 2, '5 4') +
+            o(101, 96, 3) +
+            o(213, 12, 3, warm, rust) +
+            t(157, 114, '8 m', teal) +
+            t(244, 59, '6 m', rust) +
+            t(114, 40, '对地？', blue) +
+            arrow(302, 60, 302, 21, gray) +
+            t(323, 26, '北'),
+          121
+        )
+  A['P05-2'] = (i) =>
+    i
+      ? pic(
+          '甲落点的水平距离和落差为 1 米与 0.2 米，乙为 2 米与 0.8 米。',
+          ellipse(50, 21, 30, 5, pale, teal) +
+            o(58, 13, 5, teal) +
+            l(58, 14, 314, 14, gray, 1, '4 4') +
+            arrow(64, 14, 104, 14, blue, 2) +
+            rep(2, (j) =>
+              g(
+                163 + 105 * j,
+                35 + 63 * j,
+                ellipse(0, 4, 25, 5, pale, teal) +
+                  l(0, 0, 0, -21 - j * 63, rust, 1.2, '4 3') +
+                  t(j ? 39 : 0, j ? 9 : 24, j ? '乙' : '甲', teal)
+              )
+            ) +
+            t(293, 65, '0.8 m', rust),
+          121
+        )
+      : pic(
+          '同一击球点的俯视图，两条水平位移一长一短。',
+          b(34, 14, 290, 92, pale, teal, 2) +
+            l(182, 15, 182, 105, teal, 1, '3 3') +
+            o(69, 61, 5) +
+            arrow(69, 61, 281, 32) +
+            arrow(69, 61, 227, 90, rust) +
+            t(144, 32, '甲 12 m', teal) +
+            t(138, 99, '乙 9 m', rust) +
+            t(294, 94, '俯视', gray, 13),
+          121
+        )
+  A['P05-3'] = (i) =>
+    i
+      ? pic(
+          '同一出发点与落点，甲水平飞出，乙斜向上飞出。',
+          p('M24 54H57V102H329', ink, 2) +
+            p('M57 54Q182 54 307 102', teal, 2.2) +
+            p('M57 54Q182 -30 307 102', rust, 2.2) +
+            o(57, 54, 4) +
+            o(307, 102, 3) +
+            t(157, 89, '甲', teal) +
+            t(226, 22, '乙', rust),
+          121
+        )
+      : pic(
+          '两个初速度矢量的竖直分量相同，水平分量不同。',
+          l(50, 100, 309, 100, gray) +
+            arrow(74, 100, 74, 21, blue) +
+            arrow(74, 100, 173, 21, teal) +
+            arrow(74, 100, 279, 21, rust) +
+            l(74, 21, 279, 21, gray, 1, '4 3') +
+            t(48, 66, 'vᵧ₀', blue) +
+            t(176, 46, '甲', teal) +
+            t(285, 49, '乙', rust),
+          121
+        )
+  A['P06-1'] = (i) =>
+    i
+      ? pic(
+          '两点固定在同一块手绢上，到中心距离不同。',
+          g(
+            177,
+            61,
+            b(-58, -38, 116, 76, pale, teal, 2) +
+              o(0, 0, 3) +
+              l(0, 0, 45, 0, rust, 1.7) +
+              o(26, 0, 4, white, teal) +
+              o(45, 0, 4, warm, rust),
+            -18
+          ) +
+            t(82, 43, '近点 d', teal) +
+            l(110, 46, 198, 53, teal, 1, '4 3') +
+            t(270, 34, '远点 √3d', rust) +
+            l(222, 46, 254, 39, rust, 1, '4 3'),
+          121
+        )
+      : pic(
+          '外啮合的两个齿轮，节圆在切点接触。',
+          o(124, 58, 45, pale, teal) +
+            o(184, 58, 15, warm, rust) +
+            rep(24, (j) => g(124, 58, b(42, -3, 5, 6, pale, teal, 1), j * 15 + 7.5)) +
+            rep(8, (j) => g(184, 58, b(12, -3, 5, 6, warm, rust, 1), j * 45)) +
+            o(124, 58, 3) +
+            o(184, 58, 3, rust, rust) +
+            l(124, 58, 184, 58) +
+            t(143, 48, '3r', teal) +
+            t(218, 46, 'r', rust) +
+            l(177, 57, 211, 48, rust, 1, '4 3') +
+            arrow(169, 76, 169, 94, gray) +
+            t(211, 95, '接触点'),
+          121
+        )
+  A['P06-2'] = (i) =>
+    pic(
+      i ? '球在圆弧顶点的内侧。' : '车在圆弧顶点的外侧。',
+      p('M95 109 A85 85 0 0 1 265 109', ink, 2.2) +
+        l(180, 24, 180, 109, gray, 1, '4 4') +
+        o(180, 109, 3) +
+        t(207, 114, '圆心', gray) +
+        t(162, 75, 'R') +
+        (i
+          ? o(180, 35, 11, warm, rust) + arrow(198, 37, 252, 37, teal) + t(301, 40, '内侧', rust)
+          : b(163, 7, 34, 11, pale, teal, 2) +
+            o(172, 21, 3, ink) +
+            o(188, 21, 3, ink) +
+            arrow(204, 14, 261, 14, teal) +
+            t(298, 21, '外侧', teal)),
+      121
+    )
+  A['P07-1'] = (i) =>
+    i
+      ? pic(
+          '钩码在月面静止，弹簧秤读数 W。',
+          p('M53 111Q180 86 307 111', gray, 2) +
+            l(182, 10, 182, 24) +
+            l(157, 10, 207, 10, ink, 3) +
+            b(162, 24, 40, 39, pale, teal) +
+            t(182, 49, 'W', teal) +
+            l(182, 63, 182, 73) +
+            b(171, 73, 22, 18, warm, rust) +
+            t(232, 88, '钩码', rust) +
+            t(107, 96, '月面', gray),
+          121
+        )
+      : pic(
+          '探测器围绕行星作匀速圆周运动。',
+          o(177, 60, 50, 'none', gray) +
+            o(177, 60, 18, pale, teal) +
+            t(177, 65, 'M') +
+            l(195, 60, 227, 60, gray, 1.5, '4 4') +
+            o(227, 60, 5, warm, rust) +
+            t(207, 50, 'r') +
+            t(262, 65, 'm', rust) +
+            arrow(227, 48, 227, 17, teal) +
+            t(97, 65, '周期 T'),
+          121
+        )
+  A['P07-2'] = (i) =>
+    i
+      ? pic(
+          '两圆轨道半径为 r 和 4r。',
+          o(164, 60, 52, 'none', gray) +
+            o(164, 60, 13, 'none', gray) +
+            o(164, 60, 6, sky, blue) +
+            o(177, 60, 3, teal, teal) +
+            o(112, 60, 4, warm, rust) +
+            t(193, 65, 'r', teal) +
+            l(112, 60, 157, 60, gray, 1.6, '4 4') +
+            t(137, 51, '4r', rust),
+          121
+        )
+      : pic(
+          '低轨道在点 P 处与一条转移椭圆相切。',
+          ellipse(177, 62, 72, 54, 'none', teal) +
+            o(129.38, 62, 24.38, 'none', gray) +
+            o(129.38, 62, 8, sky, blue) +
+            o(105, 62, 4, warm, rust) +
+            t(83, 67, 'P', rust) +
+            t(189, 67, '转移轨道', teal) +
+            arrow(105, 53, 105, 18, teal),
+          121
+        )
+})()
+;(() => {
+  const {
+    ink,
+    teal,
+    gold,
+    rust,
+    gray,
+    pale,
+    warm,
+    blue,
+    sky,
+    white,
+    t,
+    p,
+    l,
+    b,
+    o,
+    ellipse,
+    rep,
+    g,
+    arrow,
+    dim,
+    lab,
+    graph,
+    pic,
+    grid,
+    wave,
+    cup,
+    drop,
+    split,
+    particle,
+    compare,
+    flow,
+  } = plateKit
+  const A = comparisonArt
+  A['P08-1'] = (i) =>
+    i
+      ? pic(
+          '箱子向上加速，起重绳也向上拉箱子。',
+          l(122, 13, 235, 13, ink, 3) +
+            l(180, 13, 180, 70) +
+            b(142, 69, 76, 39, warm, rust) +
+            t(180, 94, 'm', rust) +
+            arrow(170, 67, 170, 23) +
+            t(146, 39, 'F', teal) +
+            arrow(245, 84, 245, 38, rust) +
+            t(270, 58, 'a', rust) +
+            arrow(115, 86, 115, 41) +
+            t(93, 64, 'v', teal),
+          121
+        )
+      : pic(
+          '恒功率向右牵引，阻力向左。',
+          l(42, 97, 317, 97) +
+            b(125, 45, 88, 34, pale, teal) +
+            o(143, 88, 9, sky, ink) +
+            o(195, 88, 9, sky, ink) +
+            t(169, 67, 'P 恒定', teal) +
+            arrow(126, 62, 63, 62, rust) +
+            arrow(213, 62, 290, 62, teal) +
+            t(91, 49, '阻力', rust) +
+            t(258, 49, '牵引力', teal) +
+            arrow(140, 23, 206, 23, teal) +
+            t(223, 27, 'v', teal),
+          121
+        )
+  A['P08-2'] = (i) =>
+    i
+      ? pic(
+          '沿粗糙斜坡从静止滑下，落差 5 米。',
+          p('M72 28L237 99H315', ink, 2) +
+            l(72, 28, 72, 99, teal, 1.5, '4 3') +
+            l(72, 99, 237, 99, gray, 1.2, '4 3') +
+            g(93, 36, b(-18, -19, 36, 18, warm, rust), 23.3) +
+            t(44, 67, '5 m', teal) +
+            arrow(240, 89, 303, 89, rust) +
+            t(273, 75, '8 m/s', rust) +
+            t(175, 29, '从静止开始'),
+          121
+        )
+      : pic(
+          '学生在水平列车内随座位加速。',
+          b(46, 36, 252, 63, sky, ink, 6) +
+            rep(4, (j) => b(59 + 62 * j, 45, 41, 34, white, gray, 3)) +
+            p('M131 52V70H149', gray, 4) +
+            o(138, 54, 4, warm, rust) +
+            p('M138 60V66H150L154 76', teal, 4) +
+            l(36, 106, 324, 106) +
+            arrow(121, 26, 240, 26) +
+            t(196, 19, '144 km/h', teal),
+          121
+        )
+  A['P08-3'] = (i) =>
+    i
+      ? pic(
+          '三个碎片在同一点飞出，初速率相同，方向不同。',
+          l(43, 110, 327, 110, gray, 2) +
+            o(138, 54, 5, ink) +
+            rep(3, (j) => g(138, 54, arrow(6, 0, 65, 0, [teal, blue, rust][j]), j * 40 - 40)) +
+            t(103, 59, 'v₀') +
+            t(280, 60, '仅受重力', teal) +
+            l(73, 54, 73, 110, gray, 1, '4 4') +
+            t(55, 89, 'h', gray),
+          121
+        )
+      : pic(
+          '球在空气阻力作用下回到同一水平面。',
+          b(29, 91, 302, 9, pale, teal) +
+            p('M57 86C130 -18 200 -2 289 86', teal, 2, 'none', '4 4') +
+            o(57, 85, 6, warm, rust) +
+            o(289, 85, 6, warm, rust) +
+            arrow(108, 54, 78, 82, rust) +
+            arrow(249, 77, 215, 49, rust) +
+            t(164, 69, '空气阻力', rust),
+          121
+        )
+  A['P08-4'] = (i) =>
+    i
+      ? pic(
+          '沿斜道上滑再滑回，上滑摩擦力 4 牛，下滑 2 牛。',
+          g(
+            175,
+            75,
+            l(-126, 0, 126, 0, ink, 2) +
+              b(-102, -23, 36, 22, pale, teal) +
+              arrow(-54, -15, 91, -15, teal) +
+              arrow(91, 14, -62, 14, rust),
+            -16
+          ) +
+            t(165, 28, '上滑 3 m', teal) +
+            t(248, 96, '下滑 3 m', rust),
+          121
+        )
+      : pic(
+          '地面参考系内块走了 5 米，板走了 3 米。',
+          b(40, 74, 190, 23, pale, teal) +
+            b(40, 48, 40, 26, warm, rust) +
+            arrow(86, 61, 306, 61, rust) +
+            arrow(86, 85, 218, 85, teal) +
+            t(200, 46, '块 5 m', rust) +
+            t(278, 91, '板 3 m', teal) +
+            l(86, 60, 86, 110, gray, 1, '3 3'),
+          121
+        )
+})()
+;
+// contrasts-fields.js
+;(() => {
+  const {
+    ink,
+    teal,
+    gold,
+    rust,
+    gray,
+    pale,
+    warm,
+    blue,
+    sky,
+    white,
+    t,
+    p,
+    l,
+    b,
+    o,
+    ellipse,
+    rep,
+    g,
+    arrow,
+    dim,
+    lab,
+    graph,
+    pic,
+    grid,
+    wave,
+    cup,
+    drop,
+    split,
+    particle,
+    compare,
+    flow,
+  } = plateKit
+  const A = comparisonArt
+  A['P09-1'] = (i) =>
+    i
+      ? pic(
+          '初始电荷量分别是正 4、0、负 10 微库仑。乙先碰甲再碰丙。',
+          rep(3, (j) =>
+            g(
+              72 + j * 108,
+              60,
+              o(0, 0, 25, [warm, pale, sky][j], [rust, teal, blue][j]) +
+                t(0, 5, ['＋4', '0', '−10'][j]) +
+                t(0, 49, ['甲', '乙', '丙'][j])
+            )
+          ) +
+            arrow(145, 60, 110, 60, teal) +
+            arrow(213, 60, 248, 60, rust) +
+            t(125, 48, '①', teal) +
+            t(231, 48, '②', rust) +
+            t(315, 21, 'μC'),
+          121
+        )
+      : pic(
+          '正电球靠近验电器上端，二者没有碰到。',
+          particle(119, 27, '+', 19) +
+            arrow(144, 27, 181, 27, rust) +
+            o(210, 27, 17, pale, ink) +
+            l(210, 44, 210, 78, ink, 3) +
+            b(195, 51, 30, 9, warm, rust) +
+            p('M195 56H170V110H250V56H225', gray) +
+            p('M191 100L210 78L229 100', teal, 3) +
+            t(286, 97, '箔片', teal) +
+            t(102, 70, '不接触', rust),
+          121
+        )
+  A['P09-2'] = (i) =>
+    i
+      ? pic(
+          '两个电荷沿着小球与电荷的连线向外移动，距离从 r 变为 2r。',
+          p('M60 96L180 16L300 96', gray, 1.5, 'none', '4 4') +
+            particle(180, 16, '+', 11) +
+            rep(2, (j) =>
+              g(
+                180,
+                16,
+                particle(j ? 60 : -60, 40, '+', 10) +
+                  o(j ? 120 : -120, 80, 10, white, gray) +
+                  arrow(j ? 74 : -74, 49, j ? 105 : -105, 70, teal) +
+                  t(j ? 91 : -91, 41, 'r', teal)
+              )
+            ) +
+            t(183, 104, '虚线方向不变', gray, 13),
+          121
+        )
+      : pic(
+          '两块水平带电板之间有一静止的油滴，板距保持不变。',
+          b(81, 15, 198, 9, warm, rust) +
+            b(81, 96, 198, 9, sky, blue) +
+            rep(5, (j) => arrow(104 + 38 * j, 33, 104 + 38 * j, 87, gray, 1.2)) +
+            o(180, 58, 10, gold, rust) +
+            t(59, 65, 'd') +
+            p('M69 23V96m-5 0h10M64 23h10', gray) +
+            t(312, 64, 'U→2U', rust),
+          121
+        )
+  A['P09-3'] = (i) =>
+    i
+      ? pic(
+          '等差等势线在 a 附近较密，在 b 附近稀疏。',
+          rep(5, (j) =>
+            g(
+              [43, 81, 134, 218, 328][j],
+              0,
+              p('M0 9Q16 56 0 111', j === 0 ? teal : gray, 1.7) +
+                t(0, 68, [8, 6, 4, 2, 0][j] + ' V', teal, 12, 'end')
+            )
+          ) +
+            o(67, 30, 3, rust, rust) +
+            t(67, 23, 'a', rust) +
+            o(261, 30, 3, rust, rust) +
+            t(261, 23, 'b', rust),
+          121
+        )
+      : pic(
+          'F 对 q 的两条直线，a 斜率是 b 的三倍。',
+          grid(64, 14, 198, 84, 33, 14) +
+            arrow(64, 98, 315, 98, gray) +
+            arrow(64, 98, 64, 6, gray) +
+            t(329, 103, 'q') +
+            t(47, 22, 'F') +
+            l(64, 98, 262, 14, teal, 2.2) +
+            l(64, 98, 262, 70, rust, 2.2) +
+            t(282, 20, 'a', teal) +
+            t(282, 74, 'b', rust) +
+            t(47, 111, 'O'),
+          121
+        )
+  A['P10-1'] = (i) =>
+    i
+      ? pic(
+          '电子从 6 伏的等势线 a 点移到 2 伏的等势线 b 点。',
+          rep(
+            3,
+            (j) =>
+              l(81 + 99 * j, 30, 81 + 99 * j, 109, gray, 1.5, '5 4') +
+              t(81 + 99 * j, 20, [6, 4, 2][j] + ' V', teal)
+          ) +
+            particle(81, 66, '−', 10) +
+            arrow(97, 66, 273, 66, blue) +
+            o(279, 66, 4) +
+            t(101, 92, 'a') +
+            t(298, 92, 'b'),
+          121
+        )
+      : pic(
+          '两个端点在同一条曲线等势线上，连接它们的线段离开等势线。',
+          ellipse(165, 60, 105, 50, pale, teal) +
+            o(81, 30, 4) +
+            o(249, 90, 4) +
+            t(62, 30, 'A') +
+            t(265, 102, 'B') +
+            arrow(88, 32, 242, 87, rust, 2) +
+            t(280, 26, '同一等势面', teal),
+          121
+        )
+  A['P10-2'] = (i) =>
+    i
+      ? pic(
+          '两只相同的电容器，上板相连、下板相连，中间开关即将闭合。',
+          p('M83 51V20H158M202 20H277V51M83 69V98H277V69') +
+            rep(
+              2,
+              (j) =>
+                l(49 + j * 194, 51, 117 + j * 194, 51, teal, 4) +
+                l(49 + j * 194, 69, 117 + j * 194, 69, teal, 4) +
+                t(136 + j * 194, 66, 'C', teal)
+            ) +
+            l(158, 20, 196, 8, rust, 2) +
+            o(158, 20, 3) +
+            o(202, 20, 3) +
+            t(46, 39, '＋', rust) +
+            t(46, 92, '−', blue) +
+            t(180, 84, '初始', gray, 13) +
+            t(64, 65, 'U', rust) +
+            t(256, 65, '0', gray),
+          121
+        )
+      : pic(
+          '恒压源接在两个平行极板之间，材料充满板间。',
+          p('M77 52V22H221V34M77 68V101H221V87') +
+            l(59, 52, 95, 52, ink, 1.8) +
+            l(67, 68, 87, 68, ink, 4) +
+            t(34, 63, 'U', teal) +
+            b(143, 35, 155, 51, pale, teal, 0) +
+            l(138, 34, 303, 34, ink, 4) +
+            l(138, 87, 303, 87, ink, 4) +
+            t(220, 66, '绝缘材料', teal) +
+            p('M315 35v51m-6 0h12M309 35h12', gray) +
+            t(339, 66, 'd'),
+          121
+        )
+  A['P10-3'] = (i) =>
+    i
+      ? pic(
+          '水平射入，竖直电场使带正电离子向下偏转。',
+          l(92, 20, 292, 20, ink, 4) +
+            l(92, 105, 292, 105, ink, 4) +
+            rep(6, (j) => arrow(106 + 34 * j, 29, 106 + 34 * j, 97, gray, 1.1)) +
+            particle(52, 50, '+', 10) +
+            arrow(64, 50, 90, 50, teal) +
+            t(75, 40, 'v₀', teal) +
+            p('M92 50Q192 50 292 88', rust, 2.5) +
+            p('M292 50H322V88H292', blue, 1.4, 'none', '3 3') +
+            t(336, 74, 'y', blue),
+          121
+        )
+      : pic(
+          '从静止开始，带正电离子沿电场方向加速。',
+          l(77, 22, 77, 91, ink, 4) +
+            l(276, 22, 276, 91, ink, 4) +
+            rep(3, (j) => arrow(92, 30 + j * 27, 261, 30 + j * 27, gray, 1.2)) +
+            particle(97, 57, '+', 10) +
+            t(177, 18, '电压 U 固定', teal) +
+            dim(77, 97, 276, '加速区') +
+            arrow(238, 57, 314, 57, rust, 2.3) +
+            t(322, 44, 'v', rust),
+          121
+        )
+})()
+;(() => {
+  const {
+    ink,
+    teal,
+    gold,
+    rust,
+    gray,
+    pale,
+    warm,
+    blue,
+    sky,
+    white,
+    t,
+    p,
+    l,
+    b,
+    o,
+    ellipse,
+    rep,
+    g,
+    arrow,
+    dim,
+    lab,
+    graph,
+    pic,
+    grid,
+    wave,
+    cup,
+    drop,
+    split,
+    particle,
+    compare,
+    flow,
+  } = plateKit
+  const A = comparisonArt
+  A['P11-1'] = (i) =>
+    i
+      ? pic(
+          '长度和宽度相同，厚度不同，电流均沿长边。',
+          rep(2, (j) =>
+            g(
+              180,
+              j ? 86 : 32,
+              p(`M-77 0h140v${j ? 8 : 16}h-140Z`, teal, 1.4, pale) +
+                p(`M63 0L88 -14v${j ? 8 : 16}l-25 14Z`, teal, 1.4, sky) +
+                p('M-77 0L-52 -14H88L63 0Z', teal, 1.4, pale) +
+                arrow(-60, -7, 46, -7) +
+                t(-109, 6, j ? '乙' : '甲', teal) +
+                t(131, 9, j ? 'R' : 'R/2', rust)
+            )
+          ),
+          121
+        )
+      : pic(
+          '两支铅笔芯等长，圆截面直径之比为 1 比 2。',
+          rep(2, (j) =>
+            g(
+              178,
+              j ? 86 : 29,
+              b(-86, j ? -21 : -10.5, 172, j ? 42 : 21, pale, 'none', 0) +
+                rep(2, (k) =>
+                  l(-86, (k ? 1 : -1) * (j ? 21 : 10.5), 86, (k ? 1 : -1) * (j ? 21 : 10.5), teal)
+                ) +
+                ellipse(-86, 0, j ? 8 : 4, j ? 21 : 10.5, pale, teal) +
+                ellipse(86, 0, j ? 8 : 4, j ? 21 : 10.5, warm, rust) +
+                l(86, j ? -21 : -10.5, 86, j ? 21 : 10.5, rust) +
+                t(116, 5, j ? '2d' : 'd', rust) +
+                arrow(-50, 0, 48, 0)
+            )
+          ),
+          121
+        )
+  const meter = (x, y, m) => o(x, y, 16, white, ink) + t(x, y + 5, m)
+  const resistor = (x, y, name) => b(x - 25, y - 10, 50, 20, pale, teal, 1) + t(x, y + 5, name, teal)
+  const ends = () => o(47, 62, 4, white) + o(313, 62, 4, white)
+  A['P11-2'] = (i) =>
+    i
+      ? pic(
+          '电流表的量程目标为 1 毫安，已知表头参数，确定电阻连接方法。',
+          l(120, 49, 237, 49) +
+            meter(180, 49, 'G') +
+            t(180, 89, '50 μA　·　190 Ω') +
+            t(180, 111, '目标 1 mA', rust) +
+            arrow(45, 49, 108, 49, teal) +
+            arrow(251, 49, 314, 49, teal),
+          121
+        )
+      : pic(
+          '电压表的量程目标为 1 伏，已知表头参数，确定电阻连接方法。',
+          l(120, 49, 237, 49) +
+            meter(180, 49, 'G') +
+            t(180, 89, '500 μA　·　200 Ω') +
+            t(180, 111, '目标 1 V', rust) +
+            o(66, 49, 5, white, teal) +
+            o(289, 49, 5, white, rust) +
+            l(66, 49, 114, 49, gray, 1.5, '4 4') +
+            l(243, 49, 289, 49, gray, 1.5, '4 4') +
+            t(67, 37, '＋', teal) +
+            t(289, 37, '−', rust),
+          121
+        )
+  A['P11-3'] = (i) =>
+    pic(
+      i ? '电压表跨接电流表与电阻的串联部分。' : '电流表在分流点之前，电压表跨在电阻两端。',
+      l(47, 62, 313, 62) +
+        ends() +
+        p(`M${i ? 78 : 158} 62V99H276V62`, blue) +
+        o(i ? 78 : 158, 62, 3) +
+        o(276, 62, 3) +
+        meter(i ? 177 : 217, 99, 'V') +
+        meter(115, 62, 'A') +
+        resistor(217, 62, 'Rₓ') +
+        arrow(56, 26, 132, 26) +
+        t(149, 32, 'I', teal),
+      121
+    )
+  A['P12-1'] = (i) =>
+    i
+      ? pic(
+          '电动机一边向水泵输出机械功，一边发热。',
+          lab(60, 63, '100 V · 5 A', 101) +
+            arrow(113, 63, 143, 63) +
+            o(171, 63, 25, pale, teal) +
+            t(171, 69, 'M', teal, 19) +
+            p('M197 63H228V31M228 63V95', gray) +
+            arrow(228, 31, 248, 31) +
+            arrow(228, 95, 248, 95, rust) +
+            lab(301, 31, '水泵', 95) +
+            lab(301, 95, '发热', 95, true),
+          121
+        )
+      : pic(
+          '电池容量 200 安时，电压 48 伏，连接一只 60 瓦的灯。',
+          b(48, 34, 115, 54, pale, teal) +
+            b(163, 50, 6, 21, teal, teal) +
+            t(106, 54, '48 V', teal) +
+            t(106, 74, '200 A·h', teal) +
+            arrow(177, 61, 223, 61) +
+            o(261, 56, 23, warm, rust) +
+            p('M247 41L275 71M247 71L275 41', rust) +
+            t(261, 102, '60 W', rust),
+          121
+        )
+  const cell = (x, y) =>
+    l(x - 5, y - 16, x - 5, y + 16, teal, 2) +
+    l(x + 5, y - 9, x + 5, y + 9, ink, 4) +
+    t(x - 16, y - 10, '＋', teal, 12)
+  A['P12-2'] = (i) =>
+    i
+      ? pic(
+          '一个电池组与两个电池组串联的电流分别为 1.0 和 1.5 安。',
+          rep(2, (j) =>
+            g(
+              89 + 182 * j,
+              0,
+              p(`M-16 34H-61V89H61V34H${j ? 31 : -6}`) +
+                cell(-11, 34) +
+                (j ? l(-6, 34, 21, 34) + cell(26, 34) : '') +
+                resistor(0, 89, '10 Ω') +
+                t(0, 68, j ? '1.5 A' : '1.0 A', rust)
+            )
+          ),
+          121
+        )
+      : pic(
+          '开路电压 1.50 伏，接 10 欧姆负载后端电压变为 1.20 伏。',
+          rep(2, (j) =>
+            g(
+              89 + 182 * j,
+              0,
+              p('M-5 32H-57V65H57V32H5') +
+                cell(0, 32) +
+                meter(0, 65, 'V') +
+                (j
+                  ? p('M-57 65V104H57V65') + o(-57, 65, 3) + o(57, 65, 3) + resistor(0, 104, '10 Ω')
+                  : t(0, 108, '开路', gray)) +
+                t(32, 55, j ? '1.20' : '1.50', rust, 12)
+            )
+          ),
+          121
+        )
+  A['P13-1'] = (i) =>
+    i
+      ? pic(
+          '转轴穿过圆心并平行直径。初始环面与磁场垂直，转过 90 度后环面平行磁场。',
+          rep(2, (k) =>
+            g(
+              96 + 170 * k,
+              0,
+              rep(5, (j) => arrow(-64, 24 + 16 * j, 62, 24 + 16 * j, gray, 1.2)) +
+                (k ? ellipse(0, 55, 52, 15, 'none', teal) : ellipse(0, 55, 11, 44, 'none', teal)) +
+                o(0, 55, 3, rust, rust) +
+                t(0, 115, k ? '转过 90°' : '初始', teal)
+            )
+          ),
+          121
+        )
+      : pic(
+          '垂直纸面的恒定磁场，圆环在纸面内平移。',
+          rep(18, (j) =>
+            g(45 + (j % 6) * 52, 22 + Math.floor(j / 6) * 37, p('M-5 -5L5 5M5 -5L-5 5', gray, 1.6))
+          ) +
+            o(123, 60, 41, 'none', teal, 2) +
+            arrow(178, 43, 290, 43, rust) +
+            t(211, 35, 'v', rust),
+          121
+        )
+  A['P13-2'] = (i) =>
+    i
+      ? pic(
+          '单个光子被吸收，引起原子核跃迁，能级差 1.3 乘 10 的负十八次方焦耳。',
+          l(174, 94, 322, 94, ink, 2) +
+            l(174, 26, 322, 26, ink, 2) +
+            arrow(205, 92, 205, 29, rust) +
+            t(268, 65, '1.3×10⁻¹⁸ J', rust) +
+            wave(25, 60, 114, 28.5, 12) +
+            arrow(139, 60, 174, 60) +
+            t(85, 32, 'hν', teal),
+          121
+        )
+      : pic(
+          '同一空间尺度内，波长 3 厘米与 3 毫米。',
+          wave(45, 32, 207, 207, 18) +
+            wave(45, 88, 207, 20.7, 17, rust) +
+            t(299, 37, '3 cm', teal) +
+            t(299, 93, '3 mm', rust),
+          121
+        )
+})()
+;(() => {
+  const {
+    ink,
+    teal,
+    gold,
+    rust,
+    gray,
+    pale,
+    warm,
+    blue,
+    sky,
+    white,
+    t,
+    p,
+    l,
+    b,
+    o,
+    ellipse,
+    rep,
+    g,
+    arrow,
+    dim,
+    lab,
+    graph,
+    pic,
+    grid,
+    wave,
+    cup,
+    drop,
+    split,
+    particle,
+    compare,
+    flow,
+  } = plateKit
+  const A = comparisonArt
+  const crosses = (x, y, n, m, step = 30) =>
+    rep(n * m, (j) =>
+      g(x + (j % n) * step, y + Math.floor(j / n) * step, p('M-4 -4L4 4M4 -4L-4 4', gray, 1.35))
+    )
+  A['P17-1'] = (i) =>
+    i
+      ? pic(
+          '在同样的空气中，从两种折射率不同的液体向界面入射。',
+          rep(2, (j) =>
+            g(
+              95 + 170 * j,
+              0,
+              b(-76, 51, 152, 59, j ? sky : pale, 'none', 0) +
+                l(-76, 51, 76, 51, gray) +
+                l(0, 24, 0, 107, gray, 1.2, '4 3') +
+                arrow(-48, 95, 0, 51, j ? blue : teal) +
+                t(39, 87, j ? '液体乙' : '液体甲') +
+                t(4, 18, '空气', gray)
+            )
+          ),
+          121
+        )
+      : pic(
+          '光斜穿平行的树脂砖，两条法线平行。',
+          b(37, 33, 286, 55, sky, blue, 1) +
+            l(136, 11, 136, 105, gray, 1.2, '4 3') +
+            l(168, 11, 168, 111, gray, 1.2, '4 3') +
+            arrow(71, 7, 136, 33) +
+            arrow(136, 33, 168, 88) +
+            t(248, 66, '树脂', blue) +
+            t(213, 110, '？', rust, 17) +
+            t(279, 20, '空气', gray),
+          121
+        )
+  A['P17-2'] = (i) =>
+    i
+      ? pic(
+          '两片偏振片都置于双缝之前。',
+          arrow(37, 63, 296, 63, gold, 2) +
+            rep(2, (j) =>
+              g(
+                86 + 65 * j,
+                63,
+                ellipse(0, 0, 14, 32, j ? warm : pale, j ? rust : teal) +
+                  l(j ? -7 : 0, -24, j ? 7 : 0, 24, j ? rust : teal, 2)
+              )
+            ) +
+            p('M225 24V46M225 55V71M225 80V98', ink, 5) +
+            l(304, 24, 304, 98, ink, 4) +
+            t(118, 114, '偏振片') +
+            t(224, 114, '双缝') +
+            t(304, 114, '屏'),
+          121
+        )
+      : pic(
+          '双缝间距 d，双缝到屏距离 L。',
+          p('M86 10V30M86 40V64M86 74V91', ink, 5) +
+            l(284, 10, 284, 91, ink, 5) +
+            rep(2, (j) => rep(5, (k) => l(86, 35 + j * 34, 284, 15 + 18 * k, j ? rust : teal, 1))) +
+            p('M65 35V69m-4 0h8M61 35h8', gray, 1.4) +
+            t(49, 56, 'd') +
+            dim(86, 96, 284, 'L'),
+          121
+        )
+  A['P18-1'] = (i) =>
+    i
+      ? pic(
+          '安培力随电流变化的正比例图线。',
+          grid(65, 15, 216, 81, 36, 27) +
+            arrow(65, 96, 310, 96, gray) +
+            arrow(65, 96, 65, 9, gray) +
+            t(48, 20, 'F') +
+            t(322, 102, 'I') +
+            t(51, 109, 'O') +
+            l(65, 96, 281, 15, teal, 2.5) +
+            t(137, 33, 'L 不变', teal),
+          121
+        )
+      : pic(
+          'ab 竖直向上，bc 水平向右，与磁场平行。',
+          rep(4, (j) => arrow(48, 18 + j * 28, 310, 18 + j * 28, gray, 1.3)) +
+            p('M145 106V22H187', teal, 4) +
+            arrow(145, 85, 145, 58, teal, 3) +
+            arrow(157, 22, 186, 22, teal, 2.6) +
+            t(120, 114, 'a', teal) +
+            t(125, 35, 'b', teal) +
+            t(203, 34, 'c', teal) +
+            t(167, 66, '2l', rust) +
+            t(166, 17, 'l', rust) +
+            t(329, 52, 'B', gray),
+          121
+        )
+  A['P18-2'] = (i) =>
+    pic(
+      i ? '电子以竖直向下的速度进入向里的磁场。' : '正电小球竖直向下进入向里的磁场。',
+      crosses(56, 57, 8, 3, 32) +
+        particle(168, 20, i ? '−' : '+', 13) +
+        arrow(168, 34, 168, 79, i ? blue : rust, 2.4) +
+        t(194, 48, 'v') +
+        t(269, 21, 'B 向里', gray),
+      126
+    )
+  A['P18-3'] = (i) =>
+    pic(
+      i ? '同一电压加速后，离子进入匀强磁场。' : '同速离子进入匀强磁场。',
+      crosses(179, 16, 6, 4) +
+        l(159, 10, 159, 112, gray, 1, '4 3') +
+        rep(2, (j) =>
+          g(
+            0,
+            j ? 78 : 36,
+            particle(92, 0, '+', 11) +
+              arrow(109, 0, 161, 0, j ? rust : teal) +
+              t(51, 5, i ? (j ? '¹³C' : '¹²C') : j ? '²⁰Ne' : '²²Ne', j ? rust : teal)
+          )
+        ) +
+        t(93, 115, i ? '同加速电压' : '同速入场', gray, 13),
+      124
+    )
+  A['P19-1'] = (i) =>
+    i
+      ? pic(
+          '线圈由小变大，磁场方向垂直纸面向里。',
+          crosses(46, 19, 9, 3, 33) +
+            ellipse(178, 54, 70, 39, 'none', teal) +
+            p('M69 54A109 48 0 1 0 287 54A109 48 0 1 0 69 54', rust, 2, 'none', '5 4') +
+            arrow(251, 54, 283, 54, rust) +
+            t(179, 117, '每匝面积增加 S', rust),
+          124
+        )
+      : pic(
+          '方形回路的中央圆盘内才有磁场，框外及圆外没有。',
+          b(129, 11, 99, 99, white, ink, 1) +
+            o(178.5, 60.5, 33, pale, teal) +
+            crosses(161, 43, 3, 3, 17.5) +
+            l(178, 60, 211, 60, rust, 1.5) +
+            t(201, 55, 'r', rust) +
+            p('M113 11V110m-4 0h8M109 11h8', gray, 1.2) +
+            t(92, 65, '3r') +
+            t(276, 65, 'B 增大', teal),
+          121
+        )
+  A['P19-2'] = (i) =>
+    pic(
+      i ? '金属棒在磁场中向右运动，两端开路。' : '一根长于轨距的金属棒与两条导轨接触，导轨左端相连。',
+      crosses(94, 18, 6, 4, 27) +
+        (i
+          ? ''
+          : p('M267 28H76V93H267', ink, 2.2) +
+            p('M60 28V93m-4 0h8M56 28h8', gray, 1.2) +
+            t(34, 65, '0.5 m')) +
+        b(189, 9, 9, 103, warm, rust, 1) +
+        arrow(200, 60, 287, 60, rust, 2) +
+        t(300, 65, 'v', rust),
+      121
+    )
+  const coil = (x, y) => g(x, y, p('M-42 0H-30' + 'a7.5 12 0 0 1 15 0'.repeat(4) + 'H42', teal, 2.6))
+  A['P19-3'] = (i) =>
+    i
+      ? pic(
+          '原线圈对着副线圈，用共同的铁芯传递磁通变化。',
+          b(50, 43, 258, 20, sky, gray, 1) +
+            rep(2, (j) =>
+              g(
+                107 + 146 * j,
+                53,
+                rep(5, (k) => ellipse(-32 + 16 * k, 0, 6, 20, 'none', teal)) +
+                  p('M-32 20V44H32V20', ink) +
+                  (j
+                    ? o(0, 44, 14, white) + t(0, 49, 'G')
+                    : l(-29, 44, 18, 44, white, 5) +
+                      l(-25, 34, -25, 54, teal, 2) +
+                      l(-16, 38, -16, 50, ink, 4) +
+                      l(-30, 44, -25, 44) +
+                      l(-16, 44, -8, 44) +
+                      l(-8, 44, 14, 30, ink) +
+                      o(18, 44, 3) +
+                      o(-8, 44, 2)) +
+                  t(0, -30, j ? '副线圈' : '原线圈')
+              )
+            ),
+          121
+        )
+      : pic(
+          '电源断开后，灯和线圈仍构成闭合回路。',
+          p('M138 41H91V94H269V41H222') +
+            coil(180, 41) +
+            o(180, 94, 17, white) +
+            p('M169 82L191 106M169 106L191 82', rust) +
+            t(180, 20, '线圈', teal) +
+            t(216, 99, '灯', rust),
+          121
+        )
+})()
+;(() => {
+  const {
+    ink,
+    teal,
+    gold,
+    rust,
+    gray,
+    pale,
+    warm,
+    blue,
+    sky,
+    white,
+    t,
+    p,
+    l,
+    b,
+    o,
+    ellipse,
+    rep,
+    g,
+    arrow,
+    dim,
+    lab,
+    graph,
+    pic,
+    grid,
+    wave,
+    cup,
+    drop,
+    split,
+    particle,
+    compare,
+    flow,
+  } = plateKit
+  const A = comparisonArt
+  A['P20-1'] = (i) =>
+    pic(
+      i ? '正弦电压峰值为 100 伏。' : '相邻正峰分别位于 5 ms 与 25 ms。',
+      grid(62, 18, 257, 80, 32, 20) +
+        arrow(62, 58, 326, 58, gray) +
+        arrow(62, 106, 62, 6, gray) +
+        t(39, 17, 'u/V') +
+        t(i ? 341 : 323, 79, i ? 't' : 't/ms') +
+        wave(62, 58, 239, 129, 40) +
+        (i
+          ? l(62, 18, 94, 18, rust, 1.2, '3 3') + t(39, 37, '100', rust)
+          : rep(2, (k) =>
+              g(
+                94.25 + 129 * k,
+                18,
+                l(0, 0, 0, 40, rust, 1.2, '3 3') + o(0, 0, 3, warm, rust) + t(0, 59, k ? '25' : '5', rust)
+              )
+            )),
+      121
+    )
+  A['P20-2'] = (i) =>
+    i
+      ? pic(
+          '直流电功率固定，输电线有电阻。',
+          b(17, 31, 69, 61, pale, teal) +
+            t(51, 67, '送端', teal) +
+            b(274, 31, 69, 61, sky, blue) +
+            t(309, 67, '受端', blue) +
+            p('M87 43H275M87 80H275') +
+            b(151, 34, 58, 18, warm, rust, 1) +
+            t(180, 48, 'R线', rust) +
+            arrow(150, 16, 210, 16) +
+            t(225, 22, 'I', teal) +
+            t(180, 109, 'P 不变', teal),
+          121
+        )
+      : pic(
+          '理想变压器原边为 220 伏，副边为 15400 伏。',
+          p('M32 29H125V89H32M326 29H235V89H326') +
+            b(125, 19, 110, 80, sky, teal, 3) +
+            b(144, 34, 72, 49, white, teal, 2) +
+            rep(3, (j) => ellipse(134, 45 + 14 * j, 18, 5, 'none', rust)) +
+            rep(6, (j) => ellipse(225, 36 + 9 * j, 18, 4, 'none', rust)) +
+            t(78, 64, '220 V') +
+            t(286, 64, '15400 V') +
+            t(287, 110, '10 mA', rust),
+          121
+        )
+  A['P21-1'] = (i) =>
+    pic(
+      i ? '改变电容，线圈电感不变。' : '开关接通后，充电的电容器通过线圈放电。',
+      p('M89 47V22H157M202 22H265V29M89 72V99H265V91') +
+        l(65, 47, 113, 47, rust, 3) +
+        l(65, 72, 113, 72, blue, 3) +
+        p('M265 29' + 'a14 7.75 0 0 1 0 15.5'.repeat(4), teal, 2.4) +
+        l(157, 22, 202, i ? 22 : 9, rust, 1.8) +
+        o(157, 22, 3) +
+        o(202, 22, 3) +
+        t(36, 64, i ? 'C/4' : 'C') +
+        t(304, 65, 'L') +
+        t(174, 65, i ? '电感固定' : '初始已充电', teal),
+      121
+    )
+  A['P21-2'] = (i) =>
+    i
+      ? pic(
+          '光从前表面进入玻璃，在背面反射再返回。',
+          b(124, 11, 141, 79, sky, blue, 2) +
+            l(265, 8, 265, 95, ink, 4) +
+            arrow(43, 29, 260, 29, teal) +
+            arrow(260, 66, 43, 66, rust) +
+            t(195, 52, 'n＝1.5', blue) +
+            t(82, 22, '去', teal) +
+            t(82, 86, '回', rust) +
+            dim(124, 99, 265, 'd'),
+          121
+        )
+      : pic(
+          '真空中每传播一个周期的距离为一个波长。',
+          l(36, 56, 320, 56, gray) +
+            wave(36, 56, 276, 118, 25, teal) +
+            dim(65.5, 91, 183.5, 'λ') +
+            rep(2, (k) => l(65.5 + 118 * k, 31, 65.5 + 118 * k, 86, blue, 1.2, '4 4')) +
+            t(159, 19, '1 THz', teal),
+          121
+        )
+  A['P22-1'] = (i) =>
+    pic(
+      i ? '两次电压读数相差 40 毫伏，标定直线有截距。' : '标定直线从零牛处 0.4 伏升至 8 牛处 2 伏。',
+      grid(79, 17, 180, 80, 30, 16) +
+        arrow(79, 97, 314, 97, gray) +
+        arrow(79, 97, 79, 7, gray) +
+        t(39, 19, i ? 'U/mV' : 'U/V') +
+        t(319, 113, i ? 'x/mm' : 'F/N') +
+        (i
+          ? l(79, 87, 274, 9, teal, 2) +
+            p('M104 97V77H79M204 97V37H79', rust, 1.3, 'none', '4 4') +
+            t(59, 80, '20') +
+            t(59, 42, '60') +
+            t(157, 113, 'Δx ？', rust)
+          : l(79, 81, 259, 17, teal, 2) +
+            p('M259 97V17H79', gray, 1.3, 'none', '4 4') +
+            t(49, 41, '2.00') +
+            t(49, 87, '0.40') +
+            t(259, 114, '8.0') +
+            o(259, 17, 4, warm, rust)) +
+        t(69, 112, 'O'),
+      121
+    )
+  A['P22-2'] = (i) =>
+    pic(
+      i ? '电阻串联，测定值电阻两端的电压。' : '两个电阻串联，选择控制器的取样位置。',
+      p('M78 52V22H282V99H78V69') +
+        l(60, 52, 96, 52, ink, 1.7) +
+        l(67, 69, 89, 69, ink, 3) +
+        b(170, 12, 56, 20, warm, rust, 1) +
+        t(198, 27, 'Rₛ', rust) +
+        b(170, 89, 56, 20, pale, teal, 1) +
+        t(198, 104, 'R₀', teal) +
+        t(43, 65, 'E') +
+        (i
+          ? p('M140 99V61H255V99', blue) +
+            o(198, 61, 16, white) +
+            t(198, 66, 'V') +
+            o(140, 99, 3) +
+            o(255, 99, 3)
+          : t(198, 65, '取样？', gray)),
+      121
+    )
+})()
+;
+// contrasts-momentum.js
+;(() => {
+  const {
+    ink,
+    teal,
+    gold,
+    rust,
+    gray,
+    pale,
+    warm,
+    blue,
+    sky,
+    white,
+    t,
+    p,
+    l,
+    b,
+    o,
+    ellipse,
+    rep,
+    g,
+    arrow,
+    dim,
+    lab,
+    graph,
+    pic,
+    grid,
+    wave,
+    cup,
+    drop,
+    split,
+    particle,
+    compare,
+    flow,
+  } = plateKit
+  const A = comparisonArt
+  A['P14-1'] = (i) =>
+    i
+      ? pic(
+          '椰子落地前速度向下，接触地面后停住。',
+          l(38, 100, 314, 100) +
+            o(100, 41, 19, warm, rust) +
+            o(244, 81, 19, warm, rust) +
+            arrow(133, 27, 133, 79) +
+            t(178, 50, '10 m/s', teal) +
+            t(244, 48, 'v＝0') +
+            t(98, 88, '碰前', gray),
+          121
+        )
+      : pic(
+          '沿直斜面匀速向下，重力竖直向下。',
+          p('M52 24L284 100H328', ink, 2) +
+            g(140, 53, b(-24, -30, 48, 29, pale, teal, 2), 18) +
+            arrow(144, 40, 144, 104, rust) +
+            t(181, 95, '10 N', rust) +
+            arrow(180, 37, 258, 63) +
+            t(254, 42, '匀速', teal),
+          121
+        )
+  A['P14-2'] = (i) =>
+    pic(
+      i ? '重球正碰静止的轻球。' : '两物块质量相同，甲以 4 米每秒正碰静止的乙。',
+      l(34, 93, 326, 93, gray, 2) +
+        (i
+          ? o(97, 61, 32, pale, teal) +
+            t(97, 66, 'M', teal, 16) +
+            o(262, 80, 13, warm, rust) +
+            t(262, 85, 'm', rust)
+          : rep(
+              2,
+              (j) =>
+                b(70 + 165 * j, 53, 56, 39, j ? warm : pale, j ? rust : teal) +
+                t(98 + 165 * j, 78, j ? '乙' : '甲', j ? rust : teal)
+            )) +
+        arrow(134, 60, 205, 60) +
+        t(172, 46, i ? 'v' : '4 m/s', teal) +
+        t(264, 39, '静止', rust) +
+        t(180, 112, i ? 'M ≫ m' : '等质量', gray, 13),
+      121
+    )
+  A['P14-3'] = (i) =>
+    i
+      ? pic(
+          '两舱同向飞行，分离前共速。',
+          b(50, 47, 102, 40, pale, teal) +
+            p('M152 47H195L220 67L195 87H152Z', rust, 2, warm) +
+            t(102, 72, '5m', teal) +
+            t(177, 72, 'm', rust) +
+            arrow(231, 66, 311, 66) +
+            t(268, 52, 'v', teal) +
+            t(138, 31, '分离前'),
+          121
+        )
+      : pic(
+          '竖直上抛到最高点后炸成两块，轻块向右。',
+          arrow(153, 109, 153, 60, gray) +
+            t(107, 96, '上抛', gray) +
+            b(102, 19, 38, 34, pale, teal) +
+            b(173, 23, 28, 26, warm, rust) +
+            t(121, 41, '2m', teal) +
+            t(187, 41, 'm', rust) +
+            p('M151 14L166 26L150 38L164 54', gold, 3) +
+            arrow(206, 36, 287, 36, rust) +
+            t(251, 25, '6 m/s', rust),
+          121
+        )
+  A['P15-1'] = (i) =>
+    i
+      ? pic(
+          '纵向位移的振动图，质点从负最大位移出发。',
+          arrow(48, 62, 316, 62, gray) +
+            arrow(48, 108, 48, 10, gray) +
+            wave(48, 62, 248, 132, 35, teal, -Math.PI / 2) +
+            t(331, 67, 't') +
+            t(30, 21, 'y') +
+            t(180, 114, 'T') +
+            o(48, 97, 4, warm, rust) +
+            l(180, 62, 180, 97, rust, 1, '3 3') +
+            l(246, 62, 246, 27, rust, 1, '3 3') +
+            t(246, 19, '1.5T', rust),
+          121
+        )
+      : pic(
+          '微粒从正向最大位移处向平衡点运动。',
+          arrow(32, 65, 319, 65, gray) +
+            t(334, 70, 'x') +
+            l(180, 22, 180, 95, teal, 1.4, '4 3') +
+            o(282, 65, 13, warm, rust) +
+            arrow(260, 44, 190, 44, teal) +
+            t(280, 102, '＋A', rust) +
+            t(179, 111, '平衡位置', teal) +
+            t(96, 33, 'F＝−kx', teal),
+          121
+        )
+  A['P16-1'] = (i) =>
+    pic(
+      i ? '波形向右传播，P 在位移从负到正的过零点。' : '单点的振动图，t 等于零时正弦曲线向上穿过横轴。',
+      arrow(30, 67, 325, 67, gray) +
+        arrow(i ? 34 : 64, 106, i ? 34 : 64, 12, gray) +
+        t(i ? 19 : 42, 20, 'y') +
+        t(339, 72, i ? 'x' : 't') +
+        wave(64, 67, 243, 160, 31, teal, i ? -Math.PI / 2 : 0) +
+        (i
+          ? o(264, 67, 4, warm, rust) +
+            t(280, 88, 'P', rust) +
+            arrow(239, 20, 305, 20, rust) +
+            t(224, 24, 'v', rust)
+          : o(64, 67, 4, warm, rust) + t(48, 83, 'O')),
+      121
+    )
+  A['P16-2'] = (i) =>
+    pic(
+      '绿线在先，橙线在后，沿正向的同形位置相距四分之一波长。',
+      arrow(25, 67, 326, 67, gray) +
+        t(340, 72, 'x') +
+        wave(40, 67, 270, 144, 30, teal) +
+        wave(40, 67, 270, 144, 30, rust, -Math.PI / 2) +
+        l(76, 32, 76, 12, gray, 1, '3 3') +
+        l(112, 32, 112, 12, gray, 1, '3 3') +
+        t(94, 21, 'λ/4') +
+        arrow(i ? 290 : 222, 21, i ? 222 : 290, 21, blue) +
+        t(100, 115, '初始', teal) +
+        t(231, 115, i ? '0.25 s 后' : '0.50 s 后', rust),
+      121
+    )
+  A['P16-3'] = (i) =>
+    i
+      ? pic(
+          '两个同相点波源到 P 点的路程差为 1.5 倍波长。',
+          o(68, 26, 8, pale, teal) +
+            o(129, 92, 8, warm, rust) +
+            l(76, 26, 293, 26, teal) +
+            l(137, 89, 293, 26, rust) +
+            o(293, 26, 4) +
+            t(317, 32, 'P') +
+            t(40, 31, 'S₁', teal) +
+            t(98, 97, 'S₂', rust) +
+            t(167, 18, 'A₁＝3 cm', teal) +
+            t(242, 73, 'A₂＝2 cm', rust) +
+            t(249, 104, 'Δr＝1.5λ', gray),
+          121
+        )
+      : pic(
+          '接收位置的噪声振动图，一条正弦曲线。',
+          arrow(42, 62, 319, 62, gray) +
+            arrow(42, 105, 42, 10, gray) +
+            wave(42, 62, 254, 126, 31, teal) +
+            t(334, 67, 't') +
+            t(27, 22, 'y') +
+            t(73, 22, 'A', teal) +
+            t(142, 115, '噪声', teal),
+          121
+        )
+})()
+;(() => {
+  const {
+    ink,
+    teal,
+    gold,
+    rust,
+    gray,
+    pale,
+    warm,
+    blue,
+    sky,
+    white,
+    t,
+    p,
+    l,
+    b,
+    o,
+    ellipse,
+    rep,
+    g,
+    arrow,
+    dim,
+    lab,
+    graph,
+    pic,
+    grid,
+    wave,
+    cup,
+    drop,
+    split,
+    particle,
+    compare,
+    flow,
+  } = plateKit
+  const A = comparisonArt
+  A['P31-1'] = (i) =>
+    i
+      ? pic(
+          '滑下后粘住，接着在粗糙面滑停。',
+          p('M30 20Q41 86 123 86H323') +
+            b(113, 54, 45, 31, pale, teal) +
+            b(199, 54, 45, 31, warm, rust) +
+            t(136, 75, 'm', teal) +
+            t(222, 75, 'm', rust) +
+            arrow(146, 37, 191, 37) +
+            t(171, 26, '4 m/s', teal) +
+            rep(10, (j) => l(215 + 10 * j, 87, 209 + j * 10, 94, gray, 1)) +
+            t(265, 111, '粗糙面', gray),
+          121
+        )
+      : pic(
+          '两摆球在最低点相切，线长不同。',
+          l(162, 10, 109, 76, teal, 2) +
+            l(162, 10, 162, 95, gray, 1, '4 4') +
+            l(188, 32, 188, 95, teal, 2) +
+            rep(2, (j) => l(151 + 26 * j, 10 + 22 * j, 173 + 26 * j, 10 + 22 * j, ink, 3)) +
+            o(109, 76, 13, pale, teal) +
+            o(162, 95, 13, white, gray) +
+            o(188, 95, 13, warm, rust) +
+            l(82, 76, 82, 95, rust) +
+            t(67, 90, 'h', rust) +
+            t(221, 101, '乙', rust) +
+            t(108, 55, '甲', teal) +
+            l(79, 95, 147, 95, gray, 1, '3 3') +
+            l(79, 76, 93, 76, gray, 1, '3 3'),
+          121
+        )
+  A['P31-2'] = (i) =>
+    pic(
+      i ? '板、块的加速度相反，求到达共速时的相对位移。' : '木块和小物体初末位置，两者均向右移动。',
+      b(72, 69, 221, 23, pale, teal) +
+        b(73, 39, 47, 29, warm, rust) +
+        t(97, 60, 'm', rust) +
+        arrow(127, 52, 196, 52) +
+        t(155, 43, i ? '6 m/s' : '4 m/s', teal) +
+        l(33, 93, 329, 93) +
+        (i
+          ? arrow(107, 24, 47, 24, rust) +
+            t(145, 21, '6 m/s²', rust) +
+            arrow(171, 80, 211, 80, teal) +
+            t(250, 86, '4 m/s²', teal)
+          : dim(96, 100, 244, '相对板 2 m') + b(221, 39, 47, 29, white, gray) + t(244, 59, '共速', gray, 12)),
+      124
+    )
+  A['P31-3'] = (i) =>
+    pic(
+      i ? '球从钉下方的最低点水平飞出。' : '球从圆周最高点水平飞出。',
+      l(31, 106, 328, 106) +
+        o(122, i ? 34 : 56, i ? 29 : 40, 'none', gray) +
+        o(122, i ? 34 : 56, 4) +
+        l(122, i ? 34 : 56, 122, i ? 63 : 16) +
+        o(122, i ? 63 : 16, 7, warm, rust) +
+        arrow(131, i ? 63 : 16, 201, i ? 63 : 16, rust) +
+        t(238, i ? 67 : 21, i ? '5 m/s' : '4 m/s', rust) +
+        p(i ? 'M122 63Q201 63 280 106' : 'M122 16Q201 16 280 106', teal, 1.6, 'none', '4 4') +
+        l(55, i ? 34 : 16, 55, 106, ink, 1.2) +
+        l(55, i ? 34 : 16, 115, i ? 34 : 16, gray, 1, '3 3') +
+        t(29, 68, i ? '3 m' : '5 m') +
+        (i ? t(197, 45, 'R＝1.2 m', gray) : ''),
+      121
+    )
+  A['P32-1'] = (i) =>
+    i
+      ? pic(
+          '半径与弦长相等的劣弧轨迹。',
+          p('M106 102A85 85 0 0 1 148.5 28.39', teal, 3) +
+            p('M106 102H191L148.5 28.39Z', gray, 1.5, 'none', '4 4') +
+            o(191, 102, 3) +
+            o(106, 102, 4, warm, rust) +
+            o(148.5, 28.39, 4, warm, rust) +
+            t(214, 108, 'O') +
+            t(148, 117, 'r') +
+            t(145, 71, 'r', rust) +
+            t(190, 55, 'r') +
+            arrow(106, 114, 106, 85, rust) +
+            arrow(149, 28, 182, 9, rust) +
+            t(275, 63, '磁场 B', teal),
+          121
+        )
+      : pic(
+          '离子多次经过同一加速区，磁场使它再次转回。',
+          p('M159 20H96A40 40 0 0 0 96 100H263A40 40 0 0 0 263 20H206', teal, 2) +
+            b(158, 10, 48, 20, warm, rust) +
+            t(182, 25, 'U', rust) +
+            arrow(223, 20, 208, 20, rust) +
+            arrow(160, 100, 207, 100) +
+            t(180, 70, '固定半径 R', teal) +
+            l(96, 60, 56, 60, gray, 1.4, '4 3') +
+            o(96, 60, 3, teal),
+          121
+        )
+  A['P32-2'] = (i) =>
+    pic(
+      i ? '金属棒以不同速率沿同一轨道相向运动。' : '导体框向右移动，右侧金属棒运动更快。',
+      p('M64 28H313M64 98H313', ink, 2) +
+        (i ? b(88, 17, 10, 90, pale, teal, 1) : l(65, 29, 65, 97, teal, 4)) +
+        b(238, 17, 10, 90, warm, rust, 1) +
+        rep(8, (j) =>
+          g(126 + 31 * (j % 4), 41 + 44 * Math.floor(j / 4), p('M-4 -4L4 4M4 -4L-4 4', gray, 1.2))
+        ) +
+        arrow(i ? 99 : 67, 62, i ? 131 : 99, 62) +
+        t(i ? 128 : 109, 20, '2 m/s', teal) +
+        arrow(i ? 238 : 248, 62, i ? 162 : 324, 62, rust) +
+        t(i ? 211 : 274, 17, '5 m/s', rust),
+      121
+    )
+  const xy = (y, x, start, line, other) =>
+    pic(
+      '纵轴 ' + y + '，横轴 ' + x + '，直线关系。',
+      grid(74, 18, 202, 76, 40.4, 19) +
+        arrow(74, 94, 308, 94, gray) +
+        arrow(74, 94, 74, 9, gray) +
+        t(38, 23, y) +
+        t(317, 114, x) +
+        l(74, start, 276, line, teal, 2.3) +
+        t(60, 111, 'O') +
+        other,
+      121
+    )
+  A['P33-1'] = (i) =>
+    i
+      ? xy(
+          '1/a',
+          'm',
+          94,
+          18,
+          l(74, 94, 276, 62, rust, 2.3) + t(286, 23, '甲', teal) + t(286, 70, '乙', rust)
+        )
+      : xy('a', '1/m', 94, 18, t(142, 31, 'k ？', teal))
+  A['P33-2'] = (i) =>
+    i
+      ? xy('1/I', 'R', 73, 19, o(74, 73, 3, teal, teal) + t(150, 30, 'k＝0.25 V⁻¹', teal))
+      : xy(
+          '1/I',
+          'R',
+          63,
+          19,
+          t(40, 67, '1.50', rust) + o(74, 63, 4, warm, rust) + t(135, 25, 'k＝0.50 V⁻¹', teal)
+        )
+})()
+;
+// contrasts-thermal.js
+;(() => {
+  const {
+    ink,
+    teal,
+    gold,
+    rust,
+    gray,
+    pale,
+    warm,
+    blue,
+    sky,
+    white,
+    t,
+    p,
+    l,
+    b,
+    o,
+    ellipse,
+    rep,
+    g,
+    arrow,
+    dim,
+    lab,
+    graph,
+    pic,
+    grid,
+    wave,
+    cup,
+    drop,
+    split,
+    particle,
+    compare,
+    flow,
+  } = plateKit
+  const A = comparisonArt
+  const axes = (y, x) =>
+    arrow(55, 97, 311, 97, gray) +
+    arrow(55, 103, 55, 7, gray) +
+    t(328, 103, x) +
+    t(34, 22, y) +
+    t(42, 112, 'O', gray)
+  A['P23-1'] = (i) =>
+    i
+      ? pic(
+          '势能曲线最低点在 r₀ 处，势能取零。',
+          axes('Eₚ', 'r') +
+            p('M78 10C94 65 109 97 146 97S210 38 294 38', teal, 2.5) +
+            o(146, 97, 4, warm, rust) +
+            t(146, 115, 'r₀', rust) +
+            t(178, 25, '分子势能'),
+          121
+        )
+      : pic(
+          '气温升高后速率分布曲线的峰右移且变低。',
+          axes('f', 'v') +
+            graph((x) => 97 - 74 * ((x - 55) / 62) ** 2 * Math.exp(1 - ((x - 55) / 62) ** 2), 55, 298, teal) +
+            graph(
+              (x) => 97 - 46 * ((x - 55) / 100) ** 2 * Math.exp(1 - ((x - 55) / 100) ** 2),
+              55,
+              298,
+              rust
+            ) +
+            t(205, 22, '升温前', teal) +
+            t(240, 52, '升温后', rust),
+          121
+        )
+  A['P23-2'] = (i) =>
+    i
+      ? pic(
+          '油膜先描边面积小，稳定后覆盖范围更大。',
+          grid(54, 12, 252, 96, 12, 12) +
+            ellipse(157, 62, 87, 39, pale, teal) +
+            ellipse(157, 62, 78, 35, warm, rust) +
+            t(159, 66, '0.80 S', rust) +
+            t(269, 47, '稳定', teal) +
+            t(267, 72, 'S', teal),
+          121
+        )
+      : pic(
+          '溶液里只有少量油酸，铺成单分子层。',
+          drop(71, 33) +
+            t(71, 65, '1 滴溶液', blue) +
+            t(71, 88, '体积 V') +
+            arrow(121, 64, 165, 64) +
+            b(179, 66, 142, 36, sky, 'none') +
+            rep(10, (j) => o(187 + j * 14, 59, 6, warm, rust)) +
+            t(247, 37, '纯油酸', rust) +
+            t(249, 90, '水面', blue),
+          121
+        )
+  const chamber = (x, y, w, h, label, stop = false) =>
+    g(
+      x,
+      y,
+      b(0, -h, w, h, sky, 'none', 0) +
+        p(`M0 -78V0H${w}V-78`, ink, 2.4) +
+        b(-1, -h - 7, w + 2, 7, pale, teal, 1) +
+        t(w / 2, -h / 2 + 5, label, teal) +
+        (stop ? l(-5, -h - 9, 8, -h - 9, rust, 4) + l(w - 8, -h - 9, w + 5, -h - 9, rust, 4) : '')
+    )
+  A['P24-1'] = (i) =>
+    pic(
+      i ? '体积变为一半，压强变为三倍。' : '体积加倍，温度不变。',
+      chamber(40, 95, 95, i ? 64 : 32, 'p') +
+        chamber(224, 95, 95, i ? 32 : 64, i ? '3p' : '？') +
+        arrow(148, 62, 209, 62, rust) +
+        t(178, 45, i ? 'T ？' : '等温', rust) +
+        t(88, 114, 'V') +
+        t(270, 114, i ? 'V/2' : '2V'),
+      121
+    )
+  A['P24-2'] = (i) =>
+    i
+      ? pic(
+          '活塞被静摩擦力卡住，体积固定。',
+          chamber(113, 101, 127, 44, '降温') +
+            rep(2, (j) => rep(7, (k) => l(j ? 242 : 111, 32 + 8 * k, j ? 249 : 104, 37 + 8 * k, gray, 1.4))) +
+            p('M54 49H109M245 49H307', rust, 1.4, 'none', '3 3') +
+            t(173, 33, '静止', rust),
+          121
+        )
+      : pic(
+          '活塞从刚碰到挡板开始，继续加热。',
+          chamber(40, 101, 95, 56, '330 K', true) +
+            chamber(224, 101, 95, 56, '396 K', true) +
+            arrow(149, 72, 208, 72, rust) +
+            t(177, 55, '加热', rust) +
+            t(179, 19, '限位挡板', rust),
+          121
+        )
+  A['P24-3'] = (i) =>
+    i
+      ? pic(
+          '肥皂膜拉着水平金属丝，薄膜有前后两个表面。',
+          b(98, 15, 170, 68, sky, teal, 0) +
+            p('M98 106V15H268V106', ink, 3.4) +
+            l(98, 83, 268, 83, rust, 5) +
+            t(181, 54, '肥皂膜', blue) +
+            dim(108, 96, 258, 'L') +
+            t(308, 90, '丝', rust),
+          121
+        )
+      : pic(
+          '俯视水平液面，虚线为分界线。',
+          b(54, 15, 252, 90, sky, 'none') +
+            l(180, 10, 180, 110, rust, 2, '4 4') +
+            t(243, 52, '分界线', rust) +
+            arrow(214, 40, 185, 40, rust) +
+            t(111, 65, '水面', blue),
+          121
+        )
+  A['P25-1'] = (i) =>
+    i
+      ? pic(
+          '外界向气体做功 80 焦，气体回到原温度。',
+          chamber(107, 102, 135, 42, '气体') +
+            arrow(172, 13, 172, 50, rust, 2.5) +
+            t(213, 37, '80 J', rust) +
+            t(287, 90, 'Q ？', teal),
+          121
+        )
+      : pic(
+          '绝热气体向外做功，活塞上升。',
+          chamber(107, 105, 135, 54, '绝热气体') +
+            arrow(172, 44, 172, 7, rust, 2.5) +
+            t(216, 30, '80 J', rust) +
+            t(287, 90, 'Q＝0', teal),
+          121
+        )
+  A['P25-2'] = (i) =>
+    i
+      ? pic(
+          '两条等温线由两段竖直等容线连接。',
+          axes('p', 'V') +
+            rep(2, (j) => graph((x) => 97 - (j ? 3750 : 6696) / x, 96, 252, j ? rust : teal, 2.3)) +
+            l(96, 27.25, 96, 57.94, ink, 2) +
+            l(252, 70.43, 252, 82.12, ink, 2) +
+            t(173, 24, '等温线', teal) +
+            t(259, 49, '等容段'),
+          121
+        )
+      : pic(
+          '高压时膨胀、低压时压缩的顺时针矩形循环。',
+          axes('p', 'V') +
+            b(118, 22, 126, 50, pale, teal, 0) +
+            arrow(150, 22, 205, 22) +
+            arrow(205, 72, 150, 72) +
+            arrow(118, 65, 118, 32) +
+            arrow(244, 32, 244, 65) +
+            t(87, 28, '300', teal) +
+            t(87, 78, '100', teal) +
+            t(118, 115, '1 L') +
+            t(244, 115, '3 L') +
+            t(280, 52, 'kPa', gray),
+          121
+        )
+})()
+;(() => {
+  const {
+    ink,
+    teal,
+    gold,
+    rust,
+    gray,
+    pale,
+    warm,
+    blue,
+    sky,
+    white,
+    t,
+    p,
+    l,
+    b,
+    o,
+    ellipse,
+    rep,
+    g,
+    arrow,
+    dim,
+    lab,
+    graph,
+    pic,
+    grid,
+    wave,
+    cup,
+    drop,
+    split,
+    particle,
+    compare,
+    flow,
+  } = plateKit
+  const A = comparisonArt
+  A['P26-1'] = (i) =>
+    i
+      ? pic(
+          '能级从基态起 40.8、48.4、51.0 电子伏。只标示能量值。',
+          rep(
+            4,
+            (j) =>
+              l(139, 103 - 28 * j, 239, 103 - 28 * j, teal) +
+              t(276, 108 - 28 * j, [0, 40.8, 48.4, '51.0'][j] + ' eV', teal)
+          ) +
+            t(127, 109, '基态', gray, 12, 'end') +
+            particle(39, 64, '−', 11) +
+            arrow(53, 64, 125, 64, blue) +
+            t(79, 47, '50 eV', blue),
+          121
+        )
+      : pic(
+          '从较低能级 E₁ 跃迁到较高能级 E₂。',
+          l(163, 27, 298, 27) +
+            l(163, 94, 298, 94) +
+            t(315, 32, 'E₂') +
+            t(315, 99, 'E₁') +
+            arrow(231, 93, 231, 29, rust) +
+            t(266, 67, 'ΔE', rust) +
+            wave(27, 62, 104, 26, 12, teal) +
+            arrow(131, 62, 186, 62) +
+            t(79, 35, 'hν', teal),
+          121
+        )
+  A['P26-2'] = (i) =>
+    i
+      ? pic(
+          '单色光 a 频率低，单色光 b 频率高，照同一种金属。',
+          rep(2, (j) =>
+            g(
+              0,
+              34 + 54 * j,
+              t(28, 4, j ? 'b' : 'a') +
+                wave(49, 0, 144, j ? 24 : 48, 13, j ? blue : rust) +
+                arrow(193, 0, 241, 0, j ? blue : rust)
+            )
+          ) +
+            b(246, 11, 21, 98, pale, teal, 1) +
+            t(298, 67, '金属'),
+          121
+        )
+      : pic(
+          '两束光子能量均为 4.30 eV，照在不同金属表面。',
+          rep(2, (j) =>
+            g(
+              0,
+              36 + 52 * j,
+              wave(28, 0, 93, 31, 9, teal) +
+                arrow(122, 0, 151, 0) +
+                b(157, -18, 175, 37, j ? sky : warm, j ? blue : rust) +
+                t(242, 5, j ? '铟　4.09 eV' : '锡　4.42 eV', j ? blue : rust)
+            )
+          ) + t(75, 19, '4.30 eV', teal, 13),
+          121
+        )
+  A['P26-3'] = (i) =>
+    i
+      ? pic(
+          '同种电子经前后两种电压加速。',
+          rep(2, (k) =>
+            g(
+              0,
+              35 + 53 * k,
+              particle(44, 0, '−', 11) +
+                arrow(62, 0, 101, 0) +
+                b(108, -20, 105, 40, sky, blue, 3) +
+                t(160, 5, k ? '10 kV' : '100 V', blue) +
+                arrow(219, 0, 258, 0) +
+                t(300, 6, 'λ ？', rust)
+            )
+          ),
+          121
+        )
+      : pic(
+          '已知电子质量和动能，要求物质波长。',
+          b(20, 39, 94, 43, sky, blue) +
+            t(67, 65, 'm，Eₖ', blue) +
+            arrow(124, 60, 150, 60) +
+            o(181, 60, 22, warm, rust) +
+            t(181, 66, 'p', rust) +
+            arrow(211, 60, 235, 60) +
+            wave(240, 60, 100, 40, 20) +
+            t(297, 102, 'λ', teal, 16),
+          121
+        )
+  A['P27-1'] = (i) =>
+    i
+      ? pic(
+          '观察一个母核在半衰期 T 后的状态。',
+          o(86, 60, 33, warm, rust) +
+            t(86, 65, '母核', rust) +
+            arrow(130, 60, 221, 60) +
+            t(178, 44, '时间 T', teal) +
+            o(270, 60, 33, white, gray) +
+            t(270, 68, '？', ink, 20),
+          121
+        )
+      : pic(
+          '从 0 到 48 天，经历两个相同的 24 天间隔。',
+          l(52, 62, 308, 62, gray) +
+            rep(
+              3,
+              (i) =>
+                o(52 + 128 * i, 62, 6, i === 0 ? teal : white, teal) +
+                t(52 + i * 128, 92, i * 24 + ' 天') +
+                t(52 + i * 128, 42, i === 0 ? '1.00 g' : '？', i ? rust : teal)
+            ),
+          121
+        )
+  A['P27-2'] = (i) =>
+    i
+      ? pic(
+          '比较反应前后静质量之和。',
+          b(39, 21, 171, 26, pale, teal) +
+            b(39, 74, 119, 26, sky, blue) +
+            b(158, 74, 52, 26, warm, rust) +
+            t(94, 39, '反应前', teal) +
+            t(94, 92, '反应后', blue) +
+            t(184, 92, 'Δm', rust) +
+            t(278, 91, '1.0 g', rust) +
+            arrow(244, 86, 218, 86, rust),
+          121
+        )
+      : pic(
+          '氩与金两核反应，放出两个中子。',
+          o(44, 61, 22, sky, blue) +
+            t(44, 66, '⁴⁰Ar', blue) +
+            t(83, 67, '＋') +
+            o(132, 61, 35, pale, teal) +
+            t(132, 66, '¹⁹⁷Au', teal) +
+            arrow(175, 60, 211, 60) +
+            o(255, 60, 36, warm, rust) +
+            t(255, 66, '？', rust) +
+            t(323, 66, '＋2n'),
+          121
+        )
+  A['P28-1'] = (i) =>
+    i
+      ? pic(
+          '充电桩一段时间的能量读数。',
+          b(130, 11, 102, 104, pale, teal, 5) +
+            b(139, 22, 84, 37, white, ink, 2) +
+            t(181, 46, '20 kW·h', teal) +
+            t(181, 86, '1 min') +
+            p('M232 38H260V89Q260 109 286 97V53H297', ink, 3) +
+            b(287, 30, 18, 28, warm, rust),
+          121
+        )
+      : pic(
+          '风吹向三叶片风机，输出电功率为 3.14 兆瓦。',
+          l(149, 51, 149, 111, ink, 4) +
+            rep(3, (k) => g(149, 52, p('M0 0Q22 -15 51 0L19 3Z', teal, 1.5, pale), 30 + 120 * k)) +
+            o(149, 52, 6, warm, rust) +
+            rep(3, (k) => arrow(27, 31 + k * 22, 80, 31 + k * 22, gray)) +
+            arrow(207, 58, 240, 58, teal) +
+            t(284, 64, '3.14 MW', teal) +
+            t(267, 90, 'η＝20%', rust),
+          121
+        )
+  A['P29-1'] = (i) =>
+    pic(
+      i ? '从空气中掠入介质，折射光线与法线成 60 度。' : '从玻璃射向真空，临界时折射光沿界面前进。',
+      b(25, 46, 310, 68, sky, 'none', 1) +
+        l(25, 46, 335, 46, ink) +
+        l(176, 10, 176, 114, gray, 1.2, '3 4') +
+        (i
+          ? arrow(38, 45, 176, 45, rust) + arrow(176, 46, 281, 107, teal) + t(213, 100, '60°', teal)
+          : arrow(71, 107, 176, 46, teal) + arrow(176, 45, 315, 45, rust) + t(145, 100, 'C', teal)) +
+        t(84, 27, i ? '空气' : '真空') +
+        t(i ? 86 : 260, 93, i ? 'n ？' : 'n＝2/√3', blue),
+      121
+    )
+  A['P30-1'] = (i) =>
+    i
+      ? pic(
+          '飞船向右飞行，向前方发出一束光。',
+          p('M43 54H130L164 73L130 92H43L54 73Z', teal, 2, pale) +
+            o(121, 73, 11, white, teal) +
+            arrow(66, 33, 154, 33) +
+            t(110, 23, '0.6c', teal) +
+            wave(169, 73, 128, 32, 12, rust) +
+            arrow(297, 73, 330, 73, rust) +
+            t(244, 44, '光脉冲', rust),
+          121
+        )
+      : pic(
+          '粒子自身的钟与实验室中的钟，记录产生和衰变事件。',
+          rep(2, (j) =>
+            g(
+              89 + 182 * j,
+              45,
+              o(0, 0, 31, j ? sky : pale, j ? blue : teal) +
+                p('M0 -23V0L17 11', ink, 2) +
+                t(0, 59, j ? '实验室 ？' : '粒子系 2 μs')
+            )
+          ) + t(180, 51, 'γ＝3', rust),
+          121
+        )
+})()
+;
+// pairs.js
+'use strict'
+const pairOrders = [
+  [1, 0, 2],
+  [0, 1, 2],
+  [2, 0, 1],
+  [0, 2, 1],
+  [2, 1, 0],
+  [1, 2, 0],
+]
+function blankPair(previous = {}) {
+  return {
+    answers: [-1, -1, -1],
+    weak: previous.weak || 0,
+    rounds: previous.rounds || 0,
+    best: previous.best || 0,
+    day: today(),
+    seed: Math.floor(Math.random() * 216),
+  }
+}
+function validPairs(entries) {
+  if (entries === undefined) return true
+  if (!entries || typeof entries !== 'object' || Array.isArray(entries)) return false
+  return Object.entries(entries).every(
+    ([id, x]) =>
+      comparisons[id] &&
+      x &&
+      ['weak', 'best', 'rounds', 'day', 'seed'].every((k) => Number.isSafeInteger(x[k]) && x[k] >= 0) &&
+      x.weak < 8 &&
+      x.best <= 3 &&
+      x.seed < 216 &&
+      Array.isArray(x.answers) &&
+      x.answers.length === 3 &&
+      x.answers.every((n) => [-1, 0, 1, 2].includes(n)) &&
+      (x.answers[2] === -1 || (x.answers.every((n) => n !== -1) && x.rounds > 0))
+  )
+}
+function pendingComparisons() {
+  const list = []
+  for (const [id, rec] of Object.entries(db.pairs)) {
+    const pair = comparisons[id],
+      s = pair?.s
+    if (s?.sub !== ss() || !rec.weak) continue
+    pair.tasks.forEach((task, i) => {
+      if (rec.weak & (1 << i))
+        list.push({
+          key: id + '~pair' + i,
+          code: s.code,
+          day: rec.day,
+          kind: '真题对读',
+          title: task.caption,
+          text: task.prompt,
+          s,
+          task,
+          i,
+          pair,
+        })
+    })
+  }
+  return list
+}
+// Notebook attempts clear a misconception independently. Never rewrite an earlier score.
+function correctComparison(pair, i, k) {
+  const rec = db.pairs[pair.id]
+  if (!rec) return
+  if (k === pair.tasks[i].key) rec.weak &= ~(1 << i)
+  rec.day = today()
+  save()
+}
+function pairProgress(id) {
+  const rec = db.pairs[id]
+  const read = rec?.answers.filter((n) => n !== -1).length || 0
+  return rec?.weak
+    ? '待辨析'
+    : read > 0 && read < 3
+      ? '继续 ' + read + '/3'
+      : rec?.rounds
+        ? '已完成'
+        : '未开始'
+}
+function pairDoor(s) {
+  const pair = comparisons[s.id]
+  if (!pair) return ''
+  return btn(
+    `<span><small>真题对读　·　${pairProgress(s.id)}</small><b>${esc(pair.title)}</b></span>${icon('arrow', 18)}`,
+    'go:pairs/' + s.sub + '/' + s.id,
+    'pair-door'
+  )
+}
+function comparisonList() {
+  return Object.values(comparisons)
+    .filter((p) => p.s.sub === ss())
+    .sort((a, b) => byFocus(a.s, b.s))
+}
+let compareFilter = 'all'
+function pairsIndex() {
+  const all = comparisonList()
+  const done = all.filter((p) => db.pairs[p.id]?.rounds).length,
+    weak = all.filter((p) => db.pairs[p.id]?.weak).length
+  if (!weak && compareFilter === 'weak') compareFilter = 'all'
+  const active = all
+    .filter((p) => db.pairs[p.id]?.answers[2] === -1 && db.pairs[p.id].answers.some((k) => k !== -1))
+    .sort((a, b) => db.pairs[b.id].day - db.pairs[a.id].day)[0]
+  const lead =
+    active || all.find((p) => db.pairs[p.id]?.weak) || all.find((p) => !db.pairs[p.id]?.rounds) || all[0]
+  const start = lead
+    ? action(active ? '继续对读' : weak ? '复习易错组' : '开始对读', 'go:pairs/' + ss() + '/' + lead.id)
+    : ''
+  $('app').innerHTML = `
+ <div class="lessontrail">${btn(icon('back', 16) + '返回真题库', 'go:exams/' + ss(), 'text muted')}<small>完成 ${done} / ${all.length} 组</small></div>
+ ${title(subjects[ss()] + '真题对读', '两道真题提炼出的条件判断，最后做一道迁移题。', start)}
+ <div class="tools pair-tools"><div class="segments">${[
+   ['all', '全部'],
+   ['new', '未完成'],
+   ['weak', '待辨析 ' + weak],
+ ]
+   .map(([id, text]) => btn(text, 'compareFilter:' + id, id === compareFilter ? 'active' : ''))
+   .join('')}</div>
+ <label class="search">${icon('search')}<input type="search" id="pairSearch" placeholder="搜索考点或省卷" aria-label="搜索考点或省卷"></label>
+ </div><section id="pairList"></section>`
+  const refresh = () => {
+    const q = searchKey($('pairSearch').value)
+    const list = all.filter(({ s, id, tasks, title }) => {
+      const pass =
+        compareFilter === 'weak' ? db.pairs[id]?.weak : compareFilter === 'new' ? !db.pairs[id]?.rounds : true
+      return (
+        pass &&
+        searchKey(
+          [
+            s.name,
+            s.ch.title,
+            title,
+            ...tasks.slice(0, 2).map((t) => examLabel(t.item) + t.caption + t.prompt),
+          ].join(' ')
+        ).includes(q)
+      )
+    })
+    $('pairList').className = list.length ? 'pair-list' : ''
+    $('pairList').innerHTML =
+      list
+        .map(({ s, id, tasks, title }) => {
+          const refs = tasks.slice(0, 2).map(({ item }) => item.p.year + ' ' + item.p.region)
+          const status = pairProgress(id)
+          return btn(
+            `${pixelArt(s.code, 37)}<span><small>${esc(s.name)}</small><b>${esc(title)}</b><small>${esc(refs.join('　/　'))}</small></span><span class="pair-state ${db.pairs[id]?.weak ? 'rust' : ''}">${status === '未开始' ? '' : status}${icon('right', 16)}</span>`,
+            'go:pairs/' + ss() + '/' + id,
+            'surface pair-tile'
+          )
+        })
+        .join('') || blank('没有匹配的题组', '换个关键词或查看全部对读。', '全部对读', 'compareFilter:all')
+  }
+  $('pairSearch').oninput = refresh
+  refresh()
+}
+handlers.compareFilter = (mode) => {
+  compareFilter = mode
+  pairsIndex()
+}
+handlers.restartPair = (id) => {
+  if (!comparisons[id]) return
+  db.pairs[id] = blankPair(db.pairs[id])
+  save()
+  render()
+}
+function showPair(pair) {
+  const { id, s, tasks, rule } = pair
+  const rec = db.pairs[id] || blankPair()
+  const { answers, seed } = rec
+  const order = (i) => pairOrders[Math.floor(seed / 6 ** i) % 6]
+  const ready = () => answers[0] !== -1 && answers[1] !== -1
+  const done = () => answers[2] !== -1
+  const step = (task, i) => `<section tabindex="-1" id="choice${i}" class="surface pair-step">
+ <div class="pair-line"><span><i>${['甲', '乙', '丙'][i]}</i>${esc(task.caption)}</span>${task.item ? `<small>${esc(examLabel(task.item))}</small>` : ''}</div>
+ ${pairedFigure(pair, i)}
+ <h2>${esc(task.prompt)}</h2>
+ ${probeOptions(task, order(i))}<div class="pair-reveal"></div>
+ ${task.item ? `<div class="pair-refs">${examSource(task.item)}</div>` : ''}</section>`
+  $('app').innerHTML = `
+ <div class="lessontrail">${btn(icon('back', 16) + '全部真题对读', 'go:pairs/' + ss(), 'text muted')}${btn(icon('book', 16) + esc(s.name), 'go:lesson/' + id, 'text')}</div>
+ <div class="pair-heading">${pixelArt(s.code, 48)}<div><h1>${esc(pair.title)}</h1><p>按真题条件改编。两题都选好后，自动展开思路。</p></div><div id="pairSteps" role="status"></div></div>
+ <div class="pair-side">${step(tasks[0], 0)}${step(tasks[1], 1)}</div>
+ <div id="pairWait" role="status"></div><div id="pairLast" hidden>
+ <div class="pair-takeaway" tabindex="-1">${pixelArt('idea', 32)}<div><h2>两题差在哪</h2><p>${esc(rule)}</p></div></div>
+ ${step(tasks[2], 2)}
+ <div id="pairOutcome" tabindex="-1"></div></div>`
+  function select(i, k) {
+    if ((i !== 2 && ready()) || (i === 2 && (!ready() || done()))) return
+    answers[i] = k
+    db.pairs[id] = rec
+    rec.day = today()
+    if (ready()) {
+      const start = i === 2 ? 2 : 0
+      for (let j = start; j <= (i === 2 ? 2 : 1); j++) {
+        if (tasks[j].key === answers[j]) rec.weak &= ~(1 << j)
+        else rec.weak |= 1 << j
+      }
+      if (done()) {
+        rec.rounds++
+        rec.best = Math.max(rec.best, answers.filter((a, j) => tasks[j].key === a).length)
+      }
+    }
+    save()
+    paint(i)
+  }
+  function focus(node) {
+    node.tabIndex = -1
+    node.focus({ preventScroll: true })
+    const box = node.getBoundingClientRect()
+    if (box.top < 95 || box.bottom > innerHeight - 6)
+      node.scrollIntoView({ block: box.height > innerHeight * 0.5 ? 'start' : 'center' })
+  }
+  function outcome() {
+    const n = answers.filter((a, i) => a === tasks[i].key).length
+    const all = comparisonList().filter((p) => p !== pair)
+    const next =
+      all.find((p) => p.s.code === s.code && !db.pairs[p.id]?.rounds) ||
+      all.find((p) => !db.pairs[p.id]?.rounds) ||
+      all[0]
+    $('pairOutcome').innerHTML =
+      `<div class="rowhead"><h2>${pixelArt(n === 3 ? 'flag' : 'pencil', 28)}本组答对 ${n} / 3</h2><small>完成 ${rec.rounds} 次　·　最好 ${rec.best} / 3</small></div>
+   ${rec.weak ? `<p>答错的判断已存入错题本，可逐题重做。</p>` : ''}
+   <div class="actions">${btn(icon('repeat', 16) + '重做本组', 'restartPair:' + id, 'text')}${rec.weak ? btn('去辨析', 'go:errors/checks/' + ss(), 'btn') : btn('练同类题', 'learn:' + id, 'btn')}${next ? action('下一组', 'go:pairs/' + ss() + '/' + next.id) : ''}</div>`
+  }
+  function paint(i = -1) {
+    $('pairSteps').innerHTML =
+      `<span>${answers.filter((n) => n !== -1).length} / 3</span>` +
+      answers
+        .map(
+          (a, j) => `<i class="${a === -1 ? '' : ready() && a !== tasks[j].key ? 'miss' : 'progressed'}"></i>`
+        )
+        .join('')
+    $('pairWait').hidden = ready()
+    $('pairLast').hidden = !ready()
+    tasks.forEach((task, j) => {
+      const el = $('choice' + j)
+      if (j === 2 ? done() : ready()) {
+        if (!el.querySelector('[data-forecast]:disabled')) {
+          for (const button of el.querySelectorAll('[data-forecast]')) button.removeAttribute('aria-pressed')
+          el.querySelector('.pair-reveal').innerHTML = markForecast(el, task, answers[j])
+        }
+      } else
+        for (const button of el.querySelectorAll('[data-forecast]')) {
+          const k = +button.dataset.forecast
+          button.setAttribute('aria-pressed', String(answers[j] === k))
+          button.onclick = () => select(j, k)
+        }
+    })
+    if (!ready()) {
+      const first = answers.findIndex((a) => a === -1)
+      const wait = $('pairWait')
+      wait.innerHTML = answers.some((n) => n !== -1)
+        ? '<button class="text" type="button">已选好一题，继续答' +
+          ['甲', '乙'][first] +
+          '题' +
+          icon('arrow', 15) +
+          '</button>'
+        : ''
+      if (wait.firstChild) wait.firstChild.onclick = () => focus($('choice' + first))
+      if (i >= 0 && matchMedia('(max-width:800px)').matches) focus($('choice' + first))
+    } else {
+      if (done()) outcome()
+      if (i === 2) focus($('choice2').querySelector('.pair-reveal'))
+      else if (i >= 0) focus($('choice0').querySelector('.pair-reveal'))
+    }
+  }
+  paint()
+}
+pages.pairs = (sub, id) => {
+  const pair = comparisons[id]
+  if (pair?.s.sub === ss()) showPair(pair)
+  else pairsIndex()
 }
 ;
 // expedition.js
@@ -24066,7 +26896,7 @@ const bookTips = [
   '还记得上次错在哪里吗？隔几天再试一次，看看能不能独立完成。',
   '收藏的题可以自由组卷。取消收藏不会清除答题记录。',
   '这些题上次用过提示。合上讲解，试试自己找出第一步。',
-  '来自变式、灯塔和实验追问。重新判断正确后移出这里，四阶成绩单独计算。',
+  '来自变式、真题对读、灯塔和实验追问。重新判断正确后移出这里，四阶成绩单独计算。',
   '记录课堂上的想法、做题时的提醒和实验结论。点开一条就能回到原处。',
 ]
 const bookBlanks = [
@@ -24179,7 +27009,7 @@ function savedNotices() {
   return list.sort((a, b) => b.day - a.day)
 }
 function pendingChecks() {
-  const list = []
+  const list = pendingComparisons()
   for (const s of subSkills()) {
     const past = db.probes[s.id],
       m = changes[s.id]
@@ -24271,6 +27101,7 @@ function visibleCards(cards = errorCards(errorTab)) {
 }
 const errList = () => (errorTab < 4 ? visibleCards().map((e) => e.q) : [])
 function returnToSource(entry) {
+  if (entry.pair) return btn('回看对读' + icon('right', 16), 'go:pairs/' + ss() + '/' + entry.pair.id, 'text')
   if (entry.index !== undefined || entry.lab)
     return btn(
       '回到实验' + icon('right', 16),
@@ -24352,7 +27183,7 @@ function notebookPanel(entry) {
     head +
     `<div id="checkAgain">
    ${entry.task.setup ? `<p>${esc(entry.task.setup)}</p>` : ''}
-   <h3 class="probe-prompt">${esc(entry.task.prompt)}</h3>${probeOptions(entry.task, shuffle(entry.task.options.map((a, i) => i)))}
+   ${entry.pair ? pairedFigure(entry.pair, entry.i) : ''}<h3 class="probe-prompt">${esc(entry.task.prompt)}</h3>${probeOptions(entry.task, shuffle(entry.task.options.map((a, i) => i)))}
    <div class="forecast-reveal"></div></div><div class="folio-end">${returnToSource(entry)}</div>`
   )
 }
@@ -24413,7 +27244,8 @@ function viewNotebookPage(item) {
   for (const b of box.querySelectorAll('[data-forecast]'))
     b.onclick = () => {
       const choice = +b.dataset.forecast
-      if (item.index !== undefined) {
+      if (item.pair) correctComparison(item.pair, item.i, choice)
+      else if (item.index !== undefined) {
         const log = labLog(item.index)
         log.test = { choice, day: today(), tries: (log.test?.tries || 0) + 1 }
         save()
@@ -25710,6 +28542,7 @@ handlers.restore = () =>
           'journal',
           'probes',
           'treks',
+          'pairs',
         ].filter((k) => Object.hasOwn(x, k)),
       ]
     if (
@@ -25767,6 +28600,7 @@ handlers.restore = () =>
       !validJournal(x, ids) ||
       !validRecall(x.memory) ||
       !validTreks(x.treks) ||
+      !validPairs(x.pairs) ||
       !validBenches(x.benches) ||
       x.reports.some(
         (r) =>
