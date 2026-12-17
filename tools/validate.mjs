@@ -109,7 +109,8 @@ for(const p of [...papers,...fieldExamples.map(it=>it.p)]){
    if(p.sub==='C'){
      const source=chemistrySource(it)
      assert(source&&source.url.startsWith('https://')&&source.full.includes('__p')&&source.page>=1,key+' 化学题图')
-     assert(!source.hasCrop||source.url.endsWith('__q'+it.num+'.webp'),key+' 题图编号')
+     const fileNo=({'C2023-上海-22':26,'C2023-上海-23':32,'C2023-上海-24':38})[key]||it.num
+     assert(!source.hasCrop||source.url.endsWith('__q'+fileNo+'.webp'),key+' 题图编号')
      assert(!source.prior || source.context&&source.prior<it.num,key+' 材料出处')
      if(source.choice)assert(it.method.includes(source.choice), key+' 选项与速解不一致')
      const found=it.method.match(/选 *([A-D]+)。$/)

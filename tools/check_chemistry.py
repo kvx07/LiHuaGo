@@ -94,7 +94,10 @@ def inspect(args):
                         or not re.fullmatch("[a-f0-9]{64}", digest)):
                     raise ValueError(f"链接或摘要有误 {key} {url}")
                 match = re.fullmatch(PATH + folder + r"/([^/]+__)([" + suffix + r"])(\d+)\.webp", path)
-                if not match or (index == 0 and match[3] != num):
+                # The 2023 Shanghai scans print 22, 23, 24. Their filenames use
+                # the indices of the first subquestions in those three groups.
+                crop_num = {"C2023-上海-22": "26", "C2023-上海-23": "32", "C2023-上海-24": "38"}.get(key, num)
+                if not match or (index == 0 and match[3] != crop_num):
                     raise ValueError(f"出处错位 {key} {url}")
                 if url in addresses and addresses[url] != digest:
                     raise ValueError(f"同一链接存在不同的文件摘要 {key} {path}")
