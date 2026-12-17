@@ -123,7 +123,6 @@ function choiceFormat(item) {
               ? 11
               : Infinity
     if (n >= from) return '可多选'
-    if (year === 2022 && region === '福建') return '按卷要求'
     return '单选'
   }
   if (['北京', '上海', '江苏'].includes(region)) return '单选'

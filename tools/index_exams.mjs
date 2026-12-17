@@ -25,7 +25,7 @@ for(const sub of ['P','C']){
   summary:ranked.map((a,i)=>[i+1,a.s.id,a.s.name,priorities[a.s.priority],a.hits,a.total,a.items.length,
     ...[a.points,a.average,a.level||null,a.score].map(v=>v===null?'':Number(v.toFixed(3))),
     ...[2022,2023,2024,2025,2026].map(year=>new Set(a.items.filter(it=>it.p.year===year).map(it=>it.p.id)).size)]),
-  rows:items.map(it=>[it.p.extra?'补充':'整卷',it.p.year,it.p.region,it.num,it.points??'',it.points===null?'未标注':it.split?'均摊估计':it.weight<1?'二选一':'单题',it.weight,it.level,it.ids[0],it.ids.slice(1).join(' '),it.task,it.method,fixedSource(it),studentBooklet(it)?.url||"",studentBooklet(it)?.label||"",sourceNote(it)?.[0]||"",sourceNote(it)?.[1]||"",sourceNote(it)?.[2]||"",chemistrySource(it)?.url||"",chemistrySource(it)?.analysis||"",answerLetters(it),choiceFormat(it)]),
+  rows:items.map(it=>[it.p.extra?'补充':'整卷',it.p.year,it.p.region,it.num,it.points==null?'':Number(it.points.toFixed(3)),it.points===null?'未标注':it.split?'均摊估计':it.weight<1?'二选一':'单题',it.weight,it.level,it.ids[0],it.ids.slice(1).join(' '),it.task,it.method,fixedSource(it),studentBooklet(it)?.url||"",studentBooklet(it)?.label||"",sourceNote(it)?.[0]||"",sourceNote(it)?.[1]||"",sourceNote(it)?.[2]||"",chemistrySource(it)?.url||"",chemistrySource(it)?.analysis||"",answerLetters(it),choiceFormat(it)]),
   papers:sample.map(p=>[p.year,p.region,p.items.length,p.items.filter(it=>it.split).length,p.items.filter(it=>it.weight<1).length,p.source,p.url,studentBooklet(p.items[0])?.url.split('#')[0]||'']),
  })
 }

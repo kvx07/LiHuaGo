@@ -64,7 +64,9 @@ function itemSummary(item) {
   const { points, split, weight } = item
   return [
     item.p.extra ? '补充材料' : weight < 1 ? '选考' : '',
-    points == null ? '题分未标注' : (split ? '约 ' : '') + points + ' 分' + (split ? '（均摊）' : ''),
+    points == null
+      ? '题分未标注'
+      : (split ? '约 ' + Number(points.toFixed(2)) : points) + ' 分' + (split ? '（均摊）' : ''),
     difficulty[item.level],
     choiceFormat(item),
   ]

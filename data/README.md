@@ -107,9 +107,20 @@
 
 | 年份 | 试卷 | 题号数 | 均摊题数 | 二选一题号数 | 原卷来源 | 学生卷 |
 | --- | --- | ---: | ---: | ---: | --- | --- |
+| 2022 | 北京 | 19 | 4 | 0 | [化学真题地图 · 公开整理版](https://my.feishu.cn/file/EHKUbANKIoZwOdxer7wcYk6Hn4f) |  |
+| 2022 | 重庆 | 19 | 0 | 2 | [化学真题地图 · 公开整理版](https://my.feishu.cn/file/TW2PbbJX8oqyzhxALPUczpBBn8b) |  |
+| 2022 | 福建 | 15 | 0 | 0 | [化学真题地图 · 公开整理版](https://my.feishu.cn/file/ZGFpbEChUofxlTxSPYVciMfAnJb) |  |
 | 2022 | 广东 | 21 | 0 | 2 | [中国教育在线](https://gaokao.eol.cn/shiti/zhenti/202206/t20220611_2231123.shtml) |  |
+| 2022 | 海南 | 19 | 0 | 0 | [化学真题地图 · 公开整理版](https://my.feishu.cn/file/M7gFbiaXPoFoQIxpqpxcZ5Icnmr) |  |
 | 2022 | 河北 | 18 | 0 | 2 | [河北卷原题及图版](https://github.com/wangshangdian/gaokao-physics-chemistry-md/blob/58cb4b9e29b3d546ff02336a34229124a40b6f59/%E5%8C%96%E5%AD%A6/2022_%E6%B2%B3%E5%8C%97%E5%8D%B7_%E5%8C%96%E5%AD%A6/%E9%A2%98%E7%9B%AE.md) |  |
 | 2022 | 湖北 | 19 | 0 | 0 | [湖北卷原题](https://github.com/chenghuaning/Gaokao_Chemistry/blob/ee1a660c3a287ff3dcc44b16cc9856142d5a7edf/%E8%AF%95%E5%8D%B7%E4%B8%8E%E7%BB%83%E4%B9%A0%E9%A2%98/%E9%AB%98%E8%80%83/2022/2022%E5%B9%B4%E6%B9%96%E5%8C%97%E7%9C%81%E9%AB%98%E8%80%83%E7%9C%9F%E9%A2%98%E5%8C%96%E5%AD%A6%E8%AF%95%E9%A2%98%EF%BC%88%E5%8E%9F%E5%8D%B7%E7%89%88%EF%BC%89.docx) |  |
+| 2022 | 湖南 | 19 | 0 | 2 | [中国高考真题收集 · 公开整理版](https://github.com/qingshuo/China-Gaokao-Papers-Collection/blob/b33ea3dd5427afa963a944808d3a6c0183fc454e/papers/2022/HN/%E5%8C%96%E5%AD%A6/%EF%BC%88%E7%BD%91%E7%BB%9C%E6%94%B6%E9%9B%86%E7%89%88%EF%BC%892022%E5%B9%B4%E6%96%B0%E9%AB%98%E8%80%83%E6%B9%96%E5%8D%97%E5%8C%96%E5%AD%A6%E9%AB%98%E8%80%83%E7%9C%9F%E9%A2%98%E6%96%87%E6%A1%A3%E7%89%88%EF%BC%88%E5%8E%9F%E5%8D%B7%EF%BC%89.docx) |  |
+| 2022 | 江苏 | 17 | 0 | 0 | [化学真题地图 · 公开整理版](https://my.feishu.cn/file/MMz3bGKPMon8mCx9DZxcEXSJnwc) |  |
+| 2022 | 辽宁 | 19 | 0 | 0 | [化学真题地图 · 公开整理版](https://my.feishu.cn/file/T7qtbJf0Ioq9V7xX5wRcn5hRnie) |  |
+| 2022 | 山东 | 20 | 0 | 0 | [化学真题地图 · 公开整理版](https://my.feishu.cn/file/FKLubgy3poz1nHxgOwvcPv1AnD8) |  |
+| 2022 | 天津 | 16 | 0 | 0 | [化学真题地图 · 公开整理版](https://my.feishu.cn/file/HG80bxy0PoSgxfxwbuxc6wqHnDc) |  |
+| 2022 | 浙江（1月） | 31 | 6 | 0 | [化学真题地图 · 公开整理版](https://my.feishu.cn/file/FXbbbJgc1oqf4kxsRvycCcW0nId) |  |
+| 2022 | 浙江（6月） | 31 | 0 | 0 | [中国高考真题收集 · 公开整理版](https://github.com/qingshuo/China-Gaokao-Papers-Collection/blob/b33ea3dd5427afa963a944808d3a6c0183fc454e/papers/2022/ZJ/%E5%8C%96%E5%AD%A6/%EF%BC%88%E7%BD%91%E7%BB%9C%E6%94%B6%E9%9B%86%E7%89%88%EF%BC%892022%E5%B9%B46%E6%9C%88%E6%B5%99%E6%B1%9F%E7%9C%81%E6%99%AE%E9%80%9A%E9%AB%98%E6%A0%A1%E6%8B%9B%E7%94%9F%E9%80%89%E8%80%83%E5%8C%96%E5%AD%A6%E8%AF%95%E9%A2%98%EF%BC%88%E5%8E%9F%E5%8D%B7%EF%BC%89.docx) |  |
 | 2023 | 北京 | 19 | 5 | 0 | [北京卷 · 公开试题整理](https://github.com/qingshuo/China-Gaokao-Papers-Collection/blob/b33ea3dd5427afa963a944808d3a6c0183fc454e/papers/2023/BJ/%E5%8C%96%E5%AD%A6/%E5%8C%97%E4%BA%AC%E5%8C%96%E5%AD%A6-%E8%AF%95%E9%A2%98-p.pdf) |  |
 | 2023 | 重庆 | 18 | 4 | 0 | [化学真题地图 · 公开整理版](https://my.feishu.cn/file/XWXnbbftZomImWxkpM0cvMc5nre) |  |
 | 2023 | 广东 | 20 | 4 | 0 | [GitHub · chenghuaning](https://github.com/chenghuaning/Gaokao_Chemistry/blob/ee1a660c3a287ff3dcc44b16cc9856142d5a7edf/%E8%AF%95%E5%8D%B7%E4%B8%8E%E7%BB%83%E4%B9%A0%E9%A2%98/%E9%AB%98%E8%80%83/2023/2023%E5%B9%B4%E9%AB%98%E8%80%83%E5%B9%BF%E4%B8%9C%E5%8D%B7%E5%8C%96%E5%AD%A6%E7%9C%9F%E9%A2%98.docx) |  |
@@ -213,6 +224,25 @@
 
 [化学题图索引、校对说明和文件摘要](chemistry-sources.csv) 逐题列出题图、上下文页面和可参考的解析。链接参考波波老师、让潘叔先来的[化学真题地图](https://github.com/tanzhiping01/gkchem-exam-map/tree/988c5f60836bdba4b3cd697ca9f07beb6d60bbb7)。本站不分发外部原卷或题图文件。选择题按链接中选项顺序核对，个别配套答案、排版或文字有误，优先看项目内的核对说明。回忆题或题面不完整的题不会自动评分。
 
+- 2022 北京 第 15、16、17、18 题　本卷非选择题共 58 分，末题标明 14 分，余下四题同按 11 分估计，仅供排序。
+- 2022 重庆 第 15 题　整理版滴定终点颜色方向有误。过量 IO₃⁻ 与已生成的 I⁻ 反应生成 I₂，淀粉指示时首次出现持续蓝色。
+- 2022 重庆 第 17 题　公开解答将总产氢量与两个出口的氢量混淆。按出口 a 仍满足同温平衡、b 接收透过膜的氢气复算。
+- 2022 重庆 第 18 题　公开解答配位与键数有误。逐键统计配体有 8 根 C—O σ 键，每个 Zn²⁺ 周围有簇内 1 个氧与配体上 3 个氧。
+- 2022 福建 第 8 题　公开解答列 BC，题面要求方法与反应式“均错误”。按这两个条件 B 都错，C 的吸收方法成立。保留讨论，不计分。
+- 2022 福建 第 15 题　公开页缺末页。路线和前三问可见，后续小问未据此补写。
+- 2022 湖南 第 9 题　两份参考答案字母不一致。按图示反应消去中间体，过程Ⅱ中 NO 和 NH₄⁺ 为 1∶1，总反应符合 D。图中产物间为加号。
+- 2022 湖南 第 11 题　公开答案对 C 的取舍有分歧。铁盐的水解和沉淀取决于条件，此处仅比较题设已经产生沉淀时的方程式，不自动判分。
+- 2022 湖南 第 14 题　参考答案有的漏列 C。a、c 两点同压但温度不同，可由物质的量和浓度商直接证明 C。
+- 2022 湖南 第 17 题　公开索引中的 C 仅回答第（1）问，整题为 14 分综合题。
+- 2022 江苏 第 5、6、7 题　共用材料列在第 4 题图的下半部。氟硅酸的电离和甲烷燃烧热以材料为准。
+- 2022 江苏 第 16 题　题图末尾的滴定操作要求有截断，可先练习制备流程与两种离子的滴定计量。
+- 2022 辽宁 第 7、8 题　公开答案中这两道的顺序与题面相反。已按题图次序对应，类比题选 A，十三氮离子题选 B。
+- 2022 辽宁 第 9、14 题　公开整理版缺少装置图，仅讨论电极反应，不计入自测。
+- 2022 辽宁 第 17、18 题　公开解析中第 17、18 题的题序与题图相反。以题图所示实验、合成氨的顺序为准。
+- 2022 天津 第 16 题　整理版第（2）问答案与图例不符。沿 80% 虚线向右读，最晚降到该水平的是三角标记 C。合并两步反应时产物应有 2S。
+- 2022 浙江（1月） 第 22 题　题图只给出四个推测，配套资料不完整。这里仅据元素守恒研读水解，不自动判分。
+- 2022 浙江（1月） 第 25 题　按公开解答讨论 D 项的酸度条件。A 和 C 结论的严格性还受检出限、其他多羟基物质等影响，不自动判分。
+- 2022 浙江（6月） 第 21 题　公开配套解析中锰离子浓度变化方向有误。两极统一到 6 mol 电子后，Mn²⁺ 生成量比消耗量多 1 mol。
 - 2023 海南 第 19 题　公开题图的第（5）问缺晶胞图，整卷 DOCX 中可对照。前四问可直接看图完成。
 - 2023 河北 第 18 题　公开题图止于第（4）问。后续结构与路线请结合配套整理版。
 - 2023 湖北 第 7 题　公开索引字母与选项不符。按题给低温溶解、回温不稳定的事实，D 与题意矛盾。

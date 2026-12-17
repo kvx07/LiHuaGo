@@ -9838,6 +9838,25 @@ dialog.big-picture[open] {
     padding: 6px 9px;
   }
 }
+.only-stem {
+  overflow: hidden;
+  overflow: clip;
+  width: 100%;
+  min-height: 0;
+}
+.reader-context {
+  font-size: 15px;
+  line-height: 1.8;
+  margin: 0 0 10px;
+  padding: 10px 15px;
+  color: #20473d;
+  background: #eff6f1;
+  border-left: 3px solid #4d927f;
+}
+#readerPhoto .reader-context {
+  max-width: 42em;
+  align-self: center;
+}
 /* archive.css */
 /* 真题检索与研读。分值、频率、练习类型各有固定位置。 */
 .exam-doors {
