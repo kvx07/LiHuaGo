@@ -191,6 +191,7 @@ handlers.restore = () =>
           'practicalDone',
           'examStudy',
           'seen',
+          'memory',
           'scope',
           'focus',
           'journal',
@@ -248,6 +249,7 @@ handlers.restore = () =>
     const modes = (r) => Object.hasOwn(modeNames, r.mode) && ['P', 'C'].includes(r.sub ?? x.subject)
     if (
       !validJournal(x, ids) ||
+      !validRecall(x.memory) ||
       !validTreks(x.treks) ||
       !validBenches(x.benches) ||
       x.reports.some(

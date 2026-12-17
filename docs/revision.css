@@ -1,0 +1,650 @@
+dialog.plan-dialog {
+  width: min(580px, 94vw);
+}
+.paper-config > p {
+  font-size: 15px;
+  color: #455d5a;
+}
+.paper-config label.field {
+  display: grid;
+  gap: 6px;
+  font-size: 14px;
+  font-weight: 550;
+  margin: 13px 0 0;
+}
+.paper-config .field select {
+  min-height: 45px;
+  max-width: 100%;
+  width: 100%;
+  font-size: 15px;
+  font-weight: 400;
+}
+.selection-amount {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+.select-chapters {
+  margin: 12px 0 0;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+}
+.select-chapters summary,
+.selection-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 12px;
+  flex-wrap: wrap;
+}
+.select-chapters summary {
+  font-weight: 550;
+  font-size: 14px;
+  padding: 10px 13px;
+  color: var(--accent);
+}
+.chapter-shelf {
+  max-height: min(260px, 35dvh);
+  overflow: auto;
+  padding: 0 15px 10px;
+  border-top: 1px solid var(--line);
+  overscroll-behavior: contain;
+}
+.chapter-shelf b {
+  display: block;
+  margin: 11px 0 5px;
+}
+.chapter-shelf .toggle {
+  min-height: 35px;
+  font-size: 15px;
+  display: flex;
+  align-items: center;
+}
+.chapter-shelf input {
+  flex-shrink: 0;
+}
+.paper-config #count {
+  background: #eef5f0;
+  border-radius: 8px;
+  margin: 20px 0;
+  padding: 11px 16px 14px;
+  font-size: 15px;
+}
+.paper-config #count p {
+  margin: 4px 0 0;
+}
+.paper-config #count p.muted {
+  font-size: 14px;
+  color: #4e6a66;
+}
+.selection-head b {
+  color: var(--deep);
+}
+.selection-types {
+  color: var(--accent);
+  font-size: 14px;
+}
+#planActions {
+  justify-content: flex-end;
+  margin-top: 14px;
+}
+@media (max-width: 600px) {
+  .selection-amount {
+    gap: 8px;
+  }
+  .paper-config .field select {
+    padding: 8px;
+  }
+  .paper-config #count {
+    padding: 10px 12px;
+    font-size: 14px;
+  }
+  .selection-head {
+    gap: 4px;
+  }
+  .selection-head .text {
+    font-size: 13px;
+  }
+  #planActions {
+    gap: 8px;
+  }
+  #planActions .btn {
+    flex: 1;
+    padding: 9px 10px;
+  }
+}
+
+.selection-amount > label:only-child {
+  grid-column: 1/-1;
+}
+
+.quick label {
+  display: block;
+  margin: 18px 0 7px;
+  font-size: 15px;
+  color: #516763;
+}
+.quick #retrievalWrite {
+  min-height: 80px;
+}
+.quick .quick-evidence {
+  padding: 13px 16px;
+  margin: 14px 0;
+  border-left: 3px solid var(--accent);
+  background: #ebf4ed;
+  font-size: 15px;
+}
+.quick .quick-evidence h4 {
+  color: var(--accent);
+}
+.quick .quick-evidence p {
+  margin: 4px 0;
+}
+.quick .last-attempt {
+  margin-top: 12px;
+}
+.quick-result h3 {
+  font-size: 22px;
+}
+.quick-result .actions,
+.quick .actions {
+  margin: 18px 0 0;
+}
+.quick .actions .btn {
+  white-space: normal;
+}
+.recall-shortcuts .surface {
+  padding: 5px 20px 17px;
+}
+.retrieval-link {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  text-align: left;
+  min-height: 75px;
+}
+.retrieval-link + .retrieval-link {
+  border-top: 1px solid var(--line);
+}
+.retrieval-link > span {
+  flex: 1;
+  font-size: 15px;
+  font-weight: 600;
+}
+.retrieval-link small {
+  display: block;
+  margin: 2px 0 0;
+  font-size: 13px;
+  font-weight: 400;
+}
+.retrieval-link:hover {
+  color: var(--accent);
+}
+.recall-shortcuts p {
+  margin-top: 4px;
+  font-size: 13px;
+  color: #526665;
+}
+
+/* Today, the next week, then the learner's choice of practice format. */
+.review .pagehead {
+  margin: 0 0 21px;
+}
+.revision-head {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.13fr);
+  overflow: hidden;
+}
+.revision-head > section {
+  padding: 24px 32px;
+}
+.revision-head h2 {
+  font-size: 18px;
+}
+.revision-head .revision-priority {
+  background: #e5f0e8;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+.priority-label {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-size: 14px;
+  color: #2d6656;
+  font-weight: 550;
+}
+.revision-priority h2 {
+  margin: 12px 0 7px;
+  font-size: 25px;
+  line-height: 1.4;
+}
+.revision-priority p {
+  color: #46645c;
+  line-height: 1.75;
+  max-width: 430px;
+  font-size: 15px;
+}
+.revision-priority .actions {
+  margin-top: auto;
+  padding-top: 18px;
+  gap: 22px;
+}
+.revision-calendar .rowhead {
+  margin-bottom: 9px;
+}
+.due-days {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 6px;
+}
+.due-days > button {
+  display: grid;
+  justify-items: center;
+  gap: 1px;
+  border-radius: 8px;
+  padding: 7px 0;
+  font-variant-numeric: tabular-nums;
+}
+.due-days button:hover {
+  background: #f4f7f4;
+}
+.due-days .today {
+  background: #e7f3ed;
+}
+.due-days .today small {
+  color: #195b4d;
+  font-weight: 600;
+}
+.due-days small {
+  font-size: 13px;
+}
+.due-count {
+  font: 600 17px/1.8 system-ui;
+}
+.day-chart {
+  height: 39px;
+  display: flex;
+  align-items: flex-end;
+  width: 21px;
+  border-bottom: 2px solid #cbded8;
+  margin: 3px auto;
+}
+.day-chart > span {
+  display: block;
+  width: 100%;
+  background: #208477;
+}
+.day-chart i {
+  display: block;
+  background: #e79b4a;
+  width: 100%;
+}
+.chart-label,
+.chart-label span,
+.interval-sequence,
+.choose-paper,
+.atlas-legend,
+.atlas-legend span,
+.atlas-score {
+  display: flex;
+  align-items: center;
+}
+.chart-label {
+  gap: 14px;
+  flex-wrap: wrap;
+  margin-top: 12px;
+}
+.chart-label span,
+.chart-label small {
+  font-size: 13px;
+  color: #526b66;
+}
+.chart-label small {
+  margin-left: auto;
+}
+.chart-label span {
+  gap: 6px;
+}
+.chart-label span:before {
+  content: '';
+  width: 9px;
+  height: 9px;
+  background: #208477;
+}
+.chart-label span:nth-child(2):before {
+  background: #e79b4a;
+}
+.interval-rule h3 {
+  margin: 16px 0 5px;
+}
+.interval-rule p,
+.day-detail > p,
+.no-date {
+  font-size: 15px;
+  line-height: 1.8;
+}
+.no-date {
+  padding: 20px 0;
+}
+.interval-sequence {
+  margin: 14px 0;
+  gap: 8px;
+  font-size: 14px;
+  color: var(--accent);
+  flex-wrap: wrap;
+}
+.day-detail section {
+  padding: 17px 0;
+  border-top: 1px solid var(--line);
+}
+.day-detail .rowhead {
+  margin-bottom: 4px;
+}
+.day-detail ul {
+  padding-left: 19px;
+  margin: 0;
+  font-size: 14px;
+  color: #526966;
+}
+.day-detail li + li {
+  margin-top: 3px;
+}
+.revision-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1.85fr) minmax(270px, 1fr);
+  gap: 26px;
+  margin-top: 28px;
+}
+.revision-columns aside {
+  display: grid;
+  align-content: start;
+  gap: 25px;
+}
+.revision-columns section > .rowhead {
+  margin: 0 0 12px;
+  min-height: 34px;
+}
+.revision-columns .rowhead h2 {
+  font-size: 19px;
+}
+.paper-picker > .surface {
+  padding: 0 24px;
+}
+.choose-paper {
+  width: 100%;
+  text-align: left;
+  gap: 18px;
+  padding: 18px 0;
+}
+.choose-paper span {
+  flex: 1;
+}
+.choose-paper + .choose-paper {
+  border-top: 1px solid #e2ebe6;
+}
+.choose-paper:hover b {
+  color: var(--accent);
+}
+.choose-paper small {
+  display: block;
+  margin-top: 5px;
+  line-height: 1.65;
+  color: #536b68;
+}
+.issue-list {
+  padding: 3px 18px;
+}
+.issue-list .retrieval-link {
+  gap: 13px;
+  min-height: 72px;
+  padding: 10px 0;
+  line-height: 1.5;
+}
+.issue-list .retrieval-link small {
+  margin: 4px 0 0;
+}
+.issue-list .retrieval-link b {
+  display: block;
+}
+.target-plan .actions {
+  margin-top: 18px;
+}
+.target-plan .reportrow {
+  min-height: 60px;
+}
+.atlas-body {
+  padding: 15px 19px;
+}
+.atlas-body > small {
+  display: block;
+  font-size: 13px;
+}
+.atlas-score {
+  gap: 18px;
+  flex-wrap: wrap;
+  color: #4d6560;
+  font-size: 14px;
+}
+.atlas-score b {
+  font-size: 22px;
+  color: var(--deep);
+}
+.chapter-boxes {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(32px, 1fr));
+  gap: 5px;
+  margin: 12px 0 15px;
+}
+.chapter-boxes button,
+.atlas-legend i {
+  background: #eef1ee;
+  color: #405b57;
+}
+.chapter-boxes button {
+  border-radius: 5px;
+  height: 36px;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.chapter-boxes button:hover {
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+.atlas-legend {
+  font-size: 12px;
+  gap: 7px 12px;
+  color: #4e6462;
+  flex-wrap: wrap;
+  margin-bottom: 9px;
+}
+.atlas-legend span {
+  gap: 5px;
+}
+.atlas-legend i {
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+}
+.atlas-body .started {
+  background: #f6dfb8;
+  color: #60482d;
+}
+.atlas-body .cleared {
+  background: #b3dccc;
+  color: #134d45;
+}
+.atlas-body .verified {
+  background: #196b5f;
+  color: white;
+}
+@media (max-width: 950px) {
+  .revision-head > section {
+    padding: 22px;
+  }
+  .revision-columns {
+    gap: 18px;
+    grid-template-columns: minmax(0, 1.6fr) minmax(275px, 1fr);
+  }
+  .issue-list {
+    padding: 0 15px;
+  }
+  .choose-paper {
+    gap: 12px;
+  }
+  .paper-picker > .surface {
+    padding: 0 18px;
+  }
+}
+@media (max-width: 770px) {
+  .review .pagehead {
+    gap: 12px;
+  }
+  .revision-columns {
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+    margin-top: 22px;
+  }
+  .revision-columns > div,
+  .revision-columns aside {
+    display: contents;
+  }
+  .paper-picker {
+    order: 1;
+  }
+  .revision-columns .target-links {
+    order: 2;
+    margin-top: 18px;
+  }
+  .recall-shortcuts {
+    order: 3;
+    margin-top: 18px;
+  }
+  .mastery-atlas {
+    order: 4;
+    margin-top: 18px;
+  }
+  .revision-columns > div > .sect {
+    order: 5;
+    margin-top: 18px;
+  }
+  .revision-head {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .revision-head > section {
+    padding: 17px 21px 19px;
+  }
+  .revision-head .revision-calendar {
+    padding-top: 13px;
+  }
+  .revision-priority .actions {
+    padding-top: 12px;
+  }
+  .revision-priority h2 {
+    margin: 8px 0 4px;
+    font-size: 22px;
+  }
+  .revision-priority p {
+    font-size: 14px;
+  }
+  .revision-head .day-chart {
+    height: 29px;
+    width: 16px;
+  }
+  .due-count {
+    font-size: 16px;
+    line-height: 1.55;
+  }
+  .due-days > button {
+    padding: 5px 0;
+  }
+  .revision-calendar .rowhead {
+    margin-bottom: 5px;
+  }
+  .revision-head .chart-label {
+    margin-top: 7px;
+  }
+}
+@media (max-width: 600px) {
+  .review .pagehead {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    row-gap: 9px;
+  }
+  .review .pagehead > .actions {
+    display: contents;
+  }
+  .review .pagehead .btn {
+    grid-row: 1;
+    grid-column: 2;
+    justify-self: end;
+    min-height: 39px;
+    padding: 7px 11px;
+    font-size: 14px;
+  }
+  .review .pagehead .text {
+    grid-column: 1/-1;
+    justify-self: start;
+    min-height: 24px;
+  }
+  .review .pagehead {
+    margin-bottom: 16px;
+  }
+  .revision-head > section {
+    padding: 15px 16px;
+  }
+  .revision-head .revision-calendar {
+    padding: 12px;
+  }
+  .due-days small {
+    font-size: 12px;
+  }
+  .due-days {
+    gap: 2px;
+  }
+  .chart-label {
+    gap: 10px;
+  }
+  .chart-label span,
+  .chart-label small {
+    font-size: 12px;
+  }
+  .revision-columns section > .rowhead {
+    margin-bottom: 8px;
+  }
+  .choose-paper {
+    padding: 16px 0;
+  }
+  .choose-paper > svg:first-child {
+    width: 34px;
+  }
+  .choose-paper small {
+    font-size: 13px;
+  }
+  .interval-sequence {
+    gap: 4px;
+    font-size: 13px;
+  }
+}
+@media (max-width: 375px) {
+  .chart-label small {
+    display: none;
+  }
+  .revision-priority .actions {
+    gap: 10px;
+  }
+  .revision-priority .btn {
+    padding: 8px 12px;
+  }
+  .paper-picker > .surface {
+    padding: 0 13px;
+  }
+  .choose-paper {
+    gap: 9px;
+  }
+  .choose-paper > svg:first-child {
+    width: 30px;
+  }
+}

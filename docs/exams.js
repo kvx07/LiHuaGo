@@ -55,8 +55,7 @@ function selfRate(kind, key, seen) {
 }
 handlers.rate = (kind, key, value, el) => {
   const store = kind === 'exam' ? db.examStudy : db.seen
-  store[key] = Number(value)
-  save()
+  saveRecall(kind, key, +value)
   el.parentElement.outerHTML = selfRate(kind, key, store[key])
   if (kind === 'exam') {
     const count = $('retryCount')
@@ -316,130 +315,6 @@ pages.exams = (sub, id) => {
       }
   }
   examIndex(id)
-}
-
-// 只练如何开题，给出原始题号和作者整理的切入点。计时不影响练习得分。
-let quickSet
-function recallPool(kind) {
-  if (kind === 'exam')
-    return [...papers.flatMap((p) => p.items), ...fieldExamples].filter((it) => it.p.sub === ss())
-  return subSkills().filter((s) => notes[s.id])
-}
-function recallMarks(kind) {
-  return kind === 'exam' ? db.examStudy : db.seen
-}
-function recallCount(kind) {
-  return recallPool(kind).filter((it) => recallMarks(kind)[it.key || it.id] === 1).length
-}
-function recallPanel() {
-  return (
-    '<div class="sect">' +
-    cardsHeader('快速回忆') +
-    '<div class="surface pane">' +
-    [
-      ['exam', '真题起手式', 'bolt'],
-      ['lesson', '遮住原理自测', 'eye'],
-    ]
-      .map(
-        ([kind, title, g]) =>
-          '<div class="schedule">' +
-          btn(icon(g, 16) + title, 'sprint:' + kind, 'text') +
-          '<small>' +
-          recallCount(kind) +
-          ' 项待回想</small></div>'
-      )
-      .join('') +
-    '<p class="muted ruletext">每组 5 题。先自己说出第一步，再对照解法。优先抽取标过“再想一遍”的内容，回忆自评单独保存。</p></div></div>'
-  )
-}
-handlers.sprint = (kind) => {
-  const marked = recallMarks(kind)
-  let source = route === 'exams' && kind === 'exam' ? selectedItems() : recallPool(kind)
-  if (route === 'home') {
-    const topics = new Set(rangeSkills().map((s) => s.id))
-    source = source.filter((it) =>
-      kind === 'exam' ? it.ids.every((id) => topics.has(id)) : topics.has(it.id)
-    )
-    if (!source.length) {
-      pop(
-        '当前范围没有整题',
-        '<p>有些真题跨越了几个章节。可以先练这一阶段的模型辨认。</p>' + action('试试回忆', 'sprint:lesson')
-      )
-      return
-    }
-  }
-  const score = (it) => (marked[it.key || it.id] === 1 ? 2 : marked[it.key || it.id] === 2 ? 0 : 1)
-  const list = shuffle(source)
-    .sort((a, b) => score(b) - score(a))
-    .slice(0, 5)
-  if (!list.length) return
-  quickSet = { kind, list, i: 0, missed: [], time: 0 }
-  showQuick()
-}
-function showQuick() {
-  const { kind, list, i, missed, time } = quickSet,
-    exam = kind === 'exam',
-    item = list[i]
-  if (!item) {
-    pop(
-      '完成本组回忆',
-      `<h3>独立想出 ${list.length - missed.length} / ${list.length}　·　共用 ${elapsed(time)}</h3>
-    <p>${missed.length ? '下次回忆优先复习以下内容。点开可回看讲解。' : '能说明依据后，试试在闯关题中独立完成计算。'}</p>
-    <div class="related">${missed.map((it) => btn(icon('book', 15) + esc(exam ? examLabel(it) : it.name), 'go:lesson/' + (exam ? it.ids[0] : it.id), 'text')).join('')}</div>
-    <div class="actions">${btn('返回', 'close', 'btn')}${action('再来一组', 'sprint:' + kind)}</div>`
-    )
-    return
-  }
-  const title = exam ? '真题起手式' : '遮住原理自测'
-  pop(
-    title + '　' + (i + 1) + ' / ' + list.length,
-    `<div class="quick">
-    <div class="exambars"><small>${esc(exam ? examLabel(item) : item.ch.title)}</small><span class="timer" id="quickclock">0:00</span></div>
-    <h3>${esc(exam ? item.task : notes[item.id].recall)}</h3>${exam ? paperDiagram(item) : ''}
-    <p>${exam ? '用 30 秒想一想，先用哪个条件，第一步怎么列式或判断？' : '先闭卷说出理由，再对照讲解。'}</p>
-    <div class="actions">${action('核对思路', 'quickReveal', 'eye')}${exam ? examSource(item) : ''}</div></div>`
-  )
-  quickSet.start = Date.now()
-  const timer = $('quickclock')
-  const tick = setInterval(() => {
-    if (!timer.isConnected || !$('modal').open || quickSet.shown) {
-      clearInterval(tick)
-      return
-    }
-    timer.textContent = elapsed(Math.round((Date.now() - quickSet.start) / 1000))
-  }, 300)
-}
-handlers.quickReveal = () => {
-  const { list, i, kind } = quickSet,
-    it = list[i],
-    exam = kind === 'exam',
-    s = exam ? bySkill[it.ids[0]] : it
-  const t = Math.round((Date.now() - quickSet.start) / 1000)
-  quickSet.time += t
-  quickSet.shown = true
-  $('quickclock').textContent = elapsed(t)
-  document.querySelector('.quick>.actions').outerHTML = `<div class="formula">${esc(s.name)}</div>
-    <p>${esc(exam ? it.method : notes[s.id].check)}</p>
-    <details class="solution"><summary>展开图解与适用条件${icon('down')}</summary>${teachingVisual(s)}<p>${esc(s.trap)}</p></details>
-    <div class="actions">${btn('再想一遍', 'quickRate:1', 'btn')}${btn(icon('check') + '能独立说出', 'quickRate:2', 'btn primary')}</div>`
-}
-handlers.quickRate = (value) => {
-  const { kind, list, i } = quickSet,
-    it = list[i]
-  recallMarks(kind)[it.key || it.id] = +value
-  if (+value === 1) quickSet.missed.push(it)
-  quickSet.i++
-  quickSet.shown = false
-  save()
-  if (route === 'review') pages.review()
-  else if (route === 'exams') {
-    $('retryCount').textContent = selectedItems().filter((it) => db.examStudy[it.key] === 1).length
-    if (examView.mode === 'saved') examIndex()
-    for (const el of document.querySelectorAll('[data-paper]'))
-      if (el.dataset.paper === it.key)
-        el.querySelector('.studyvote .actions').outerHTML = selfRate('exam', it.key, +value)
-  }
-  showQuick()
 }
 
 function annualBreakdown(s, sample) {

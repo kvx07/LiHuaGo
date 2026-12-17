@@ -101,6 +101,7 @@ function initial() {
     focus: {},
     answers: {},
     seen: {},
+    memory: {},
     probes: {},
     treks: {},
     journal: {},

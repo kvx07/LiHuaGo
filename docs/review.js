@@ -1,23 +1,4 @@
 'use strict'
-const modeInfo = {
-  stage: ['阶段复习', '限定学校目前学到的范围，混排基础判断、计算与变式题。'],
-  one: ['一轮复习', '按考点成对练习。对比同一方法在基础题和变式题中的用法，优先补薄弱项。'],
-  two: ['二轮复习', '隐藏考点与章节，混合跨章题和纸笔综合题。计时包含离开页面的时间，超时仍可作答。'],
-}
-function smart(qs, n) {
-  const list = shuffle(qs).sort((a, b) => value(b) - value(a)),
-    used = new Set(),
-    arr = []
-  function value(q) {
-    return (missed(q) ? 50 : due(q) ? 35 : stat(q).attempts ? 0 : 16) + examScore(q.s) / 10
-  }
-  for (const q of list)
-    if (!used.has(q.s)) {
-      arr.push(q)
-      used.add(q.s)
-    }
-  return [...arr, ...list.filter((q) => !arr.includes(q))].slice(0, n)
-}
 function upcoming() {
   const qs = subQuestions(),
     group = new Map()
@@ -30,86 +11,331 @@ function upcoming() {
   }
   return [...group.entries()].sort((a, b) => a[0] - b[0])
 }
-pages.review = () => {
-  const q = subQuestions(),
-    arr = upcoming(),
-    a = arr[0]?.[0] === 0 ? arr[0][1] : [],
-    used = q.filter((t) => stat(t).attempts)
-  const sub = ss(),
-    last = db.reports.find((r) => r.sub === sub)
-  $('app').innerHTML =
-    title(
-      '复习计划',
-      '优先订正错题，再隔开时间检查是否仍能独立作答。',
-      btn(icon('time') + '训练记录', 'report', 'btn')
-    ) +
-    '<div class="split reviewbody"><section><div class="surface duecard"><div class="eyebrow">' +
-    icon('repeat') +
-    ' 今日到期</div><h2>' +
-    a.length +
-    ' <small>题</small></h2><p>' +
-    (a.length
-      ? '含 ' +
-        a.filter((q) => q.level === 4 && !stat(q).attempts).length +
-        ' 道新的迁移题。每组最多 8 题，错题会优先出现。'
-      : used.length
-        ? '今天没有到期任务。也可以按学校进度自主安排复习。'
-        : '完成第一组训练后，系统会按作答情况安排下次回顾。') +
-    '</p>' +
-    (a.length
-      ? action('开始回顾', 'due')
-      : action(used.length ? '继续学习' : '入岛诊断', used.length ? 'go:home' : 'diag')) +
-    '</div>' +
-    '<div class="sect">' +
-    cardsHeader('自主组卷') +
-    '<div class="surface list">' +
-    Object.entries(modeInfo)
-      .map(([k, [t, d]], i) =>
-        btn(
-          '<span class="idx">0' +
-            (i + 1) +
-            '</span><span class="skillmain"><b>' +
-            t +
-            '</b><small>' +
-            d +
-            '</small></span>' +
-            icon('right'),
-          'config:' + k,
-          'skillrow'
-        )
-      )
-      .join('') +
-    '</div></div>' +
-    pathsPane() +
-    '</section>' +
-    '<aside>' +
-    cardsHeader('复习日程') +
-    '<div class="surface pane">' +
-    (arr.length
-      ? arr
-          .map(
-            ([n, a]) =>
-              '<div class="schedule"><span>' +
-              (n === 0 ? '今天' : n === 1 ? '明天' : n + ' 天后') +
-              '</span><b>' +
-              a.length +
-              ' 题</b></div>'
-          )
-          .join('')
-      : '<p class="muted">还没有计划。答题后，能在这里看到到期的题量。</p>') +
-    '<p class="muted ruletext">独立答对后，间隔按 1、3、7、14、30 天逐步拉长。做错或使用提示会在次日回顾。首次学习一周后，再用新情境检查迁移。</p></div>' +
-    '<div class="sect">' +
-    cardsHeader('掌握情况') +
-    '<div class="surface pane"><b>' +
-    subSkills().filter(complete).length +
-    ' 关通过　·　' +
-    subSkills().filter(mastered).length +
-    ' 关稳定</b><p class="muted ruletext">独立完成四阶训练算过关。过关且在首次学习至少七天后独立完成迁移题，记为稳定。</p>' +
-    (last ? btn('查看上次结果' + icon('arrow'), 'go:result/' + last.date, 'text') : '') +
-    '</div></div>' +
-    recallPanel() +
-    '</aside></div>'
+function weekQueue() {
+  const solve = new Map(upcoming()),
+    memory = recallSchedule()
+  const result = []
+  for (let d = 0; d <= 30; d++) {
+    const qs = solve.get(d) || [],
+      lesson = memory.get(d)?.lesson || [],
+      exam = memory.get(d)?.exam || []
+    const total = qs.length + lesson.length + exam.length
+    const date = new Date((today() + d) * 86400000)
+    result.push({ d, qs, lesson, exam, total, date })
+  }
+  return result
 }
+function weekDayLabel(day) {
+  if (!day) return '今天'
+  if (day === 1) return '明天'
+  return '周' + '日一二三四五六'[new Date((today() + day) * 86400000).getUTCDay()]
+}
+function dayBar(queue) {
+  const days = queue.slice(0, 7)
+  const max = Math.max(1, ...days.map((d) => d.total))
+  return `<div class="due-days" role="group" aria-label="未来七天复习安排">
+  ${days
+    .map(({ d, qs, lesson, exam, total, date }) => {
+      const title = `${dayStamp(today() + d)}　练习 ${qs.length} 题，原理 ${lesson.length} 项，真题 ${exam.length} 项`
+      return btn(
+        `<small>${weekDayLabel(d)}</small>
+    <span class="due-count">${total || '—'}</span>
+    <div class="day-chart"><span style="height:${total ? Math.max(12, (total / max) * 100) : 0}%"><i style="height:${total ? ((lesson.length + exam.length) / total) * 100 : 0}%"></i></span></div>
+    <small>${date.getUTCMonth() + 1}/${date.getUTCDate()}</small>`,
+        'dayQueue:' + d,
+        d === 0 ? 'today' : '',
+        `title="${esc(title)}" aria-label="${esc(title)}"`
+      )
+    })
+    .join('')}</div>
+  <div class="chart-label"><span>练习题</span><span>口述回忆</span><small>数字为到期项数</small></div>`
+}
+function upcomingPanel(queue) {
+  return `<section class="revision-calendar"><div class="rowhead">
+   <h2>未来 7 天</h2>${btn('全部日程' + icon('right', 15), 'calendar', 'text')}</div>
+   ${dayBar(queue)}</section>`
+}
+function todayReview(queue) {
+  const run = currentRun()
+  const { qs, lesson, exam } = queue[0],
+    wrong = subQuestions().filter(missed)
+  const checks = pendingChecks().length
+  const transfer = qs.filter((q) => q.level === 4 && !stat(q).attempts).length
+  const studied = hasStudied(),
+    recall = lesson.length + exam.length
+  let name = '',
+    desc = '',
+    call = ''
+  if (run) {
+    const count = run.deferred ? paperOverview(run).answered : Object.keys(run.results).length
+    name = run.name
+    desc = freezeRun(run)
+      ? '交卷后的纸笔自评尚未完成。'
+      : `已作答 ${count} / ${run.keys.length} 题。接着上次的进度完成本组。`
+    call = action(freezeRun(run) ? '继续自评' : '继续训练', 'resume')
+  } else if (qs.length) {
+    name = `${qs.length} 题待回顾`
+    desc =
+      (transfer ? `含 ${transfer} 道一周后的迁移题。` : '') + '每组最多 8 题，先做曾经出错和用过提示的题。'
+    call = action('开始回顾', 'due')
+  } else if (recall) {
+    name = `${recall} 项待回忆`
+    desc =
+      [lesson.length && `${lesson.length} 个原理`, exam.length && `${exam.length} 道真题的第一步`]
+        .filter(Boolean)
+        .join('、') + '。先遮住答案，独立复述依据。'
+    call = action('开始回忆', 'sprintDue:' + (lesson.length ? 'lesson' : 'exam'))
+  } else if (wrong.length) {
+    name = `${wrong.length} 题待订正`
+    desc = '今天的到期任务已清空。可以回看做错的题目，先检查最容易漏掉的条件。'
+    call = action('去订正', 'go:errors')
+  } else if (checks) {
+    name = `${checks} 个判断待辨析`
+    desc = '回到没判断对的变式或实验追问，找出条件改变后的关键差别。'
+    call = action('继续辨析', 'go:errors/checks')
+  } else if (studied) {
+    name = '今天没有到期任务'
+    const next = queue.find((t) => t.total)
+    desc = next
+      ? `下次回顾在 ${dayStamp(today() + next.d)}，预计 ${next.total} 项。现在可以继续学新课。`
+      : '可以继续学新课，或按学校进度安排一次阶段复习。'
+    call = action('继续学习', 'go:home')
+  } else {
+    name = '从一次短测开始'
+    desc = '先确定学到哪里。完成 6 道短题后，根据作答情况安排第一组复习。'
+    call = action('入岛诊断', 'diag')
+  }
+  const side =
+    run && qs.length + recall
+      ? btn('查看到期任务', 'dayQueue:0', 'text')
+      : qs.length && recall
+        ? btn('另有 ' + recall + ' 项回忆', 'dayQueue:0', 'text')
+        : btn('如何排期', 'intervals', 'text')
+  return `<section class="revision-priority"><div class="priority-label">${pixelArt('calendar', 27)}今天　·　${dayStamp(today())}</div>
+     <h2>${esc(name)}</h2><p>${esc(desc)}</p>
+     <div class="actions">${call}${side}</div></section>`
+}
+handlers.intervals = () =>
+  pop(
+    '复习怎么排',
+    `
+ <div class="interval-rule"><p>答题和回忆分开安排。每次复习后都会按最新结果更新时间。当天反复做对，间隔最多增加一次。</p>
+ <div class="interval-sequence" aria-label="逐步拉开复习间隔">${[1, 3, 7, 14, 30].map((n, i) => `${i ? icon('right', 14) : ''}<b>${n} 天</b>`).join('')}</div>
+ <h3>答题</h3><p>独立答对后，按上面的间隔回顾。做错、跳过或使用提示，次日再练。首次做过某关的训练题满 7 天后，会有一道新情境迁移题。</p>
+ <h3>口述回忆</h3><p>能独立说出第一步或原理，也会按上面的间隔复习。选择“再想一遍”会留在当日。回忆自评不影响闯关成绩。</p>
+ <h3>误区辨析</h3><p>“换个条件”、灯塔挑战、实验追问中答错的判断，集中在错题本的“易混判断”。答对后移出。</p></div>`
+  )
+handlers.calendar = () => {
+  const days = weekQueue().filter((day) => day.total)
+  pop(
+    '全部日程',
+    `<p>今天包含逾期项。计划随作答更新，点开日期可查看具体内容。</p>` +
+      (days
+        .map(({ d, qs, lesson, exam, total }) =>
+          btn(
+            `<div><b>${dayStamp(today() + d)}　${weekDayLabel(d)}</b>
+       <small>练习 ${qs.length}　·　原理 ${lesson.length}　·　真题 ${exam.length}</small></div>
+       <span>${total} 项</span>${icon('right', 16)}`,
+            'dayQueue:' + d,
+            'reportrow'
+          )
+        )
+        .join('') || '<p class="no-date">还没有到期任务。先做一组训练，再来查看复习计划。</p>') +
+      `<div class="actions">${btn('如何排期' + icon('right', 15), 'intervals', 'text')}</div>`
+  )
+}
+handlers.dayQueue = (value) => {
+  const d = +value
+  const { qs, lesson, exam, total } = weekQueue()[d]
+  const section = (name, list, what, target) => {
+    if (!list.length) return ''
+    const data = [...new Set(list.map(what))]
+    return `<section><div class="rowhead"><h3>${name} · ${list.length}</h3>${d ? '' : btn('现在开始' + icon('right', 16), target, 'text')}</div>
+   <ul>${data.map((t) => `<li>${esc(t)}</li>`).join('')}</ul></section>`
+  }
+  pop(
+    `${dayStamp(today() + d)}　${weekDayLabel(d)}`,
+    `<div class="day-detail">
+   ${!total ? '<p>这一天暂时没有安排。</p>' : `<p>${d ? '这是当前预计的任务。每次作答后，日程会跟着更新。' : '包含从前几天顺延的任务，分组完成即可。'}</p>`}
+   ${section('练习题', qs, (q) => q.s.name + (q.level === 4 ? ' · 迁移' : ''), 'due')}
+   ${section('原理回忆', lesson, (s) => s.name, 'sprintDue:lesson')}
+   ${section('真题起手式', exam, (it) => examLabel(it), 'sprintDue:exam')}
+   <div class="actions">${btn(icon('time', 16) + '全部日程', 'calendar', 'text')}${btn('如何排期', 'intervals', 'text')}</div></div>`
+  )
+}
+
+function weakLinks() {
+  const tasks = []
+  for (const s of subSkills().filter((s) => !s.custom)) {
+    const questions = [...s.qs, s.transfer].filter(Boolean)
+    const recent = questions.filter((q) => missed(q) || stat(q).help)
+    const count = recent.length
+    const probe = db.probes[s.id]?.weak,
+      concept = db.seen[s.id] === 1
+    if (!count && !probe && !concept) continue
+    const score =
+      (recent.length ? Math.max(...recent.map((q) => priorityFor(q))) : 0) +
+      examScore(s) / 4 +
+      (probe ? 45 : 0) +
+      (concept ? 18 : 0) +
+      10 * count
+    tasks.push({ score, s, recent, probe, concept })
+  }
+  return tasks.sort((a, b) => b.score - a.score)
+}
+function weakChapterPanel() {
+  const tasks = weakLinks()
+  const short = tasks.slice(0, 4)
+  const list = short.length
+    ? `<div class="surface issue-list">
+   ${short
+     .map(({ s, recent, probe, concept }) => {
+       const evidence = [
+         recent.length && recent.length + ' 题需重做',
+         probe && '判断易混',
+         concept && '原理待回想',
+       ]
+         .filter(Boolean)
+         .join(' · ')
+       return btn(
+         `${pixelArt(s.code, 32)}<span><b>${esc(s.name)}</b><small>${evidence}</small></span>${icon('right', 16)}`,
+         'targeted:' + s.id,
+         'retrieval-link'
+       )
+     })
+     .join('')}</div>`
+    : ''
+  const wrong = pendingChecks().length
+  const useful = wrong
+    ? btn('辨清 ' + wrong + ' 个判断' + icon('right', 16), 'go:errors/checks', 'text')
+    : btn('去错题本' + icon('right', 16), 'go:errors', 'text')
+  return tasks.length || wrong
+    ? `<section class="target-links">
+    <div class="rowhead"><h2>优先补练</h2>${useful}</div>${list}</section>`
+    : ''
+}
+handlers.targeted = (id) => {
+  const task = weakLinks().find((t) => t.s.id === id)
+  if (!task) return
+  const { s, recent, probe, concept } = task
+  const reasons = [...new Set(recent.map((q) => stat(q).error).filter(Boolean))]
+  pop(
+    s.name,
+    `<div class="target-plan">
+  <p>${esc(s.lead)}</p>
+  <div class="formula">${esc(s.rule)}</div>
+  ${reasons.map((r) => `<p><b>${esc(r)}</b>　${esc(obstacleTips[r])}</p>`).join('')}
+  ${probe ? btn('重辨条件' + icon('right', 15), 'targetCheck:' + id, 'text') : ''}
+  ${recent.map((q) => btn(`<div><b>${stages[q.level] || '迁移'}　·　${label(q)}</b><small>${missed(q) ? '待订正' : '用过提示'}</small></div><span>重做</span>${icon('right', 16)}`, 'retry:' + q.key, 'reportrow')).join('')}
+  <div class="actions">${action(concept ? '回忆原理' : '重看讲解', 'go:lesson/' + s.id + (concept ? '/recall' : ''))}
+  ${recent.length > 1 ? btn('重练 ' + recent.length + ' 题', 'retryTopic:' + id, 'btn') : btn('四阶训练', 'learn:' + s.id, 'btn')}</div>
+ </div>`
+  )
+}
+handlers.retryTopic = (id) => {
+  const task = weakLinks().find((t) => t.s.id === id)
+  if (task?.recent?.length) start(task.recent, 'wrong', task.s.name + ' · 补练')
+}
+handlers.targetCheck = (id) => {
+  const list = pendingChecks()
+  const j = list.findIndex((item) => item.s?.id === id)
+  jump('errors/checks')
+  if (j < 0) return
+  resetNotebook()
+  notebook.key = list[j].key
+  notebook.page = Math.floor(j / notebookSize)
+  render(false)
+  $('bookEntry')?.scrollIntoView({ block: 'start' })
+}
+function chapterAtlas() {
+  const chs = mainChapters(ss()),
+    all = mainS()
+  const progress = chs.map((c) => {
+    const list = c.list.filter((s) => !s.custom)
+    const done = list.filter(complete).length
+    const stable = list.filter(mastered).length
+    const studied = list.some((s) => s.qs.some((q) => stat(q).attempts))
+    const cls =
+      stable === list.length ? 'verified' : done === list.length ? 'cleared' : studied ? 'started' : ''
+    const desc = `第 ${parseInt(c.code.slice(1))} 章 ${c.title} · 通过 ${done}/${list.length} 关，其中 ${stable} 关稳定`
+    return btn(
+      String(+c.code.slice(1)),
+      'atlas:' + c.code,
+      cls,
+      `aria-label="${esc(desc)}" title="${esc(desc)}"`
+    )
+  })
+  return `<section class="mastery-atlas">${cardsHeader('主线掌握情况', 'courseInfo', '判定方法')}
+  <div class="surface atlas-body"><div class="atlas-score">
+    <span><b>${all.filter(complete).length}</b> / ${all.length} 关通过</span><span><b>${all.filter(mastered).length}</b> 关稳定</span>
+  </div><div class="chapter-boxes" aria-label="按教材先后查看章节">${progress.join('')}</div>
+  <div class="atlas-legend">${[
+    ['', '未练'],
+    ['started', '已练'],
+    ['cleared', '通过'],
+    ['verified', '稳定'],
+  ]
+    .map(([k, name]) => `<span><i class="${k}"></i>${name}</span>`)
+    .join('')}</div>
+  <small>按教材章节顺序排列，点击数字查看。</small></div></section>`
+}
+handlers.courseInfo = () =>
+  pop(
+    '主线掌握情况',
+    `<p>统计必修和选择性必修课程。数字是连续的章节编号，可点开看每一关。</p>
+  <div class="interval-rule"><h3>通过</h3><p>在理解、巩固、串联和深入四阶题中各自独立答对。用过提示的题需要重新独立完成。</p>
+  <h3>稳定</h3><p>四阶通过，且在首次练习至少 7 天后独立通过新的迁移题。后续再做错，会回到待巩固状态。</p></div>`
+  )
+handlers.atlas = (code) => {
+  const ch = chapters[code],
+    set = ch.list.filter((s) => !s.custom)
+  pop(
+    ch.title,
+    `<p>${esc(ch.book)}　·　${set.length} 关</p><div class="atlas-list">
+ ${set
+   .map((s) => {
+     const status = mastered(s) ? '稳定' : complete(s) ? '已通过' : done(s) + ' / 4'
+     const dueText = stat(s.transfer).attempts
+       ? won(s.transfer)
+         ? '已通过迁移题'
+         : '迁移题需重练'
+       : Number.isFinite(firstSeen(s))
+         ? firstSeen(s) + 7 <= today()
+           ? '迁移题已到期'
+           : `${dayStamp(firstSeen(s) + 7)} 开放迁移题`
+         : '尚未安排迁移题'
+     return btn(
+       `<div><b>${esc(s.name)}</b><small>${dueText}</small></div><span>${status}</span>${icon('right', 15)}`,
+       'go:lesson/' + s.id,
+       'reportrow'
+     )
+   })
+   .join(
+     ''
+   )}</div><div class="actions">${action('本章测试', 'chapter:' + code)}${btn('本章速记', 'memorize:' + code, 'btn')}</div>`
+  )
+}
+pages.review = () => {
+  const queue = weekQueue()
+  $('app').innerHTML = `
+   ${title('复习计划', '', `<div class="actions">${btn('范围 · ' + esc(rangeName(ss(), currentScope())) + icon('down', 14), 'range', 'text muted')}${btn(icon('time', 16) + '训练记录', 'report', 'btn')}</div>`)}
+   <div class="surface revision-head">${todayReview(queue)}${upcomingPanel(queue)}</div>
+   <div class="revision-columns"><div>
+   <section class="paper-picker">${cardsHeader('自主组卷')}
+     <div class="surface">${Object.entries(modeInfo)
+       .map(([k, [name, desc, sprite]]) =>
+         btn(
+           `${pixelArt(sprite, 40)}<span><b>${name}</b><small>${desc}</small></span>${icon('right', 18)}`,
+           'config:' + k,
+           'choose-paper'
+         )
+       )
+       .join('')}</div></section>
+    ${pathsPane()}</div>
+    <aside>${weakChapterPanel()}${recallPanel()}${chapterAtlas()}</aside>
+   </div>`
+}
+
 handlers.due = () => {
   const qs = subQuestions().filter(due)
   if (!qs.length) {
@@ -133,85 +359,6 @@ handlers.chapter = (code) =>
     'chapter',
     chapters[code].title + ' · 章测'
   )
-handlers.config = (k) => {
-  const [name, desc] = modeInfo[k]
-  const opts = books[ss()]
-    .map(([title], i) => '<option value="' + i + '">' + esc(title) + '</option>')
-    .join('')
-  pop(
-    name,
-    '<p>' +
-      desc +
-      '</p><label class="field">复习范围<select id="scope"><option value="main">全部主线</option><option value="comp">全部必修</option>' +
-      opts +
-      '</select></label><div id="chapterChoice"></div><label class="field">组卷数量<select id="quantity"><option value="4">4 题</option><option value="8" selected>8 题</option><option value="12">12 题</option></select></label>' +
-      (k === 'two'
-        ? '<label class="field">建议用时<select id="target"><option value="600">10 分钟</option><option selected value="1200">20 分钟</option><option value="2400">40 分钟</option></select></label>'
-        : '') +
-      '<p id="count" class="muted"></p><div class="actions">' +
-      action('开始复习', 'assemble:' + k) +
-      '</div>'
-  )
-  $('scope').onchange = () => {
-    const ch = Object.values(chapters).filter((ch) => ch.sub === ss() && String(ch.i) === $('scope').value)
-    $('chapterChoice').innerHTML = ch.length
-      ? '<label class="field">指定章节<select id="pickChapter"><option value="">整册</option>' +
-        ch.map((c) => '<option value="' + c.code + '">' + esc(c.title) + '</option>').join('') +
-        '</select></label>'
-      : ''
-    if ($('pickChapter')) $('pickChapter').onchange = update
-    update()
-  }
-  function update() {
-    $('count').textContent = '本次可选 ' + poolFor(k).length + ' 道题。范围内题量不足时按实际数量出题。'
-  }
-  update()
-}
-function poolFor(k) {
-  const sc = $('scope').value,
-    unit = $('pickChapter')?.value
-  const list = subSkills().filter(
-    (s) =>
-      !s.custom &&
-      (!unit || s.code === unit) &&
-      (sc === 'main' ? mainline(s) : sc === 'comp' ? s.ch.book.startsWith('必修') : s.ch.i === +sc)
-  )
-  const pool = list.flatMap((s) => s.qs)
-  return pool.filter((q) => (k === 'stage' ? q.level < 3 : k === 'one' ? true : q.level >= 2))
-}
-handlers.assemble = (k) => {
-  const count = +$('quantity').value,
-    pool = poolFor(k)
-  let qs = smart(pool, count)
-  if (k === 'one') {
-    const selected = smart(
-      pool.filter((q) => q.level > 0),
-      Math.ceil(count / 2)
-    )
-    const first = selected.flatMap((q) => [
-      ...q.s.qs
-        .filter((t) => t !== q)
-        .sort((a, b) => Number(missed(b)) - Number(missed(a)) || a.level - b.level)
-        .slice(0, 1),
-      q,
-    ])
-    qs = [...new Set([...first, ...qs, ...pool])].slice(0, count)
-  }
-  if (k === 'two') {
-    const hard = smart(
-      pool.filter((q) => q.level === 3),
-      Math.ceil(count / 2)
-    )
-    qs = shuffle([
-      ...hard,
-      ...smart(
-        pool.filter((q) => !hard.includes(q)),
-        count - hard.length
-      ),
-    ])
-  }
-  start(qs, k, modeNames[k], k === 'two' ? +$('target').value : 0)
-}
 handlers.report = () => {
   const list = db.reports.filter((r) => r.sub === ss()),
     taken = db.history.filter(([id]) => id.charAt(0) === ss())

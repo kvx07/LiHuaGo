@@ -264,6 +264,7 @@ pages.lesson = (id) => {
     </div>`
   if (changes[id]) mountProbe($('probeBody'), id)
   const focus = args[1]
+  if (focus === 'recall') $('unmask').click()
   if (['trial', 'worked', 'paperPiece'].includes(focus)) {
     const el = document.querySelector('[data-act="readPart:' + focus + '"]')
     requestAnimationFrame(() => {
