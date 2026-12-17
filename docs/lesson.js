@@ -109,15 +109,6 @@ handlers.recognize = (id, pick, el) => {
   el.classList.add(ok ? 'matched' : 'mismatch')
   if (ok) for (const b of el.parentElement.children) b.disabled = true
 }
-handlers.flipStudy = (id, el) => {
-  const hidden = ($('preview').hidden = !$('preview').hidden)
-  el.innerHTML = icon(hidden ? 'eye' : 'repeat') + (hidden ? '还原讲解' : '遮住讲解自测')
-  if (hidden) {
-    $('recall').open = true
-    $('check').open = false
-    $('flash').innerHTML = flashQuestion(bySkill[id])
-  }
-}
 function featuredQuestions(s) {
   const a = topicStats[s.id],
     all = [...a.items, ...fieldExamples.filter((it) => it.ids.includes(s.id))]
@@ -134,56 +125,188 @@ function featuredQuestions(s) {
       : '')
   )
 }
+handlers.flipStudy = (id, el) => {
+  const showRecall = !$('preview').hidden
+  $('preview').hidden = showRecall
+  $('recall').hidden = !showRecall
+  $('recall').open = showRecall
+  $('readerBack').hidden = showRecall
+  $('recallBack').hidden = !showRecall
+  $('check').open = false
+  el.innerHTML = icon(showRecall ? 'eye' : 'repeat', 16) + (showRecall ? '返回讲解' : '遮住讲解自测')
+  el.setAttribute('aria-pressed', showRecall)
+  document.title = (showRecall ? '自测' : bySkill[id].name) + ' · 理化岛'
+  if (showRecall) {
+    $('flash').innerHTML = flashQuestion(bySkill[id])
+    $('recallWrite').value = ''
+  }
+  window.scrollTo(0, 0)
+}
+handlers.readPart = (part, el) => {
+  const target = $(part)
+  if (!target) return
+  const section = el.closest('.reading-nav')
+  for (const b of section.querySelectorAll('.read-link')) {
+    b.classList.toggle('active', b === el)
+    if (b === el) b.setAttribute('aria-current', 'location')
+    else b.removeAttribute('aria-current')
+  }
+  target.focus({ preventScroll: true })
+  target.scrollIntoView({ block: 'start' })
+}
+handlers.keepExample = (id) => {
+  const field = $('working')
+  if (field.value.trim()) editJournal(id, field.value)
+  else field.focus()
+}
+function readMore(s) {
+  const labs = labButtons(s)
+  return `<section class="surface pagepiece bridge">
+    ${labs ? `<h2>${pixelArt('flask', 25)}配套实验</h2><div class="related lab-links">${labs}</div>` : ''}
+    <h2>${pixelArt('map', 25)}同章串联</h2>
+    <div class="nearby">${s.ch.list
+      .filter((t) => !t.custom)
+      .map((t) => {
+        const here = t === s
+        return here
+          ? `<span aria-current="step">${pixelArt('player', 22)}${esc(s.name)}</span>`
+          : btn(icon(complete(t) ? 'check' : 'right', 17) + esc(t.name), 'go:lesson/' + t.id, 'text')
+      })
+      .join('')}</div>
+    <div class="actions">${btn(icon('layers', 16) + '本章速记', 'memorize:' + s.code, 'text')}${btn(icon('pen', 16) + '章节测试', 'chapter:' + s.code, 'text')}</div>
+  </section>`
+}
+function recallCard(s, n) {
+  return `<details class="surface pagepiece recall recall-only" id="recall" hidden>
+    <summary>${pixelArt('idea', 28)}辨认模型与回忆原理${icon('down')}</summary>
+    <div id="flash"></div>
+    <label for="recallWrite">${esc(n.recall)}</label><textarea id="recallWrite" rows="2" placeholder="口头回答，或在这里试着写一下"></textarea>
+    <details class="solution" id="check"><summary>核对要点${icon('down', 15)}</summary>
+        <p>${esc(n.check)}</p>${selfRate('lesson', s.id, db.seen[s.id])}</details>
+    <div class="actions">${btn(icon('eye', 16) + '返回讲解', 'unmask', 'text')}${lessonActions(s)}</div>
+  </details>`
+}
+handlers.unmask = () => $('unmask').click()
+function readingBar(s) {
+  const parts = [
+    ['insight', '图解'],
+    ...(changes[s.id] ? [['trial', '变式']] : []),
+    ['worked', '例题'],
+    ['paperPiece', '真题'],
+  ]
+  const act =
+    currentRun()?.mode === 'lesson' && currentRun().keys.includes(s.qs[0].key) ? 'resume' : 'learn:' + s.id
+  return `<div class="reading-nav" role="group" aria-label="本节导航">
+     ${parts.map(([part, label], i) => btn(label, 'readPart:' + part, 'read-link' + (i === 0 ? ' active' : ''), i === 0 ? 'aria-current="location"' : '')).join('')}
+     <div class="spacer"></div>${progress(s)}
+     ${btn((act === 'resume' ? '继续' : '闯关') + icon('arrow', 16), act, 'btn primary launch')}</div>`
+}
+function workedExample(s, n) {
+  return `<article class="surface pagepiece example-page" id="worked" tabindex="-1">
+      <div class="rowhead"><h2>${pixelArt('pencil', 26)}例题推演</h2></div>
+      <p>${esc(n.example)}</p>
+      <details class="attempt-steps"><summary>${icon('pen', 15)}写下第一步${icon('down', 15)}</summary>
+        <label><span class="muted">先找已知条件，试着写出第一条关系。</span>
+        <textarea id="working" maxlength="600" rows="2" placeholder="在这里试算，离开本页前可存入笔记"></textarea></label>
+        <div class="save-draft">${btn(icon('note', 15) + '存入笔记', 'keepExample:' + s.id, 'text')}</div></details>
+      <details class="solution"><summary>${icon('eye', 16)}核对解题过程${icon('down', 15)}</summary>
+        <p>${esc(n.solution)}</p></details>
+      <div class="actions">${lessonActions(s)}${progress(s)}</div>
+    </article>`
+}
 pages.lesson = (id) => {
   const s = bySkill[id],
     n = notes[id]
   if (!s || !n) return jump('course', true)
-  const a = topicStats[id],
-    labs = labButtons(s)
+  const a = topicStats[id]
   $('app').innerHTML = `
-    <div class="lessontrail">${btn(icon('back', 16) + esc(s.ch.book + ' · ' + s.ch.title), 'go:course/' + s.code, 'text muted')}
-    ${btn(icon('chart') + '考频与真题', 'go:exams/' + s.sub + '/' + id, 'text')}</div>
-    ${title(s.name, s.why, lessonActions(s))}
-    <div class="studygrid">
-      <section>
-        <article class="surface pagepiece">
-          <div class="rowhead"><h2>${icon('book')}知识讲解</h2>${btn(icon('repeat') + '遮住讲解自测', 'flipStudy:' + id, 'text')}</div>
-          <div id="preview">
-            <h3 class="inquiry">${esc(n.question)}</h3>
-            <div class="teachingfig">${teachingVisual(s)}</div>
-            <ol class="derivation">${n.steps.map((v) => '<li>' + esc(v) + '</li>').join('')}</ol>
-            <div class="formula">${esc(s.rule)}</div><p><b>留意条件　</b>${esc(s.trap)}</p>
-          </div>
-          <details class="recall" id="recall"><summary>${icon('target')}辨认模型与回忆原理${icon('down')}</summary>
-            <div id="flash">${flashQuestion(s)}</div>
-            <p><b>用自己的话说　</b>${esc(n.recall)}</p>
-            <details class="solution" id="check"><summary>核对要点${icon('down', 15)}</summary>
-              <p>${esc(n.check)}</p>${selfRate('lesson', id, db.seen[id])}
-            </details>
-          </details>
-        </article>
-        <article class="surface pagepiece">
-          <h2>${icon('pen')}例题推演</h2><p>${esc(n.example)}</p>
-          <details class="solution"><summary>看解题过程${icon('down', 15)}</summary><p>${esc(n.solution)}</p></details>
-          <div class="actions">${lessonActions(s)}${progress(s)}</div>
-        </article>
-      </section>
-      <aside>
-        <section class="surface pagepiece">
-          <div class="rowhead"><h2>${icon('sheet')}真题怎么考</h2>${btn('统计口径', 'examMethod', 'text muted')}</div>
-          <div class="frequency">${a.hits} / ${a.total} 卷出现　·　主考点卷均 ${rankFmt(a.average)} 分</div>
-          ${featuredQuestions(s)}
+    <div class="lessontrail">
+      ${btn(icon('back', 16) + esc(s.ch.book + ' · ' + s.ch.title), 'go:course/' + s.code, 'text muted', 'id="readerBack"')}
+      <span class="muted" id="recallBack" hidden>${subjects[s.sub]}　/　自测</span>
+      ${btn(icon('repeat', 16) + '遮住讲解自测', 'flipStudy:' + id, 'text', 'id="unmask" aria-pressed="false"')}
+    </div>
+    ${recallCard(s, n)}
+    <div id="preview">
+      <div class="reader-head">
+        ${pixelArt(s.code, 52)}
+        <div><h1>${esc(s.name)}</h1><p>${esc(s.lead)}</p></div>${journalButton(s.id)}
+      </div>
+      <div id="noteSlot">${journalText(id)}</div>
+      ${readingBar(s)}
+      <article class="surface reading" id="insight" tabindex="-1">
+        <h2 class="inquiry">${esc(n.question)}</h2>
+        <div class="insight-grid">
+          <div class="teachingfig">${figureFrame(teachingVisual(s), '放大图解并标注')}</div>
+          <div class="reasoning"><ol class="derivation">${n.steps.map((v) => '<li>' + esc(v) + '</li>').join('')}</ol></div>
+        </div>
+        <div class="method-strip"><div><b>${icon('bolt', 17)}解题依据</b><strong>${esc(s.rule)}</strong></div>
+        <div><b>${icon('target', 17)}易错条件</b><span>${esc(s.trap)}</span></div></div>
+      </article>
+      <div class="studygrid">
+        <section>
+          ${
+            changes[id]
+              ? `<article class="surface pagepiece change-piece" id="trial" tabindex="-1">
+          <div class="rowhead"><h2>${pixelArt('idea', 27)}换个条件</h2><small>${changes[id].kind === 'curve' ? '先判断，再动手验证' : '对比不同情形'}</small></div><div id="probeBody"></div></article>`
+              : ''
+          }
+          ${workedExample(s, n)}
         </section>
-        ${labs ? '<section class="surface pagepiece"><h2>' + icon('flask') + '动手验证</h2><div class="related">' + labs + '</div></section>' : ''}
-        <section class="surface pagepiece"><h2>${icon('path')}同章串联</h2>
-          <div class="related">${s.ch.list
-            .filter((t) => t !== s && !t.custom)
-            .map((t) =>
-              btn(icon(complete(t) ? 'check' : 'right', 15) + esc(t.name), 'go:lesson/' + t.id, 'text')
-            )
-            .join('')}
-          ${btn(icon('layers', 16) + '本章速记', 'memorize:' + s.code, 'text')}${btn(icon('pen', 16) + '章节测试', 'chapter:' + s.code, 'text')}</div>
-        </section>
-      </aside>
+        <aside>
+          <section class="surface pagepiece paper-piece" id="paperPiece" tabindex="-1">
+            <div class="rowhead"><h2>${pixelArt('chart', 26)}真题怎么考</h2>${btn('统计口径', 'examMethod', 'text muted')}</div>
+            <div class="frequency">${a.hits} / ${a.total} 份样卷涉及　·　主考点卷均 ${rankFmt(a.average)} 分</div>
+            ${featuredQuestions(s)}
+          </section>
+          ${readMore(s)}
+        </aside>
+      </div>
     </div>`
+  if (changes[id]) mountProbe($('probeBody'), id)
+  const focus = args[1]
+  if (['trial', 'worked', 'paperPiece'].includes(focus)) {
+    const el = document.querySelector('[data-act="readPart:' + focus + '"]')
+    requestAnimationFrame(() => {
+      if (el?.isConnected) el.click()
+    })
+  }
 }
+
+// In a wide layout the prediction and example paper start side by side.
+// Keep the explicit selection on a tie and follow the next block as the reader scrolls.
+;(() => {
+  let pending = false
+  function sync() {
+    pending = false
+    if (route !== 'lesson' || !$('preview') || $('preview').hidden) return
+    const bar = $('preview').querySelector('.reading-nav')
+    const offset = Math.max(90, Math.round(innerHeight * 0.23))
+    const candidates = Array.from(bar.querySelectorAll('.read-link'), (button) => {
+      const el = $(button.dataset.act.split(':')[1])
+      return {
+        button,
+        y: Math.round(el.getBoundingClientRect().top),
+        chosen: button.classList.contains('active'),
+      }
+    })
+    const bottom = window.scrollY + innerHeight >= document.documentElement.scrollHeight - 2
+    let selected = candidates[0]
+    for (const part of candidates) {
+      if ((bottom || part.y <= offset) && (part.y > selected.y || (part.y === selected.y && part.chosen)))
+        selected = part
+    }
+    for (const { button } of candidates) {
+      button.classList.toggle('active', button === selected.button)
+      if (button === selected.button) button.setAttribute('aria-current', 'location')
+      else button.removeAttribute('aria-current')
+    }
+  }
+  function queue() {
+    if (route === 'lesson' && !pending) {
+      pending = true
+      requestAnimationFrame(sync)
+    }
+  }
+  addEventListener('scroll', queue, { passive: true })
+  addEventListener('resize', queue)
+})()

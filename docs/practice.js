@@ -292,6 +292,7 @@ function afterAnswer(run, q, out) {
         hintLesson(s) +
         '</details>') +
     '</details><div class="answerbar"><div class="actions">' +
+    journalButton(q.key) +
     (s.custom ? '' : btn(icon('book', 16) + '讲解与真题', 'go:lesson/' + s.id, 'text')) +
     (labFor(s) ? btn(icon('flask') + '去实验室', 'go:lab/' + labFor(s), 'text') : '') +
     '</div>' +

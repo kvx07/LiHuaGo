@@ -101,6 +101,8 @@ function initial() {
     focus: {},
     answers: {},
     seen: {},
+    probes: {},
+    journal: {},
     practicalDone: {},
     examStudy: {},
     runs: {},

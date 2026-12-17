@@ -186,7 +186,9 @@ handlers.restore = () =>
         'star',
         'last',
         'runs',
-        ...['practicalDone', 'examStudy', 'seen', 'scope', 'focus'].filter((k) => Object.hasOwn(x, k)),
+        ...['practicalDone', 'examStudy', 'seen', 'scope', 'focus', 'journal', 'probes'].filter((k) =>
+          Object.hasOwn(x, k)
+        ),
       ]
     if (
       !arrays.every((k) => Array.isArray(x[k])) ||
@@ -236,6 +238,7 @@ handlers.restore = () =>
     for (const c of x.custom) ids.add(c.code + '-' + ++counts[c.code] + '_0')
     const modes = (r) => Object.hasOwn(modeNames, r.mode) && ['P', 'C'].includes(r.sub ?? x.subject)
     if (
+      !validJournal(x, ids) ||
       x.reports.some(
         (r) =>
           !modes(r) ||
