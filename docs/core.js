@@ -105,6 +105,7 @@ function initial() {
     treks: {},
     journal: {},
     practicalDone: {},
+    benches: {},
     examStudy: {},
     runs: {},
     last: {},

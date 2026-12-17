@@ -17,88 +17,250 @@ function labLinks(k) {
     (k === 'balance' ? btn('练习 · 平衡移动' + icon('arrow'), 'learn:C10-3', 'text') : '')
   )
 }
+const labInfo = {
+  drop: '调初速度，让包裹落在桥对岸',
+  conveyor: '比较皮带速度，找到摩擦反向的条件',
+  tank: '滴加碱液，找出恰好除尽镁离子的用量',
+  balance: '控制 pH 除铁，或压缩气体观察平衡',
+}
+// Small, original cross-sections of each puzzle. The simulation uses its own labelled axes.
+function stationScene(k) {
+  const r = (x, y, w, h, color) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${color}"/>`
+  const ink = '#234553',
+    wood = '#ac6247',
+    sun = '#ffc65a',
+    shell = '#fff6d9',
+    coral = '#e26948',
+    teal = '#287973',
+    mint = '#7ccd9d',
+    foam = '#ddf7ec'
+  const bar = (x, y, w, h, c) => r(x, y, w, h, ink) + r(x + 1, y + 1, w - 2, h - 2, c)
+  const box = (x, y) =>
+    bar(x, y, 10, 9, sun) +
+    r(x + 1, y + 7, 8, 1, wood) +
+    r(x + 4, y + 1, 2, 3, shell) +
+    r(x + 2, y + 5, 3, 1, wood)
+  let picture =
+    r(0, 0, 72, 36, '#d5eeef') +
+    r(48, 4, 18, 2, '#f4fff3') +
+    r(55, 2, 6, 2, '#f4fff3') +
+    r(10, 9, 11, 2, '#f4fff3')
+  if (k === 'drop') {
+    picture +=
+      r(0, 28, 72, 8, '#64b5bd') +
+      r(0, 26, 72, 2, '#b1e6df') +
+      r(0, 16, 19, 20, teal) +
+      r(0, 14, 22, 4, ink) +
+      r(0, 12, 22, 3, mint) +
+      r(53, 27, 19, 9, teal) +
+      r(50, 26, 22, 3, ink) +
+      r(50, 24, 22, 2, mint) +
+      r(41, 29, 6, 1, shell) +
+      r(24, 33, 8, 1, shell) +
+      r(61, 10, 1, 14, ink) +
+      r(62, 10, 7, 4, coral) +
+      r(62, 14, 5, 1, coral)
+    for (let j = 0; j < 8; j++) picture += r(22 + 4 * j, 6 + Math.floor(j * j * 0.32), 2, 2, ink)
+    picture += box(29, 4)
+  } else if (k === 'conveyor') {
+    picture +=
+      r(0, 28, 72, 8, '#a9cebb') +
+      r(0, 28, 72, 2, '#83b291') +
+      r(8, 23, 3, 8, ink) +
+      r(59, 23, 3, 8, ink) +
+      bar(5, 17, 61, 9, teal)
+    for (let j = 0; j < 6; j++) picture += bar(7 + j * 10, 18, 7, 7, foam) + r(10 + j * 10, 20, 1, 3, ink)
+    picture +=
+      box(19, 8) + box(31, 8) + r(45, 11, 12, 2, coral) + r(55, 9, 2, 6, coral) + r(57, 10, 2, 4, coral)
+  } else {
+    picture =
+      r(0, 0, 72, 36, '#f7e8c8') +
+      r(0, 29, 72, 7, '#c18561') +
+      r(0, 30, 72, 1, '#e8b875') +
+      r(12, 0, 1, 20, '#efdebc') +
+      r(50, 0, 1, 20, '#efdebc')
+    for (const [x, y, c] of [
+      [6, 14, mint],
+      [49, 8, coral],
+    ]) {
+      picture +=
+        bar(x, y, 12, 29 - y, foam) +
+        r(x + 2, y + 5, 8, 21 - y, c) +
+        r(x + 3, y + 6, 1, 3, shell) +
+        r(x - 1, y, 14, 2, ink) +
+        r(x + 3, y - 4, 6, 4, ink) +
+        r(x + 4, y - 3, 4, 2, wood)
+    }
+    if (k === 'tank') {
+      picture +=
+        bar(24, 10, 19, 19, foam) +
+        r(25, 10, 17, 2, foam) +
+        r(26, 20, 15, 7, '#5cbbc6') +
+        r(29, 0, 8, 6, ink) +
+        r(30, 0, 6, 5, '#768fd2') +
+        r(32, 5, 2, 3, ink) +
+        r(32, 13, 2, 3, teal) +
+        r(31, 15, 4, 2, teal)
+      for (let j = 0; j < 5; j++) picture += r(27 + j * 3, 25 - (j % 2), 2, 2, shell)
+    } else {
+      picture +=
+        bar(21, 7, 24, 22, foam) +
+        r(30, 0, 5, 8, ink) +
+        r(23, 8, 20, 6, '#c3e2dc') +
+        r(23, 14, 20, 3, ink) +
+        r(23, 17, 20, 10, '#f69850')
+      for (let j = 0; j < 5; j++) picture += r(25 + j * 3, 19 + (j % 2) * 4, 2, 2, wood)
+    }
+  }
+  return `<svg viewBox="0 0 72 36" shape-rendering="crispEdges" aria-hidden="true">${picture}</svg>`
+}
+const labFilters = {}
 pages.lab = (k, index) => {
   if (k === 'experiment' && Number.isInteger(+index) && experimentsList[+index]) return practicalPage(+index)
   const labs = Object.keys(stations).filter((i) => stations[i][0] === ss())
-  if (!labs.includes(k) && k !== 'experiments') k = labs[0]
-  const list = experimentsList
-    .map(([code, name, test, desc, trap], i) => ({ code, name, test, desc, trap, i }))
-    .filter((t) => t.code[0] === ss())
-  $('app').innerHTML =
-    title('实验室', '先做预测，再看改变一个条件后，原来的判断是否仍然成立。') +
-    '<div class="segments labnav">' +
-    [...labs, 'experiments']
-      .map((i) =>
-        btn(
-          i === 'experiments' ? '必做实验 · ' + list.length : stations[i][1],
-          'go:lab/' + i,
-          i === k ? 'active' : ''
-        )
-      )
-      .join('') +
-    '</div>' +
-    (k === 'experiments'
-      ? '<p class="muted">模拟完成 ' +
-        list.filter((l) => db.practicalDone[l.i]).length +
-        ' / ' +
-        list.length +
-        '　·　请在教师指导下完成真实实验。</p><div class="sect">' +
-        list
-          .map(
-            (l, index) =>
-              '<details class="surface recap"><summary><small>' +
-              String(index + 1).padStart(2, '0') +
-              '</small><span>' +
-              esc(l.name) +
-              (db.practicalDone[l.i] ? '<small class="doneflag">已模拟</small>' : '') +
-              '</span><small id="labtag' +
-              l.i +
-              '">' +
-              (db.experiments[l.i] ? '已复盘' : '') +
-              '</small>' +
-              icon('down', 16) +
-              '</summary><p>' +
-              esc(l.test) +
-              '</p><div class="actions">' +
-              btn(
-                icon('flask') + (db.practicalDone[l.i] ? '再次模拟' : '开始模拟'),
-                'go:lab/experiment/' + l.i,
-                'btn primary'
-              ) +
-              btn('知识讲解' + icon('book'), 'go:lesson/' + labTopics[l.i][0], 'text') +
-              '</div><details class="memo"><summary>核对实验思路' +
-              icon('down') +
-              '</summary><p>' +
-              esc(l.desc) +
-              '</p><div class="formula">' +
-              esc(l.trap) +
-              '</div><div class="flex between"><label class="toggle"><input type="checkbox" class="labcheck" value="' +
-              l.i +
-              '" ' +
-              (db.experiments[l.i] ? 'checked' : '') +
-              '>已复盘</label>' +
-              btn('关联章节' + icon('arrow'), 'go:course/' + l.code, 'text') +
-              '</div></details></details>'
-          )
-          .join('') +
-        '</div>'
-      : '<div class="surface labcard"><div id="station"></div><div class="actions lablinks">' +
-        labLinks(k) +
-        '</div></div>') +
-    (currentRun() ? '<div class="actions sect">' + action('继续上次训练', 'resume') + '</div>' : '')
-  if (k === 'experiments') {
-    document.querySelectorAll('.labcheck').forEach(
-      (el) =>
-        (el.onchange = () => {
-          db.experiments[el.value] = el.checked
-          save()
-          $('labtag' + el.value).textContent = el.checked ? '已复盘' : ''
-        })
-    )
-  } else if (k === 'conveyor') setupConveyor($('station'))
-  else if (k === 'balance') setupBalance($('station'))
-  else setupIsland($('station'), k === 'tank')
+  if (labs.includes(k)) {
+    $('app').innerHTML =
+      `<div class="lessontrail">${btn(icon('back', 16) + '实验室', 'go:lab', 'text muted')}${btn(stations[labs.find((i) => i !== k)][1] + icon('arrow', 16), 'go:lab/' + labs.find((i) => i !== k), 'text')}</div>` +
+      title(stations[k][1], labInfo[k]) +
+      `<div class="surface labcard"><div id="station"></div><div class="actions lablinks">${labLinks(k)}</div></div>` +
+      (currentRun() ? `<div class="actions sect">${action('继续上次训练', 'resume')}</div>` : '')
+    if (k === 'conveyor') setupConveyor($('station'))
+    else if (k === 'balance') setupBalance($('station'))
+    else setupIsland($('station'), k === 'tank')
+    return
+  }
+  labCollection(labs)
 }
+function labCollection(labs) {
+  const sub = ss(),
+    st = (labFilters[sub] ??= { search: '', state: 'all', family: '' })
+  const list = experimentsList
+    .map(([code, name, test, desc, trap], i) => ({ code, name, test, desc, trap, i, ...benchChecks[i] }))
+    .filter((t) => t.code[0] === sub)
+  const done = (l) => !!db.practicalDone[l.i],
+    checked = (l) => !!db.experiments[l.i],
+    answered = (l) => db.benches[l.i]?.test?.choice === l.key
+  const pending = list.filter((l) => !done(l)),
+    resume = pending
+      .filter((l) => db.benches[l.i]?.live)
+      .sort((a, b) => db.benches[b.i].touched - db.benches[a.i].touched)[0]
+  const next = resume || pending[0] || list.find((l) => !answered(l) || !checked(l))
+  const families = [...new Set(list.map((l) => l.family))]
+  $('app').innerHTML =
+    title(
+      subjects[sub] + '实验室',
+      '',
+      next
+        ? btn(
+            pixelArt('lab' + next.i, 34) +
+              `<span>${resume ? '接着做' : done(next) ? '去复盘' : '下一项实验'}<b>${esc(next.name)}</b></span>` +
+              icon('arrow'),
+            'go:lab/experiment/' + next.i,
+            'bench-resume'
+          )
+        : ''
+    ) +
+    `<div id="labStats"></div>
+   <div class="station-links">${labs.map((k) => btn(stationScene(k) + `<div><b>${esc(stations[k][1])}${icon('right', 16)}</b><span>${labInfo[k]}</span></div>`, 'go:lab/' + k, 'station-link')).join('')}</div>
+   <section class="bench-directory">
+    <div class="rowhead"><h2>必做实验 <small id="labTotal" aria-live="polite"></small></h2>
+    <div class="lab-find"><label class="search">${icon('search')}<input type="search" id="labSearch" aria-label="搜索实验" placeholder="搜实验、仪器或方法" value="${esc(st.search)}"></label>
+    <select id="labFilter" aria-label="筛选实验进度">
+      ${Object.entries({
+        all: '全部进度',
+        start: '待模拟',
+        test: '待答对追问',
+        check: '待复盘',
+        notes: '有记录',
+      })
+        .map(([v, title]) => `<option value="${v}" ${v === st.state ? 'selected' : ''}>${title}</option>`)
+        .join('')}
+    </select></div></div>
+    <div class="bench-layout"><aside><div class="lab-families">${['', ...families].map((f, i) => `<button type="button" data-family="${f}" aria-pressed="${st.family === f}">${esc(f || '全部实验')}<span>${f ? list.filter((l) => l.family === f).length : list.length}</span></button>`).join('')}</div></aside>
+    <div id="labList" class="surface"></div></div></section>
+    <p class="examfoot">实验中的数值和现象来自教学模型。真实实验请在学校实验室按教师指导完成。</p>
+    ${currentRun() ? `<div class="actions sect">${action('继续上次训练', 'resume')}</div>` : ''}`
+  const status = (l) =>
+    [
+      done(l) && '已模拟',
+      answered(l) ? '追问正确' : db.benches[l.i]?.test && '待订正',
+      checked(l) && '已复盘',
+    ]
+      .filter(Boolean)
+      .join(' · ')
+  function stats() {
+    $('labStats').innerHTML = [
+      ['已模拟', done],
+      ['追问正确', answered],
+      ['已复盘', checked],
+    ]
+      .map(([label, test]) => `<span>${label} <b>${list.filter(test).length}</b> / ${list.length}</span>`)
+      .join('')
+  }
+  function row(l) {
+    return `<div class="bench-item"><details class="recap"><summary>${pixelArt('lab' + l.i, 40)}
+      <div><strong>${esc(l.name)}</strong><small>${esc(l.method)}<em id="labtag${l.i}">${status(l)}</em></small></div>${icon('down', 16)}</summary>
+      <p>${esc(l.test)}</p>
+      <details class="memo"><summary>核对实验思路${icon('down', 16)}</summary><p>${esc(l.desc)}</p><div class="formula">${esc(l.trap)}</div>
+        <div class="flex between"><label class="toggle"><input type="checkbox" class="labcheck" value="${l.i}" ${checked(l) ? 'checked' : ''}>已复盘</label>
+        ${btn('知识讲解' + icon('book', 16), 'go:lesson/' + labTopics[l.i][0], 'text')}</div>
+      </details></details>
+      ${btn((done(l) ? '重做' : db.benches[l.i]?.live ? '继续' : '进入') + icon('right', 16), 'go:lab/experiment/' + l.i, 'text', `aria-label="${esc('进入实验 · ' + l.name)}"`)}</div>`
+  }
+  const normalize = (word) => word.normalize('NFKC').toLowerCase().replace(/\s+/g, '')
+  function show() {
+    const query = normalize(st.search),
+      visible = list.filter(
+        (l) =>
+          (!st.family || st.family === l.family) &&
+          (!query ||
+            normalize([l.name, l.method, l.test, l.desc, l.trap, l.prompt, l.family].join(' ')).includes(
+              query
+            )) &&
+          (st.state === 'all' ||
+            (st.state === 'start' && !done(l)) ||
+            (st.state === 'test' && !answered(l)) ||
+            (st.state === 'check' && !checked(l)) ||
+            (st.state === 'notes' && (db.benches[l.i]?.rows.length || db.journal[labMemoKey(l.i)])))
+      )
+    $('labTotal').textContent = visible.length + ' 项'
+    $('labList').innerHTML = visible.length
+      ? visible.map(row).join('')
+      : `<div class="blank"><h3>没有符合条件的实验</h3><button type="button" class="text" id="resetLabs">查看全部实验${icon('arrow')}</button></div>`
+    if ($('resetLabs'))
+      $('resetLabs').onclick = () => {
+        delete labFilters[sub]
+        labCollection(labs)
+        $('labSearch').focus()
+      }
+    for (const el of document.querySelectorAll('.labcheck')) {
+      el.onchange = () => {
+        db.experiments[el.value] = el.checked
+        save()
+        $('labtag' + el.value).textContent = status(list.find((l) => l.i === +el.value))
+        stats()
+      }
+    }
+    for (const el of document.querySelectorAll('[data-family]'))
+      el.setAttribute('aria-pressed', el.dataset.family === st.family)
+  }
+  $('labSearch').oninput = (e) => {
+    st.search = e.target.value
+    show()
+  }
+  $('labFilter').onchange = (e) => {
+    st.state = e.target.value
+    show()
+  }
+  for (const b of document.querySelectorAll('[data-family]'))
+    b.onclick = () => {
+      st.family = b.dataset.family
+      show()
+    }
+  stats()
+  show()
+}
+
 function setupIsland(el, chem) {
   const conf = chem
     ? {
@@ -576,31 +738,111 @@ function setupIsland(el, chem) {
   }
 }
 
+function labExit(index) {
+  const task = benchChecks[index],
+    entry = labLog(index)
+  const container = $('benchChallenge')
+  function renderExit(choice) {
+    const order = shuffle([0, 1, 2])
+    container.innerHTML = `<div class="rowhead"><h2>${pixelArt('idea', 24)}考场追问</h2><small>${esc(task.method)}</small></div>
+   <h3 class="probe-prompt" tabindex="-1">${esc(task.prompt)}</h3>${probeOptions(task, order)}<div class="forecast-reveal"></div>`
+    const prompt = container.querySelector('h3')
+    function answer(k, first) {
+      if (first) {
+        entry.test = { choice: k, tries: (entry.test?.tries || 0) + 1, day: today() }
+        save()
+      }
+      const out = container.querySelector('.forecast-reveal')
+      out.innerHTML =
+        markForecast(container, task, k) +
+        `<button type="button" class="text">${icon('repeat', 16)}再答一次</button>`
+      out.querySelector('button').onclick = () => renderExit()
+      if (!first) return
+      const lead = out.querySelector('[role=status]')
+      lead.tabIndex = -1
+      lead.focus({ preventScroll: true })
+      if (lead.getBoundingClientRect().bottom > innerHeight - 10) lead.scrollIntoView({ block: 'center' })
+    }
+    for (const b of container.querySelectorAll('[data-forecast]'))
+      b.onclick = () => answer(+b.dataset.forecast, true)
+    if (choice !== undefined) answer(choice, false)
+    else if (entry.test) prompt.focus({ preventScroll: true })
+  }
+  renderExit(entry.test?.choice)
+}
+handlers.benchScroll = (part) => {
+  const dst = $(
+    part === 'notes' && !$('measurements').children.length
+      ? 'labSummary'
+      : part === 'notes'
+        ? 'measurements'
+        : part
+  )
+  if (!dst) return
+  if (part === 'notes' && dst.id === 'labSummary') toast('先在操作区记录一组读数或现象。')
+  dst.tabIndex = -1
+  dst.focus({ preventScroll: true })
+  dst.scrollIntoView({ block: 'start' })
+}
+handlers.instrument = (where) => {
+  const selector = where === 'graph' ? '.ph-plot' : '.ph-apparatus,.cp-figure'
+  const svg = $('practical').querySelector(selector)?.querySelector('svg')
+  if (svg) showDrawing(svg, 'figure')
+}
 function practicalPage(index) {
   const [code, name, test, desc, trap] = experimentsList[index]
+  const id = labMemoKey(index),
+    skill = labTopics[index][0]
   const next = experimentsList[index + 1]?.[0]?.[0] === ss()
-  $('app').innerHTML =
-    `<div class="lessontrail">${btn(icon('back', 16) + '必做实验', 'go:lab/experiments', 'text muted')}
-   <span id="practicalState" role="status">${db.practicalDone[index] ? '已完成模拟' : '模拟中'}</span></div>
-   ${title(name, test)}
-   <section class="surface labcard"><div id="practical"></div>
-   <details class="memo"><summary>复盘原理与误差${icon('down')}</summary><p>${esc(desc)}</p>
-    <p class="formula">${esc(trap)}</p><label class="toggle"><input id="checkedLab" type="checkbox" ${db.experiments[index] ? 'checked' : ''}>已复盘</label></details>
-   <div class="actions lablinks">${labTopics[index].map((id) => btn(icon('book') + esc(bySkill[id].name), 'go:lesson/' + id, 'text')).join('')}
-   ${currentRun() ? btn('继续训练', 'resume', 'btn') : btn('练习本考点', 'learn:' + labTopics[index][0], 'btn')}
-   ${next ? btn('下一项实验' + icon('arrow'), 'go:lab/experiment/' + (index + 1), 'text') : btn('返回实验列表', 'go:lab/experiments', 'text')}</div></section>
-   <p class="examfoot">模拟中的数据按教学模型生成。真实实验请在学校实验室按教师指导完成。</p>`
+  const reference = labTopics[index].find((k) => topicStats[k]?.items?.length) || skill
+  document.title = name + ' · 理化岛实验室'
+  $('app').innerHTML = `
+  <div class="lessontrail bench-trail">${btn(icon('back', 16) + '实验室', 'go:lab/experiments/' + ss(), 'text muted')}
+    <span id="practicalState" role="status">${db.practicalDone[index] ? '已完成模拟' : db.benches[index]?.live ? '已恢复上次操作' : '模拟中'}</span>
+  </div>
+  <div class="reader-head bench-title">${pixelArt('lab' + index, 52)}
+   <div><h1>${esc(name)}</h1><p>${esc(test)}</p></div>
+   ${btn(icon('sheet', 16) + '实验报告', 'labReport:' + index, 'btn')}</div>
+  <div class="bench-nav" role="group" aria-label="实验步骤">${btn('操作台', 'benchScroll:practical', 'text')}
+    ${btn('实验记录', 'benchScroll:notes', 'text', 'id="readingsCount"')}
+    ${btn('考场追问', 'benchScroll:benchChallenge', 'text')}
+    ${btn('原理与误差', 'benchScroll:labSummary', 'text')}
+  </div>
+  <section class="surface bench"><div id="practical"></div></section>
+  <section class="bench-footer">
+   <article class="surface pagepiece change-piece" id="benchChallenge"></article>
+   <article class="surface pagepiece" id="labSummary">
+      <div class="rowhead"><h2>${pixelArt('book', 24)}原理与误差</h2>${journalButton(id)}</div>
+      <div id="labNoteSlot">${journalText(id)}</div>
+      <p>${esc(desc)}</p><p class="lab-trap">${esc(trap)}</p>
+      <div class="flex between"><label class="toggle"><input id="checkedLab" type="checkbox" ${db.experiments[index] ? 'checked' : ''}>已复盘</label>
+        ${btn('查看报告' + icon('sheet', 16), 'labReport:' + index, 'text')}</div>
+   </article>
+  </section>
+  <div class="bench-next">
+   <div class="actions">${labTopics[index].map((id) => btn(icon('book', 16) + esc(bySkill[id].name), 'go:lesson/' + id, 'text')).join('')}
+    ${topicStats[reference]?.items?.length ? btn('关联真题' + icon('arrow', 16), 'go:exams/' + ss() + '/' + reference, 'text') : ''}</div>
+   <div class="actions">${currentRun() ? btn('继续训练', 'resume', 'btn') : btn('练习本考点', 'learn:' + skill, 'btn')}
+    ${next ? action('下一项实验', 'go:lab/experiment/' + (index + 1)) : action('返回实验室', 'go:lab/experiments/' + ss())}</div>
+  </div>
+  <p class="examfoot">模拟中的数据按教学模型生成。真实实验请在学校实验室按教师指导完成。</p>`
   $('checkedLab').onchange = (e) => {
     db.experiments[index] = e.target.checked
     save()
   }
-  $('practical').addEventListener('practical-complete', (e) => {
+  const bench = $('practical')
+  bench.addEventListener('practical-complete', (e) => {
     if (e.detail.index !== index) return
     db.practicalDone[index] = true
     save()
     $('practicalState').textContent = '已完成模拟'
-    toast('模拟已完成，可展开下方的原理与误差复盘。')
+    toast('模拟完成。可以比较实验记录，或试试考场追问。')
   })
+  bench.onclick = (e) => {
+    const img = e.target.closest('.ph-apparatus,.ph-plot,.cp-figure')
+    if (img) handlers.instrument(img.matches('.ph-plot') ? 'graph' : 'instrument')
+  }
   const startLab = ss() === 'P' ? setupPhysicsPractical : setupChemistryPractical
-  startLab($('practical'), index)
+  startLab(bench, index)
+  labExit(index)
 }

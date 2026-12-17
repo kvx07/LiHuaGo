@@ -186,9 +186,17 @@ handlers.restore = () =>
         'star',
         'last',
         'runs',
-        ...['practicalDone', 'examStudy', 'seen', 'scope', 'focus', 'journal', 'probes', 'treks'].filter(
-          (k) => Object.hasOwn(x, k)
-        ),
+        ...[
+          'benches',
+          'practicalDone',
+          'examStudy',
+          'seen',
+          'scope',
+          'focus',
+          'journal',
+          'probes',
+          'treks',
+        ].filter((k) => Object.hasOwn(x, k)),
       ]
     if (
       !arrays.every((k) => Array.isArray(x[k])) ||
@@ -240,6 +248,7 @@ handlers.restore = () =>
     if (
       !validJournal(x, ids) ||
       !validTreks(x.treks) ||
+      !validBenches(x.benches) ||
       x.reports.some(
         (r) =>
           !modes(r) ||

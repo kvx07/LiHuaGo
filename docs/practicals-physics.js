@@ -126,7 +126,8 @@
     for (let i = 0; i <= 30; i++)
       g += line(...pos(i / 30, r - 4), ...pos(i / 30, r - (i % 5 ? 9 : 13)), gray, 1.4)
     for (const [t, s] of labels) g += text(...pos(t, r - 25), s, gray, 12)
-    g += text(x, y - 12, unit, teal, 14) + line(x, y, ...pos(p, r - 7), rust, 2.6) + dot(x, y, 4, ink)
+    g +=
+      text(x - r * 0.64, y + 3, unit, teal, 12) + line(x, y, ...pos(p, r - 7), rust, 2.6) + dot(x, y, 4, ink)
     return g
   }
   const chart = (xname, yname, pts, xmax, ymax, neg = false, curve = []) => ({
@@ -203,7 +204,7 @@
           cx = (i) => 23 + X(i) * scale
         let g =
           rail(78) +
-          cart(cx(18 * p) * 0.9 + 10, 73, sea, '小车') +
+          cart(89 + (222 * (cx(18 * p) - 23)) / 314, 73, sea, '小车') +
           rect(15, 26, 48, 45, ink) +
           text(39, 53, '50 Hz', paper, 11) +
           rect(11, 105, 338, 35, paper, gray, 1) +
@@ -285,7 +286,7 @@
           values: [
             ['砝码重力', fmt(F) + ' N'],
             ['自然长度', '12.0 cm'],
-            ['当前长度', fmt(L) + ' cm'],
+            ['当前长度', fmt(L, 3) + ' cm'],
           ],
           chart: chart(axis ? 'L / cm' : 'x / cm', 'F / N', [[X(x), F]], axis ? 20 : 6, 3, false, [
             [X(0), 0],
@@ -299,8 +300,8 @@
                 '求所选弹簧的劲度系数（N/m）',
                 k,
                 '用重力除以伸长量，伸长量换成 m。',
-                '伸长量是 ' +
-                  fmt(x) +
+                '模拟伸长量约为 ' +
+                  fmt(x, 3) +
                   ' cm。k = ' +
                   fmt(F) +
                   ' ÷ ' +
@@ -343,14 +344,15 @@
           g +=
             arrow(x, y, x + u, y + v, blue) +
             dash(x + u, y + v, x + u + m, y + v + n) +
-            text(x + u + 15, y + v + 3, t, blue, 13)
+            text(x + u + 11, max(15, min(182, y + v + (t === 'F₁' ? -6 : 16))), t, blue, 13)
         }
         g +=
           arrow(x, y, x + X, y + Y, rust) +
           dot(x + X, y + Y, 4, rust) +
           dot(x + (X * pull) / F, y + (Y * pull) / F, 8, 'none', teal) +
           dot(x, y, 3, ink) +
-          text(105, 116, 'O', gray) +
+          text(77, 110, 'O', gray) +
+          dash(83, 104, 101, 95) +
           lcd(261, 12, 85, pull.toFixed(1) + ' N') +
           text(303, 54, '单力表', gray, 12)
         return {
@@ -393,8 +395,8 @@
           tickBar(45, 150, 228, 24) +
           lcd(22, 14, 111, fmt(F) + ' N') +
           lcd(217, 14, 117, (0.6 * p).toFixed(2) + ' s') +
-          text(45, 187, '0', gray, 12) +
-          text(235, 187, '1 m', gray, 12)
+          text(45, 183, '0', gray, 12) +
+          text(235, 183, '1 m', gray, 12)
         if (drag) g += arrow(cx - 20, 108, cx - 40, 108, blue)
         return {
           g,
@@ -509,7 +511,7 @@
         const T = ms / 1000,
           X = (t) => vx * t,
           Y = (t) => tilt * 0.5 * t + 4.9 * t * t,
-          pt = (t) => [38 + 150 * X(t), 23 + 150 * Y(t)]
+          pt = (t) => [38 + 131 * X(t), 23 + 131 * Y(t)]
         let g =
           path('M4 8Q18 23 38 23', gray, 5) +
           line(38, 23, 346, 23, gray, 1) +
@@ -1031,7 +1033,7 @@
           u = ((m - e * M) * v) / (m + M),
           w = ((1 + e) * m * v) / (m + M),
           t = 2 * p - 1
-        const x = 155 + min(t, 0) * 110 + ((max(t, 0) * u) / v) * 81,
+        const x = 155 + min(t, 0) * 81 + ((max(t, 0) * u) / v) * 81,
           y = 201 + ((max(t, 0) * w) / v) * 81
         const gate = (a) =>
           rect(a - 4, 37, 8, 90, '#acceca') +
@@ -1264,7 +1266,9 @@
           [1, 31],
           [n, 31 + D * unit],
         ])
-          g += line(z, 29, z, 128, gold, 1.8) + text(z, 22, i, rust, 13)
+          g +=
+            line(z, 29, z, 128, gold, 1.8) +
+            text(z + (D * unit < 19 ? (i === 1 ? -6 : 6) : 0), 22, i, rust, 13)
         g += text(321, 172, 'mm', gray) + text(131, 173, '测量头分辨率 0.01 mm', gray)
         return {
           g,
@@ -1311,7 +1315,7 @@
           rect(x, 65, 45, 33, pole ? rust : blue) +
           rect(x + 45, 65, 45, 33, pole ? blue : rust) +
           text(x + 22, 87, pole ? 'N' : 'S', paper, 15) +
-          text(x + 67, 87, pole ? 'S' : 'N', paper, 15)
+          text(x + 57, 87, pole ? 'S' : 'N', paper, 15)
         g +=
           path('M143 114V172H308V131M202 114V154H279V131', gray, 2) +
           times(
@@ -1661,43 +1665,6 @@
       },
     },
   ]
-  const style = `
-  .phy-pract{container-type:inline-size;min-width:0;color:#1b3536;line-height:1.65;font-size:15px;padding:15px 0 8px;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
-  .phy-pract .ph-cap{display:flex;align-items:center;gap:9px;font-size:14px;font-weight:650;color:#106a60}
-  .phy-pract .ph-cap:before{content:'';width:9px;height:9px;background:#106a60;box-shadow:3px 3px 0 #efbd81}
-  .phy-pract .ph-goal{margin:8px 0 15px;font-weight:550}
-  .phy-pract .ph-body{display:grid;gap:18px 28px;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);align-items:start}
-  .phy-pract .ph-body>div{min-width:0}
-  .phy-pract .ph-figure{background:#f4f8f6;border:1px solid #dce9e2;padding:6px;border-radius:11px;min-width:0}
-  .phy-pract svg{display:block;width:100%;max-width:455px;height:auto;margin:auto;font:inherit}
-  .phy-pract .ph-plot:not(:empty){border-top:1px solid #d9e7e2;margin:7px 3px 0;padding:7px 0 0}
-  .phy-pract .ph-plot svg{max-width:386px}
-  .phy-pract .ph-keys{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(105px,100%),1fr));gap:6px;margin-top:10px}
-  .phy-pract .ph-keys>div{border-radius:7px;padding:8px 11px;background:#eaf4ef}
-  .phy-pract .ph-keys span{display:block;font-size:12px;color:#49655f}
-  .phy-pract .ph-keys strong{display:block;font-size:15px;color:#106a60}
-  .phy-pract .ph-ops{display:grid;gap:10px}
-  .phy-pract label{display:grid;gap:4px;margin:0;font-size:14px;min-width:0}
-  .phy-pract label>span{display:flex;justify-content:space-between;align-items:baseline;gap:6px;flex-wrap:wrap}
-  .phy-pract output{color:#106a60;font-weight:650}
-  .phy-pract select,.phy-pract input{min-width:0;width:100%;font-size:15px;padding:7px 10px;min-height:38px}
-  .phy-pract input[type=range]{margin:0;padding:0;min-height:25px;accent-color:#106a60}
-  .phy-pract .ph-dim{opacity:.55}
-  .phy-pract .ph-actions{display:flex;flex-wrap:wrap;gap:7px;margin:13px 0 0;align-items:center}
-  .phy-pract .btn{padding:8px 13px;font-size:14px;min-height:40px;white-space:normal}
-  .phy-pract .ph-note{font-size:14px;color:#496561;margin-top:11px}
-  .phy-pract .ph-ask{border-top:1px solid #dce8e2;margin-top:15px;padding-top:13px}
-  .phy-pract .ph-ask[hidden]{display:none}
-  .phy-pract .ph-ask label{font-weight:600;font-size:15px}
-  .phy-pract .ph-ask input{margin-top:4px;background:#fff;font-size:16px;font-weight:400}
-  .phy-pract .ph-reply:not(:empty){margin-top:12px;padding:9px 11px;border-left:3px solid #c45933;color:#854229;background:#fff6ee;font-size:14px}
-  .phy-pract .ph-reply.good{color:#10574d;background:#e9f7f1;border-color:#106a60}
-  .phy-pract .ph-records:not(:empty){margin-top:14px;border-top:1px solid #dce8e2;padding-top:9px}
-  .phy-pract .ph-item{border-bottom:1px solid #e1ebe6;margin-top:7px;font-size:13px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;padding:8px 0}
-  .phy-pract .ph-item strong{color:#106a60;display:block;margin-top:2px}
-  .phy-pract .ph-item .btn{align-self:center}
-  @container (max-width:650px){.phy-pract .ph-body{grid-template-columns:minmax(0,1fr);gap:13px}.phy-pract .ph-figure{padding:4px 1px}.phy-pract .ph-note{margin-top:8px}}
-  `
   function button(id, t, primary = false) {
     return (
       '<button type="button" class="btn' +
@@ -1729,22 +1696,23 @@
     const lab = labs[index]
     if (!lab) return
     const defaults = () => Object.fromEntries(lab.controls.map((c) => [c.key, c.v]))
-    const rows = []
+    const book = labLog(index)
     let s = defaults(),
       view,
       anim,
       passed = false
     el.classList.add('phy-pract')
     el.innerHTML =
-      '<style>' +
-      style +
-      '</style><div class="ph-cap">' +
+      '<div class="ph-cap">' +
       lab.instrument +
       '</div><div class="ph-goal">' +
       lab.goal +
       '</div>' +
       '<div class="ph-body"><div><div class="ph-figure"><div class="ph-apparatus"></div><div class="ph-plot"></div></div>' +
-      '<div class="ph-keys"></div><div class="ph-note"></div></div>' +
+      '<div class="bench-lens">' +
+      btn(icon('expand', 15) + '仪器图', 'instrument:picture', 'text') +
+      btn(icon('graph', 15) + '图线', 'instrument:graph', 'text graph-lens') +
+      '</div><div class="ph-keys"></div><div class="ph-note"></div></div>' +
       '<div><div class="ph-ops">' +
       lab.controls.map(control).join('') +
       '</div><div class="ph-actions">' +
@@ -1753,12 +1721,14 @@
       button('save', '记录读数') +
       button('reset', '复位') +
       '</div>' +
-      '<div class="ph-ask"><label><span></span><input type="text" inputmode="decimal" placeholder="仅填数值" autocomplete="off"></label>' +
+      '<div class="ph-ask"><label><span></span><input type="text" inputmode="' +
+      (index === 16 ? 'text' : 'decimal') +
+      '" maxlength="96" placeholder="填数值，支持小数或分数" autocomplete="off"></label>' +
       '<div class="ph-actions">' +
       button('check', '核对结果', true) +
       button('hint', '看提示') +
       '</div><div class="ph-reply" role="status"></div></div></div></div>' +
-      '<div class="ph-records"></div>'
+      '<div class="ph-records saved-readings" id="measurements"></div>'
     const $ = (sel) => el.querySelector(sel),
       field = (k) => $('[data-ph-key="' + k + '"]'),
       op = (k) => $('[data-ph-op="' + k + '"]')
@@ -1781,11 +1751,13 @@
         input.value = s[c.key]
         input.disabled = !!view.disabled?.includes(c.key)
         input.closest('label').classList.toggle('ph-dim', input.disabled)
+        if (!c.opts) input.setAttribute('aria-valuetext', fmt(s[c.key], 4) + ' ' + c.unit)
         input.closest('label').querySelector('output').textContent = c.opts
           ? ''
           : fmt(s[c.key], 4) + (c.unit ? ' ' + c.unit : '')
       }
       for (const [id] of lab.actions || []) op(id).disabled = !!view.block?.includes(id)
+      $('.graph-lens').hidden = !view.chart
       $('.ph-plot').innerHTML = view.chart ? plot(view.chart) : ''
       $('.ph-keys').innerHTML = view.values
         .map(([k, v]) => '<div><span>' + k + '</span><strong>' + v + '</strong></div>')
@@ -1797,42 +1769,51 @@
       reply.className = 'ph-reply'
       reply.textContent = ''
     }
+
+    function snapshot() {
+      return { fields: { ...s } }
+    }
+    function keep() {
+      saveLabStep(index, snapshot(), answer.value, reply.classList.contains('good'))
+    }
+    function restore(data, remember = true) {
+      s = defaults()
+      const state = data?.fields
+      if (state) {
+        for (const c of lab.controls) {
+          const v = state[c.key]
+          if (
+            c.opts
+              ? Number.isInteger(v) && v >= 0 && v < c.opts.length
+              : Number.isFinite(v) &&
+                v >= c.lo &&
+                v <= c.hi &&
+                abs((v - c.lo) / c.step - round((v - c.lo) / c.step)) < 0.00001
+          )
+            s[c.key] = v
+        }
+        if (index === 10 && state.zeroed === 1 && s.gear < 3) s.zeroed = 1
+      }
+      refresh()
+      if (remember) keep()
+    }
+    function showRows() {
+      labRows($('.ph-records'), index, restore)
+    }
     function record() {
       const config = lab.controls
         .filter((c) => !view.disabled?.includes(c.key))
-        .map((c) => c.title + ' ' + (c.opts ? c.opts[s[c.key]] : fmt(s[c.key], 4) + c.unit))
-        .join(' · ')
-      const vals = view.values.map(([k, v]) => k + ' ' + v).join('　')
-      const existing = rows.findIndex((r) => r.config === config && r.vals === vals)
-      if (existing >= 0) rows.splice(existing, 1)
-      rows.unshift({ config, vals, state: { ...s } })
-      rows.length = min(rows.length, 6)
-      $('.ph-records').innerHTML =
-        '<b>实验记录</b>　<small>本次打开保留最近六组，可恢复条件对照。</small>' +
-        rows
-          .map(
-            (r, i) =>
-              '<div class="ph-item"><div>' +
-              r.config +
-              '<strong>' +
-              r.vals +
-              '</strong></div>' +
-              button('return' + i, '恢复') +
-              '</div>'
-          )
-          .join('')
-      rows.forEach((r, i) => {
-        op('return' + i).onclick = () => {
-          s = { ...r.state }
-          refresh()
-        }
-      })
+        .map((c) => [c.title, c.opts ? c.opts[s[c.key]] : fmt(s[c.key], 4) + ' ' + c.unit])
+      const msg = recordLabRow(index, config, view.values, view.q ? view.note : view.hold, snapshot())
+      showRows()
+      return msg
     }
     for (const c of lab.controls) {
       const change = () => {
         s[c.key] = +field(c.key).value
         lab.changed?.(s, c.key)
         refresh()
+        keep()
       }
       field(c.key)[c.opts ? 'onchange' : 'oninput'] = change
     }
@@ -1840,6 +1821,7 @@
       op(id).onclick = () => {
         action(s)
         refresh()
+        keep()
       }
     if (lab.play)
       op('play').onclick = () => {
@@ -1857,29 +1839,42 @@
         anim = requestAnimationFrame(frame)
       }
     op('reset').onclick = () => {
-      s = defaults()
-      refresh()
+      restore()
     }
-    op('save').onclick = record
+    op('save').onclick = () => {
+      toast(record())
+    }
     op('hint').onclick = () => {
       reply.className = 'ph-reply'
       reply.textContent = view.q.hint
     }
-    op('check').onclick = () => {
-      const val = answer.value.normalize('NFKC').trim().replaceAll('−', '-').replaceAll('。', '.')
-      const q = view.q
+
+    answer.oninput = () => {
       reply.className = 'ph-reply'
-      if (!val || !Number.isFinite(Number(val))) {
-        reply.textContent = '请填写一个数值，单位已写在题目中。'
+      reply.textContent = ''
+      keep()
+    }
+    function showResult() {
+      reply.classList.add('good')
+      reply.textContent = '核对正确，读数已记录。' + view.q.reason
+    }
+    const matches = () => view.q && abs(parseNumber(answer.value) - view.q.ans) <= view.q.tol + 1e-9
+    op('check').onclick = () => {
+      const q = view.q
+      if (!q) return
+      reply.className = 'ph-reply'
+      if (!Number.isFinite(parseNumber(answer.value))) {
+        reply.textContent = '请填写数值或分数，单位已写在题目中。'
         return
       }
-      if (abs(Number(val) - q.ans) > q.tol + 1e-9) {
+      if (!matches()) {
         reply.textContent = '再核对一次。' + q.hint
+        keep()
         return
       }
       record()
-      reply.classList.add('good')
-      reply.textContent = '核对正确，读数已记录。' + q.reason
+      showResult()
+      keep()
       if (!passed) {
         passed = true
         el.dispatchEvent(new CustomEvent('practical-complete', { bubbles: true, detail: { index } }))
@@ -1891,6 +1886,9 @@
         op('check').click()
       }
     }
-    refresh()
+    restore(book.live, false)
+    answer.value = book.draft || ''
+    if (book.solved && matches()) showResult()
+    showRows()
   }
 })()

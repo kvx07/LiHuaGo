@@ -53,6 +53,7 @@ def run(browser, url):
             act('next' if i<5 else 'finish')
         assert js('db.focus[ss()].length===6')
         go('lab')
+        act('go:lab/drop' if sub=='P' else 'go:lab/tank')
         page.locator('[data-pred]').first.click()
         page.locator('#variable').fill('15' if sub=='P' else '6')
         page.click('#trial')

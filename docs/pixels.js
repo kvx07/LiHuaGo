@@ -242,6 +242,60 @@ const pixelArt = (() => {
       line(x, y, x + 3, y + 2, coral)
       dot(x, y)
     }
+    if (/^lab[0-9]+$/.test(key)) {
+      paintApparatus(Number(key.slice(3)), {
+        ink,
+        shade,
+        steel,
+        silver,
+        glass,
+        ivory,
+        light,
+        lemon,
+        gold,
+        ochre,
+        coral,
+        scarlet,
+        peach,
+        teal,
+        jade,
+        mint,
+        lime,
+        fern,
+        leaf,
+        sky,
+        blue,
+        ocean,
+        cyan,
+        violet,
+        lilac,
+        plum,
+        dot,
+        rect,
+        line,
+        stroke,
+        oval,
+        ring,
+        box,
+        ball,
+        bolt,
+        arrow,
+        bond,
+        molecule,
+        beaker,
+        bottle,
+        wheel,
+        flag,
+        axis,
+        atom,
+        cube,
+        waves,
+        magnet,
+        book,
+        dial,
+      })
+      return cells
+    }
     switch (key) {
       // 运动、力和能量
       case 'P01': // 分段路标

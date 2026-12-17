@@ -1,7 +1,7 @@
 'use strict'
 
 // 课标实验 22—39。每个实例保存自己的实验条件与观察记录，只在取得指定证据后上报。
-function setupChemistryPractical(el, index) {
+function setupChemistryPractical(el, index, saved = labLog(index).live, replacing = false) {
   const ink = '#1b3536',
     green = '#106a60',
     orange = '#c45933',
@@ -101,53 +101,45 @@ function setupChemistryPractical(el, index) {
   const set = (id, val) => {
     field(id).value = val
   }
-  let passed = false
+  // Snapshot variables before the most recent action. Restore that one transition to
+  // reproduce a reading, including intermediate operations such as adding a single drop.
+  let capture = () => [],
+    passed = false
+  function memory(defaults, read) {
+    capture = () => read().map((v) => (v instanceof Set ? [...v] : Array.isArray(v) ? v.slice() : v))
+    return defaults.map((d, j) => {
+      const v = saved?.vars?.[j]
+      if (d instanceof Set)
+        return new Set(
+          Array.isArray(v)
+            ? v.filter((x) => typeof x === 'boolean' || (Number.isInteger(x) && x >= 0 && x < 6))
+            : []
+        )
+      if (Array.isArray(d))
+        return Array.isArray(v)
+          ? v.filter((t) => ['氯化钡', '氢氧化钠', '碳酸钠', '过滤', '盐酸'].includes(t)).slice(0, 5)
+          : []
+      if (d === null)
+        return v && [0, 1, 2].includes(v.conc) && [0, 1, 2].includes(v.temp) && typeof v.cat === 'boolean'
+          ? { conc: v.conc, temp: v.temp, cat: v.cat }
+          : null
+      if (typeof d === 'number')
+        return Number.isInteger(v) && v >= 0 && v <= (index === 33 ? 2470 : 8) ? v : d
+      return typeof v === 'boolean' ? v : d
+    })
+  }
   function activity(goal, controls, advance) {
     el.classList.add('chem-pract')
-    el.innerHTML = `<style>
-      .chem-pract{container-type:inline-size;min-width:0;padding:15px 0 8px;font-size:15px;line-height:1.65;color:#1b3536;overflow-wrap:anywhere}
-      .chem-pract .cp-body{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:20px 30px;align-items:start;margin-top:14px}
-      .chem-pract [hidden]{display:none!important}
-      .chem-pract .cp-goal{font-weight:600;margin-top:5px;line-height:1.7}
-      .chem-pract .cp-note{color:#57716d;font-size:13px}
-      .chem-pract .cp-figure{background:#f4f8f6;border:1px solid #e1ebe5;border-radius:10px;padding:10px 6px;min-width:0}
-      .chem-pract .cp-figure svg{display:block;margin:auto;width:100%;height:auto;max-width:435px;font-family:inherit;font-variant-numeric:tabular-nums}
-      .chem-pract .cp-controls{display:grid;gap:12px;min-width:0;grid-template-columns:minmax(0,1fr)}
-      .chem-pract .cp-buttons{display:flex;align-items:stretch;gap:7px;flex-wrap:wrap}
-      .chem-pract .cp-buttons .btn{padding:8px 14px;font-size:14px;white-space:normal;min-height:42px}
-      .chem-pract .cp-tip{font-size:14px;color:#425e5a;line-height:1.65}
-      .chem-pract label{display:flex;gap:8px;align-items:center;margin:0;font-size:14px}
-      .chem-pract label.cp-select{justify-content:space-between;flex-wrap:wrap}
-      .chem-pract .cp-select select{padding:7px 8px;min-height:40px;font-size:14px;max-width:100%;flex:1 1 auto}
-      .chem-pract .cp-check{cursor:pointer;min-height:31px}
-      .chem-pract .cp-check input{flex-shrink:0}
-      .chem-pract .cp-range{display:grid;grid-template-columns:minmax(0,1fr);gap:0}
-      .chem-pract .cp-range span,.chem-pract .cp-metrics>div,.chem-pract .cp-head{display:flex;gap:4px 14px;justify-content:space-between;align-items:center;flex-wrap:wrap}
-      .chem-pract .cp-range input{width:100%;height:32px;border:0;background:none;margin:0;padding:0;cursor:pointer;accent-color:#106a60}
-      .chem-pract output,.chem-pract strong{color:#106a60;font-weight:600;font-variant-numeric:tabular-nums}
-      .chem-pract .cp-metrics>div{font-size:14px;padding:6px 0;border-bottom:1px solid var(--line,#dae2de)}
-      .chem-pract .cp-metrics{margin-top:6px}
-      .chem-pract .cp-findings{margin-top:15px;padding:12px 15px;background:#f3f7f4;border-left:3px solid #106a60}
-      .chem-pract .cp-state{margin:9px 0;font-size:14px;color:#994922}
-      .chem-pract .cp-explain{margin-top:9px}
-      .chem-pract .cp-explain summary{display:flex;justify-content:space-between;align-items:center;font-size:14px;color:#106a60;font-weight:600;padding:6px 0;cursor:pointer;border:0}
-      .chem-pract .cp-explain summary::after{content:'＋'}
-      .chem-pract .cp-explain[open] summary::after{content:'−'}
-      .chem-pract .cp-explain>div{font-size:14px;padding:5px 0 9px}
-      .chem-pract .cp-head button{color:#106a60;font-size:14px;padding:4px 0}
-      .chem-pract .cp-head button:hover{text-decoration:underline}
-      @container(max-width:671px){.chem-pract .cp-body{grid-template-columns:minmax(0,1fr);gap:14px}.chem-pract .cp-figure svg{max-width:365px}}
-      @container(max-width:375px){.chem-pract .cp-buttons .btn{padding:7px 10px;flex-grow:1}.chem-pract .cp-figure{padding:7px 0}.chem-pract .cp-findings{font-size:14px;padding:10px}}
-    </style>
+    el.innerHTML = `
     <div class="cp-head"><span class="cp-note">模拟实验 · 课堂实操需教师指导</span><button type="button" data-op="reset">重置实验</button></div>
     <div class="cp-goal">${goal}</div>
     <div class="cp-body">
-      <div><div class="cp-figure"></div><div class="cp-metrics"></div></div>
-      <div class="cp-controls">${controls}</div>
+      <div><div class="cp-figure"></div><div class="bench-lens">${btn(icon('expand', 15) + '仪器图', 'instrument:picture', 'text')}</div><div class="cp-metrics"></div></div>
+      <div class="cp-controls">${controls}<div class="cp-save"><button type="button" class="btn" data-observe>记录现象</button></div></div>
     </div>
     <div class="cp-findings" aria-live="polite"></div>
     <div class="cp-state" role="status"></div>
-    <details class="cp-explain"><summary>怎么从现象写出结论</summary><div></div></details>`
+    <details class="cp-explain"><summary>怎么从现象写出结论</summary><div></div></details><div class="saved-readings" id="measurements"></div>`
     const local = (key) => el.querySelector('.cp-' + key)
     const inputs = Array.from(el.querySelectorAll('[data-cp]'))
     function values() {
@@ -163,8 +155,43 @@ function setupChemistryPractical(el, index) {
       }
       return s
     }
-    function update(action) {
-      const [image, metrics, observation, evidence, guide] = advance(values(), action)
+
+    const operations = Array.from(el.querySelectorAll('[data-op]')).filter((o) => o.dataset.op !== 'reset')
+    let snapshot = null
+    function showRows() {
+      labRows(el.querySelector('#measurements'), index, (frame) =>
+        setupChemistryPractical(el, index, frame, true)
+      )
+    }
+    function record() {
+      const config = inputs.map((input) => {
+        const label = input.closest('label')
+        const title = input.getAttribute('aria-label') || label.textContent.trim()
+        return [
+          title,
+          input.type === 'checkbox'
+            ? input.checked
+              ? '是'
+              : '否'
+            : input.type === 'range'
+              ? label.querySelector('output').textContent
+              : input.selectedOptions[0].textContent,
+        ]
+      })
+      const last = operations.find((o) => o.dataset.op === snapshot.action)
+      if (last) config.push(['刚才操作', last.textContent])
+      const metrics = Array.from(local('metrics').querySelectorAll('div'), (row) => [
+        row.querySelector('span').textContent,
+        row.querySelector('strong').textContent,
+      ])
+      const msg = recordLabRow(index, config, metrics, local('findings').textContent, snapshot)
+      showRows()
+      return msg
+    }
+    function update(action, initial = false) {
+      const fields = values()
+      snapshot = { fields: { ...fields }, action, vars: capture(), passed }
+      const [image, metrics, observation, evidence, guide] = advance(fields, action)
       values()
       local('figure').innerHTML = image
       local('metrics').innerHTML = metrics
@@ -172,11 +199,15 @@ function setupChemistryPractical(el, index) {
       local('state').innerHTML =
         evidence === true || passed ? '<strong>已完成本次模拟，可继续换条件比较。</strong>' : evidence
       local('explain').querySelector('div').textContent = guide
-      if (evidence === true && !passed) {
-        passed = true
+      const completed = evidence === true && !passed
+      if (completed) passed = true
+      if (!initial || replacing) saveLabStep(index, snapshot)
+      if (completed && !initial) {
+        record()
         el.dispatchEvent(new CustomEvent('practical-complete', { bubbles: true, detail: { index } }))
       }
     }
+    el.querySelector('[data-observe]').onclick = () => toast(record())
     for (const input of inputs) {
       const handler = () => update(input.dataset.cp)
       if (input.type === 'range') input.oninput = handler
@@ -184,15 +215,28 @@ function setupChemistryPractical(el, index) {
     }
     for (const btn of el.querySelectorAll('[data-op]')) {
       btn.onclick = () =>
-        btn.dataset.op === 'reset' ? setupChemistryPractical(el, index) : update(btn.dataset.op)
+        btn.dataset.op === 'reset' ? setupChemistryPractical(el, index, null, true) : update(btn.dataset.op)
     }
-    update('start')
+    if (saved) {
+      for (const input of inputs) {
+        const val = saved.fields[input.dataset.cp]
+        if (input.type === 'checkbox') input.checked = val === true
+        else if (input.type === 'range') {
+          if (Number.isFinite(val) && val >= +input.min && val <= +input.max) input.value = val
+        } else if (Number.isInteger(val) && input.options[val]) input.value = val
+      }
+      passed = saved.passed === true
+    }
+    const known =
+      inputs.some((o) => o.dataset.cp === saved?.action) ||
+      operations.some((o) => o.dataset.op === saved?.action)
+    update(known ? saved.action : 'start', true)
+    showRows()
   }
 
   // 容量瓶和放大的弯月面使用同一液面偏移量。
   if (index === 21) {
-    let measured = false,
-      washed = false
+    let [measured, washed] = memory([false, false], () => [measured, washed])
     activity(
       '用 NaCl 配制 100 mL、0.100 mol/L 的溶液。先比较一次转移误差，再配准浓度。',
       range('mass', '称取 NaCl', 0.485, 0.685, 0.005, 0.575, ' g', 3) +
@@ -252,9 +296,7 @@ function setupChemistryPractical(el, index) {
   }
 
   if (index === 22) {
-    let k = false,
-      m = false,
-      reveal = false
+    let [k, m, reveal] = memory([false, false, false], () => [k, m, reveal])
     const samples = [
       [true, true],
       [false, true],
@@ -310,9 +352,7 @@ function setupChemistryPractical(el, index) {
   }
 
   if (index === 23) {
-    let acid = false,
-      barium = false,
-      prepared = false
+    let [acid, barium, prepared] = memory([false, false, false], () => [acid, barium, prepared])
     activity(
       '比较两份亚硫酸钠样品，判断处理后是否生成了更多硫酸根。',
       check('aged', '改用部分氧化的旧样品') +
@@ -362,12 +402,7 @@ function setupChemistryPractical(el, index) {
   }
 
   if (index === 24) {
-    let b = false,
-      h = false,
-      c = false,
-      f = false,
-      a = false,
-      seq = []
+    let [b, h, c, f, a, seq] = memory([false, false, false, false, false, []], () => [b, h, c, f, a, seq])
     activity(
       '盐水含 SO₄²⁻、Mg²⁺、Ca²⁺。用过量试剂除杂，再消除新引入的杂质离子。',
       buttons([
@@ -464,9 +499,7 @@ function setupChemistryPractical(el, index) {
   }
 
   if (index === 25) {
-    let metals = false,
-      chlorine = false,
-      bromine = false
+    let [metals, chlorine, bromine] = memory([false, false, false], () => [metals, chlorine, bromine])
     activity(
       '完成一组同周期金属对照，再完成两组同主族卤素置换。',
       select('mode', '比较项目', ['Mg、Al 与稀盐酸', '氯水与溴化物', '溴水与碘化物']) +
@@ -536,7 +569,7 @@ function setupChemistryPractical(el, index) {
   }
 
   if (index === 26) {
-    let reference = null
+    let [reference] = memory([null], () => [reference])
     activity(
       '收集 10 mL 氧气。先记录一组，再只改一个因素，比较平均产气速率。',
       select('conc', 'H₂O₂ 初始浓度', ['0.10 mol/L', '0.20 mol/L', '0.30 mol/L'], 1) +
@@ -616,8 +649,7 @@ function setupChemistryPractical(el, index) {
   }
 
   if (index === 27) {
-    let seen = false
-    const views = new Set()
+    let [seen, views] = memory([false, new Set()], () => [seen, views])
     activity(
       '比较断路与闭路，用指针和气泡判断电子定向移动的方向。',
       buttons([
@@ -674,7 +706,7 @@ function setupChemistryPractical(el, index) {
   }
 
   if (index === 28) {
-    const seen = new Set()
+    let [seen] = memory([new Set()], () => [seen])
     const names = ['甲烷', '乙烷', '乙烯', '正丁烷', '异丁烷']
     activity(
       '转动模型，先比较乙烷和乙烯，再数两种丁烷骨架中每个碳的相邻碳数。',
@@ -786,7 +818,7 @@ function setupChemistryPractical(el, index) {
   }
 
   if (index === 29) {
-    const tested = new Set()
+    let [tested] = memory([new Set()], () => [tested])
     activity(
       '分取乙醇、乙酸两份试液。用碳酸氢钠区分，再查看乙醇的氧化证据。',
       select('test', '实验项目', ['NaHCO₃ 鉴别', '乙醇与热 CuO', '乙酸与乙醇酯化']) +
@@ -863,8 +895,7 @@ function setupChemistryPractical(el, index) {
   }
 
   if (index === 30) {
-    let reversed = false,
-      plated = false
+    let [reversed, plated] = memory([false, false], () => [reversed, plated])
     activity(
       '给标有星号的铜片镀铜。换一次接线，比较待镀片质量的增减。',
       range('amps', '电流', 0.1, 1, 0.1, 0.5, ' A', 1) +
@@ -921,8 +952,7 @@ function setupChemistryPractical(el, index) {
   }
 
   if (index === 31) {
-    let supplying = true,
-      baseline = false
+    let [supplying, baseline] = memory([true, false], () => [supplying, baseline])
     activity(
       '比较开路、带载和停止供给反应物后的输出。检查电源是否能持续做功。',
       select('load', '外电路', ['开路', '10 Ω 电阻', '20 Ω 电阻', '40 Ω 电阻']) +
@@ -999,7 +1029,7 @@ function setupChemistryPractical(el, index) {
   }
 
   if (index === 32) {
-    let seen = false
+    let [seen] = memory([false], () => [seen])
     activity(
       '用等体积水作对照，判断加 KSCN 后的红色变化是否只由稀释造成。',
       range('volume', '甲加 5 mmol/L KSCN', 0, 5, 0.5, 0, ' mL', 1) +
@@ -1053,9 +1083,7 @@ function setupChemistryPractical(el, index) {
   }
 
   if (index === 33) {
-    let reading = 0,
-      stable = false,
-      bubble = false
+    let [reading, stable, bubble] = memory([0, false, false], () => [reading, stable, bubble])
     activity(
       '用 0.0500 mol/L NaOH 滴定 20.00 mL 盐酸。找到浅粉红终点，读数并比较尖嘴气泡的影响。',
       check('air', '初始尖嘴有气泡 · 占 0.10 mL') +
@@ -1150,7 +1178,7 @@ function setupChemistryPractical(el, index) {
   }
 
   if (index === 34) {
-    let compare = false
+    let [compare] = memory([false], () => [compare])
     activity(
       '同温同浓度下对比碳酸钠与氯化钠的 pH，再模拟试纸预先沾水。',
       select('salt', '样品', ['NaCl', 'Na₂CO₃', 'NaHCO₃'], 1) +
@@ -1214,8 +1242,7 @@ function setupChemistryPractical(el, index) {
   }
 
   if (index === 35) {
-    let drop = 0,
-      solidSeen = false
+    let [drop, solidSeen] = memory([0, false], () => [drop, solidSeen])
     activity(
       '向硫酸铜溶液逐步加入氨水，找出沉淀生成和重新溶解的两个阶段。',
       buttons([
@@ -1272,8 +1299,7 @@ function setupChemistryPractical(el, index) {
   }
 
   if (index === 36) {
-    let water = false,
-      salt = false
+    let [water, salt] = memory([false, false], () => [water, salt])
     activity(
       '比较同一批酯化馏出物在不同接收液中的表现，找到保留目标酯并除去酸的方案。',
       select('liquid', '接收液', ['水', '饱和 Na₂CO₃ 溶液', 'NaOH 溶液并长时间加热']) +
@@ -1328,10 +1354,12 @@ function setupChemistryPractical(el, index) {
   }
 
   if (index === 37) {
-    let added = false,
-      heated = false,
-      positive = false,
-      negative = false
+    let [added, heated, positive, negative] = memory([false, false, false, false], () => [
+      added,
+      heated,
+      positive,
+      negative,
+    ])
     activity(
       '用新制氢氧化铜检验乙醛，乙醇作对照。再检查酸性杂质是否干扰判断。',
       check('acid', '两份样品均含足以消耗试剂的余酸') +
@@ -1381,11 +1409,13 @@ function setupChemistryPractical(el, index) {
   }
 
   if (index === 38) {
-    let cold = false,
-      i2 = false,
-      neutral = false,
-      copper = false
-    const seen = new Set()
+    let [cold, i2, neutral, copper, seen] = memory([false, false, false, false, new Set()], () => [
+      cold,
+      i2,
+      neutral,
+      copper,
+      seen,
+    ])
     activity(
       '从不同时刻的淀粉水解液取样。用两项检验判断哪些证据支持部分水解。',
       select('time', '取样时刻', ['加酸初期', '反应一段时间后', '充分水解后'], 1) +

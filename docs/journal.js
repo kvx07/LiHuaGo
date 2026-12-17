@@ -3,7 +3,7 @@ function validJournal(x, ids) {
   return (
     Object.entries(x.journal || {}).every(
       ([key, n]) =>
-        (ids.has(key) || Object.hasOwn(notes, key)) &&
+        (ids.has(key) || Object.hasOwn(notes, key) || !!labNotes(key)) &&
         n &&
         typeof n.text === 'string' &&
         n.text.length <= 720 &&
@@ -23,7 +23,8 @@ function validJournal(x, ids) {
 function journalButton(key) {
   const has = !!db.journal[key]
   return btn(
-    icon('pen', 16) + (has ? '我的笔记' : questions[key] ? '记下思路' : '写笔记'),
+    icon('pen', 16) +
+      (has ? '我的笔记' : questions[key] ? '记下思路' : labNotes(key) ? '写下结论' : '写笔记'),
     'jot:' + key,
     'text journal-button' + (has ? ' noted' : ''),
     'data-journal="' + esc(key) + '"'
@@ -42,19 +43,22 @@ function writeToJournal(key, value) {
   save()
   for (const b of document.querySelectorAll('[data-journal]'))
     if (b.dataset.journal === key) b.outerHTML = journalButton(key)
+  if ($('labNoteSlot') && route === 'lab' && key === labMemoKey(args[1]))
+    $('labNoteSlot').innerHTML = journalText(key)
   if ($('noteSlot') && route === 'lesson' && args[0] === key) $('noteSlot').innerHTML = journalText(key)
 }
 function editJournal(key, extra = '') {
   const q = questions[key],
+    lab = labNotes(key),
     s = q?.s || bySkill[key]
-  if (!s) return
+  if (!s && !lab) return
   const value = [db.journal[key]?.text || '', extra.trim()].filter(Boolean).join('\n')
-  const clue = q ? q.text : s.lead
+  const clue = lab ? lab[2] : q ? q.text : s.lead
   pop(
-    s.name + (q ? ' · 解题笔记' : ' · 课堂笔记'),
+    lab ? lab[1] + ' · 实验结论' : s.name + (q ? ' · 解题笔记' : ' · 课堂笔记'),
     `<div class="jot-dialog"><p>${esc(clue)}</p>
-    <label for="jotField">${q ? '哪条条件最容易忽略？' : '再遇到这种题，准备先做什么？'}</label>
-    <textarea id="jotField" rows="5" maxlength="720" placeholder="${q ? '下次先检查……' : '用自己的话写下判断依据或第一步……'}">${esc(value)}</textarea>
+    <label for="jotField">${lab ? '用哪组观察或读数支持你的结论？' : q ? '哪条条件最容易忽略？' : '再遇到这种题，准备先做什么？'}</label>
+    <textarea id="jotField" rows="5" maxlength="720" placeholder="${lab ? '控制……不变，我观察到……。据此判断……。还可能受……影响。' : q ? '下次先检查……' : '用自己的话写下判断依据或第一步……'}">${esc(value)}</textarea>
     <div class="actions"><small id="jotLimit"></small><div class="spacer"></div>${btn('取消', 'close', 'text muted')}
     <button type="button" id="saveJot" class="btn primary">保存笔记</button></div></div>`
   )
