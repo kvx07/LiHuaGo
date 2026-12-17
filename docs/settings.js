@@ -98,7 +98,10 @@ function selectJSON(callback) {
 function replaceData(next) {
   const orig = localStorage.getItem(keyName)
   try {
+    // On a training screen, pagehide also saves progress. It must see the new state.
+    pauseTime()
     localStorage.setItem(keyName, JSON.stringify(next))
+    db = next
     location.reload()
   } catch {
     if (orig != null) localStorage.setItem(keyName, orig)

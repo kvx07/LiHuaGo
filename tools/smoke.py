@@ -91,7 +91,8 @@ def run(browser, url):
     page.reload()
     assert page.locator('[name=point]:checked').count()==1
     assert page.input_value('#answer')=='先画图'
-    act('leave');act('settings')
+    # Import while still training. The pagehide save must not overwrite the import.
+    page.locator('#foot [data-act=settings]').click()
     with page.expect_download() as template:
         act('template')
     with page.expect_download() as backup:
@@ -102,7 +103,8 @@ def run(browser, url):
     with page.expect_navigation():
         f.value.set_files(template.value.path())
     assert js('db.custom.length===4')
-    act('settings')
+    assert js('route')=='run'
+    page.locator('#foot [data-act=settings]').click()
     with page.expect_file_chooser() as f:
         act('restore')
     f.value.set_files(backup.value.path())

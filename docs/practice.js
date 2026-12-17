@@ -452,6 +452,18 @@ pages.result = (id) => {
   const right = r.keys.filter((k) => r.results[k].ok && !r.results[k].help),
     weak = r.keys.filter((k) => !right.includes(k))
   const sum = r.keys.reduce((a, k) => a + r.results[k].time, 0)
+  const answered = r.keys.filter((k) => !r.results[k].skip && r.results[k].time > 0 && questions[k])
+  const slow = answered.sort((a, b) => r.results[b].time - r.results[a].time)[0]
+  const speedNote =
+    slow && answered.length > 1
+      ? '<div class="formula"><small>用时最长 · 第 ' +
+        (r.keys.indexOf(slow) + 1) +
+        ' 题 · ' +
+        elapsed(r.results[slow].time) +
+        '</small><p>' +
+        esc(questions[slow].s.lead) +
+        '</p></div>'
+      : ''
   const next = recommended().find((s) => !complete(s))
   const cta = weak.length
     ? action('重练未掌握题', 'redo:' + r.date)
@@ -475,7 +487,9 @@ pages.result = (id) => {
     (r.limit ? '用时 / 建议 ' + elapsed(r.limit) : '答题用时') +
     '</small></div><div><strong>' +
     weak.length +
-    '</strong><small>待巩固</small></div></div><div class="actions">' +
+    '</strong><small>待巩固</small></div></div>' +
+    speedNote +
+    '<div class="actions">' +
     cta +
     btn('回学习台', 'go:home', 'btn') +
     '</div></div>' +
