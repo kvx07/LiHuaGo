@@ -210,7 +210,8 @@ handlers.restore = () =>
           validId(k) &&
           x.answers[k] &&
           Number.isInteger(x.answers[k].day) &&
-          typeof x.answers[k].error === 'string'
+          typeof x.answers[k].error === 'string' &&
+          (!x.answers[k].obstacle || validObstacle(x.answers[k].obstacle))
       ) ||
       !x.history.every((t) => Array.isArray(t) && validId(t[0])) ||
       !x.reports.every(

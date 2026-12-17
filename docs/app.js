@@ -136,6 +136,7 @@ function render(scroll = true) {
           ? experimentsList[Number(detail)]?.[0]?.[0]
           : stations[target]?.[0]
   if (route === 'exams' || route === 'expedition') deep = target
+  if (route === 'errors') deep = detail
   if (route === 'course') deep = chapters[target]?.sub
   if (['P', 'C'].includes(deep) && deep !== db.subject) {
     db.subject = deep
@@ -239,13 +240,15 @@ handlers.sub = (k) => {
     jump(
       keepLab
         ? 'lab/experiments/' + k
-        : route === 'lesson'
-          ? 'course'
-          : route === 'expedition'
-            ? 'expedition/' + k
-            : navs.some((a) => a[0] === route)
-              ? route
-              : 'home',
+        : route === 'errors' && args[0]
+          ? 'errors/' + args[0] + '/' + k
+          : route === 'lesson'
+            ? 'course'
+            : route === 'expedition'
+              ? 'expedition/' + k
+              : navs.some((a) => a[0] === route)
+                ? route
+                : 'home',
       true
     )
   }

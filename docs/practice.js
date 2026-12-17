@@ -134,9 +134,13 @@ function correction(q) {
   )
 }
 handlers.error = (key, i, el) => {
-  db.answers[key].error = errTypes[i]
+  const reason = stat(questions[key]).error === errTypes[i] ? '' : errTypes[i]
+  db.answers[key].error = reason
+  const pending = currentRun()?.results[key]
+  if (pending) pending.reason = reason
   save()
   el.closest('.reason').outerHTML = correction(questions[key])
+  if (route === 'errors') updateNotebookReason(questions[key])
 }
 function answerText(q) {
   if (q.type === 'pick') return esc(q.ans[0])
@@ -397,7 +401,7 @@ function submit(skipped) {
     skip: skipped,
     response: skipped ? '' : String(q.type === 'pick' ? q.ans[a] : run.draft[key] || '').slice(0, 1600),
   }
-  record(q, ok, help, time, run.mode)
+  record(q, ok, help, time, run.mode, run.results[key])
   save()
   render(false)
   $('feedback').scrollIntoView({ block: 'nearest' })

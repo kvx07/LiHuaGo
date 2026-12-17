@@ -132,7 +132,7 @@ function save() {
     toast('浏览器无法保存进度。请到设置中导出备份。')
   }
 }
-function record(q, correct, help, seconds, mode) {
+function record(q, correct, help, seconds, mode, result) {
   const old = db.answers[q.key] || {},
     prev = old.streak || 0,
     day = today()
@@ -147,6 +147,11 @@ function record(q, correct, help, seconds, mode) {
     streak,
     due: day + [1, 1, 3, 7, 14, 30][streak],
     miss: (old.miss || 0) + Number(!correct),
+    // Keep the most recent obstacle after a correct retry and after the full report expires.
+    obstacle:
+      !independent && result
+        ? { day, help, skip: result.skip, response: result.response, points: result.points }
+        : old.obstacle,
     error: old.error || '',
     time: Math.round(seconds),
     best: old.best || independent,

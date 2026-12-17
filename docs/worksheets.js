@@ -1,0 +1,60 @@
+'use strict'
+// One stable order per worksheet. Re-opening the key can never reshuffle the letters.
+function choiceList(q, order) {
+  if (q.type !== 'pick') return ''
+  return `<ol class="sheet-options" type="A">${order.map((i) => `<li>${esc(q.ans[i])}</li>`).join('')}</ol>`
+}
+function worksheet(questions, title, includeAnswers = false) {
+  const list = questions
+    .filter(Boolean)
+    .map((q, i) => ({ q, n: i + 1, order: q.type === 'pick' ? shuffle(q.ans.map((_, j) => j)) : [] }))
+  if (!list.length) {
+    toast('先选择题目。')
+    return
+  }
+  const problems = list
+    .map(
+      ({ q, n, order }) => `<section class="sheet-item" data-number="${n}">
+   <h3><b>${n}.</b> ${esc(q.text)}</h3>
+   ${diagram(q)}
+   ${q.type === 'pick' ? choiceList(q, order) : q.type === 'number' ? `<p class="number-gap">结果　________________　${esc(q.unit)}</p>` : '<div class="writing-area"></div>'}
+   </section>`
+    )
+    .join('')
+  const solutions = list
+    .map(
+      ({ q, n, order }) => `<section class="sheet-solution">
+     <h3>${n}.　${esc(q.s.name)}</h3>
+     <div class="sheet-answer">${q.type === 'pick' ? 'ABCD'[order.indexOf(0)] + '　' : ''}${answerText(q)}</div>
+     <p>${esc(q.solution)}</p>
+     <small>再检查　${esc(q.s.trap)}</small></section>`
+    )
+    .join('')
+  const topic = subjects[ss()] + ' · ' + list.length + ' 题'
+  function preview() {
+    paperPreview(
+      '纸笔练习',
+      topic,
+      `
+      <h2>${esc(title)}</h2><p class="sheet-student">姓名　__________　　　　用时　__________　　　　独立完成　__________ 题</p>
+      ${problems}
+      ${includeAnswers ? `<div class="sheet-answers"><h2>参考答案与解析</h2>${solutions}</div>` : ''}`,
+      `<label class="toggle"><input type="checkbox" id="includeKey" ${includeAnswers ? 'checked' : ''}>另附解析页</label>`
+    )
+    $('includeKey').onchange = (e) => {
+      includeAnswers = e.target.checked
+      preview()
+      $('includeKey').focus({ preventScroll: true })
+    }
+  }
+  preview()
+}
+handlers.printReport = (date, subset) => {
+  const r = db.reports.find((x) => x.date == date && x.sub === ss())
+  if (!r) return
+  const selected = r.keys.filter((k) => subset !== 'weak' || !r.results[k].ok || r.results[k].help)
+  worksheet(
+    selected.map((k) => questions[k]),
+    r.name + (subset === 'weak' ? ' · 订正练习' : '')
+  )
+}
