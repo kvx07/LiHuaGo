@@ -14,6 +14,7 @@ function upcoming() {
 function weekQueue() {
   const solve = new Map(upcoming()),
     memory = recallSchedule(),
+    apply = caseSchedule(),
     originals = new Map()
   for (const it of sheetRecall()) {
     const d = Math.max(0, db.originals[it.key].due - today())
@@ -26,9 +27,10 @@ function weekQueue() {
       lesson = memory.get(d)?.lesson || [],
       exam = memory.get(d)?.exam || []
     const original = originals.get(d) || []
-    const total = qs.length + lesson.length + exam.length + original.length
+    const scenarios = apply.get(d) || []
+    const total = qs.length + lesson.length + exam.length + original.length + scenarios.length
     const date = new Date((today() + d) * 86400000)
-    result.push({ d, qs, lesson, exam, original, total, date })
+    result.push({ d, qs, lesson, exam, original, scenarios, total, date })
   }
   return result
 }
@@ -42,8 +44,8 @@ function dayBar(queue) {
   const max = Math.max(1, ...days.map((d) => d.total))
   return `<div class="due-days" role="group" aria-label="未来七天复习安排">
   ${days
-    .map(({ d, qs, lesson, exam, original, total, date }) => {
-      const title = `${dayStamp(today() + d)}　练习 ${qs.length} 题，原理 ${lesson.length} 项，真题口述 ${exam.length} 项，原卷 ${original.length} 题`
+    .map(({ d, qs, lesson, exam, original, scenarios, total, date }) => {
+      const title = `${dayStamp(today() + d)}　练习 ${qs.length} 题，原理 ${lesson.length} 项，真题口述 ${exam.length} 项，原卷 ${original.length} 题，综合变式 ${scenarios.length} 题`
       return btn(
         `<small>${weekDayLabel(d)}</small>
     <span class="due-count">${total || '—'}</span>
@@ -64,7 +66,7 @@ function upcomingPanel(queue) {
 }
 function todayReview(queue) {
   const run = currentRun()
-  const { qs, lesson, exam, original } = queue[0],
+  const { qs, lesson, exam, original, scenarios } = queue[0],
     wrong = subQuestions().filter(missed)
   const checks = pendingChecks().length
   const transfer = qs.filter((q) => q.level === 4 && !stat(q).attempts).length
@@ -89,6 +91,10 @@ function todayReview(queue) {
     name = `${original.length} 道原题到期`
     desc = '对照原卷再做一次。每组最多 8 题，练完后查看错项和思路。'
     call = action('重做原题', sheetAct('due-' + ss()))
+  } else if (scenarios.length) {
+    name = scenarios.length + ' 道综合变式到期'
+    desc = '上次做过同专题的另一题。试试换一组条件还能否独立完成。'
+    call = action('练习变式', casePath(scenarios[0]))
   } else if (recall) {
     name = `${recall} 项待回忆`
     desc =
@@ -102,7 +108,7 @@ function todayReview(queue) {
     call = action('去订正', 'go:errors')
   } else if (checks) {
     name = `${checks} 个判断待辨析`
-    desc = '回到没判断对的变式或实验追问，找出条件改变后的关键差别。'
+    desc = '用新题再看一次易错条件，找出哪一步需要换思路。'
     call = action('继续辨析', 'go:errors/checks')
   } else if (studied) {
     name = '今天没有到期任务'
@@ -117,7 +123,9 @@ function todayReview(queue) {
     call = action('入岛诊断', 'diag')
   }
   const side =
-    run && qs.length + recall
+    (run && queue[0].total) ||
+    ((qs.length || recall) && original.length) ||
+    (scenarios.length && qs.length + original.length + recall)
       ? btn('查看到期任务', 'dayQueue:0', 'text')
       : qs.length && recall
         ? btn('另有 ' + recall + ' 项回忆', 'dayQueue:0', 'text')
@@ -134,7 +142,7 @@ handlers.intervals = () =>
  <div class="interval-sequence" aria-label="逐步拉开复习间隔">${[1, 3, 7, 14, 30].map((n, i) => `${i ? icon('right', 14) : ''}<b>${n} 天</b>`).join('')}</div>
  <h3>答题</h3><p>独立答对后，按上面的间隔回顾。做错、跳过或使用提示，次日再练。首次做过某关的训练题满 7 天后，会有一道新情境迁移题。</p>
  <h3>原卷作答</h3><p>与练习题采用同样的间隔，单独按正确选项核对。改正一道原题后，次日再复习。</p><h3>口述回忆</h3><p>能独立说出第一步或原理，也会按上面的间隔复习。选择“再想一遍”会留在当日。回忆自评不影响闯关成绩。</p>
- <h3>误区辨析</h3><p>“换个条件”、灯塔挑战、实验追问中答错的判断，集中在错题本的“易混判断”。答对后移出。</p></div>`
+ <h3>综合变式</h3><p>完成同专题的第一题后，隔 3 天提醒练另一题。可以提前练完，已完成就不再提醒。</p><h3>误区辨析</h3><p>课堂变式、灯塔挑战、实验追问、真题对读和综合题暴露的易错点，集中在错题本的“易混判断”。答对后移出。</p></div>`
   )
 handlers.calendar = () => {
   const days = weekQueue().filter((day) => day.total)
@@ -142,10 +150,10 @@ handlers.calendar = () => {
     '全部日程',
     `<p>今天包含逾期项。计划随作答更新，点开日期可查看具体内容。</p>` +
       (days
-        .map(({ d, qs, lesson, exam, original, total }) =>
+        .map(({ d, qs, lesson, exam, original, scenarios, total }) =>
           btn(
             `<div><b>${dayStamp(today() + d)}　${weekDayLabel(d)}</b>
-       <small>练习 ${qs.length}　·　原理 ${lesson.length}　·　真题口述 ${exam.length}　·　原卷 ${original.length}</small></div>
+       <small>练习 ${qs.length}　·　原理 ${lesson.length}　·　真题口述 ${exam.length}　·　原卷 ${original.length}${scenarios.length ? '　·　综合 ' + scenarios.length : ''}</small></div>
        <span>${total} 项</span>${icon('right', 16)}`,
             'dayQueue:' + d,
             'reportrow'
@@ -157,7 +165,7 @@ handlers.calendar = () => {
 }
 handlers.dayQueue = (value) => {
   const d = +value
-  const { qs, lesson, exam, original, total } = weekQueue()[d]
+  const { qs, lesson, exam, original, scenarios, total } = weekQueue()[d]
   const section = (name, list, what, target) => {
     if (!list.length) return ''
     const data = [...new Set(list.map(what))]
@@ -170,6 +178,7 @@ handlers.dayQueue = (value) => {
    ${!total ? '<p>这一天暂时没有安排。</p>' : `<p>${d ? '这是当前预计的任务。每次作答后，日程会跟着更新。' : '包含从前几天顺延的任务，分组完成即可。'}</p>`}
    ${section('练习题', qs, (q) => q.s.name + (q.level === 4 ? ' · 迁移' : ''), 'due')}
    ${section('原卷选择题', original, (it) => examLabel(it), sheetAct('due-' + ss()))}
+   ${section('综合变式', scenarios, (f) => f.title, scenarios.length ? casePath(scenarios[0]) : '')}
    ${section('原理回忆', lesson, (s) => s.name, 'sprintDue:lesson')}
    ${section('真题起手式', exam, (it) => examLabel(it), 'sprintDue:exam')}
    <div class="actions">${btn(icon('time', 16) + '全部日程', 'calendar', 'text')}${btn('如何排期', 'intervals', 'text')}</div></div>`
@@ -178,11 +187,16 @@ handlers.dayQueue = (value) => {
 
 function weakLinks() {
   const tasks = []
+  const quick = new Set(
+    pendingChecks()
+      .map((item) => item.s?.id)
+      .filter(Boolean)
+  )
   for (const s of subSkills().filter((s) => !s.custom)) {
     const questions = [...s.qs, s.transfer].filter(Boolean)
     const recent = questions.filter((q) => missed(q) || stat(q).help)
     const count = recent.length
-    const probe = db.probes[s.id]?.weak,
+    const probe = quick.has(s.id),
       concept = db.seen[s.id] === 1
     if (!count && !probe && !concept) continue
     const score =
@@ -333,6 +347,7 @@ pages.review = () => {
    ${title('复习计划', '', `<div class="actions">${btn('范围 · ' + esc(rangeName(ss(), currentScope())) + icon('down', 14), 'range', 'text muted')}${btn(icon('time', 16) + '训练记录', 'report', 'btn')}</div>`)}
    <div class="surface revision-head">${todayReview(queue)}${upcomingPanel(queue)}</div>
    ${sheetDoor()}
+   ${caseDoor()}
    <div class="revision-columns"><div>
    <section class="paper-picker">${cardsHeader('自主组卷')}
      <div class="surface">${Object.entries(modeInfo)

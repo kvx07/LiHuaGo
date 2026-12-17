@@ -12,7 +12,7 @@ const bookTips = [
   '还记得上次错在哪里吗？隔几天再试一次，看看能不能独立完成。',
   '收藏的题可以自由组卷。取消收藏不会清除答题记录。',
   '这些题上次用过提示。合上讲解，试试自己找出第一步。',
-  '来自变式、真题对读、灯塔和实验追问。重新判断正确后移出这里，四阶成绩单独计算。',
+  '来自变式、真题对读、综合题、灯塔和实验追问。重新判断正确后移出这里，四阶成绩单独计算。',
   '记录课堂上的想法、做题时的提醒和实验结论。点开一条就能回到原处。',
 ]
 const bookBlanks = [
@@ -106,19 +106,21 @@ function savedNotices() {
     const lab = labNotes(key),
       q = questions[key],
       paper = pastItems[key],
-      s = q?.s || bySkill[key] || bySkill[paper?.ids[0]]
+      caseFile = caseFiles[key],
+      s = q?.s || bySkill[key] || bySkill[paper?.ids[0]] || caseFile?.tasks[0].s
     const code = lab?.[0] || s?.code
     if (!code || code[0] !== ss()) continue
-    const kind = paper ? '真题笔记' : lab ? '实验结论' : q ? '解题笔记' : '课堂笔记'
+    const kind = caseFile ? '综合题笔记' : paper ? '真题笔记' : lab ? '实验结论' : q ? '解题笔记' : '课堂笔记'
     list.push({
       key,
       code,
       day,
       kind,
       text,
-      title: paper ? examLabel(paper) : lab ? lab[1] : s.name,
+      caseFile,
+      title: caseFile ? caseFile.title : paper ? examLabel(paper) : lab ? lab[1] : s.name,
       paper,
-      clue: paper ? paper.task : lab ? lab[2] : q ? q.text : s.lead,
+      clue: caseFile ? caseFile.tasks[3].text : paper ? paper.task : lab ? lab[2] : q ? q.text : s.lead,
       q,
       s,
       lab,
@@ -127,7 +129,7 @@ function savedNotices() {
   return list.sort((a, b) => b.day - a.day)
 }
 function pendingChecks() {
-  const list = pendingComparisons()
+  const list = [...pendingComparisons(), ...pendingCaseChecks()]
   for (const s of subSkills()) {
     const past = db.probes[s.id],
       m = changes[s.id]
@@ -220,6 +222,7 @@ function visibleCards(cards = errorCards(errorTab)) {
 const errList = () => (errorTab < 4 ? visibleCards().map((e) => e.q) : [])
 function returnToSource(entry) {
   if (entry.paper) return btn('回看原题' + icon('right', 16), itemAct(entry.paper), 'text')
+  if (entry.caseFile) return btn('回看综合题' + icon('right', 16), casePath(entry.caseFile), 'text')
   if (entry.pair) return btn('回看对读' + icon('right', 16), 'go:pairs/' + ss() + '/' + entry.pair.id, 'text')
   if (entry.index !== undefined || entry.lab)
     return btn(
@@ -295,7 +298,7 @@ function notebookPanel(entry) {
      entry.q
        ? folioQuestion(entry, true)
        : `<p class="folio-stem">${esc(entry.clue)}</p><div class="folio-end">${returnToSource(entry)}
-     ${entry.lab ? btn('实验报告' + icon('sheet', 16), 'labReport:' + entry.key.split('-')[1], 'text') : btn('开始闯关' + icon('arrow', 16), 'learn:' + (entry.paper?.ids[0] || entry.key), 'text')}</div>`
+     ${entry.lab ? btn('实验报告' + icon('sheet', 16), 'labReport:' + entry.key.split('-')[1], 'text') : btn('开始闯关' + icon('arrow', 16), 'learn:' + (entry.paper?.ids[0] || entry.caseFile?.tasks[0].s.id || entry.key), 'text')}</div>`
    }`
     )
   return (
@@ -363,7 +366,8 @@ function viewNotebookPage(item) {
   for (const b of box.querySelectorAll('[data-forecast]'))
     b.onclick = () => {
       const choice = +b.dataset.forecast
-      if (item.pair) correctComparison(item.pair, item.i, choice)
+      if (item.caseFile) correctCaseCheck(item, choice)
+      else if (item.pair) correctComparison(item.pair, item.i, choice)
       else if (item.index !== undefined) {
         const log = labLog(item.index)
         log.test = { choice, day: today(), tries: (log.test?.tries || 0) + 1 }

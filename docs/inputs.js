@@ -214,7 +214,7 @@ handlers.numkey = (op) => {
   input.focus({ preventScroll: true })
   input.dispatchEvent(new Event('input', { bubbles: true }))
 }
-function wireAnswers(run, q) {
+function wireAnswers(run, q, commit = save) {
   const key = q.key
   document.querySelectorAll('[name=point]').forEach(
     (box) =>
@@ -222,7 +222,7 @@ function wireAnswers(run, q) {
         run.marked ??= {}
         run.marked[key] = Array.from(document.querySelectorAll('[name=point]:checked'), (el) => +el.value)
         $('pointCount').textContent = run.marked[key].length + ' / ' + q.ans.points.length
-        save()
+        commit()
       })
   )
   const input = $('answer')
@@ -233,7 +233,7 @@ function wireAnswers(run, q) {
     if (q.type === 'number') numberMessage(q)
     if ($('charCount')) $('charCount').textContent = input.value.length + ' / 1600'
     if (run.deferred) refreshPaper()
-    save()
+    commit()
   }
 }
 document.addEventListener('keydown', (e) => {

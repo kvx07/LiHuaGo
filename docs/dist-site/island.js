@@ -121,6 +121,7 @@ function closePop() {
 }
 function render(scroll = true) {
   pauseTime()
+  leaveCase()
   leaveSheet()
   leaveReading()
   chartRoutes.clear()
@@ -141,7 +142,7 @@ function render(scroll = true) {
         : target === 'experiment'
           ? experimentsList[Number(detail)]?.[0]?.[0]
           : stations[target]?.[0]
-  if (['exams', 'expedition', 'pairs', 'sheet', 'item'].includes(route)) deep = target
+  if (['exams', 'expedition', 'pairs', 'sheet', 'item', 'cases'].includes(route)) deep = target
   if (route === 'errors') deep = detail
   if (route === 'course') deep = chapters[target]?.sub
   if (['P', 'C'].includes(deep) && deep !== db.subject) {
@@ -159,7 +160,9 @@ function render(scroll = true) {
           ? ['expedition', '灯塔挑战']
           : route === 'pairs'
             ? ['pairs', '真题对读']
-            : null)
+            : route === 'cases'
+              ? ['cases', '跨章综合题']
+              : null)
   document.title =
     (route === 'lesson'
       ? bySkill[args[0]]?.name || '知识讲解'
@@ -185,6 +188,7 @@ function render(scroll = true) {
               (route === k ||
               (route === 'lesson' && k === 'course') ||
               (['pairs', 'sheet', 'item'].includes(route) && k === 'exams') ||
+              (route === 'cases' && k === 'review') ||
               (route === 'expedition' && k === 'home')
                 ? 'aria-current="page"'
                 : '') +
@@ -262,7 +266,7 @@ handlers.sub = (k) => {
             ? 'course'
             : route === 'item'
               ? 'exams/' + k
-              : ['expedition', 'pairs', 'sheet'].includes(route)
+              : ['expedition', 'pairs', 'sheet', 'cases'].includes(route)
                 ? route + '/' + k
                 : navs.some((a) => a[0] === route)
                   ? route
@@ -452,6 +456,7 @@ const progressStore = (() => {
     return (
       (name === 'examWork' && route === 'item' && readingOriginal?.key === key) ||
       (name === 'sheets' && route === 'sheet' && liveSheet?.id === key) ||
+      (name === 'cases' && route === 'cases' && args[1] === key) ||
       (name === 'pairs' && route === 'pairs' && args[1] === key) ||
       (name === 'runs' && route === 'run' && key === ss()) ||
       (name === 'treks' && route === 'expedition' && key === ss()) ||
@@ -1043,6 +1048,7 @@ function hasStudied(sub = ss()) {
     db.scope[sub] ||
     db.last[sub] ||
     db.focus[sub] ||
+    Object.entries(db.cases).some(([key, r]) => key[0] === sub && r.rounds) ||
     db.history.some(([key]) => key[0] === sub) ||
     Object.keys(db.seen).some((id) => id[0] === sub)
   )
@@ -10487,7 +10493,11 @@ function validJournal(x, ids) {
   return (
     Object.entries(x.journal || {}).every(
       ([key, n]) =>
-        (ids.has(key) || Object.hasOwn(notes, key) || !!labNotes(key) || Object.hasOwn(pastItems, key)) &&
+        (ids.has(key) ||
+          Object.hasOwn(notes, key) ||
+          !!labNotes(key) ||
+          Object.hasOwn(pastItems, key) ||
+          !!caseFiles[key]) &&
         n &&
         typeof n.text === 'string' &&
         n.text.length <= 720 &&
@@ -10537,16 +10547,19 @@ function editJournal(key, extra = '') {
   const q = questions[key],
     lab = labNotes(key),
     paper = pastItems[key],
+    combined = caseFiles[key],
     s = q?.s || bySkill[key] || bySkill[paper?.ids[0]]
-  if (!s && !lab) return
+  if (!s && !lab && !combined) return
   const value = [db.journal[key]?.text || '', extra.trim()].filter(Boolean).join('\n')
-  const clue = paper ? paper.task : lab ? lab[2] : q ? q.text : s.lead
+  const clue = combined ? combined.tasks[3].text : paper ? paper.task : lab ? lab[2] : q ? q.text : s.lead
   pop(
-    paper
-      ? examLabel(paper) + ' · 真题笔记'
-      : lab
-        ? lab[1] + ' · 实验结论'
-        : s.name + (q ? ' · 解题笔记' : ' · 课堂笔记'),
+    combined
+      ? combined.title + ' · 综合题笔记'
+      : paper
+        ? examLabel(paper) + ' · 真题笔记'
+        : lab
+          ? lab[1] + ' · 实验结论'
+          : s.name + (q ? ' · 解题笔记' : ' · 课堂笔记'),
     `<div class="jot-dialog"><p>${esc(clue)}</p>
     <label for="jotField">${lab ? '用哪组观察或读数支持你的结论？' : q ? '哪条条件最容易忽略？' : '再遇到这种题，准备先做什么？'}</label>
     <textarea id="jotField" data-key="${esc(key)}" rows="5" maxlength="720" placeholder="${lab ? '控制……不变，我观察到……。据此判断……。还可能受……影响。' : q ? '下次先检查……' : '用自己的话写下判断依据或第一步……'}">${esc(value)}</textarea>
@@ -10767,6 +10780,7 @@ function readMore(s) {
       })
       .join('')}</div>
     <div class="actions">${btn(icon('layers', 16) + '本章速记', 'memorize:' + s.code, 'text')}${btn(icon('pen', 16) + '章节测试', 'chapter:' + s.code, 'text')}</div>
+    ${relatedCase(s)}
   </section>`
 }
 function recallCard(s, n) {
@@ -29539,6 +29553,7 @@ function figureFrame(raw, caption = '放大图示') {
   )
 }
 function workingDrawing() {
+  if (route === 'cases') return caseDrawing()
   if (route !== 'run') return null
   const r = currentRun()
   if (!r) return null
@@ -29663,7 +29678,7 @@ function showDrawing(original, initial) {
     }
     $('paperHint').textContent =
       (pen < 0 ? '点 + 放大，拖动查看。选彩笔后可在图上标注。' : '用手指、手写笔或鼠标书写。') +
-      (record ? '本组交卷前保留草稿。' : '关闭后清除标注。')
+      (record ? (route === 'cases' ? '草稿保留至本题重做。' : '本组交卷前保留草稿。') : '关闭后清除标注。')
   }
   function display() {
     zoom = 1
@@ -29688,7 +29703,7 @@ function showDrawing(original, initial) {
     if (!record) return
     save()
     const toggle = document.querySelector('.pad-open')
-    if (toggle) toggle.outerHTML = padButton(currentQ())
+    if (toggle && route === 'run') toggle.outerHTML = padButton(currentQ())
   }
   function changeZoom(value) {
     const x = (scroll.scrollLeft + scroll.clientWidth / 2 - 10) / viewport.clientWidth
@@ -29993,7 +30008,7 @@ handlers.numkey = (op) => {
   input.focus({ preventScroll: true })
   input.dispatchEvent(new Event('input', { bubbles: true }))
 }
-function wireAnswers(run, q) {
+function wireAnswers(run, q, commit = save) {
   const key = q.key
   document.querySelectorAll('[name=point]').forEach(
     (box) =>
@@ -30001,7 +30016,7 @@ function wireAnswers(run, q) {
         run.marked ??= {}
         run.marked[key] = Array.from(document.querySelectorAll('[name=point]:checked'), (el) => +el.value)
         $('pointCount').textContent = run.marked[key].length + ' / ' + q.ans.points.length
-        save()
+        commit()
       })
   )
   const input = $('answer')
@@ -30012,7 +30027,7 @@ function wireAnswers(run, q) {
     if (q.type === 'number') numberMessage(q)
     if ($('charCount')) $('charCount').textContent = input.value.length + ' / 1600'
     if (run.deferred) refreshPaper()
-    save()
+    commit()
   }
 }
 document.addEventListener('keydown', (e) => {
@@ -30853,7 +30868,7 @@ function bridge(s) {
 function pathsPane() {
   return (
     '<section class="sect">' +
-    cardsHeader('跨章串联') +
+    cardsHeader('跨章串联', 'go:cases/' + ss(), '综合大题') +
     links
       .filter((l) => l.sub === ss())
       .map(
@@ -30869,7 +30884,10 @@ function pathsPane() {
           '</p><ol>' +
           l.ids.map((k) => '<li>' + esc(bySkill[k].name) + '</li>').join('') +
           '</ol>' +
-          btn('开始串联' + icon('arrow'), 'chain:' + l.i, 'text') +
+          '<div class="actions">' +
+          btn('分项练习' + icon('arrow'), 'chain:' + l.i, 'text') +
+          btn('共用材料 · 四问', casePath(chooseCase(l)), 'btn mini') +
+          '</div>' +
           '</details>'
       )
       .join('') +
@@ -30885,6 +30903,1408 @@ handlers.chain = (i) => {
   })
   start(qs, 'chain', l.name)
 }
+;
+// case-art.js
+'use strict'
+// The situation stays fixed; each step can draw attention to a different given.
+const caseArt = []
+function caseImage(file, step = -1) {
+  return caseArt[file.i](file.art, file.alt, step)
+}
+;(() => {
+  const {
+    pic,
+    g,
+    t,
+    b,
+    p,
+    l,
+    o,
+    rep,
+    dim,
+    lab,
+    arrow,
+    ellipse,
+    ink,
+    teal,
+    rust,
+    gray,
+    pale,
+    warm,
+    blue,
+    sky,
+    white,
+  } = plateKit
+  const ground = (x, y, w) =>
+    l(x, y, x + w, y) + rep(Math.floor(w / 11), (i) => l(x + 11 * i, y + 7, x + 11 * i + 6, y, gray, 1))
+  const cart = (x, y, w, label, hot) =>
+    g(
+      x,
+      y,
+      b(0, 0, w, 35, hot ? warm : pale, hot ? rust : teal, 3) +
+        t(w / 2, 23, label, hot ? rust : ink, 14) +
+        rep(2, (k) => o(k ? w - 11 : 11, 40, 5, white, ink, 2))
+    )
+  function field(x, y, w, h, dots) {
+    const nx = Math.floor(w / 30),
+      ny = h === 138 ? 5 : 2
+    return (
+      b(x, y, w, h, sky, 'none', 0) +
+      rep(nx * ny, (i) =>
+        h === 86 && [1, 2, 6].includes(i % nx)
+          ? ''
+          : g(
+              x + (w * ((i % nx) + 0.5)) / nx,
+              y + (h * (Math.floor(i / nx) + 0.5)) / ny,
+              dots ? o(0, 0, 2.4, blue, 'none') : p('M-4 -4L4 4M-4 4L4 -4', blue, 1.4)
+            )
+      )
+    )
+  }
+  caseArt[0] = ({ v, u, L }, alt, j) =>
+    pic(
+      `传送带向右，速度 ${u} m/s，两端相距 ${L} m，物块初速度 ${v} m/s。`,
+      b(22, 82, 316, 42, '#f2f6f5', ink, 21) +
+        rep(2, (i) =>
+          g(
+            43 + 274 * i,
+            103,
+            o(0, 0, 16, pale, teal) +
+              o(0, 0, 3, teal, 'none') +
+              rep(5, (k) => g(0, 0, l(4, 0, 11, 0, teal), k * 72))
+          )
+        ) +
+        rep(18, (k) => l(62 + k * 14, 90, 69 + k * 14, 90, gray, 1)) +
+        b(22, 46, 44, 35, warm, rust, 2) +
+        t(44, 68, '2 kg', rust, 13) +
+        (alt ? arrow(43, 36, 108, 36, rust) + t(78, 22, `${v} m/s`, rust) : t(51, 31, '静止释放', rust)) +
+        t(179, 113, 'μ＝0.20', ink, 15) +
+        arrow(228, 66, 314, 66, teal, 2.4) +
+        t(270, 50, '带速 ' + u + ' m/s', teal, 15) +
+        dim(44, 141, 316, 'L＝' + L + ' m', j > 1 ? rust : gray),
+      174
+    )
+  caseArt[1] = ({ m, M, d, u }, alt, j) =>
+    pic(
+      `向右刹车的 A 质量 ${m} kg，前方 B 质量 ${M} kg。A 到碰撞点行驶 ${d} m。`,
+      ground(13, 98, 335) +
+        cart(22, 53, 78, 'A  ' + m + ' kg', j === 1) +
+        cart(245, 53, 78, 'B  ' + M + ' kg', j === 2) +
+        arrow(32, 41, 114, 41, teal, 2) +
+        t(73, 25, '10 m/s', teal) +
+        (alt ? arrow(285, 41, 222, 41, blue, 2) + t(255, 25, '2 m/s', blue) : t(281, 36, '初始静止', blue)) +
+        l(alt ? 192 : 245, 55, alt ? 192 : 245, 129, rust, 1.4, '4 3') +
+        t(alt ? 167 : 217, 71, '碰撞', rust, 13) +
+        dim(100, 126, alt ? 192 : 245, 'A 走 ' + d + ' m') +
+        t(288, 143, '黏合后滑行', gray, 13),
+      158
+    )
+  caseArt[2] = ({ r, h, x }, alt, j) =>
+    pic(
+      '滑道向下到 B，沿右半圆上升，到 C 时向左飞出。图示不按比例。',
+      p('M57 15C104 20 101 122 232 122A49 49 0 0 0 232 24', ink, 3) +
+        o(58, 9, 6, warm, rust) +
+        o(232, 73, 3, ink) +
+        o(232, 122, 3, ink) +
+        o(232, 24, 4, warm, rust) +
+        t(37, 16, 'A') +
+        t(232, 143, 'B') +
+        t(230, 15, 'C') +
+        l(232, 24, 232, 122, gray, 1.2, '4 4') +
+        l(232, 73, 281, 73, teal) +
+        t(258, 62, 'R', teal, 15) +
+        arrow(216, 25, 174, 25, rust) +
+        t(227, 98, 'R＝' + r + ' m', teal, 13, 'end') +
+        p('M27 15V122H112M287 24H322V' + (alt ? 122 : 163), gray, 1.2, 'none', '3 4') +
+        b(1, 59, 52, 24, white, 'none') +
+        t(27, 76, h + ' m', j === 1 ? rust : ink, 14) +
+        b(296, alt ? 55 : 82, 53, 24, white, 'none') +
+        t(322, alt ? 72 : 99, x + ' m', j === 3 ? rust : ink, 14) +
+        ground(13, alt ? 122 : 163, 331),
+      180
+    )
+  caseArt[3] = ({ k }, alt, j) =>
+    pic(
+      `椭圆近点在内圆上，远点在外圆上，半径比为 1∶${k}。图示不按比例。`,
+      o(103, 95, 81, 'none', blue, 1.65) +
+        o(103, 95, 33, 'none', teal, 1.6) +
+        ellipse(79, 95, 57, Math.sqrt(81 * 33), 'none', rust) +
+        o(103, 95, 8, warm, rust) +
+        o(136, 95, 4, teal, 'none') +
+        o(22, 95, 4, blue, 'none') +
+        l(103, 95, 136, 95, teal, 1.2) +
+        l(22, 95, 94, 95, blue, 1.2) +
+        t(61, 88, k + 'r', blue, 14) +
+        t(125, 85, 'r', teal, 14) +
+        lab(263, 40, '近点 · 第一次', 143, false, 14) +
+        p('M138 90L157 40H188', teal, 1.2, 'none', '3 3') +
+        l(208, 93, 231, 93, rust) +
+        t(242, 98, '转移轨道', rust, 14, 'start') +
+        l(208, 137, 231, 137, blue) +
+        t(242, 142, '高圆轨道', blue, 14, 'start') +
+        t(253, 174, '示意，未按比例', gray, 12),
+      189
+    )
+  caseArt[4] = ({ U, B, d }, alt, j) =>
+    pic(
+      `正粒子从加速区水平入射，垂直纸面向${alt ? '外' : '里'}的磁场宽 ${d} cm，两侧边界竖直。`,
+      field(160, 10, alt ? 169 : 127, 138, alt) +
+        l(160, 8, 160, 149, blue, 1.8) +
+        l(alt ? 329 : 287, 8, alt ? 329 : 287, 149, blue, 1.8) +
+        l(23, 46, 23, 114, ink, 3.4) +
+        p('M99 46V72M99 88V114', ink, 3.4) +
+        o(43, 80, 10, warm, rust) +
+        t(43, 85, '＋', rust) +
+        arrow(56, 80, 154, 80, teal, 2.5) +
+        t(146, 101, 'O', ink, 15) +
+        t(63, 28, '加速区', ink) +
+        t(64, 139, U + ' V', j === 1 ? rust : ink) +
+        lab(alt ? 245 : 224, 79, `B＝${B} T`, alt ? 108 : 114, false, 14) +
+        dim(160, 161, alt ? 329 : 287, 'd＝' + d + ' cm'),
+      191
+    )
+  caseArt[5] = ({ m, u }, alt, j) =>
+    pic(
+      `俯视。甲在左，乙在右。磁场向里，导轨相距一米。甲速度 ${u} m/s，乙速度 6 m/s。`,
+      field(47, 55, 297, 86, false) +
+        l(40, 55, 348, 55, ink, 3) +
+        l(40, 141, 348, 141, ink, 3) +
+        rep(2, (k) => b(99 + 160 * k, 47, 11, 102, k ? warm : pale, k ? rust : teal, 2)) +
+        t(105, 166, `甲 · ${m} kg`, teal) +
+        t(265, 166, '乙 · 1 kg', rust) +
+        (alt ? arrow(105, 33, 44, 33, teal, 2.2) + t(75, 21, '2 m/s', teal) : t(105, 30, '初始静止', teal)) +
+        arrow(265, 33, 332, 33, rust, 2.2) +
+        t(298, 21, '6 m/s', rust) +
+        p('M32 55H22V141H32', gray, 1.2) +
+        b(3, 83, 38, 30, white, 'none') +
+        t(22, 103, '1 m', gray) +
+        lab(183, 98, 'B＝1 T', 84, false),
+      181
+    )
+})()
+;(() => {
+  const {
+    pic,
+    g,
+    t,
+    b,
+    p,
+    l,
+    o,
+    rep,
+    dim,
+    lab,
+    arrow,
+    ellipse,
+    ink,
+    teal,
+    rust,
+    gray,
+    pale,
+    warm,
+    blue,
+    sky,
+    white,
+    grid,
+  } = plateKit
+  caseArt[6] = ({ E, k }, alt, j) => {
+    const data = [0.2, 0.4, 0.6].map((x) => [x.toFixed(2), (E - k * x).toFixed(2)])
+    return pic(
+      '电流表串联，电压表仅并联在可变电阻两端。测量数据 I/A、U/V 分别为 ' +
+        data.map((d) => d.join('、')).join('；') +
+        '。',
+      p('M31 102V32H76M85 32H180V102H31M76 15V49M85 23V41M73 102V153H164V102', ink, 1.8) +
+        t(130, 24, 'E，r') +
+        t(56, 22, '＋', rust) +
+        o(48, 102, 15, pale, teal) +
+        t(48, 107, 'A', teal, 15) +
+        b(89, 93, 59, 18, white, ink, 1) +
+        arrow(104, 123, 136, 81, teal) +
+        t(127, 75, 'R', teal) +
+        o(119, 153, 15, sky, blue) +
+        t(119, 158, 'V', blue, 15) +
+        o(73, 102, 3, ink) +
+        o(164, 102, 3, ink) +
+        rep(4, (i) =>
+          g(
+            197,
+            21 + i * 36,
+            b(0, 0, 155, 34, i === 0 ? pale : i % 2 ? '#f4f7f7' : white, 'none', 2) +
+              t(38, 22, i ? data[i - 1][0] : 'I / A', i ? ink : teal, 14) +
+              t(116, 22, i ? data[i - 1][1] : 'U / V', i ? ink : teal, 14)
+          )
+        ),
+      183
+    )
+  }
+  caseArt[7] = ({ L, t: dt, dir }, alt, j) => {
+    const path = (offset) =>
+      'M' + rep(273, (x) => `${48 + x} ${(96 - 46 * Math.sin((x / 136 + offset) * Math.PI * 2)).toFixed(2)} `)
+    return pic(
+      `横轴 x，纵轴 y。实线从原点向右上方经过波峰，波长 ${L} m；虚线在原点处为${alt ? '波峰' : '波谷'}，经过相同位置的两个相邻波峰横坐标相差 ${L} m。`,
+      l(33, 16, 61, 16, teal, 2.2) +
+        t(68, 21, 't＝0', teal, 13, 'start') +
+        l(171, 16, 211, 16, rust, 2, '6 4') +
+        t(218, 21, `t＝${dt} s`, rust, 13, 'start') +
+        grid(48, 50, 272, 92, 34, 23) +
+        arrow(48, 155, 48, 33, ink, 1.5) +
+        arrow(35, 96, 345, 96, ink, 1.5) +
+        t(22, 39, 'y/cm', ink, 12) +
+        t(30, 56, '2', gray, 12) +
+        t(26, 146, '−2', gray, 12) +
+        t(32, 111, 'O', ink, 13) +
+        t(340, 115, 'x/m', ink, 12) +
+        rep(
+          4,
+          (k) =>
+            t(116 + k * 68, 166, (L * (k + 1)) / 2, ink, 13) +
+            l(116 + k * 68, 146, 116 + k * 68, 150, gray, 1)
+        ) +
+        p(path(0), teal, 2.3) +
+        p(path(alt ? 0.25 : -0.25), rust, 2.2, 'none', '6 4'),
+      178
+    )
+  }
+  caseArt[8] = ({ m, V, t: temp }, alt, j) => {
+    const y = alt ? 119 : 37
+    return pic(
+      `活塞从 2.0 L 位置${alt ? '下降' : '上升'}到 ${V} L 处的限位，缸底固定。`,
+      b(28, 87, 104, 70, sky, 'none', 1) +
+        p('M26 21V159H134V21', ink, 2.8) +
+        b(28, 74, 104, 13, pale, teal, 2) +
+        b(55, 51, 50, 22, warm, rust, 2) +
+        t(80, 67, m + ' kg', rust, 12) +
+        rep(2, (k) => b(27 + k * 91, y - (alt ? 0 : 10), 15, 10, ink, ink, 1)) +
+        l(44, y, 191, y, gray, 1.2, '4 4') +
+        t(201, y + 5, `限位  ${V.toFixed(1)} L`, ink, 14, 'start') +
+        l(137, 81, 190, 81, teal, 1.4, '3 3') +
+        t(201, 86, '初态  2.0 L', teal, 14, 'start') +
+        arrow(159, alt ? 90 : 72, 159, alt ? 111 : 45, rust) +
+        t(81, 144, '气体', blue) +
+        t(255, alt ? 37 : 126, alt ? '缓慢冷却' : '缓慢加热', rust) +
+        t(255, 159, `300 K → ${temp} K`, ink, 15),
+      180
+    )
+  }
+  caseArt[9] = ({ n, f }, alt, j) => {
+    const energy = ['−13.60', '−3.40', '−1.51', '−0.85'],
+      level = [166, 117, 79, 47]
+    return pic(
+      `能级图未按比例。${energy
+        .slice(0, n)
+        .map((e, i) => 'n＝' + (i + 1) + ' 能量 ' + e + ' eV')
+        .join('，')}。选用 n＝${n} 到 2 的跃迁。`,
+      t(75, 21, '能级 / eV', teal) +
+        t(257, 21, '阴极', rust) +
+        rep(
+          n,
+          (k) =>
+            l(72, level[k], 151, level[k], ink, 1.65) +
+            t(63, level[k] + 4, energy[k], ink, 13, 'end') +
+            t(162, level[k] + 4, 'n＝' + (k + 1), gray, 13, 'start')
+        ) +
+        arrow(112, level[n - 1] + 4, 112, 113, rust, 2.4) +
+        b(239, 45, 12, 87, pale, teal, 2) +
+        b(331, 45, 6, 87, sky, blue, 1) +
+        arrow(221, 38, 238, 64, rust, 1.8) +
+        rep(3, (k) => o(266 + 22 * k, 74 + (k % 2) * 21, 4, blue, blue)) +
+        arrow(270, 111, 315, 111, gray, 1.3) +
+        t(278, 159, 'W₀＝' + f.toFixed(2) + ' eV', rust, 14),
+      186
+    )
+  }
+})()
+;(() => {
+  const {
+    pic,
+    g,
+    t,
+    b,
+    p,
+    l,
+    o,
+    rep,
+    dim,
+    lab,
+    arrow,
+    compare,
+    cup,
+    drop,
+    ink,
+    teal,
+    rust,
+    gray,
+    pale,
+    warm,
+    blue,
+    sky,
+    white,
+  } = plateKit
+  caseArt[10] = ({ ion, c }, alt, j) =>
+    pic(
+      `原溶液中有铁离子和 ${ion}。加氢氧化钠调 pH，问两种离子的去向。`,
+      cup(16, 45, 92, 92, 0.8, alt ? '#d4e8cb' : sky) +
+        t(64, 85, 'Fe³⁺', rust, 15) +
+        t(64, 117, ion, teal, 15) +
+        t(63, 162, '酸性溶液', gray) +
+        arrow(113, 89, 212, 89, teal, 2) +
+        t(160, 32, 'NaOH', ink, 15) +
+        drop(162, 48) +
+        t(162, 72, '调 pH', teal) +
+        cup(230, 31, 105, 106, 0.74) +
+        p('M232 123L246 115L258 120L271 114L291 122L318 114L333 123V135H232Z', rust, 1.1, warm) +
+        t(283, 92, '溶液 ？', blue, 14) +
+        t(283, 161, '沉淀 ？', rust, 14),
+      178
+    )
+  caseArt[11] = ({ ion, V }, alt, j) =>
+    pic(
+      `样品 2.800 g 定容至 250.0 mL，取 25.00 mL。滴定剂 ${ion} 消耗 ${V} mL。`,
+      t(61, 22, '2.800 g', ink) +
+        p('M50 34V78Q49 88 32 104Q9 142 60 142Q111 142 88 104Q71 88 70 78V34', ink, 1.8) +
+        p('M52 65V78Q50 90 34 105Q11 140 60 140Q109 140 86 105Q70 90 68 78V65Z', 'none', 0, pale) +
+        l(43, 65, 79, 65, rust, 1.7) +
+        t(59, 166, '250.0 mL', teal) +
+        arrow(109, 87, 188, 87, teal, 2) +
+        t(146, 70, '分取', gray) +
+        t(143, 112, '25.00 mL', teal) +
+        b(218, 8, 12, 54, alt ? '#f8c982' : '#aa87c6', ink, 1) +
+        p('M217 62H232M224 62V75', ink) +
+        drop(224, 87, alt ? rust : blue) +
+        t(281, 25, ion, ink, 15) +
+        t(292, 54, V + ' mL', rust, 14) +
+        p('M214 97V111L194 140H255L234 111V97', ink, 1.7) +
+        p('M210 121H238L250 138H198Z', teal, 1, pale) +
+        t(224, 166, 'Fe²⁺', teal),
+      181
+    )
+  caseArt[12] = ({ eq, h }, alt, j) =>
+    compare(
+      alt
+        ? '给定标准摩尔生成焓，单位 kJ/mol。SO₂ 为 −297，O₂ 为 0，SO₃ 为 −396。'
+        : '给定标准摩尔生成焓，单位 kJ/mol。N₂ 和 H₂ 为 0，NH₃ 为 −46。',
+      ['物质', '初始 / mol', '生成焓'],
+      alt
+        ? [
+            ['SO₂', '2.00', '−297'],
+            ['O₂', '1.00', '0'],
+            ['SO₃', '0', '−396'],
+          ]
+        : [
+            ['N₂', '1.00', '0'],
+            ['H₂', '3.00', '0'],
+            ['NH₃', '0', '−46'],
+          ]
+    )
+  // Solve charge balance continuously, including pH near equivalence. Use pOH for a weak base.
+  caseArt[13] = ({ V, c }, alt) => {
+    const yAt = (x) => {
+      const added = (x - 37) / 9.2,
+        total = +V + added
+      let lo = 0,
+        hi = 14
+      for (let z = 0; z < 43; z++) {
+        const mid = (lo + hi) / 2,
+          H = 10 ** -mid,
+          charge = (H - 1e-14 / H) * total + 0.1 * added - (V * c * 1e-5) / (H + 1e-5)
+        if (charge > 0) lo = mid
+        else hi = mid
+      }
+      return 144 - (alt ? 14 - lo : lo) * 8.5
+    }
+    return pic(
+      `滴定曲线。纵轴表示 pH，横轴表示加入滴定剂的体积。${alt ? '加入酸，pH 下降' : '加入碱，pH 上升'}，在等当点附近变化最陡。`,
+      arrow(37, 144, 344, 144, ink, 1.4) +
+        arrow(37, 144, 37, 15, ink, 1.4) +
+        t(16, 22, 'pH', ink, 13) +
+        t(328, 166, 'V/mL', ink, 13) +
+        p('M' + rep(294, (k) => 37 + k + ' ' + yAt(37 + k).toFixed(2) + ' '), teal, 2.2) +
+        rep(2, (k) => {
+          const x = 129 + k * 92,
+            y = yAt(x)
+          return (
+            l(x, y, x, 144, gray, 1, '3 3') +
+            o(x, y, 4, k ? warm : sky, k ? rust : blue, 2) +
+            t(x, 166, k ? '等当点' : '半滴定点', k ? rust : blue, 13)
+          )
+        }) +
+        t(123, 21, '滴定曲线', gray, 12),
+      179
+    )
+  }
+  caseArt[14] = ({ eff, Q }, alt, j) =>
+    pic(
+      '直流电源负极接左室，正极接右室。隔膜仅允许氢离子通过。',
+      b(122, 7, 116, 27, pale, ink, 3) +
+        t(179, 26, '直流电源', ink, 14) +
+        p('M122 20H65V56M238 20H295V56', ink, 2) +
+        t(90, 39, '−', teal, 17) +
+        t(265, 39, '＋', rust, 16) +
+        cup(28, 61, 304, 84, 0.78) +
+        b(29, 80, 145, 63, '#d2eefa', 'none', 1) +
+        b(175, 56, 10, 88, warm, rust, 2) +
+        rep(7, (k) => l(177, 61 + 12 * k, 183, 65 + 12 * k, rust, 1.1)) +
+        b(58, 54, 13, 76, gray, ink, 2) +
+        b(288, 54, 13, 76, gray, ink, 2) +
+        t(180, 52, 'H⁺ 交换膜', rust, 13) +
+        t(121, 103, 'Cu²⁺', blue, 16) +
+        t(121, 128, 'H⁺', blue, 16) +
+        t(237, 114, '稀硫酸', ink, 14) +
+        t(96, 168, '析铜效率 ' + eff + '%', teal) +
+        t(260, 168, Q + ' C', gray),
+      184
+    )
+  caseArt[15] = ({ k, d }, alt, j) =>
+    pic(
+      `未知元素 X 的原子有三个电子层，最外层有 ${k} 个电子，目标是分析 ${alt ? 'XO₂' : 'XCl₃'} 的结构。`,
+      rep(3, (i) => o(93, 85, 24 + 22 * i, 'none', i === 2 ? teal : gray, 1.4)) +
+        t(93, 90, 'X', ink, 17) +
+        rep(3, (i) => {
+          const num = [2, 8, k][i]
+          return rep(num, (n) =>
+            g(93, 85, o(0, -24 - i * 22, i === 2 ? 4.5 : 3.6, i === 2 ? teal : blue, 'none'), (360 * n) / num)
+          )
+        }) +
+        t(253, 38, '第 3 周期', gray) +
+        lab(253, 80, alt ? 'XO₂' : 'XCl₃', 127, false, 18) +
+        t(252, 132, '分子构型 ？', rust, 14) +
+        t(252, 156, '极性 ？', rust, 14),
+      175
+    )
+  caseArt[16] = (art, alt, j) => {
+    const cube = (cx, title, loc, edge, face, center) => {
+      const a = [
+        [24, 0],
+        [99, 0],
+        [99, 75],
+        [24, 75],
+        [0, 24],
+        [75, 24],
+        [75, 99],
+        [0, 99],
+      ]
+      const points = (list, col, fill) => list.map(([x, y]) => o(x, y, 5, fill, col, 1.7)).join('')
+      const edges = rep(4, (k) => l(...a[k], ...a[k + 4], gray, 1.3, k === 3 ? '3 3' : 'none'))
+      return g(
+        cx - 50,
+        22,
+        p('M24 0H99V75H75M0 24H75V99H0Z', gray, 1.4) +
+          p('M24 0V75H75', gray, 1.3, 'none', '3 3') +
+          edges +
+          (loc ? points(a, teal, pale) : '') +
+          (face
+            ? points(
+                [
+                  [12, 61.5],
+                  [87, 37.5],
+                  [61.5, 37.5],
+                  [37.5, 61.5],
+                  [49.5, 12],
+                  [49.5, 87],
+                ],
+                blue,
+                sky
+              )
+            : '') +
+          (edge
+            ? points(
+                [
+                  [61.5, 0],
+                  [99, 37.5],
+                  [61.5, 75],
+                  [24, 37.5],
+                  [37.5, 24],
+                  [75, 61.5],
+                  [37.5, 99],
+                  [0, 61.5],
+                  [12, 12],
+                  [87, 12],
+                  [87, 87],
+                  [12, 87],
+                ],
+                rust,
+                warm
+              )
+            : '') +
+          (center ? o(49.5, 49.5, 5, warm, rust, 2) : '') +
+          t(50, 133, title, ink, 14)
+      )
+    }
+    return pic(
+      alt ? '顶点为钙离子，体心为钛离子，各面心为氧离子。' : '顶点和面心为氧离子，棱心和体心为铁离子。',
+      cube(89, alt ? 'Ca²⁺ 与 Ti⁴⁺' : 'O²⁻ 的位置', true, false, !alt, alt) +
+        l(180, 19, 180, 159, gray, 1, '4 5') +
+        cube(270, alt ? 'O²⁻ 的位置' : 'Fe²⁺ 的位置', false, !alt, alt, !alt),
+      173
+    )
+  }
+  caseArt[17] = ({ m }, alt, j) => {
+    const peaks = alt
+      ? [[185, 44, '1 组']]
+      : [
+          [95, 105, '1'],
+          [179, 75, '2'],
+          [275, 36, '3'],
+        ]
+    return pic(
+      alt ? '氢谱只有一组峰。' : '氢谱含三组峰，积分面积比为 1∶2∶3。',
+      t(22, 23, '¹H NMR', teal, 15, 'start') +
+        t(334, 23, '峰面积比示意', gray, 12, 'end') +
+        p(
+          'M21 132' +
+            peaks
+              .map(
+                ([x, y]) =>
+                  `H${x - 7}Q${x - 3} 132 ${x - 2} ${y + 14}L${x} ${y}L${x + 2} ${y + 14}Q${x + 3} 132 ${x + 7} 132`
+              )
+              .join('') +
+            'H334',
+          teal,
+          2
+        ) +
+        peaks.map(([x, y, v]) => t(x, 155, v, rust, 15)).join('') +
+        t(177, 180, '仅表示峰组与积分，不标化学位移', gray, 12),
+      192
+    )
+  }
+  caseArt[18] = ({ n, acid }, alt, j) =>
+    pic(
+      `单体 ${acid}，含一个醇羟基和一个羧基。${n} 个单体缩聚成一条无支链聚酯。`,
+      lab(57, 76, 'HO', 57, false, 17) +
+        l(87, 76, 117, 76, ink) +
+        t(141, 82, alt ? 'CH₂' : 'CH', ink, 18) +
+        (alt ? '' : l(141, 60, 141, 40) + t(141, 32, 'CH₃', ink, 17)) +
+        l(165, 76, 205, 76) +
+        t(220, 82, 'C', ink, 18) +
+        p('M216 58V35M224 58V35', ink) +
+        t(220, 26, 'O', rust, 17) +
+        l(233, 76, 269, 76) +
+        lab(299, 76, 'OH', 57, true, 17) +
+        arrow(180, 94, 180, 136, gray) +
+        t(160, 120, '缩聚', teal, 13, 'end') +
+        t(199, 120, `${n} 个单体`, ink, 14, 'start') +
+        b(56, 146, 248, 23, pale, 'none', 4) +
+        rep(
+          7,
+          (k) =>
+            o(72 + k * 36, 157, 6, white, teal, 1.7) +
+            (k < 6 ? l(78 + k * 36, 157, 102 + k * 36, 157, teal) : '')
+        ) +
+        t(180, 190, '仅示意连接方式', gray, 12),
+      202
+    )
+  caseArt[19] = ({ v, w }, alt, j) =>
+    pic(
+      '样品反应后的气体依次经过干燥管、二氧化碳吸收管和量气端。',
+      rep(2, (k) =>
+        g(
+          18 + 126 * k,
+          56,
+          p('M0 15V60Q0 91 34 91Q68 91 68 60V15', ink, 20) +
+            p('M0 15V60Q0 91 34 91Q68 91 68 60V15', white, 17) +
+            p('M0 36V60Q0 91 34 91Q68 91 68 60V36', k ? rust : teal, 14) +
+            rep(5, (i) => o(i * 17, 65 + 24 * Math.sin((i * Math.PI) / 4), 3, white, 'none')) +
+            t(34, 119, k ? '吸收 CO₂' : '除水', k ? rust : teal, 14)
+        )
+      ) +
+        p('M18 71V46H4M86 71V46H144V71M212 71V46H301V76', ink, 2.5) +
+        arrow(99, 46, 131, 46, teal, 2) +
+        arrow(229, 46, 268, 46, teal, 2) +
+        t(46, 27, '混合气', ink, 13) +
+        t(175, 27, `增重 ${w} g`, rust, 14) +
+        b(276, 77, 50, 76, sky, ink, 3) +
+        b(279, 126, 44, 10, gray, ink, 1) +
+        l(301, 136, 301, 156, ink, 4) +
+        rep(5, (k) => l(279, 84 + 8 * k, 286 + (k % 2) * 4, 84 + 8 * k, gray, 1)) +
+        t(300, 114, '干气', blue, 13) +
+        t(301, 176, v + ' mL', blue, 14),
+      193
+    )
+})()
+;
+// case-records.js
+'use strict'
+// Case work has its own four-part answer sheet, never touching a student's current course run.
+const caseSteps = ['建模', '列式', '求解', '论证']
+let liveCase = null
+function blankCase(file, previous = {}) {
+  return {
+    rounds: previous.rounds || 0,
+    completed: previous.completed ?? null,
+    best: previous.best || 0,
+    solo: previous.solo || 0,
+    weak: previous.weak || 0,
+    day: today(),
+    when: Date.now(),
+    mode: file.alt ? 'exam' : 'coach',
+    status: 'solve',
+    checked: 0,
+    help: 0,
+    flags: 0,
+    paper: false,
+    seed: Math.floor(Math.random() * 6),
+    pos: 0,
+    draft: {},
+    marked: {},
+    scratch: {},
+    times: [0, 0, 0, 0],
+  }
+}
+function validCases(cases) {
+  if (cases === undefined) return true
+  const map = (x) => x && typeof x === 'object' && !Array.isArray(x)
+  const natural = (n) => Number.isSafeInteger(n) && n >= 0
+  return (
+    map(cases) &&
+    Object.entries(cases).every(([id, r]) => {
+      const f = caseFiles[id]
+      if (
+        !f ||
+        !map(r) ||
+        !['solve', 'mark', 'done'].includes(r.status) ||
+        !['coach', 'exam'].includes(r.mode) ||
+        !['checked', 'pos', 'weak', 'help', 'rounds', 'best', 'solo', 'when', 'day', 'seed', 'flags'].every(
+          (k) => natural(r[k])
+        ) ||
+        r.pos > 3 ||
+        r.seed > 5 ||
+        r.best > 12 ||
+        r.solo > r.best ||
+        typeof r.paper !== 'boolean' ||
+        [r.help, r.checked, r.flags, r.weak].some((x) => x > 15) ||
+        !Array.isArray(r.times) ||
+        r.times.length !== 4 ||
+        !r.times.every(natural) ||
+        !map(r.draft) ||
+        !map(r.marked) ||
+        !map(r.scratch)
+      )
+        return false
+      if (r.rounds ? !natural(r.completed) : r.completed !== null) return false
+      if (
+        (r.status === 'done') !== (r.checked === 15) ||
+        (r.status === 'done' && !r.rounds) ||
+        (r.status === 'mark' && (r.pos !== 3 || r.checked & 8)) ||
+        (r.mode === 'exam' && (r.help || r.checked !== { solve: 0, mark: 7, done: 15 }[r.status]))
+      )
+        return false
+      const keys = f.tasks.map((q) => q.key)
+      return (
+        Object.entries(r.draft).every(([k, value]) => {
+          const i = keys.indexOf(k)
+          if (i === 0) return [0, 1, 2].includes(value)
+          return i > 0 && typeof value === 'string' && value.length <= (i === 3 ? 1600 : 64)
+        }) &&
+        Object.entries(r.marked).every(
+          ([k, list]) =>
+            k === keys[3] &&
+            Array.isArray(list) &&
+            new Set(list).size === list.length &&
+            list.every((n) => natural(n) && n < 4)
+        ) &&
+        validInk({ keys, scratch: r.scratch })
+      )
+    })
+  )
+}
+function saveCase() {
+  if (!liveCase) return
+  const { file, r } = liveCase
+  r.when = Date.now()
+  r.day = today()
+  db.cases[file.id] = r
+  save()
+}
+function caseDrawing() {
+  if (!liveCase) return null
+  const { file, r } = liveCase,
+    key = file.tasks[r.pos].key
+  db.cases[file.id] = r
+  return (r.scratch[key] ??= { grid: [], figure: [] })
+}
+function casePause() {
+  if (!liveCase?.at) return
+  const { file, r, at } = liveCase
+  r.times[r.pos] += Math.max(0, Date.now() - at)
+  liveCase.at = 0
+  if (db.cases[file.id] === r) save()
+}
+function leaveCase() {
+  casePause()
+  liveCase = null
+}
+function casePlay() {
+  if (!liveCase || liveCase.at || document.hidden) return
+  const r = liveCase.r
+  if (r.status === 'solve' && !(r.checked & (1 << r.pos))) liveCase.at = Date.now()
+}
+function caseElapsed(r, withCurrent = false) {
+  const live = withCurrent && liveCase?.at && r === liveCase.r ? Math.max(0, Date.now() - liveCase.at) : 0
+  return elapsed((r.times.reduce((a, b) => a + b, 0) + live) / 1000)
+}
+function setCaseTime() {
+  if (liveCase && $('caseClock')) $('caseClock').textContent = caseElapsed(liveCase.r, true)
+}
+setInterval(setCaseTime, 1000)
+document.addEventListener('visibilitychange', () => (document.hidden ? casePause() : casePlay()))
+window.addEventListener('pagehide', casePause)
+window.addEventListener('pageshow', casePlay)
+function caseAnswered(q, r) {
+  const a = r.draft[q.key]
+  if (q.type === 'pick') return a != null
+  if (q.type === 'number') return Number.isFinite(parseNumber(a, q.unit))
+  return r.paper || !!a?.trim()
+}
+function partScore(q, r) {
+  if (q.type === 'written') return r.marked[q.key]?.length || 0
+  return grade(q, r.draft[q.key]) ? q.marks : 0
+}
+function caseScore(file, r, independent = false) {
+  return file.tasks.reduce(
+    (n, q, j) => n + (r.checked & (1 << j) && (!independent || !(r.help & (1 << j))) ? partScore(q, r) : 0),
+    0
+  )
+}
+function caseLock(file, r, i) {
+  const mask = 1 << i,
+    q = file.tasks[i]
+  if (r.checked & mask) return
+  r.checked |= mask
+  if (partScore(q, r) < q.marks || r.help & mask) r.weak |= mask
+  else r.weak &= ~mask
+  if (r.checked === 15) {
+    r.status = 'done'
+    r.rounds++
+    r.completed ??= today()
+    r.best = Math.max(r.best, caseScore(file, r))
+    r.solo = Math.max(r.solo, caseScore(file, r, true))
+  }
+}
+function pendingCaseChecks() {
+  // The two variants diagnose the same prerequisite. Show a single fresh prompt for it.
+  const entries = new Map()
+  for (const [id, r] of Object.entries(db.cases)) {
+    const file = caseFiles[id]
+    if (!file || file.sub !== ss() || !r.weak) continue
+    file.tasks.forEach(({ s }, i) => {
+      if (!(r.weak & (1 << i))) return
+      const key = file.code + '~task' + i
+      if (entries.get(key)?.when > r.when) return
+      const task = caseChecks[file.code][i]
+      entries.set(key, {
+        key,
+        code: s.code,
+        day: r.day,
+        when: r.when,
+        kind: '综合题 · 第 ' + (i + 1) + ' 问',
+        title: links[file.i].name,
+        text: task.prompt,
+        s,
+        task,
+        i,
+        caseFile: file,
+      })
+    })
+  }
+  return Array.from(entries.values())
+}
+function correctCaseCheck(item, k) {
+  if (item.task.key !== k) return
+  for (const version of ['a', 'b']) {
+    const r = db.cases[item.caseFile.code + version]
+    if (r) r.weak &= ~(1 << item.i)
+  }
+  save()
+}
+function casePath(file) {
+  return 'go:cases/' + file.sub + '/' + file.id
+}
+function hasCaseWork(r) {
+  return (
+    r &&
+    (r.checked ||
+      r.flags ||
+      r.help ||
+      r.paper ||
+      Object.keys(r.draft).length ||
+      Object.values(r.scratch).some(({ grid, figure }) => grid.length || figure.length) ||
+      r.status === 'mark')
+  )
+}
+function caseProgress(file) {
+  const r = db.cases[file.id]
+  if (!r || !hasCaseWork(r)) return '未开始'
+  if (r.status === 'done') return `本次 ${caseScore(file, r)} / 12`
+  if (r.status === 'mark') return '待自评'
+  return '继续第 ' + (r.pos + 1) + ' 问'
+}
+function recentCase() {
+  const a = Object.entries(db.cases)
+    .filter(([id, r]) => caseFiles[id]?.sub === ss() && r.status !== 'done' && hasCaseWork(r))
+    .sort((a, b) => b[1].when - a[1].when)
+  return a.length ? caseFiles[a[0][0]] : null
+}
+// Offer the unseen version once, three local days from the first completed scenario.
+function caseSchedule() {
+  const queue = new Map()
+  for (const path of links) {
+    if (path.sub !== ss()) continue
+    const code = caseCode(path.i)
+    const a = db.cases[code + 'a'],
+      b = db.cases[code + 'b']
+    if (!!a?.rounds === !!b?.rounds) continue
+    const base = a?.rounds ? a : b
+    const day = Math.max(0, (base.completed ?? base.day) + 3 - today())
+    if (!queue.has(day)) queue.set(day, [])
+    queue.get(day).push(caseFiles[code + (a?.rounds ? 'b' : 'a')])
+  }
+  return queue
+}
+;
+// case-list.js
+'use strict'
+function caseCount() {
+  return Object.keys(caseFiles).filter((id) => id[0] === ss() && db.cases[id]?.rounds).length
+}
+function caseInScope(path) {
+  const end = rangeEnd(ss(), currentScope())
+  return path.ids.every((id) => !mainline(bySkill[id]) || bySkill[id].code <= end)
+}
+function chooseCase(path) {
+  const code = caseCode(path.i),
+    a = caseFiles[code + 'a'],
+    b = caseFiles[code + 'b']
+  const r = recentCase()
+  if (r?.code === code) return r
+  return db.cases[a.id]?.rounds && !db.cases[b.id]?.rounds ? b : a
+}
+function caseDoor() {
+  const active = recentCase()
+  return btn(
+    `${pixelArt(active?.tasks[0].s.code || 'map', 34)}<span><b>${active ? '继续综合题 · ' + esc(active.title) : '跨章综合题'}</b><small>${active ? caseProgress(active) + '　·　自动保留作答与草稿' : '同一道大题分四问，先跟练，再换条件独立完成。'}</small></span><small>${caseCount()} / 20</small>${icon('right', 18)}`,
+    active ? casePath(active) : 'go:cases/' + ss(),
+    'case-door'
+  )
+}
+function relatedCase(s) {
+  const match =
+    links.find((l) => l.ids.includes(s.id)) ||
+    links.find((l) => caseFiles[caseCode(l.i) + 'a'].tasks.some((q) => q.s === s))
+  if (!match) return ''
+  const file = chooseCase(match)
+  return `<div class="case-related">${btn(`<span><small>跨章综合题　·　${caseProgress(file)}</small><b>${esc(file.title)}</b></span>${icon('right', 18)}`, casePath(file), 'text')}</div>`
+}
+const caseSelection = { P: 'all', C: 'all' },
+  caseQuery = { P: '', C: '' }
+function caseCatalogue() {
+  const sub = ss(),
+    paths = links.filter((l) => l.sub === sub),
+    active = recentCase()
+  const weak = paths.filter((l) => ['a', 'b'].some((k) => db.cases[caseCode(l.i) + k]?.weak))
+  if (caseSelection[sub] === 'weak' && !weak.length) caseSelection[sub] = 'all'
+  const scope = paths.filter(caseInScope)
+  const options = [
+    ['all', '全部'],
+    ['range', '已学范围 ' + scope.length],
+    ['pending', '未完成'],
+    ['weak', '待辨析 ' + weak.length],
+  ]
+  const card = (path) => {
+    const code = caseCode(path.i),
+      file = caseFiles[code + 'a'],
+      other = caseFiles[code + 'b']
+    const line = (f) => {
+      const r = db.cases[f.id]
+      return btn(
+        `<span class="case-letter">${f.alt ? 'B' : 'A'}</span><b>${esc(f.title)}</b>
+      <span class="case-go${r?.weak ? ' miss' : ''}">${r?.weak && r.status === 'done' ? '待辨析' : r?.status === 'done' || hasCaseWork(r) ? caseProgress(f) : f.alt ? '独立练' : '分步练'}${icon('right', 15)}</span>`,
+        casePath(f),
+        'case-start'
+      )
+    }
+    return `<section class="surface case-card">
+      <div class="case-row">${pixelArt(file.tasks[0].s.code, 39)}<div><small>专题 ${code.slice(1)}${scope.includes(path) ? '　·　已学范围' : ''}</small><h2>${esc(path.name)}</h2></div></div>
+      <p>${esc(path.how)}</p>
+      <div>${line(file)}${line(other)}</div>
+      </section>`
+  }
+  $('app').innerHTML = `
+   <div class="lessontrail">${btn(icon('back', 16) + '返回复习', 'go:review', 'text muted')}<small>已完成 ${caseCount()} / 20 题</small></div>
+   ${title(subjects[sub] + '跨章综合题', '每题 12 分。四问共用一份材料，数值自动核对，最后一问按步骤自评。', active ? action('继续上次作答', casePath(active)) : weak.length ? action('去辨析', 'go:errors/checks/' + sub) : '')}
+   <div class="tools case-tools"><div class="segments">${options.map(([k, label]) => btn(label, 'filterCases:' + k, k === caseSelection[sub] ? 'active' : '')).join('')}</div>
+     <label class="search">${icon('search', 18)}<input type="search" id="caseQuery" value="${esc(caseQuery[sub])}" maxlength="100" placeholder="题目、考点或条件" aria-label="搜索综合题"></label></div>
+   <div id="caseList"></div>`
+  const draw = () => {
+    caseQuery[sub] = $('caseQuery').value
+    const terms = caseQuery[sub].trim().split(/\s+/).map(searchKey)
+    const visible = paths.filter((path) => {
+      const f = caseFiles[caseCode(path.i) + 'a'],
+        other = caseFiles[f.code + 'b']
+      if (caseSelection[sub] === 'weak' && !weak.includes(path)) return false
+      if (caseSelection[sub] === 'pending' && db.cases[f.id]?.rounds && db.cases[other.id]?.rounds)
+        return false
+      if (caseSelection[sub] === 'range' && !scope.includes(path)) return false
+      const row = searchKey(
+        [
+          path.name,
+          path.how,
+          ...path.ids.map((id) => bySkill[id].name),
+          ...[f, other].flatMap((file) => [
+            file.title,
+            file.setup,
+            ...file.tasks.flatMap((q) => [q.text, q.s.name]),
+          ]),
+        ].join(' ')
+      )
+      return terms.every((x) => row.includes(x))
+    })
+    $('caseList').innerHTML = visible.length
+      ? `<div class="case-grid">${visible.map(card).join('')}</div>`
+      : caseSelection[sub] === 'range' && !scope.length
+        ? blank(
+            '当前进度还没覆盖完整专题',
+            `学习范围为${rangeName(sub, currentScope())}。也可提前浏览全部综合题。`,
+            '查看全部',
+            'filterCases:reset'
+          )
+        : blank('没有符合条件的专题', '试试其他关键词或放宽筛选条件。', '查看全部', 'filterCases:reset')
+  }
+  $('caseQuery').oninput = draw
+  draw()
+}
+handlers.filterCases = (key) => {
+  if (key === 'reset') caseQuery[ss()] = ''
+  caseSelection[ss()] = key === 'reset' ? 'all' : key
+  caseCatalogue()
+}
+function caseHandout(file, r) {
+  let key = false
+  const order = pairOrders[r.seed]
+  const prompts = file.tasks
+    .map(
+      (q, j) => `
+   <section class="case-print-q"><h3>（${j + 1}）${esc(q.text)} <small>（${q.marks} 分${q.rounding ? '，' + esc(q.rounding) : ''}）</small></h3>
+    ${!j ? choiceList(q, order) : j === 3 ? '<div class="writing-area"></div>' : `<p>___________________　${esc(q.unit)}</p>`}
+    </section>`
+    )
+    .join('')
+  const solutions = file.tasks
+    .map(
+      (q, j) => `
+   <section class="sheet-solution">
+    <h3>（${j + 1}）${esc(q.s.name)}　${q.marks} 分</h3>
+    <div class="sheet-answer">${j === 0 ? 'ABC'[order.indexOf(0)] + '　' : ''}${answerText(q)}</div>
+    <p>${esc(q.solution)}</p></section>`
+    )
+    .join('')
+  const show = () => {
+    paperPreview(
+      '综合题 · 纸笔练习',
+      subjects[file.sub] + '综合题 · ' + file.code.slice(1) + (file.alt ? 'B' : 'A'),
+      `<div class="case-print"><h2>${esc(file.title)}</h2><p class="sheet-student">姓名　____________　　　　用时　________　　　　得分　______ / 12</p>
+    <p>${esc(file.setup)}</p>${caseImage(file)}${prompts}
+    ${key ? `<div class="sheet-answers"><h2>参考答案与评分要点</h2>${solutions}<footer>前 3 问按结果核对，第 4 问每个要点 1 分，等效推理也可计分。分值仅供本次练习使用。</footer></div>` : ''}</div>`,
+      r.status === 'done'
+        ? `<label class="toggle"><input type="checkbox" id="includeKey" ${key ? 'checked' : ''}>另附解析页</label>`
+        : '<small>交卷并完成自评后可另附解析。</small>'
+    )
+    if ($('includeKey'))
+      $('includeKey').onchange = (e) => {
+        key = e.target.checked
+        show()
+        $('includeKey').focus({ preventScroll: true })
+      }
+  }
+  show()
+}
+handlers.printCase = () => {
+  if (liveCase) caseHandout(liveCase.file, liveCase.r)
+}
+pages.cases = (sub, id) => {
+  const file = caseFiles[id]
+  if (file?.sub === ss()) showCase(file)
+  else caseCatalogue()
+}
+;
+// case-study.js
+'use strict'
+function caseReview(file, r) {
+  const score = caseScore(file, r),
+    alone = caseScore(file, r, true),
+    pairs = file.tasks.map((q, i) => ({ q, i, points: partScore(q, r) }))
+  const improve = pairs.find(({ q, i, points }) => points !== q.marks || r.help & (1 << i))
+  const next = caseFiles[file.code + (file.alt ? 'a' : 'b')]
+  const other = db.cases[next.id]
+  const reviewed = other?.rounds
+    ? `另一题最高 ${other.best} 分`
+    : `另一题${r.completed + 3 > today() ? '将于 ' + dayStamp(r.completed + 3) + ' 提醒' : '已到复习日'}`
+  return `<section class="case-outcome surface" id="caseReport" tabindex="-1">
+     <div class="case-summary"><div><small>本次得分</small><div><strong>${score}</strong> / 12</div></div>
+     <div><h2>${improve ? '再看第 ' + (improve.i + 1) + ' 问 · ' + esc(improve.q.s.name) : '四问都独立完成了'}</h2>
+     <p>未用提示得 ${alone} 分　·　用时 ${caseElapsed(r)}　·　最高 ${r.best} 分${reviewed ? '　·　' + reviewed : ''}</p></div></div>
+     <div class="case-scores">${pairs.map(({ q, i, points }) => btn(`<span>${i + 1}　${caseSteps[i]}${r.flags & (1 << i) ? ' ' + icon('flag', 13) : ''}</span><b>${points} / ${q.marks}</b><small>${r.help & (1 << i) ? '用过提示　' : ''}${elapsed(r.times[i] / 1000)}</small>`, 'caseGo:' + i, (q.marks === points && !(r.help & (1 << i)) ? 'good' : 'lost') + (r.pos === i ? ' current' : ''), 'aria-label="回看第 ' + (i + 1) + ' 问，得 ' + points + ' 分"')).join('')}</div>
+     <div class="case-end"><div><small>解题顺序</small><p>${esc(links[file.i].how)}</p></div>
+       <div class="actions">${btn(icon('repeat', 16) + '重做', 'caseAgain', 'text')}${r.weak ? btn('去辨析', 'go:errors/checks/' + ss(), 'btn') : ''}${action(other?.status === 'done' ? '对照另一题' : hasCaseWork(other) ? '继续另一题' : file.alt ? '分步跟练' : '换条件再练', casePath(next))}</div></div>
+    </section>`
+}
+function caseResponse(q, r) {
+  const v = r.draft[q.key]
+  return q.type === 'pick'
+    ? q.ans[v] || '未选'
+    : q.type === 'number'
+      ? v?.trim()
+        ? v.trim() + (q.unit && !v.trim().endsWith(q.unit) ? ' ' + q.unit : '')
+        : '未填'
+      : v?.trim() || (r.paper ? '纸上作答' : '未作答')
+}
+function caseMenu(file, r) {
+  return file.tasks
+    .map((q, i) => {
+      const checked = r.checked & (1 << i),
+        flagged = r.flags & (1 << i)
+      const level = checked
+        ? partScore(q, r) === q.marks
+          ? 'good'
+          : 'lost'
+        : caseAnswered(q, r)
+          ? 'filled'
+          : ''
+      const label = checked ? `${partScore(q, r)} / ${q.marks} 分` : level ? '已答' : `${q.marks} 分`
+      return btn(
+        `<b>${i + 1}　${caseSteps[i]}</b><small>${flagged ? icon('flag', 12) : ''}${label}</small>`,
+        'caseGo:' + i,
+        level + (i === r.pos ? ' current' : ''),
+        `aria-label="第 ${i + 1} 问，${caseSteps[i]}，${label}${flagged ? '，已标记' : ''}" ${i === r.pos ? 'aria-current="step"' : ''}`
+      )
+    })
+    .join('')
+}
+function caseBacklog(file, r) {
+  if (!r.pos) return ''
+  const rows = file.tasks
+    .slice(0, r.pos)
+    .map((q, i) => {
+      const spot = r.checked & (1 << i),
+        answer = caseResponse(q, r)
+      return `<div><span>${i + 1}</span><p>${esc(answer)}</p>${spot && partScore(q, r) !== q.marks ? `<small>核对后　${answerText(q)}</small>` : ''}</div>`
+    })
+    .join('')
+  return `<details class="case-recall"${r.pos >= 2 ? ' open' : ''}><summary>前面写了什么${icon('down', 15)}</summary>${rows}</details>`
+}
+function caseFeedback(file, r) {
+  const i = r.pos,
+    q = file.tasks[i],
+    marks = partScore(q, r),
+    full = marks === q.marks
+  return `<div id="caseReply" tabindex="-1" class="${full ? 'hit' : 'revise'}">
+    <div class="case-row"><b>${icon(full ? 'check' : 'pen', 17)}${full ? '这一步正确' : q.type === 'written' ? '对照评分点' : '回看这一步'}</b>
+    <small>${marks} / ${q.marks} 分${r.help & (1 << i) ? '　·　用过提示' : ''}</small></div>
+    ${q.type === 'number' ? `<div class="case-result">参考结果　<b>${answerText(q)}</b></div>` : ''}
+    <p>${esc(q.solution)}</p></div>
+    <div class="case-links">${btn(icon('book', 16) + esc(q.s.name), 'go:lesson/' + q.s.id, 'text')}${pairDoorSmall(q)}${journalButton(file.id)}</div>`
+}
+function pairDoorSmall(q) {
+  return comparisons[q.s.id]
+    ? btn('真题对读' + icon('right', 15), 'go:pairs/' + q.s.sub + '/' + q.s.id, 'text')
+    : ''
+}
+function caseMode(file, r) {
+  if (r.status === 'done') return ''
+  if (r.status === 'mark')
+    return `<div class="case-state"><span>${icon('pen', 17)}自评</span>作答已锁定，按第四问的 4 个得分点核对。</div>`
+  const coached = r.mode === 'coach'
+  const desc = coached ? '每问可以看提示，确认后再看解析。' : '四问都能改答，整题提交后再看解析。'
+  const buttons = [
+    ['coach', '分步练'],
+    ['exam', '独立练'],
+  ]
+    .map(([k, label]) =>
+      btn(label, 'caseMode:' + k, k === r.mode ? 'active' : '', `aria-pressed="${k === r.mode}"`)
+    )
+    .join('')
+  const fixed = r.checked || r.help
+  return `<div class="case-state">${fixed ? '<span>' + icon('book', 15) + '分步练</span>' : `<div class="segments">${buttons}</div>`}<small>${desc}</small>
+   <span class="case-clock">${icon('time', 16)}<span id="caseClock">${caseElapsed(r)}</span></span></div>`
+}
+function caseActions(file, r) {
+  const i = r.pos,
+    q = file.tasks[i],
+    mark = r.status === 'mark'
+  if (mark)
+    return `<div class="case-actions">${btn('确认自评' + icon('check', 16), 'caseConfirmMark', 'btn primary')}</div>`
+  const locked = r.checked & (1 << i),
+    done = r.status === 'done'
+  const prev = i > 0 ? btn(icon('back', 16) + '上一问', 'caseGo:' + (i - 1), 'text muted') : ''
+  const next = btn('下一问' + icon('arrow', 16), 'caseGo:' + (i + 1), 'btn')
+  if (done)
+    return `<div class="case-actions">${prev}${btn('查看总分', 'caseTop', 'text')}${i < 3 ? next : ''}</div>`
+  if (locked) return `<div class="case-actions">${prev}${action('继续作答', 'caseNext')}</div>`
+  if (r.mode === 'exam')
+    return `<div class="case-actions">${prev}${i < 3 ? btn('检查交卷', 'caseSubmit', 'text') + action('下一问', 'caseGo:' + (i + 1)) : action('检查交卷', 'caseSubmit')}</div>`
+  return `<div class="case-actions">${r.help & (1 << i) ? '' : btn(icon('bulb', 17) + '给点提示', 'caseClue', 'text')}${action(q.type === 'written' ? '核对得分点' : '确认答案', 'caseLock')}</div>`
+}
+function casePrompt(file, r) {
+  const i = r.pos,
+    q = file.tasks[i],
+    locked = !!(r.checked & (1 << i)),
+    mask = 1 << i
+  const mark = r.status === 'mark'
+  const editable = r.status === 'solve' && !locked
+  const answer =
+    q.type === 'pick'
+      ? probeOptions({ options: q.ans }, pairOrders[r.seed])
+      : entry({ ...r, revealed: { [q.key]: mark } }, q, locked ? { points: r.marked[q.key] || [] } : null)
+  return `<div class="case-current">
+    ${r.status === 'solve' ? `<div id="caseMenu" class="case-menu">${caseMenu(file, r)}</div>` : ''}
+    <section class="surface case-work" id="caseQuestion" tabindex="-1">
+     <div class="case-row"><b>第 ${i + 1} 问 · ${label(q)}</b>${btn(icon('sheet', 15) + '材料', 'casePeek', 'text case-peek')}
+      ${editable ? btn(icon('flag', 15) + (r.flags & mask ? '已标记' : '标记'), 'caseFlag', 'text case-flag', `aria-pressed="${!!(r.flags & mask)}"`) : `<small>${q.marks} 分</small>`}
+     </div>
+     <h2>${esc(q.text)}</h2>
+     ${!locked && r.help & mask ? `<div class="case-hint" role="status">${icon('bulb', 18)}<p>${esc(q.hint)}</p></div>` : ''}
+     ${answer}
+     ${q.type === 'written' && editable ? `<label class="toggle case-paper"><input type="checkbox" id="caseOnPaper" ${r.paper ? 'checked' : ''}>已在纸上或草稿区作答</label>` : ''}
+     ${locked ? caseFeedback(file, r) : ''}
+     ${caseActions(file, r)}
+    </section>
+    </div>`
+}
+function caseLayout(file, r) {
+  return `<div class="lessontrail">${btn(icon('back', 16) + '全部综合题', 'go:cases/' + file.sub, 'text muted')}${btn(icon('sheet', 16) + '纸笔练习', 'printCase', 'text')}</div>
+    <div class="case-title">${pixelArt(file.tasks[0].s.code, 43)}<div><small>${esc(links[file.i].name)}　/　${file.code.slice(1)}${file.alt ? 'B' : 'A'}</small><h1>${esc(file.title)}</h1></div></div>
+    ${caseMode(file, r)}${r.status === 'done' ? caseReview(file, r) : ''}
+    <div class="case-desk">
+     <section class="surface case-reference" id="caseRef">
+      <div class="case-row"><h2>共用材料</h2>${btn(icon('pen', 16) + '草稿纸', 'caseScratch', 'text')}</div>
+      <p>${esc(file.setup)}</p>
+      ${figureFrame(caseImage(file, r.pos), '放大题图并标注')}
+      ${caseBacklog(file, r)}
+     </section>${casePrompt(file, r)}
+    </div>`
+}
+function focusCase(id, force = false) {
+  const el = $(id)
+  if (!el) return
+  const box = el.getBoundingClientRect()
+  el.focus({ preventScroll: true })
+  if (force || box.top < 75 || box.bottom > innerHeight - 12) el.scrollIntoView({ block: 'start' })
+}
+function paintCase(focus = '') {
+  if (!liveCase) return
+  const { file, r } = liveCase,
+    q = file.tasks[r.pos]
+  $('app').innerHTML = caseLayout(file, r)
+  function update() {
+    saveCase()
+    if ($('caseMenu')) $('caseMenu').innerHTML = caseMenu(file, r)
+  }
+  if (q.type === 'pick') {
+    const group = $('caseQuestion')
+    const buttons = Array.from(group.querySelectorAll('[data-forecast]'))
+    const select = () =>
+      buttons.forEach((b) => b.setAttribute('aria-pressed', String(+b.dataset.forecast === r.draft[q.key])))
+    select()
+    if (r.checked & 1) markForecast(group, { options: q.ans, key: 0 }, r.draft[q.key])
+    else
+      for (const button of buttons)
+        button.onclick = () => {
+          r.draft[q.key] = +button.dataset.forecast
+          select()
+          update()
+        }
+  } else if (!(r.checked & (1 << r.pos))) {
+    wireAnswers(r, q, update)
+    if ($('caseOnPaper'))
+      $('caseOnPaper').onchange = (e) => {
+        r.paper = e.target.checked
+        update()
+      }
+  }
+  casePlay()
+  if (focus) focusCase(focus)
+}
+function showCase(file) {
+  document.title = file.title + ' · 跨章综合题 · 理化岛'
+  liveCase = { file, r: db.cases[file.id] || blankCase(file), at: 0 }
+  paintCase()
+}
+function caseMove(i, focus = true) {
+  if (!liveCase || ![0, 1, 2, 3].includes(i) || liveCase.r.status === 'mark') return
+  casePause()
+  liveCase.r.pos = i
+  saveCase()
+  paintCase(focus ? 'caseQuestion' : '')
+}
+handlers.caseGo = (k) => caseMove(+k)
+handlers.caseNext = () => {
+  const r = liveCase.r
+  for (let step = 1; step <= 4; step++) {
+    const j = (r.pos + step) % 4
+    if (!(r.checked & (1 << j))) return caseMove(j)
+  }
+}
+handlers.caseTop = () => focusCase('caseReport', true)
+handlers.caseMode = (k) => {
+  const { r } = liveCase
+  if (r.status !== 'solve' || r.checked || r.help || k === r.mode) return
+  r.mode = k
+  saveCase()
+  paintCase()
+}
+handlers.caseFlag = () => {
+  const { r } = liveCase
+  r.flags ^= 1 << r.pos
+  saveCase()
+  paintCase()
+  document.querySelector('.case-flag')?.focus({ preventScroll: true })
+}
+handlers.caseClue = () => {
+  const { r } = liveCase
+  if (r.mode !== 'coach' || r.status !== 'solve') return
+  r.help |= 1 << r.pos
+  saveCase()
+  paintCase('caseQuestion')
+}
+handlers.casePeek = () => {
+  if (!liveCase) return
+  const { file, r } = liveCase
+  pop(
+    '共用材料',
+    `<section class="case-reference case-peek-ref"><p>${esc(file.setup)}</p>${figureFrame(caseImage(file, r.pos), '放大题图')}${caseBacklog(file, r)}<div class="case-actions">${btn('草稿纸', 'caseScratch', 'text')}${btn('返回本问', 'close', 'btn primary')}</div></section>`
+  )
+}
+handlers.caseScratch = () => showDrawing(document.querySelector('#caseRef .artboard svg'), 'grid')
+handlers.caseLock = () => {
+  const { file, r } = liveCase,
+    q = file.tasks[r.pos]
+  if (r.mode !== 'coach' || r.status !== 'solve' || r.checked & (1 << r.pos)) return
+  if (q.type === 'number' && r.draft[q.key]?.trim() && !numberMessage(q, true)) {
+    $('answer').focus()
+    return
+  }
+  if (!caseAnswered(q, r)) {
+    pop(
+      '还没写下答案',
+      `<p>${q.type === 'written' ? '如果已在纸上推导，勾选「已在纸上或草稿区作答」后按步骤自评。' : '可以先看提示，或把这一步留到最后再做。'}</p><div class="actions">${btn('跳过并看解析', 'caseSkip', 'btn')}${action('继续作答', 'close')}</div>`
+    )
+    return
+  }
+  casePause()
+  if (r.pos === 3) r.status = 'mark'
+  else caseLock(file, r, r.pos)
+  saveCase()
+  paintCase(r.status === 'done' ? 'caseReport' : r.status === 'mark' ? 'caseQuestion' : 'caseReply')
+}
+handlers.caseSkip = () => {
+  const { file, r } = liveCase
+  if (r.status !== 'solve' || r.mode !== 'coach' || r.checked & (1 << r.pos)) return
+  closePop()
+  casePause()
+  caseLock(file, r, r.pos)
+  saveCase()
+  paintCase(r.status === 'done' ? 'caseReport' : 'caseReply')
+}
+handlers.caseSubmit = () => {
+  const { file, r } = liveCase
+  if (r.status !== 'solve' || r.mode !== 'exam') return
+  const invalid = file.tasks.findIndex(
+    (q) => q.type === 'number' && r.draft[q.key]?.trim() && !caseAnswered(q, r)
+  )
+  if (invalid !== -1) {
+    caseMove(invalid)
+    numberMessage(file.tasks[invalid], true)
+    $('answer').focus()
+    return
+  }
+  const missing = file.tasks.filter((q) => !caseAnswered(q, r))
+  pop(
+    '检查四问',
+    `<p>${missing.length ? '还有 ' + missing.length + ' 问未作答，空白按零分计。' : '四问均已作答。'}确认后锁定答案，第四问按得分点自评。</p>
+    <div class="case-prefinal">${file.tasks.map((q, j) => btn(`<span>${j + 1}</span><span>${esc(caseResponse(q, r))}</span>${r.flags & (1 << j) ? icon('flag', 16) : ''}${icon('right', 16)}`, 'caseEdit:' + j, 'case-line')).join('')}</div>
+   <div class="actions">${btn('返回修改', 'close', 'text')}${action('确认交卷', 'caseFinish')}</div>`
+  )
+}
+handlers.caseEdit = (i) => {
+  closePop()
+  caseMove(+i)
+}
+handlers.caseFinish = () => {
+  const { file, r } = liveCase
+  if (r.status !== 'solve' || r.mode !== 'exam') return
+  casePause()
+  closePop()
+  for (let i = 0; i < 3; i++) caseLock(file, r, i)
+  r.pos = 3
+  if (caseAnswered(file.tasks[3], r)) r.status = 'mark'
+  else caseLock(file, r, 3)
+  saveCase()
+  paintCase(r.status === 'mark' ? 'caseQuestion' : 'caseReport')
+}
+handlers.caseConfirmMark = () => {
+  const { file, r } = liveCase
+  if (r.status !== 'mark') return
+  if (!r.marked[file.tasks[3].key]?.length) {
+    pop(
+      '第四问计 0 分',
+      `<p>还没有勾选要点。等价推导同样可以计分。</p><div class="actions">${btn('再核对一下', 'close', 'text')}${action('确认 0 分', 'caseSaveMark')}</div>`
+    )
+    return
+  }
+  handlers.caseSaveMark()
+}
+handlers.caseSaveMark = () => {
+  const { file, r } = liveCase
+  if (r.status !== 'mark') return
+  closePop()
+  r.status = 'solve'
+  caseLock(file, r, 3)
+  saveCase()
+  paintCase(r.status === 'done' ? 'caseReport' : 'caseReply')
+}
+handlers.caseAgain = () => {
+  pop(
+    '重做这道综合题',
+    `<p>本次作答和草稿会被替换。保留最高分、完成次数、笔记和待订正项。</p><div class="actions">${btn('返回复盘', 'close', 'text')}${btn('分步练', 'resetCase:coach', 'btn')}${action('独立练', 'resetCase:exam')}</div>`
+  )
+}
+handlers.resetCase = (mode) => {
+  if (!liveCase || liveCase.r.status !== 'done') return
+  closePop()
+  const { file, r } = liveCase
+  liveCase.r = blankCase(file, r)
+  liveCase.r.mode = mode
+  saveCase()
+  paintCase()
+  window.scrollTo(0, 0)
+}
+document.addEventListener('keydown', (e) => {
+  if (
+    !liveCase ||
+    $('modal').open ||
+    e.repeat ||
+    e.isComposing ||
+    e.metaKey ||
+    e.ctrlKey ||
+    e.altKey ||
+    e.shiftKey
+  )
+    return
+  const { r } = liveCase
+  if (r.status !== 'solve' || r.checked & (1 << r.pos)) return
+  if (e.target === $('answer') && e.target.tagName === 'INPUT' && e.key === 'Enter') {
+    e.preventDefault()
+    if (r.mode === 'coach') handlers.caseLock()
+    else if (numberMessage(liveCase.file.tasks[r.pos], true)) caseMove(r.pos + 1)
+    return
+  }
+  if (e.target.closest('input,textarea,select,a,summary')) return
+  const k = e.key.toUpperCase()
+  if (!r.pos && /^[ABC123]$/.test(k)) {
+    e.preventDefault()
+    const i = 'ABC'.includes(k) ? 'ABC'.indexOf(k) : Number(k) - 1
+    $('caseQuestion').querySelectorAll('[data-forecast]')[i].click()
+  }
+})
 ;
 // worksheets.js
 'use strict'
@@ -30988,7 +32408,7 @@ const bookTips = [
   '还记得上次错在哪里吗？隔几天再试一次，看看能不能独立完成。',
   '收藏的题可以自由组卷。取消收藏不会清除答题记录。',
   '这些题上次用过提示。合上讲解，试试自己找出第一步。',
-  '来自变式、真题对读、灯塔和实验追问。重新判断正确后移出这里，四阶成绩单独计算。',
+  '来自变式、真题对读、综合题、灯塔和实验追问。重新判断正确后移出这里，四阶成绩单独计算。',
   '记录课堂上的想法、做题时的提醒和实验结论。点开一条就能回到原处。',
 ]
 const bookBlanks = [
@@ -31082,19 +32502,21 @@ function savedNotices() {
     const lab = labNotes(key),
       q = questions[key],
       paper = pastItems[key],
-      s = q?.s || bySkill[key] || bySkill[paper?.ids[0]]
+      caseFile = caseFiles[key],
+      s = q?.s || bySkill[key] || bySkill[paper?.ids[0]] || caseFile?.tasks[0].s
     const code = lab?.[0] || s?.code
     if (!code || code[0] !== ss()) continue
-    const kind = paper ? '真题笔记' : lab ? '实验结论' : q ? '解题笔记' : '课堂笔记'
+    const kind = caseFile ? '综合题笔记' : paper ? '真题笔记' : lab ? '实验结论' : q ? '解题笔记' : '课堂笔记'
     list.push({
       key,
       code,
       day,
       kind,
       text,
-      title: paper ? examLabel(paper) : lab ? lab[1] : s.name,
+      caseFile,
+      title: caseFile ? caseFile.title : paper ? examLabel(paper) : lab ? lab[1] : s.name,
       paper,
-      clue: paper ? paper.task : lab ? lab[2] : q ? q.text : s.lead,
+      clue: caseFile ? caseFile.tasks[3].text : paper ? paper.task : lab ? lab[2] : q ? q.text : s.lead,
       q,
       s,
       lab,
@@ -31103,7 +32525,7 @@ function savedNotices() {
   return list.sort((a, b) => b.day - a.day)
 }
 function pendingChecks() {
-  const list = pendingComparisons()
+  const list = [...pendingComparisons(), ...pendingCaseChecks()]
   for (const s of subSkills()) {
     const past = db.probes[s.id],
       m = changes[s.id]
@@ -31196,6 +32618,7 @@ function visibleCards(cards = errorCards(errorTab)) {
 const errList = () => (errorTab < 4 ? visibleCards().map((e) => e.q) : [])
 function returnToSource(entry) {
   if (entry.paper) return btn('回看原题' + icon('right', 16), itemAct(entry.paper), 'text')
+  if (entry.caseFile) return btn('回看综合题' + icon('right', 16), casePath(entry.caseFile), 'text')
   if (entry.pair) return btn('回看对读' + icon('right', 16), 'go:pairs/' + ss() + '/' + entry.pair.id, 'text')
   if (entry.index !== undefined || entry.lab)
     return btn(
@@ -31271,7 +32694,7 @@ function notebookPanel(entry) {
      entry.q
        ? folioQuestion(entry, true)
        : `<p class="folio-stem">${esc(entry.clue)}</p><div class="folio-end">${returnToSource(entry)}
-     ${entry.lab ? btn('实验报告' + icon('sheet', 16), 'labReport:' + entry.key.split('-')[1], 'text') : btn('开始闯关' + icon('arrow', 16), 'learn:' + (entry.paper?.ids[0] || entry.key), 'text')}</div>`
+     ${entry.lab ? btn('实验报告' + icon('sheet', 16), 'labReport:' + entry.key.split('-')[1], 'text') : btn('开始闯关' + icon('arrow', 16), 'learn:' + (entry.paper?.ids[0] || entry.caseFile?.tasks[0].s.id || entry.key), 'text')}</div>`
    }`
     )
   return (
@@ -31339,7 +32762,8 @@ function viewNotebookPage(item) {
   for (const b of box.querySelectorAll('[data-forecast]'))
     b.onclick = () => {
       const choice = +b.dataset.forecast
-      if (item.pair) correctComparison(item.pair, item.i, choice)
+      if (item.caseFile) correctCaseCheck(item, choice)
+      else if (item.pair) correctComparison(item.pair, item.i, choice)
       else if (item.index !== undefined) {
         const log = labLog(item.index)
         log.test = { choice, day: today(), tries: (log.test?.tries || 0) + 1 }
@@ -31806,6 +33230,7 @@ function upcoming() {
 function weekQueue() {
   const solve = new Map(upcoming()),
     memory = recallSchedule(),
+    apply = caseSchedule(),
     originals = new Map()
   for (const it of sheetRecall()) {
     const d = Math.max(0, db.originals[it.key].due - today())
@@ -31818,9 +33243,10 @@ function weekQueue() {
       lesson = memory.get(d)?.lesson || [],
       exam = memory.get(d)?.exam || []
     const original = originals.get(d) || []
-    const total = qs.length + lesson.length + exam.length + original.length
+    const scenarios = apply.get(d) || []
+    const total = qs.length + lesson.length + exam.length + original.length + scenarios.length
     const date = new Date((today() + d) * 86400000)
-    result.push({ d, qs, lesson, exam, original, total, date })
+    result.push({ d, qs, lesson, exam, original, scenarios, total, date })
   }
   return result
 }
@@ -31834,8 +33260,8 @@ function dayBar(queue) {
   const max = Math.max(1, ...days.map((d) => d.total))
   return `<div class="due-days" role="group" aria-label="未来七天复习安排">
   ${days
-    .map(({ d, qs, lesson, exam, original, total, date }) => {
-      const title = `${dayStamp(today() + d)}　练习 ${qs.length} 题，原理 ${lesson.length} 项，真题口述 ${exam.length} 项，原卷 ${original.length} 题`
+    .map(({ d, qs, lesson, exam, original, scenarios, total, date }) => {
+      const title = `${dayStamp(today() + d)}　练习 ${qs.length} 题，原理 ${lesson.length} 项，真题口述 ${exam.length} 项，原卷 ${original.length} 题，综合变式 ${scenarios.length} 题`
       return btn(
         `<small>${weekDayLabel(d)}</small>
     <span class="due-count">${total || '—'}</span>
@@ -31856,7 +33282,7 @@ function upcomingPanel(queue) {
 }
 function todayReview(queue) {
   const run = currentRun()
-  const { qs, lesson, exam, original } = queue[0],
+  const { qs, lesson, exam, original, scenarios } = queue[0],
     wrong = subQuestions().filter(missed)
   const checks = pendingChecks().length
   const transfer = qs.filter((q) => q.level === 4 && !stat(q).attempts).length
@@ -31881,6 +33307,10 @@ function todayReview(queue) {
     name = `${original.length} 道原题到期`
     desc = '对照原卷再做一次。每组最多 8 题，练完后查看错项和思路。'
     call = action('重做原题', sheetAct('due-' + ss()))
+  } else if (scenarios.length) {
+    name = scenarios.length + ' 道综合变式到期'
+    desc = '上次做过同专题的另一题。试试换一组条件还能否独立完成。'
+    call = action('练习变式', casePath(scenarios[0]))
   } else if (recall) {
     name = `${recall} 项待回忆`
     desc =
@@ -31894,7 +33324,7 @@ function todayReview(queue) {
     call = action('去订正', 'go:errors')
   } else if (checks) {
     name = `${checks} 个判断待辨析`
-    desc = '回到没判断对的变式或实验追问，找出条件改变后的关键差别。'
+    desc = '用新题再看一次易错条件，找出哪一步需要换思路。'
     call = action('继续辨析', 'go:errors/checks')
   } else if (studied) {
     name = '今天没有到期任务'
@@ -31909,7 +33339,9 @@ function todayReview(queue) {
     call = action('入岛诊断', 'diag')
   }
   const side =
-    run && qs.length + recall
+    (run && queue[0].total) ||
+    ((qs.length || recall) && original.length) ||
+    (scenarios.length && qs.length + original.length + recall)
       ? btn('查看到期任务', 'dayQueue:0', 'text')
       : qs.length && recall
         ? btn('另有 ' + recall + ' 项回忆', 'dayQueue:0', 'text')
@@ -31926,7 +33358,7 @@ handlers.intervals = () =>
  <div class="interval-sequence" aria-label="逐步拉开复习间隔">${[1, 3, 7, 14, 30].map((n, i) => `${i ? icon('right', 14) : ''}<b>${n} 天</b>`).join('')}</div>
  <h3>答题</h3><p>独立答对后，按上面的间隔回顾。做错、跳过或使用提示，次日再练。首次做过某关的训练题满 7 天后，会有一道新情境迁移题。</p>
  <h3>原卷作答</h3><p>与练习题采用同样的间隔，单独按正确选项核对。改正一道原题后，次日再复习。</p><h3>口述回忆</h3><p>能独立说出第一步或原理，也会按上面的间隔复习。选择“再想一遍”会留在当日。回忆自评不影响闯关成绩。</p>
- <h3>误区辨析</h3><p>“换个条件”、灯塔挑战、实验追问中答错的判断，集中在错题本的“易混判断”。答对后移出。</p></div>`
+ <h3>综合变式</h3><p>完成同专题的第一题后，隔 3 天提醒练另一题。可以提前练完，已完成就不再提醒。</p><h3>误区辨析</h3><p>课堂变式、灯塔挑战、实验追问、真题对读和综合题暴露的易错点，集中在错题本的“易混判断”。答对后移出。</p></div>`
   )
 handlers.calendar = () => {
   const days = weekQueue().filter((day) => day.total)
@@ -31934,10 +33366,10 @@ handlers.calendar = () => {
     '全部日程',
     `<p>今天包含逾期项。计划随作答更新，点开日期可查看具体内容。</p>` +
       (days
-        .map(({ d, qs, lesson, exam, original, total }) =>
+        .map(({ d, qs, lesson, exam, original, scenarios, total }) =>
           btn(
             `<div><b>${dayStamp(today() + d)}　${weekDayLabel(d)}</b>
-       <small>练习 ${qs.length}　·　原理 ${lesson.length}　·　真题口述 ${exam.length}　·　原卷 ${original.length}</small></div>
+       <small>练习 ${qs.length}　·　原理 ${lesson.length}　·　真题口述 ${exam.length}　·　原卷 ${original.length}${scenarios.length ? '　·　综合 ' + scenarios.length : ''}</small></div>
        <span>${total} 项</span>${icon('right', 16)}`,
             'dayQueue:' + d,
             'reportrow'
@@ -31949,7 +33381,7 @@ handlers.calendar = () => {
 }
 handlers.dayQueue = (value) => {
   const d = +value
-  const { qs, lesson, exam, original, total } = weekQueue()[d]
+  const { qs, lesson, exam, original, scenarios, total } = weekQueue()[d]
   const section = (name, list, what, target) => {
     if (!list.length) return ''
     const data = [...new Set(list.map(what))]
@@ -31962,6 +33394,7 @@ handlers.dayQueue = (value) => {
    ${!total ? '<p>这一天暂时没有安排。</p>' : `<p>${d ? '这是当前预计的任务。每次作答后，日程会跟着更新。' : '包含从前几天顺延的任务，分组完成即可。'}</p>`}
    ${section('练习题', qs, (q) => q.s.name + (q.level === 4 ? ' · 迁移' : ''), 'due')}
    ${section('原卷选择题', original, (it) => examLabel(it), sheetAct('due-' + ss()))}
+   ${section('综合变式', scenarios, (f) => f.title, scenarios.length ? casePath(scenarios[0]) : '')}
    ${section('原理回忆', lesson, (s) => s.name, 'sprintDue:lesson')}
    ${section('真题起手式', exam, (it) => examLabel(it), 'sprintDue:exam')}
    <div class="actions">${btn(icon('time', 16) + '全部日程', 'calendar', 'text')}${btn('如何排期', 'intervals', 'text')}</div></div>`
@@ -31970,11 +33403,16 @@ handlers.dayQueue = (value) => {
 
 function weakLinks() {
   const tasks = []
+  const quick = new Set(
+    pendingChecks()
+      .map((item) => item.s?.id)
+      .filter(Boolean)
+  )
   for (const s of subSkills().filter((s) => !s.custom)) {
     const questions = [...s.qs, s.transfer].filter(Boolean)
     const recent = questions.filter((q) => missed(q) || stat(q).help)
     const count = recent.length
-    const probe = db.probes[s.id]?.weak,
+    const probe = quick.has(s.id),
       concept = db.seen[s.id] === 1
     if (!count && !probe && !concept) continue
     const score =
@@ -32125,6 +33563,7 @@ pages.review = () => {
    ${title('复习计划', '', `<div class="actions">${btn('范围 · ' + esc(rangeName(ss(), currentScope())) + icon('down', 14), 'range', 'text muted')}${btn(icon('time', 16) + '训练记录', 'report', 'btn')}</div>`)}
    <div class="surface revision-head">${todayReview(queue)}${upcomingPanel(queue)}</div>
    ${sheetDoor()}
+   ${caseDoor()}
    <div class="revision-columns"><div>
    <section class="paper-picker">${cardsHeader('自主组卷')}
      <div class="surface">${Object.entries(modeInfo)
@@ -32652,6 +34091,7 @@ handlers.restore = () =>
           'probes',
           'treks',
           'pairs',
+          'cases',
           'originals',
           'examWork',
           'sheets',
@@ -32714,6 +34154,7 @@ handlers.restore = () =>
       !validRecall(x.memory) ||
       !validTreks(x.treks) ||
       !validPairs(x.pairs) ||
+      !validCases(x.cases) ||
       !validAnswerSheets(x) ||
       !validReading(x.examWork) ||
       !validBenches(x.benches) ||

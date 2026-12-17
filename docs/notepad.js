@@ -15,6 +15,7 @@ function figureFrame(raw, caption = '放大图示') {
   )
 }
 function workingDrawing() {
+  if (route === 'cases') return caseDrawing()
   if (route !== 'run') return null
   const r = currentRun()
   if (!r) return null
@@ -139,7 +140,7 @@ function showDrawing(original, initial) {
     }
     $('paperHint').textContent =
       (pen < 0 ? '点 + 放大，拖动查看。选彩笔后可在图上标注。' : '用手指、手写笔或鼠标书写。') +
-      (record ? '本组交卷前保留草稿。' : '关闭后清除标注。')
+      (record ? (route === 'cases' ? '草稿保留至本题重做。' : '本组交卷前保留草稿。') : '关闭后清除标注。')
   }
   function display() {
     zoom = 1
@@ -164,7 +165,7 @@ function showDrawing(original, initial) {
     if (!record) return
     save()
     const toggle = document.querySelector('.pad-open')
-    if (toggle) toggle.outerHTML = padButton(currentQ())
+    if (toggle && route === 'run') toggle.outerHTML = padButton(currentQ())
   }
   function changeZoom(value) {
     const x = (scroll.scrollLeft + scroll.clientWidth / 2 - 10) / viewport.clientWidth

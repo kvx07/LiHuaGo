@@ -174,6 +174,7 @@ function readMore(s) {
       })
       .join('')}</div>
     <div class="actions">${btn(icon('layers', 16) + '本章速记', 'memorize:' + s.code, 'text')}${btn(icon('pen', 16) + '章节测试', 'chapter:' + s.code, 'text')}</div>
+    ${relatedCase(s)}
   </section>`
 }
 function recallCard(s, n) {

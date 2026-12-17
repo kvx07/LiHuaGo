@@ -198,6 +198,7 @@ handlers.restore = () =>
           'probes',
           'treks',
           'pairs',
+          'cases',
           'originals',
           'examWork',
           'sheets',
@@ -260,6 +261,7 @@ handlers.restore = () =>
       !validRecall(x.memory) ||
       !validTreks(x.treks) ||
       !validPairs(x.pairs) ||
+      !validCases(x.cases) ||
       !validAnswerSheets(x) ||
       !validReading(x.examWork) ||
       !validBenches(x.benches) ||

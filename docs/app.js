@@ -118,6 +118,7 @@ function closePop() {
 }
 function render(scroll = true) {
   pauseTime()
+  leaveCase()
   leaveSheet()
   leaveReading()
   chartRoutes.clear()
@@ -138,7 +139,7 @@ function render(scroll = true) {
         : target === 'experiment'
           ? experimentsList[Number(detail)]?.[0]?.[0]
           : stations[target]?.[0]
-  if (['exams', 'expedition', 'pairs', 'sheet', 'item'].includes(route)) deep = target
+  if (['exams', 'expedition', 'pairs', 'sheet', 'item', 'cases'].includes(route)) deep = target
   if (route === 'errors') deep = detail
   if (route === 'course') deep = chapters[target]?.sub
   if (['P', 'C'].includes(deep) && deep !== db.subject) {
@@ -156,7 +157,9 @@ function render(scroll = true) {
           ? ['expedition', '灯塔挑战']
           : route === 'pairs'
             ? ['pairs', '真题对读']
-            : null)
+            : route === 'cases'
+              ? ['cases', '跨章综合题']
+              : null)
   document.title =
     (route === 'lesson'
       ? bySkill[args[0]]?.name || '知识讲解'
@@ -182,6 +185,7 @@ function render(scroll = true) {
               (route === k ||
               (route === 'lesson' && k === 'course') ||
               (['pairs', 'sheet', 'item'].includes(route) && k === 'exams') ||
+              (route === 'cases' && k === 'review') ||
               (route === 'expedition' && k === 'home')
                 ? 'aria-current="page"'
                 : '') +
@@ -259,7 +263,7 @@ handlers.sub = (k) => {
             ? 'course'
             : route === 'item'
               ? 'exams/' + k
-              : ['expedition', 'pairs', 'sheet'].includes(route)
+              : ['expedition', 'pairs', 'sheet', 'cases'].includes(route)
                 ? route + '/' + k
                 : navs.some((a) => a[0] === route)
                   ? route

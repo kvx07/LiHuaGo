@@ -92,7 +92,7 @@ INSTALL = r"""() => {
     need(comparisonList().every(p=>db.pairs[p.id].best===0),'notebook cannot rewrite scores')
     return n
  }
- window.pairQA={need,one,act,pick,width,sweep,correct}
+ window.pairQA={need,one,act,pick,width,fig,sweep,correct}
 }"""
 
 

@@ -245,6 +245,7 @@ function hasStudied(sub = ss()) {
     db.scope[sub] ||
     db.last[sub] ||
     db.focus[sub] ||
+    Object.entries(db.cases).some(([key, r]) => key[0] === sub && r.rounds) ||
     db.history.some(([key]) => key[0] === sub) ||
     Object.keys(db.seen).some((id) => id[0] === sub)
   )

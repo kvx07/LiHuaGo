@@ -108,7 +108,7 @@ function bridge(s) {
 function pathsPane() {
   return (
     '<section class="sect">' +
-    cardsHeader('跨章串联') +
+    cardsHeader('跨章串联', 'go:cases/' + ss(), '综合大题') +
     links
       .filter((l) => l.sub === ss())
       .map(
@@ -124,7 +124,10 @@ function pathsPane() {
           '</p><ol>' +
           l.ids.map((k) => '<li>' + esc(bySkill[k].name) + '</li>').join('') +
           '</ol>' +
-          btn('开始串联' + icon('arrow'), 'chain:' + l.i, 'text') +
+          '<div class="actions">' +
+          btn('分项练习' + icon('arrow'), 'chain:' + l.i, 'text') +
+          btn('共用材料 · 四问', casePath(chooseCase(l)), 'btn mini') +
+          '</div>' +
           '</details>'
       )
       .join('') +

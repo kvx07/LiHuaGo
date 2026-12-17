@@ -113,6 +113,7 @@ function initial() {
     sheets: {},
     sheetLog: {},
     pairs: {},
+    cases: {},
     runs: {},
     last: {},
     experiments: {},
