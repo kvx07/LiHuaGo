@@ -95,6 +95,12 @@ for(const p of [...papers,...fieldExamples.map(it=>it.p)]){
  }
  for (const it of p.items){
    const key=it.key
+   const letters=answerLetters(it), format=choiceFormat(it)
+   if(letters){
+     assert(/^A?B?C?D?$/.test(letters) && !p.extra && it.method.includes(letters),key+' 选择题答案')
+     assert(format!=='单选'||letters.length===1,key+' 单选题答案')
+     assert(format!=='多选'||letters.length>1,key+' 多选题答案')
+   }
    if(p.sub==='P'){
      const pdf=studentBooklet(it)
      assert(pdf&&pdf.page>0&&pdf.last>=pdf.page&&pdf.url.endsWith('#page='+pdf.page),key+' student edition')

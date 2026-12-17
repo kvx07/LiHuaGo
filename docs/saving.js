@@ -42,6 +42,8 @@ const progressStore = (() => {
   }
   function protectedEntry(name, key) {
     return (
+      (name === 'examWork' && route === 'item' && readingOriginal?.key === key) ||
+      (name === 'sheets' && route === 'sheet' && liveSheet?.id === key) ||
       (name === 'pairs' && route === 'pairs' && args[1] === key) ||
       (name === 'runs' && route === 'run' && key === ss()) ||
       (name === 'treks' && route === 'expedition' && key === ss()) ||

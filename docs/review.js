@@ -13,15 +13,22 @@ function upcoming() {
 }
 function weekQueue() {
   const solve = new Map(upcoming()),
-    memory = recallSchedule()
+    memory = recallSchedule(),
+    originals = new Map()
+  for (const it of sheetRecall()) {
+    const d = Math.max(0, db.originals[it.key].due - today())
+    if (!originals.has(d)) originals.set(d, [])
+    originals.get(d).push(it)
+  }
   const result = []
   for (let d = 0; d <= 30; d++) {
     const qs = solve.get(d) || [],
       lesson = memory.get(d)?.lesson || [],
       exam = memory.get(d)?.exam || []
-    const total = qs.length + lesson.length + exam.length
+    const original = originals.get(d) || []
+    const total = qs.length + lesson.length + exam.length + original.length
     const date = new Date((today() + d) * 86400000)
-    result.push({ d, qs, lesson, exam, total, date })
+    result.push({ d, qs, lesson, exam, original, total, date })
   }
   return result
 }
@@ -35,8 +42,8 @@ function dayBar(queue) {
   const max = Math.max(1, ...days.map((d) => d.total))
   return `<div class="due-days" role="group" aria-label="未来七天复习安排">
   ${days
-    .map(({ d, qs, lesson, exam, total, date }) => {
-      const title = `${dayStamp(today() + d)}　练习 ${qs.length} 题，原理 ${lesson.length} 项，真题 ${exam.length} 项`
+    .map(({ d, qs, lesson, exam, original, total, date }) => {
+      const title = `${dayStamp(today() + d)}　练习 ${qs.length} 题，原理 ${lesson.length} 项，真题口述 ${exam.length} 项，原卷 ${original.length} 题`
       return btn(
         `<small>${weekDayLabel(d)}</small>
     <span class="due-count">${total || '—'}</span>
@@ -48,7 +55,7 @@ function dayBar(queue) {
       )
     })
     .join('')}</div>
-  <div class="chart-label"><span>练习题</span><span>口述回忆</span><small>数字为到期项数</small></div>`
+  <div class="chart-label"><span>练习与原卷</span><span>口述回忆</span><small>数字为到期项数</small></div>`
 }
 function upcomingPanel(queue) {
   return `<section class="revision-calendar"><div class="rowhead">
@@ -57,7 +64,7 @@ function upcomingPanel(queue) {
 }
 function todayReview(queue) {
   const run = currentRun()
-  const { qs, lesson, exam } = queue[0],
+  const { qs, lesson, exam, original } = queue[0],
     wrong = subQuestions().filter(missed)
   const checks = pendingChecks().length
   const transfer = qs.filter((q) => q.level === 4 && !stat(q).attempts).length
@@ -78,6 +85,10 @@ function todayReview(queue) {
     desc =
       (transfer ? `含 ${transfer} 道一周后的迁移题。` : '') + '每组最多 8 题，先做曾经出错和用过提示的题。'
     call = action('开始回顾', 'due')
+  } else if (original.length) {
+    name = `${original.length} 道原题到期`
+    desc = '对照原卷再做一次。每组最多 8 题，练完后查看错项和思路。'
+    call = action('重做原题', sheetAct('due-' + ss()))
   } else if (recall) {
     name = `${recall} 项待回忆`
     desc =
@@ -122,7 +133,7 @@ handlers.intervals = () =>
  <div class="interval-rule"><p>答题和回忆分开安排。每次复习后都会按最新结果更新时间。当天反复做对，间隔最多增加一次。</p>
  <div class="interval-sequence" aria-label="逐步拉开复习间隔">${[1, 3, 7, 14, 30].map((n, i) => `${i ? icon('right', 14) : ''}<b>${n} 天</b>`).join('')}</div>
  <h3>答题</h3><p>独立答对后，按上面的间隔回顾。做错、跳过或使用提示，次日再练。首次做过某关的训练题满 7 天后，会有一道新情境迁移题。</p>
- <h3>口述回忆</h3><p>能独立说出第一步或原理，也会按上面的间隔复习。选择“再想一遍”会留在当日。回忆自评不影响闯关成绩。</p>
+ <h3>原卷作答</h3><p>与练习题采用同样的间隔，单独按正确选项核对。改正一道原题后，次日再复习。</p><h3>口述回忆</h3><p>能独立说出第一步或原理，也会按上面的间隔复习。选择“再想一遍”会留在当日。回忆自评不影响闯关成绩。</p>
  <h3>误区辨析</h3><p>“换个条件”、灯塔挑战、实验追问中答错的判断，集中在错题本的“易混判断”。答对后移出。</p></div>`
   )
 handlers.calendar = () => {
@@ -131,10 +142,10 @@ handlers.calendar = () => {
     '全部日程',
     `<p>今天包含逾期项。计划随作答更新，点开日期可查看具体内容。</p>` +
       (days
-        .map(({ d, qs, lesson, exam, total }) =>
+        .map(({ d, qs, lesson, exam, original, total }) =>
           btn(
             `<div><b>${dayStamp(today() + d)}　${weekDayLabel(d)}</b>
-       <small>练习 ${qs.length}　·　原理 ${lesson.length}　·　真题 ${exam.length}</small></div>
+       <small>练习 ${qs.length}　·　原理 ${lesson.length}　·　真题口述 ${exam.length}　·　原卷 ${original.length}</small></div>
        <span>${total} 项</span>${icon('right', 16)}`,
             'dayQueue:' + d,
             'reportrow'
@@ -146,7 +157,7 @@ handlers.calendar = () => {
 }
 handlers.dayQueue = (value) => {
   const d = +value
-  const { qs, lesson, exam, total } = weekQueue()[d]
+  const { qs, lesson, exam, original, total } = weekQueue()[d]
   const section = (name, list, what, target) => {
     if (!list.length) return ''
     const data = [...new Set(list.map(what))]
@@ -158,6 +169,7 @@ handlers.dayQueue = (value) => {
     `<div class="day-detail">
    ${!total ? '<p>这一天暂时没有安排。</p>' : `<p>${d ? '这是当前预计的任务。每次作答后，日程会跟着更新。' : '包含从前几天顺延的任务，分组完成即可。'}</p>`}
    ${section('练习题', qs, (q) => q.s.name + (q.level === 4 ? ' · 迁移' : ''), 'due')}
+   ${section('原卷选择题', original, (it) => examLabel(it), sheetAct('due-' + ss()))}
    ${section('原理回忆', lesson, (s) => s.name, 'sprintDue:lesson')}
    ${section('真题起手式', exam, (it) => examLabel(it), 'sprintDue:exam')}
    <div class="actions">${btn(icon('time', 16) + '全部日程', 'calendar', 'text')}${btn('如何排期', 'intervals', 'text')}</div></div>`
@@ -320,6 +332,7 @@ pages.review = () => {
   $('app').innerHTML = `
    ${title('复习计划', '', `<div class="actions">${btn('范围 · ' + esc(rangeName(ss(), currentScope())) + icon('down', 14), 'range', 'text muted')}${btn(icon('time', 16) + '训练记录', 'report', 'btn')}</div>`)}
    <div class="surface revision-head">${todayReview(queue)}${upcomingPanel(queue)}</div>
+   ${sheetDoor()}
    <div class="revision-columns"><div>
    <section class="paper-picker">${cardsHeader('自主组卷')}
      <div class="surface">${Object.entries(modeInfo)

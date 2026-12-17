@@ -63,7 +63,12 @@ function recallCount(kind) {
 function selectRecall(kind, scope = 'normal') {
   const exam = kind === 'exam',
     marked = recallMarks(kind)
-  let source = route === 'exams' && exam ? selectedItems() : recallPool(kind)
+  let source =
+    route === 'exams' && exam
+      ? examView.mode === 'extra'
+        ? selectedExtras()
+        : selectedItems()
+      : recallPool(kind)
   if (route === 'home' || route === 'review') {
     const topics = new Set(rangeSkills().map((s) => s.id))
     source = source.filter(
@@ -122,7 +127,7 @@ function showQuick() {
       '本组回忆完成',
       `<div class="quick-result"><h3>独立想出 ${list.length - missed.length} / ${list.length}　·　${elapsed(time)}</h3>
      <p>${missed.length ? '点开回看讲解，也可以先把没想起来的几题再练一次。' : '已经排好下次回忆。试着独立做一道同模型的题。'}</p>
-     <div class="related">${missed.map((it) => btn(icon('book', 15) + esc(exam ? examLabel(it) : it.name), 'go:lesson/' + (exam ? it.ids[0] : it.id), 'text')).join('')}</div>
+     <div class="related">${missed.map((it) => btn(icon('book', 15) + esc(exam ? examLabel(it) : it.name), exam ? itemAct(it) : 'go:lesson/' + it.id, 'text')).join('')}</div>
      <div class="actions">${again}${action('再来一组', 'sprint:' + kind)}</div></div>`
     )
     return

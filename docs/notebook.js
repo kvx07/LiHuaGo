@@ -105,18 +105,20 @@ function savedNotices() {
     if (!text) continue
     const lab = labNotes(key),
       q = questions[key],
-      s = q?.s || bySkill[key]
+      paper = pastItems[key],
+      s = q?.s || bySkill[key] || bySkill[paper?.ids[0]]
     const code = lab?.[0] || s?.code
     if (!code || code[0] !== ss()) continue
-    const kind = lab ? '实验结论' : q ? '解题笔记' : '课堂笔记'
+    const kind = paper ? '真题笔记' : lab ? '实验结论' : q ? '解题笔记' : '课堂笔记'
     list.push({
       key,
       code,
       day,
       kind,
       text,
-      title: lab ? lab[1] : s.name,
-      clue: lab ? lab[2] : q ? q.text : s.lead,
+      title: paper ? examLabel(paper) : lab ? lab[1] : s.name,
+      paper,
+      clue: paper ? paper.task : lab ? lab[2] : q ? q.text : s.lead,
       q,
       s,
       lab,
@@ -217,6 +219,7 @@ function visibleCards(cards = errorCards(errorTab)) {
 }
 const errList = () => (errorTab < 4 ? visibleCards().map((e) => e.q) : [])
 function returnToSource(entry) {
+  if (entry.paper) return btn('回看原题' + icon('right', 16), itemAct(entry.paper), 'text')
   if (entry.pair) return btn('回看对读' + icon('right', 16), 'go:pairs/' + ss() + '/' + entry.pair.id, 'text')
   if (entry.index !== undefined || entry.lab)
     return btn(
@@ -292,7 +295,7 @@ function notebookPanel(entry) {
      entry.q
        ? folioQuestion(entry, true)
        : `<p class="folio-stem">${esc(entry.clue)}</p><div class="folio-end">${returnToSource(entry)}
-     ${entry.lab ? btn('实验报告' + icon('sheet', 16), 'labReport:' + entry.key.split('-')[1], 'text') : btn('开始闯关' + icon('arrow', 16), 'learn:' + entry.key, 'text')}</div>`
+     ${entry.lab ? btn('实验报告' + icon('sheet', 16), 'labReport:' + entry.key.split('-')[1], 'text') : btn('开始闯关' + icon('arrow', 16), 'learn:' + (entry.paper?.ids[0] || entry.key), 'text')}</div>`
    }`
     )
   return (
@@ -492,6 +495,7 @@ pages.errors = (slug) => {
   if (!codes.has(st.chapter)) st.chapter = ''
   if (!categories.includes(st.filter)) st.filter = ''
   $('app').innerHTML = `${title('错题本', bookTips[errorTab])}
+ ${errorTab === 0 ? sheetDoor('errors') : ''}
  <div id="bookTabs" role="group" aria-label="错题与笔记分类"></div>
  <div class="book-tools" ${entries.length ? '' : 'hidden'}>
   <div class="book-query"><label class="search">${icon('search', 17)}

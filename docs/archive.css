@@ -1,0 +1,625 @@
+/* 真题检索与研读。分值、频率、练习类型各有固定位置。 */
+.exam-doors {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(215px, 1fr));
+  gap: 13px;
+  margin: 20px 0 24px;
+}
+.exam-gateway {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  text-align: left;
+  padding: 16px 19px;
+  border-radius: 10px;
+}
+.exam-gateway:hover {
+  border-color: #8aada6;
+  background: #fcfffd;
+}
+.exam-gateway span {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  flex: 1;
+}
+.exam-gateway small {
+  font-size: 13px;
+}
+.exam-gateway b {
+  font-size: 16px;
+  color: var(--deep);
+}
+.exam-gateway > svg:last-child {
+  color: #67847d;
+}
+.exams .pagehead {
+  margin-bottom: 12px;
+}
+.exams .pagehead p {
+  margin-top: 6px;
+}
+.exams .exambars {
+  margin-top: 18px;
+}
+.exams .item-wrap {
+  min-width: 0;
+}
+.exams .exambars .segments {
+  max-width: 100%;
+}
+.exams .segments button {
+  font-size: 14px;
+}
+.exams select {
+  min-width: 0;
+}
+.exams .actions {
+  min-width: 0;
+}
+.exams .exambars select {
+  max-width: min(195px, 100%);
+}
+.exams .continue-work {
+  padding: 0 5px;
+}
+.papergrid aside {
+  max-height: calc(100vh - 55px);
+  overflow: auto;
+  position: sticky;
+  top: 18px;
+  padding-right: 6px;
+  scrollbar-width: thin;
+  scrollbar-color: #abc6bb transparent;
+}
+.papergrid .book {
+  font-variant-numeric: tabular-nums;
+  gap: 6px;
+  font-size: 14px;
+  text-align: left;
+}
+.papergrid .book.active {
+  font-weight: 650;
+}
+.exams .paperbody {
+  margin: 0;
+  padding: 24px 30px;
+}
+.exams .paperbody > .rowhead {
+  gap: 12px;
+}
+.archive-title h2 {
+  font: 700 23px/1.6 var(--serif);
+}
+.archive-title .btn {
+  font-size: 14px;
+}
+.paper-strip {
+  margin: 18px 0;
+}
+.paper-strip > div,
+.paper-strip small,
+.paper-jumps,
+.batch-end {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.paper-strip > div + div {
+  margin-top: 7px;
+  flex-wrap: wrap;
+  gap: 4px 15px;
+}
+.paper-strip > div i {
+  display: block;
+  height: 6px;
+  border-radius: 1px;
+}
+.paper-strip .difficulty0 {
+  background: #70baa7;
+}
+.paper-strip .difficulty1 {
+  background: #377c81;
+}
+.paper-strip .difficulty2 {
+  background: #cc8455;
+}
+.paper-strip small {
+  font-size: 13px;
+  gap: 6px;
+}
+.paper-strip small i {
+  width: 8px;
+  height: 8px;
+}
+.paper-jumps {
+  flex-wrap: wrap;
+  gap: 5px;
+  margin: 12px 0 18px;
+}
+.paper-jumps button {
+  font:
+    500 13px ui-monospace,
+    monospace;
+  color: var(--deep);
+  background: #f0f5f2;
+  border-radius: 4px;
+  padding: 6px;
+  min-width: 34px;
+  min-height: 33px;
+}
+.paper-jumps button:hover {
+  background: var(--light);
+  color: var(--accent);
+}
+.paper-foot,
+.rowhead.batch-end,
+.paperbody > .batch-end {
+  border-top: 1px solid var(--line);
+  padding: 14px 0 0;
+  margin: 0;
+}
+.paperbody > .batch-end {
+  justify-content: flex-end;
+}
+.example-window,
+.examitem {
+  scroll-margin-top: 16px;
+}
+.example-window {
+  outline: 0;
+}
+.examitem:focus {
+  outline: 2px solid #97c5b7;
+  outline-offset: 5px;
+  border-radius: 5px;
+}
+.example-window .batch-head {
+  margin: 17px 0 0;
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 14px;
+  gap: 8px;
+}
+.example-window .batch-end {
+  margin-bottom: 12px;
+}
+.batch-head select {
+  font-size: 13px;
+  max-width: 100%;
+  height: 36px;
+  padding: 5px 7px;
+}
+.batch-end .text svg {
+  transform: rotate(180deg);
+}
+.exams .study-drafts {
+  margin: 6px 0 16px;
+}
+.exams .sourcebar .student-paper + .text,
+.lesson .sourcebar .student-paper + .text {
+  margin-left: auto;
+}
+.exams .sourcebar .btn,
+.lesson .sourcebar .btn {
+  margin-left: 0;
+}
+.sourcebar {
+  gap: 4px 16px;
+}
+.read-original {
+  display: grid;
+  grid-template-columns: minmax(0, 1.27fr) minmax(0, 1fr);
+  align-items: start;
+  gap: 20px;
+}
+.read-original .sheet-task {
+  padding: 24px 27px;
+  overflow-wrap: anywhere;
+}
+.read-original .sheet-task h2 {
+  font-size: 19px;
+  line-height: 1.78;
+  font-weight: 550;
+  margin: 6px 0 11px;
+  color: var(--deep);
+}
+.item .pagehead h1 {
+  font-size: 27px;
+}
+.read-original .sheet-source-card {
+  gap: 12px;
+  padding: 19px;
+}
+.read-original .sheet-source-card > svg {
+  width: 32px;
+}
+.item .sheet-from {
+  margin: 10px 0;
+}
+.paper-thinking {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+}
+.paper-thinking > article {
+  padding: 21px 25px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.paper-thinking h2 {
+  display: flex;
+  gap: 11px;
+  align-items: center;
+  font-size: 18px;
+}
+.paper-thinking label {
+  display: block;
+  font-size: 15px;
+  color: #45605a;
+  margin: 13px 0;
+}
+.paper-thinking textarea {
+  display: block;
+  width: 100%;
+  line-height: 1.7;
+}
+.paper-thinking textarea[readonly] {
+  background: #fafbf9;
+  outline: none;
+}
+.work-control,
+.read-next {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 5px;
+}
+.work-control {
+  min-height: 32px;
+}
+.work-control small {
+  font-size: 13px;
+}
+#moveCheck {
+  margin-top: 10px;
+}
+#moveHint,
+.reason-method {
+  font-size: 15px;
+  background: #eff6f2;
+  padding: 14px 17px;
+  line-height: 1.9;
+  border-radius: 8px;
+}
+#moveHint {
+  margin: 5px 0 16px;
+}
+.reasoning {
+  scroll-margin-top: 16px;
+  outline: none;
+}
+.reason-method {
+  margin: 14px 0 6px;
+}
+.reasoning .examcredits small,
+.reasoning .examcredits p,
+.reasoning .examcredits .text {
+  font-size: 13px;
+}
+.reasoning .examcredits p {
+  color: #854323;
+}
+.reason-points summary {
+  padding: 13px 0;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 15px;
+}
+.reason-points details {
+  border-top: 1px solid var(--line);
+}
+.reason-points p,
+.move-assess p {
+  font-size: 15px;
+  margin-bottom: 10px;
+}
+.reason-points .actions {
+  margin-bottom: 7px;
+}
+.move-assess {
+  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+  padding: 15px 0;
+  margin: 8px 0;
+}
+.move-assess .btn {
+  font-size: 14px;
+  min-height: 38px;
+}
+.move-assess small {
+  display: block;
+  margin: 12px 0 0;
+  font-size: 13px;
+}
+.move-assess .btn[aria-pressed='true'] {
+  border-color: #529d8a;
+  color: var(--accent);
+  background: #edf8f3;
+}
+.last-write {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+#itemNoteSlot:not(:empty) {
+  margin: 15px 0 0;
+}
+.paper-outlets {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr));
+  gap: 14px;
+  margin: 16px 0;
+}
+.paper-outlets .pair-door {
+  margin: 0;
+  min-width: 0;
+}
+.next-original {
+  font-size: 14px;
+}
+.next-original b {
+  margin-bottom: 6px;
+}
+.associate-art {
+  margin: 10px auto 14px;
+  line-height: 1.5;
+  text-align: center;
+  max-width: 460px;
+}
+.associate-art figcaption {
+  font-size: 12px;
+  color: var(--muted);
+  margin-top: 4px;
+}
+.associate-art .island-fig {
+  margin: 0;
+  max-width: 100%;
+}
+.associate-art .island-fig svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.read-next {
+  margin-top: 16px;
+  flex-wrap: wrap;
+}
+@media (max-width: 960px) {
+  .read-original {
+    grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+    gap: 14px;
+  }
+  .read-original .sheet-task,
+  .paper-thinking > article {
+    padding: 19px;
+  }
+  .read-original .sheet-source-card > svg {
+    display: none;
+  }
+  .exam-gateway {
+    gap: 10px;
+    padding: 14px;
+  }
+  .exams .exambars .segments button {
+    padding: 7px 10px;
+  }
+}
+@media (max-width: 760px) {
+  .read-original {
+    display: block;
+  }
+  .paper-thinking {
+    margin-top: 12px;
+  }
+  .papergrid aside {
+    position: static;
+    max-height: none;
+    padding: 0 0 5px;
+    scrollbar-width: none;
+  }
+  .exams .paperbody {
+    padding: 20px;
+  }
+  .exam-doors {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+    margin: 14px 0 18px;
+  }
+  .exam-doors:has(> .exam-gateway:nth-child(2):last-child) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .exam-gateway {
+    display: grid;
+    justify-items: center;
+    text-align: center;
+    gap: 5px;
+    padding: 11px 6px;
+  }
+  .exam-gateway b {
+    font-size: 14px;
+  }
+  .exam-gateway small,
+  .exam-gateway svg:last-child {
+    display: none;
+  }
+  .exam-gateway > svg:first-child {
+    width: 30px;
+    height: 30px;
+  }
+  .exams .exambars .segments,
+  .exams .exambars .actions {
+    width: 100%;
+  }
+  .exams .exambars .segments button,
+  .exams .exambars select {
+    flex: 1;
+  }
+  .exams .exambars .actions {
+    flex-wrap: nowrap;
+    justify-content: flex-start;
+  }
+  .exams .exambars .actions .text {
+    flex: none;
+  }
+  .exams .exambars select {
+    max-width: 100%;
+  }
+  .exams .pagehead {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    align-items: start;
+    gap: 5px;
+    position: relative;
+  }
+  .exams .pagehead h1 {
+    padding-right: 90px;
+  }
+  .exams .pagehead > .text {
+    position: absolute;
+    top: 0;
+    right: 0;
+  }
+  .exams .pagehead p {
+    font-size: 13px;
+  }
+  .paper-jumps button {
+    min-width: 36px;
+    min-height: 36px;
+  }
+}
+@media (max-width: 520px) {
+  .item .pagehead h1 {
+    font-size: 22px;
+  }
+  .item .lessontrail {
+    gap: 3px 9px;
+  }
+  .item .lessontrail .actions {
+    gap: 8px;
+  }
+  .item .lessontrail small {
+    font-size: 12px;
+  }
+  .read-original .sheet-task,
+  .paper-thinking > article {
+    padding: 16px;
+  }
+  .read-original .sheet-task h2 {
+    font-size: 17px;
+  }
+  .paper-thinking .actions {
+    gap: 8px 12px;
+  }
+  .exams .exambars .segments button {
+    font-size: 13px;
+    padding: 7px 2px;
+  }
+  .exams .exambars .segments {
+    padding: 3px;
+  }
+  .exams .exambars select {
+    font-size: 13px;
+  }
+  .exams .paperbody {
+    padding: 16px;
+  }
+  .exams .sourcebar,
+  .lesson .sourcebar {
+    gap: 5px 12px;
+  }
+  .exams .sourcebar .text,
+  .lesson .sourcebar .text {
+    font-size: 13px;
+  }
+  .archive-title h2 {
+    font-size: 20px;
+  }
+  .paper-strip small {
+    font-size: 12px;
+  }
+  .paper-strip > div + div {
+    gap: 6px 10px;
+  }
+  .rowhead.topiclinks {
+    gap: 3px 10px;
+  }
+  .sourcebar .btn.mini {
+    padding: 5px 7px;
+  }
+  .item .work-control .text {
+    font-size: 13px;
+  }
+}
+@media (max-width: 375px) {
+  .exams .pagehead p {
+    font-size: 12px;
+  }
+  .exams .exambars .segments button {
+    font-size: 12px;
+  }
+  .exams .search input {
+    font-size: 13px;
+  }
+  .exams .paperbody {
+    padding: 14px;
+  }
+  .item .sheet-source-card {
+    padding: 13px;
+  }
+  .exams .batch-end {
+    gap: 6px;
+  }
+  .example-window .batch-head select {
+    max-width: 142px;
+  }
+  .exams .annual {
+    gap: 6px;
+  }
+  .exams .annual small,
+  .exams .annual b {
+    font-size: 12px;
+  }
+}
+
+.exams .browse-pages {
+  gap: 4px;
+}
+.exams .browse-pages select {
+  font-size: 13px;
+  background: #fff;
+  min-width: 0;
+  max-width: 86px;
+  height: 34px;
+  padding: 4px;
+  border-color: #dce4df;
+}
+@media (max-width: 400px) {
+  .exams .batch-head {
+    gap: 4px;
+  }
+  .exams .batch-head > select {
+    font-size: 12px;
+    padding-inline: 4px;
+    max-width: 122px;
+  }
+  .exams .browse-pages {
+    gap: 0;
+  }
+  .exams .browse-pages select {
+    font-size: 12px;
+    max-width: 73px;
+  }
+}

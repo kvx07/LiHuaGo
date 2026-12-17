@@ -198,6 +198,10 @@ handlers.restore = () =>
           'probes',
           'treks',
           'pairs',
+          'originals',
+          'examWork',
+          'sheets',
+          'sheetLog',
         ].filter((k) => Object.hasOwn(x, k)),
       ]
     if (
@@ -256,6 +260,8 @@ handlers.restore = () =>
       !validRecall(x.memory) ||
       !validTreks(x.treks) ||
       !validPairs(x.pairs) ||
+      !validAnswerSheets(x) ||
+      !validReading(x.examWork) ||
       !validBenches(x.benches) ||
       x.reports.some(
         (r) =>

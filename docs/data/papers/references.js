@@ -26,6 +26,7 @@ function fixedSource(item) {
 const proofBase =
   'https://github.com/qingshuo/China-Gaokao-Papers-Collection/blob/b33ea3dd5427afa963a944808d3a6c0183fc454e/papers/'
 const paperProofs = {
+  'P2023-天津-8': ['归档题型栏误标单选。题干问“正确的有”，题目答案和逐项解析均支持 A、D。按多选核对。'],
   'P2023-湖北-7': [
     '归档解析的横坐标差漏写了 20 cm。按题干 b 的横坐标 120 cm 计算，120＋40/3＝400/3，确为 4/3 个波长。',
   ],
@@ -98,5 +99,36 @@ function answerLetters(item) {
     const link = chemistrySource(item)
     return link?.enabled ? link.choice : ''
   }
-  return item.method.match(/选\s*([A-D]+)[。.]?\s*$/)?.[1] || ''
+  return physicsChoices[item.p.id]?.[item.num - 1] || ''
+}
+// A range comes from a section boundary, never from how many letters an item
+// happens to have. For instance, Shandong chemistry permits one OR two.
+function choiceFormat(item) {
+  if (!answerLetters(item)) return ''
+  const { year, region, sub } = item.p,
+    n = item.num
+  if (sub === 'C') {
+    const from =
+      region === '山东'
+        ? 11
+        : region === '海南'
+          ? 9
+          : year === 2022 && region === '河北'
+            ? 10
+            : year === 2022 && region === '湖南'
+              ? 11
+              : Infinity
+    if (n >= from) return '可多选'
+    if (year === 2022 && region === '福建') return '按卷要求'
+    return '单选'
+  }
+  if (['北京', '上海', '江苏'].includes(region)) return '单选'
+  const cutoff = region.startsWith('浙江')
+    ? year >= 2025
+      ? 10
+      : 13
+    : region === '湖南' && year < 2026
+      ? 6
+      : { 天津: 5, 山东: 8, 福建: 4, 海南: 8, 安徽: 8 }[region] || 7
+  return n > cutoff ? '多选' : '单选'
 }

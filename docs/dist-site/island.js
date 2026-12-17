@@ -121,6 +121,8 @@ function closePop() {
 }
 function render(scroll = true) {
   pauseTime()
+  leaveSheet()
+  leaveReading()
   chartRoutes.clear()
   islandMotion.reset()
   viewToken++
@@ -139,7 +141,7 @@ function render(scroll = true) {
         : target === 'experiment'
           ? experimentsList[Number(detail)]?.[0]?.[0]
           : stations[target]?.[0]
-  if (route === 'exams' || route === 'expedition' || route === 'pairs') deep = target
+  if (['exams', 'expedition', 'pairs', 'sheet', 'item'].includes(route)) deep = target
   if (route === 'errors') deep = detail
   if (route === 'course') deep = chapters[target]?.sub
   if (['P', 'C'].includes(deep) && deep !== db.subject) {
@@ -149,7 +151,15 @@ function render(scroll = true) {
   const playing = route === 'run'
   const current =
     navs.find((v) => v[0] === route) ||
-    (route === 'expedition' ? ['expedition', '灯塔挑战'] : route === 'pairs' ? ['pairs', '真题对读'] : null)
+    (route === 'item'
+      ? ['item', '真题研读']
+      : route === 'sheet'
+        ? ['sheet', '真题实战']
+        : route === 'expedition'
+          ? ['expedition', '灯塔挑战']
+          : route === 'pairs'
+            ? ['pairs', '真题对读']
+            : null)
   document.title =
     (route === 'lesson'
       ? bySkill[args[0]]?.name || '知识讲解'
@@ -174,7 +184,7 @@ function render(scroll = true) {
               '" ' +
               (route === k ||
               (route === 'lesson' && k === 'course') ||
-              (route === 'pairs' && k === 'exams') ||
+              (['pairs', 'sheet', 'item'].includes(route) && k === 'exams') ||
               (route === 'expedition' && k === 'home')
                 ? 'aria-current="page"'
                 : '') +
@@ -250,11 +260,13 @@ handlers.sub = (k) => {
           ? 'errors/' + args[0] + '/' + k
           : route === 'lesson'
             ? 'course'
-            : route === 'expedition' || route === 'pairs'
-              ? route + '/' + k
-              : navs.some((a) => a[0] === route)
-                ? route
-                : 'home',
+            : route === 'item'
+              ? 'exams/' + k
+              : ['expedition', 'pairs', 'sheet'].includes(route)
+                ? route + '/' + k
+                : navs.some((a) => a[0] === route)
+                  ? route
+                  : 'home',
       true
     )
   }
@@ -438,6 +450,8 @@ const progressStore = (() => {
   }
   function protectedEntry(name, key) {
     return (
+      (name === 'examWork' && route === 'item' && readingOriginal?.key === key) ||
+      (name === 'sheets' && route === 'sheet' && liveSheet?.id === key) ||
       (name === 'pairs' && route === 'pairs' && args[1] === key) ||
       (name === 'runs' && route === 'run' && key === ss()) ||
       (name === 'treks' && route === 'expedition' && key === ss()) ||
@@ -8298,7 +8312,20 @@ function examVisualC(item) {
 // exams.js
 'use strict'
 const difficulty = ['', '基础判断', '多步变式', '跨章综合']
-let examView = { sub: '', region: '', year: '', mode: 'rank', search: '', sort: 'score', page: '' }
+function blankExamView(sub) {
+  return {
+    sub,
+    region: '',
+    year: '',
+    mode: 'rank',
+    search: '',
+    sort: 'score',
+    page: '',
+    cursor: 0,
+    topicFilters: {},
+  }
+}
+let examView = blankExamView('')
 function paperDiagram(item) {
   return item.p.sub === 'P' ? examVisualP(item) : examVisualC(item)
 }
@@ -8362,17 +8389,18 @@ function examLabel(item) {
 }
 function questionCard(item, topic = '') {
   const { p, ids, task, method, points, level, weight, key, split } = item
-  const seen = db.examStudy[key]
+  const seen = db.examStudy[key],
+    figure = paperDiagram(item)
   const primary = ids[0]
   const owner = bySkill[topic || primary]
   return `<article class="examitem" data-paper="${esc(key)}">
    <div class="examinfo"><b>${esc(examLabel(item))}</b><small>${weight < 1 ? '选考 · ' : ''}${points == null ? '题分未标注' : (split ? '约 ' : '') + points + ' 分' + (split ? '（均摊）' : '')}　${difficulty[level]}${p.extra ? ' · 补充例题' : topic && topic !== primary ? ' · 关联考点' : ''}</small></div>
-   <p>${esc(task)}</p>${paperDiagram(item)}
+   <p>${esc(task)}</p>${figure}
    <details class="solution"><summary>${icon('bolt', 16)}快速解题思路${icon('down', 14)}</summary>
-   <p>${esc(method)}</p>${sourceCredit(item)}
+   <p>${esc(method)}</p>${!figure ? companionArt(item) : ''}${sourceCredit(item)}
    <div class="studyvote"><small>这道题的切入点能独立想出吗？</small>${selfRate('exam', key, seen)}</div>
    <div class="related">${ids.map((id) => btn(icon('book', 15) + esc(bySkill[id].name), 'go:lesson/' + id, 'text')).join('')}</div></details>
-   <div class="sourcebar">${examSource(item)}${chemistrySource(item)?.choice && !answerLetters(item) && !p.extra ? '<small>仅研读</small>' : ''}${btn('练同类题' + icon('arrow', 15), 'learn:' + owner.id, 'text')}</div>
+   <div class="sourcebar">${examSource(item)}${workLink(item)}${originalDoor(item)}${chemistrySource(item)?.choice && !answerLetters(item) && !p.extra ? '<small>仅研读</small>' : ''}${btn('练同类题' + icon('arrow', 15), 'learn:' + owner.id, 'text')}</div>
   </article>`
 }
 function selfRate(kind, key, seen) {
@@ -8396,6 +8424,7 @@ handlers.rate = (kind, key, value, el) => {
   saveRecall(kind, key, +value)
   el.parentElement.outerHTML = selfRate(kind, key, store[key])
   if (kind === 'exam') {
+    updateMoveReview(key)
     const count = $('retryCount')
     if (count) count.textContent = selectedItems().filter((it) => db.examStudy[it.key] === 1).length
     for (const card of document.querySelectorAll('[data-paper]'))
@@ -8408,15 +8437,12 @@ handlers.rate = (kind, key, value, el) => {
 function sampleFor() {
   const { sub, year, region } = examView
   return papers
-    .filter((p) => p.sub === sub && (!year || +year === p.year) && (!region || region === p.region))
+    .filter((p) => p.sub === sub && (!year || +year === p.year) && inRegion(p, region))
     .sort((a, b) => b.year - a.year || a.region.localeCompare(b.region, 'zh'))
 }
 function selectedExtras() {
   return fieldExamples.filter(
-    ({ p }) =>
-      p.sub === ss() &&
-      (!examView.region || p.region === examView.region) &&
-      (!examView.year || p.year === +examView.year)
+    ({ p }) => p.sub === ss() && inRegion(p, examView.region) && (!examView.year || p.year === +examView.year)
   )
 }
 function selectedItems() {
@@ -8425,7 +8451,7 @@ function selectedItems() {
 function examMethod() {
   pop(
     '统计与排序方法',
-    `<div class="method"><p>收录 2022 至 2026 年部分新高考省卷。样本只含下方可逐题查阅的整卷，每套折算满分 100 分。各地考查范围不同，小样本可能波动较大。未收录不代表未考过。</p>
+    `<div class="method"><p>收录 2022 至 2026 年部分新高考省卷。样本只含下方可逐题查阅的整卷，每套折算满分 100 分。各地考查范围不同，小样本可能波动较大。未收录不代表未考过。地区合计纳入样本卷名中列明该省份的合卷。浙江合计包括 1 月和 6 月，每份卷只计一次。</p>
   <h3>怎样读这一行数据</h3><p>卷频 = 含该考点的卷数 ÷ 所选卷数。一卷内出现多次仍只计一卷。题量按题号计，同题可以关联多个考点。</p>
   <p>卷均分值 = 作为主考点归入的分值之和 ÷ 所选卷数。综合题整题分值只记在第一个考点下。其他关联只记频次，不重复加分。二选一的题目均列出，分值各按一半计入。标为均摊的题按题组总分等分估算。</p>
   <p>难度按解题步骤与知识跨度估计。基础判断为 1，多步变式为 2，跨章综合为 3，取关联各题的平均值。没有使用考生成绩数据。</p>
@@ -8445,30 +8471,40 @@ function modelSummary(a) {
 function topicExamples(s, items) {
   const extra = selectedExtras().filter((it) => it.ids.includes(s.id))
   const list = [...items, ...extra]
+  examTopicCache.set(s.id, list)
   return (
     annualBreakdown(s, sampleFor()) +
     pairDoor(s) +
     '<div class="rowhead topiclinks">' +
     btn(icon('book') + '知识讲解', 'go:lesson/' + s.id, 'text') +
     btn('开始闯关' + icon('arrow', 16), 'learn:' + s.id, 'text') +
+    (sheetKeys('topic-' + s.id, s.sub).length
+      ? btn(
+          icon('pen', 15) + '全库同考点选练',
+          'go:' + sheetUrl('topic-' + s.id),
+          'text',
+          'title="从全部整卷中选取，最多五题"'
+        )
+      : '') +
     '</div>' +
-    (list.length
-      ? list.map((it) => questionCard(it, s.id)).join('')
-      : '<p class="muted">当前整卷样本未单独记录这一考点。</p>')
+    topicBatch(s, 0)
   )
 }
+
 function examIndex(id = '') {
   const v = examView,
     sample = sampleFor(),
     area = $('examList'),
     query = v.search.toLowerCase()
-  const matches = (...parts) => parts.join(' ').toLowerCase().includes(query)
+  examTopicCache.clear()
+  const matches = (...parts) =>
+    query.split(/\s+/).every((t) => searchKey(parts.join(' ')).includes(searchKey(t)))
   if (v.mode === 'rank') {
     const table = examStats(ss(), sample)
     if (v.sort !== 'score') table.sort((a, b) => b[v.sort] - a[v.sort])
     const rows = table
       .map((a, i) => [a, i])
-      .filter(([a]) => matches(a.s.name, a.s.ch.title, a.s.lead, a.s.rule))
+      .filter(([a]) => matches(a.s.id, a.s.name, a.s.ch.title, a.s.lead, a.s.rule))
     if (!rows.length) {
       area.innerHTML = emptyExams()
       return
@@ -8482,8 +8518,10 @@ function examIndex(id = '') {
     for (const [a] of rows) {
       const d = $('rank-' + a.s.id)
       d.ontoggle = () => {
-        if (d.open && !d.lastElementChild.childElementCount)
+        if (d.open && !d.lastElementChild.childElementCount) {
           d.lastElementChild.innerHTML = topicExamples(a.s, a.items)
+          bindTopicFilter(d)
+        }
       }
       if (id === a.s.id) {
         d.open = true
@@ -8491,172 +8529,150 @@ function examIndex(id = '') {
         requestAnimationFrame(() => d.scrollIntoView({ block: 'start' }))
       }
     }
-  } else if (v.mode === 'papers') {
-    const focus = sample.find((p) => p.id === v.page) || sample[0]
-    const collection = query ? sample : [focus]
-    area.innerHTML =
-      '<div class="papergrid"><aside>' +
-      sample
-        .map((p) =>
-          btn(
-            p.year + '　' + esc(p.region) + icon('right', 14),
-            'examPaper:' + p.id,
-            'book' + (!query && focus === p ? ' active' : '')
-          )
-        )
-        .join('') +
-      '</aside><div>' +
-      (collection
-        .map((p) => {
-          const rows = p.items.filter((it) =>
-            matches(examLabel(it), it.task, it.method, ...it.ids.map((id) => bySkill[id].name))
-          )
-          return rows.length
-            ? `<section class="surface paperbody"><div class="rowhead"><h2>${p.year} 年${esc(p.region)}卷</h2><small>${query ? '匹配 ' + rows.length + ' 题' : p.items.length + ' 题 · 100 分'}</small></div>${rows.map((x) => questionCard(x)).join('')}</section>`
-            : ''
-        })
-        .join('') || emptyExams()) +
-      '</div></div>'
-  } else {
-    const rows = selectedItems().filter((it) => db.examStudy[it.key] === 1)
-    area.innerHTML = rows.length
-      ? '<section class="surface paperbody">' + rows.map((x) => questionCard(x)).join('') + '</section>'
-      : blank(
-          '暂无待回想的真题',
-          '打开真题速解，选择“再想一遍”后，就会收在这里。',
-          '浏览整卷',
-          'examMode:papers'
-        )
-  }
+  } else if (v.mode === 'saved') {
+    area.innerHTML = savedPapers(query)
+  } else
+    listPapers(
+      v.mode === 'extra'
+        ? supplementGroups().filter((p) => inRegion(p, v.region) && (!v.year || +v.year === p.year))
+        : sample,
+      query
+    )
 }
+
 function emptyExams() {
   return blank('未找到相关内容', '换个关键词，或回到完整样本。', '清除筛选', 'go:exams/' + ss() + '/all')
 }
+function cleanExamPath() {
+  if (args[1]) {
+    history.replaceState(null, '', '#/exams/' + ss())
+    args = [ss()]
+  }
+}
 handlers.examMode = (mode) => {
-  examView.mode = mode
-  examView.search = ''
-  if (args[1]) history.replaceState(null, '', '#/exams/' + ss())
+  if ((examView.mode === 'extra') !== (mode === 'extra')) {
+    examView.year = ''
+    examView.region = ''
+  }
+  Object.assign(examView, { mode, search: '', cursor: 0 })
+  cleanExamPath()
   pages.exams()
 }
 handlers.examPaper = (id) => {
+  const p = examViews().find((p) => p.id === id)
+  if (!p) return
   examView.page = id
   examView.search = ''
   $('examQuery').value = ''
+  examPagePath(p)
   examIndex()
-  $('examList').scrollIntoView({ block: 'start' })
+  handlers.paperTop()
 }
-pages.exams = (sub, id) => {
-  if (examView.sub !== ss() || id)
-    examView = { sub: ss(), region: '', year: '', mode: 'rank', search: '', sort: 'score', page: '' }
-  const v = examView,
-    collection = papers.filter((p) => p.sub === ss()),
+pages.exams = (sub, id, which) => {
+  if (examView.sub !== ss() || id) examView = blankExamView(ss())
+  const v = examView
+  if (id === 'paper') {
+    let paper
+    try {
+      paper = [...papers, ...supplementGroups()].find(
+        (p) => p.sub === ss() && p.id === decodeURIComponent(which || '')
+      )
+    } catch {}
+    if (paper) {
+      v.mode = paper.extra ? 'extra' : 'papers'
+      v.page = paper.id
+    }
+  }
+  const collection = examViews(),
     sample = sampleFor(),
     n = sample.reduce((a, p) => a + p.items.length, 0)
   const school = ss() === 'P' ? '模型' : '题型'
-  function pick(prop, name, options) {
-    return (
-      '<select id="exam-' +
-      prop +
-      '" aria-label="' +
-      name +
-      '"><option value="">' +
-      name +
-      '</option>' +
-      options
-        .map(
-          ([value, label]) =>
-            '<option value="' +
-            esc(value) +
-            '" ' +
-            (v[prop] == value ? 'selected' : '') +
-            '>' +
-            esc(label) +
-            '</option>'
-        )
-        .join('') +
-      '</select>'
+  const pick = (prop, name, options) => `<select id="exam-${prop}" aria-label="${name}">
+   <option value="">${name}</option>${options.map(([k, t]) => `<option value="${esc(k)}" ${v[prop] == k ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select>`
+  const times = [...new Set(collection.filter((p) => inRegion(p, v.region)).map((p) => p.year))].sort(
+    (a, b) => b - a
+  )
+  const rank = v.mode === 'rank',
+    extra = v.mode === 'extra'
+  const marked = selectedItems().filter((it) => db.examStudy[it.key] === 1).length
+  const firstDraft = unfinishedOriginals()[0]
+  const group = extra
+    ? `补充材料 · ${selectedExtras().length} 题。仅用于研读，不计入考频。`
+    : `2022 – 2026 新高考样本　/　${sample.length} 份整卷 · ${n} 道题`
+  const gateway = (sprite, t, desc, target) =>
+    btn(
+      `${pixelArt(sprite, 34)}<span><b>${esc(t)}</b><small>${esc(desc)}</small></span>${icon('right', 15)}`,
+      target,
+      'surface exam-gateway'
     )
-  }
-  const values = (prop, list) =>
-    [...new Set(list.map((p) => p[prop]))]
-      .sort()
-      .reverse()
-      .map((v) => [v, v])
-  $('app').innerHTML =
-    title(
-      subjects[ss()] + '真题库',
-      '2022 – 2026 新高考样本　 /　' + sample.length + ' 份整卷 · ' + n + ' 道题。逐题查出处、看速解。',
-      '<div class="actions">' +
-        btn(icon('chart') + '统计口径', 'examMethod', 'text') +
-        (comparisonList().length ? btn(icon('layers') + '真题对读', 'go:pairs/' + ss(), 'btn') : '') +
-        btn(icon('bolt') + '真题速练', 'sprint:exam', 'btn') +
-        '</div>'
-    ) +
-    '<div class="exambars"><div class="segments">' +
-    [
-      ['rank', school + '排序'],
-      ['papers', '逐卷查题'],
-      [
-        'saved',
-        '待回想 <span id="retryCount">' +
-          selectedItems().filter((it) => db.examStudy[it.key] === 1).length +
-          '</span>',
-      ],
-    ]
-      .map(([mode, label]) => btn(label, 'examMode:' + mode, mode === v.mode ? 'active' : ''))
-      .join('') +
-    '</div><div class="actions">' +
-    pick('region', '全部地区', values('region', collection)) +
-    pick(
+  $('app').innerHTML = `
+   ${title(subjects[ss()] + '真题库', group, btn(icon('chart', 16) + '统计口径', 'examMethod', 'text'))}
+   <div class="exam-doors">
+    ${gateway('pencil', '原卷实战', '按卷作答 · 核对选项', sheetAct(''))}
+    ${comparisonList().length ? gateway('book', '真题对读', '比较条件 · 迁移应用', 'go:pairs/' + ss()) : ''}
+    ${gateway('idea', '真题速练', '五题一组 · 回想第一步', 'sprint:exam')}
+   </div>
+   ${sheetDoor()}
+   ${firstDraft && v.mode !== 'saved' ? btn(`${icon('pen', 14)}继续研读　${esc(examLabel(firstDraft))}${icon('right', 15)}`, itemAct(firstDraft), 'text continue-work') : ''}
+   <div class="exambars"><div class="segments" role="group" aria-label="真题浏览方式">
+   ${[
+     ['rank', school + '排序'],
+     ['papers', '逐卷查题'],
+     ['extra', '补充题'],
+     ['saved', '待回想 <span id="retryCount">' + marked + '</span>'],
+   ]
+     .map(([mode, name]) =>
+       btn(name, 'examMode:' + mode, mode === v.mode ? 'active' : '', `aria-pressed="${mode === v.mode}"`)
+     )
+     .join('')}</div>
+   <div class="actions">${pick('region', '全部地区', areaChoices(collection))}
+    ${pick(
       'year',
-      '五年合计',
-      values(
-        'year',
-        collection.filter((p) => !v.region || v.region === p.region)
-      )
-    ) +
-    '</div></div>' +
-    (v.mode === 'saved'
-      ? ''
-      : '<div class="tools"><label class="search">' +
-        icon('search') +
-        '<input type="search" id="examQuery" aria-label="搜索真题库" placeholder="' +
-        (v.mode === 'rank' ? '搜索' + school + '、章节或公式' : '搜索题意、题号或解法') +
-        '"></label>' +
-        (v.mode === 'rank'
-          ? pick('sort', '综合优先', [
-              ['hits', '卷频优先'],
-              ['average', '分值优先'],
-              ['level', '难题优先'],
-            ])
-          : '') +
-        '</div>') +
-    (v.mode === 'rank'
-      ? '<div class="exportrow"><small>难度为教学估计，部分题组分值均摊。点开考点可看各年分布。</small>' +
-        btn('导出考频 CSV' + icon('cloud', 16), 'csv', 'text') +
-        '</div>'
-      : '<p class="examfoot">题意为摘要，原图与完整条件见原卷。难度为教学估计。</p>') +
-    '<div id="examList"></div>'
-  if ($('examQuery')) {
-    $('examQuery').value = v.search
-    $('examQuery').oninput = (e) => {
-      v.search = e.target.value.trim()
-      examIndex()
-    }
+      extra ? '全部年份' : '五年合计',
+      times.map((y) => [y, y])
+    )}
+    ${v.region || v.year ? btn(icon('undo', 15) + '清除', 'examReset', 'text muted') : ''}</div></div>
+   <div class="tools"><label class="search">${icon('search')}<input type="search" id="examQuery" aria-label="搜索真题库" placeholder="${rank ? '搜索' + school + '、章节或公式' : '搜索地区、题号、题意或解法'}"></label>
+   ${
+     rank
+       ? pick('sort', '综合优先', [
+           ['hits', '卷频优先'],
+           ['average', '分值优先'],
+           ['level', '难题优先'],
+         ])
+       : ''
+   }</div>
+   ${rank ? `<div class="exportrow"><small>点开考点查看各年命中卷数。难度为教学估计，部分题组分值均摊。</small>${btn('导出考频 CSV' + icon('cloud', 16), 'csv', 'text')}</div>` : `<p class="examfoot">${extra ? '补充题的题号、条件可能不完整。' : '难度为教学估计。'}题意为摘要，完整条件与选项见原卷。</p>`}
+   <div id="examList"></div>`
+  $('examQuery').value = v.search
+  $('examQuery').oninput = (e) => {
+    v.search = e.target.value.trim()
+    v.cursor = 0
+    cleanExamPath()
+    examIndex()
   }
   for (const prop of ['region', 'year', 'sort']) {
     const el = $('exam-' + prop)
     if (el)
       el.onchange = () => {
         v[prop] = el.value || (prop === 'sort' ? 'score' : '')
-        if (prop === 'region' && !sampleFor().length) v.year = ''
-        if (args[1]) history.replaceState(null, '', '#/exams/' + ss())
+        v.cursor = 0
+        if (
+          prop === 'region' &&
+          !collection.some((p) => inRegion(p, v.region) && (!v.year || p.year === +v.year))
+        )
+          v.year = ''
+        cleanExamPath()
         pages.exams()
       }
   }
   examIndex(id)
 }
-
+handlers.examReset = () => {
+  Object.assign(examView, { year: '', region: '', search: '', cursor: 0 })
+  cleanExamPath()
+  pages.exams()
+}
 function annualBreakdown(s, sample) {
   const years = [2022, 2023, 2024, 2025, 2026].map((year) => {
     const subset = sample.filter((p) => p.year === year)
@@ -8706,7 +8722,7 @@ function frequencyCSV() {
     rows.push([
       subjects[ss()],
       examView.year || '2022-2026',
-      examView.region || '全部样本',
+      examView.region.replace(/^@/, '') || '全部样本',
       a.s.id,
       a.s.name,
       a.total,
@@ -8733,12 +8749,1479 @@ handlers.csv = () => {
   a.download = [
     '理化岛',
     subjects[ss()],
-    examView.region || '全部样本',
+    examView.region.replace(/^@/, '') || '全部样本',
     examView.year || '2022-2026',
     '考频.csv',
   ].join('-')
   a.click()
   setTimeout(() => URL.revokeObjectURL(file), 3000)
+}
+;
+// sheets.js
+'use strict'
+// 原题作答单独核对选项。口述过解法、做对改编题或短期内重复交卷均不替代原题复习。
+const sheetPapers = new Map(papers.map((p) => [p.id, p]))
+const sheetChoices = ['A', 'B', 'C', 'D']
+const sheetModes = ['wrong', 'due', 'mix']
+const sheetLimit = 32
+let liveSheet = null
+const sheetState = { sub: '', year: '', query: '', mode: 'papers' }
+function choiceItems(p) {
+  return p.items.filter((it) => !!answerLetters(it))
+}
+function sheetLabel(id) {
+  if (sheetPapers.has(id)) {
+    const p = sheetPapers.get(id)
+    return p.year + ' 年' + p.region + '卷'
+  }
+  const [kind, ...rest] = id.split('-'),
+    key = rest.join('-')
+  if (kind === 'one') return examLabel(pastItems[key])
+  if (kind === 'topic') return bySkill[key].name
+  if (kind === 'miss') return '重做错题与标记题'
+  if (kind === 'again') return '整组重做'
+  return { wrong: '原题订正', due: '原题回顾', mix: '综合选练' }[kind]
+}
+function sheetKeys(id, sub) {
+  const p = sheetPapers.get(id)
+  if (p?.sub === sub) return choiceItems(p)
+  const [kind, ...rest] = id.split('-'),
+    key = rest.join('-')
+  if (kind === 'one' && pastItems[key]?.p?.sub === sub && answerLetters(pastItems[key]))
+    return [pastItems[key]]
+  if (kind === 'topic' && bySkill[key]?.sub === sub)
+    return Object.values(pastItems).filter((it) => it.ids.includes(key) && answerLetters(it))
+  if ((kind === 'miss' || kind === 'again') && new RegExp('^' + sub + '[0-9]{1,16}$').test(key)) {
+    const rep = db.sheetLog[key.slice(1)]
+    if (!rep || rep.sub !== sub) return []
+    if (kind === 'again') return rep.keys.map((k) => pastItems[k])
+    return rep.keys
+      .map((k) => pastItems[k])
+      .filter((it, i) => rep.mark[i] || rep.answers[i] !== rep.expected[i])
+  }
+  if (key !== sub || !sheetModes.includes(kind)) return []
+  if (kind === 'wrong') return originalErrors(sub)
+  if (kind === 'due') return originalDue(sub)
+  return papers.filter((p) => p.sub === sub).flatMap(choiceItems)
+}
+function validAnswerSheets(x) {
+  const nn = (n) => Number.isSafeInteger(n) && n >= 0
+  const str = (s, max) => typeof s === 'string' && s.length <= max
+  const letters = (s) => str(s, 4) && /^A?B?C?D?$/.test(s)
+  function validId(id, sub, keys) {
+    if (!str(id, 90) || !['P', 'C'].includes(sub)) return false
+    if (sheetPapers.has(id)) return keys.every((k) => pastItems[k].p.id === id)
+    const [kind, ...parts] = id.split('-'),
+      key = parts.join('-')
+    if (kind === 'one') return keys.length === 1 && key === keys[0]
+    if (kind === 'topic')
+      return bySkill[key]?.sub === sub && keys.every((k) => pastItems[k].ids.includes(key))
+    if (kind === 'miss' || kind === 'again') return new RegExp('^' + sub + '[0-9]{1,16}$').test(key)
+    return sheetModes.includes(kind) && key === sub
+  }
+  function validSheet(o, final) {
+    if (!o || !nn(o.day) || !nn(o.stamp) || !nn(o.elapsed) || !nn(o.index)) return false
+    const { keys, id, sub } = o
+    if (
+      !Array.isArray(keys) ||
+      keys.length > 40 ||
+      o.index >= keys.length ||
+      new Set(keys).size !== keys.length ||
+      !keys.every((k) => str(k, 80) && pastItems[k]?.p?.sub === sub && answerLetters(pastItems[k]))
+    )
+      return false
+    const list = (name, test) =>
+      Array.isArray(o[name]) && o[name].length === keys.length && o[name].every(test)
+    return (
+      validId(id, sub, keys) &&
+      list('work', (v) => str(v, 360)) &&
+      list('answers', letters) &&
+      list('mark', (v) => typeof v === 'boolean') &&
+      (!final || list('expected', (s) => letters(s) && s))
+    )
+  }
+  return (
+    Object.entries(x.originals || {}).every(
+      ([k, r]) =>
+        answerLetters(pastItems[k]) &&
+        r &&
+        nn(r.attempts) &&
+        r.attempts > 0 &&
+        nn(r.day) &&
+        nn(r.due) &&
+        nn(r.level) &&
+        r.level <= 5 &&
+        nn(r.miss) &&
+        r.miss <= r.attempts &&
+        letters(r.last) &&
+        letters(r.lastBad) &&
+        typeof r.correct === 'boolean' &&
+        (!r.reason || errTypes.includes(r.reason))
+    ) &&
+    Object.entries(x.sheets || {}).every(([id, d]) => validSheet(d, false) && d.id === id) &&
+    Object.entries(x.sheetLog || {}).every(([stamp, d]) => validSheet(d, true) && String(d.stamp) === stamp)
+  )
+}
+function sheetRecall(sub = ss()) {
+  return Object.keys(db.originals)
+    .map((k) => pastItems[k])
+    .filter((it) => it?.p.sub === sub && answerLetters(it))
+}
+function originalErrors(sub = ss()) {
+  return sheetRecall(sub)
+    .filter((it) => !db.originals[it.key].correct)
+    .sort((a, b) => db.originals[a.key].day - db.originals[b.key].day)
+}
+function originalDue(sub = ss(), d = 0) {
+  return sheetRecall(sub).filter((it) => Math.max(0, db.originals[it.key].due - today()) === d)
+}
+function selectOriginals(id, sub) {
+  const pool = sheetKeys(id, sub)
+  if (!/^(?:mix|topic|due|wrong)-/.test(id)) return pool
+  const rank = (it) => {
+    const a = db.originals[it.key]
+    return !a ? 3 : a.due <= today() ? (a.correct ? 4 : 5) : a.correct ? 1 : 2
+  }
+  const seen = new Set(),
+    take = []
+  const rest = shuffle(pool).sort(
+    (a, b) => rank(b) - rank(a) || (db.originals[a.key]?.due || 0) - (db.originals[b.key]?.due || 0)
+  )
+  const limit = id.startsWith('topic-') ? 5 : 8
+  for (const it of rest) {
+    const key = it.ids[0]
+    if (seen.has(key) && id.startsWith('mix-')) continue
+    seen.add(key)
+    take.push(it)
+    if (take.length >= limit) return take
+  }
+  return [...take, ...rest.filter((it) => !take.includes(it))].slice(0, limit)
+}
+function newSheet(id, sub) {
+  const items = selectOriginals(id, sub)
+  if (!items.length) return null
+  const blank = () => items.map(() => '')
+  return {
+    id,
+    sub,
+    keys: items.map((it) => it.key),
+    answers: blank(),
+    work: blank(),
+    mark: items.map(() => false),
+    index: 0,
+    day: today(),
+    stamp: Date.now(),
+    elapsed: 0,
+  }
+}
+function countSheet(r) {
+  let right = 0,
+    blank = 0,
+    marks = 0,
+    care = 0
+  r.answers.forEach((v, i) => {
+    const ok = !!r.expected && v === r.expected[i]
+    right += Number(ok)
+    blank += Number(!v)
+    marks += Number(r.mark[i])
+    care += Number(!ok || r.mark[i])
+  })
+  return {
+    right,
+    blank,
+    marks,
+    answered: r.keys.length - blank,
+    care,
+    wrong: r.keys.length - right - blank,
+    total: r.keys.length,
+  }
+}
+function gradeSheet(r) {
+  if (!r || r.expected) return
+  const day = today()
+  let stamp = Date.now()
+  while (db.sheetLog[stamp]) stamp++
+  r.stamp = stamp
+  r.day = day
+  r.expected = r.keys.map((k) => answerLetters(pastItems[k]))
+  r.keys.forEach((key, i) => {
+    const old = db.originals[key],
+      last = r.answers[i],
+      correct = r.expected[i] === last
+    const level = correct
+      ? old?.day === day && old.level
+        ? old.level
+        : Math.min((old?.level || 0) + 1, 5)
+      : 0
+    db.originals[key] = {
+      attempts: (old?.attempts || 0) + 1,
+      miss: (old?.miss || 0) + Number(!correct),
+      correct,
+      day,
+      level,
+      due: day + [1, 1, 3, 7, 14, 30][level],
+      last,
+      lastBad: correct ? old?.lastBad || '' : last,
+      reason: correct ? old?.reason || '' : '',
+    }
+  })
+  delete db.sheets[r.id]
+  db.sheetLog[stamp] = r
+  const old = Object.keys(db.sheetLog)
+    .sort((a, b) => b - a)
+    .slice(sheetLimit)
+  for (const key of old) delete db.sheetLog[key]
+  save()
+  return stamp
+}
+const sheetUrl = (id) => 'sheet/' + ss() + (id ? '/' + encodeURIComponent(id) : '')
+const sheetAct = (id) => 'go:' + sheetUrl(id)
+function originalDoor(item) {
+  const recorded = db.originals[item.key]
+  if (!answerLetters(item)) return ''
+  return btn(
+    icon('pen', 15) + (recorded ? (recorded.correct ? '再答一次' : '订正原题') : '答原题'),
+    sheetAct('one-' + item.key),
+    'btn mini'
+  )
+}
+function sheetDoor(search = '') {
+  const wrong = originalErrors().length
+  const drafts = currentSheets()
+  const due = originalDue().length
+  if (search === 'errors' && !wrong) return ''
+  const text =
+    search === 'errors'
+      ? '原卷选择题还有 ' + wrong + ' 题待订正'
+      : [
+          drafts.length && drafts.length + ' 份答题卡未交',
+          wrong && wrong + ' 题待订正',
+          due && due + ' 题到期',
+        ]
+          .filter(Boolean)
+          .join('　·　')
+  return text
+    ? btn(
+        `${pixelArt('pencil', 29)}<span>${esc(text)}</span><b>${search === 'errors' ? '查看原题' : '真题实战'}${icon('right', 14)}</b>`,
+        sheetAct(search === 'errors' ? 'errors' : ''),
+        'original-door'
+      )
+    : ''
+}
+function currentSheets() {
+  return Object.values(db.sheets)
+    .filter((d) => d.sub === ss())
+    .sort((a, b) => b.stamp - a.stamp)
+}
+function sheetHistory() {
+  return Object.values(db.sheetLog)
+    .filter((d) => d.sub === ss())
+    .sort((a, b) => b.stamp - a.stamp)
+}
+function sheetButton(p) {
+  const n = choiceItems(p).length
+  return n
+    ? btn(
+        icon('pen', 16) + (db.sheets[p.id] ? '继续答题' : '做选择题') + ' · ' + n,
+        sheetAct(p.id),
+        'btn primary'
+      )
+    : ''
+}
+function sheetClock(ms) {
+  const sec = Math.floor(ms / 1000)
+  return [Math.floor(sec / 3600) || null, Math.floor((sec % 3600) / 60), sec % 60]
+    .filter((n) => n != null)
+    .map((n) => String(n).padStart(2, '0'))
+    .join(':')
+}
+function sheetHub() {
+  const state = sheetState
+  if (state.sub !== ss()) Object.assign(state, { sub: ss(), query: '', year: '', mode: 'papers' })
+  if (['errors', 'history'].includes(args[1])) state.mode = args[1]
+  const collection = papers
+    .filter((p) => p.sub === ss() && choiceItems(p).length)
+    .sort((a, b) => b.year - a.year || a.region.localeCompare(b.region, 'zh'))
+  const mastered = sheetRecall(),
+    errors = originalErrors(),
+    due = originalDue(),
+    total = collection.reduce((a, p) => a + choiceItems(p).length, 0)
+  const active = currentSheets(),
+    reports = sheetHistory()
+  const started = active[0]
+  const heading = started
+    ? '接着做 ' + sheetLabel(started.id)
+    : due.length
+      ? `${due.length} 道原题到期`
+      : '从 8 道选择题开始'
+  const lead = started
+    ? `已答 ${countSheet(started).answered} / ${started.keys.length} 题，停在第 ${started.index + 1} 题。`
+    : due.length
+      ? '合上解题思路，按题号重新作答。'
+      : '每组尽量覆盖不同模型。也可以在下方挑一张卷子。'
+  const cta = started
+    ? ['继续作答', started.id]
+    : due.length
+      ? ['开始回顾', 'due-' + ss()]
+      : ['综合选练', 'mix-' + ss()]
+  const draftRow = (d) =>
+    btn(
+      `<div><b>${esc(sheetLabel(d.id))}</b><small>${esc(dayLabel(d.day))}　已答 ${countSheet(d).answered} / ${d.keys.length}</small></div>${icon('right')}`,
+      sheetAct(d.id),
+      'reportrow'
+    )
+  $('app').innerHTML = `
+ <div class="lessontrail">${btn(icon('back', 16) + '真题库', 'go:exams/' + ss(), 'text muted')}${btn('答题说明' + icon('book', 16), 'sheetIntro', 'text')}</div>
+ ${title(subjects[ss()] + '真题实战', `${collection.length} 份试卷有可核对的选择题，已做 ${mastered.length} / ${total} 题。`)}
+ <section class="sheet-banner">${pixelArt('pencil', 50)}
+ <div><h2>${esc(heading)}</h2><p>${esc(lead)}</p></div>
+ <div class="actions">${action(cta[0], sheetAct(cta[1]))}${started || due.length ? btn('综合选练', sheetAct('mix-' + ss()), 'btn') : ''}</div>
+ </section>
+ ${active.length > 1 ? `<details class="surface sheet-drafts"><summary>其他未交答题卡 · ${active.length - 1}${icon('down')}</summary>${active.slice(1).map(draftRow).join('')}</details>` : ''}
+ <div class="sheet-tools"><div id="sheetTabs" class="segments" role="group" aria-label="实战记录">
+ ${[
+   ['papers', '按卷选题'],
+   ['errors', '待订正 ' + errors.length],
+   ['history', '记录 ' + reports.length],
+ ]
+   .map(([k, label]) =>
+     btn(label, 'sheetMode:' + k, k === state.mode ? 'active' : '', `aria-pressed="${k === state.mode}"`)
+   )
+   .join('')}</div>
+ <div class="actions" id="sheetFilter" ${state.mode === 'papers' ? '' : 'hidden'}>
+  <label class="search">${icon('search')}<input type="search" id="sheetSearch" aria-label="查找省卷" placeholder="搜索地区或年份" value="${esc(state.query)}"></label>
+  <select id="sheetYear" aria-label="原卷年份"><option value="">全部年份</option>${[...new Set(collection.map((p) => p.year))].map((y) => `<option ${state.year == y ? 'selected' : ''}>${y}</option>`).join('')}</select>
+ </div></div>
+ <div id="sheetEntries"></div>`
+  function renderList() {
+    const el = $('sheetEntries')
+    if (state.mode === 'history') {
+      el.innerHTML = reports.length
+        ? `<p class="sheet-hint">两科共保留最近 ${sheetLimit} 张已交答题卡。单题作答次数和复习安排长期保留。</p><div class="surface sheet-lines">${reports
+            .map((r) => {
+              const count = countSheet(r)
+              return btn(
+                `<div><b>${esc(sheetLabel(r.id))}</b><small>${esc(dayStamp(r.day))}　${r.elapsed ? sheetClock(r.elapsed) + '　' : ''}错 ${count.wrong}　空 ${count.blank}</small></div><span>对 ${count.right} / ${count.total}</span>${icon('right')}`,
+                sheetAct('r' + r.stamp),
+                'reportrow'
+              )
+            })
+            .join('')}</div>`
+        : blank(
+            '还没有交过答题卡',
+            '交卷后，这里会保留每次的作答、标记和演算。',
+            '按卷选题',
+            'sheetMode:papers'
+          )
+      return
+    }
+    if (state.mode === 'errors') {
+      el.innerHTML = errors.length
+        ? `<div class="rowhead sheet-fixes"><small>只看解法不会消除错题，独立答对后移出。</small>${action('重练错题', sheetAct('wrong-' + ss()))}</div><div class="surface sheet-lines">${errors
+            .map((it) => {
+              const r = db.originals[it.key]
+              return btn(
+                `<div><b>${esc(examLabel(it))}</b><small>${esc(it.task)}</small><small>${esc(dayLabel(r.day))}　${r.last ? '上次选 ' + r.last : '未作答'}　${esc(r.reason || '')}</small></div><span>重做</span>${icon('right')}`,
+                sheetAct('one-' + it.key),
+                'reportrow'
+              )
+            })
+            .join('')}</div>`
+        : blank('没有待订正的原题', '选错或留空的题会收在这里。', '按卷选题', 'sheetMode:papers')
+      return
+    }
+    const q = searchKey(state.query)
+    const list = collection.filter(
+      (p) =>
+        (!state.year || state.year == p.year) &&
+        searchKey(p.region + p.year + '年' + p.region + '卷').includes(q)
+    )
+    el.innerHTML = list.length
+      ? [...new Set(list.map((p) => p.year))]
+          .map((year) => {
+            const rows = list.filter((p) => p.year === year)
+            return `<section class="sheet-year"><h2>${year}<small>${rows.length} 卷</small></h2><div>${rows
+              .map((p) => {
+                const items = choiceItems(p),
+                  draft = db.sheets[p.id]
+                const n = items.filter((it) => db.originals[it.key]).length
+                const missed = items.filter(
+                  (it) => db.originals[it.key] && !db.originals[it.key].correct
+                ).length
+                const state = draft
+                  ? '续答 ' + countSheet(draft).answered + '/' + items.length
+                  : missed
+                    ? missed + ' 道错题'
+                    : n === items.length
+                      ? '已全部答对'
+                      : n
+                        ? '做过 ' + n + ' 题'
+                        : ''
+                return btn(
+                  `<div><b>${esc(p.region)}</b><small>${items.length} 道选择题</small></div><small class="${missed && !draft ? 'lost' : ''}">${esc(state)}</small>${icon('right', 15)}`,
+                  sheetAct(p.id),
+                  'surface sheet-paper'
+                )
+              })
+              .join('')}</div></section>`
+          })
+          .join('')
+      : blank('没有匹配的试卷', '换一个年份或地区。', '清除筛选', 'sheetReset')
+  }
+  $('sheetYear').onchange = (e) => {
+    state.year = e.target.value
+    renderList()
+  }
+  $('sheetSearch').oninput = (e) => {
+    state.query = e.target.value
+    renderList()
+  }
+  renderList()
+}
+handlers.sheetMode = (k) => {
+  sheetState.mode = k
+  jump(sheetUrl(k === 'papers' ? '' : k), true)
+}
+handlers.sheetReset = () => {
+  Object.assign(sheetState, { query: '', year: '' })
+  sheetHub()
+}
+handlers.sheetIntro = () =>
+  pop(
+    '怎样用原卷作答',
+    `<div class="method">
+<h3>对照原卷</h3><p>请看完整题干、图和全部选项，再按原卷要求作答。单选会自动替换上一项。多选逐个点亮，标注“可多选”时也可能只有一个选项正确。再次点击可取消。原卷与题图由外站提供，点击后联网打开。</p>
+<h3>交卷后核对</h3><p>按题计数，所有选项完全一致才计对。少选、多选、选错或空题都需要订正。各省卷少选给分规则不同，这里只统计正确题数。</p>
+<h3>单独安排复习</h3><p>错项和空题会进入错题本。重做正确后，按 1、3、7、14、30 天拉开间隔。原题实战、速练口述和四阶闯关分开记录。</p>
+<h3>哪些题会入选</h3><p>只收录有对应题面和可核对字母答案的整卷选择题。部分卷面缺字、答案存疑、复合题及补充材料仅供研读，可在真题库查看。页面展示的题号以库内编号为准，学生版另有编号时按链接上的号码找。</p></div>`
+  )
+function syncSheetClock() {
+  const live = liveSheet
+  if (!live) return
+  if (live.start) {
+    const now = Date.now()
+    live.r.elapsed += Math.max(0, now - live.start)
+    live.start = now
+  }
+  if ($('sheetClock'))
+    $('sheetClock').textContent = live.r.elapsed || live.start ? sheetClock(live.r.elapsed) : '计时'
+}
+function idleSheet() {
+  const active = liveSheet
+  if (!active?.start) return
+  syncSheetClock()
+  clearInterval(active.timer)
+  active.start = 0
+  if (db.sheets[active.id] === active.r) save()
+  sheetClockButton()
+}
+function sheetClockButton() {
+  if (!$('sheetClockButton')) return
+  $('sheetClockButton').setAttribute('aria-pressed', String(!!liveSheet?.start))
+  $('sheetClockButton').setAttribute('aria-label', liveSheet?.start ? '暂停计时' : '开始计时')
+  $('sheetClockButton').innerHTML =
+    icon(liveSheet?.start ? 'pause' : 'time', 16) + '<span id="sheetClock"></span>'
+  syncSheetClock()
+}
+handlers.sheetTime = () => {
+  const live = liveSheet
+  if (!live) return
+  if (live.start) idleSheet()
+  else {
+    live.start = Date.now()
+    stashSheet()
+    live.timer = setInterval(syncSheetClock, 500)
+    sheetClockButton()
+  }
+}
+function leaveSheet() {
+  if (!liveSheet) return
+  idleSheet()
+  closePaperReader()
+  liveSheet = null
+}
+window.addEventListener('pagehide', idleSheet)
+function stashSheet() {
+  const s = liveSheet
+  if (!s || s.r.expected) return
+  syncSheetClock()
+  s.r.day = today()
+  s.r.stamp = Date.now()
+  db.sheets[s.id] = s.r
+  save()
+}
+function sheetHead(r) {
+  return `<div class="lessontrail sheet-trail">${btn(icon('back', 16) + '真题实战', sheetAct(''), 'text muted')}<div class="actions">
+  ${btn(icon('sheet', 15) + '打印答题卡', 'sheetPrint', 'text')}${btn('规则', 'sheetIntro', 'text muted')}</div></div>
+  <div class="rowhead sheet-title"><h1>${esc(sheetLabel(r.id))}</h1>
+  ${btn('计时', 'sheetTime', 'text', 'id="sheetClockButton"')}</div>`
+}
+function sheetNumberGrid(r) {
+  const p = sheetPapers.has(r.id)
+  return `<div class="bubble-grid" role="group" aria-label="跳转题号">${r.keys
+    .map((k, i) => {
+      const v = r.answers[i],
+        n = p ? pastItems[k].num : i + 1
+      return btn(
+        `<span>${n}</span><small>${v || '·'}</small>${r.mark[i] ? icon('flag', 12) : ''}`,
+        'sheetGo:' + i,
+        (v ? 'filled ' : '') + (r.mark[i] ? 'uncertain' : ''),
+        `aria-current="${i === r.index}" aria-label="第 ${n} 题，${v ? '已选 ' + v : '未答'}${r.mark[i] ? '，已标记' : ''}"`
+      )
+    })
+    .join('')}</div>`
+}
+function paintSheetTools() {
+  const r = liveSheet.r,
+    { answered, total, marks } = countSheet(r)
+  $('sheetMap').innerHTML =
+    `<div class="rowhead"><h2>答题卡</h2><small role="status">已答 <b>${answered} / ${total}</b></small></div>
+  <div class="sheet-meter"><i style="width:${(100 * answered) / total}%"></i></div>
+  ${sheetNumberGrid(r)}
+  <div class="sheet-nav">${btn('找空题 · ' + (total - answered), 'sheetJump:blank', 'text', answered === total ? 'disabled' : '')}${btn(icon('flag', 14) + '标记题 · ' + marks, 'sheetJump:flag', 'text', marks ? '' : 'disabled')}</div>
+  ${btn('检查并交卷' + icon('arrow', 16), 'sheetEnd', 'btn primary')}
+  <div class="sheet-exit">${btn(icon('pause', 15) + '保存退出', 'sheetLeave', 'text muted')}${btn('放弃本组', 'sheetDrop', 'text muted')}</div>`
+  $('sheetProgress').textContent = `${r.index + 1} / ${total}`
+}
+function paintBubbles() {
+  const r = liveSheet.r,
+    i = r.index
+  const choices = r.answers[i]
+  const mark = r.mark[i]
+  $('sheetFlag').setAttribute('aria-pressed', String(mark))
+  $('sheetFlag').innerHTML = icon('flag', 16) + (mark ? '已标记' : '标记')
+  for (const b of $('sheetBubbles').children)
+    b.setAttribute('aria-pressed', String(choices.includes(b.textContent)))
+  $('sheetClear').disabled = !choices
+  $('sheetPicked').textContent = choices ? '已选 ' + choices : '未选'
+  paintSheetTools()
+}
+function sheetQuestion(focus = false) {
+  const r = liveSheet.r,
+    i = r.index,
+    it = pastItems[r.keys[i]]
+  const label = studentBooklet(it)?.label
+  if (!$('sheetTaskHead'))
+    $('sheetTask').innerHTML = '<div id="sheetTaskHead"></div><div id="sheetSource"></div>'
+  $('sheetTaskHead').innerHTML =
+    `<div class="sheet-heading"><span id="sheetProgress"></span><h2 tabindex="-1">${esc(examLabel(it))}</h2>
+  ${btn('标记', 'sheetFlag', 'text', 'id="sheetFlag"')}</div>
+  <div class="sheet-from">${examSource(it)}${label && label !== String(it.num) ? '<small>按学生卷第 ' + label + ' 题作答</small>' : ''}</div>`
+  setupPaperReader(it)
+  $('sheetAnswer').innerHTML = `
+   <div class="bubble-head"><span id="sheetPicked" role="status"></span><small>${choiceFormat(it)} · 再点取消</small>${btn('清空', 'sheetClear', 'text muted', 'id="sheetClear"')}</div>
+   <div id="sheetBubbles" role="group" aria-label="按原卷选择，再点一次取消">${sheetChoices.map((k) => btn(k, 'sheetPick:' + k, '')).join('')}</div>
+   <div class="sheet-move">${btn(icon('back', 16) + '上一题', 'sheetGo:' + (i - 1), 'btn', i ? '' : 'disabled')}${i < r.keys.length - 1 ? action('下一题', 'sheetGo:' + (i + 1)) : action('检查并交卷', 'sheetEnd')}</div>
+   <details class="sheet-scratch" ${r.work[i] ? 'open' : ''}><summary>${icon('pen', 16)}演算与思路${icon('down', 15)}</summary>
+   <textarea id="sheetWork" rows="3" maxlength="360" aria-label="演算与思路" placeholder="记录关键关系或不确定的地方，交卷后可以回看。">${esc(r.work[i])}</textarea></details>`
+  $('sheetWork').oninput = (e) => {
+    r.work[i] = e.target.value
+    stashSheet()
+  }
+  paintBubbles()
+  if (focus) {
+    const el = $('sheetTask')
+    el.querySelector('h2').focus({ preventScroll: true })
+    if (el.getBoundingClientRect().top < 0 || innerWidth <= 800) el.scrollIntoView({ block: 'start' })
+  }
+}
+function showSheet(r) {
+  liveSheet = { r, id: r.id, timer: null, start: 0 }
+  $('app').innerHTML =
+    sheetHead(r) +
+    `
+ <div class="sheet-layout">
+ <section class="surface sheet-task" id="sheetTask"></section>
+ <aside><section class="surface sheet-answer" id="sheetAnswer"></section><div class="surface sheet-map" id="sheetMap"></div><p class="sheet-hint">按 A – D 涂选，左右键换题。开启计时后，在其他标签页读原卷也会计时。</p></aside></div>`
+  sheetClockButton()
+  sheetQuestion()
+}
+handlers.sheetGo = (index) => {
+  const r = liveSheet?.r
+  if (!r?.keys[+index]) return
+  closePop()
+  if (r.index === +index) {
+    $('sheetTask').scrollIntoView({ block: 'start' })
+    return
+  }
+  r.index = +index
+  stashSheet()
+  sheetQuestion(true)
+}
+handlers.sheetJump = (mode) => {
+  const r = liveSheet?.r
+  if (!r) return
+  for (let j = 1; j <= r.keys.length; j++) {
+    const i = (r.index + j) % r.keys.length
+    if (mode === 'blank' ? !r.answers[i] : r.mark[i]) {
+      closePop()
+      if (i === r.index) $('sheetTask').scrollIntoView({ block: 'start' })
+      else handlers.sheetGo(i)
+      break
+    }
+  }
+}
+handlers.sheetPick = (k) => {
+  const r = liveSheet?.r
+  if (!r || !sheetChoices.includes(k)) return
+  const v = r.answers[r.index]
+  r.answers[r.index] = v.includes(k)
+    ? v.replace(k, '')
+    : choiceFormat(pastItems[r.keys[r.index]]) === '单选'
+      ? k
+      : [...v, k].sort().join('')
+  stashSheet()
+  paintBubbles()
+}
+handlers.sheetClear = () => {
+  const r = liveSheet.r
+  r.answers[r.index] = ''
+  stashSheet()
+  paintBubbles()
+}
+handlers.sheetFlag = () => {
+  const r = liveSheet.r
+  r.mark[r.index] = !r.mark[r.index]
+  stashSheet()
+  paintBubbles()
+}
+handlers.sheetLeave = () => {
+  stashSheet()
+  jump(sheetUrl(''))
+}
+handlers.sheetDrop = () =>
+  pop(
+    '放弃这张答题卡？',
+    `<p>将清除本组尚未提交的选项、标记和演算。已交卷的记录会保留。</p><div class="actions">${btn('继续作答', 'close', 'btn primary')}${btn('放弃本组', 'dropNow', 'btn')}</div>`
+  )
+handlers.dropNow = () => {
+  if (!liveSheet) return
+  idleSheet()
+  delete db.sheets[liveSheet.id]
+  save()
+  jump(sheetUrl(''), true)
+}
+handlers.sheetEnd = () => {
+  const r = liveSheet?.r
+  if (!r) return
+  const { answered, total, blank, marks } = countSheet(r)
+  pop(
+    '确认交卷',
+    `<p>已作答 ${answered} / ${total} 题。${blank ? `还有 ${blank} 道空题，提交后会计入待订正。` : ''}${marks ? `有 ${marks} 处标记。` : ''}</p>
+ ${sheetNumberGrid(r)}<p class="sheet-hint">选择完全一致才计对，按题数核对。交卷后保留原作答，无法改选。</p>
+ <div class="actions">${blank ? btn('回到空题', 'sheetJump:blank', 'btn') : ''}${marks ? btn('检查标记', 'sheetJump:flag', 'btn') : ''}${action('提交核对', 'sheetSubmit')}</div>`
+  )
+}
+handlers.sheetSubmit = () => {
+  if (!liveSheet || liveSheet.r.expected) return
+  idleSheet()
+  const stamp = gradeSheet(liveSheet.r)
+  jump(sheetUrl('r' + stamp), true)
+}
+document.addEventListener('keydown', (e) => {
+  if (
+    !liveSheet ||
+    e.isComposing ||
+    e.repeat ||
+    e.altKey ||
+    e.shiftKey ||
+    e.metaKey ||
+    e.ctrlKey ||
+    $('modal').open ||
+    e.target.closest?.('input,textarea,select,[contenteditable]')
+  )
+    return
+  if (/^[abcd]$/i.test(e.key)) handlers.sheetPick(e.key.toUpperCase())
+  else if (['ArrowLeft', 'ArrowRight'].includes(e.key))
+    handlers.sheetGo(liveSheet.r.index + (e.key === 'ArrowRight' ? 1 : -1))
+  else return
+  e.preventDefault()
+})
+function showSheetReport(r) {
+  const { total, right, wrong, blank, marks, care } = countSheet(r)
+  const rows = r.keys
+    .map((key, i) => {
+      const it = pastItems[key]
+      const correct = r.answers[i] === r.expected[i]
+      const status = correct
+        ? '答对'
+        : !r.answers[i]
+          ? '未答'
+          : [...r.answers[i]].every((k) => r.expected[i].includes(k))
+            ? '少选'
+            : [...r.expected[i]].every((k) => r.answers[i].includes(k))
+              ? '多选'
+              : '选错'
+      const actual = db.originals[key]
+      const related = it.ids.map((id) => bySkill[id])
+      const plan = actual?.due ? (actual.due <= today() ? '今天到期' : dayStamp(actual.due) + ' 回顾') : ''
+      const reason =
+        !correct && actual && !actual.correct && actual.day === r.day && actual.last === r.answers[i]
+          ? `
+     <div class="original-reason"><label>记下错因 <select data-mistake="${i}" aria-label="${esc(examLabel(it))}错因"><option value="">选择错因</option>
+      ${errTypes.map((t) => `<option ${actual.reason === t ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select></label>
+      <p>${esc(obstacleTips[actual.reason] || '')}</p></div>`
+          : ''
+      return `<details class="sheet-record ${correct ? 'good' : 'bad'} ${r.mark[i] ? 'flagged' : ''}" ${total === 1 ? 'open' : ''}>
+    <summary><span class="sheet-verdict">${status}</span>
+    <span class="sheet-key"><b>${esc(examLabel(it))} ${r.mark[i] ? icon('flag', 14) : ''}</b><small>${esc(bySkill[it.ids[0]].name)}</small></span>
+    <span class="sheet-mine"><small>作答</small>${esc(r.answers[i] || '—')}</span>
+    <span class="sheet-correct"><small>参考</small>${esc(r.expected[i])}</span>${icon('down', 15)}</summary>
+    <div class="sheet-details">
+    <h3>${esc(it.task)}</h3>
+    <div class="sheet-from">${examSource(it)}${btn('再做这题', sheetAct('one-' + key), 'btn mini')}</div>
+    ${r.work[i] ? `<div class="sheet-written"><small>我的演算与思路</small><p>${esc(r.work[i])}</p></div>` : ''}
+    ${answerLetters(it) !== r.expected[i] ? `<p>题库现已校订为 ${esc(answerLetters(it))}。上方保留原交卷时的参考答案。</p>` : ''}
+    <div class="sheet-method">${paperDiagram(it)}<p>${esc(it.method)}</p></div>
+    ${sourceCredit(it)}
+    ${reason}
+    <div class="sheet-after"><small>${esc(plan)}</small><div class="actions">${related.map((s) => btn(icon('book', 15) + esc(s.name), 'go:lesson/' + s.id, 'text')).join('')}${btn('练同类题' + icon('arrow', 15), 'learn:' + it.ids[0], 'text')}</div></div>
+    </div></details>`
+    })
+    .join('')
+  const subline = [
+    dayLabel(r.day),
+    r.elapsed ? '计时 ' + sheetClock(r.elapsed) : '',
+    `错 ${wrong}　空 ${blank}　标记 ${marks}`,
+  ]
+    .filter(Boolean)
+    .join('　·　')
+  $('app').innerHTML = `
+  <div class="lessontrail">${btn(icon('back', 16) + '真题实战', sheetAct(''), 'text muted')}<div class="actions">${btn(icon('sheet', 16) + '打印复盘', 'sheetPrint', 'text')}${btn('交卷记录', sheetAct('history'), 'text')}</div></div>
+  <div class="sheet-banner sheet-result"><div class="sheet-accuracy"><b>${right}</b> / ${total}<small>完全答对</small></div><div><h1>${esc(sheetLabel(r.id))}</h1><p>${esc(subline)}</p></div>
+  <div class="actions">${action(care ? '重做错题与标记题' : r.id.startsWith('one-') ? '同类真题' : '综合选练', sheetAct(care ? 'miss-' + r.sub + r.stamp : r.id.startsWith('one-') ? 'topic-' + pastItems[r.keys[0]].ids[0] : 'mix-' + r.sub))}</div></div>
+  <div class="sheet-tools"><small>按题核对，不折算卷面分。点开每一题查看原卷、演算和速解。</small>
+   ${
+     total > 1
+       ? `<div class="segments" id="resultTabs">${[
+           ['all', '全部'],
+           ['bad', '错题 ' + (wrong + blank)],
+           ['flagged', '标记 ' + marks],
+         ]
+           .map(([k, name], i) =>
+             btn(
+               name,
+               '',
+               '',
+               `data-filter="${k}" aria-pressed="${!i}" ${(i === 1 && !wrong && !blank) || (i === 2 && !marks) ? 'disabled' : ''}`
+             )
+           )
+           .join('')}</div>`
+       : ''
+   }
+  </div>
+  <section class="surface sheet-records">${rows}</section>
+  <div class="actions sheet-bottom">${btn('再做本组', sheetAct(sheetPapers.has(r.id) || r.id.startsWith('one-') ? r.id : 'again-' + r.sub + r.stamp), 'btn')}${btn('查看待订正', sheetAct('errors'), 'btn')}${btn('复习计划' + icon('arrow', 15), 'go:review', 'text')}</div>`
+  const records = [...document.querySelectorAll('.sheet-record')]
+  if (total > 1 && care > 0)
+    records.find((e) => e.classList.contains('bad') || e.classList.contains('flagged')).open = true
+  for (const b of document.querySelectorAll('#resultTabs button')) {
+    b.removeAttribute('data-act')
+    b.classList.toggle('active', b.dataset.filter === 'all')
+    b.onclick = () => {
+      for (const e of $('resultTabs').children) {
+        e.classList.toggle('active', e === b)
+        e.setAttribute('aria-pressed', String(e === b))
+      }
+      for (const el of records)
+        el.hidden = b.dataset.filter !== 'all' && !el.classList.contains(b.dataset.filter)
+    }
+  }
+  for (const el of document.querySelectorAll('select[data-mistake]')) {
+    const key = r.keys[+el.dataset.mistake]
+    el.onchange = () => {
+      const a = db.originals[key]
+      if (!a || a.correct || a.day !== r.day || a.last !== r.answers[+el.dataset.mistake]) {
+        toast('此题已有新的作答，请在最新记录中标注。')
+        return
+      }
+      a.reason = el.value
+      el.closest('.original-reason').querySelector('p').textContent = obstacleTips[el.value] || ''
+      save()
+    }
+  }
+}
+handlers.sheetPrint = () => {
+  const r = liveSheet?.r || db.sheetLog[args[1]?.slice(1)]
+  if (!r) return
+  const review = !!r.expected
+  const label = review ? '原题复盘' : '原卷答题卡'
+  const form = r.keys
+    .map((k, i) => {
+      const it = pastItems[k],
+        book = studentBooklet(it)
+      const locate = book
+        ? `学生版第 ${book.location} 页 · ${book.label} 题`
+        : `题面第 ${chemistrySource(it).page} 页`
+      return `<div class="answer-print"><div><b>${i + 1}　${esc(examLabel(it))} · ${choiceFormat(it)}</b><br><small>${esc(locate)}</small></div>
+   ${review ? `<b>作答 ${r.answers[i] || '—'}　参考 ${r.expected[i]}</b>` : '<span>▢ A　▢ B　▢ C　▢ D</span>　<small>□ 存疑</small>'}
+   ${review ? `<div><p>${esc(it.task)}</p>${r.work[i] ? `<p>我的思路　${esc(r.work[i])}</p>` : ''}<p>速解　${esc(it.method)}</p></div>` : ''}</div>`
+    })
+    .join('')
+  paperPreview(
+    label,
+    subjects[r.sub] + ' · ' + label,
+    `<h2>${esc(sheetLabel(r.id))}</h2>
+ <p>${review ? `完全答对 ${countSheet(r).right} / ${r.keys.length} 题　${esc(dayStamp(r.day, true))}` : '姓名　　　　　　　　用时　　　　请配合原卷，按单选或多选要求填涂。'}</p>${form}
+ <footer>题号与学生版不同时，按小字中的页码和题号查找。${review ? '选项以交卷时的参考答案为准。' : '题目与选项见原卷。'}</footer>`
+  )
+}
+pages.sheet = (sub, input) => {
+  let id = ''
+  try {
+    id = decodeURIComponent(input || '')
+  } catch {}
+  if (!id || ['history', 'errors'].includes(id)) {
+    if (!id) sheetState.mode = 'papers'
+    if (sheetState.sub !== ss())
+      Object.assign(sheetState, { sub: ss(), query: '', year: '', mode: id || 'papers' })
+    return sheetHub()
+  }
+  if (/^r\d+$/.test(id)) {
+    const r = db.sheetLog[id.slice(1)]
+    if (r?.sub === ss()) return showSheetReport(r)
+  } else {
+    const d = Object.hasOwn(db.sheets, id) ? db.sheets[id] : newSheet(id, ss())
+    if (d && d.sub === ss() && d.keys.every((k) => answerLetters(pastItems[k]))) return showSheet(d)
+  }
+  $('app').innerHTML = blank(
+    '这组题目前不可用',
+    '当前可能没有待练题，或本机没有对应的历史记录。',
+    '返回真题实战',
+    sheetAct('')
+  )
+}
+;
+// source-reader.js
+'use strict'
+// No remote document is loaded on page entry. Local PDFs stay in the current
+// document, and only the student's answers are added to the backup.
+function closePaperReader(view = liveSheet) {
+  if (view?.pdf) URL.revokeObjectURL(view.pdf.url)
+}
+function setupPaperReader(item) {
+  const active = liveSheet || readingOriginal,
+    host = $('sheetSource')
+  const book = studentBooklet(item),
+    chem = chemistrySource(item)
+  const credit = chem ? '高考化学真题考点分布 · 波波老师、让潘叔先来' : '高考物理真题档案 · 学生版'
+  const locate = `<div class="sheet-locate"><small>题意索引</small><p>${esc(item.task)}</p></div>`
+  const local = active.pdf
+  const attach = `<input type="file" hidden id="localPaper" accept="application/pdf,.pdf">`
+  function prepare() {
+    const input = $('localPaper')
+    if (!input) return
+    $('loadPaper').onclick = () => input.click()
+    input.onchange = async () => {
+      const file = input.files[0]
+      if (!file) return
+      try {
+        if (
+          !file.name.toLowerCase().endsWith('.pdf') ||
+          !file.size ||
+          file.size > 90 * 1024 * 1024 ||
+          (await file.slice(0, 5).text()) !== '%PDF-'
+        )
+          throw Error()
+        if (
+          (liveSheet || readingOriginal) !== active ||
+          host !== $('sheetSource') ||
+          $('localPaper') !== input
+        )
+          return
+        closePaperReader(active)
+        active.pdf = {
+          url: URL.createObjectURL(new Blob([file], { type: 'application/pdf' })),
+          paper: item.p.id,
+          name: file.name,
+        }
+        setupPaperReader(item)
+      } catch {
+        toast('请选择可读取的 PDF，文件大小不超过 90 MB。')
+      }
+    }
+  }
+  function mountChem() {
+    host.innerHTML = `<div class="chem-read">
+    <div class="reader-tools">
+    ${chem.hasCrop ? `<button type="button" class="text" id="readWhole">${icon('layers', 16)}${active.whole ? '只看本题' : '查看整页'}</button>` : ''}
+    <button type="button" class="text" id="growPhoto">${icon('expand', 16)}全屏读题</button>
+    <button type="button" class="text muted" id="cutPhoto">收起题图</button></div>
+    <div id="examImages" tabindex="0" aria-label="题面与必要材料"></div>
+    <small>${esc(credit)}　${examLink(chem.full, '在新页打开', '原卷题面', '')}</small>
+    </div>`
+    $('growPhoto').onclick = () => openReader(item)
+    $('cutPhoto').onclick = () => {
+      active.photos = false
+      setupPaperReader(item)
+    }
+    if ($('readWhole'))
+      $('readWhole').onclick = () => {
+        active.whole = !active.whole
+        mountChem()
+      }
+    const image = (src, caption) => {
+      const box = document.createElement('div'),
+        img = new Image()
+      box.className = 'loading-source'
+      box.textContent = '正在读取' + caption + '…'
+      $('examImages').append(box)
+      img.referrerPolicy = 'no-referrer'
+      img.alt = caption + '，' + examLabel(item)
+      img.onload = () => {
+        box.className = 'photo-loaded'
+        box.replaceChildren(img)
+        if ($('examImages')?.contains(box) && $('modal').open && $('modal').classList.contains('big-picture'))
+          refreshReader()
+      }
+      img.onerror = () => {
+        box.className = 'photo-error'
+        box.innerHTML =
+          '暂时无法加载' +
+          esc(caption) +
+          '。请联网后重试，或查看' +
+          examLink(chem.full, '原卷页', '原题上下文', '') +
+          '。'
+      }
+      img.src = src
+    }
+    if (chem.context) image(chem.context, '共用材料')
+    image(active.whole ? chem.full : chem.url, active.whole ? '整页' : '题图')
+  }
+  if (chem && active.photos) return mountChem()
+  if (book && local?.paper === item.p.id) {
+    const fileView = $('localViewer')
+    if (fileView && fileView.dataset.page === String(book.page)) {
+      $('localNumber').textContent = book.label
+      return
+    }
+    host.innerHTML = `<div class="reader-tools"><small>本机文件　${esc(local.name)}</small><button type="button" class="text" id="unloadPaper">关闭文件</button></div>
+    <iframe class="sheet-pdf" id="localViewer" data-page="${book.page}" referrerpolicy="no-referrer" title="本机选择的学生卷第 ${book.location} 页" src="${esc(local.url)}#page=${book.page}&view=FitH&navpanes=0&pagemode=none&toolbar=0"></iframe>
+    <small>请确认是同一版本，当前作答第 <b id="localNumber">${esc(book.label)}</b> 题。若浏览器无法显示，请在其他阅读器中打开。</small>`
+    $('unloadPaper').onclick = () => {
+      closePaperReader(active)
+      active.pdf = null
+      setupPaperReader(item)
+    }
+    return
+  }
+  const hint = chem
+    ? '点击后从外站读取题图，可随时收起。'
+    : `先打开学生卷，找到第 ${book?.label || item.num} 题。${navigator.pdfViewerEnabled !== false ? '也可选择已下载的 PDF 在这里对照。' : '请在阅读器与答题页之间切换。'}`
+  const open = chem
+    ? `<button class="btn primary" type="button" id="readHere">${icon('eye', 17)}在这里看原题</button>`
+    : `<a class="btn primary" rel="noopener noreferrer" target="_blank" href="${esc(book?.url || fixedSource(item))}">打开学生卷${icon('external', 15)}</a>
+    ${navigator.pdfViewerEnabled !== false ? `<button type="button" class="btn" id="loadPaper">${icon('sheet', 16)}并排读本机 PDF</button>${attach}` : ''}`
+  host.innerHTML = `<div class="sheet-source-card">${pixelArt('book', 42)}<div>
+  <h3>对照${chem ? '题图' : '学生卷'}作答</h3><p>${esc(hint)}</p>
+  <div class="actions">${open}</div>
+  <small>${esc(credit)}${chem ? '' : '　·　本机文件不会上传'}</small></div></div>${liveSheet ? locate : ''}`
+  if (chem)
+    $('readHere').onclick = () => {
+      active.photos = true
+      mountChem()
+    }
+  else prepare()
+}
+function refreshReader() {
+  const area = $('readerPhoto')
+  if (!area || !$('examImages')) return
+  area.replaceChildren(...Array.from($('examImages').children).map((x) => x.cloneNode(true)))
+}
+function openReader(item) {
+  const r = liveSheet?.r
+  pop(
+    examLabel(item),
+    `<div id="readerPhoto" role="region" aria-label="原卷题图，放大后可滑动" tabindex="0"></div>
+ <div class="reader-bottom"><button type="button" class="text" id="readerLarger" aria-pressed="false">${icon('expand', 16)}放大</button>
+ <span>${choiceFormat(item)}</span><div class="reader-pick" ${r ? '' : 'hidden'}>${sheetChoices.map((k) => `<button type="button">${k}</button>`).join('')}</div>
+ <button type="button" class="btn primary" data-act="close">返回</button></div>`
+  )
+  $('modal').classList.add('big-picture')
+  refreshReader()
+  const paint = () => {
+    for (const b of document.querySelectorAll('.reader-pick button'))
+      b.setAttribute('aria-pressed', String(r.answers[r.index].includes(b.textContent)))
+  }
+  if (r)
+    for (const b of document.querySelectorAll('.reader-pick button'))
+      b.onclick = () => {
+        handlers.sheetPick(b.textContent)
+        paint()
+      }
+  if (r) paint()
+  $('readerLarger').onclick = (e) => {
+    const area = $('readerPhoto'),
+      p = (area.scrollTop + area.clientHeight / 2) / Math.max(1, area.scrollHeight)
+    const big = area.classList.toggle('read-large')
+    e.currentTarget.innerHTML = icon('expand', 16) + (big ? '缩小' : '放大')
+    e.currentTarget.setAttribute('aria-pressed', String(big))
+    area.scrollLeft = big ? Math.round(0.068 * area.scrollWidth) : 0
+    area.scrollTop = p * area.scrollHeight - area.clientHeight / 2
+  }
+}
+;
+// paper-study.js
+'use strict'
+// 一题一页。只让学生判断能否独立起笔，不给主观题估算分数。
+let readingOriginal = null
+function leaveReading() {
+  if (readingOriginal) closePaperReader(readingOriginal)
+  readingOriginal = null
+}
+function validReading(work) {
+  return Object.entries(work || {}).every(
+    ([key, r]) =>
+      Object.hasOwn(pastItems, key) &&
+      r &&
+      Number.isSafeInteger(r.day) &&
+      typeof r.draft === 'string' &&
+      r.draft.length <= 720 &&
+      typeof r.prior === 'string' &&
+      r.prior.length <= 720
+  )
+}
+const itemAct = (it) => 'go:item/' + it.p.sub + '/' + encodeURIComponent(it.key)
+function itemPath(p) {
+  return 'exams/' + p.sub + '/paper/' + encodeURIComponent(p.id)
+}
+function itemGroup(p) {
+  return p.extra ? fieldExamples.filter((it) => it.p.id === p.id) : p.items
+}
+function studyCompanion(item) {
+  for (const id of item.ids) {
+    const pair = comparisons[id]
+    if (!pair) continue
+    const i = pair.tasks.findIndex((t) => t.item === item)
+    if (i !== -1) return { pair, i }
+  }
+}
+function companionArt(item) {
+  const match = studyCompanion(item)
+  if (!match) return ''
+  const { pair, i } = match
+  return `<figure class="associate-art">${pairedFigure(pair, i)}<figcaption>对读示意 · 条件按教学需要简化，数值请看原卷</figcaption></figure>`
+}
+function nextExercise(item) {
+  const skill = item.ids[0]
+  return topicStats[skill].items
+    .filter((it) => it.p.id !== item.p.id)
+    .sort(
+      (a, b) =>
+        Number(b.ids[0] === skill) - Number(a.ids[0] === skill) ||
+        Number(!!db.examStudy[a.key]) - Number(!!db.examStudy[b.key]) ||
+        Math.abs(a.level - item.level) - Math.abs(b.level - item.level) ||
+        b.p.year - a.p.year
+    )[0]
+}
+function workLink(item, here) {
+  const label = here ? '回到第一步' : db.examWork[item.key]?.draft ? '继续研读' : '研读'
+  return btn(icon('note', 15) + label, itemAct(item), 'text')
+}
+function unfinishedOriginals(sub = ss()) {
+  return Object.entries(db.examWork)
+    .filter(([k, val]) => val.draft?.trim() && k[0] === sub && pastItems[k])
+    .sort((a, b) => b[1].day - a[1].day)
+    .map(([key]) => pastItems[key])
+}
+function itemSummary(item) {
+  const { points, split, weight } = item
+  return [
+    item.p.extra ? '补充材料' : weight < 1 ? '选考' : '',
+    points == null ? '题分未标注' : (split ? '约 ' : '') + points + ' 分' + (split ? '（均摊）' : ''),
+    difficulty[item.level],
+    choiceFormat(item),
+  ]
+    .filter(Boolean)
+    .join('　·　')
+}
+function drawItemPage(item) {
+  const { p, ids, key, method, task } = item,
+    base = bySkill[ids[0]]
+  const col = itemGroup(p),
+    pos = col.indexOf(item)
+  const previous = col[pos - 1],
+    next = col[pos + 1],
+    extend = nextExercise(item)
+  const companion = studyCompanion(item)
+  const state = db.examWork[key] || { day: today(), draft: '', prior: '' }
+  const art = paperDiagram(item)
+  const unscored = !!chemistrySource(item)?.choice && !answerLetters(item)
+  const sideLink = (v, label, go) =>
+    v ? btn((go ? '' : icon('back', 15)) + label + (go ? icon('arrow', 15) : ''), itemAct(v), 'text') : ''
+  readingOriginal = { key, item }
+  document.title = subjects[p.sub] + ' ' + examLabel(item) + ' · 理化岛'
+  $('app').innerHTML = `
+  <div class="lessontrail">
+   ${btn(icon('back', 15) + (p.extra ? '补充材料' : '整卷目录'), 'go:' + itemPath(p), 'text muted')}
+   <div class="actions">${sideLink(previous, '上一题', false)}<small>${pos + 1} / ${col.length}</small>${sideLink(next, '下一题', true)}</div></div>
+  ${title(examLabel(item), itemSummary(item), `<div class="actions">${journalButton(key)}${originalDoor(item)}</div>`)}
+  <div class="read-original">
+   <section class="surface sheet-task">
+   <small>题意摘要</small>
+   <h2>${esc(task)}</h2>${art}
+   ${unscored ? `<p class="sheet-hint">本题仅供研读。${p.extra ? '补充材料不计入考频。' : '题面或参考答案有疑问，核对时请查看下方说明。'}</p>` : ''}
+   <div class="sheet-from">${examSource(item)}</div><div id="sheetSource"></div>
+   </section>
+   <div class="paper-thinking">
+    <article class="surface">
+     <h2>${pixelArt('pencil', 30)}写出第一步</h2>
+     <label for="firstMove">${p.sub === 'P' ? '选哪个对象和过程？用题干里的条件列出关键关系。' : '找出设问和限制条件，写出反应、守恒关系或判断依据。'}</label>
+     <textarea id="firstMove" rows="4" maxlength="720" placeholder="可以只写关键式，也可以先在纸上做。">${esc(state.draft)}</textarea>
+     <div class="work-control"><small id="moveCount" role="status"></small>
+      <button type="button" class="text" id="seePrompt">${icon('bulb', 15)}看切入提示</button></div>
+     <p id="moveHint" hidden>${esc(base.lead)}　${esc(notes[base.id].question)}</p>
+     <div class="actions" id="moveCheck"><button type="button" id="openMethod" class="btn primary">对照速解${icon('eye', 16)}</button>
+     ${state.prior ? '<button type="button" class="text" id="pastMove">看上次作答</button>' : ''}</div>
+     <div id="itemNoteSlot">${journalText(key)}</div>
+    </article>
+    <article class="surface reasoning" id="methodCard" tabindex="-1" hidden>
+     <h2>${pixelArt('idea', 29)}对照解题思路</h2>
+     <p class="reason-method">${esc(method)}</p>
+     ${art ? '' : companionArt(item)}
+     ${sourceCredit(item)}
+     <div class="reason-points">${ids
+       .map((id, i) => {
+         const s = bySkill[id]
+         return `<details ${i ? '' : 'open'}><summary>${esc(s.name)}${icon('down', 16)}</summary><p>${esc(s.rule)}</p><p><b>检查条件</b>　${esc(s.trap)}</p>
+       <div class="actions">${btn('图解原理' + icon('right', 15), 'go:lesson/' + id, 'text')}${btn('练同类题' + icon('right', 15), 'learn:' + id, 'text')}</div></details>`
+       })
+       .join('')}</div>
+     <div class="move-assess"><p>能独立写出第一步吗？</p>${selfRate('exam', key, db.examStudy[key])}
+     <small id="moveReview"></small></div>
+     <div class="actions"><button type="button" id="noteMove" class="text">${icon('pen', 15)}整理成笔记</button>
+     <button type="button" id="writeAgain" class="text muted">${icon('repeat', 15)}合上再写</button></div>
+    </article>
+   </div>
+  </div>
+  <section class="paper-outlets" hidden>
+   ${companion ? pairDoor(companion.pair.s) : ''}
+   ${extend ? btn(`<span><small>换一份卷，试试同一考点</small><b>${esc(examLabel(extend))}</b>${esc(extend.task)}</span>${icon('arrow')}`, itemAct(extend), 'pair-door next-original') : ''}
+  </section>
+  <div class="rowhead read-next">${sideLink(previous, '上一题', false)}${btn('同考点真题', 'go:exams/' + p.sub + '/' + base.id, 'text')}${sideLink(next, '下一题', true)}</div>`
+  setupPaperReader(item)
+  const field = $('firstMove'),
+    check = $('methodCard'),
+    extra = document.querySelector('.paper-outlets')
+  const update = () => {
+    $('moveCount').textContent =
+      field.value.length + ' / 720' + (state.draft && storageOK ? '　已存本机' : '')
+  }
+  function writeDraft() {
+    state.day = today()
+    state.draft = field.value
+    if (!state.prior && !state.draft) delete db.examWork[key]
+    else db.examWork[key] = state
+    save()
+    update()
+  }
+  update()
+  field.oninput = writeDraft
+  $('seePrompt').onclick = (e) => {
+    const hint = $('moveHint')
+    hint.hidden = !hint.hidden
+    e.currentTarget.setAttribute('aria-expanded', String(!hint.hidden))
+    e.currentTarget.innerHTML = icon('bulb', 15) + (hint.hidden ? '看切入提示' : '收起提示')
+  }
+  $('openMethod').onclick = () => {
+    if (field.value.trim()) {
+      state.prior = field.value
+      state.draft = ''
+      state.day = today()
+      db.examWork[key] = state
+      save()
+    }
+    $('moveCount').textContent = field.value.trim() ? '本次作答' : '纸上或口头作答'
+    $('moveCheck').hidden = true
+    $('seePrompt').hidden = true
+    field.readOnly = true
+    field.hidden = !field.value
+    extra.hidden = check.hidden = false
+    check.focus({ preventScroll: true })
+    check.scrollIntoView({ block: 'nearest' })
+    updateMoveReview(key)
+  }
+  $('noteMove').onclick = () =>
+    editJournal(
+      key,
+      field.value.trim() && field.value.trim() !== db.journal[key]?.text ? field.value.trim() : ''
+    )
+  $('writeAgain').onclick = () => {
+    field.value = ''
+    $('moveHint').hidden = check.hidden = extra.hidden = true
+    $('moveCheck').hidden = $('seePrompt').hidden = field.readOnly = field.hidden = false
+    $('seePrompt').innerHTML = icon('bulb', 15) + '看切入提示'
+    $('seePrompt').setAttribute('aria-expanded', 'false')
+    writeDraft()
+    if (state.prior && !$('pastMove')) {
+      const b = document.createElement('button')
+      b.id = 'pastMove'
+      b.className = 'text'
+      b.textContent = '看上次作答'
+      $('moveCheck').append(b)
+    }
+    past()
+    field.focus()
+  }
+  function past() {
+    if ($('pastMove'))
+      $('pastMove').onclick = () => pop('上次写下的第一步', `<p class="last-write">${esc(state.prior)}</p>`)
+  }
+  past()
+}
+function updateMoveReview(key) {
+  const due = recallDate('exam', key)
+  if (route === 'item' && $('moveReview'))
+    $('moveReview').textContent = Number.isFinite(due)
+      ? due <= today()
+        ? '已加入今天的真题回忆。'
+        : '下次回忆在 ' + dayStamp(due) + '。'
+      : '自评只安排回忆，不计入实战成绩。'
+}
+pages.item = (sub, key = '') => {
+  let item
+  try {
+    item = pastItems[decodeURIComponent(key)]
+  } catch {}
+  if (!item?.p || item.p.sub !== ss()) {
+    $('app').innerHTML = blank(
+      '未找到这道题',
+      '请回到题库查找年份、地区和题号。',
+      '返回题库',
+      'go:exams/' + ss()
+    )
+    return
+  }
+  drawItemPage(item)
+}
+;
+// archive.js
+'use strict'
+// A joint paper contributes once to the whole collection. Under a region filter
+// it contributes once if that province is named in its title.
+function provinceNames(region) {
+  if (region.startsWith('浙江')) return ['浙江']
+  if (region.startsWith('黑吉辽'))
+    return ['黑龙江', '吉林', '辽宁', ...(/[蒙内]/.test(region) ? ['内蒙古'] : [])]
+  if (region.startsWith('陕晋')) return ['陕西', '山西', '宁夏', '青海']
+  return [region]
+}
+function inRegion(p, region) {
+  return (
+    !region ||
+    (region.startsWith('@') ? provinceNames(p.region).includes(region.slice(1)) : region === p.region)
+  )
+}
+function areaChoices(collection) {
+  const names = [...new Set(collection.map((p) => p.region))].sort((a, b) => a.localeCompare(b, 'zh'))
+  const combined = [...new Set(names.flatMap(provinceNames))]
+    .sort((a, b) => a.localeCompare(b, 'zh'))
+    .filter((t) => names.some((r) => r !== t && provinceNames(r).includes(t)))
+  return [...combined.map((t) => ['@' + t, t + ' · 合计']), ...names.map((n) => [n, n])]
+}
+function paperSearch(it, query) {
+  const fields = [
+    examLabel(it),
+    it.p.year + it.p.region + '卷' + it.num,
+    it.key,
+    ...provinceNames(it.p.region),
+    it.task,
+    it.method,
+    ...it.ids.map((id) => bySkill[id].name),
+  ]
+  const scan = searchKey(fields.join(' '))
+  return query.split(/\s+/).every((token) => scan.includes(searchKey(token)))
+}
+function supplementGroups() {
+  const rows = fieldExamples.filter((it) => it.p.sub === ss())
+  return [...new Set(rows.map((it) => it.p.id))]
+    .map((key) => ({
+      ...rows.find((it) => it.p.id === key).p,
+      items: rows.filter((it) => it.p.id === key),
+    }))
+    .sort((a, b) => b.year - a.year || a.region.localeCompare(b.region, 'zh'))
+}
+function examViews() {
+  const all = examView.mode === 'extra' ? supplementGroups() : papers.filter((p) => p.sub === ss())
+  return all
+}
+function pager(n, index, size, code, label = '') {
+  const pages = Math.ceil(n / size)
+  if (pages <= 1) return label ? `<small>${esc(label)}</small>` : ''
+  return `<div class="browse-pages">
+ ${btn(icon('back', 16), code + ':' + (index - 1), '', `aria-label="上一页" ${index === 0 ? 'disabled' : ''}`)}
+ <select data-pager="${esc(code)}" aria-label="跳到第几页">${Array.from({ length: pages }, (_, i) => `<option value="${i}" ${index === i ? 'selected' : ''}>${i + 1} / ${pages}</option>`).join('')}</select>
+ ${btn(icon('arrow', 16), code + ':' + (index + 1), '', `aria-label="下一页" ${index >= pages - 1 ? 'disabled' : ''}`)}</div>`
+}
+document.addEventListener('change', (e) => {
+  const el = e.target.closest?.('#examList [data-pager]')
+  if (el) dispatch(el.dataset.pager + ':' + el.value, el)
+})
+const examTopicCache = new Map()
+function topicBatch(s, index) {
+  const sample = examTopicCache.get(s.id)
+  if (!sample?.length) return '<p class="muted">当前筛选范围未单独记录这个考点。</p>'
+  const { how, rows } = classifyTopic(sample, s.id)
+  const count = rows.length,
+    size = 5
+  index = Math.max(0, Math.min(+index, Math.ceil(count / size) - 1))
+  const controls = pager(count, index, size, 'topicTurn:' + s.id)
+  const row = (value, label, selector) =>
+    `<option value="${value}" ${selector === value ? 'selected' : ''}>${esc(label)}</option>`
+  return `<div class="example-window" tabindex="-1"><div class="rowhead batch-head">
+ <select aria-label="筛选本考点真题" data-range="${s.id}">${how.map(([k, label, list]) => row(k, label + ' · ' + list.length, examView.topicFilters[s.id] || 'all')).join('')}</select>
+ ${controls}</div>
+ ${rows
+   .slice(index * size, (index + 1) * size)
+   .map((it) => questionCard(it, s.id))
+   .join('')}
+ ${controls ? `<div class="rowhead batch-end">${btn('收起本考点' + icon('down', 15), 'foldTopic:' + s.id, 'text muted')}${controls}</div>` : ''}
+ </div>`
+}
+function classifyTopic(list, id) {
+  const how = [
+    ['all', '全部关联', list],
+    ['main', '主考点', list.filter((it) => !it.p.extra && it.ids[0] === id)],
+    ['choice', '可实战', list.filter(answerLetters)],
+    ['long', '综合题', list.filter((it) => it.level === 3)],
+    [
+      'lab',
+      '实验相关',
+      list.filter(
+        (it) =>
+          /实验|测定|测量|验证|仪器|滴定|装置|读数/.test(it.task) ||
+          it.ids.some((t) => labTopics.some((l) => l.includes(t)))
+      ),
+    ],
+    ['extra', '补充材料', list.filter((it) => it.p.extra)],
+  ].filter(([key, _, arr]) => key === 'all' || arr.length)
+  const option = how.find(([k]) => k === examView.topicFilters[id]) || how[0]
+  examView.topicFilters[id] = option[0]
+  return { how, rows: option[2] }
+}
+function bindTopicFilter(d) {
+  const pick = d.querySelector('[data-range]')
+  if (pick)
+    pick.onchange = () => {
+      examView.topicFilters[pick.dataset.range] = pick.value
+      handlers.topicTurn(pick.dataset.range, '0')
+    }
+}
+handlers.topicTurn = (id, n) => {
+  const d = $('rank-' + id),
+    from = d.querySelector('.example-window')
+  if (!from) return
+  from.outerHTML = topicBatch(bySkill[id], n)
+  bindTopicFilter(d)
+  const fresh = d.querySelector('.example-window')
+  fresh.focus({ preventScroll: true })
+  fresh.scrollIntoView({ block: 'start' })
+}
+handlers.foldTopic = (id) => {
+  const el = $('rank-' + id)
+  el.open = false
+  el.firstElementChild.focus({ preventScroll: true })
+  el.scrollIntoView({ block: 'start' })
+}
+function examPagePath(p) {
+  history.replaceState(null, '', '#/' + itemPath(p))
+  args = [p.sub, 'paper', encodeURIComponent(p.id)]
+}
+function listPapers(sample, query) {
+  const v = examView,
+    area = $('examList')
+  if (!sample.length) {
+    area.innerHTML = emptyExams()
+    return
+  }
+  const focus = sample.find((p) => p.id === v.page) || sample[0]
+  const chosen = !query
+  const side = (p) =>
+    btn(
+      p.year + '　' + esc(p.region) + icon('right', 14),
+      'examPaper:' + p.id,
+      'book' + (chosen && focus === p ? ' active' : ''),
+      `aria-pressed="${chosen && focus === p}"`
+    )
+  const menu = `<aside aria-label="试卷列表">${sample.map(side).join('')}</aside>`
+  const whole = (p) => {
+    const n = p.items.length
+    const date = `${p.year} 年${esc(p.region)}${p.extra ? ' · 补充' : '卷'}`
+    const kinds = [1, 2, 3].map((level) => p.items.filter((it) => it.level === level).length)
+    return `<section class="surface paperbody"><div class="rowhead archive-title"><div><h2>${date}</h2>
+   <small>${n} 题 · ${p.extra ? '不计入整卷统计' : '100 分'}${p.items.some((it) => it.split) ? ' · 部分题分均摊' : ''}</small></div>${!p.extra ? sheetButton(p) : ''}</div>
+   <div class="paper-strip"><div>${kinds.map((num, i) => (num ? `<i class="difficulty${i}" style="flex:${num}"></i>` : '')).join('')}</div>
+   <div>${kinds.map((num, i) => (num ? `<small><i class="difficulty${i}"></i>${difficulty[i + 1]} ${num}</small>` : '')).join('')}</div></div>
+   <div class="paper-jumps" role="group" aria-label="跳到题号">${p.items.map((it, i) => btn(it.num, 'itemJump:' + i, '', `aria-label="第 ${it.num} 题"`)).join('')}</div>
+   ${p.items.map((x) => questionCard(x)).join('')}
+   <div class="rowhead paper-foot">${btn(icon('list', 15) + '回到题号', 'paperTop', 'text')}${sample.indexOf(p) < sample.length - 1 ? btn('下一卷' + icon('arrow', 15), 'examPaper:' + sample[sample.indexOf(p) + 1].id, 'text') : ''}</div></section>`
+  }
+  const matches = () => {
+    const list = sample.flatMap((p) => p.items).filter((it) => paperSearch(it, query))
+    if (!list.length) return emptyExams()
+    const n = 10
+    const page = Math.min(v.cursor, Math.ceil(list.length / n) - 1),
+      controls = pager(list.length, page, n, 'searchPage')
+    return `<section class="surface paperbody"><div class="rowhead"><h2>匹配 ${list.length} 题</h2>${controls}</div>
+   ${list
+     .slice(page * n, (page + 1) * n)
+     .map((x) => questionCard(x))
+     .join('')}
+   ${controls ? `<div class="batch-end">${controls}</div>` : ''}</section>`
+  }
+  const previous = area.querySelector('aside')
+  const position = previous ? [previous.scrollLeft, previous.scrollTop] : [0, 0]
+  area.innerHTML = `<div class="papergrid">${menu}<div>${chosen ? whole(focus) : matches()}</div></div>`
+  const nav = area.querySelector('aside')
+  const current = nav.querySelector('.active')
+  nav.scrollLeft = position[0]
+  nav.scrollTop = position[1]
+  if (current) {
+    const a = nav.getBoundingClientRect(),
+      b = current.getBoundingClientRect()
+    if (b.left < a.left || b.right > a.right) nav.scrollLeft += b.left - a.left - (a.width - b.width) / 2
+    if (b.top < a.top || b.bottom > a.bottom) nav.scrollTop += b.top - a.top - (a.height - b.height) / 2
+  }
+}
+handlers.itemJump = (i) => {
+  const entry = document.querySelectorAll('.paperbody [data-paper]')[+i]
+  if (!entry) return
+  entry.tabIndex = -1
+  entry.focus({ preventScroll: true })
+  entry.scrollIntoView({ block: 'start' })
+}
+handlers.paperTop = () => $('examList').scrollIntoView({ block: 'start' })
+handlers.searchPage = (i) => {
+  examView.cursor = +i
+  examIndex()
+  handlers.paperTop()
+}
+function savedPapers(query) {
+  const list = selectedItems().filter((it) => db.examStudy[it.key] === 1)
+  const drafts = unfinishedOriginals()
+  const matches = list.filter((it) => paperSearch(it, query))
+  const n = 8,
+    index = Math.max(0, Math.min(examView.cursor, Math.ceil(matches.length / n) - 1))
+  const controls = pager(matches.length, index, n, 'searchPage')
+  const recent = drafts.length
+    ? `<details class="surface sheet-drafts study-drafts"><summary>未核对的第一步 · ${drafts.length}${icon('down', 15)}</summary>${drafts.map((it) => btn(`<div><b>${esc(examLabel(it))}</b><small>${esc(it.task)}</small></div>${icon('right', 15)}`, itemAct(it), 'reportrow')).join('')}</details>`
+    : ''
+  return (
+    recent +
+    (matches.length
+      ? `<section class="surface paperbody">${controls ? `<div class="rowhead"><small>待回想 · ${matches.length} 题</small>${controls}</div>` : ''}${matches
+          .slice(index * n, (index + 1) * n)
+          .map((it) => questionCard(it))
+          .join('')}${controls ? `<div class="batch-end">${controls}</div>` : ''}</section>`
+      : list.length
+        ? emptyExams()
+        : blank(
+            '暂无待回想的真题',
+            '打开真题速解，选择“再想一遍”后，就会收在这里。',
+            '浏览整卷',
+            'examMode:papers'
+          ))
+  )
 }
 ;
 // recall.js
@@ -8807,7 +10290,12 @@ function recallCount(kind) {
 function selectRecall(kind, scope = 'normal') {
   const exam = kind === 'exam',
     marked = recallMarks(kind)
-  let source = route === 'exams' && exam ? selectedItems() : recallPool(kind)
+  let source =
+    route === 'exams' && exam
+      ? examView.mode === 'extra'
+        ? selectedExtras()
+        : selectedItems()
+      : recallPool(kind)
   if (route === 'home' || route === 'review') {
     const topics = new Set(rangeSkills().map((s) => s.id))
     source = source.filter(
@@ -8866,7 +10354,7 @@ function showQuick() {
       '本组回忆完成',
       `<div class="quick-result"><h3>独立想出 ${list.length - missed.length} / ${list.length}　·　${elapsed(time)}</h3>
      <p>${missed.length ? '点开回看讲解，也可以先把没想起来的几题再练一次。' : '已经排好下次回忆。试着独立做一道同模型的题。'}</p>
-     <div class="related">${missed.map((it) => btn(icon('book', 15) + esc(exam ? examLabel(it) : it.name), 'go:lesson/' + (exam ? it.ids[0] : it.id), 'text')).join('')}</div>
+     <div class="related">${missed.map((it) => btn(icon('book', 15) + esc(exam ? examLabel(it) : it.name), exam ? itemAct(it) : 'go:lesson/' + it.id, 'text')).join('')}</div>
      <div class="actions">${again}${action('再来一组', 'sprint:' + kind)}</div></div>`
     )
     return
@@ -8964,7 +10452,7 @@ function validJournal(x, ids) {
   return (
     Object.entries(x.journal || {}).every(
       ([key, n]) =>
-        (ids.has(key) || Object.hasOwn(notes, key) || !!labNotes(key)) &&
+        (ids.has(key) || Object.hasOwn(notes, key) || !!labNotes(key) || Object.hasOwn(pastItems, key)) &&
         n &&
         typeof n.text === 'string' &&
         n.text.length <= 720 &&
@@ -9006,17 +10494,24 @@ function writeToJournal(key, value) {
     if (b.dataset.journal === key) b.outerHTML = journalButton(key)
   if ($('labNoteSlot') && route === 'lab' && key === labMemoKey(args[1]))
     $('labNoteSlot').innerHTML = journalText(key)
+  if ($('itemNoteSlot') && route === 'item' && readingOriginal?.key === key)
+    $('itemNoteSlot').innerHTML = journalText(key)
   if ($('noteSlot') && route === 'lesson' && args[0] === key) $('noteSlot').innerHTML = journalText(key)
 }
 function editJournal(key, extra = '') {
   const q = questions[key],
     lab = labNotes(key),
-    s = q?.s || bySkill[key]
+    paper = pastItems[key],
+    s = q?.s || bySkill[key] || bySkill[paper?.ids[0]]
   if (!s && !lab) return
   const value = [db.journal[key]?.text || '', extra.trim()].filter(Boolean).join('\n')
-  const clue = lab ? lab[2] : q ? q.text : s.lead
+  const clue = paper ? paper.task : lab ? lab[2] : q ? q.text : s.lead
   pop(
-    lab ? lab[1] + ' · 实验结论' : s.name + (q ? ' · 解题笔记' : ' · 课堂笔记'),
+    paper
+      ? examLabel(paper) + ' · 真题笔记'
+      : lab
+        ? lab[1] + ' · 实验结论'
+        : s.name + (q ? ' · 解题笔记' : ' · 课堂笔记'),
     `<div class="jot-dialog"><p>${esc(clue)}</p>
     <label for="jotField">${lab ? '用哪组观察或读数支持你的结论？' : q ? '哪条条件最容易忽略？' : '再遇到这种题，准备先做什么？'}</label>
     <textarea id="jotField" data-key="${esc(key)}" rows="5" maxlength="720" placeholder="${lab ? '控制……不变，我观察到……。据此判断……。还可能受……影响。' : q ? '下次先检查……' : '用自己的话写下判断依据或第一步……'}">${esc(value)}</textarea>
@@ -27014,18 +28509,20 @@ function savedNotices() {
     if (!text) continue
     const lab = labNotes(key),
       q = questions[key],
-      s = q?.s || bySkill[key]
+      paper = pastItems[key],
+      s = q?.s || bySkill[key] || bySkill[paper?.ids[0]]
     const code = lab?.[0] || s?.code
     if (!code || code[0] !== ss()) continue
-    const kind = lab ? '实验结论' : q ? '解题笔记' : '课堂笔记'
+    const kind = paper ? '真题笔记' : lab ? '实验结论' : q ? '解题笔记' : '课堂笔记'
     list.push({
       key,
       code,
       day,
       kind,
       text,
-      title: lab ? lab[1] : s.name,
-      clue: lab ? lab[2] : q ? q.text : s.lead,
+      title: paper ? examLabel(paper) : lab ? lab[1] : s.name,
+      paper,
+      clue: paper ? paper.task : lab ? lab[2] : q ? q.text : s.lead,
       q,
       s,
       lab,
@@ -27126,6 +28623,7 @@ function visibleCards(cards = errorCards(errorTab)) {
 }
 const errList = () => (errorTab < 4 ? visibleCards().map((e) => e.q) : [])
 function returnToSource(entry) {
+  if (entry.paper) return btn('回看原题' + icon('right', 16), itemAct(entry.paper), 'text')
   if (entry.pair) return btn('回看对读' + icon('right', 16), 'go:pairs/' + ss() + '/' + entry.pair.id, 'text')
   if (entry.index !== undefined || entry.lab)
     return btn(
@@ -27201,7 +28699,7 @@ function notebookPanel(entry) {
      entry.q
        ? folioQuestion(entry, true)
        : `<p class="folio-stem">${esc(entry.clue)}</p><div class="folio-end">${returnToSource(entry)}
-     ${entry.lab ? btn('实验报告' + icon('sheet', 16), 'labReport:' + entry.key.split('-')[1], 'text') : btn('开始闯关' + icon('arrow', 16), 'learn:' + entry.key, 'text')}</div>`
+     ${entry.lab ? btn('实验报告' + icon('sheet', 16), 'labReport:' + entry.key.split('-')[1], 'text') : btn('开始闯关' + icon('arrow', 16), 'learn:' + (entry.paper?.ids[0] || entry.key), 'text')}</div>`
    }`
     )
   return (
@@ -27401,6 +28899,7 @@ pages.errors = (slug) => {
   if (!codes.has(st.chapter)) st.chapter = ''
   if (!categories.includes(st.filter)) st.filter = ''
   $('app').innerHTML = `${title('错题本', bookTips[errorTab])}
+ ${errorTab === 0 ? sheetDoor('errors') : ''}
  <div id="bookTabs" role="group" aria-label="错题与笔记分类"></div>
  <div class="book-tools" ${entries.length ? '' : 'hidden'}>
   <div class="book-query"><label class="search">${icon('search', 17)}
@@ -27734,15 +29233,22 @@ function upcoming() {
 }
 function weekQueue() {
   const solve = new Map(upcoming()),
-    memory = recallSchedule()
+    memory = recallSchedule(),
+    originals = new Map()
+  for (const it of sheetRecall()) {
+    const d = Math.max(0, db.originals[it.key].due - today())
+    if (!originals.has(d)) originals.set(d, [])
+    originals.get(d).push(it)
+  }
   const result = []
   for (let d = 0; d <= 30; d++) {
     const qs = solve.get(d) || [],
       lesson = memory.get(d)?.lesson || [],
       exam = memory.get(d)?.exam || []
-    const total = qs.length + lesson.length + exam.length
+    const original = originals.get(d) || []
+    const total = qs.length + lesson.length + exam.length + original.length
     const date = new Date((today() + d) * 86400000)
-    result.push({ d, qs, lesson, exam, total, date })
+    result.push({ d, qs, lesson, exam, original, total, date })
   }
   return result
 }
@@ -27756,8 +29262,8 @@ function dayBar(queue) {
   const max = Math.max(1, ...days.map((d) => d.total))
   return `<div class="due-days" role="group" aria-label="未来七天复习安排">
   ${days
-    .map(({ d, qs, lesson, exam, total, date }) => {
-      const title = `${dayStamp(today() + d)}　练习 ${qs.length} 题，原理 ${lesson.length} 项，真题 ${exam.length} 项`
+    .map(({ d, qs, lesson, exam, original, total, date }) => {
+      const title = `${dayStamp(today() + d)}　练习 ${qs.length} 题，原理 ${lesson.length} 项，真题口述 ${exam.length} 项，原卷 ${original.length} 题`
       return btn(
         `<small>${weekDayLabel(d)}</small>
     <span class="due-count">${total || '—'}</span>
@@ -27769,7 +29275,7 @@ function dayBar(queue) {
       )
     })
     .join('')}</div>
-  <div class="chart-label"><span>练习题</span><span>口述回忆</span><small>数字为到期项数</small></div>`
+  <div class="chart-label"><span>练习与原卷</span><span>口述回忆</span><small>数字为到期项数</small></div>`
 }
 function upcomingPanel(queue) {
   return `<section class="revision-calendar"><div class="rowhead">
@@ -27778,7 +29284,7 @@ function upcomingPanel(queue) {
 }
 function todayReview(queue) {
   const run = currentRun()
-  const { qs, lesson, exam } = queue[0],
+  const { qs, lesson, exam, original } = queue[0],
     wrong = subQuestions().filter(missed)
   const checks = pendingChecks().length
   const transfer = qs.filter((q) => q.level === 4 && !stat(q).attempts).length
@@ -27799,6 +29305,10 @@ function todayReview(queue) {
     desc =
       (transfer ? `含 ${transfer} 道一周后的迁移题。` : '') + '每组最多 8 题，先做曾经出错和用过提示的题。'
     call = action('开始回顾', 'due')
+  } else if (original.length) {
+    name = `${original.length} 道原题到期`
+    desc = '对照原卷再做一次。每组最多 8 题，练完后查看错项和思路。'
+    call = action('重做原题', sheetAct('due-' + ss()))
   } else if (recall) {
     name = `${recall} 项待回忆`
     desc =
@@ -27843,7 +29353,7 @@ handlers.intervals = () =>
  <div class="interval-rule"><p>答题和回忆分开安排。每次复习后都会按最新结果更新时间。当天反复做对，间隔最多增加一次。</p>
  <div class="interval-sequence" aria-label="逐步拉开复习间隔">${[1, 3, 7, 14, 30].map((n, i) => `${i ? icon('right', 14) : ''}<b>${n} 天</b>`).join('')}</div>
  <h3>答题</h3><p>独立答对后，按上面的间隔回顾。做错、跳过或使用提示，次日再练。首次做过某关的训练题满 7 天后，会有一道新情境迁移题。</p>
- <h3>口述回忆</h3><p>能独立说出第一步或原理，也会按上面的间隔复习。选择“再想一遍”会留在当日。回忆自评不影响闯关成绩。</p>
+ <h3>原卷作答</h3><p>与练习题采用同样的间隔，单独按正确选项核对。改正一道原题后，次日再复习。</p><h3>口述回忆</h3><p>能独立说出第一步或原理，也会按上面的间隔复习。选择“再想一遍”会留在当日。回忆自评不影响闯关成绩。</p>
  <h3>误区辨析</h3><p>“换个条件”、灯塔挑战、实验追问中答错的判断，集中在错题本的“易混判断”。答对后移出。</p></div>`
   )
 handlers.calendar = () => {
@@ -27852,10 +29362,10 @@ handlers.calendar = () => {
     '全部日程',
     `<p>今天包含逾期项。计划随作答更新，点开日期可查看具体内容。</p>` +
       (days
-        .map(({ d, qs, lesson, exam, total }) =>
+        .map(({ d, qs, lesson, exam, original, total }) =>
           btn(
             `<div><b>${dayStamp(today() + d)}　${weekDayLabel(d)}</b>
-       <small>练习 ${qs.length}　·　原理 ${lesson.length}　·　真题 ${exam.length}</small></div>
+       <small>练习 ${qs.length}　·　原理 ${lesson.length}　·　真题口述 ${exam.length}　·　原卷 ${original.length}</small></div>
        <span>${total} 项</span>${icon('right', 16)}`,
             'dayQueue:' + d,
             'reportrow'
@@ -27867,7 +29377,7 @@ handlers.calendar = () => {
 }
 handlers.dayQueue = (value) => {
   const d = +value
-  const { qs, lesson, exam, total } = weekQueue()[d]
+  const { qs, lesson, exam, original, total } = weekQueue()[d]
   const section = (name, list, what, target) => {
     if (!list.length) return ''
     const data = [...new Set(list.map(what))]
@@ -27879,6 +29389,7 @@ handlers.dayQueue = (value) => {
     `<div class="day-detail">
    ${!total ? '<p>这一天暂时没有安排。</p>' : `<p>${d ? '这是当前预计的任务。每次作答后，日程会跟着更新。' : '包含从前几天顺延的任务，分组完成即可。'}</p>`}
    ${section('练习题', qs, (q) => q.s.name + (q.level === 4 ? ' · 迁移' : ''), 'due')}
+   ${section('原卷选择题', original, (it) => examLabel(it), sheetAct('due-' + ss()))}
    ${section('原理回忆', lesson, (s) => s.name, 'sprintDue:lesson')}
    ${section('真题起手式', exam, (it) => examLabel(it), 'sprintDue:exam')}
    <div class="actions">${btn(icon('time', 16) + '全部日程', 'calendar', 'text')}${btn('如何排期', 'intervals', 'text')}</div></div>`
@@ -28041,6 +29552,7 @@ pages.review = () => {
   $('app').innerHTML = `
    ${title('复习计划', '', `<div class="actions">${btn('范围 · ' + esc(rangeName(ss(), currentScope())) + icon('down', 14), 'range', 'text muted')}${btn(icon('time', 16) + '训练记录', 'report', 'btn')}</div>`)}
    <div class="surface revision-head">${todayReview(queue)}${upcomingPanel(queue)}</div>
+   ${sheetDoor()}
    <div class="revision-columns"><div>
    <section class="paper-picker">${cardsHeader('自主组卷')}
      <div class="surface">${Object.entries(modeInfo)
@@ -28568,6 +30080,10 @@ handlers.restore = () =>
           'probes',
           'treks',
           'pairs',
+          'originals',
+          'examWork',
+          'sheets',
+          'sheetLog',
         ].filter((k) => Object.hasOwn(x, k)),
       ]
     if (
@@ -28626,6 +30142,8 @@ handlers.restore = () =>
       !validRecall(x.memory) ||
       !validTreks(x.treks) ||
       !validPairs(x.pairs) ||
+      !validAnswerSheets(x) ||
+      !validReading(x.examWork) ||
       !validBenches(x.benches) ||
       x.reports.some(
         (r) =>

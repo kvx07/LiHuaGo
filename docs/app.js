@@ -118,6 +118,8 @@ function closePop() {
 }
 function render(scroll = true) {
   pauseTime()
+  leaveSheet()
+  leaveReading()
   chartRoutes.clear()
   islandMotion.reset()
   viewToken++
@@ -136,7 +138,7 @@ function render(scroll = true) {
         : target === 'experiment'
           ? experimentsList[Number(detail)]?.[0]?.[0]
           : stations[target]?.[0]
-  if (route === 'exams' || route === 'expedition' || route === 'pairs') deep = target
+  if (['exams', 'expedition', 'pairs', 'sheet', 'item'].includes(route)) deep = target
   if (route === 'errors') deep = detail
   if (route === 'course') deep = chapters[target]?.sub
   if (['P', 'C'].includes(deep) && deep !== db.subject) {
@@ -146,7 +148,15 @@ function render(scroll = true) {
   const playing = route === 'run'
   const current =
     navs.find((v) => v[0] === route) ||
-    (route === 'expedition' ? ['expedition', '灯塔挑战'] : route === 'pairs' ? ['pairs', '真题对读'] : null)
+    (route === 'item'
+      ? ['item', '真题研读']
+      : route === 'sheet'
+        ? ['sheet', '真题实战']
+        : route === 'expedition'
+          ? ['expedition', '灯塔挑战']
+          : route === 'pairs'
+            ? ['pairs', '真题对读']
+            : null)
   document.title =
     (route === 'lesson'
       ? bySkill[args[0]]?.name || '知识讲解'
@@ -171,7 +181,7 @@ function render(scroll = true) {
               '" ' +
               (route === k ||
               (route === 'lesson' && k === 'course') ||
-              (route === 'pairs' && k === 'exams') ||
+              (['pairs', 'sheet', 'item'].includes(route) && k === 'exams') ||
               (route === 'expedition' && k === 'home')
                 ? 'aria-current="page"'
                 : '') +
@@ -247,11 +257,13 @@ handlers.sub = (k) => {
           ? 'errors/' + args[0] + '/' + k
           : route === 'lesson'
             ? 'course'
-            : route === 'expedition' || route === 'pairs'
-              ? route + '/' + k
-              : navs.some((a) => a[0] === route)
-                ? route
-                : 'home',
+            : route === 'item'
+              ? 'exams/' + k
+              : ['expedition', 'pairs', 'sheet'].includes(route)
+                ? route + '/' + k
+                : navs.some((a) => a[0] === route)
+                  ? route
+                  : 'home',
       true
     )
   }

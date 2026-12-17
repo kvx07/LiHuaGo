@@ -1,6 +1,19 @@
 'use strict'
 const difficulty = ['', '基础判断', '多步变式', '跨章综合']
-let examView = { sub: '', region: '', year: '', mode: 'rank', search: '', sort: 'score', page: '' }
+function blankExamView(sub) {
+  return {
+    sub,
+    region: '',
+    year: '',
+    mode: 'rank',
+    search: '',
+    sort: 'score',
+    page: '',
+    cursor: 0,
+    topicFilters: {},
+  }
+}
+let examView = blankExamView('')
 function paperDiagram(item) {
   return item.p.sub === 'P' ? examVisualP(item) : examVisualC(item)
 }
@@ -64,17 +77,18 @@ function examLabel(item) {
 }
 function questionCard(item, topic = '') {
   const { p, ids, task, method, points, level, weight, key, split } = item
-  const seen = db.examStudy[key]
+  const seen = db.examStudy[key],
+    figure = paperDiagram(item)
   const primary = ids[0]
   const owner = bySkill[topic || primary]
   return `<article class="examitem" data-paper="${esc(key)}">
    <div class="examinfo"><b>${esc(examLabel(item))}</b><small>${weight < 1 ? '选考 · ' : ''}${points == null ? '题分未标注' : (split ? '约 ' : '') + points + ' 分' + (split ? '（均摊）' : '')}　${difficulty[level]}${p.extra ? ' · 补充例题' : topic && topic !== primary ? ' · 关联考点' : ''}</small></div>
-   <p>${esc(task)}</p>${paperDiagram(item)}
+   <p>${esc(task)}</p>${figure}
    <details class="solution"><summary>${icon('bolt', 16)}快速解题思路${icon('down', 14)}</summary>
-   <p>${esc(method)}</p>${sourceCredit(item)}
+   <p>${esc(method)}</p>${!figure ? companionArt(item) : ''}${sourceCredit(item)}
    <div class="studyvote"><small>这道题的切入点能独立想出吗？</small>${selfRate('exam', key, seen)}</div>
    <div class="related">${ids.map((id) => btn(icon('book', 15) + esc(bySkill[id].name), 'go:lesson/' + id, 'text')).join('')}</div></details>
-   <div class="sourcebar">${examSource(item)}${chemistrySource(item)?.choice && !answerLetters(item) && !p.extra ? '<small>仅研读</small>' : ''}${btn('练同类题' + icon('arrow', 15), 'learn:' + owner.id, 'text')}</div>
+   <div class="sourcebar">${examSource(item)}${workLink(item)}${originalDoor(item)}${chemistrySource(item)?.choice && !answerLetters(item) && !p.extra ? '<small>仅研读</small>' : ''}${btn('练同类题' + icon('arrow', 15), 'learn:' + owner.id, 'text')}</div>
   </article>`
 }
 function selfRate(kind, key, seen) {
@@ -98,6 +112,7 @@ handlers.rate = (kind, key, value, el) => {
   saveRecall(kind, key, +value)
   el.parentElement.outerHTML = selfRate(kind, key, store[key])
   if (kind === 'exam') {
+    updateMoveReview(key)
     const count = $('retryCount')
     if (count) count.textContent = selectedItems().filter((it) => db.examStudy[it.key] === 1).length
     for (const card of document.querySelectorAll('[data-paper]'))
@@ -110,15 +125,12 @@ handlers.rate = (kind, key, value, el) => {
 function sampleFor() {
   const { sub, year, region } = examView
   return papers
-    .filter((p) => p.sub === sub && (!year || +year === p.year) && (!region || region === p.region))
+    .filter((p) => p.sub === sub && (!year || +year === p.year) && inRegion(p, region))
     .sort((a, b) => b.year - a.year || a.region.localeCompare(b.region, 'zh'))
 }
 function selectedExtras() {
   return fieldExamples.filter(
-    ({ p }) =>
-      p.sub === ss() &&
-      (!examView.region || p.region === examView.region) &&
-      (!examView.year || p.year === +examView.year)
+    ({ p }) => p.sub === ss() && inRegion(p, examView.region) && (!examView.year || p.year === +examView.year)
   )
 }
 function selectedItems() {
@@ -127,7 +139,7 @@ function selectedItems() {
 function examMethod() {
   pop(
     '统计与排序方法',
-    `<div class="method"><p>收录 2022 至 2026 年部分新高考省卷。样本只含下方可逐题查阅的整卷，每套折算满分 100 分。各地考查范围不同，小样本可能波动较大。未收录不代表未考过。</p>
+    `<div class="method"><p>收录 2022 至 2026 年部分新高考省卷。样本只含下方可逐题查阅的整卷，每套折算满分 100 分。各地考查范围不同，小样本可能波动较大。未收录不代表未考过。地区合计纳入样本卷名中列明该省份的合卷。浙江合计包括 1 月和 6 月，每份卷只计一次。</p>
   <h3>怎样读这一行数据</h3><p>卷频 = 含该考点的卷数 ÷ 所选卷数。一卷内出现多次仍只计一卷。题量按题号计，同题可以关联多个考点。</p>
   <p>卷均分值 = 作为主考点归入的分值之和 ÷ 所选卷数。综合题整题分值只记在第一个考点下。其他关联只记频次，不重复加分。二选一的题目均列出，分值各按一半计入。标为均摊的题按题组总分等分估算。</p>
   <p>难度按解题步骤与知识跨度估计。基础判断为 1，多步变式为 2，跨章综合为 3，取关联各题的平均值。没有使用考生成绩数据。</p>
@@ -147,30 +159,40 @@ function modelSummary(a) {
 function topicExamples(s, items) {
   const extra = selectedExtras().filter((it) => it.ids.includes(s.id))
   const list = [...items, ...extra]
+  examTopicCache.set(s.id, list)
   return (
     annualBreakdown(s, sampleFor()) +
     pairDoor(s) +
     '<div class="rowhead topiclinks">' +
     btn(icon('book') + '知识讲解', 'go:lesson/' + s.id, 'text') +
     btn('开始闯关' + icon('arrow', 16), 'learn:' + s.id, 'text') +
+    (sheetKeys('topic-' + s.id, s.sub).length
+      ? btn(
+          icon('pen', 15) + '全库同考点选练',
+          'go:' + sheetUrl('topic-' + s.id),
+          'text',
+          'title="从全部整卷中选取，最多五题"'
+        )
+      : '') +
     '</div>' +
-    (list.length
-      ? list.map((it) => questionCard(it, s.id)).join('')
-      : '<p class="muted">当前整卷样本未单独记录这一考点。</p>')
+    topicBatch(s, 0)
   )
 }
+
 function examIndex(id = '') {
   const v = examView,
     sample = sampleFor(),
     area = $('examList'),
     query = v.search.toLowerCase()
-  const matches = (...parts) => parts.join(' ').toLowerCase().includes(query)
+  examTopicCache.clear()
+  const matches = (...parts) =>
+    query.split(/\s+/).every((t) => searchKey(parts.join(' ')).includes(searchKey(t)))
   if (v.mode === 'rank') {
     const table = examStats(ss(), sample)
     if (v.sort !== 'score') table.sort((a, b) => b[v.sort] - a[v.sort])
     const rows = table
       .map((a, i) => [a, i])
-      .filter(([a]) => matches(a.s.name, a.s.ch.title, a.s.lead, a.s.rule))
+      .filter(([a]) => matches(a.s.id, a.s.name, a.s.ch.title, a.s.lead, a.s.rule))
     if (!rows.length) {
       area.innerHTML = emptyExams()
       return
@@ -184,8 +206,10 @@ function examIndex(id = '') {
     for (const [a] of rows) {
       const d = $('rank-' + a.s.id)
       d.ontoggle = () => {
-        if (d.open && !d.lastElementChild.childElementCount)
+        if (d.open && !d.lastElementChild.childElementCount) {
           d.lastElementChild.innerHTML = topicExamples(a.s, a.items)
+          bindTopicFilter(d)
+        }
       }
       if (id === a.s.id) {
         d.open = true
@@ -193,172 +217,150 @@ function examIndex(id = '') {
         requestAnimationFrame(() => d.scrollIntoView({ block: 'start' }))
       }
     }
-  } else if (v.mode === 'papers') {
-    const focus = sample.find((p) => p.id === v.page) || sample[0]
-    const collection = query ? sample : [focus]
-    area.innerHTML =
-      '<div class="papergrid"><aside>' +
-      sample
-        .map((p) =>
-          btn(
-            p.year + '　' + esc(p.region) + icon('right', 14),
-            'examPaper:' + p.id,
-            'book' + (!query && focus === p ? ' active' : '')
-          )
-        )
-        .join('') +
-      '</aside><div>' +
-      (collection
-        .map((p) => {
-          const rows = p.items.filter((it) =>
-            matches(examLabel(it), it.task, it.method, ...it.ids.map((id) => bySkill[id].name))
-          )
-          return rows.length
-            ? `<section class="surface paperbody"><div class="rowhead"><h2>${p.year} 年${esc(p.region)}卷</h2><small>${query ? '匹配 ' + rows.length + ' 题' : p.items.length + ' 题 · 100 分'}</small></div>${rows.map((x) => questionCard(x)).join('')}</section>`
-            : ''
-        })
-        .join('') || emptyExams()) +
-      '</div></div>'
-  } else {
-    const rows = selectedItems().filter((it) => db.examStudy[it.key] === 1)
-    area.innerHTML = rows.length
-      ? '<section class="surface paperbody">' + rows.map((x) => questionCard(x)).join('') + '</section>'
-      : blank(
-          '暂无待回想的真题',
-          '打开真题速解，选择“再想一遍”后，就会收在这里。',
-          '浏览整卷',
-          'examMode:papers'
-        )
-  }
+  } else if (v.mode === 'saved') {
+    area.innerHTML = savedPapers(query)
+  } else
+    listPapers(
+      v.mode === 'extra'
+        ? supplementGroups().filter((p) => inRegion(p, v.region) && (!v.year || +v.year === p.year))
+        : sample,
+      query
+    )
 }
+
 function emptyExams() {
   return blank('未找到相关内容', '换个关键词，或回到完整样本。', '清除筛选', 'go:exams/' + ss() + '/all')
 }
+function cleanExamPath() {
+  if (args[1]) {
+    history.replaceState(null, '', '#/exams/' + ss())
+    args = [ss()]
+  }
+}
 handlers.examMode = (mode) => {
-  examView.mode = mode
-  examView.search = ''
-  if (args[1]) history.replaceState(null, '', '#/exams/' + ss())
+  if ((examView.mode === 'extra') !== (mode === 'extra')) {
+    examView.year = ''
+    examView.region = ''
+  }
+  Object.assign(examView, { mode, search: '', cursor: 0 })
+  cleanExamPath()
   pages.exams()
 }
 handlers.examPaper = (id) => {
+  const p = examViews().find((p) => p.id === id)
+  if (!p) return
   examView.page = id
   examView.search = ''
   $('examQuery').value = ''
+  examPagePath(p)
   examIndex()
-  $('examList').scrollIntoView({ block: 'start' })
+  handlers.paperTop()
 }
-pages.exams = (sub, id) => {
-  if (examView.sub !== ss() || id)
-    examView = { sub: ss(), region: '', year: '', mode: 'rank', search: '', sort: 'score', page: '' }
-  const v = examView,
-    collection = papers.filter((p) => p.sub === ss()),
+pages.exams = (sub, id, which) => {
+  if (examView.sub !== ss() || id) examView = blankExamView(ss())
+  const v = examView
+  if (id === 'paper') {
+    let paper
+    try {
+      paper = [...papers, ...supplementGroups()].find(
+        (p) => p.sub === ss() && p.id === decodeURIComponent(which || '')
+      )
+    } catch {}
+    if (paper) {
+      v.mode = paper.extra ? 'extra' : 'papers'
+      v.page = paper.id
+    }
+  }
+  const collection = examViews(),
     sample = sampleFor(),
     n = sample.reduce((a, p) => a + p.items.length, 0)
   const school = ss() === 'P' ? '模型' : '题型'
-  function pick(prop, name, options) {
-    return (
-      '<select id="exam-' +
-      prop +
-      '" aria-label="' +
-      name +
-      '"><option value="">' +
-      name +
-      '</option>' +
-      options
-        .map(
-          ([value, label]) =>
-            '<option value="' +
-            esc(value) +
-            '" ' +
-            (v[prop] == value ? 'selected' : '') +
-            '>' +
-            esc(label) +
-            '</option>'
-        )
-        .join('') +
-      '</select>'
+  const pick = (prop, name, options) => `<select id="exam-${prop}" aria-label="${name}">
+   <option value="">${name}</option>${options.map(([k, t]) => `<option value="${esc(k)}" ${v[prop] == k ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select>`
+  const times = [...new Set(collection.filter((p) => inRegion(p, v.region)).map((p) => p.year))].sort(
+    (a, b) => b - a
+  )
+  const rank = v.mode === 'rank',
+    extra = v.mode === 'extra'
+  const marked = selectedItems().filter((it) => db.examStudy[it.key] === 1).length
+  const firstDraft = unfinishedOriginals()[0]
+  const group = extra
+    ? `补充材料 · ${selectedExtras().length} 题。仅用于研读，不计入考频。`
+    : `2022 – 2026 新高考样本　/　${sample.length} 份整卷 · ${n} 道题`
+  const gateway = (sprite, t, desc, target) =>
+    btn(
+      `${pixelArt(sprite, 34)}<span><b>${esc(t)}</b><small>${esc(desc)}</small></span>${icon('right', 15)}`,
+      target,
+      'surface exam-gateway'
     )
-  }
-  const values = (prop, list) =>
-    [...new Set(list.map((p) => p[prop]))]
-      .sort()
-      .reverse()
-      .map((v) => [v, v])
-  $('app').innerHTML =
-    title(
-      subjects[ss()] + '真题库',
-      '2022 – 2026 新高考样本　 /　' + sample.length + ' 份整卷 · ' + n + ' 道题。逐题查出处、看速解。',
-      '<div class="actions">' +
-        btn(icon('chart') + '统计口径', 'examMethod', 'text') +
-        (comparisonList().length ? btn(icon('layers') + '真题对读', 'go:pairs/' + ss(), 'btn') : '') +
-        btn(icon('bolt') + '真题速练', 'sprint:exam', 'btn') +
-        '</div>'
-    ) +
-    '<div class="exambars"><div class="segments">' +
-    [
-      ['rank', school + '排序'],
-      ['papers', '逐卷查题'],
-      [
-        'saved',
-        '待回想 <span id="retryCount">' +
-          selectedItems().filter((it) => db.examStudy[it.key] === 1).length +
-          '</span>',
-      ],
-    ]
-      .map(([mode, label]) => btn(label, 'examMode:' + mode, mode === v.mode ? 'active' : ''))
-      .join('') +
-    '</div><div class="actions">' +
-    pick('region', '全部地区', values('region', collection)) +
-    pick(
+  $('app').innerHTML = `
+   ${title(subjects[ss()] + '真题库', group, btn(icon('chart', 16) + '统计口径', 'examMethod', 'text'))}
+   <div class="exam-doors">
+    ${gateway('pencil', '原卷实战', '按卷作答 · 核对选项', sheetAct(''))}
+    ${comparisonList().length ? gateway('book', '真题对读', '比较条件 · 迁移应用', 'go:pairs/' + ss()) : ''}
+    ${gateway('idea', '真题速练', '五题一组 · 回想第一步', 'sprint:exam')}
+   </div>
+   ${sheetDoor()}
+   ${firstDraft && v.mode !== 'saved' ? btn(`${icon('pen', 14)}继续研读　${esc(examLabel(firstDraft))}${icon('right', 15)}`, itemAct(firstDraft), 'text continue-work') : ''}
+   <div class="exambars"><div class="segments" role="group" aria-label="真题浏览方式">
+   ${[
+     ['rank', school + '排序'],
+     ['papers', '逐卷查题'],
+     ['extra', '补充题'],
+     ['saved', '待回想 <span id="retryCount">' + marked + '</span>'],
+   ]
+     .map(([mode, name]) =>
+       btn(name, 'examMode:' + mode, mode === v.mode ? 'active' : '', `aria-pressed="${mode === v.mode}"`)
+     )
+     .join('')}</div>
+   <div class="actions">${pick('region', '全部地区', areaChoices(collection))}
+    ${pick(
       'year',
-      '五年合计',
-      values(
-        'year',
-        collection.filter((p) => !v.region || v.region === p.region)
-      )
-    ) +
-    '</div></div>' +
-    (v.mode === 'saved'
-      ? ''
-      : '<div class="tools"><label class="search">' +
-        icon('search') +
-        '<input type="search" id="examQuery" aria-label="搜索真题库" placeholder="' +
-        (v.mode === 'rank' ? '搜索' + school + '、章节或公式' : '搜索题意、题号或解法') +
-        '"></label>' +
-        (v.mode === 'rank'
-          ? pick('sort', '综合优先', [
-              ['hits', '卷频优先'],
-              ['average', '分值优先'],
-              ['level', '难题优先'],
-            ])
-          : '') +
-        '</div>') +
-    (v.mode === 'rank'
-      ? '<div class="exportrow"><small>难度为教学估计，部分题组分值均摊。点开考点可看各年分布。</small>' +
-        btn('导出考频 CSV' + icon('cloud', 16), 'csv', 'text') +
-        '</div>'
-      : '<p class="examfoot">题意为摘要，原图与完整条件见原卷。难度为教学估计。</p>') +
-    '<div id="examList"></div>'
-  if ($('examQuery')) {
-    $('examQuery').value = v.search
-    $('examQuery').oninput = (e) => {
-      v.search = e.target.value.trim()
-      examIndex()
-    }
+      extra ? '全部年份' : '五年合计',
+      times.map((y) => [y, y])
+    )}
+    ${v.region || v.year ? btn(icon('undo', 15) + '清除', 'examReset', 'text muted') : ''}</div></div>
+   <div class="tools"><label class="search">${icon('search')}<input type="search" id="examQuery" aria-label="搜索真题库" placeholder="${rank ? '搜索' + school + '、章节或公式' : '搜索地区、题号、题意或解法'}"></label>
+   ${
+     rank
+       ? pick('sort', '综合优先', [
+           ['hits', '卷频优先'],
+           ['average', '分值优先'],
+           ['level', '难题优先'],
+         ])
+       : ''
+   }</div>
+   ${rank ? `<div class="exportrow"><small>点开考点查看各年命中卷数。难度为教学估计，部分题组分值均摊。</small>${btn('导出考频 CSV' + icon('cloud', 16), 'csv', 'text')}</div>` : `<p class="examfoot">${extra ? '补充题的题号、条件可能不完整。' : '难度为教学估计。'}题意为摘要，完整条件与选项见原卷。</p>`}
+   <div id="examList"></div>`
+  $('examQuery').value = v.search
+  $('examQuery').oninput = (e) => {
+    v.search = e.target.value.trim()
+    v.cursor = 0
+    cleanExamPath()
+    examIndex()
   }
   for (const prop of ['region', 'year', 'sort']) {
     const el = $('exam-' + prop)
     if (el)
       el.onchange = () => {
         v[prop] = el.value || (prop === 'sort' ? 'score' : '')
-        if (prop === 'region' && !sampleFor().length) v.year = ''
-        if (args[1]) history.replaceState(null, '', '#/exams/' + ss())
+        v.cursor = 0
+        if (
+          prop === 'region' &&
+          !collection.some((p) => inRegion(p, v.region) && (!v.year || p.year === +v.year))
+        )
+          v.year = ''
+        cleanExamPath()
         pages.exams()
       }
   }
   examIndex(id)
 }
-
+handlers.examReset = () => {
+  Object.assign(examView, { year: '', region: '', search: '', cursor: 0 })
+  cleanExamPath()
+  pages.exams()
+}
 function annualBreakdown(s, sample) {
   const years = [2022, 2023, 2024, 2025, 2026].map((year) => {
     const subset = sample.filter((p) => p.year === year)
@@ -408,7 +410,7 @@ function frequencyCSV() {
     rows.push([
       subjects[ss()],
       examView.year || '2022-2026',
-      examView.region || '全部样本',
+      examView.region.replace(/^@/, '') || '全部样本',
       a.s.id,
       a.s.name,
       a.total,
@@ -435,7 +437,7 @@ handlers.csv = () => {
   a.download = [
     '理化岛',
     subjects[ss()],
-    examView.region || '全部样本',
+    examView.region.replace(/^@/, '') || '全部样本',
     examView.year || '2022-2026',
     '考频.csv',
   ].join('-')

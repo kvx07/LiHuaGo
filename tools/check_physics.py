@@ -151,7 +151,7 @@ def main():
     folder = args.cache or args.source or Path.home() / ".cache/lihuago" / REV
     errors, sources, full, seen = [], {}, set(), set()
     counts = Counter()
-    locations = {}
+    locations, choices = {}, {}
     for file, extra, sub, year, region, url, origin, data in load_entries():
         area = {"浙江（6月）": "6月浙江", "浙江（1月）": "1月浙江"}.get(region, region)
         label = f"{file} {year} {region}"
@@ -178,7 +178,20 @@ def main():
             numbers = list(range(1, len(source) + 1))
             if [row[0] for row in rows] != numbers or list(source) != numbers:
                 errors.append(f"{label} 题号、顺序或题数与原卷不一致")
-            locations[f"P{year}-{region}"] = [rec["line"] for rec in source.values()]
+            pid = f"P{year}-{region}"
+            locations[pid] = [rec["line"] for rec in source.values()]
+            # The letters at the end of an experiment solution sometimes refer only
+            # to its last subquestion. Only entire MCQs receive an answer key.
+            choices[pid] = []
+            for num, rec in source.items():
+                if "选" not in rec["type"]:
+                    continue
+                if num != len(choices[pid]) + 1:
+                    errors.append(f"{pid} 选择题编号不连续，请改用显式题号映射")
+                multi = rec["type"] == "多选题" or (year, area, num) == (2023, "天津", 8)
+                if multi != (len(rec["answer"]) > 1):
+                    errors.append(f"{pid}-{num} 题型与答案冲突")
+                choices[pid].append(rec["answer"])
         total = 0
         for row in rows:
             num, score, _, _, _, method, *flag = row
@@ -215,12 +228,18 @@ def main():
     if not errors and args.write_lines:
         entries = [f"  {json.dumps(key, ensure_ascii=False)}: {values}"
                    for key, values in sorted(locations.items())]
-        LOCATIONS.write_text("const paperLines = {\n" + ",\n".join(entries) + "\n}\n", encoding="utf-8")
+        answers = [f"  {json.dumps(k, ensure_ascii=False)}: {json.dumps(v)}" for k, v in sorted(choices.items())]
+        LOCATIONS.write_text("const paperLines = {\n" + ",\n".join(entries) + "\n}\n"
+                             + "const physicsChoices = {\n" + ",\n".join(answers) + "\n}\n", encoding="utf-8")
     if not errors:
         source = LOCATIONS.read_text(encoding="utf-8")
         # 在 JS 环境读回，可兼容调整缩进、引号或尾逗号后的数据文件。
         actual = json.loads(subprocess.check_output(
             ["node", "-e", source + "\nconsole.log(JSON.stringify(paperLines))"]))
+        actual_keys = json.loads(subprocess.check_output(
+            ["node", "-e", source + "\nconsole.log(JSON.stringify(physicsChoices))"]))
+        if actual_keys != choices:
+            errors.append("选择题目录或答案有变化，请核查后运行 --write-lines")
         for key in sorted(set(locations) | set(actual)):
             if locations.get(key) != actual.get(key):
                 errors.append(f"locations.js {key} 行号应为 {locations.get(key)}，当前为 {actual.get(key)}")
