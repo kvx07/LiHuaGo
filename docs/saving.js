@@ -42,6 +42,7 @@ const progressStore = (() => {
   }
   function protectedEntry(name, key) {
     return (
+      (name === 'pairs' && route === 'pairs' && args[1] === key) ||
       (name === 'runs' && route === 'run' && key === ss()) ||
       (name === 'treks' && route === 'expedition' && key === ss()) ||
       (name === 'benches' && route === 'lab' && args[0] === 'experiment' && args[1] === key) ||

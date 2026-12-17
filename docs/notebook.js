@@ -12,7 +12,7 @@ const bookTips = [
   '还记得上次错在哪里吗？隔几天再试一次，看看能不能独立完成。',
   '收藏的题可以自由组卷。取消收藏不会清除答题记录。',
   '这些题上次用过提示。合上讲解，试试自己找出第一步。',
-  '来自变式、灯塔和实验追问。重新判断正确后移出这里，四阶成绩单独计算。',
+  '来自变式、真题对读、灯塔和实验追问。重新判断正确后移出这里，四阶成绩单独计算。',
   '记录课堂上的想法、做题时的提醒和实验结论。点开一条就能回到原处。',
 ]
 const bookBlanks = [
@@ -125,7 +125,7 @@ function savedNotices() {
   return list.sort((a, b) => b.day - a.day)
 }
 function pendingChecks() {
-  const list = []
+  const list = pendingComparisons()
   for (const s of subSkills()) {
     const past = db.probes[s.id],
       m = changes[s.id]
@@ -217,6 +217,7 @@ function visibleCards(cards = errorCards(errorTab)) {
 }
 const errList = () => (errorTab < 4 ? visibleCards().map((e) => e.q) : [])
 function returnToSource(entry) {
+  if (entry.pair) return btn('回看对读' + icon('right', 16), 'go:pairs/' + ss() + '/' + entry.pair.id, 'text')
   if (entry.index !== undefined || entry.lab)
     return btn(
       '回到实验' + icon('right', 16),
@@ -298,7 +299,7 @@ function notebookPanel(entry) {
     head +
     `<div id="checkAgain">
    ${entry.task.setup ? `<p>${esc(entry.task.setup)}</p>` : ''}
-   <h3 class="probe-prompt">${esc(entry.task.prompt)}</h3>${probeOptions(entry.task, shuffle(entry.task.options.map((a, i) => i)))}
+   ${entry.pair ? pairedFigure(entry.pair, entry.i) : ''}<h3 class="probe-prompt">${esc(entry.task.prompt)}</h3>${probeOptions(entry.task, shuffle(entry.task.options.map((a, i) => i)))}
    <div class="forecast-reveal"></div></div><div class="folio-end">${returnToSource(entry)}</div>`
   )
 }
@@ -359,7 +360,8 @@ function viewNotebookPage(item) {
   for (const b of box.querySelectorAll('[data-forecast]'))
     b.onclick = () => {
       const choice = +b.dataset.forecast
-      if (item.index !== undefined) {
+      if (item.pair) correctComparison(item.pair, item.i, choice)
+      else if (item.index !== undefined) {
         const log = labLog(item.index)
         log.test = { choice, day: today(), tries: (log.test?.tries || 0) + 1 }
         save()

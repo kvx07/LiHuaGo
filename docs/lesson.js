@@ -256,7 +256,7 @@ pages.lesson = (id) => {
           <section class="surface pagepiece paper-piece" id="paperPiece" tabindex="-1">
             <div class="rowhead"><h2>${pixelArt('chart', 26)}真题怎么考</h2>${btn('统计口径', 'examMethod', 'text muted')}</div>
             <div class="frequency">${a.hits} / ${a.total} 份样卷涉及　·　主考点卷均 ${rankFmt(a.average)} 分</div>
-            ${featuredQuestions(s)}
+            ${pairDoor(s)}${featuredQuestions(s)}
           </section>
           ${readMore(s)}
         </aside>

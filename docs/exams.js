@@ -124,6 +124,7 @@ function topicExamples(s, items) {
   const list = [...items, ...extra]
   return (
     annualBreakdown(s, sampleFor()) +
+    pairDoor(s) +
     '<div class="rowhead topiclinks">' +
     btn(icon('book') + '知识讲解', 'go:lesson/' + s.id, 'text') +
     btn('开始闯关' + icon('arrow', 16), 'learn:' + s.id, 'text') +
@@ -264,6 +265,7 @@ pages.exams = (sub, id) => {
       '2022 – 2026 新高考样本　 /　' + sample.length + ' 份整卷 · ' + n + ' 道题。逐题查出处、看速解。',
       '<div class="actions">' +
         btn(icon('chart') + '统计口径', 'examMethod', 'text') +
+        (comparisonList().length ? btn(icon('layers') + '真题对读', 'go:pairs/' + ss(), 'btn') : '') +
         btn(icon('bolt') + '真题速练', 'sprint:exam', 'btn') +
         '</div>'
     ) +

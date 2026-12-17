@@ -197,6 +197,7 @@ handlers.restore = () =>
           'journal',
           'probes',
           'treks',
+          'pairs',
         ].filter((k) => Object.hasOwn(x, k)),
       ]
     if (
@@ -254,6 +255,7 @@ handlers.restore = () =>
       !validJournal(x, ids) ||
       !validRecall(x.memory) ||
       !validTreks(x.treks) ||
+      !validPairs(x.pairs) ||
       !validBenches(x.benches) ||
       x.reports.some(
         (r) =>

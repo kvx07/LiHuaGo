@@ -44,6 +44,12 @@ CHECK_FIGURES = """ids => {
     const k=el.dataset.key,svg=el.querySelector('svg')
     if(!svg||!svg.getAttribute('aria-label')||!svg.viewBox.baseVal.width){failures.push(k+' no diagram or accessible label');continue}
     if(/NaN|undefined|Infinity/.test(svg.outerHTML))failures.push(k+' invalid graphic')
+    for(const el of svg.querySelectorAll('[fill],[stroke]')){
+      for(const attr of ['fill','stroke']){
+        const v=el.getAttribute(attr)
+        if(v!==null&&v!=='none'&&!CSS.supports('color',v))failures.push(k+' '+attr+' '+v)
+      }
+    }
     const box=svg.getBoundingClientRect()
     const labels=Array.from(svg.querySelectorAll('text')).filter(n=>n.textContent.trim()).map(n=>[n.textContent,n.getBoundingClientRect()])
     for(let i=0;i<labels.length;i++){
