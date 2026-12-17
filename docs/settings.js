@@ -218,7 +218,10 @@ handlers.restore = () =>
       !x.reports.every(
         (r) =>
           Array.isArray(r.keys) &&
-          r.keys.every((k) => validId(k) && r.results[k]) &&
+          r.keys.length > 0 &&
+          new Set(r.keys).size === r.keys.length &&
+          r.keys.every((k) => validId(k) && r.results[k] && Number.isFinite(r.results[k].time)) &&
+          (!r.flags || (Array.isArray(r.flags) && r.flags.every((k) => r.keys.includes(k)))) &&
           Number.isSafeInteger(r.date) &&
           Array.isArray(r.weak)
       ) ||

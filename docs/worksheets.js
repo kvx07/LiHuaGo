@@ -4,10 +4,30 @@ function choiceList(q, order) {
   if (q.type !== 'pick') return ''
   return `<ol class="sheet-options" type="A">${order.map((i) => `<li>${esc(q.ans[i])}</li>`).join('')}</ol>`
 }
-function worksheet(questions, title, includeAnswers = false) {
-  const list = questions
-    .filter(Boolean)
-    .map((q, i) => ({ q, n: i + 1, order: q.type === 'pick' ? shuffle(q.ans.map((_, j) => j)) : [] }))
+function sheetOrder(q, r) {
+  if (q.type !== 'pick') return []
+  const choices = r?.order?.[q.key]
+  if (
+    Array.isArray(choices) &&
+    choices.length === q.ans.length &&
+    new Set(choices).size === choices.length &&
+    choices.every((n) => Number.isInteger(n) && q.ans[n] !== undefined)
+  )
+    return choices
+  const indices = q.ans.map((_, j) => j)
+  if (!r) return shuffle(indices)
+  // Earlier releases stored the answer text but no permutation. Rebuild a stable order for that report.
+  let seed = r.date % 2147483647
+  for (const c of q.key) seed = (seed * 31 + c.charCodeAt(0)) % 2147483647
+  for (let i = indices.length - 1; i > 0; i--) {
+    seed = (seed * 48271) % 2147483647
+    const j = Math.abs(seed) % (i + 1)
+    ;[indices[i], indices[j]] = [indices[j], indices[i]]
+  }
+  return indices
+}
+function worksheet(questions, title, includeAnswers = false, r = null) {
+  const list = questions.filter(Boolean).map((q, i) => ({ q, n: i + 1, order: sheetOrder(q, r) }))
   if (!list.length) {
     toast('先选择题目。')
     return
@@ -52,9 +72,14 @@ function worksheet(questions, title, includeAnswers = false) {
 handlers.printReport = (date, subset) => {
   const r = db.reports.find((x) => x.date == date && x.sub === ss())
   if (!r) return
-  const selected = r.keys.filter((k) => subset !== 'weak' || !r.results[k].ok || r.results[k].help)
+  const selected = r.keys.filter((k) =>
+    subset === 'marked' ? r.flags?.includes(k) : subset !== 'weak' || !r.results[k].ok || r.results[k].help
+  )
+  if (subset === 'duration') selected.sort((a, b) => r.results[b].time - r.results[a].time)
   worksheet(
     selected.map((k) => questions[k]),
-    r.name + (subset === 'weak' ? ' · 订正练习' : '')
+    r.name + (subset === 'weak' ? ' · 订正练习' : subset === 'marked' ? ' · 标记题' : ''),
+    false,
+    r
   )
 }

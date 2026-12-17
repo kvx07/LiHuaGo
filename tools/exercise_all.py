@@ -134,7 +134,7 @@ ACTIONS = r"""
     click('finish')
     check(!currentRun() && route==='result', 'run did not finish')
     check(one('.resultstats strong').textContent===credit+' / '+keys.length, 'wrong score on report')
-    check(document.querySelectorAll('.recap').length===keys.length, 'missing recap')
+    check(JSON.stringify(Array.from(document.querySelectorAll('[data-result-key]'),el=>el.dataset.resultKey))===JSON.stringify(keys), 'missing or reordered recap')
     return keys
   }
   window.uiTest={check,one,click,input,answer,completeRun}

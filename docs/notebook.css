@@ -531,3 +531,24 @@
   word-break: keep-all;
   margin-bottom: 4px;
 }
+.point-comparison span {
+  display: inline-block;
+  font-size: 12px;
+  line-height: 1.7;
+  vertical-align: 0.1em;
+  padding: 0 6px;
+  border-radius: 5px;
+  margin-right: 7px;
+  font-weight: 500;
+}
+.point-comparison .earned {
+  background: #e6f4ed;
+  color: #175d50;
+}
+.point-comparison .missed {
+  color: #8b481c;
+  background: #fff1d7;
+}
+.point-comparison li + li {
+  margin-top: 8px;
+}

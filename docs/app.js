@@ -128,6 +128,7 @@ function render(scroll = true) {
   const [target, detail] = args
   let deep
   if (route === 'lesson') deep = bySkill[target]?.sub
+  if (route === 'result') deep = db.reports.find((r) => String(r.date) === target)?.sub
   if (route === 'lab')
     deep =
       target === 'experiments'

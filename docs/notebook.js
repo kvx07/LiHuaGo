@@ -236,9 +236,20 @@ function discloseAttempt(q, out) {
    ${!out.skip && q.type === 'written' ? `<small>自评达到 ${out.points?.length || 0} / ${q.ans.points.length} 个要点</small>` : ''}</div>`
 }
 function correctionSheet(q, out) {
+  const mark = q.type === 'written' && out && !out.skip && Array.isArray(out.points)
+  const rubric = mark
+    ? '<ol class="point-comparison">' +
+      q.ans.points
+        .map(
+          (p, i) =>
+            `<li><span class="${out.points.includes(i) ? 'earned' : 'missed'}">${out.points.includes(i) ? '已写出' : '需补充'}</span>${esc(p)}</li>`
+        )
+        .join('') +
+      '</ol>'
+    : answerText(q)
   return `<div class="answer-review">${discloseAttempt(q, out)}
    <div class="ideal-solution"><h4>${q.type === 'written' ? '作答要点' : '参考答案'}</h4>
-   <div>${answerText(q)}</div><p>${esc(q.solution)}</p></div>
+   <div>${rubric}</div><p>${esc(q.solution)}</p></div>
    ${q.s.custom ? '' : `<div class="fix-first"><b>下次先想</b>　${esc(q.hint)}</div>`}
  </div>`
 }

@@ -151,7 +151,14 @@ function record(q, correct, help, seconds, mode, result) {
     // Keep the most recent obstacle after a correct retry and after the full report expires.
     obstacle:
       !independent && result
-        ? { day, help, skip: result.skip, response: result.response, points: result.points }
+        ? {
+            day,
+            help,
+            attempt: result.attempt,
+            skip: result.skip,
+            response: result.response,
+            points: result.points,
+          }
         : old.obstacle,
     error: old.error || '',
     time: Math.round(seconds),

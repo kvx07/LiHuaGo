@@ -359,38 +359,3 @@ handlers.chapter = (code) =>
     'chapter',
     chapters[code].title + ' · 章测'
   )
-handlers.report = () => {
-  const list = db.reports.filter((r) => r.sub === ss()),
-    taken = db.history.filter(([id]) => id.charAt(0) === ss())
-  pop(
-    subjects[ss()] + '训练记录',
-    '<p>共作答 ' +
-      taken.length +
-      ' 次，独立完成 ' +
-      taken.filter((r) => r[2]).length +
-      ' 次。用时仅统计答题页面停留时间。</p>' +
-      (list.length
-        ? list
-            .map((r) =>
-              btn(
-                '<div><b>' +
-                  esc(r.name) +
-                  '</b><small>' +
-                  new Date(r.date).toLocaleDateString('zh-CN') +
-                  ' · ' +
-                  modeNames[r.mode] +
-                  '</small></div><span>' +
-                  r.keys.filter((k) => r.results[k].ok && !r.results[k].help).length +
-                  ' / ' +
-                  r.keys.length +
-                  '</span>' +
-                  icon('right'),
-                'go:result/' + r.date,
-                'reportrow'
-              )
-            )
-            .join('')
-        : '<p>完成整组练习后，可查看每题的依据和得分情况。</p>') +
-      '<p class="muted">本机保留最近 50 组报告与 4500 次答题记录。</p>'
-  )
-}

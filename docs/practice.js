@@ -414,6 +414,7 @@ function storeAnswer(run, q, skipped, a) {
     ok = !skipped && grade(q, a),
     time = Math.round(run.time[key] || 0)
   run.results[key] = {
+    attempt: (stat(q).attempts || 0) + 1,
     ok,
     help,
     time,
@@ -433,13 +434,16 @@ handlers.finish = () => {
     db.focus ??= {}
     db.focus[ss()] = weak
   }
+  let date = Date.now()
+  while (db.reports.some((report) => report.date === date)) date++
   db.reports.unshift({
     name: r.name,
     sub: ss(),
     mode: r.mode,
     keys: r.keys,
     results: r.results,
-    date: Date.now(),
+    date,
+    order: r.order,
     weak,
     limit: r.limit,
     scope: r.scope,
@@ -451,97 +455,6 @@ handlers.finish = () => {
   delete db.runs[ss()]
   save()
   jump('result/' + db.reports[0].date, true)
-}
-pages.result = (id) => {
-  const r = db.reports.find((v) => v.date == id && v.sub === ss())
-  if (!r) {
-    jump('home', true)
-    return
-  }
-  const right = r.keys.filter((k) => r.results[k].ok && !r.results[k].help),
-    weak = r.keys.filter((k) => !right.includes(k))
-  const sum = r.keys.reduce((a, k) => a + r.results[k].time, 0)
-  const answered = r.keys.filter((k) => !r.results[k].skip && r.results[k].time > 0 && questions[k])
-  const slow = answered.sort((a, b) => r.results[b].time - r.results[a].time)[0]
-  const speedNote =
-    slow && answered.length > 1
-      ? '<div class="formula"><small>用时最长 · 第 ' +
-        (r.keys.indexOf(slow) + 1) +
-        ' 题 · ' +
-        elapsed(r.results[slow].time) +
-        '</small><p>' +
-        esc(questions[slow].s.lead) +
-        '</p></div>'
-      : ''
-  const next = recommended().find((s) => !complete(s))
-  const cta = weak.length
-    ? action('重练未掌握题', 'redo:' + r.date)
-    : next
-      ? action('下一关', 'learn:' + next.id)
-      : action('去复习', 'go:review')
-  const lesson = r.mode === 'lesson'
-  $('app').innerHTML =
-    '<div class="work">' +
-    title(
-      r.name,
-      weak.length ? '已将需要回顾的题目加入复习计划。' : '本组全部独立完成。下次回顾时间已更新。'
-    ) +
-    '<div class="surface question"><div class="resultstats"><div><strong>' +
-    right.length +
-    ' / ' +
-    r.keys.length +
-    '</strong><small>独立完成</small></div><div><strong>' +
-    elapsed(r.limit ? r.duration : sum) +
-    '</strong><small>' +
-    (r.limit ? '用时 / 建议 ' + elapsed(r.limit) : '答题用时') +
-    '</small></div><div><strong>' +
-    weak.length +
-    '</strong><small>待巩固</small></div></div>' +
-    (r.mode === 'diagnostic'
-      ? diagnosticBrief(r)
-      : speedNote + '<div class="actions">' + cta + btn('回学习台', 'go:home', 'btn') + '</div>') +
-    '</div>' +
-    (r.weak.length
-      ? '<div class="sect">' +
-        cardsHeader('建议补练') +
-        '<div class="surface list">' +
-        r.weak
-          .map((id) => bySkill[id])
-          .filter(Boolean)
-          .map((s, i) => skillLine(s, i, true))
-          .join('') +
-        '</div></div>'
-      : '') +
-    (lesson ? bridge(questions[r.keys[0]].s) : '') +
-    '<div class="sect">' +
-    cardsHeader('分题回看') +
-    r.keys
-      .filter((k) => questions[k])
-      .map(
-        (k, i) =>
-          '<details class="surface recap"><summary><span>' +
-          (i + 1) +
-          '. ' +
-          esc(lesson ? stages[questions[k].level] : questions[k].s.name) +
-          '</span><small>' +
-          elapsed(r.results[k].time) +
-          '　' +
-          (right.includes(k) ? '独立完成' : r.results[k].ok ? '有提示' : '需订正') +
-          '</small>' +
-          icon('down', 16) +
-          '</summary><p>' +
-          esc(questions[k].text) +
-          '</p>' +
-          figureFrame(diagram(questions[k])) +
-          (r.results[k].response ? '<p class="muted">你的作答　' + esc(r.results[k].response) + '</p>' : '') +
-          '<b>' +
-          answerText(questions[k]) +
-          '</b><p>' +
-          esc(questions[k].solution) +
-          '</p></details>'
-      )
-      .join('') +
-    '</div></div>'
 }
 handlers.redo = (id) => {
   const r = db.reports.find((v) => v.date == id)
