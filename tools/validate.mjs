@@ -5,7 +5,7 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 const base = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../docs')
 const read = (file) => readFileSync(path.join(base, file), 'utf8')
-const files = [...read('index.html').matchAll(/<script src="(.*?)"/g)].map((m) => m[1])
+const files = [...read('dev.html').matchAll(/<script src="(.*?)"/g)].map((m) => m[1])
 const sandbox = {
   console,
   localStorage: {

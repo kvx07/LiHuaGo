@@ -5,7 +5,7 @@ import path from 'node:path'
 import vm from 'node:vm'
 const base = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const read = (name) => readFileSync(path.join(base, 'docs', name), 'utf8')
-const scripts = [...read('index.html').matchAll(/<script src="(.*?)"/g)].map((m) => m[1])
+const scripts = [...read('dev.html').matchAll(/<script src="(.*?)"/g)].map((m) => m[1])
 const result = []
 const context = vm.createContext({ result })
 for (const file of scripts) {

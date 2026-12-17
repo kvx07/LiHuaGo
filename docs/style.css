@@ -1680,3 +1680,42 @@ dialog .actions {
     display: none;
   }
 }
+
+.offline-card {
+  margin-top: 18px;
+  border-block: 1px solid var(--line);
+  padding: 17px 0 13px;
+  display: grid;
+  align-items: center;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 10px 14px;
+}
+#offlineSettings h3,
+#offlineSettings p,
+#offlineSettings .actions {
+  margin: 0;
+}
+#offlineSettings h3 {
+  font-size: 16px;
+}
+#offlineSettings p {
+  font-size: 14px;
+}
+.offline-card .actions {
+  grid-column: 2;
+}
+#networkHint {
+  font-size: 13px;
+  color: #99501d;
+}
+@media (max-width: 460px) {
+  .offline-card .actions {
+    grid-column: 1/-1;
+  }
+  .offline-card .actions .text {
+    font-size: 14px;
+  }
+  #foot > .wrap:has(#networkHint:not([hidden])) {
+    flex-wrap: wrap;
+  }
+}

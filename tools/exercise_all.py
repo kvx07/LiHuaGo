@@ -20,7 +20,8 @@ BASE = 'https://localhost/LiHuaGo/'
 
 def local(route):
     path = unquote(urlsplit(route.request.url).path).removeprefix('/LiHuaGo/')
-    file = (DOCS / (path or 'index.html')).resolve()
+    entry = 'index.html' if os.getenv('LIHUAGO_RELEASE') else 'dev.html'
+    file = (DOCS / (path or entry)).resolve()
     if file.is_relative_to(DOCS) and file.is_file():
         route.fulfill(path=file)
     else:

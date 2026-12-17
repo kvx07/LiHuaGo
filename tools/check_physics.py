@@ -33,10 +33,10 @@ def load_entries():
     """使用与站点相同的 JS 语义，保留整卷与补充例题的区别。"""
     scripts = sorted((DOCS / "data/papers").glob("physics-*.js"))
     paths = [p.relative_to(DOCS).as_posix() for p in scripts]
-    included = re.findall(r'<script\s+src=["\x27]([^"\x27?#]+)', (DOCS / "index.html").read_text(encoding="utf-8"))
+    included = re.findall(r'<script\s+src=["\x27]([^"\x27?#]+)', (DOCS / "dev.html").read_text(encoding="utf-8"))
     registered = [p for p in included if p.startswith("data/papers/physics-")]
     if sorted(registered) != paths:
-        raise ValueError(f"index.html 物理卷脚本清单不匹配，页面 {registered}，目录 {paths}")
+        raise ValueError(f"dev.html 物理卷脚本清单不匹配，页面 {registered}，目录 {paths}")
     loader = """
         const fs = require('node:fs'), vm = require('node:vm'), rows = [];
         for (const file of process.argv.slice(1)) {

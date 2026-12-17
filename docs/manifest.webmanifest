@@ -1,0 +1,24 @@
+{
+  "id": "./",
+  "name": "理化岛 · 高中物理与化学",
+  "short_name": "理化岛",
+  "description": "物理模型、化学题型与实验操作。看图、预测、验算，再用新情境检验自己。",
+  "start_url": "./#/home",
+  "scope": "./",
+  "display": "standalone",
+  "theme_color": "#123f3d",
+  "background_color": "#f7f8f5",
+  "lang": "zh-CN",
+  "categories": ["education"],
+  "icons": [
+    { "src": "dist-site/lighthouse-192.png", "type": "image/png", "sizes": "192x192" },
+    { "src": "dist-site/lighthouse-512.png", "type": "image/png", "sizes": "512x512" },
+    { "src": "dist-site/lighthouse-512.png", "type": "image/png", "sizes": "512x512", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    {"name":"关卡地图","url":"./#/course"},
+    {"name":"今日复习","url":"./#/review"},
+    {"name":"错题本","url":"./#/errors"},
+    {"name":"模拟实验","url":"./#/lab/experiments"}
+  ]
+}

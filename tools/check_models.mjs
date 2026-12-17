@@ -120,7 +120,7 @@ const readings = {
   'C26-2': [0.25, 2.25, 2, 1],
 }
 const read = (name) => readFileSync(new URL('../docs/' + name, import.meta.url), 'utf8')
-const files = [...read('index.html').matchAll(/<script src="(.*?)"/g)].map((m) => m[1])
+const files = [...read('dev.html').matchAll(/<script src="(.*?)"/g)].map((m) => m[1])
 const state = vm.runInNewContext(
   files
     .filter((f) => f === 'core.js' || f.startsWith('data/'))

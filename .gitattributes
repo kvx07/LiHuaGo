@@ -1,0 +1,5 @@
+docs/dist-site/** linguist-generated=true
+docs/index.html linguist-generated=true
+docs/sw.js linguist-generated=true
+docs/data/papers/locations.js linguist-generated=true
+data/*.csv linguist-generated=true

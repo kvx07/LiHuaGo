@@ -1,0 +1,3191 @@
+'use strict'
+;
+// balance.js
+'use strict'
+
+// 实验模型仅使用题目给出的常数。状态在两项实验之间独立保留。
+function setupBalance(el) {
+  const sample = [
+    {
+      title: '除铁保铜',
+      task: '缓慢调高 pH，在不损失铜的前提下除去铁。',
+      given:
+        '25 ℃ 下，Fe³⁺、Cu²⁺ 的初始浓度分别为 0.10、0.010 mol/L。Fe(OH)₃ 与 Cu(OH)₂ 的溶度积依次为 10⁻³⁸、10⁻²⁰。取 Kw = 10⁻¹⁴，忽略体积变化、络合及其他反应。',
+      predict: '从 pH = 1 开始调高，谁先形成沉淀？',
+      picks: ['铁离子', '铜离子', '同时沉淀'],
+      correct: 0,
+      proof:
+        '用初始浓度求刚饱和的 pH。Fe³⁺ 的临界值约 1.67，Cu²⁺ 为 5。开始沉淀后，还要继续调高 pH 才能让铁的残余浓度达标。',
+      min: 1,
+      max: 7,
+      step: 0.1,
+      initial: 2,
+      label: '溶液 pH',
+    },
+    {
+      title: '压缩与平衡',
+      task: '压缩使平衡向左移动，气体的颜色会变浅吗？',
+      given:
+        '理想气体 N₂O₄(g) ⇌ 2NO₂(g)。在 1 L 容器中，两者平衡时各有 1 mol。N₂O₄ 无色，NO₂ 红棕色。恒温改变体积，沿相同光程观察。',
+      predict: '把容器压到 0.50 L。新平衡与压缩前相比，NO₂ 浓度如何变化？',
+      picks: ['减小', '不变', '增大'],
+      correct: 2,
+      proof:
+        '压缩瞬间 NO₂ 浓度从 1 变为 2 mol/L，随后平衡逆移，降至 1.5 mol/L。与压缩前相比仍然增大，颜色更深。',
+      min: 0.25,
+      max: 4,
+      step: 0.25,
+      initial: 0.5,
+      label: '改变后的体积',
+    },
+  ]
+  let tab = 0
+  const fresh = (i) => ({ prediction: null, value: sample[i].initial, strict: false, moles: false })
+  const state = [fresh(0), fresh(1)]
+  const field = (name) => el.querySelector('[data-bal="' + name + '"]')
+  const key = (id, text, pressed) =>
+    '<button type="button" data-bal="' +
+    id +
+    '" class="btn' +
+    (pressed ? ' primary' : '') +
+    '"' +
+    (pressed == null ? '' : ' aria-pressed="' + pressed + '"') +
+    '>' +
+    text +
+    '</button>'
+
+  el.classList.add('balance')
+  el.innerHTML = `<style>
+    .balance{container-type:inline-size;min-width:0;color:#1b3536;font-size:15px;line-height:1.7}
+    .balance .bal-choices{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+    .balance .bal-choices .btn{padding:8px 14px;font-size:14px;white-space:normal}
+    .balance .bal-split{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.18fr);gap:28px;padding-top:18px}
+    .balance .bal-dialog p{margin:8px 0 14px;color:var(--muted);font-size:14px}
+    .balance .bal-dialog h3{margin:0;line-height:1.6;font-size:17px}
+    .balance .bal-ask{font-weight:600;margin:12px 0 10px}
+    .balance .bal-dialog .bal-result{border-top:1px solid var(--line);padding-top:10px;margin:14px 0 0;line-height:1.7}
+    .balance strong{color:#106a60}
+    .balance .bal-board{min-width:0;align-self:start;padding:18px 20px;background:#f5f8f6;border-radius:10px}
+    .balance .bal-title{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;font-weight:550}
+    .balance .bal-title output{font-size:20px;font-weight:650;font-variant-numeric:tabular-nums;color:#106a60}
+    .balance .bal-board input[type=range]{display:block;width:100%;height:32px;padding:0;margin:3px 0;border:0;cursor:pointer;accent-color:#106a60;background:transparent}
+    .balance .bal-board input:disabled{cursor:default}
+    .balance .bal-scale{display:flex;justify-content:space-between;color:var(--muted);font-size:12px;font-variant-numeric:tabular-nums}
+    .balance .bal-switch{display:flex;align-items:center;gap:9px;cursor:pointer;font-size:14px;font-weight:550;margin:14px 0 4px}
+    .balance .bal-switch input{flex-shrink:0}
+    .balance .bal-caption{font-size:13px;color:var(--muted);margin:8px 0}
+    .balance .bal-reading{font-variant-numeric:tabular-nums;font-size:14px;line-height:1.65;margin-top:14px}
+    .balance .bal-reading .bal-message{margin-top:13px;padding-top:10px;border-top:1px solid var(--line);font-size:14px}
+    .balance .bal-line{display:flex;gap:8px;align-items:baseline;flex-wrap:wrap;justify-content:space-between}
+    .balance .bal-line b{font-weight:600}
+    .balance .bal-bar{height:8px;border-radius:2px;background:#dce7e2;position:relative;margin:6px 0 11px}
+    .balance .bal-bar i{display:block;height:100%;position:absolute;top:0;border-radius:2px}
+    .balance .bal-dark{background:#106a60}
+    .balance .bal-light{background:#d76b40}
+    .balance .bal-chart{margin:16px 0 0}
+    .balance .bal-axis{font-size:12px;display:flex;justify-content:space-between;line-height:1;color:var(--muted);padding-top:2px}
+    .balance .bal-pointer{position:absolute;top:-4px;height:16px;width:2px;margin-left:-1px;background:#1b3536;box-shadow:0 0 0 1px white}
+    .balance .bal-dot{position:absolute;top:-1px;width:10px;height:10px;margin-left:-5px;border-radius:50%;background:#106a60}
+    .balance .bal-hollow{background:#fff;border:2px solid #d76b40}
+    .balance .bal-rest{margin-top:14px;border-top:1px solid var(--line);padding-top:12px}
+    .balance .bal-rest summary{color:#106a60;font-weight:600;cursor:pointer}
+    .balance .bal-rest p{margin-top:8px;font-size:14px}
+    .balance .bal-note{font-size:13px;color:var(--muted);line-height:1.65}
+    .balance .bal-bad{color:#97431e}
+    @container(max-width:740px){.balance .bal-split{grid-template-columns:minmax(0,1fr);gap:16px}}
+    @container(max-width:410px){.balance .bal-board{padding:14px}.balance .bal-choices .btn{padding:7px 10px}.balance .bal-title output{font-size:18px}}
+  </style>
+  <div class="bal-choices" data-bal="tabs" role="group" aria-label="化学实验"></div>
+  <div data-bal="body"></div>`
+
+  // 输入 log10(c)，输出便于比较的科学记数法。先对极接近整数的指数去噪。
+  function concentration(log) {
+    const exponent = Math.floor(log + 1e-9)
+    const factor = Number((10 ** (log - exponent)).toFixed(2))
+    return (factor === 1 ? '' : factor + ' × ') + '10<sup>' + String(exponent).replace('-', '−') + '</sup>'
+  }
+
+  function phChart(s) {
+    const p = s.value
+    // 水合金属离子的平衡浓度受初始浓度和饱和浓度双重限制。
+    const iron = Math.min(-1, 4 - 3 * p)
+    const copper = Math.min(-2, 8 - 2 * p)
+    const lower = s.strict ? 5 : 3
+    const upper = 5
+    const x = (v) => ((v - 1) / 6) * 100
+    const marker = '<span class="bal-pointer" style="left:' + x(p) + '%"></span>'
+    const band = (name, value, start, end, solid) =>
+      '<div class="bal-line"><span>' +
+      name +
+      '</span><b>' +
+      concentration(value) +
+      ' mol/L</b></div>' +
+      '<div class="bal-bar" aria-hidden="true"><i class="' +
+      (solid ? 'bal-dark' : 'bal-light') +
+      '" style="left:' +
+      x(start) +
+      '%;width:' +
+      (x(end) - x(start)) +
+      '%"></i>' +
+      '<span class="bal-dot' +
+      (solid ? '' : ' bal-hollow') +
+      '" style="left:' +
+      x(solid ? start : end) +
+      '%"></span>' +
+      marker +
+      '</div>'
+    const ironOK = p >= lower
+    const copperOK = p < upper
+    let reason = !ironOK ? '铁的残余浓度仍偏高。' : ''
+    if (!copperOK) reason += p === 5 ? '铜恰好饱和，达不到严格未饱和的要求。' : '铜已开始沉淀。'
+    const success = ironOK && copperOK
+    if (success) reason = '铁的残余浓度达标，铜仍未饱和。'
+    return `<div>目标为 c(Fe³⁺) ≤ ${s.strict ? '10⁻¹¹' : '10⁻⁵'} mol/L，且 Cu(OH)₂ 严格未饱和。</div>
+      <div class="bal-chart">${band('除铁 · pH ≥ ' + lower, iron, lower, 7, true)}
+      ${band('保铜 · pH < 5', copper, 1, upper, false)}
+      <div class="bal-axis" aria-hidden="true">${[1, 2, 3, 4, 5, 6, 7].map((n) => '<span>' + n + '</span>').join('')}</div>
+      <p class="bal-caption">横轴为 pH。色段表示满足各自条件的范围，竖线标记当前值。</p></div>
+      <div class="bal-message"><strong class="${success ? '' : 'bal-bad'}">${success ? '符合要求' : '未达标'}</strong>　${reason}
+      ${s.strict ? '两个范围没有交集，仅调 pH 无法实现。' : '可行区间为 <span style="white-space:nowrap">3 ≤ pH &lt; 5。</span>'}</div>`
+  }
+
+  function gasChart(s) {
+    const V = s.value
+    // 设 N₂O₄ 消耗 x mol，(1+2x)² = V(1−x)。另一根会使 n(NO₂) 为负。
+    const x = (Math.sqrt(V * V + 24 * V) - (V + 4)) / 8
+    const n = 1 + 2 * x
+    const c = n / V
+    const q = 1 / V
+    const fmt = (v) => String(Number(v.toFixed(3)))
+    const unit = s.moles ? 'mol' : 'mol/L'
+    const series = s.moles ? [1, 1, n] : [1, q, c]
+    const max = Math.max(...series)
+    const result =
+      V === 1
+        ? '体积不变，原平衡保持。'
+        : V < 1
+          ? '平衡逆移，NO₂ 的量减少，但体积缩小得更多，颜色较原来更深。'
+          : '平衡正移，NO₂ 的量增加，但不足以抵消体积增大，颜色较原来更浅。'
+    return `<div class="bal-line"><b>NO₂ 的${s.moles ? '物质的量' : '浓度'}</b><span class="bal-note">最长条为本组最大值</span></div>
+      <div class="bal-chart">${series
+        .map(
+          (v, i) => `
+        <div class="bal-line"><span>${['原平衡', '改变瞬间', '新平衡'][i]}</span><b>${fmt(v)} ${unit}</b></div>
+        <div class="bal-bar" aria-hidden="true"><i class="${i === 1 ? 'bal-light' : 'bal-dark'}" style="left:0;width:${(100 * v) / max}%"></i></div>
+      `
+        )
+        .join('')}</div>
+      <div class="bal-message">瞬间 Q = ${fmt(q)} ${V < 1 ? '>' : V > 1 ? '<' : '='} K = 1。<br><strong>${result}</strong></div>
+      <p class="bal-caption">新平衡时 n(NO₂) = ${fmt(n)} mol，c(NO₂) = ${fmt(c)} mol/L。</p>`
+  }
+
+  function update() {
+    const s = state[tab]
+    const reading = tab === 0 ? s.value.toFixed(1) : s.value.toFixed(2) + ' L'
+    field('value').textContent = reading
+    field('slider').setAttribute('aria-valuetext', reading)
+    if (s.prediction !== null) field('reading').innerHTML = tab === 0 ? phChart(s) : gasChart(s)
+  }
+
+  function build() {
+    const q = sample[tab]
+    const s = state[tab]
+    const answered = s.prediction !== null
+    const right = s.prediction === q.correct
+    field('tabs').innerHTML = sample.map((x, i) => key('tab' + i, x.title, i === tab)).join('')
+    const verdict = answered
+      ? `<p class="bal-result" role="status"><strong>${right ? '预测正确。' : '再看这一步。'}</strong>${q.proof}</p>`
+      : ''
+    field('body').innerHTML = `<div class="bal-split">
+      <div class="bal-dialog"><h3>${q.task}</h3><p>${q.given}</p>
+        <div class="bal-ask">${q.predict}</div>
+        <div class="bal-choices">${answered ? '<span>你的预测 · ' + q.picks[s.prediction] + '</span>' + key('again', '重新预测') : q.picks.map((p, i) => key('pick' + i, p)).join('')}</div>
+        ${verdict}
+      </div>
+      <div class="bal-board">
+        <label><span class="bal-title"><span>${q.label}</span><output data-bal="value"></output></span>
+          <input data-bal="slider" aria-label="${q.label}" type="range" min="${q.min}" max="${q.max}" step="${q.step}" value="${s.value}" ${answered ? '' : 'disabled'}>
+        </label>
+        <div class="bal-scale"><span>${q.min}</span><span>${q.max}</span></div>
+        ${answered ? `<label class="bal-switch"><input type="checkbox" data-bal="switch" ${(tab ? s.moles : s.strict) ? 'checked' : ''}>${tab ? '改看 NO₂ 的物质的量' : '提高除铁标准至 10⁻¹¹ mol/L'}</label>` : ''}
+        <div class="bal-reading" data-bal="reading" aria-live="polite">${answered ? '' : '<p>先选出你的预测，再调节' + (tab ? '容器体积' : '溶液 pH') + '验证。</p>'}</div>
+      </div></div>
+      ${
+        answered
+          ? `<details class="bal-rest"><summary>在试卷上怎么写</summary>
+        ${
+          tab
+            ? `<p>原平衡 K = c²(NO₂) / c(N₂O₄) = 1。体积改为 V L 后，瞬间两者浓度均为 1/V mol/L，Q 的数值为 1/V。先用 Q 与 K 的大小判断移动方向。</p>
+          <p>设净消耗 N₂O₄ 为 x mol。新平衡时 n(NO₂) = 1 + 2x，n(N₂O₄) = 1 − x，代回得 (1 + 2x)² = V(1 − x)。取 −0.5 &lt; x &lt; 1 的根，最后用物质的量除以新体积。</p>`
+            : `<p>先算下限。Fe(OH)₃ 达到溶解平衡，c(Fe³⁺) = 10⁻³⁸ / c³(OH⁻)。要降到 10⁻⁵ mol/L 或以下，则 c(OH⁻) ≥ 10⁻¹¹ mol/L，得到 pH ≥ 3。若改为 10⁻¹¹ mol/L，则需 pH ≥ 5。</p>
+          <p>再算上限。铜必须严格未饱和，0.010 × c²(OH⁻) &lt; 10⁻²⁰，所以 pH &lt; 5。两项要求取交集，注意上限不含端点。</p>`
+        }
+      </details>`
+          : ''
+      }`
+    update()
+    field('slider').oninput = (event) => {
+      s.value = event.target.valueAsNumber
+      update()
+    }
+    if (answered)
+      field('switch').onchange = (event) => {
+        s[tab ? 'moles' : 'strict'] = event.target.checked
+        update()
+      }
+  }
+
+  el.onclick = (event) => {
+    const control = event.target.closest('button[data-bal]')
+    if (!control || !el.contains(control)) return
+    const id = control.dataset.bal
+    if (id.startsWith('tab')) tab = Number(id.slice(3))
+    else if (id.startsWith('pick')) state[tab].prediction = Number(id.slice(4))
+    else if (id === 'again') state[tab] = fresh(tab)
+    else return
+    build()
+    const target = field(id.startsWith('tab') ? id : id === 'again' ? 'pick0' : 'slider')
+    if (target) target.focus({ preventScroll: true })
+  }
+  build()
+}
+;
+// conveyor.js
+'use strict'
+function setupConveyor(el) {
+  // Treat the box as a point at its centre. Speeds and lengths use SI units.
+  const settings = [
+    ['L', '带长 L', 'm', 2, 16, 1, 6],
+    ['u', '带速 u', 'm/s', 1, 8, 1, 4],
+    ['v', '箱子初速 v₀', 'm/s', 0, 8, 1, 0],
+    ['mu', '动摩擦因数 μ', '', 0.1, 0.6, 0.1, 0.2],
+  ]
+  const answers = ['到带端前已同速', '恰在带端同速', '到带端仍滑动']
+  el.innerHTML = `<div class="conveyor">
+  <style>
+    .conveyor{container-type:inline-size;width:100%;color:#1b3536;font-size:15px;line-height:1.6;font-variant-numeric:tabular-nums}
+    .conveyor *{box-sizing:border-box;min-width:0}
+    .conveyor [hidden]{display:none!important}
+    .conveyor .cv-layout{display:grid;gap:18px;align-items:start}
+    .conveyor .cv-layout>div{display:grid;gap:12px}
+    .conveyor .cv-scene{background:#e7f4ee;overflow:hidden;border-radius:12px;border:1px solid var(--line,#cddfd9)}
+    .conveyor canvas{display:block;width:100%;height:auto;image-rendering:pixelated}
+    .conveyor .cv-ruler{display:flex;justify-content:space-between;font-size:12px;padding:5px 6%;background:#edf6f2;color:#345b56;gap:4px}
+    .conveyor .cv-live{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;text-align:center}
+    .conveyor small,.conveyor .cv-note{font-size:13px;color:var(--muted,#536f6a)}
+    .conveyor .cv-live b{font-size:16px;display:block}
+    .conveyor .cv-line{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+    .conveyor .cv-settings{display:grid;gap:8px 18px;grid-template-columns:1fr 1fr}
+    .conveyor .cv-settings label{display:grid;font-size:14px;gap:2px}
+    .conveyor output{color:#106a60;font-weight:700;white-space:nowrap}
+    .conveyor input[type=range]{width:100%;display:block;accent-color:#106a60;height:24px;margin:0;padding:0;cursor:pointer}
+    .conveyor .cv-opts{display:grid;gap:6px;grid-template-columns:repeat(3,1fr)}
+    .conveyor .cv-opts .btn{font-size:14px;line-height:1.5;padding:9px 6px;white-space:normal;min-height:44px}
+    .conveyor .cv-opts .btn:disabled{opacity:.66;cursor:default}
+    .conveyor .cv-opts .btn[aria-pressed=true]{background:#106a60;color:white;border-color:#106a60;opacity:1}
+    .conveyor .cv-mini{font-size:13px;min-height:36px;padding:6px 12px}
+    .conveyor .cv-seek{display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:center}
+    .conveyor .cv-panel{background:#f1f7f4;border:1px solid var(--line,#d3e5df);border-radius:10px;padding:12px 15px}
+    .conveyor .cv-panel b,.conveyor summary{color:#106a60}
+    .conveyor summary{font-weight:600;cursor:pointer}
+    .conveyor .cv-panel p{margin:5px 0;font-size:14px;line-height:1.65;color:#1b3536}
+    .conveyor .cv-chart{width:100%;max-width:450px;display:block;margin:auto}
+    .conveyor .cv-check{font-weight:bold;color:#a34624}
+    @container (min-width:780px){.conveyor .cv-layout{grid-template-columns:1.25fr 1fr;gap:24px}}
+    @container (max-width:365px){.conveyor .cv-opts{grid-template-columns:1fr}.conveyor .cv-settings{gap:8px}.conveyor .cv-settings .cv-line{display:grid;gap:0}.conveyor .cv-live b{font-size:14px}.conveyor .cv-mini{padding:5px 8px}}
+  </style>
+  <div class="cv-layout">
+    <div>
+      <div class="cv-scene">
+        <canvas width="480" height="142" role="img" aria-label="港口传送带向右运动，木箱从左端出发，箱底中心为测量点"></canvas>
+        <div class="cv-ruler"><span>0 m</span><span data-cv="motion"></span><span data-cv="end"></span></div>
+      </div>
+      <div class="cv-live">${[
+        ['speed', '箱速', 'm/s'],
+        ['pos', '对地位移', 'm'],
+        ['slip', '相对滑动', 'm'],
+      ]
+        .map(([k, l, u]) => `<div><small>${l}</small><b><span data-cv="${k}"></span> ${u}</b></div>`)
+        .join('')}</div>
+      <div data-cv="playback" hidden>
+        <div class="cv-seek"><button class="btn cv-mini" type="button" data-cv="pause">暂停</button><input data-cv="time" type="range" min="0" max="1000" value="0" aria-label="调整时间"><output data-cv="clock"></output></div>
+        <svg class="cv-chart" data-cv="chart" viewBox="0 0 328 132" role="img" aria-label="箱速与带速随时间变化的图像，两线间的阴影面积表示相对滑动路程"></svg>
+        <div class="cv-note">绿线表示带速，橙线表示箱速。两线之间的阴影面积就是相对滑动路程。拖动时间轴可逐段查看。</div>
+      </div>
+    </div>
+    <div>
+      <div class="cv-line"><b>调节水平传送带</b><div><button type="button" class="btn cv-mini" data-cv="reset">恢复初值</button> <button type="button" class="btn cv-mini" data-cv="next">换一组</button></div></div>
+      <div class="cv-settings">${settings.map(([k, l, u, min, max, step, v]) => `<label><span class="cv-line"><span>${l}</span><output data-cv="${k}Val"></output></span><input data-cv="${k}" aria-label="${l}" type="range" min="${min}" max="${max}" step="${step}" value="${v}"></label>`).join('')}</div>
+      <div class="cv-note">带面向右匀速运动。箱子质量 1 kg，沿带向右进入或静止放下，按质点计算。取 g = 10 m/s²，忽略空气阻力。</div>
+      <b>预测箱子到达右端时的情况</b>
+      <div class="cv-opts">${answers.map((a) => `<button class="btn" type="button" aria-pressed="false">${a}</button>`).join('')}</div>
+      <div class="cv-panel" data-cv="result" aria-live="polite"></div>
+    </div>
+  </div></div>`
+  const root = el.querySelector('.conveyor')
+  const q = (k) => root.querySelector('[data-cv="' + k + '"]')
+  const buttons = [...root.querySelectorAll('.cv-opts button')]
+  const ctx = root.querySelector('canvas').getContext('2d')
+  const fmt = (n) => String(+n.toFixed(3))
+  const compact = (n) => String(+n.toFixed(2))
+  const ink = '#1b3536',
+    green = '#106a60',
+    orange = '#d76b40'
+  const rect = (x, y, w, h, c) => {
+    ctx.fillStyle = c
+    ctx.fillRect(Math.round(x), Math.round(y), w, h)
+  }
+  function scene(x, travel, L, sliding, sign) {
+    // One logical pixel grid keeps the harbour crisp without external art assets.
+    rect(0, 0, 480, 142, '#b2dce4')
+    rect(0, 39, 480, 28, '#ceedeb')
+    rect(0, 60, 480, 8, '#f5f3cf')
+    for (const [x, y] of [
+      [9, 26],
+      [163, 16],
+      [282, 33],
+      [390, 14],
+    ]) {
+      rect(x, y, 64, 4, '#fff6dc')
+      rect(x + 11, y - 5, 46, 6, '#fff6dc')
+      rect(x + 23, y - 9, 19, 5, '#fff6dc')
+    }
+    rect(333, 13, 25, 25, '#fff3ae')
+    rect(328, 18, 35, 15, '#fff3ae')
+    for (let j = 0; j < 60; j++) {
+      const h = Math.round(6 + 9 * Math.sin(j * 0.18) ** 2 + 8 * Math.cos(j * 0.36) ** 2)
+      rect(8 * j, 68 - h, 8, h, '#82b3b1')
+    }
+    rect(0, 68, 480, 29, '#70b3b9')
+    for (let j = 0; j < 48; j++) rect((j * 53) % 480, 70 + ((j * 13) % 27), 4 + (j % 8), 1, '#b4e0d8')
+    for (const k of [91, 390]) {
+      for (let j = 0; j < 7; j++) rect(k + 4 * j, 50 - j * 2, 4, 18 + j * 2, '#3f807d')
+      rect(k + 28, 35, 8, 33, '#3f807d')
+      rect(k + 28, 28, 8, 8, '#ec8350')
+      rect(k + 26, 25, 12, 3, ink)
+      rect(k + 28, 18, 8, 7, '#fff0b2')
+      rect(k + 26, 15, 12, 3, ink)
+      rect(k + 30, 11, 4, 4, ink)
+    }
+    for (const k of [0, 215, 243, 451]) {
+      rect(k, 77, 27, 20, ink)
+      rect(k + 1, 78, 25, 18, k === 243 ? '#e8ad4b' : '#ca7050')
+      for (let i = 0; i < 5; i++) rect(k + 3 + 5 * i, 79, 2, 16, '#ffe9bc55')
+    }
+    rect(0, 96, 480, 46, '#476967')
+    rect(0, 97, 480, 4, '#7f9791')
+    for (let k = 0; k < 480; k += 32) rect(k, 100, 2, 42, '#375652')
+    rect(18, 104, 444, 28, ink)
+    rect(13, 109, 454, 18, ink)
+    rect(19, 110, 442, 16, '#438881')
+    for (let i = 0; i < 13; i++) {
+      const cx = 36 + 34 * i
+      rect(cx - 7, 112, 14, 12, ink)
+      rect(cx - 5, 110, 10, 16, ink)
+      rect(cx - 4, 114, 8, 8, '#a0bcb4')
+      const angle = (travel * 408) / L / 8
+      rect(cx + 4 * Math.cos(angle) - 1, 117 + 4 * Math.sin(angle), 2, 2, ink)
+    }
+    const phase = ((travel * 408) / L) % 18
+    for (let i = 0; i < 24; i++) {
+      rect(19 + i * 18 + phase, 105, 9, 3, '#f2d178')
+      rect(35 + i * 18 - phase, 128, 9, 3, '#93a59a')
+    }
+    const cx = Math.round(36 + (408 * x) / L)
+    rect(cx - 18, 73, 36, 31, ink)
+    rect(cx - 16, 75, 32, 27, '#b86e39')
+    rect(cx - 14, 77, 28, 20, '#efab58')
+    rect(cx - 14, 77, 28, 3, '#ffdc8f')
+    for (let i = -7; i <= 7; i += 7) rect(cx + i, 80, 1, 17, '#cb8445')
+    rect(cx - 4, 75, 8, 9, '#fff1c2')
+    rect(cx + 3, 88, 9, 6, '#fff7e2')
+    rect(cx + 5, 90, 5, 1, ink)
+    rect(cx + 5, 92, 3, 1, ink)
+    rect(cx - 2, 101, 4, 3, '#fff7e2')
+    if (sliding) {
+      const ax = cx + sign * 14
+      rect(cx - 12, 63, 25, 3, ink)
+      for (let j = 0; j < 6; j++) rect(ax - sign * j, 64 - j, 1, 2 * j + 1, ink)
+    }
+  }
+  function model({ L, u, v, mu }) {
+    const a = Math.sign(u - v) * mu * 10
+    const tc = Math.abs(u - v) / (mu * 10),
+      xc = ((u + v) * tc) / 2
+    const type = Math.abs(xc - L) < 1e-8 ? 1 : xc < L ? 0 : 2
+    // Stable quadratic root when the box leaves before the speeds match.
+    const end = type === 2 ? (2 * L) / (v + Math.sqrt(v * v + 2 * a * L)) : tc + Math.max(0, L - xc) / u
+    return { L, u, v, mu, a, tc, xc, type, end }
+  }
+  let m,
+    choice = -1,
+    t = 0,
+    frame = 0,
+    done = false,
+    run = 0
+  function draw() {
+    const { L, u, v, a, tc, end } = m,
+      dt = Math.min(t, tc)
+    const speed = v + a * dt,
+      x = ((v + speed) * dt) / 2 + Math.max(0, t - tc) * u
+    const slip = Math.abs(x - u * t),
+      sliding = t < tc - 1e-8
+    scene(x, u * t, L, sliding, Math.sign(a))
+    q('motion').textContent = sliding ? (a > 0 ? '摩擦力向右' : '摩擦力向左') : '同速 · 摩擦力为零'
+    q('speed').textContent = compact(speed)
+    q('pos').textContent = compact(x)
+    q('slip').textContent = compact(slip)
+    q('clock').textContent = t.toFixed(2) + ' s'
+    q('time').value = Math.round((t / end) * 1000)
+    q('time').setAttribute('aria-valuetext', t.toFixed(2) + ' 秒')
+    if (choice === -1) return
+    const tx = (s) => 37 + (263 * s) / end,
+      ty = (w) => 107 - (73 * w) / Math.max(u, v)
+    const px = tx(t),
+      py = ty(speed),
+      corner = tx(dt)
+    q('chart').innerHTML = `
+      <g fill="${ink}" font-size="12"><text x="8" y="14">v (m/s)</text><text x="306" y="111">t</text><text x="23" y="121">0</text><text x="300" y="124" text-anchor="end">${compact(end)} s</text><text x="27" y="${ty(u) + 4}" text-anchor="end" fill="${green}">${u}</text>
+      ${v !== u && v !== 0 ? `<text x="27" y="${ty(v) + 4}" text-anchor="end" fill="#a34624">${v}</text>` : ''}</g>
+      <path d="M37 18V107H300" fill="none" stroke="#8ba49b"/>
+      <path d="M37 ${ty(u)} H${corner} V${py} L37 ${ty(v)} Z" fill="#f4c692" opacity=".65"/>
+      <path d="M37 ${ty(u)} H300" fill="none" stroke="${green}" stroke-width="3"/>
+      <path d="M37 ${ty(v)} L${corner} ${py} H${px}" fill="none" stroke="${orange}" stroke-width="2.5" ${t > tc ? 'stroke-dasharray="7 2"' : ''}/>
+      <path d="M${px} ${py} V107" stroke="${ink}" stroke-dasharray="2 3"/><circle cx="${px}" cy="${py}" r="4" fill="${orange}" stroke="white"/>`
+  }
+  function explain() {
+    if (done) return
+    done = true
+    const { u, v, a, tc, xc, type, L, mu, end } = m
+    const out = type === 2 ? v + a * end : u
+    const slip = Math.abs(u * end - L)
+    const intro = !a
+      ? '箱子一开始就与带同速，水平合力为零。'
+      : '取向右为正，箱子' +
+        (a > 0 ? '比带慢，摩擦力向右' : '比带快，摩擦力向左') +
+        '，a = ' +
+        fmt(a) +
+        ' m/s²。若带足够长，共速需要 t₁ = |u − v₀|/(μg) ≈ ' +
+        fmt(tc) +
+        ' s。'
+    const compare =
+      '共速位置 x₁ = (v₀ + u)t₁/2 ≈ ' +
+      fmt(xc) +
+      ' m，' +
+      ['小于', '等于', '大于'][type] +
+      '带长 ' +
+      L +
+      ' m。'
+    const path =
+      type === 2
+        ? '全程仍在滑动。由 v末² = v₀² + 2aL 得 v末 ≈ ' + fmt(out) + ' m/s，再用 t = 2L/(v₀ + v末)。'
+        : type === 1
+          ? '恰在右端同速，运动时间就是 t₁。'
+          : '共速后无水平外力，余下 ' + fmt(L - xc) + ' m 随带匀速运动。总时间 t = t₁ + (L − x₁)/u。'
+    q('result').innerHTML =
+      `<b${choice === type ? '' : ' class="cv-check"'}>${choice === type ? '预测正确' : '再看共速位置'} · ${answers[type]}</b>
+      <p>${intro}${a ? compare : ''}</p><p>${a ? path : '全程匀速，t = L/u。'}总用时约 ${fmt(end)} s。</p>
+      <details><summary>摩擦生热从哪里算？</summary><p>带面经过 u × t ≈ ${fmt(u * end)} m，箱子对地移动 ${L} m。相对滑动方向没有反转，所以相对路程为 |ut − L| ≈ ${fmt(slip)} m。摩擦生热 Q = μmg × 相对路程 ≈ ${fmt(mu * 10 * slip)} J。${!a ? '箱子和带没有相对滑动，所以不发热。' : ''}</p></details>`
+  }
+  function stop() {
+    cancelAnimationFrame(frame)
+    frame = 0
+    q('pause').textContent = t >= m.end ? '重播' : '继续'
+  }
+  function play() {
+    if (t >= m.end) t = 0
+    const start = performance.now(),
+      initial = t
+    q('pause').textContent = '暂停'
+    const tick = (now) => {
+      if (!root.isConnected) return
+      // Use a bounded playback duration, while all displayed times remain physical.
+      t = Math.min(
+        m.end,
+        initial + (Math.max(0, now - start) * m.end) / Math.max(1800, Math.min(5200, m.end * 1000))
+      )
+      draw()
+      if (t >= m.end) {
+        stop()
+        explain()
+      } else frame = requestAnimationFrame(tick)
+    }
+    frame = requestAnimationFrame(tick)
+  }
+  function reset(values) {
+    cancelAnimationFrame(frame)
+    frame = 0
+    choice = -1
+    t = 0
+    done = false
+    const params = {}
+    settings.forEach(([k, l, u], i) => {
+      if (values) q(k).value = values[i]
+      params[k] = Number(q(k).value)
+      q(k + 'Val').textContent = params[k] + ' ' + u
+    })
+    m = model(params)
+    q('end').textContent = m.L + ' m'
+    buttons.forEach((b) => {
+      b.disabled = false
+      b.setAttribute('aria-pressed', 'false')
+    })
+    q('playback').hidden = true
+    q('result').innerHTML =
+      '<b>选一个预测，启动传送带</b><p>如果带足够长，箱子要运动多远才能与带同速？把这个距离与带长比较。图中黑箭头表示摩擦力方向。</p>'
+    draw()
+  }
+  buttons.forEach(
+    (b, i) =>
+      (b.onclick = () => {
+        choice = i
+        b.setAttribute('aria-pressed', 'true')
+        buttons.forEach((b) => (b.disabled = true))
+        q('playback').hidden = false
+        q('result').textContent = '观察箱子速度与带速的差距。动画按比例播放，读数为实际运动时间。'
+        if (root.getBoundingClientRect().top < 0) root.scrollIntoView({ block: 'start' })
+        if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+          t = m.end
+          draw()
+          stop()
+          explain()
+        } else play()
+      })
+  )
+  for (const [k] of settings) q(k).oninput = () => reset()
+  q('reset').onclick = () => reset(settings.map((s) => s[5]))
+  const cases = [
+    [4, 4, 0, 0.2],
+    [5, 3, 7, 0.2],
+    [10, 3, 7, 0.2],
+    [3, 6, 2, 0.4],
+    [7, 5, 5, 0.3],
+    [8, 2, 6, 0.4],
+  ]
+  q('next').onclick = () => reset(cases[run++ % cases.length])
+  q('pause').onclick = () => (frame ? stop() : play())
+  q('time').oninput = (e) => {
+    t = m.end * (Number(e.target.value) / 1000)
+    stop()
+    draw()
+    if (t >= m.end) explain()
+  }
+  reset()
+}
+;
+// motion.js
+'use strict'
+// One shared clock for visible game art. Instructional experiments own their scientific time.
+const islandMotion = (() => {
+  const reduce = window.matchMedia('(prefers-reduced-motion: reduce)')
+  const scenes = new Map()
+  let frame = 0,
+    request = null,
+    last = 0
+  const enabled = () => db.motion === 'play' || (db.motion !== 'pause' && !reduce.matches)
+  function active() {
+    return enabled() && !document.hidden && Array.from(scenes.values()).some((s) => s.visible)
+  }
+  function update() {
+    if (active() && !request) request = requestAnimationFrame(tick)
+    if (!active() && request) {
+      cancelAnimationFrame(request)
+      request = null
+    }
+  }
+  function tick(now) {
+    request = null
+    if (now - last >= 1000 / 12) {
+      last = now
+      frame++
+      for (const [el, scene] of scenes) {
+        if (!el.isConnected) drop(el)
+        else if (scene.visible) scene.draw(frame)
+      }
+    }
+    update()
+  }
+  const observer =
+    'IntersectionObserver' in window
+      ? new IntersectionObserver((entries) => {
+          for (const e of entries) {
+            const scene = scenes.get(e.target)
+            if (scene) scene.visible = e.isIntersecting
+          }
+          update()
+        })
+      : null
+  function drop(el) {
+    observer?.unobserve(el)
+    scenes.delete(el)
+  }
+  function reset() {
+    for (const el of scenes.keys()) drop(el)
+    update()
+  }
+  function register(el, draw) {
+    draw(frame)
+    scenes.set(el, { draw, visible: !observer })
+    observer?.observe(el)
+    update()
+  }
+  function control() {
+    const moving = enabled(),
+      name = moving ? '暂停场景动画' : '播放场景动画'
+    return btn(
+      icon(moving ? 'pause' : 'play', 16),
+      'motion',
+      'motion-switch',
+      'aria-label="' + name + '" title="' + name + '"'
+    )
+  }
+  function refresh() {
+    document.querySelectorAll('.motion-switch').forEach((b) => (b.outerHTML = control()))
+    document.body.classList.toggle('still', !enabled())
+    for (const scene of scenes.values()) scene.draw(frame)
+    update()
+  }
+  function toggle() {
+    db.motion = enabled() ? 'pause' : 'play'
+    save()
+    const focus = document.activeElement?.classList.contains('motion-switch')
+    refresh()
+    if (focus) document.querySelector('.motion-switch')?.focus({ preventScroll: true })
+  }
+  document.addEventListener('visibilitychange', update)
+  reduce.addEventListener?.('change', refresh)
+  refresh()
+  return { reset, register, control, toggle, drop, enabled }
+})()
+;
+// pixels.js
+'use strict'
+// 24 px original sprites. Integral lines and colour runs stay sharp on both Canvas and SVG.
+const pixelArt = (() => {
+  const cache = new Map()
+  const ink = '#19393f',
+    shade = '#325963',
+    steel = '#68989d',
+    silver = '#add0cc',
+    glass = '#dcf2e8',
+    ivory = '#fff6dc',
+    light = '#fffdf4',
+    lemon = '#ffe38a',
+    gold = '#efad3e',
+    ochre = '#a9682f',
+    coral = '#eb6644',
+    scarlet = '#ac4030',
+    peach = '#ffa16c',
+    teal = '#1c8d80',
+    jade = '#0f645e',
+    mint = '#5ec7a4',
+    lime = '#abe5ab',
+    fern = '#588742',
+    leaf = '#98c757',
+    sky = '#8adae9',
+    blue = '#3585ae',
+    ocean = '#26618d',
+    cyan = '#48b2ca',
+    violet = '#7765a4',
+    lilac = '#baaddd',
+    plum = '#573e79'
+  function paint(key) {
+    const cells = Array.from({ length: 24 }, () => Array(24).fill(null))
+    function dot(x, y, c = ink) {
+      x = Math.round(x)
+      y = Math.round(y)
+      if (x >= 0 && y >= 0 && x < 24 && y < 24) cells[y][x] = c
+    }
+    function rect(x, y, w, h, c = ink) {
+      for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) dot(x + i, y + j, c)
+    }
+    function line(x, y, X, Y, c = ink, width = 1) {
+      const n = Math.max(1, Math.abs(X - x), Math.abs(Y - y))
+      for (let i = 0; i <= n; i++) rect(x + ((X - x) * i) / n, y + ((Y - y) * i) / n, width, width, c)
+    }
+    function stroke(points, c = ink, width = 1) {
+      for (let i = 2; i < points.length; i += 2)
+        line(points[i - 2], points[i - 1], points[i], points[i + 1], c, width)
+    }
+    function oval(x, y, rx, ry, c) {
+      for (let j = -ry; j <= ry; j++) {
+        const reach = Math.round(rx * Math.sqrt(1 - (j / (ry + 0.22)) ** 2))
+        rect(x - reach, y + j, reach * 2 + 1, 1, c)
+      }
+    }
+    function ring(x, y, r, c, inner = null, w = 1) {
+      oval(x, y, r, r, c)
+      if (r >= w) oval(x, y, r - w, r - w, inner)
+    }
+    function box(x, y, w, h, c, d = shade, shine = light) {
+      rect(x, y, w, h)
+      rect(x + 1, y + 1, w - 2, h - 2, c)
+      rect(x + 1, y + h - 2, w - 2, 1, d)
+      rect(x + w - 2, y + 1, 1, h - 2, d)
+      if (shine) {
+        rect(x + 1, y + 1, w - 3, 1, shine)
+        rect(x + 1, y + 2, 1, h - 4, shine)
+      }
+    }
+    function ball(x, y, r, c = coral, d = scarlet) {
+      oval(x, y, r, r, ink)
+      if (r === 1) {
+        dot(x, y, c)
+        return
+      }
+      oval(x, y, r - 1, r - 1, d)
+      oval(x - 0.5, y - 0.5, r - 2, r - 2, c)
+      if (r >= 3) {
+        dot(x - 1, y - 1, ivory)
+        if (r >= 4) dot(x, y - 2, light)
+      }
+    }
+    function bolt(x = 12, y = 12, c = gold) {
+      for (let i = 0; i < 7; i++) rect(x - Math.floor(i * 0.7), y - 6 + i, 4, i === 6 ? 2 : 1, c)
+      for (let i = 0; i < 8; i++) rect(x - 2, y + i - 1, Math.max(1, 6 - Math.floor(i * 0.8)), 1, c)
+      rect(x + 1, y - 5, 1, 2, lemon)
+    }
+    function arrow(x, y, u, v, c = ink) {
+      line(x, y, u, v, c, 1)
+      const dx = Math.sign(u - x),
+        dy = Math.sign(v - y)
+      for (const side of [-1, 1]) line(u, v, u - 2 * dx + side * dy * 2, v - 2 * dy + side * dx * 2, c)
+    }
+    function bond(x, y, u, v) {
+      line(x, y, u, v, ink, 3)
+      line(x + 1, y + 1, u + 1, v + 1, silver)
+    }
+    function molecule(points, links) {
+      for (const [i, j] of links) {
+        const [x, y] = points[i],
+          [a, b] = points[j]
+        bond(x - 1, y - 1, a - 1, b - 1)
+      }
+      for (const pt of points) ball(...pt)
+    }
+    function beaker(x, y, w, h, c, d) {
+      rect(x + 1, y + 1, w - 2, h - 2, glass)
+      stroke([x, y, x, y + h - 2, x + 1, y + h - 1, x + w - 2, y + h - 1, x + w - 1, y + h - 2, x + w - 1, y])
+      rect(x - 1, y, w + 2, 1)
+      rect(x + w - 3, y + 1, 2, h - 2, silver)
+      rect(x + 1, y + Math.floor(h * 0.4), w - 2, h - 1 - Math.floor(h * 0.4), c)
+      rect(x + w - 3, y + Math.floor(h * 0.4) + 1, 2, h - 3 - Math.floor(h * 0.4), d)
+      rect(x + 1, y + h - 3, w - 2, 2, d)
+      for (let j = 3; j < h - 2; j += 3) rect(x + 1, y + j, 2, 1, shade)
+      rect(x + 3, y + 2, 1, h - 6, light)
+    }
+    function bottle(c, d) {
+      rect(9, 4, 6, 7)
+      rect(10, 4, 4, 7, glass)
+      rect(13, 4, 1, 7, silver)
+      box(8, 2, 8, 3, silver, steel)
+      for (let i = 0; i < 10; i++) {
+        const a = Math.floor(i * 0.62)
+        rect(9 - a, 10 + i, 6 + 2 * a, 1)
+        rect(10 - a, 10 + i, 4 + 2 * a, 1, i >= 3 ? c : glass)
+        rect(12 + a, 10 + i, 2, 1, i >= 4 ? d : silver)
+      }
+      rect(3, 19, 18, 2)
+      rect(4, 20, 16, 2)
+      rect(5, 21, 14, 2)
+      rect(4, 19, 16, 1, c)
+      rect(5, 20, 14, 1, d)
+      rect(6, 21, 12, 1, d)
+      line(9, 13, 6, 18, light)
+      rect(10, 6, 1, 3, light)
+      dot(13, 16, ivory)
+      rect(10, 18, 2, 1, glass)
+      dot(15, 12, c)
+    }
+    function wheel(x, y, r = 3) {
+      ring(x, y, r, ink, silver)
+      ring(x, y, r - 2, shade, ivory)
+    }
+    function flag(x, y, c = coral) {
+      rect(x, y, 1, 13)
+      rect(x - 1, y + 12, 3, 1)
+      rect(x + 1, y + 1, 7, 5)
+      rect(x + 1, y + 2, 6, 3, c)
+      rect(x + 1, y + 2, 2, 1, peach)
+      rect(x + 6, y + 3, 4, 5)
+      rect(x + 7, y + 4, 2, 3, scarlet)
+      dot(x + 10, y + 3)
+      dot(x + 10, y + 7)
+    }
+    function axis() {
+      arrow(3, 20, 3, 2)
+      arrow(3, 20, 22, 20)
+      for (const t of [7, 11, 15, 19]) {
+        dot(t, 19, steel)
+        dot(4, t - 2, steel)
+      }
+    }
+    function atom(c, d) {
+      for (let n = 0; n < 3; n++) {
+        const a = Math.PI / 6 + (n * Math.PI) / 3
+        for (let i = 0; i < 140; i++) {
+          const x = Math.cos(i / 22) * 10.5,
+            y = Math.sin(i / 22) * 4
+          dot(
+            11.5 + x * Math.cos(a) - y * Math.sin(a),
+            11.5 + x * Math.sin(a) + y * Math.cos(a),
+            n % 2 ? jade : shade
+          )
+        }
+      }
+      ball(12, 12, 3, c, d)
+      ball(3, 6, 2, lemon, gold)
+      ball(20, 17, 2, mint, teal)
+      ball(12, 21, 2, sky, blue)
+    }
+    function cube(x, y, n, c, d, side = jade) {
+      // 对角投影，三面有不同受光。
+      for (let i = -n; i <= n; i++) {
+        const a = Math.floor(Math.abs(i) / 2)
+        rect(x + i, y + a, 1, 2 * n - 2 * a + 1)
+        if (Math.abs(i) < n) {
+          rect(x + i, y + a + 1, 1, n - 2 * a - 1, c)
+          rect(x + i, y + n - a + 1, 1, n - 1, i < 0 ? d : side)
+        }
+      }
+      rect(x, y + n, 1, n, ink)
+      line(x - n + 1, y + n / 2 + 1, x - 1, y + n - 1, ivory)
+    }
+    function waves(y, c, d) {
+      for (let i = 0; i < 3; i++)
+        for (let x = 2; x < 22; x++)
+          rect(x, y + i * 3 + Math.round(Math.sin(x * 0.6 + i)), 1, 2, i === 0 ? c : d)
+    }
+    function magnet() {
+      for (let j = 0; j < 9; j++) {
+        const x = Math.round(Math.sqrt(Math.max(0, 64 - j * j)))
+        const u = Math.round(Math.sqrt(Math.max(0, 16 - j * j)))
+        rect(12 - x, 13 + j, x * 2 + 1, 2, ink)
+        rect(13 - x, 13 + j, 2 * x - 1, 1, j >= 7 ? scarlet : coral)
+        if (j < 5) rect(12 - u, 13 + j, 2 * u + 1, 1, ink)
+        if (j < 4) rect(13 - u, 13 + j, 2 * u - 1, 1, null)
+      }
+      box(4, 3, 5, 12, coral, scarlet)
+      box(16, 3, 5, 12, coral, scarlet)
+      for (const x of [4, 16]) {
+        box(x, 3, 5, 6, silver, steel)
+        rect(x + 1, 14, 3, 2, coral)
+        rect(x + 3, 10, 1, 7, scarlet)
+      }
+      rect(6, 16, 1, 2, peach)
+      rect(9, 19, 4, 1, peach)
+    }
+    function book(x = 2, y = 4) {
+      box(x, y, 20, 16, teal, jade)
+      box(x + 1, y - 1, 9, 15, ivory, silver)
+      box(x + 10, y - 1, 9, 15, ivory, silver)
+      rect(x + 9, y + 2, 2, 13, silver)
+      rect(x + 10, y, 1, 16, shade)
+      for (let i = 0; i < 3; i++) {
+        rect(x + 3, y + 3 + i * 3, 5, 1, steel)
+        rect(x + 12, y + 3 + i * 3, 5 - i, 1, steel)
+      }
+      rect(x + 14, y - 1, 3, 7, scarlet)
+      rect(x + 14, y - 1, 2, 6, coral)
+      dot(x + 15, y + 5, ivory)
+    }
+    function dial(x, y, r, c = ivory) {
+      ring(x, y, r, ink, steel)
+      ring(x, y, r - 1, silver, c)
+      for (const [a, b] of [
+        [0, -1],
+        [-1, 0],
+        [1, 0],
+        [0, 1],
+      ])
+        dot(x + a * (r - 2), y + b * (r - 2), shade)
+      line(x, y, x, y - r + 3, ink)
+      line(x, y, x + 3, y + 2, coral)
+      dot(x, y)
+    }
+    if (/^lab[0-9]+$/.test(key)) {
+      paintApparatus(Number(key.slice(3)), {
+        ink,
+        shade,
+        steel,
+        silver,
+        glass,
+        ivory,
+        light,
+        lemon,
+        gold,
+        ochre,
+        coral,
+        scarlet,
+        peach,
+        teal,
+        jade,
+        mint,
+        lime,
+        fern,
+        leaf,
+        sky,
+        blue,
+        ocean,
+        cyan,
+        violet,
+        lilac,
+        plum,
+        dot,
+        rect,
+        line,
+        stroke,
+        oval,
+        ring,
+        box,
+        ball,
+        bolt,
+        arrow,
+        bond,
+        molecule,
+        beaker,
+        bottle,
+        wheel,
+        flag,
+        axis,
+        atom,
+        cube,
+        waves,
+        magnet,
+        book,
+        dial,
+      })
+      return cells
+    }
+    switch (key) {
+      // 运动、力和能量
+      case 'P01': // 分段路标
+        rect(5, 20, 13, 2, shade)
+        rect(8, 19, 9, 2, leaf)
+        box(10, 2, 4, 18, gold, ochre)
+        box(4, 4, 14, 6, coral, scarlet)
+        for (let i = 0; i < 3; i++) {
+          rect(17 + i, 4 + i, 1, 6 - 2 * i)
+          rect(16 + i, 5 + i, 1, 4 - 2 * i, coral)
+        }
+        rect(7, 7, 7, 1, ivory)
+        box(6, 11, 14, 6, cyan, blue)
+        for (let i = 0; i < 3; i++) {
+          rect(5 - i, 11 + i, 1, 6 - 2 * i)
+          rect(6 - i, 12 + i, 1, 4 - 2 * i, cyan)
+        }
+        rect(10, 14, 6, 1, ivory)
+        break
+      case 'P02': // 秒表
+      case 'clock':
+        box(9, 1, 6, 4, gold, ochre)
+        line(17, 6, 19, 4, ink, 3)
+        line(19, 4, 20, 5, coral)
+        dial(11, 13, 9)
+        rect(4, 9, 1, 5, light)
+        break
+      case 'P03': // 弓
+        stroke([4, 3, 6, 3, 10, 8, 10, 15, 6, 20, 4, 20], ink, 2)
+        stroke([5, 4, 6, 4, 10, 8, 10, 15, 6, 20, 5, 20], gold)
+        line(4, 4, 2, 12, steel)
+        line(2, 12, 4, 20, steel)
+        rect(2, 11, 17, 2)
+        rect(4, 11, 12, 1, ochre)
+        for (let i = 0; i < 5; i++) {
+          rect(16 + i, 7 + i, 2, 10 - 2 * i)
+          if (i < 4) rect(17 + i, 8 + i, 1, 8 - 2 * i, coral)
+        }
+        rect(3, 10, 3, 4, teal)
+        rect(3, 11, 3, 1, mint)
+        break
+      case 'P04': // 力学小车
+        rect(1, 8, 5, 1, teal)
+        rect(3, 11, 3, 1, steel)
+        rect(1, 14, 3, 1, steel)
+        box(8, 6, 10, 9, gold, ochre)
+        rect(11, 5, 4, 2)
+        rect(10, 9, 6, 1, peach)
+        box(5, 13, 17, 5, teal, jade)
+        wheel(9, 18)
+        wheel(18, 18)
+        break
+      case 'P05': // 抛射轨迹
+        box(1, 7, 7, 13, teal, jade)
+        rect(2, 12, 2, 7, mint)
+        rect(1, 19, 22, 2, shade)
+        rect(17, 18, 5, 1, coral)
+        ball(5, 4, 3, lemon, gold)
+        for (const [x, y] of [
+          [10, 5],
+          [13, 6],
+          [16, 8],
+          [18, 11],
+        ])
+          dot(x, y, shade)
+        ball(20, 15, 3, peach, coral)
+        break
+      case 'P06': // 传动齿
+        for (const [x, y, r, c, d] of [
+          [8, 14, 6, gold, ochre],
+          [17, 7, 4, cyan, blue],
+        ]) {
+          for (let i = 0; i < 8; i++) {
+            const a = (i * Math.PI) / 4,
+              u = Math.round(x + Math.cos(a) * r) - 1,
+              v = Math.round(y + Math.sin(a) * r) - 1
+            rect(u, v, 3, 3)
+            rect(u + 1, v + 1, 1, 1, c)
+          }
+          ring(x, y, r, ink, d)
+          ring(x, y, r - 1, c, c)
+          ring(x, y, r - 3, ink, glass)
+          dot(x - r + 3, y - r + 1, ivory)
+        }
+        break
+      case 'P07': // 卫星
+        line(3, 16, 18, 4, ink, 3)
+        line(4, 17, 19, 5, silver)
+        for (let i = 0; i < 2; i++) {
+          const x = 1 + i * 13,
+            y = 11 - i * 10
+          for (let j = 0; j < 6; j++) {
+            line(x + j, y + 4 - Math.ceil(j * 0.8), x + j + 4, y + 9 - Math.ceil(j * 0.8), ink, 2)
+            line(
+              x + j + 1,
+              y + 4 - Math.ceil(j * 0.8),
+              x + j + 4,
+              y + 8 - Math.ceil(j * 0.8),
+              j % 3 === 1 ? sky : blue
+            )
+          }
+        }
+        ball(12, 11, 4, lemon, gold)
+        line(13, 15, 17, 19, ink, 2)
+        stroke([12, 18, 14, 19, 19, 15, 18, 13], shade, 2)
+        dot(21, 19, coral)
+        rect(20, 21, 3, 1, teal)
+        break
+      case 'P08': // 过山车与高度差
+        for (const [x, y] of [
+          [3, 8],
+          [9, 14],
+          [16, 16],
+          [21, 9],
+        ])
+          rect(x, y, 1, 22 - y, steel)
+        rect(2, 21, 21, 1)
+        stroke([2, 7, 7, 11, 12, 16, 15, 17, 18, 16, 21, 10], ink, 2)
+        stroke([2, 6, 7, 10, 12, 15, 15, 16, 18, 15, 21, 9], teal)
+        ball(9, 7, 4, peach, coral)
+        arrow(15, 3, 19, 7, jade)
+        break
+      case 'P09': // 验电器
+        box(6, 9, 13, 13, glass, steel)
+        rect(11, 5, 2, 10)
+        box(7, 8, 11, 3, lemon, ochre)
+        ball(12, 4, 3, lemon, gold)
+        line(11, 14, 8, 18, ochre, 2)
+        line(12, 14, 15, 18, gold, 2)
+        for (const x of [3, 20]) {
+          rect(x, 3, 1, 5, coral)
+          rect(x - 2, 5, 5, 1, coral)
+        }
+        break
+      case 'P10': // 平行板
+        box(2, 3, 4, 18, coral, scarlet)
+        box(18, 3, 4, 18, cyan, blue)
+        for (const y of [6, 12, 18]) arrow(8, y, 15, y, steel)
+        rect(2, 11, 4, 1, ivory)
+        rect(3, 10, 1, 3, ivory)
+        rect(19, 11, 2, 1, ivory)
+        break
+      case 'P11': // 万用表
+        box(3, 2, 16, 20, gold, ochre)
+        box(5, 4, 12, 7, glass, steel)
+        line(8, 6, 11, 9, coral)
+        rect(8, 9, 6, 1, shade)
+        ring(10, 15, 4, ink, shade)
+        line(8, 16, 11, 13, ivory, 2)
+        stroke([6, 19, 6, 22, 20, 22, 20, 13, 22, 13], scarlet)
+        rect(20, 8, 3, 8, scarlet)
+        rect(21, 9, 1, 6, coral)
+        rect(21, 4, 1, 4)
+        break
+      case 'P12':
+      case 'idea': // 灯泡
+        oval(12, 9, 8, 8, ink)
+        oval(12, 9, 7, 7, gold)
+        oval(11, 8, 6, 6, lemon)
+        rect(9, 13, 7, 4, lemon)
+        rect(8, 14, 1, 3)
+        rect(16, 14, 1, 3)
+        rect(7, 6, 2, 4, light)
+        rect(9, 4, 3, 2, light)
+        stroke([11, 16, 11, 12, 9, 10, 10, 9, 12, 11, 14, 9, 15, 10, 13, 12, 13, 16], ochre)
+        box(8, 16, 9, 5, silver, steel)
+        rect(10, 21, 5, 2)
+        rect(9, 18, 7, 1, shade)
+        break
+      case 'P13':
+        magnet()
+        break
+      case 'P14': // 牛顿摆
+        box(1, 19, 22, 4, teal, jade)
+        rect(4, 3, 1, 17, shade)
+        rect(21, 3, 1, 17, shade)
+        rect(3, 2, 20, 2)
+        rect(5, 2, 15, 1, steel)
+        line(7, 4, 3, 11, shade)
+        for (const x of [10, 15, 20]) {
+          rect(x, 4, 1, 10, shade)
+          ball(x, 14, 2, sky, blue)
+        }
+        ball(3, 11, 3, gold, ochre)
+        break
+      case 'P15': // 弹簧振子
+        box(5, 1, 14, 4, silver, steel)
+        stroke([11, 4, 11, 6, 7, 7, 16, 8, 7, 10, 16, 11, 7, 13, 12, 14, 12, 18], shade)
+        box(8, 16, 9, 7, coral, scarlet)
+        arrow(20, 10, 20, 16, teal)
+        break
+      case 'P16': // 波形仪
+        box(1, 4, 22, 16, teal, ink)
+        rect(3, 6, 17, 12, ink)
+        for (const x of [6, 10, 14, 18]) rect(x, 7, 1, 10, shade)
+        rect(3, 12, 17, 1, steel)
+        for (let i = 0; i < 17; i++) rect(3 + i, 11 - Math.round(Math.sin((i - 1) * 0.6) * 4), 1, 2, lime)
+        dot(21, 7, lemon)
+        dot(21, 10, peach)
+        dot(21, 15, silver)
+        break
+      case 'P17': // 三棱镜
+        for (let i = 0; i < 16; i++) {
+          const x = Math.floor(i * 0.46)
+          rect(10 - x, 3 + i, x * 2 + 1, 1)
+          if (x >= 1) rect(11 - x, 3 + i, x * 2 - 1, 1, i > 13 ? cyan : sky)
+          if (x >= 3) rect(12 - x, 3 + i, x, 1, glass)
+        }
+        rect(3, 19, 16, 1)
+        rect(0, 12, 13, 1, ink)
+        for (const [i, c] of [coral, gold, leaf, teal, blue, violet].entries()) line(12, 12, 22, 5 + i * 2, c)
+        rect(9, 7, 1, 3, light)
+        break
+      case 'P18': // 带电粒子回旋
+        for (const x of [3, 12, 20])
+          for (const y of [4, 12, 20]) {
+            line(x - 1, y - 1, x + 1, y + 1, steel)
+            line(x - 1, y + 1, x + 1, y - 1, steel)
+          }
+        for (let i = 0; i < 75; i++) {
+          const a = i / 13
+          rect(11 + Math.cos(a) * 7, 11 + Math.sin(a) * 7, 2, 2, teal)
+        }
+        ball(7, 6, 3, peach, coral)
+        arrow(12, 18, 6, 17, ink)
+        break
+      case 'P19': // 导轨滑棒
+        for (const x of [2, 17]) {
+          line(x, 19, x + 4, 3, ink, 2)
+          line(x, 19, x + 4, 3, silver)
+        }
+        line(6, 4, 21, 4, ink, 2)
+        box(9, 2, 9, 5, lemon, ochre)
+        box(2, 11, 20, 5, coral, scarlet)
+        arrow(11, 16, 11, 22, jade)
+        break
+      case 'P20': // 双绕组
+        box(3, 3, 18, 18, silver, steel)
+        rect(6, 6, 12, 12)
+        rect(7, 7, 10, 10, null)
+        for (let i = 0; i < 5; i++) box(1, 5 + 3 * i, 8, 4, peach, scarlet)
+        for (let i = 0; i < 3; i++) box(15, 6 + 4 * i, 8, 5, sky, blue)
+        break
+      case 'P21': // 天线
+        stroke([6, 21, 11, 9, 13, 9, 18, 21], ink, 2)
+        line(12, 11, 12, 21, steel)
+        line(8, 19, 14, 16, jade)
+        line(10, 16, 16, 19, jade)
+        rect(5, 21, 15, 2)
+        ball(12, 8, 3, peach, coral)
+        for (const d of [-1, 1])
+          for (const n of [6, 10]) {
+            for (let i = -4; i <= 4; i++)
+              dot(12 + d * (n - Math.floor(i * i * 0.14)), 8 + i, n === 6 ? teal : cyan)
+          }
+        break
+      case 'P22': // 传感器
+        for (let j = 0; j < 2; j++) {
+          for (let i = 5; i < 20; i += 4) {
+            rect(i, 1 + j * 17, 2, 5, steel)
+            rect(1 + j * 17, i, 5, 2, steel)
+          }
+        }
+        box(3, 3, 18, 18, teal, jade)
+        box(6, 6, 12, 12, shade, ink, steel)
+        dot(5, 5, lemon)
+        ball(12, 12, 4, sky, blue)
+        dot(11, 11, light)
+        break
+      case 'P23': // 扩散
+        beaker(3, 5, 18, 17, sky, cyan)
+        for (const [x, y] of [
+          [7, 16],
+          [11, 9],
+          [17, 14],
+          [15, 17],
+          [13, 13],
+          [12, 18],
+        ]) {
+          rect(x, y, 2, 2, violet)
+          dot(x, y, lilac)
+        }
+        line(10, 1, 16, 7, shade, 3)
+        line(11, 2, 16, 7, lilac)
+        dot(16, 10, violet)
+        break
+      case 'P24': // 密封活塞
+        box(4, 7, 16, 16, glass, steel)
+        rect(6, 12, 12, 9, sky)
+        for (const [x, y] of [
+          [7, 13],
+          [11, 17],
+          [15, 14],
+          [7, 19],
+          [15, 19],
+        ])
+          ball(x, y, 1, ink)
+        box(10, 3, 4, 8, silver, steel)
+        box(7, 1, 10, 4, coral, scarlet)
+        box(5, 9, 14, 4, lemon, ochre)
+        break
+      case 'P25': // 温度
+        box(6, 2, 7, 16, glass, steel)
+        ring(9, 17, 5, ink, glass)
+        ring(9, 17, 3, coral, coral)
+        rect(8, 7, 3, 10, coral)
+        rect(8, 7, 1, 9, peach)
+        for (let i = 0; i < 5; i++) rect(15, 3 + i * 3, i % 2 === 0 ? 6 : 3, 1, shade)
+        dot(7, 17, light)
+        break
+      case 'P26':
+        atom(coral, scarlet)
+        break
+      case 'P27':
+        for (const [x, y, c] of [
+          [9, 6, sky],
+          [14, 6, coral],
+          [6, 10, coral],
+          [17, 10, sky],
+          [8, 15, sky],
+          [15, 15, coral],
+          [12, 18, sky],
+          [11, 11, coral],
+        ]) {
+          ball(x, y, 3, c, c === sky ? blue : scarlet)
+        }
+        stroke([1, 3, 3, 5, 3, 2, 5, 4], gold)
+        stroke([18, 20, 21, 18, 20, 22, 22, 20], gold)
+        break
+      case 'P28': // 风力发电
+        for (let i = 0; i < 10; i++) rect(11 - Math.floor(i / 5), 12 + i, 2 + 2 * Math.floor(i / 5), 1, shade)
+        rect(11, 11, 1, 10, ivory)
+        for (const [u, v] of [
+          [10, 1],
+          [21, 14],
+          [4, 17],
+        ]) {
+          line(11, 10, u, v, ink, 3)
+          line(12, 11, u + 1, v + 1, glass, 1)
+          line(u, v, u + 1, v + 1, coral, 1)
+        }
+        ball(12, 11, 2, gold, ochre)
+        rect(6, 21, 12, 2, fern)
+        rect(5, 20, 6, 1, leaf)
+        break
+      case 'P29': // 相机
+        box(3, 4, 6, 4, silver, steel)
+        box(10, 3, 8, 6, teal, jade)
+        box(1, 6, 22, 14, gold, ochre)
+        rect(2, 11, 20, 7, shade)
+        rect(3, 8, 4, 2, light)
+        ring(13, 13, 7, ink, silver)
+        ball(13, 13, 5, cyan, ocean)
+        dot(15, 14, sky)
+        break
+      case 'P30': // 光钟
+        stroke([2, 7, 4, 7, 3, 10, 6, 10], gold)
+        rect(1, 14, 6, 2, cyan)
+        rect(3, 17, 6, 1, steel)
+        dial(14, 12, 8, glass)
+        stroke([5, 3, 7, 1, 8, 6, 10, 4], coral)
+        break
+      case 'P31': // 双球碰撞
+        ball(6, 14, 5, sky, blue)
+        ball(17, 14, 5, peach, coral)
+        stroke([8, 8, 6, 4, 10, 6, 12, 1, 13, 6, 17, 4, 15, 8], gold)
+        rect(2, 20, 20, 2, shade)
+        break
+      case 'P32': // 电磁综合
+        box(2, 4, 20, 16, cyan, blue)
+        rect(4, 6, 16, 12, ink)
+        for (const x of [6, 17])
+          for (const y of [8, 12, 16]) {
+            rect(x - 1, y, 3, 1, silver)
+            rect(x, y - 1, 1, 3, silver)
+          }
+        bolt()
+        break
+      case 'P33':
+      case 'chart':
+        axis()
+        line(5, 18, 20, 5, silver)
+        stroke([5, 16, 10, 12, 14, 13, 20, 5], jade, 2)
+        for (const [x, y] of [
+          [5, 16],
+          [10, 12],
+          [14, 13],
+          [20, 5],
+        ])
+          ball(x, y, 2, peach, coral)
+        break
+      case 'C01': // 离子反应
+        beaker(4, 7, 16, 15, sky, cyan)
+        ball(9, 4, 2, lemon, gold)
+        ball(14, 8, 2, mint, teal)
+        for (const [x, y] of [
+          [10, 15],
+          [13, 17],
+          [16, 14],
+          [9, 18],
+          [15, 19],
+        ])
+          rect(x, y, 2, 1, ivory)
+        break
+      case 'C02': // 晶盐
+        waves(13, sky, blue)
+        cube(9, 3, 7, light, glass, silver)
+        cube(17, 11, 5, light, sky, blue)
+        dot(6, 11, light)
+        rect(18, 3, 1, 5, gold)
+        rect(16, 5, 5, 1, gold)
+        dot(18, 5, lemon)
+        break
+      case 'C03': // 金属锭
+        for (const [x, y] of [
+          [1, 12],
+          [12, 12],
+          [6, 4],
+        ]) {
+          rect(x + 2, y, 7, 1)
+          rect(x + 1, y + 1, 9, 2)
+          rect(x, y + 3, 11, 4)
+          rect(x + 1, y + 7, 9, 1)
+          rect(x + 2, y + 1, 7, 2, silver)
+          rect(x + 1, y + 3, 9, 3, steel)
+          rect(x + 2, y + 6, 7, 1, shade)
+          rect(x + 2, y + 3, 7, 1, ivory)
+          rect(x + 8, y + 3, 2, 3, shade)
+          dot(x + 1, y + 3, glass)
+          rect(x + 3, y + 1, 3, 1, light)
+          dot(x + 2, y + 4, silver)
+        }
+        break
+      case 'C04': // 元素周期表
+        for (let t = 0; t < 5; t++)
+          for (let j = 0; j < 7; j++) {
+            if ((t === 0 && j > 0 && j < 6) || (t > 0 && t < 3 && j === 2)) continue
+            box(
+              1 + 3 * j,
+              4 + t * 3,
+              4,
+              4,
+              j < 2 ? mint : j === 2 ? silver : j + t < 7 ? sky : j === 6 ? lilac : lemon,
+              j < 2 ? teal : j === 2 ? steel : j + t < 7 ? blue : j === 6 ? violet : gold
+            )
+          }
+        rect(3, 20, 9, 1, teal)
+        rect(14, 20, 7, 1, ochre)
+        break
+      case 'C05': // 制酸塔
+        box(3, 6, 8, 15, steel, shade)
+        box(14, 10, 7, 11, silver, steel)
+        for (const y of [9, 13, 17]) rect(4, y, 6, 1, ink)
+        for (const y of [12, 16]) rect(15, y, 5, 2, coral)
+        stroke([5, 6, 5, 2, 14, 2, 14, 5, 17, 5, 17, 10], ink, 2)
+        stroke([6, 5, 6, 3, 13, 3, 13, 6, 16, 6, 16, 9], steel)
+        rect(1, 20, 22, 2)
+        rect(6, 7, 2, 12, glass)
+        rect(18, 11, 1, 8, ivory)
+        break
+      case 'C06': // 燃烧
+        for (let i = 0; i < 20; i++) {
+          const [a, b] = [
+            [12, 12],
+            [12, 13],
+            [11, 14],
+            [11, 15],
+            [10, 15],
+            [9, 15],
+            [9, 16],
+            [8, 16],
+            [7, 16],
+            [7, 19],
+            [5, 19],
+            [4, 20],
+            [4, 20],
+            [4, 20],
+            [4, 20],
+            [5, 19],
+            [5, 19],
+            [6, 18],
+            [7, 17],
+            [9, 15],
+          ][i]
+          rect(a, 2 + i, b - a + 1, 1)
+          rect(a + 1, 2 + i, b - a - 1, 1, coral)
+          if (i > 7 && i < 19) rect(a + 3, 2 + i, b - a - 5, 1, gold)
+        }
+        oval(12, 17, 3, 3, lemon)
+        stroke([10, 17, 12, 12, 14, 17], lemon)
+        rect(11, 16, 2, 3, ivory)
+        rect(4, 8, 1, 2, coral)
+        rect(18, 5, 2, 2, gold)
+        dot(17, 7, peach)
+        break
+      case 'C07':
+        molecule(
+          [
+            [4, 15, 3, glass, steel],
+            [9, 10, 4, steel, shade],
+            [16, 14, 4, steel, shade],
+            [20, 8, 3, glass, steel],
+            [7, 3, 2, glass, steel],
+            [15, 21, 2, glass, steel],
+          ],
+          [
+            [0, 1],
+            [1, 2],
+            [2, 3],
+            [4, 1],
+            [5, 2],
+          ]
+        )
+        break
+      case 'C08': // 新叶
+        for (let i = 0; i < 15; i++) {
+          const r = Math.floor(Math.sqrt(Math.max(0, 49 - (i - 7) ** 2)) * 0.8) + 1
+          rect(17 - i * 0.7 - r, 4 + i, 2 * r + 1, 1)
+          rect(18 - i * 0.7 - r, 4 + i, 2 * r - 1, 1, fern)
+          rect(18 - i * 0.7 - r, 4 + i, r - 1, 1, leaf)
+        }
+        stroke([3, 21, 12, 12, 16, 7], jade, 2)
+        stroke([5, 8, 8, 8, 11, 11], ink)
+        line(8, 10, 8, 13, lime)
+        line(12, 15, 15, 15, leaf)
+        line(10, 9, 10, 11, lemon)
+        rect(4, 2, 1, 5, gold)
+        rect(2, 4, 5, 1, gold)
+        break
+      case 'C09': // 焓变
+        axis()
+        stroke([5, 10, 8, 10, 10, 4, 12, 4, 15, 16, 21, 16], coral, 2)
+        rect(5, 10, 5, 2, jade)
+        rect(16, 16, 6, 2, jade)
+        arrow(19, 7, 19, 14, blue)
+        dot(17, 10, blue)
+        break
+      case 'C10': // 天平
+        box(10, 7, 4, 14, gold, ochre)
+        box(5, 20, 14, 3, gold, ochre)
+        for (const x of [5, 18]) {
+          stroke([x - 4, 14, x, 6, x + 4, 14], shade)
+          rect(x - 4, 14, 9, 2)
+          rect(x - 3, 16, 7, 1)
+          rect(x - 3, 14, 7, 1, gold)
+          rect(x - 2, 15, 5, 1, ochre)
+        }
+        box(3, 4, 18, 3, silver, steel)
+        ball(12, 5, 3, lemon, gold)
+        break
+      case 'C11': // 酸碱滴定
+        beaker(4, 11, 15, 11, lilac, violet)
+        rect(10, 1, 5, 6)
+        rect(11, 1, 3, 4, sky)
+        rect(10, 4, 6, 2)
+        rect(8, 3, 2, 4, coral)
+        rect(11, 7, 3, 2)
+        rect(12, 6, 1, 2, blue)
+        ball(12, 11, 2, sky, blue)
+        break
+      case 'C12': // 原电池
+        beaker(3, 9, 18, 13, sky, cyan)
+        stroke([6, 9, 6, 4, 17, 4, 17, 9], ink, 2)
+        ball(12, 4, 3, lemon, gold)
+        box(5, 7, 4, 12, silver, steel)
+        box(15, 7, 4, 12, peach, scarlet)
+        for (const y of [13, 16, 18]) dot(10, y, light)
+        break
+      case 'C13':
+        for (const r of [6, 10]) {
+          for (let t = 0; t < 90; t++) dot(12 + r * Math.cos(t * 0.07), 12 + r * Math.sin(t * 0.07), shade)
+        }
+        ball(12, 12, 3, lemon, gold)
+        for (const xy of [
+          [6, 12],
+          [18, 12],
+          [12, 2],
+          [4, 18],
+          [20, 18],
+        ])
+          ball(...xy, 2, sky, blue)
+        break
+      case 'C14': // 折线形
+        molecule(
+          [
+            [5, 17, 4, glass, steel],
+            [12, 8, 6, coral, scarlet],
+            [19, 17, 4, glass, steel],
+          ],
+          [
+            [0, 1],
+            [1, 2],
+          ]
+        )
+        stroke([10, 17, 11, 18, 13, 18, 14, 17], teal)
+        break
+      case 'C15': // 晶胞
+        for (const x of [4, 15]) for (const y of [9, 20]) line(x, y, x + 5, y - 5, shade, 2)
+        for (const [x, y] of [
+          [9, 4],
+          [4, 9],
+        ]) {
+          stroke([x, y, x + 11, y, x + 11, y + 11, x, y + 11, x, y], ink, 2)
+          for (const a of [x, x + 11]) for (const b of [y, y + 11]) ball(a, b, 2, mint, teal)
+        }
+        ball(12, 12, 3, peach, coral)
+        break
+      case 'C16': // 光谱
+        box(2, 3, 20, 17, glass, steel)
+        rect(4, 6, 16, 11, ivory)
+        stroke([4, 15, 6, 15, 7, 8, 8, 15, 11, 15, 12, 6, 13, 15, 16, 15, 17, 10, 18, 15, 19, 15], jade)
+        rect(4, 5, 7, 1, coral)
+        rect(5, 17, 14, 1, shade)
+        rect(8, 20, 8, 1)
+        rect(6, 21, 12, 1)
+        break
+      case 'C17': // 芳环
+        stroke([2, 7, 11, 2, 20, 7, 20, 16, 11, 21, 2, 16, 2, 7], ink, 2)
+        stroke([6, 8, 11, 5, 16, 8, 16, 15, 11, 18, 6, 15, 6, 8], teal, 2)
+        break
+      case 'C18':
+        molecule(
+          [
+            [3, 6, 2, ivory, silver],
+            [8, 11, 4, steel, shade],
+            [15, 15, 4, coral, scarlet],
+            [20, 9, 3, ivory, silver],
+            [5, 19, 2, ivory, silver],
+            [13, 4, 2, ivory, silver],
+          ],
+          [
+            [0, 1],
+            [1, 2],
+            [2, 3],
+            [1, 4],
+            [1, 5],
+          ]
+        )
+        break
+      case 'C19':
+        for (let t = 0; t < 20; t++) {
+          const w = Math.round(6 * Math.cos(((t - 2) * Math.PI) / 10))
+          if (t % 3 === 0) line(12 - w, 2 + t, 12 + w, 2 + t, steel, 1)
+          for (const [x, c, d] of [
+            [11 - w, sky, blue],
+            [11 + w, peach, scarlet],
+          ]) {
+            rect(x - 1, 2 + t, 5, 2, ink)
+            rect(x, 2 + t, 3, 1, d)
+            rect(x, 2 + t, 1, 1, c)
+          }
+        }
+        break
+      case 'C20':
+        for (let i = 0; i < 3; i++) {
+          const [c, d] = [
+            [mint, jade],
+            [lemon, ochre],
+            [sky, blue],
+          ][i]
+          for (let t = 0; t < 6; t++) ball(4 + t * 3, 4 + i * 6 + (t % 2) * 2, 2, c, d)
+        }
+        break
+      case 'C21':
+      case 'flask':
+        bottle(mint, teal)
+        dot(7, 7, teal)
+        ball(17, 9, 2, sky, cyan)
+        break
+      case 'C22': // 胶囊
+        for (let t = 0; t < 2; t++) {
+          const x = 2 + t * 10
+          box(x, 5 - t * 3, 9, 17, glass, steel)
+          rect(x, 6 - t * 3, 9, 7)
+          rect(x + 1, 6 - t * 3, 7, 6, t ? teal : coral)
+          rect(x + 2, 5 - t * 3, 5, 2, t ? mint : peach)
+          rect(x + 2, 7 - t * 3, 1, 4, light)
+          rect(x + 1, 20 - t * 3, 7, 2, ink)
+          rect(x + 2, 20 - t * 3, 5, 1, silver)
+          for (const i of [0, 8]) for (const j of [5, 21]) dot(x + i, j - t * 3, null)
+        }
+        break
+      case 'C23': // 纳米材料
+        for (let i = 0; i < 6; i++) {
+          const x = 12 + Math.round(Math.cos((i * Math.PI) / 3) * 8),
+            y = 12 + Math.round(Math.sin((i * Math.PI) / 3) * 9)
+          line(11, 11, x - 1, y - 1, shade, 2)
+          ball(x, y, 3, lilac, violet)
+        }
+        ball(12, 12, 4, lemon, gold)
+        break
+      case 'C24': // 流程图
+        for (const [x, y, c, d] of [
+          [2, 2, sky, blue],
+          [13, 2, mint, jade],
+          [13, 15, lemon, gold],
+          [2, 15, peach, coral],
+        ])
+          box(x, y, 9, 7, c, d)
+        rect(10, 5, 4, 1)
+        rect(10, 18, 4, 1)
+        arrow(18, 9, 18, 14, jade)
+        arrow(6, 14, 6, 9, scarlet)
+        break
+      case 'C25': // 试管架
+        for (let i = 0; i < 3; i++) {
+          const x = 3 + i * 6
+          rect(x, 4, 5, 15)
+          rect(x - 1, 3, 7, 1)
+          rect(x + 1, 5, 3, 12, glass)
+          rect(x + 1, 8 + i, 3, 10 - i, [sky, peach, mint][i])
+          dot(x + 2, 18, [blue, scarlet, teal][i])
+          rect(x + 1, 6, 1, 5, light)
+        }
+        box(1, 12, 22, 4, gold, ochre)
+        rect(2, 15, 2, 6)
+        rect(20, 15, 2, 6)
+        rect(1, 20, 22, 2)
+        rect(3, 20, 18, 1, ochre)
+        break
+      case 'C26': // 结构推断
+        molecule(
+          [
+            [4, 5, 3, peach, coral],
+            [8, 11, 3, steel, shade],
+            [5, 18, 3, sky, blue],
+            [13, 4, 2, mint, teal],
+          ],
+          [
+            [0, 1],
+            [1, 2],
+            [0, 3],
+          ]
+        )
+        line(14, 13, 19, 18, ink, 4)
+        line(15, 14, 20, 19, ochre, 2)
+        ring(13, 11, 6, ink, sky)
+        ring(13, 11, 5, teal, glass)
+        stroke([10, 11, 11, 9, 13, 8], light, 2)
+        dot(14, 13, steel)
+        break
+      case 'book':
+        book()
+        break
+      case 'flag':
+        for (let i = 0; i < 6; i++) {
+          rect(6 - i, 16 + i, 10 + i * 2, 1, ink)
+          rect(7 - i, 16 + i, 8 + i * 2, 1, i < 3 ? leaf : jade)
+        }
+        flag(9, 2)
+        break
+      case 'compass':
+        ring(12, 3, 2, ink, ivory)
+        ring(12, 13, 10, ink, ochre)
+        ring(12, 12, 9, gold, shade)
+        ring(12, 12, 7, ink, ivory)
+        for (const [x, y] of [
+          [6, 12],
+          [18, 12],
+          [12, 6],
+          [12, 18],
+        ])
+          dot(x, y, steel)
+        for (let i = -5; i <= 5; i++) {
+          const t = Math.round((5 - Math.abs(i)) * 0.4)
+          rect(12 - i - t, 12 + i, 2 * t + 1, 1, i < 0 ? scarlet : ocean)
+          rect(12 - i - t, 12 + i, t + 1, 1, i < 0 ? coral : cyan)
+        }
+        ball(12, 12, 1, light)
+        rect(5, 7, 1, 2, lemon)
+        break
+      case 'map':
+        for (let i = 0; i < 21; i++) {
+          const a = Math.round(Math.abs((i % 12) - 6) * 0.6)
+          rect(2 + i, 3 + a, 1, 15)
+          if (i % 7) rect(2 + i, 4 + a, 1, 13, i > 7 && i < 14 ? lemon : ivory)
+        }
+        stroke([3, 11, 5, 9, 7, 10, 9, 8, 11, 10], fern, 2)
+        stroke([14, 17, 17, 14, 20, 15], blue, 2)
+        for (const [x, y] of [
+          [4, 18],
+          [7, 16],
+          [10, 15],
+          [12, 12],
+          [14, 11],
+        ])
+          rect(x, y, 2, 1, ochre)
+        stroke([16, 7, 19, 10], scarlet, 2)
+        line(16, 10, 19, 7, coral, 2)
+        break
+      case 'pencil':
+        box(2, 3, 15, 19, ivory, steel)
+        rect(4, 5, 3, 1, coral)
+        for (let i = 0; i < 4; i++) rect(5, 8 + i * 3, 9 - i, 1, steel)
+        line(8, 15, 18, 5, ink, 5)
+        line(9, 16, 19, 6, gold, 3)
+        line(9, 16, 19, 6, lemon, 1)
+        line(8, 19, 10, 17, ink, 2)
+        line(8, 18, 10, 16, peach)
+        line(17, 7, 18, 6, coral, 4)
+        rect(7, 20, 2, 1)
+        break
+      case 'calendar':
+        box(2, 4, 20, 18, ivory, silver)
+        rect(3, 5, 18, 4, coral)
+        rect(3, 8, 18, 1, scarlet)
+        for (const x of [6, 16]) box(x, 2, 3, 5, steel, shade)
+        for (let y = 10; y <= 17; y += 4) for (let x = 5; x <= 15; x += 4) rect(x, y, 2, 2, silver)
+        stroke([9, 15, 12, 18, 18, 11], jade, 2)
+        break
+      case 'bag':
+        box(8, 2, 8, 6, ivory, ochre)
+        rect(10, 4, 4, 3, null)
+        box(2, 11, 20, 9, mint, jade)
+        box(5, 5, 14, 17, gold, ochre)
+        box(4, 6, 16, 7, lemon, gold)
+        rect(6, 7, 12, 1, ivory)
+        box(7, 15, 10, 6, teal, jade)
+        box(10, 10, 4, 5, ivory, steel)
+        rect(9, 18, 5, 1, mint)
+        break
+      case 'badge':
+        for (let i = 0; i < 7; i++) {
+          rect(6 - i * 0.4, 14 + i, 6, 1, ink)
+          rect(12 + i * 0.4, 14 + i, 6, 1, ink)
+          rect(7 - i * 0.4, 14 + i, 4, 1, coral)
+          rect(13 + i * 0.4, 14 + i, 4, 1, scarlet)
+        }
+        ring(12, 10, 9, ink, gold)
+        ring(12, 10, 7, ochre, lemon)
+        stroke([7, 10, 10, 13, 16, 6], ochre, 2)
+        stroke([7, 9, 10, 12, 16, 5], jade, 2)
+        break
+      case 'boat':
+        waves(17, sky, teal)
+        rect(11, 2, 1, 16)
+        for (let i = 0; i < 10; i++) {
+          rect(10 - i * 0.7, 5 + i, 1 + Math.floor(i * 0.7), 1, ivory)
+          rect(10 - i * 0.7, 5 + i, 1, 1, ink)
+          rect(12, 3 + i, 1 + Math.ceil(0.7 * i), 1, coral)
+          rect(12 + 0.7 * i, 3 + i, 1, 1, scarlet)
+        }
+        rect(2, 15, 20, 2)
+        rect(4, 16, 16, 3)
+        rect(6, 19, 12, 1)
+        rect(4, 16, 16, 1, gold)
+        rect(6, 17, 12, 2, ochre)
+        break
+      case 'beacon':
+        rect(11, 1, 1, 4)
+        rect(12, 1, 5, 2, coral)
+        rect(15, 2, 3, 2, coral)
+        for (let j = 0; j < 4; j++) {
+          rect(11 - j, 4 + j, 2 + 2 * j, ink)
+          if (j > 0) rect(12 - j, 4 + j, 2 * j, coral)
+        }
+        rect(7, 8, 10, 5)
+        rect(8, 9, 8, 3, gold)
+        rect(9, 9, 2, 3, lemon)
+        rect(12, 9, 1, 3, ochre)
+        rect(6, 12, 12, 2)
+        for (let n = 0; n < 9; n++) {
+          const r = 4 + Math.floor(n / 4)
+          rect(12 - r, 14 + n, 2 * r, 1)
+          rect(13 - r, 14 + n, 2 * r - 2, 1, n === 3 || n === 4 ? coral : ivory)
+          rect(10 + r, 14 + n, 1, 1, n === 3 || n === 4 ? scarlet : steel)
+        }
+        rect(11, 15, 2, 2)
+        rect(11, 20, 2, 3)
+        rect(4, 22, 16, 1)
+        for (const side of [3, 19]) {
+          rect(side - 1, 10, 3, 1, ochre)
+          dot(side, 8, gold)
+        }
+        break
+      case 'player':
+        // Explorer, facing right
+        rect(6, 12, 6, 8)
+        rect(7, 13, 4, 6, ochre)
+        rect(7, 14, 3, 3, gold)
+        rect(9, 17, 8, 4)
+        rect(8, 21, 5, 2)
+        rect(15, 21, 4, 2)
+        rect(9, 12, 9, 7)
+        rect(10, 14, 7, 4, teal)
+        rect(11, 15, 2, 3, glass)
+        rect(15, 15, 2, 2, jade)
+        rect(10, 19, 2, 2, shade)
+        rect(14, 19, 2, 2, shade)
+        rect(8, 6, 11, 8)
+        rect(12, 7, 6, 6, peach)
+        rect(13, 8, 5, 4, lemon)
+        rect(12, 12, 4, 1, peach)
+        rect(16, 9, 1, 2)
+        rect(10, 9, 2, 3, ochre)
+        dot(11, 11, peach)
+        rect(9, 3, 9, 5)
+        rect(11, 2, 5, 1)
+        rect(10, 4, 7, 3, gold)
+        rect(11, 3, 5, 1, lemon)
+        rect(9, 6, 9, 1, scarlet)
+        rect(7, 7, 14, 2)
+        rect(8, 7, 12, 1, lemon)
+        rect(9, 13, 8, 1, coral)
+        rect(6, 11, 4, 2, scarlet)
+        rect(5, 10, 2, 2, coral)
+        rect(10, 17, 4, 2, ink)
+        rect(11, 17, 2, 1, peach)
+        break
+      default:
+        book()
+    }
+    return cells
+  }
+  // One SVG path per colour keeps every icon small. Use the same pixels for the map.
+  function vector(key) {
+    const colors = new Map()
+    const rows = paint(key)
+    rows.forEach((row, y) => {
+      for (let x = 0; x < 24; ) {
+        const color = row[x]
+        let w = 1
+        while (x + w < 24 && row[x + w] === color) w++
+        if (color)
+          colors.set(color, (colors.get(color) || '') + 'M' + x + ' ' + y + 'h' + w + 'v1h-' + w + 'Z')
+        x += w
+      }
+    })
+    return Array.from(colors, ([color, d]) => '<path fill="' + color + '" d="' + d + '"/>').join('')
+  }
+  const render = (key, size = 40) => {
+    if (!/^[A-Za-z0-9]+$/.test(key)) key = 'book'
+    if (!cache.has(key)) cache.set(key, vector(key))
+    return (
+      '<svg class="pixel" data-art="' +
+      key +
+      '" width="' +
+      size +
+      '" height="' +
+      size +
+      '" aria-hidden="true" viewBox="0 0 24 24" shape-rendering="crispEdges">' +
+      cache.get(key) +
+      '</svg>'
+    )
+  }
+  render.draw = (ctx, key, x, y, k = 1) => {
+    paint(key).forEach((row, j) =>
+      row.forEach((color, i) => {
+        if (!color) return
+        ctx.fillStyle = color
+        ctx.fillRect(x + i * k, y + j * k, k, k)
+      })
+    )
+  }
+  return render
+})()
+;
+// apparatus.js
+'use strict'
+// 24px instrument badges share the chapter palette and can be printed at any size.
+function paintApparatus(i, kit) {
+  const {
+    ink,
+    shade,
+    steel,
+    silver,
+    glass,
+    ivory,
+    light,
+    lemon,
+    gold,
+    ochre,
+    coral,
+    scarlet,
+    peach,
+    teal,
+    jade,
+    mint,
+    lime,
+    fern,
+    leaf,
+    sky,
+    blue,
+    ocean,
+    cyan,
+    violet,
+    lilac,
+    plum,
+    dot,
+    rect,
+    line,
+    stroke,
+    oval,
+    ring,
+    box,
+    ball,
+    bolt,
+    arrow,
+    molecule,
+    beaker,
+    bottle,
+  } = kit
+  function cart(x, y, c, d) {
+    box(x, y, 10, 6, c, d)
+    for (const dx of [2, 7]) ring(x + dx, y + 6, 2, ink, silver)
+  }
+  function strip(x, y, w) {
+    box(x, y, w, 6, ivory, gold)
+    for (let a = 2; a < w - 1; a += 2) rect(x + a, y, 1, a % 4 ? 2 : 3, ink)
+  }
+  function meter(x, y) {
+    box(x, y, 14, 11, ivory, steel)
+    for (let v = 0; v < 5; v++) dot(x + 3 + 2 * v, y + (v === 0 || v === 4 ? 4 : 3), shade)
+    line(x + 7, y + 8, x + 10, y + 4, coral)
+    rect(x + 5, y + 7, 4, 2)
+    for (const v of [2, 10]) rect(x + v, y + 11, 2, 2)
+  }
+  function tube(x, y, col, c, vol = 7) {
+    box(x, y, 7, 16, glass, silver)
+    rect(x + 1, y + 15 - vol, 5, vol, col)
+    rect(x + 5, y + 15 - vol, 1, vol, c)
+    rect(x + 1, y + 14, 5, 1, c)
+    rect(x - 1, y, 9, 2)
+    rect(x + 1, y, 5, 1, silver)
+    rect(x + 2, y + 2, 1, 10, light)
+    rect(x, y + 15, 7, 1, null)
+    rect(x + 1, y + 15, 5, 1)
+    rect(x + 2, y + 15, 3, 1, c)
+    rect(x + 2, y + 16, 3, 1)
+  }
+  function bubbles(x, y, col) {
+    ring(x, y, 1, col, light)
+    ring(x + 3, y - 4, 1, col, light)
+    dot(x - 1, y - 6, ink)
+  }
+  switch (i) {
+    case 0:
+      box(1, 6, 8, 8, teal, jade)
+      box(12, 6, 10, 8, gold, ochre)
+      box(2, 12, 20, 7, ivory, silver)
+      for (const k of [4, 6, 9, 13, 19]) dot(k, 15, k === 9 ? coral : ink)
+      for (const k of [4, 15]) rect(k, 7, 2, 2, lemon)
+      rect(1, 19, 22, 1)
+      break
+    case 1:
+      box(3, 2, 17, 4, silver, steel)
+      rect(5, 5, 2, 15)
+      rect(6, 6, 1, 13, silver)
+      for (let j = 0; j < 4; j++) stroke([13, 5 + 2 * j, 11, 6 + 2 * j, 15, 6 + 2 * j, 14, 7 + 2 * j], shade)
+      box(9, 14, 9, 6, gold, ochre)
+      rect(2, 20, 20, 2)
+      rect(13, 13, 1, 2)
+      break
+    case 2:
+      stroke([3, 11, 10, 4, 20, 11, 10, 19, 3, 11], steel)
+      arrow(3, 11, 10, 4, blue)
+      arrow(3, 11, 10, 19, jade)
+      arrow(3, 11, 21, 11, coral)
+      ball(4, 11, 3, lemon, gold)
+      dot(20, 11, ink)
+      break
+    case 3:
+      rect(1, 18, 22, 2)
+      cart(4, 9, mint, teal)
+      arrow(13, 8, 22, 8, coral)
+      for (let j = 0; j < 2; j++) rect(2 + j, 6 - j * 2, 6 - j * 2, 1, steel)
+      break
+    case 4:
+      box(9, 2, 7, 19, ivory, silver)
+      for (const y of [4, 6, 9, 13, 18]) dot(12, y)
+      box(6, 15, 13, 7, gold, ochre)
+      arrow(5, 4, 5, 12, teal)
+      rect(10, 17, 5, 2, ink)
+      break
+    case 5:
+      box(1, 9, 9, 12, steel, shade)
+      box(3, 13, 5, 8, glass, sky)
+      ball(6, 6, 3, peach, coral)
+      for (const [x, y] of [
+        [11, 6],
+        [14, 7],
+        [16, 9],
+        [18, 12],
+        [19, 15],
+      ])
+        dot(x, y, teal)
+      ball(20, 19, 2, gold, coral)
+      rect(14, 21, 9, 1, ink)
+      break
+    case 6:
+      oval(12, 13, 10, 7)
+      oval(12, 13, 9, 6, steel)
+      oval(12, 12, 9, 6, silver)
+      oval(12, 12, 7, 4, ivory)
+      line(12, 12, 19, 11)
+      ball(12, 12, 2, teal, jade)
+      ball(19, 10, 3, gold, coral)
+      arrow(5, 7, 13, 5, blue)
+      break
+    case 7:
+      rect(7, 3, 11, 16)
+      rect(8, 4, 9, 12, sky)
+      rect(15, 4, 2, 14, blue)
+      rect(10, 19, 1, 4)
+      rect(15, 19, 1, 3)
+      oval(12, 4, 5, 2, ink)
+      oval(12, 4, 4, 1, silver)
+      rect(8, 6, 1, 10, glass)
+      rect(9, 10, 6, 1)
+      rect(11, 8, 1, 5)
+      rect(5, 5, 1, 8, coral)
+      break
+    case 8:
+      strip(2, 6, 20)
+      rect(3, 3, 2, 15)
+      rect(5, 12, 2, 4)
+      rect(4, 16, 2, 3)
+      box(10, 4, 7, 10, silver, steel)
+      rect(10, 14, 3, 4)
+      rect(9, 15, 1, 4)
+      rect(13, 5, 2, 6, light)
+      ball(7, 19, 2, mint, jade)
+      break
+    case 9:
+      box(2, 8, 20, 9, coral, scarlet)
+      for (let j = 3; j < 22; j += 2) rect(j, 9, 1, 7, gold)
+      for (const x of [3, 17]) box(x, 5, 4, 15, silver, steel)
+      rect(6, 19, 14, 1)
+      dot(15, 5, blue)
+      break
+    case 10:
+      box(4, 1, 16, 21, teal, shade)
+      meter(5, 2)
+      ring(12, 17, 3, ink, silver)
+      line(11, 18, 13, 16)
+      dot(6, 19, coral)
+      dot(17, 19)
+      break
+    case 11:
+      for (const x of [2, 10]) {
+        box(x, 5, 7, 14, teal, jade)
+        box(x, 4, 7, 6, gold, ochre)
+        rect(x + 2, 2, 3, 2)
+        rect(x + 2, 11, 1, 5, glass)
+      }
+      box(12, 10, 10, 12, ivory, silver)
+      bolt(16, 14, coral)
+      break
+    case 12:
+      cart(1, 9, gold, ochre)
+      cart(13, 9, sky, ocean)
+      rect(1, 18, 22, 2)
+      for (const x of [8, 12, 16]) line(x, 3, 12 + (x - 12) / 2, 7, coral)
+      break
+    case 13:
+      box(2, 2, 20, 4, silver, steel)
+      line(11, 5, 17, 17)
+      for (let y = 7; y < 19; y += 2) dot(11, y, steel)
+      ball(17, 17, 4, gold, coral)
+      arrow(3, 16, 10, 20, jade)
+      break
+    case 14:
+      box(3, 7, 18, 10, sky, cyan)
+      line(4, 2, 10, 8, coral, 2)
+      line(10, 8, 13, 15, scarlet, 2)
+      line(13, 15, 19, 21, coral, 2)
+      for (let y = 3; y <= 14; y += 2) dot(10, y, shade)
+      line(17, 9, 15, 11, light)
+      break
+    case 15:
+      box(1, 5, 22, 13, shade, ink)
+      for (let x = 4; x < 22; x += 4) {
+        rect(x, 6, 2, 11, scarlet)
+        rect(x, 6, 1, 11, peach)
+      }
+      strip(2, 15, 20)
+      break
+    case 16:
+      box(2, 8, 16, 8, blue, ocean)
+      box(10, 8, 8, 8, coral, scarlet)
+      for (let x = 14; x <= 20; x += 3) {
+        oval(x, 12, 2, 8, ink)
+        oval(x, 12, 1, 7, gold)
+      }
+      arrow(3, 5, 10, 5, teal)
+      break
+    case 17:
+      box(4, 3, 16, 18, steel, shade)
+      box(8, 6, 8, 12, null, silver, null)
+      for (let j = 0; j < 5; j++) {
+        box(2, 5 + 3 * j, 7, 4, peach, coral)
+        if (j !== 0 && j !== 4) box(15, 5 + 3 * j, 7, 4, gold, ochre)
+      }
+      break
+    case 18:
+      ring(12, 12, 8, ink, lemon)
+      stroke([7, 12, 9, 9, 11, 15, 13, 9, 15, 15, 17, 12], scarlet)
+      arrow(1, 1, 7, 7, teal)
+      arrow(6, 0, 11, 5, teal)
+      rect(9, 20, 1, 3)
+      rect(15, 20, 1, 3)
+      break
+    case 19:
+      box(2, 5, 20, 17, sky, cyan)
+      oval(12, 14, 8, 6, mint)
+      oval(10, 12, 6, 5, lime)
+      for (let x = 6; x < 22; x += 4) rect(x, 6, 1, 15, jade)
+      for (let y = 9; y < 21; y += 4) rect(3, y, 18, 1, jade)
+      ball(14, 4, 2, gold, ochre)
+      break
+    case 20:
+      box(5, 7, 17, 11, sky, blue)
+      box(1, 11, 11, 3, silver, steel)
+      rect(1, 8, 2, 9)
+      rect(11, 8, 2, 9)
+      for (let x = 14; x < 21; x += 2) rect(x, 8, 1, 2)
+      rect(22, 11, 2, 3)
+      dot(16, 15, light)
+      dot(19, 13, blue)
+      break
+    case 21:
+      oval(12, 15, 8, 7, ink)
+      oval(12, 15, 7, 6, glass)
+      rect(10, 2, 5, 11)
+      rect(11, 2, 3, 11, glass)
+      for (let a = 0; a < 8; a++)
+        rect(
+          12 - Math.round(Math.sqrt(44 - a * a * 0.65)),
+          12 + a,
+          2 * Math.round(Math.sqrt(44 - a * a * 0.65)) + 1,
+          1,
+          a < 5 ? sky : cyan
+        )
+      box(9, 1, 7, 4, steel, silver)
+      rect(9, 7, 7, 1, coral)
+      line(8, 11, 7, 15, light)
+      rect(7, 21, 11, 1, ink)
+      break
+    case 22:
+      tube(3, 4, mint, jade, 9)
+      tube(14, 4, coral, scarlet, 9)
+      line(16, 2, 20, 2, violet, 2)
+      dot(18, 7, scarlet)
+      break
+    case 23:
+      tube(8, 4, sky, cyan, 9)
+      for (let j = 0; j < 5; j++) rect(9 + j, 17 - (j % 3), 1, 2 + (j % 3), ivory)
+      for (const [x, y] of [
+        [4, 12],
+        [18, 7],
+        [20, 12],
+        [6, 16],
+      ])
+        ball(x, y, 2, lemon, gold)
+      break
+    case 24:
+      beaker(6, 13, 12, 9, sky, cyan)
+      for (let n = 0; n < 7; n++) {
+        rect(3 + n, 3 + n, 18 - 2 * n, 1)
+        rect(5 + n, 3 + n, 14 - 2 * n, 1, n > 3 ? sky : ivory)
+      }
+      rect(10, 9, 4, 6)
+      rect(11, 9, 2, 7, sky)
+      rect(2, 2, 20, 2)
+      rect(4, 3, 16, 1, silver)
+      dot(12, 17, blue)
+      break
+    case 25:
+      beaker(2, 9, 9, 12, lime, mint)
+      beaker(13, 9, 9, 12, sky, blue)
+      bubbles(6, 8, blue)
+      bubbles(17, 12, jade)
+      rect(4, 18, 5, 1, steel)
+      rect(15, 18, 5, 1, steel)
+      break
+    case 26:
+      tube(2, 5, sky, blue, 6)
+      stroke([5, 6, 5, 2, 17, 2, 17, 6], ink, 2)
+      box(13, 5, 8, 15, glass, silver)
+      rect(14, 12, 6, 7, cyan)
+      for (let j = 0; j < 4; j++) rect(17, 7 + 3 * j, 4, 1, shade)
+      bubbles(6, 14, teal)
+      break
+    case 27:
+      beaker(3, 10, 18, 12, sky, blue)
+      stroke([6, 8, 6, 3, 18, 3, 18, 8])
+      box(4, 7, 4, 11, silver, steel)
+      box(16, 7, 4, 11, peach, coral)
+      ball(12, 4, 3, gold, ochre)
+      rect(11, 13, 3, 1, ocean)
+      break
+    case 28:
+      molecule(
+        [
+          [7, 11, 4, teal, jade],
+          [16, 13, 4, teal, jade],
+          [4, 5, 2, ivory, silver],
+          [12, 4, 2, ivory, silver],
+          [19, 6, 2, ivory, silver],
+          [20, 19, 2, ivory, silver],
+          [4, 18, 2, ivory, silver],
+          [12, 20, 2, ivory, silver],
+        ],
+        [
+          [0, 1],
+          [0, 2],
+          [0, 3],
+          [1, 4],
+          [1, 5],
+          [0, 6],
+          [1, 7],
+        ]
+      )
+      break
+    case 29:
+      tube(2, 5, glass, silver, 8)
+      tube(14, 5, sky, blue, 8)
+      bubbles(19, 13, jade)
+      box(5, 14, 14, 5, gold, ochre)
+      dot(11, 15, ink)
+      dot(13, 15, ink)
+      break
+    case 30:
+      beaker(2, 10, 20, 12, blue, ocean)
+      stroke([6, 10, 6, 4, 17, 4, 17, 11])
+      box(9, 1, 6, 6, gold, coral)
+      box(4, 8, 4, 11, peach, scarlet)
+      ring(17, 14, 4, ink, gold, 2)
+      ring(17, 14, 2, peach, blue)
+      rect(17, 8, 2, 3)
+      dot(16, 11, ivory)
+      break
+    case 31:
+      box(3, 6, 18, 15, sky, blue)
+      box(8, 6, 8, 15, glass, silver)
+      arrow(0, 3, 6, 3, teal)
+      arrow(23, 3, 17, 3, coral)
+      rect(4, 2, 2, 6, teal)
+      rect(18, 2, 2, 6, coral)
+      bolt(12, 13, gold)
+      dot(12, 11, ivory)
+      break
+    case 32:
+      tube(2, 5, coral, scarlet, 8)
+      tube(15, 5, peach, coral, 8)
+      arrow(7, 2, 16, 2, teal)
+      arrow(16, 5, 9, 5, teal)
+      break
+    case 33:
+      box(2, 20, 19, 3, steel, shade)
+      rect(4, 2, 2, 18)
+      rect(5, 7, 10, 2)
+      box(10, 1, 5, 10, sky, blue)
+      rect(9, 10, 8, 2)
+      rect(12, 12, 1, 2)
+      dot(12, 15, blue)
+      for (let k = 0; k < 3; k++) rect(11, 3 + k * 2, 2, 1, shade)
+      stroke([10, 13, 10, 15, 7, 19, 17, 19, 14, 15, 14, 13])
+      rect(9, 17, 7, 2, peach)
+      rect(10, 17, 4, 1, ivory)
+      break
+    case 34:
+      box(2, 5, 20, 16, ivory, silver)
+      for (let x = 0; x < 6; x++) rect(3 + x * 3, 14, 3, 5, [coral, gold, leaf, teal, blue, violet][x])
+      box(9, 1, 6, 15, ivory, gold)
+      rect(10, 9, 4, 6, blue)
+      rect(10, 10, 2, 4, cyan)
+      break
+    case 35:
+      tube(5, 5, blue, ocean, 10)
+      tube(13, 5, violet, plum, 12)
+      bubbles(8, 9, teal)
+      rect(6, 16, 5, 4, sky)
+      dot(16, 15, lilac)
+      break
+    case 36:
+      stroke([6, 11, 6, 3, 18, 3, 18, 9], ink, 2)
+      rect(5, 7, 4, 8)
+      rect(6, 8, 2, 6, sky)
+      for (let j = 0; j < 6; j++) {
+        rect(4 - j / 2, 14 + j, 6 + j, 1)
+        rect(5 - j / 2, 14 + j, 4 + j, 1, j > 1 ? gold : glass)
+      }
+      rect(2, 20, 10, 1)
+      beaker(15, 13, 7, 8, sky, blue)
+      rect(16, 15, 5, 2, lemon)
+      dot(19, 11, gold)
+      break
+    case 37:
+      tube(7, 2, sky, cyan, 7)
+      for (let j = 0; j < 5; j++) rect(8 + j, 15 - (j % 2), 1, 3, scarlet)
+      stroke([2, 20, 10, 20, 13, 21, 21, 21], shade)
+      for (const x of [5, 11, 17]) rect(x, 19, 2, 3, x === 11 ? coral : gold)
+      break
+    case 38:
+      tube(2, 5, violet, plum, 9)
+      tube(15, 5, peach, scarlet, 6)
+      stroke([5, 6, 5, 3, 18, 3, 18, 6])
+      ball(12, 3, 2, lemon, gold)
+      rect(16, 17, 5, 3, scarlet)
+      dot(17, 15, coral)
+      break
+  }
+}
+;
+// coast.js
+// The two disciplines share a shoreline. Draw on an integer grid, then scale with nearest-neighbour pixels.
+function drawCoast(canvas, chemistry = false) {
+  const target = canvas.getContext('2d', { alpha: false }),
+    w = 560,
+    h = 154
+  canvas.width = w
+  canvas.height = h
+  function layer() {
+    const el = document.createElement('canvas')
+    el.width = w
+    el.height = h
+    return el
+  }
+  const sky = layer(),
+    floating = layer(),
+    horizon = layer(),
+    headland = layer(),
+    foreground = layer()
+  let ctx = sky.getContext('2d')
+  let n = 5908
+  const r = (m) => Math.floor(((n = (1664525 * n + 1013904223) >>> 0) / 4294967296) * m)
+  const rect = (x, y, a, b, c) => {
+    ctx.fillStyle = c
+    ctx.fillRect(Math.round(x), Math.round(y), Math.round(a), Math.round(b))
+  }
+  const line = (x, y, x1, y1, c, k = 1) => {
+    let d = Math.max(1, Math.ceil(Math.max(Math.abs(x1 - x), Math.abs(y1 - y))))
+    for (let i = 0; i <= d; i++) rect(x + ((x1 - x) * i) / d, y + ((y1 - y) * i) / d, k, k, c)
+  }
+  const disc = (x, y, z, c) => {
+    for (let j = -z; j <= z; j++) {
+      let a = Math.round(Math.sqrt(z * z - j * j))
+      rect(x - a, y + j, a * 2 + 1, 1, c)
+    }
+  }
+  const poly = (pts, c) => {
+    let ys = pts.map((p) => p[1])
+    for (let y = Math.min(...ys); y < Math.max(...ys); y++) {
+      let a = []
+      pts.forEach(([x1, y1], i) => {
+        let [x2, y2] = pts[(i + 1) % pts.length]
+        if ((y1 <= y && y < y2) || (y2 <= y && y < y1))
+          a.push(Math.round(x1 + ((y - y1) * (x2 - x1)) / (y2 - y1)))
+      })
+      a.sort((x, y) => x - y)
+      for (let k = 0; k + 1 < a.length; k += 2) rect(a[k], y, a[k + 1] - a[k], 1, c)
+    }
+  }
+  const navy = '#203e49',
+    pine = '#215557',
+    green = '#37775f',
+    lime = '#c1cd75',
+    deep = '#2c605d',
+    sun = '#fff5cd',
+    paper = '#fff7df',
+    red = '#cf5637',
+    orange = '#fa9151'
+  const fill = ctx.createLinearGradient(0, 0, 0, 106)
+  fill.addColorStop(0, chemistry ? '#94b9d5' : '#73bfd7')
+  fill.addColorStop(0.65, chemistry ? '#ffd4a7' : '#d8eded')
+  fill.addColorStop(1, '#fff2d3')
+  rect(0, 0, w, h, fill)
+  function cloud(x, y, width) {
+    let count = width / 4
+    for (let i = 0; i < count; i++) {
+      let p = i / count,
+        z =
+          Math.round(
+            (Math.max(
+              0,
+              Math.sin(p * Math.PI) + 0.33 * Math.sin(4 * p * Math.PI) + 0.12 * Math.sin(11 * p * Math.PI)
+            ) *
+              width) /
+              9
+          ) + r(2)
+      rect(x + i * 4, y - z, 4, z + 1, '#faf6e2')
+      if (i % 3 !== 0) rect(x + i * 4, y, 5, r(2) + 1, '#f6eede')
+    }
+    rect(x - 11, y + 3, 24, 1, paper)
+    rect(x + width - 16, y + 3, 32, 1, paper)
+  }
+  ctx = floating.getContext('2d')
+  cloud(253, 51, 73)
+  cloud(335, 70, 47)
+  cloud(458, 57, 103)
+  cloud(522, 24, 51)
+  cloud(216, 84, 66)
+  ctx = sky.getContext('2d')
+  const halo = ctx.createRadialGradient(358, 43, 15, 358, 43, 65)
+  halo.addColorStop(0, '#ffea9866')
+  halo.addColorStop(1, '#ffe1b100')
+  rect(282, 0, 160, 109, halo)
+  disc(359, 43, 15, '#fff1bb')
+  disc(359, 43, 13, '#fff4ce')
+  rect(337, 51, 34, 1, paper)
+  ctx = horizon.getContext('2d')
+  for (let j = 0; j < 3; j++) {
+    for (let x = 146; x < 560; x++) {
+      let d = Math.sin(x * 0.061 + j * 2.1) * 7 + Math.sin(x * 0.122 + j) * 2.6 + Math.sin(x * 0.37 + j) * 1.1
+      let t =
+        99 +
+        j * 6 -
+        Math.max(0, 1 - Math.abs(x - [309, 271, 423][j]) / 59) * 20 -
+        Math.max(0, 1 - Math.abs(x - [488, 523, 545][j]) / 62) * 32 +
+        d
+      let y = Math.min(108, Math.round(t / 2) * 2)
+      if (y < 106)
+        rect(
+          x,
+          y,
+          1,
+          107 - y,
+          (chemistry ? ['#debba8', '#bd9f98', '#849598'] : ['#abcdd0', '#83b4bb', '#6e9fa6'])[j]
+        )
+      if (j == 1 && r(3) == 0) rect(x, y - r(3), 1, 4, chemistry ? '#bd9f98' : '#83b4bb')
+    }
+  }
+  for (let x = 0; x < 560; x++)
+    for (let y = 106; y < 154; y += 3) {
+      rect(
+        x,
+        y,
+        1,
+        3,
+        ['#81c5c0', '#7fc5be', '#6ebcb9', '#66b9b5', '#62b6b3', '#57adac', '#4aa5a3', '#479fa0'][
+          Math.floor((y - 106) / 6)
+        ]
+      )
+    }
+  rect(0, 106, 560, 1, paper)
+  for (let i = 0; i < 600; i++) {
+    let x = r(560),
+      y = 107 + r(48)
+    rect(
+      x,
+      y,
+      1 + r(10),
+      1,
+      Math.abs(x - 360) < 4 + r(17) ? sun : ['#d6ead0', '#83c9be', '#88c8c6', '#529fa4'][r(4)]
+    )
+  }
+  function boat(x, y, s) {
+    line(x, y, x, y - 12 * s, navy)
+    poly(
+      [
+        [x - 1, y - 12 * s],
+        [x - 1, y - 2],
+        [x - 6 * s, y - 2],
+      ],
+      paper
+    )
+    poly(
+      [
+        [x + 2, y - 8 * s],
+        [x + 2, y - 2],
+        [x + 5 * s, y - 2],
+      ],
+      sun
+    )
+    rect(x - 6 * s, y, 13 * s, 1, navy)
+    rect(x - 4 * s, y + 1, 8 * s, 1, deep)
+    rect(x - 2, y + 3, 10, 1, paper)
+  }
+  ctx = headland.getContext('2d')
+  function tree(x, y, s, c1, c2) {
+    rect(x - 1, y - s, 2, s, navy)
+    for (let k = 0; k < 5; k++) {
+      let b = Math.round(s * (0.38 + k * 0.13))
+      for (let j = 0; j < Math.round(s * 0.32); j += 2) {
+        let z = 1 + Math.floor(j * 0.47) + r(2)
+        rect(x - z, y - s + b + j - Math.floor(s * 0.32), z * 2 + 1, 2, c1)
+        rect(x - z, y - s + b + j - Math.floor(s * 0.32), Math.floor(z * 0.76), 1, c2)
+      }
+    }
+  }
+  poly(
+    [
+      [173, 155],
+      [239, 138],
+      [263, 144],
+      [276, 148],
+      [296, 150],
+      [308, 155],
+    ],
+    '#5c928c'
+  )
+  for (let x = 197; x < 268; x += 3) tree(x, 144 + r(12), 8 + r(13), '#588780', '#92b5a3')
+  const cliff = [
+    [366, 153],
+    [377, 144],
+    [387, 143],
+    [387, 134],
+    [398, 131],
+    [402, 115],
+    [410, 113],
+    [412, 102],
+    [424, 102],
+    [432, 95],
+    [462, 95],
+    [519, 81],
+    [560, 87],
+    [560, 155],
+    [366, 155],
+  ]
+  poly(cliff, '#456166')
+  for (let i = 0; i < 150; i++) {
+    let x = 384 + r(178),
+      y = Math.max(93, 146 - (x - 382) * 0.84) + r(46)
+    let a = 2 + r(10),
+      b = 5 + r(22)
+    rect(x, y, a, b, ['#35585c', '#718078', '#586962', '#294f58', '#948a75'][r(5)])
+    rect(x, y, a, 2, '#b1a17b')
+  }
+  for (let i = 0; i < 75; i++) {
+    let x = 387 + r(173),
+      y = Math.max(94, 141 - (x - 386) * 0.96) - r(5)
+    rect(x, y, 7 + r(10), 6 + r(5), ['#719355', '#719251', '#82a35c', deep][r(4)])
+    rect(x, y, 9, 2, lime)
+  }
+  for (let i = 0; i < 13; i++) tree(493 + r(70), 92 + r(9), 21 + r(34), pine, '#558760')
+  for (let i = 0; i < 6; i++) tree(410 + r(25), 108 - r(6), 12 + r(18), green, '#82a157')
+  function house(x, y, z) {
+    rect(x, y - 11, z, 12, paper)
+    rect(x + z - 7, y - 11, 7, 12, '#94afa6')
+    rect(x + 4, y - 6, 4, 7, navy)
+    rect(x + 12, y - 8, 4, 4, pine)
+    rect(x + z - 6, y - 6, 3, 4, navy)
+    rect(x + z - 9, y - 21, 3, 8, navy)
+    poly(
+      [
+        [x - 3, y - 11],
+        [x + 3, y - 17],
+        [x + z - 4, y - 17],
+        [x + z + 3, y - 11],
+      ],
+      red
+    )
+    rect(x + 3, y - 17, z - 6, 1, orange)
+    rect(x - 3, y - 11, z + 6, 2, '#774c3c')
+  }
+  house(474, 95, 29)
+  house(497, 100, 23)
+  if (!chemistry) {
+    const x = 456
+    rect(x - 16, 95, 35, 5, navy)
+    for (let i = 0; i < 60; i++) {
+      let a = 8 + Math.floor(i * 0.1),
+        stripe = (i >= 13 && i < 23) || (i >= 39 && i < 49)
+      rect(x - a, 36 + i, a * 2, 1, stripe ? red : paper)
+      rect(x + 4, 36 + i, a - 4, 1, stripe ? '#a33f32' : '#a1b6ac')
+      rect(x - a, 36 + i, 3, 1, stripe ? orange : sun)
+    }
+    for (let y of [41, 65, 87]) {
+      rect(x - 3, y, 4, 6, navy)
+      rect(x - 4, y + 6, 6, 1, '#86948c')
+    }
+    rect(x - 9, 21, 18, 15, navy)
+    rect(x - 7, 23, 14, 10, '#ffb959')
+    rect(x - 5, 24, 6, 9, sun)
+    for (let a of [-4, 3]) rect(x + a, 22, 1, 11, navy)
+    rect(x - 14, 34, 28, 3, navy)
+    rect(x - 13, 29, 26, 1, navy)
+    for (let i = -13; i <= 13; i += 4) rect(x + i, 29, 1, 6, navy)
+    poly(
+      [
+        [x - 11, 21],
+        [x, 11],
+        [x + 11, 21],
+      ],
+      red
+    )
+    line(x - 9, 20, x, 12, orange)
+    rect(x - 11, 20, 22, 2, navy)
+    rect(x, 5, 1, 9, navy)
+  } else {
+    rect(429, 54, 49, 44, navy)
+    rect(431, 55, 44, 42, paper)
+    rect(460, 55, 16, 42, '#a3bcb3')
+    disc(453, 58, 25, navy)
+    disc(453, 58, 23, '#5a8788')
+    disc(449, 57, 20, '#98b8b1')
+    disc(447, 56, 17, paper)
+    for (let x of [447, 451]) line(x, 34, x - 7, 57, navy, 3)
+    rect(427, 56, 52, 4, navy)
+    rect(431, 61, 42, 2, red)
+    for (let x = 435; x < 471; x += 8) rect(x, 69, 4, 14, navy)
+    rect(435, 90, 40, 8, pine)
+    rect(444, 87, 10, 11, navy)
+    line(449, 50, 418, 23, navy, 7)
+    line(449, 50, 418, 23, '#557073', 4)
+    line(414, 26, 423, 17, navy, 4)
+  }
+  for (let x = 414; x < 520; x += 7) {
+    let y = x < 444 ? 103 : 100
+    rect(x, y - 5, 1, 6, navy)
+    rect(x, y - 4, 7, 1, deep)
+  }
+  for (let i = 0; i < 60; i++) {
+    let x = 397 + r(170),
+      y = Math.max(98, 139 - (x - 390) * 0.69) + r(9)
+    rect(x, y, 3 + r(9), 4 + r(5), [green, pine, '#578948', '#739944'][r(4)])
+  }
+  // Light on the ridge and a wooden stair to the landing stage.
+  for (let i = 0; i < 31; i++) {
+    let x = 418 + r(80),
+      y = 102 + r(7)
+    rect(x, y, 1, 2, deep)
+    rect(x - 1, y - 1, 2, 1, [sun, orange, paper, lime][r(4)])
+  }
+  for (let i = 0; i < 11; i++) {
+    const x = 432 - i * 4,
+      y = 110 + i * 3
+    if (i % 2 === 0) {
+      rect(x, y - 4, 1, 7, navy)
+      line(x, y - 3, x + 8, y - 9, deep)
+    }
+    rect(x, y, 10, 3, navy)
+    rect(x + 1, y + 1, 9, 2, '#905a3e')
+    rect(x, y, 10, 1, '#e8bb71')
+  }
+  rect(376, 142, 20, 3, navy)
+  rect(376, 142, 20, 1, '#f5be73')
+  for (const x of [378, 386]) rect(x, 140, 2, 10, navy)
+  ctx = foreground.getContext('2d')
+  for (let i = 0; i < 17; i++)
+    tree(478 + r(90), 163 + r(12), 32 + r(46), [navy, '#1f4648', pine][r(3)], '#447761')
+  for (let i = 0; i < 20; i++) {
+    let x = 349 + r(128),
+      y = 160 - r(10)
+    disc(x, y, 3 + r(8), pine)
+    rect(x, y - 6, 5, 2, green)
+  }
+  const mist = ctx.createLinearGradient(147, 0, 323, 15)
+  mist.addColorStop(0, '#e8f1e9')
+  mist.addColorStop(0.37, '#e8f1e9e8')
+  mist.addColorStop(0.77, '#e8f1e933')
+  mist.addColorStop(1, '#e8f1e900')
+  rect(0, 0, w, h, mist)
+
+  // A few frames of the same explorer used on the map.
+  const walker = layer()
+  pixelArt.draw(walker.getContext('2d'), 'player', 0, 0)
+  const ripples = Array.from({ length: 82 }, () => [248 + r(190), 108 + r(47), 2 + r(8), r(60)])
+  const flock = [
+    [319, 36],
+    [309, 31],
+    [329, 29],
+    [392, 60],
+    [398, 57],
+    [276, 67],
+  ]
+  ctx = target
+  ctx.imageSmoothingEnabled = false
+  function frame(t) {
+    const wave = (a, period, phase = 0) => Math.round(a * Math.sin(phase + (t * Math.PI * 2) / period))
+    ctx.drawImage(sky, 0, 0)
+    ctx.drawImage(floating, wave(17, 1050), 0)
+    ctx.drawImage(horizon, 0, 0)
+    for (const [x, y, len, phase] of ripples) {
+      const d = (phase + t) % 60
+      if (d > 44) continue
+      const u = x - Math.floor(d / 7)
+      rect(
+        u,
+        y,
+        Math.round(len * Math.sin(d / 14)),
+        1,
+        Math.abs(u - 360) < 13 ? '#fff9c5' : d > 30 ? '#86d3bd' : '#caebd6'
+      )
+      if (len > 7 && d > 16 && d < 20) rect(u + 3, y - 1, 1, 3, sun)
+    }
+    boat(330 + wave(31, 812), 123 + wave(1, 44), 1.2)
+    boat(376 - wave(15, 658), 111 + wave(1, 43, 3), 0.7)
+    flock.forEach(([x, y], i) => {
+      const speed = i < 3 ? 440 : i < 5 ? 310 : 510
+      x += wave(i < 3 ? 27 : 18, speed)
+      y += wave(3, 144, i * 0.8)
+      const flap = wave(1, 14, i)
+      rect(x - 2, y, 2, 1, navy)
+      rect(x, y + 1, 1, 1, navy)
+      rect(x + 1, y, 2, 1, navy)
+      if (flap !== 0) {
+        rect(x - 3, y + flap, 1, 1, navy)
+        rect(x + 3, y + flap, 1, 1, navy)
+      }
+    })
+    // The beacon sweeps behind the tower. The research station has an unlit roof.
+    if (!chemistry) {
+      const size = wave(100, 196)
+      const glow = ctx.createLinearGradient(456, 28, 456 + (size || 1), 28)
+      glow.addColorStop(0, '#fff7bb94')
+      glow.addColorStop(1, '#fff8c500')
+      poly(
+        [
+          [456, 25],
+          [456 + size, 13],
+          [456 + size, 46],
+          [456, 31],
+        ],
+        glow
+      )
+    }
+    for (let i = 0; i < 5; i++) {
+      const d = (t + i * 12) % 60
+      ctx.globalAlpha = 0.55 * (1 - d / 60)
+      const x = 495 + Math.round(d * d * 0.004) + wave(1, 65, i),
+        y = 74 - Math.floor(d * 0.36)
+      rect(x - 1, y, 3 + Math.floor(d / 12), 2, paper)
+      rect(x, y - 1, 2 + Math.floor(d / 14), 1, paper)
+    }
+    ctx.globalAlpha = 1
+    ctx.drawImage(headland, 0, 0)
+    if (!chemistry) {
+      for (let j = 0; j < 10; j++) {
+        const y = 5 + wave(1, 15, -j * 0.52)
+        rect(457 + j, y, 1, 4, j < 4 ? red : '#c24432')
+        rect(457 + j, y, 1, 1, orange)
+      }
+      rect(451 + wave(1, 196), 24, 2, 5, t % 98 < 14 ? paper : sun)
+    } else {
+      for (let i = 0; i < 5; i++) {
+        const d = (t + 14 * i) % 90
+        if (d < 51) rect(436 + i * 8, 71, 3, 10, d < 43 ? '#ffca72' : '#f6a859')
+      }
+    }
+    ctx.save()
+    ctx.translate(447, 84 + wave(1, 52))
+    ctx.scale(-1, 1)
+    ctx.drawImage(walker, 0, 0, 24, 24, 0, 0, 22, 22)
+    ctx.restore()
+    ctx.drawImage(foreground, 0, 0)
+  }
+  islandMotion.register(canvas, frame)
+}
+;
+// beacon.js
+'use strict'
+// A dusk walk, built on a 300 x 174 grid. The art is made of three cached layers.
+// The lamps correspond to the checkpoints in the actual trip, including shorter trips.
+function lightWalk(canvas, count, done, chem) {
+  const w = 300,
+    h = 174
+  canvas.width = w
+  canvas.height = h
+  const scene = canvas.getContext('2d', { alpha: false })
+  const layer = () => {
+    const image = document.createElement('canvas')
+    image.width = w
+    image.height = h
+    return image.getContext('2d')
+  }
+  const skyline = layer(),
+    coast = layer(),
+    rock = layer(),
+    person = layer()
+  let ctx = skyline
+  let seed = chem ? 481004 : 902992
+  const dice = (k) => Math.floor(((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296) * k)
+  const { round, abs, sqrt, sin, cos, min, max } = Math
+  const deep = '#122b40',
+    navy = '#232f50',
+    shadow = '#173752',
+    blush = '#fc996c',
+    ivory = '#ffedb1',
+    lemon = '#fff9cc',
+    glow = '#ffc65a'
+  function dot(x, y, c, a = 1, b = 1) {
+    ctx.fillStyle = c
+    ctx.fillRect(round(x), round(y), round(a), round(b))
+  }
+  function line(x, y, u, v, c, width = 1) {
+    const n = max(1, abs(u - x), abs(v - y))
+    for (let k = 0; k <= n; k++) dot(x + ((u - x) * k) / n, y + ((v - y) * k) / n, c, width, width)
+  }
+  function disc(x, y, r, c) {
+    for (let i = -r; i <= r; i++) {
+      const s = round(sqrt(r * r - i * i))
+      dot(x - s, y + i, c, s * 2 + 1)
+    }
+  }
+  function halo(x, y, r, c) {
+    const paint = ctx.createRadialGradient(x, y, 0, x, y, r)
+    paint.addColorStop(0, c)
+    paint.addColorStop(1, c.slice(0, 7) + '00')
+    dot(x - r, y - r, paint, r * 2, r * 2)
+  }
+  function wash(y, b, stops) {
+    const sky = ctx.createLinearGradient(0, y, 0, y + b)
+    for (const [s, c] of stops) sky.addColorStop(s, c)
+    dot(0, y, sky, w, b)
+  }
+  wash(
+    0,
+    98,
+    chem
+      ? [
+          [0, '#253064'],
+          [0.42, '#735d9a'],
+          [0.74, '#de8298'],
+          [1, '#ffca87'],
+        ]
+      : [
+          [0, '#112653'],
+          [0.42, '#295b92'],
+          [0.74, '#6199b9'],
+          [1, '#f0bf9d'],
+        ]
+  )
+  const moon = chem ? 85 : 67
+  const stars = Array.from({ length: 64 }, (_, i) => [dice(w), dice(66), dice(94), i % 12 === 1])
+  halo(moon, 39, 51, chem ? '#ffb269bf' : '#ffdf99a0')
+  disc(moon, 39, 16, '#fff2ac33')
+  disc(moon, 39, 14, '#ffdd99')
+  disc(moon, 38, 13, lemon)
+  dot(moon - 6, 30, '#fffdf3', 8)
+  dot(moon - 10, 32, '#fffdf3', 3)
+  for (let i = 0; i < 15; i++) {
+    const x = dice(271) - 6,
+      y = 45 + dice(39)
+    const body = chem ? '#ffc0a868' : '#b6d3e756'
+    dot(x, y, body, 18 + dice(30), 2)
+    dot(x + 5, y - 2, body, 11 + dice(15), 2)
+    dot(x + 9, y - 4, body, 4 + dice(6), 2)
+    dot(x + 12, y + 4, '#fff3c686', 20 + dice(10))
+  }
+  ctx = coast
+  function ridges(base, ampl, f, c) {
+    let m = 0
+    for (let x = 0; x < w; x += 2) {
+      const y = round(
+        base -
+          ampl * (sin(x * 0.048 + f) * 0.43 + 0.6 * abs(cos(x * 0.074 + f)) + 0.17 * sin(0.22 * x + f)) +
+          m
+      )
+      dot(x, y, c, 2, 105 - y)
+      m = m * 0.68 + dice(3) - 1
+    }
+  }
+  ridges(85, 19, 2, chem ? '#9b6d92' : '#5a78a3')
+  ridges(94, 17, 0, chem ? '#644f7e' : '#405b89')
+  ridges(101, 13, 1, chem ? '#403965' : '#243e6d')
+  for (let i = 0; i < 55; i++) {
+    const x = dice(220) - 4,
+      y = 95 + dice(6)
+    dot(x, y, navy, 3 + dice(4), 102 - y)
+    dot(x + 1, y + 1, dice(4) ? '#ffca7b' : '#95b0c9', 1 + dice(2))
+  }
+  wash(
+    102,
+    72,
+    chem
+      ? [
+          [0, '#aa7699'],
+          [0.2, '#5a5c91'],
+          [0.6, '#304874'],
+          [1, '#193855'],
+        ]
+      : [
+          [0, '#447cb0'],
+          [0.23, '#326c96'],
+          [0.58, '#235476'],
+          [1, '#15354e'],
+        ]
+  )
+  for (let i = 0; i < 270; i++) {
+    dot(dice(225), 102 + dice(70), dice(2) ? '#a3e5eb47' : '#14295855', 1 + dice(10))
+  }
+  for (let i = 0; i < 75; i++) {
+    const y = 102 + dice(70),
+      spread = 7 + round((y - 100) / 3)
+    dot(moon + dice(spread * 2) - spread, y, chem ? '#ffcf996e' : '#aadddb42', 2 + dice(9))
+  }
+  ctx = rock
+  const places = [
+    [24, 149],
+    [79, 132],
+    [132, 113],
+    [187, 97],
+    [237, 79],
+  ]
+  const camps = Array.from({ length: count }, (_, i) => places[round((i * 4) / (count - 1))])
+  const finish = [259, 79]
+  function pine(x, y, k, near) {
+    const trunk = near ? '#122f37' : '#1b3549',
+      left = near ? '#315465' : '#38707a',
+      right = near ? '#0b2432' : '#153852'
+    dot(x - 1, y - k + 2, trunk, 3, k)
+    for (let v = 2; v < k - 3; v++) {
+      const span = round((v % 7) * 0.55 + 0.13 * v)
+      dot(x - span, y - k + v, left, span + 1)
+      dot(x, y - k + v, right, span + 2)
+      if (v % 3 === 2) dot(x - span, y - k + v, near ? '#416067' : '#57a18a', 2)
+      if (v % 7 === 6) dot(x - span + 2, y - k + v, trunk, span * 2)
+    }
+    dot(x, y - k, trunk, 1, 3)
+  }
+  function hill(x1, x2, y) {
+    const face = ['#24354d', '#27354b', '#364563', '#2e455a', '#3a4e65', '#31445d']
+    for (let x = x1 + 2; x < x2; x += 3) {
+      const n = min(5, round(min(x - x1, x2 - x) / 3))
+      const dy = y + 2 + max(0, 5 - n)
+      dot(x, dy, shadow, 4, h)
+      let top = dy + 1
+      while (top < h) {
+        const z = 5 + dice(21)
+        dot(x + dice(2), top, face[dice(face.length)], 3 + dice(5), z)
+        top += z + 1
+      }
+      const falling = 4 + dice(9)
+      dot(x, dy, '#32635e', 4, falling)
+      dot(x, dy + falling - 2, '#255653', 4, 2)
+      dot(x, dy - 1, '#769663', 4, 4 + dice(4))
+      dot(x, dy - 1, '#516e4e', 4, 2)
+    }
+    dot(x1 + 5, y - 1, '#58a26c', x2 - x1 - 6, 4)
+    for (let t = 0; t < (x2 - x1) / 2; t++) {
+      const x = x1 + 4 + dice(x2 - x1 - 6)
+      dot(x, y - dice(3), dice(3) ? '#69965c' : '#a7b466', 2, 2)
+      if (dice(9) === 0) dot(x, y - 3, blush, 1, 2)
+    }
+  }
+  // Small rocky spurs and a set of timber steps.
+  for (const [x, y, k] of [
+    [65, 132, 21],
+    [98, 134, 13],
+    [114, 115, 24],
+    [153, 119, 18],
+    [171, 97, 31],
+    [207, 105, 26],
+    [222, 81, 18],
+    [293, 82, 39],
+  ]) {
+    pine(x, y, k, false)
+  }
+  hill(54, 102, 132)
+  hill(105, 156, 113)
+  hill(159, 211, 97)
+  hill(211, 308, 79)
+  for (let x = 6; x < 59; x += 14) {
+    dot(x, 147, navy, 4, h)
+    dot(x + 1, 149, '#885446', 1, h)
+    dot(x - 1, 147, '#745044', 6, 3)
+  }
+  line(9, 153, 23, 167, navy, 2)
+  line(22, 166, 37, 152, navy, 2)
+  dot(-1, 149, deep, 49, 5)
+  dot(-1, 149, '#b07955', 49, 3)
+  for (let x = 1; x < 47; x += 6) dot(x, 149, '#e2ba70', 5)
+  function pathY(x) {
+    const i = places.findIndex(([xx]) => xx >= x)
+    if (i === -1) return 79
+    if (i === 0) return places[0][1]
+    const [a, b] = places[i - 1],
+      [u, v] = places[i]
+    const t = min(1, max(0, (x - a - 14) / (u - a - 25)))
+    return b - round((b - v) * t)
+  }
+  for (let x = 37; x < 270; x += 3) {
+    const y = pathY(x)
+    if (x % 9 === 1) {
+      dot(x, y, deep, 2, 11)
+      line(x + 1, y + 7, x + 7, y + 2, deep)
+    }
+    dot(x, y, deep, 4, 5)
+    dot(x, y, '#81504a', 4, 3)
+    dot(x, y, x % 6 === 1 ? '#f0bb77' : '#cb895b', 4)
+  }
+  function beacon() {
+    // Tower with alternating brick stripes, balcony railings and a lamp room.
+    for (let y = 36; y <= 79; y++) {
+      const s = 6 + Math.floor((y - 36) / 9)
+      const scarlet = (y >= 44 && y <= 51) || (y >= 62 && y <= 70)
+      dot(273 - s, y, deep, 2 * s + 1)
+      dot(274 - s, y, scarlet ? '#db5e4e' : '#f1d9ab', s + 1)
+      dot(275, y, scarlet ? '#a13949' : '#9c93a5', s - 2)
+      dot(272 + s, y, scarlet ? '#682d49' : '#657392')
+    }
+    for (const y of [38, 54, 72]) {
+      dot(269, y, deep, 4, y === 72 ? 7 : 5)
+      dot(270, y + 1, '#fbac59', 2, y === 72 ? 6 : 3)
+      dot(270, y + 1, lemon, 1, 2)
+    }
+    dot(265, 20, deep, 16, 12)
+    dot(266, 21, '#4c6184', 14, 10)
+    for (let x = 266; x < 279; x += 5) dot(x, 21, '#7da6bf', 3, 7)
+    dot(261, 34, deep, 25, 3)
+    dot(261, 29, deep, 25)
+    for (let x = 261; x < 287; x += 4) dot(x, 29, deep, 1, 5)
+    for (let y = 0; y < 7; y++) {
+      dot(272 - y, 13 + y, '#ee6546', 1 + y)
+      dot(273, 13 + y, '#8a3b4b', 2 + y)
+    }
+    dot(263, 19, deep, 20, 2)
+    dot(272, 6, deep, 1, 8)
+    dot(271, 12, deep, 3, 2)
+  }
+  beacon()
+  for (const [x, y, k] of [
+    [63, 167, 22],
+    [99, 173, 21],
+    [114, 175, 42],
+    [154, 173, 51],
+    [174, 169, 35],
+    [196, 168, 57],
+    [218, 144, 40],
+    [229, 167, 64],
+    [247, 173, 47],
+    [282, 141, 49],
+    [296, 148, 71],
+  ]) {
+    pine(x, y, k, true)
+  }
+  for (let x = 58; x < w; x += 9) pine(x, 184, 15 + dice(30), true)
+  pixelArt.draw(person, 'player', 0, 0)
+  ctx = scene
+  const sparks = Array.from({ length: 36 }, () => [dice(300), dice(60), dice(110)])
+  const endOf = (i) => (i === count ? finish : camps[i])
+  let cleared = done,
+    frameAt = 0,
+    from = done
+  function lantern(x, y, lit, active, tick) {
+    const body = lit ? ivory : active ? '#fff3b0' : '#80a8c4'
+    const height = y - 24
+    dot(x - 1, y - 20, deep, 3, 20)
+    dot(x, y - 12, lit ? glow : '#906156', 1, 11)
+    dot(x - 3, height - 1, deep, 7, 11)
+    dot(x - 4, height, deep, 9, 2)
+    dot(x - 2, height + 2, lit ? glow : active ? '#dc784b' : '#587590', 5, 6)
+    dot(x - 1, height + 2, body, 2, 5)
+    dot(x - 1, height - 2, deep, 3)
+    if (lit || active)
+      halo(x, height + 5, (lit ? 18 : 10) + 2 * sin(tick / 6 + x), lit ? '#ffbd52a8' : '#ff915e75')
+    if (lit) dot(x - 1, height + 3, lemon, 3, 4)
+    if (active) {
+      const head = round(height - 11 + sin(tick / 4))
+      for (let j = 0; j < 5; j++) dot(x - 4 + j, head + j, j < 2 ? lemon : glow, 9 - 2 * j)
+    }
+  }
+  function beam(t) {
+    // The lamp rotates. Project both the beam width and reach onto the pixel plane.
+    const phase = t * 0.029
+    const r = (1 + cos(phase)) * 0.46 + 0.08
+    for (let x = 0; x < 272; x++) {
+      const d = 272 - x
+      if (d > 288 * r) continue
+      const a = 3 + round(d * 0.069),
+        y = 25 + sin(phase) * 0.085 * d
+      ctx.globalAlpha = 0.08 + 0.35 * (1 - d / (295 * r))
+      dot(x, y - a, lemon, 1, 2 * a + 1)
+      ctx.globalAlpha *= 0.7
+      dot(x, y - a * 0.25, lemon, 1, a * 0.5 + 1)
+    }
+    ctx.globalAlpha = 1
+  }
+  function paint(t) {
+    ctx.drawImage(skyline.canvas, 0, 0)
+    for (const [x, y, a, large] of stars) {
+      if (abs(x - moon) < 17 && abs(y - 39) < 17) continue
+      const shine = sin(t * 0.085 + a)
+      dot(x, y, shine > 0.1 ? '#fff6de' : '#b7d6f283')
+      if (large && shine > 0.2) {
+        dot(x - 1, y, '#faf7d980', 3, 1)
+        dot(x, y - 1, '#faf7d980', 1, 3)
+      }
+    }
+    const flash = t % 138
+    if (flash < 14)
+      for (let k = 0; k < 11; k++) {
+        ctx.globalAlpha = (1 - k * 0.08) * (1 - flash / 14)
+        dot(197 - 3 * flash + k, 11 + flash - k / 3, lemon, 2)
+      }
+    ctx.globalAlpha = 1
+    if (cleared === count) beam(t)
+    ctx.drawImage(coast.canvas, 0, 0)
+    for (let k = 0; k < 47; k++) {
+      const y = 103 + k * 1.43,
+        x = (k * 117 + round(3 * sin(k + t / 9))) % 166
+      dot(x, y, abs(x - moon) < 16 ? '#ffeca9' : '#94c6ce99', 1 + round((sin(k + t * 0.3) + 1) * 3))
+    }
+    const boat = round(126 - (t % 930) * 0.16)
+    const by = 112 + round(sin(t * 0.25))
+    dot(boat - 6, by, shadow, 12, 2)
+    dot(boat - 5, by + 2, deep, 9)
+    dot(boat - 2, by - 5, deep, 5, 5)
+    dot(boat - 1, by - 4, glow, 3, 2)
+    dot(boat - 1, by - 8, shadow, 1, 3)
+    dot(boat - 1, by - 8, lemon, 1)
+    halo(boat, by - 3, 7, '#ffb04e66')
+    for (let x = 0; x < 5; x++) dot(boat + 7 + x * 3, by + 2 + ((x + t) % 2), '#b4dddf86', 2)
+    ctx.drawImage(rock.canvas, 0, 0)
+    for (let i = 0; i < 10; i++)
+      dot(273 + i, 6 + round(sin(t * 0.33 - i * 0.58)), i < 3 ? '#ffb054' : '#ec5341', 1, 4)
+    if (cleared === count) {
+      dot(266, 21, glow, 14, 8)
+      for (let x = 266; x <= 278; x += 5) dot(x, 21, lemon, 3, 7)
+      halo(273, 25, 35 + sin(t / 11) * 3, '#ffcc6ecb')
+      halo(273, 25, 11, '#ffffd9c0')
+    }
+    for (const [x, y, k] of sparks) {
+      if (sin(t * 0.16 + k) > 0.42)
+        dot(
+          x + 3 * sin(0.04 * t + k),
+          pathY(x) + y - 28 + 2 * cos(0.05 * t + k),
+          sin(k + t * 0.2) > 0.4 ? glow : '#ffeca67e'
+        )
+    }
+    camps.forEach(([x, y], i) => lantern(x + 7, y, i < cleared, i === cleared, t))
+    const pct = from === cleared || !islandMotion.enabled() ? 1 : min(1, (t - frameAt) / 12)
+    if (pct === 1) from = cleared
+    const lerp = pct * pct * (3 - 2 * pct)
+    const x = round(endOf(from)[0] * (1 - lerp) + endOf(cleared)[0] * lerp) - 4
+    const y = pathY(x) + (pct < 1 ? -round(abs(sin(pct * 4 * Math.PI)) * 3) : 0)
+    dot(x - 6, pathY(x) - 1, '#112b40a8', 12, 2)
+    ctx.drawImage(person.canvas, 0, 0, 24, 24, x - 13, y - 23, 24, 24)
+    frame = t
+  }
+  let frame = 0
+  islandMotion.register(canvas, paint)
+  return (n) => {
+    if (cleared === n) return
+    from = cleared
+    cleared = n
+    frameAt = frame
+    paint(frame)
+  }
+}

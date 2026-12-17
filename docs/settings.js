@@ -43,6 +43,9 @@ handlers.settings = () => {
       btn('导出进度', 'backup') +
       btn('恢复备份', 'restore') +
       '</div>' +
+      '<section id="offlineSettings">' +
+      offline.panel() +
+      '</section>' +
       '<h3>教师题库 · ' +
       db.custom.length +
       ' 题</h3><p>导入原创练习，放入指定章节。选择题的第一项设为正确答案，展示时自动打乱。数值题不写单位，主观题按得分点自评。</p><div class="actions">' +
