@@ -179,6 +179,8 @@ function numberMessage(q, submit = false) {
   input.setAttribute('aria-invalid', String(showError))
   state.classList.toggle('input-error', showError)
   if (showError) state.textContent = '请输入有效数值，例如 0.25、1/4 或 2.5×10^-1。'
+  else if (Number.isFinite(n) && q.rounding && Number.isFinite(reportedValue(q, n)))
+    state.textContent = '按题意计为 ' + reportedValue(q, n).toFixed(q.decimals) + (q.unit ? ' ' + q.unit : '')
   else if (Number.isFinite(n) && /[\/⁄×*xX^eE]/.test(text))
     state.textContent = '读作 ' + Number(n.toPrecision(10)) + (q.unit ? ' ' + q.unit : '')
   else state.textContent = input.disabled ? '' : '支持小数、分数和科学计数法'

@@ -20014,6 +20014,7 @@ function drawPhysics(q) {
           dot(151, 73, 4) +
           arr(151, 73, 196, 13) +
           arr(151, 73, 231, 133) +
+          path('M160 61L172 70L163 82', guide, 1.3) +
           txt(217, 23, '3 N') +
           txt(258, 118, '4 N') +
           txt(87, 96, '橡皮条', sea),
@@ -22084,7 +22085,7 @@ function drawPhysics(q) {
     case 'P31-2_1':
       return plank('2 kg', '4 kg', '6 m/s', '', 1, '板初始静止')
     case 'P31-2_2':
-      return plank('1 kg', '3 kg', '4 m/s', '', 1, '板初始静止')
+      return plank('1 kg', '3 kg', '6 m/s', '2 m/s', 1, '初速均相对地面')
     case 'P31-2_3':
       return plank('1 kg', '3 kg', '8 m/s', '', 1, '板长 6 m')
     case 'P31-2_4':
@@ -23035,6 +23036,8 @@ function numberMessage(q, submit = false) {
   input.setAttribute('aria-invalid', String(showError))
   state.classList.toggle('input-error', showError)
   if (showError) state.textContent = '请输入有效数值，例如 0.25、1/4 或 2.5×10^-1。'
+  else if (Number.isFinite(n) && q.rounding && Number.isFinite(reportedValue(q, n)))
+    state.textContent = '按题意计为 ' + reportedValue(q, n).toFixed(q.decimals) + (q.unit ? ' ' + q.unit : '')
   else if (Number.isFinite(n) && /[\/⁄×*xX^eE]/.test(text))
     state.textContent = '读作 ' + Number(n.toPrecision(10)) + (q.unit ? ' ' + q.unit : '')
   else state.textContent = input.disabled ? '' : '支持小数、分数和科学计数法'
@@ -23406,6 +23409,7 @@ function afterAnswer(run, q, out) {
     '<p>' +
     esc(q.solution) +
     '</p></section>' +
+    correctionGuide(q, out) +
     (!out.ok ? correction(q) : '') +
     '<details class="memo" ' +
     (!out.ok || q.level === 0 ? 'open' : '') +
@@ -23581,6 +23585,23 @@ handlers.redo = (id) => {
       .map((k) => questions[k])
       .filter(Boolean),
     'wrong'
+  )
+}
+function correctionGuide(q, out) {
+  const guide = repairView(q, out)
+  if (!guide) return ''
+  const [first, ...rest] = guide.rows.filter((row) => row.focus)
+  const other = [...rest, ...guide.rows.filter((row) => !row.focus)]
+  const header = first
+    ? `<div class="answer-guidance"><b>${esc(guide.match)}${q.type === 'written' ? ' · ' + esc(first.label) : ''}</b><p>${esc(first.text)}</p></div>`
+    : ''
+  if (!other.length) return header
+  const title = q.type === 'pick' && first ? '看看其他干扰项' : guide.title
+  return (
+    header +
+    `<details class="other-errors"><summary>${icon('search', 15)}${esc(title)}${icon('down', 14)}</summary>
+     <dl>${other.map((row) => `<div class="${row.focus ? 'missed' : ''}"><dt>${esc(row.label)}${row.focus ? ' · 需补充' : ''}</dt><dd>${esc(row.text)}</dd></div>`).join('')}</dl>
+   </details>`
   )
 }
 ;
@@ -24283,6 +24304,7 @@ function correctionSheet(q, out) {
   return `<div class="answer-review">${discloseAttempt(q, out)}
    <div class="ideal-solution"><h4>${q.type === 'written' ? '作答要点' : '参考答案'}</h4>
    <div>${rubric}</div><p>${esc(q.solution)}</p></div>
+   ${correctionGuide(q, out)}
    ${q.s.custom ? '' : `<div class="fix-first"><b>下次先想</b>　${esc(q.hint)}</div>`}
  </div>`
 }

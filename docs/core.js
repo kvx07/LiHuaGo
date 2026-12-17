@@ -196,10 +196,18 @@ function parseNumber(str, unit = '') {
   if (!Number.isFinite(value) || (!value && a !== 0)) return NaN
   return value
 }
+function reportedValue(q, n) {
+  if (!Number.isFinite(n) || !Number.isInteger(q.decimals) || !n) return n
+  // Shift the decimal exponent before rounding, so a tie such as 1.005
+  // is treated symmetrically for positive and negative values.
+  const [m, e] = Math.abs(n).toExponential().split('e')
+  const rounded = Math.round(Number(m + 'e' + (Number(e) + q.decimals)))
+  return (Math.sign(n) * rounded) / 10 ** q.decimals
+}
 function grade(q, answer) {
   if (q.type === 'pick') return answer === 0
   if (q.type === 'number') {
-    const a = parseNumber(answer, q.unit)
+    const a = reportedValue(q, parseNumber(answer, q.unit))
     return Number.isFinite(a) && Math.abs(a - q.ans) <= Math.abs(q.ans) * 1e-8
   }
   return q.ans.points.every((_, i) => answer.includes(i))

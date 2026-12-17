@@ -3382,6 +3382,8 @@ kbd {
 .run .rubric label span {
   overflow-wrap: anywhere;
 }
+.run .answer-guidance,
+.run .other-errors,
 .run .feedback,
 .run .reason,
 .run .question > .memo,
@@ -3485,6 +3487,8 @@ kbd {
   .run .prompt-side {
     padding-bottom: 6px;
   }
+  .run .answer-guidance,
+  .run .other-errors,
   .run .feedback,
   .run .reason,
   .run .question > .memo,
@@ -3585,6 +3589,8 @@ kbd {
     gap: 8px;
     margin-bottom: 15px;
   }
+  .run .answer-guidance,
+  .run .other-errors,
   .run .feedback,
   .run .reason,
   .run .question > .memo,
@@ -3781,6 +3787,62 @@ dialog.paper-dialog {
   border: 1px solid #dbe8e4;
   overflow: hidden;
   break-inside: avoid;
+}
+
+.answer-guidance {
+  background: #fff8e9;
+  border-left: 3px solid #ce782b;
+  padding: 12px 16px;
+  margin: 14px 0 12px;
+  border-radius: 4px 9px 9px 4px;
+  font-size: 15px;
+  color: #543e2f;
+  line-height: 1.8;
+  overflow-wrap: anywhere;
+}
+.answer-guidance b {
+  font-size: 14px;
+  color: #84471e;
+}
+.answer-guidance p {
+  margin: 3px 0 0;
+}
+.other-errors {
+  margin: 10px 0 14px;
+  overflow-wrap: anywhere;
+}
+.other-errors summary {
+  display: flex;
+  gap: 7px;
+  align-items: center;
+  color: #1d6a5c;
+  min-height: 35px;
+  font-size: 14px;
+  font-weight: 550;
+}
+.other-errors dl {
+  margin: 2px 0;
+  padding: 2px 16px;
+  background: #f5f7f4;
+  border-radius: 9px;
+  font-size: 14px;
+  line-height: 1.75;
+}
+.other-errors dl > div {
+  padding: 10px 0;
+}
+.other-errors dl > div + div {
+  border-top: 1px solid #dae3de;
+}
+.other-errors dt {
+  font-weight: 550;
+}
+.other-errors .missed dt {
+  color: #8f441b;
+}
+.other-errors dd {
+  margin: 4px 0 0;
+  color: #405952;
 }
 /* reader.css */
 /* A full-width visual proof, followed by a prediction, a worked example and an exam reference. */

@@ -289,6 +289,7 @@ function afterAnswer(run, q, out) {
     '<p>' +
     esc(q.solution) +
     '</p></section>' +
+    correctionGuide(q, out) +
     (!out.ok ? correction(q) : '') +
     '<details class="memo" ' +
     (!out.ok || q.level === 0 ? 'open' : '') +
@@ -464,5 +465,22 @@ handlers.redo = (id) => {
       .map((k) => questions[k])
       .filter(Boolean),
     'wrong'
+  )
+}
+function correctionGuide(q, out) {
+  const guide = repairView(q, out)
+  if (!guide) return ''
+  const [first, ...rest] = guide.rows.filter((row) => row.focus)
+  const other = [...rest, ...guide.rows.filter((row) => !row.focus)]
+  const header = first
+    ? `<div class="answer-guidance"><b>${esc(guide.match)}${q.type === 'written' ? ' · ' + esc(first.label) : ''}</b><p>${esc(first.text)}</p></div>`
+    : ''
+  if (!other.length) return header
+  const title = q.type === 'pick' && first ? '看看其他干扰项' : guide.title
+  return (
+    header +
+    `<details class="other-errors"><summary>${icon('search', 15)}${esc(title)}${icon('down', 14)}</summary>
+     <dl>${other.map((row) => `<div class="${row.focus ? 'missed' : ''}"><dt>${esc(row.label)}${row.focus ? ' · 需补充' : ''}</dt><dd>${esc(row.text)}</dd></div>`).join('')}</dl>
+   </details>`
   )
 }

@@ -493,6 +493,7 @@ function drawPhysics(q) {
           dot(151, 73, 4) +
           arr(151, 73, 196, 13) +
           arr(151, 73, 231, 133) +
+          path('M160 61L172 70L163 82', guide, 1.3) +
           txt(217, 23, '3 N') +
           txt(258, 118, '4 N') +
           txt(87, 96, '橡皮条', sea),
@@ -2563,7 +2564,7 @@ function drawPhysics(q) {
     case 'P31-2_1':
       return plank('2 kg', '4 kg', '6 m/s', '', 1, '板初始静止')
     case 'P31-2_2':
-      return plank('1 kg', '3 kg', '4 m/s', '', 1, '板初始静止')
+      return plank('1 kg', '3 kg', '6 m/s', '2 m/s', 1, '初速均相对地面')
     case 'P31-2_3':
       return plank('1 kg', '3 kg', '8 m/s', '', 1, '板长 6 m')
     case 'P31-2_4':

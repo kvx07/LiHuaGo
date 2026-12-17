@@ -87,6 +87,8 @@ for (const [unit, keys] of Object.entries(reportingUnits)) {
     const q = questions[key]
     if (q?.type !== 'number' || q.unit !== undefined) throw Error('重复或无效的填空单位 ' + key)
     q.unit = unit
-    q.rounding = q.text.match(/保留[一二三四五六]位小数/)?.[0] || ''
+    const match = q.text.match(/保留([一二两三四五六])位小数/)
+    q.rounding = match?.[0] || ''
+    if (match) q.decimals = '零一二三四五六'.indexOf(match[1].replace('两', '二'))
   }
 }

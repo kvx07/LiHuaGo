@@ -250,6 +250,7 @@ function correctionSheet(q, out) {
   return `<div class="answer-review">${discloseAttempt(q, out)}
    <div class="ideal-solution"><h4>${q.type === 'written' ? '作答要点' : '参考答案'}</h4>
    <div>${rubric}</div><p>${esc(q.solution)}</p></div>
+   ${correctionGuide(q, out)}
    ${q.s.custom ? '' : `<div class="fix-first"><b>下次先想</b>　${esc(q.hint)}</div>`}
  </div>`
 }
