@@ -75,6 +75,11 @@ def run(browser, url):
             if mode=='two':
                 assert js("currentRun().keys.every(k=>questions[k].level>=2)")
                 assert page.locator('[data-act=help]').count()==0
+                for _ in range(4):
+                    act('paperNext')
+                act('paperSubmit')
+                assert js("route==='result' && db.reports[0].delayed")
+                continue
             if mode=='one':
                 assert js("currentRun().keys[0].split('_')[0]===currentRun().keys[1].split('_')[0]")
             for i in range(4):

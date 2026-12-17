@@ -155,7 +155,7 @@ function validInk(run) {
 }
 function validAnswerTools(run) {
   if (run.scope != null && !validScope(run.keys[0]?.[0], run.scope)) return false
-  if (!validInk(run)) return false
+  if (!validInk(run) || !validDeferred(run)) return false
   return [run.ruledOut, run.marked].every((map) =>
     Object.entries(map || {}).every(
       ([k, values]) =>

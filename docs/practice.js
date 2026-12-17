@@ -16,18 +16,24 @@ const errTypes = ['审题遗漏', '知识遗忘', '选错方法', '条件判断'
 let pendingStart = null,
   activeClock = null
 const elapsed = (n) => Math.floor(n / 60) + ':' + String(Math.floor(n % 60)).padStart(2, '0')
-function start(qs, mode, name, limit = 0, scope = null) {
+function start(qs, mode, name, limit = 0, scope = null, delayed = mode === 'two') {
   if (!qs.length) {
     toast('当前范围没有题目，请换一个范围。')
     return
   }
   const keys = [...new Set(qs.map((q) => q.key))]
   const run = currentRun()
-  if (run?.mode === mode && JSON.stringify(run.keys) === JSON.stringify(keys)) {
+  if (
+    run?.mode === mode &&
+    !!run.deferred === !!delayed &&
+    (run.limit || 0) === limit &&
+    JSON.stringify(run.keys) === JSON.stringify(keys)
+  ) {
     jump('run')
     return
   }
   pendingStart = { keys, mode, name: name || modeNames[mode], limit, scope }
+  if (delayed) pendingStart.deferred = { flagged: {}, onPaper: {}, assessed: {}, duration: null }
   if (run) {
     pop(
       '还有一组训练未完成',
@@ -81,7 +87,7 @@ function pauseTime() {
 }
 function startClock() {
   const run = currentRun()
-  if (!run || route !== 'run' || document.hidden) return
+  if (!run || route !== 'run' || document.hidden || freezeRun(run)) return
   const key = run.keys[run.index]
   if (!run.results[key] && !activeClock) activeClock = { run, key, at: Date.now() }
 }
@@ -91,6 +97,10 @@ function showTime() {
   if (!clock || !run) return
   const key = run.keys[run.index],
     sec = (run.time[key] || 0) + (activeClock ? (Date.now() - activeClock.at) / 1000 : 0)
+  if (freezeRun(run)) {
+    clock.textContent = '用时 ' + elapsed(run.deferred.duration)
+    return
+  }
   let text = elapsed(sec)
   if (run.limit) {
     const total = Math.floor((Date.now() - run.start) / 1000)
@@ -313,6 +323,7 @@ pages.run = () => {
   }
   const q = currentQ(),
     out = run.results[q.key]
+  if (run.deferred) return timedSession(run, q)
   const blind = ['two', 'diagnostic', 'chapter', 'stage'].includes(run.mode)
   const keyboard =
     q.type === 'pick' && !out
@@ -368,6 +379,7 @@ function submit(skipped) {
     q = currentQ(),
     key = q.key
   if (run.results[key]) return
+  if (run.deferred) return handlers.paperNext()
   let a = run.draft[key]
   if (!skipped) {
     if (q.type === 'pick' && a == null) {
@@ -390,6 +402,14 @@ function submit(skipped) {
     }
   }
   pauseTime()
+  storeAnswer(run, q, skipped, a)
+  save()
+  render(false)
+  $('feedback').scrollIntoView({ block: 'nearest' })
+}
+function storeAnswer(run, q, skipped, a) {
+  const key = q.key
+  if (run.results[key]) return
   const help = !!run.help[key],
     ok = !skipped && grade(q, a),
     time = Math.round(run.time[key] || 0)
@@ -402,9 +422,6 @@ function submit(skipped) {
     response: skipped ? '' : String(q.type === 'pick' ? q.ans[a] : run.draft[key] || '').slice(0, 1600),
   }
   record(q, ok, help, time, run.mode, run.results[key])
-  save()
-  render(false)
-  $('feedback').scrollIntoView({ block: 'nearest' })
 }
 handlers.finish = () => {
   const r = currentRun()
@@ -426,7 +443,9 @@ handlers.finish = () => {
     weak,
     limit: r.limit,
     scope: r.scope,
-    duration: Math.round((Date.now() - r.start) / 1000),
+    duration: r.deferred?.duration ?? Math.round((Date.now() - r.start) / 1000),
+    flags: r.deferred ? Object.keys(r.deferred.flagged).filter((k) => r.deferred.flagged[k]) : [],
+    delayed: !!r.deferred,
   })
   db.reports = db.reports.slice(0, 50)
   delete db.runs[ss()]

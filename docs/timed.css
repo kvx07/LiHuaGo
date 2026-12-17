@@ -1,0 +1,173 @@
+.timed-head,
+.timed-steps,
+.delivery-score,
+.timed-head > div {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.timed-head {
+  justify-content: space-between;
+  font-size: 15px;
+  padding-top: 4px;
+  margin-top: 8px;
+  border-top: 1px solid var(--line);
+}
+.timed-head span,
+.delivery-score span,
+.paper-tip {
+  color: #536d68;
+  font-size: 14px;
+}
+.timed-steps {
+  gap: 9px;
+  margin: 8px 0 22px;
+}
+.timed-steps button {
+  position: relative;
+  min-width: 43px;
+  height: 41px;
+  padding: 0 7px;
+  border-radius: 8px;
+  border: 1px solid #d6e1dc;
+  color: #355653;
+  background: white;
+  font: 550 15px system-ui;
+  font-variant-numeric: tabular-nums;
+}
+.timed-steps button:hover {
+  background: var(--light);
+}
+.timed-steps .answered {
+  background: #daede4;
+  border-color: #daede4;
+  color: #145849;
+}
+.timed-steps .invalid {
+  background: #fff0dc;
+  border-color: #edb28c;
+  color: #944a22;
+}
+.timed-steps .active {
+  border-color: var(--deep);
+  box-shadow: 0 0 0 1px var(--deep);
+}
+.timed-steps i {
+  position: absolute;
+  background: #ec8849;
+  border: 2px solid var(--paper);
+  border-radius: 2px;
+  top: -5px;
+  right: -4px;
+  width: 12px;
+  height: 12px;
+}
+.timed-controls .actions {
+  gap: 18px;
+}
+#flagCurrent[aria-pressed='true'] {
+  color: var(--warm);
+}
+#flagCurrent[aria-pressed='true'] svg {
+  fill: #efa45859;
+}
+.paper-tip {
+  line-height: 1.75;
+  margin-top: 18px;
+}
+.on-paper {
+  display: inline-flex;
+  align-items: center;
+  min-height: 38px;
+  margin: 5px 0 0;
+}
+.delivery-score b {
+  font-size: 24px;
+  color: var(--deep);
+}
+.handover .timed-steps {
+  margin: 16px 0;
+}
+.handover small {
+  display: block;
+  line-height: 1.7;
+  margin: 10px 0 22px;
+}
+.handover .actions {
+  justify-content: flex-end;
+}
+.run .answerbar.timed-controls .text {
+  min-height: 43px;
+}
+@media (max-width: 580px) {
+  .timed-head {
+    padding-top: 9px;
+    gap: 4px;
+    font-size: 14px;
+  }
+  .timed-head span {
+    font-size: 13px;
+  }
+  .timed-head > div {
+    gap: 9px;
+  }
+  .timed-head .text {
+    font-size: 13px;
+  }
+  .timed-steps {
+    gap: 7px;
+    margin: 8px 0 17px;
+  }
+  .timed-steps button {
+    min-width: 37px;
+    height: 38px;
+    font-size: 14px;
+  }
+  .timed-controls .actions {
+    gap: 12px;
+  }
+  .run .answerbar.timed-controls {
+    gap: 8px;
+    flex-direction: row;
+    align-items: center;
+  }
+  .run .answerbar.timed-controls .primary {
+    width: auto;
+    padding: 9px 15px;
+    flex: 0 1 auto;
+  }
+  .run .answerbar.timed-controls .actions {
+    flex: auto;
+  }
+  .handover .actions {
+    gap: 7px;
+  }
+  .handover .btn {
+    padding: 8px 13px;
+  }
+}
+@media (max-width: 365px) {
+  .run .answerbar.timed-controls .primary {
+    padding: 9px 10px;
+    gap: 4px;
+    font-size: 14px;
+  }
+  .run .timed-controls .actions {
+    gap: 7px;
+  }
+  .run .timed-controls .text {
+    font-size: 13px;
+    gap: 4px;
+  }
+  .timed-controls .btn svg {
+    display: none;
+  }
+  .timed-head b {
+    display: none;
+  }
+  .handover .btn {
+    font-size: 14px;
+    padding: 9px 10px;
+  }
+}

@@ -91,7 +91,13 @@ function entry(run, q, out) {
     '</b></label><small>' +
     (locked ? '已锁定' : '也可在纸上完成') +
     '</small></div>' +
-    '<textarea id="answer" maxlength="1600" placeholder="写出依据、列式和结论，完成后逐点核对。" ' +
+    '<textarea id="answer" maxlength="1600" placeholder="' +
+    (locked
+      ? out?.skip
+        ? '本题已跳过'
+        : '请对照纸上的作答核对要点'
+      : '写出依据、列式和结论，完成后逐点核对。') +
+    '" ' +
     (locked ? 'readonly' : '') +
     '>' +
     esc(draft) +
@@ -144,6 +150,7 @@ function updateChoices() {
     off.setAttribute('aria-pressed', String(excluded))
   }
   save()
+  if (r.deferred) refreshPaper()
 }
 handlers.pick = (a) => {
   const run = currentRun(),
@@ -223,6 +230,7 @@ function wireAnswers(run, q) {
     run.draft[key] = input.value
     if (q.type === 'number') numberMessage(q)
     if ($('charCount')) $('charCount').textContent = input.value.length + ' / 1600'
+    if (run.deferred) refreshPaper()
     save()
   }
 }
