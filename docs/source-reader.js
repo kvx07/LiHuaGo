@@ -49,11 +49,11 @@ function setupPaperReader(item) {
   function mountChem() {
     host.innerHTML = `<div class="chem-read">
     <div class="reader-tools">
-    ${chem.hasCrop ? `<button type="button" class="text" id="readWhole">${icon('layers', 16)}${active.whole ? '只看本题' : '查看整页'}</button>` : ''}
+    ${chem.hasCrop && !chem.bounds ? `<button type="button" class="text" id="readWhole">${icon('layers', 16)}${active.whole ? '只看本题' : '查看整页'}</button>` : ''}
     <button type="button" class="text" id="growPhoto">${icon('expand', 16)}全屏读题</button>
     <button type="button" class="text muted" id="cutPhoto">收起题图</button></div>
     <div id="examImages" tabindex="0" aria-label="题面与必要材料"></div>
-    <small>${esc(credit)}　${examLink(chem.full, '在新页打开', '原卷题面', '')}</small>
+    <small>${esc(credit)}　${examLink(chem.full, chem.bounds ? '在外站查看含解析的原页' : '在新页打开', '原卷题面', '')}${followingPages(chem)}</small>
     </div>`
     $('growPhoto').onclick = () => openReader(item)
     $('cutPhoto').onclick = () => {
@@ -65,7 +65,7 @@ function setupPaperReader(item) {
         active.whole = !active.whole
         mountChem()
       }
-    const image = (src, caption) => {
+    const image = (src, caption, fallback = chem.full, bounds = null) => {
       const box = document.createElement('div'),
         img = new Image()
       box.className = 'loading-source'
@@ -75,7 +75,18 @@ function setupPaperReader(item) {
       img.alt = caption + '，' + examLabel(item)
       img.onload = () => {
         box.className = 'photo-loaded'
-        box.replaceChildren(img)
+        if (bounds) {
+          if (bounds[0] !== img.naturalWidth || bounds[1] !== img.naturalHeight) {
+            box.className = 'photo-error'
+            box.textContent = '原图版式有变化，暂不展示，避免提前露出答案。'
+            return
+          }
+          const frame = document.createElement('div')
+          frame.className = 'only-stem'
+          frame.style.aspectRatio = bounds[0] + ' / ' + bounds[2]
+          frame.append(img)
+          box.replaceChildren(frame)
+        } else box.replaceChildren(img)
         if ($('examImages')?.contains(box) && $('modal').open && $('modal').classList.contains('big-picture'))
           refreshReader()
       }
@@ -85,13 +96,26 @@ function setupPaperReader(item) {
           '暂时无法加载' +
           esc(caption) +
           '。请联网后重试，或查看' +
-          examLink(chem.full, '原卷页', '原题上下文', '') +
+          examLink(fallback, '原卷页', '原题上下文', '') +
           '。'
       }
       img.src = src
     }
-    if (chem.context) image(chem.context, '共用材料')
-    image(active.whole ? chem.full : chem.url, active.whole ? '整页' : '题图')
+    if (chem.lead) {
+      const material = document.createElement('p')
+      material.className = 'reader-context'
+      material.textContent = '共用材料　' + chem.lead
+      $('examImages').append(material)
+    }
+    if (chem.context) image(chem.context, '共用材料', chem.context, chem.contextBounds)
+    const pageMode = (active.whole && !chem.bounds) || !chem.hasCrop
+    image(
+      pageMode ? chem.full : chem.url,
+      pageMode ? '第 ' + chem.page + ' 页' : '题图',
+      chem.full,
+      chem.bounds
+    )
+    if (pageMode) chem.next.forEach((url, i) => image(url, '第 ' + (chem.page + i + 1) + ' 页', url))
   }
   if (chem && active.photos) return mountChem()
   if (book && local?.paper === item.p.id) {
@@ -111,7 +135,9 @@ function setupPaperReader(item) {
     return
   }
   const hint = chem
-    ? '点击后从外站读取题图，可随时收起。'
+    ? chem.bounds
+      ? '点击后从外站读取题图，先遮住下方解析。'
+      : '点击后从外站读取题图，可随时收起。'
     : `先打开学生卷，找到第 ${book?.label || item.num} 题。${navigator.pdfViewerEnabled !== false ? '也可选择已下载的 PDF 在这里对照。' : '请在阅读器与答题页之间切换。'}`
   const open = chem
     ? `<button class="btn primary" type="button" id="readHere">${icon('eye', 17)}在这里看原题</button>`

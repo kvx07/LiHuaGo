@@ -18,7 +18,8 @@ def check(browser,url):
         if '__q3.webp' in req.url:
             route.fulfill(status=503,body='Unavailable')
             return
-        route.fulfill(content_type='image/svg+xml',body='<svg xmlns="http://www.w3.org/2000/svg" width="1075" height="420"><text x="25" y="45">42.</text></svg>')
+        height=400 if '__q4.webp' in req.url else 420
+        route.fulfill(content_type='image/svg+xml',body=f'<svg xmlns="http://www.w3.org/2000/svg" width="1075" height="{height}"><text x="25" y="45">42.</text></svg>')
     pg.route('https://*.doubao.link/**',image)
     pg.goto(url,timeout=50000)
     go=lambda path:pg.evaluate('value=>jump(value)',path)
@@ -64,6 +65,39 @@ def check(browser,url):
     click('#readHere')
     pg.wait_for_selector('#examImages .photo-loaded:nth-child(2)')
     assert pg.locator('#examImages .photo-loaded').count()==2
+    for code,n,pages in [('12',1,[3,4]),('17',2,[7,8,9])]:
+        go(('sheet/C/one-' if code=='12' else 'item/C/')+'C2025-贵州-'+code)
+        click('#readHere')
+        pg.wait_for_selector('#examImages .photo-loaded:nth-child('+str(n+1)+')')
+        assert [int(url.rsplit('__p',1)[1].split('.')[0]) for url in js("Array.from($('examImages').querySelectorAll('img'),im=>im.src)")]==pages
+        click('#growPhoto')
+        assert pg.locator('#readerPhoto img').count()==n+1
+        act('close')
+        click('#cutPhoto')
+    go('sheet/C/one-C2025-广西-4')
+    click('#readHere')
+    pg.wait_for_selector('#examImages .only-stem')
+    assert pg.locator('#readWhole').count()==0 and '硅胶' in pg.locator('.reader-context').inner_text()
+    def masked(id):
+        return pg.locator(id+' .only-stem').evaluate("""f=>{
+            const image=f.querySelector('img').getBoundingClientRect(),box=f.getBoundingClientRect()
+            return image.height>1 && Math.abs(box.height/image.height-156/400)<0.005 &&
+              ['clip','hidden'].includes(getComputedStyle(f).overflow) && Math.abs(box.top-image.top)<1
+        }""")
+    assert masked('#examImages')
+    click('#growPhoto')
+    assert masked('#readerPhoto')
+    click('#readerLarger')
+    assert masked('#readerPhoto')
+    act('close')
+    go('sheet/C/one-C2025-广西-5')
+    click('#readHere')
+    pg.wait_for_selector('#examImages .photo-error')
+    assert '版式' in pg.locator('.photo-error').inner_text() and not pg.locator('#examImages img').count()
+    go('sheet/C/one-C2025-天津-2')
+    click('#readHere')
+    pg.wait_for_selector('#examImages .photo-loaded')
+    assert '__p' in requests[-1] and pg.locator('#readWhole').count()==0
     go('sheet/P/P2022-山东')
     if js('navigator.pdfViewerEnabled'):
         pg.locator('#localPaper').set_input_files({'name':'local-test.pdf','mimeType':'application/pdf','buffer':pg.pdf()})

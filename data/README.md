@@ -118,9 +118,29 @@
 | 2024 | 河北 | 18 | 4 | 0 | [河北卷原题及图版](https://github.com/wangshangdian/gaokao-physics-chemistry-md/blob/58cb4b9e29b3d546ff02336a34229124a40b6f59/%E5%8C%96%E5%AD%A6/2024_%E6%B2%B3%E5%8C%97%E5%8D%B7_%E5%8C%96%E5%AD%A6/%E9%A2%98%E7%9B%AE.md) |  |
 | 2024 | 湖北 | 19 | 4 | 0 | [湖北卷原题](https://github.com/qingshuo/China-Gaokao-Papers-Collection/blob/b33ea3dd5427afa963a944808d3a6c0183fc454e/papers/2024/HB/%E5%8C%96%E5%AD%A6/%E6%B9%96%E5%8C%97%E5%8C%96%E5%AD%A6-%E8%AF%95%E9%A2%98-p.pdf) |  |
 | 2024 | 山东 | 20 | 5 | 0 | [GitHub · chenghuaning](https://github.com/chenghuaning/Gaokao_Chemistry/blob/ee1a660c3a287ff3dcc44b16cc9856142d5a7edf/%E8%AF%95%E5%8D%B7%E4%B8%8E%E7%BB%83%E4%B9%A0%E9%A2%98/%E9%AB%98%E8%80%83/2024/2024%E5%B9%B4%E5%B1%B1%E4%B8%9C%E9%AB%98%E8%80%83%E5%8C%96%E5%AD%A6%E8%AF%95%E5%8D%B7%E8%AF%95%E9%A2%98%E7%9C%9F%E9%A2%98%E5%8F%8A%E7%AD%94%E6%A1%88%E8%AF%A6%E8%A7%A3%EF%BC%88%E7%B2%BE%E6%A0%A1%E6%89%93%E5%8D%B0%E7%89%88%EF%BC%89.pdf) |  |
+| 2025 | 安徽 | 18 | 4 | 0 | [化学真题地图 · 公开整理版](https://my.feishu.cn/file/UwxibpHSJopmOBxe78HcgQI1n4c) |  |
+| 2025 | 北京 | 19 | 0 | 0 | [化学真题地图 · 公开整理版](https://my.feishu.cn/file/EKIobO11ooPe8gxYb8Oc6bjwnUc) |  |
+| 2025 | 重庆 | 18 | 4 | 0 | [化学真题地图 · 公开整理版](https://my.feishu.cn/file/Bpxkb3wtDok2uWxKtivcVIczndc) |  |
+| 2025 | 福建 | 14 | 4 | 0 | [化学真题地图 · 公开整理版](https://my.feishu.cn/file/MlQKbUbzNoEQSdxF7Uhcbh9xnGb) |  |
+| 2025 | 甘肃 | 18 | 0 | 0 | [中国高考真题收集 · 公开整理版](https://github.com/qingshuo/China-Gaokao-Papers-Collection/blob/b33ea3dd5427afa963a944808d3a6c0183fc454e/papers/2025/GS/%E5%8C%96%E5%AD%A6/2025%E5%B9%B4%E9%AB%98%E8%80%83%E7%94%98%E8%82%83%E5%8C%96%E5%AD%A6.pdf) |  |
+| 2025 | 广东 | 20 | 4 | 0 | [化学真题地图 · 公开整理版](https://my.feishu.cn/file/UGgdb1HHfouxgWx90mIcE2wlnef) |  |
+| 2025 | 广西 | 18 | 4 | 0 | [化学真题地图 · 公开整理版](https://my.feishu.cn/file/QVrAbeyNUoW07Txf1WacPFI6n0b) |  |
+| 2025 | 贵州 | 18 | 4 | 0 | [化学真题地图 · 公开整理版](https://my.feishu.cn/file/GPF8bCufqoF7W8xTEzccZYmQnSY) |  |
+| 2025 | 海南 | 19 | 5 | 0 | [化学真题地图 · 公开整理版](https://my.feishu.cn/file/IuSVbIgs8oS3vcxp3IPciMYFnKd) |  |
 | 2025 | 河北 | 18 | 0 | 0 | [河北卷原题及图版](https://github.com/wangshangdian/gaokao-physics-chemistry-md/blob/58cb4b9e29b3d546ff02336a34229124a40b6f59/%E5%8C%96%E5%AD%A6/2025_%E6%B2%B3%E5%8C%97%E5%8D%B7_%E5%8C%96%E5%AD%A6/%E9%A2%98%E7%9B%AE.md) |  |
+| 2025 | 河南 | 18 | 0 | 0 | [中国高考真题收集 · 公开整理版](https://github.com/qingshuo/China-Gaokao-Papers-Collection/blob/b33ea3dd5427afa963a944808d3a6c0183fc454e/papers/2025/HA/%E5%8C%96%E5%AD%A6/2025%E5%B9%B4%E9%AB%98%E8%80%83%E6%B2%B3%E5%8D%97%E5%8C%96%E5%AD%A6%E5%8D%B7%E5%AE%8C%E6%95%B4%E7%89%88.pdf) |  |
+| 2025 | 黑吉辽蒙 | 19 | 0 | 0 | [中国高考真题收集 · 公开整理版](https://github.com/qingshuo/China-Gaokao-Papers-Collection/blob/b33ea3dd5427afa963a944808d3a6c0183fc454e/papers/2025/LN/%E5%8C%96%E5%AD%A6/2025%E5%B9%B4%E9%AB%98%E8%80%83%E5%8C%96%E5%AD%A6%E9%BB%91%E5%90%89%E8%BE%BD%E8%92%99.pdf) |  |
+| 2025 | 湖北 | 19 | 4 | 0 | [化学真题地图 · 公开整理版](https://my.feishu.cn/file/R4EKbR1jIoLtwGxL6ZRcDOQdn3d) |  |
+| 2025 | 湖南 | 18 | 4 | 0 | [化学真题地图 · 公开整理版](https://my.feishu.cn/file/GFGkbj2vMoiiWIxymQ0cEiEJnZe) |  |
 | 2025 | 江苏 | 17 | 4 | 0 | [江苏卷原题与参考答案](https://github.com/qingshuo/China-Gaokao-Papers-Collection/blob/b33ea3dd5427afa963a944808d3a6c0183fc454e/papers/2025/JS/%E5%8C%96%E5%AD%A6/2025%E5%B9%B4%E9%AB%98%E8%80%83%E6%B1%9F%E8%8B%8F%E5%8C%96%E5%AD%A6.pdf) |  |
+| 2025 | 江西 | 18 | 4 | 0 | [化学真题地图 · 公开整理版](https://my.feishu.cn/file/GwknbcwTOoh5ZpxyI6zcYwGdnad) |  |
 | 2025 | 山东 | 20 | 0 | 0 | [山东卷 · 公开试题整理](https://github.com/qingshuo/China-Gaokao-Papers-Collection/blob/b33ea3dd5427afa963a944808d3a6c0183fc454e/papers/2025/SD/%E5%8C%96%E5%AD%A6/2025%E5%B9%B4%E9%AB%98%E8%80%83%E5%B1%B1%E4%B8%9C%E5%8C%96%E5%AD%A6.pdf) |  |
+| 2025 | 陕晋青宁 | 18 | 0 | 0 | [化学真题地图 · 公开整理版](https://my.feishu.cn/file/HDV4bKYVAo9zy1xWAUNckt8SnIg) |  |
+| 2025 | 四川 | 19 | 4 | 0 | [化学真题地图 · 公开整理版](https://my.feishu.cn/file/UHe1baGuQoQPoQxFBJKcNnJ7nKd) |  |
+| 2025 | 天津 | 16 | 4 | 0 | [化学真题地图 · 公开整理版](https://my.feishu.cn/file/YDhJbg9lNoTISJxSqHBcC9AMnFf) |  |
+| 2025 | 云南 | 18 | 4 | 0 | [化学真题地图 · 公开整理版](https://my.feishu.cn/file/Ii2Rb9vbUoBogmxuLKOcK0hrnAe) |  |
+| 2025 | 浙江（1月） | 20 | 0 | 0 | [化学真题地图 · 公开整理版](https://my.feishu.cn/file/QFdzbwP34onH4LxeX8McrHu5nvD) |  |
+| 2025 | 浙江（6月） | 20 | 0 | 0 | [化学真题地图 · 公开整理版](https://my.feishu.cn/file/GoiRbiKKFoYJCwxLEzyc9NTInue) |  |
 | 2026 | 北京 | 19 | 5 | 0 | [化学真题地图 · 公开整理版](https://my.feishu.cn/file/LCgmbk0KMo6T2yxHS51cGIP4nqd) |  |
 | 2026 | 重庆 | 18 | 4 | 0 | [化学真题地图 · 公开整理版](https://my.feishu.cn/file/VvB8bfaX3oAY24x1sDHcox6MnVg) |  |
 | 2026 | 福建 | 14 | 0 | 0 | [化学真题地图 · 公开整理版](https://my.feishu.cn/file/CXFUbFUhPotmkmx4PoMclaydnIH) |  |
@@ -173,11 +193,22 @@
 - 2023 湖北 第 7 题　公开索引字母与选项不符。按题给低温溶解、回温不稳定的事实，D 与题意矛盾。
 - 2024 湖北 第 2 题　部分索引的选项错位，按本卷选项判 D。涂漆是用外层屏障隔绝环境。
 - 2024 湖北 第 4 题　按本卷选项判 B。中性配体不改变 Cu⁺ 所在配离子的总电荷。
+- 2025 安徽 第 6、7 题　关于氨的共用材料在第 5 题下方。
+- 2025 安徽 第 11 题　速率式和部分选项的角标缺失。仅利用曲线辨认峰值和平衡值的区别。
+- 2025 重庆 第 18 题　公开整理版开头药名等文字缺失，合成路线中 A、D、E 的结构仍可辨读。
+- 2025 甘肃 第 11 题　公开整理版答案栏误标 A。按逐项解析和化学方程式核定 D，铁与硫酸铜反应生成二价铁。
+- 2025 河南 第 17 题　整理版反应Ⅰ的固体物态符号有误。按学生卷第 9 页，CaCO₃、CaO 均为固态，不写入气体分压式。
 - 2025 江苏 第 7 题　公开索引与原卷不一致。分馏依据沸点差异，D 的密度解释错误，题问正确项，按 C 计。
+- 2025 江西 第 2、7、11、14 题　公开题图中部分公式、结论或分数坐标未正常显示。保留可核实的推断方法，不作自动判分。
+- 2025 江西 第 4 题　公开解析对带电氮与质子亲和力的解释有误，缺少可靠答案。仅比较结构前后变化。
+- 2025 江西 第 9 题　对洗脱前镍离子所处状态的描述有歧义，且公开解析与图示不符。仅研读工作原理。
 - 2025 山东 第 4 题　对照选项和配液体积核定 B，不能用单刻度 500 mL 容量瓶定量配出 400 mL。
 - 2025 山东 第 10 题　依原题顺序和分压平衡核定 D。
 - 2025 山东 第 11 题　部分索引漏选。灼烧与移液两项均符合要求，按 AD 计。
 - 2025 山东 第 15 题　部分索引漏选。由两种固相的溶解平衡复算，按 CD 计。
+- 2025 陕晋青宁 第 12 题　配套解析末句误写 C，答案栏和逐项分析均指向 B。应把格氏试剂缓慢滴入苯甲酰氯溶液。
+- 2025 浙江（6月） 第 7、12、17 题　公开整理版有选项中的粒子或公式缺失。仅作方法研读，解题以题图中可辨条件为限。
+- 2025 浙江（6月） 第 14 题　配套解析将双苯环偶联产物误读成了单苯环原料。此处根据图中电荷及氧化数守恒判断，保留研读，不参与判分。
 - 2026 重庆 第 11 题　本题按中学常用的简化模型讨论。若考虑 HSO₄⁻ 的生成，不能直接将总硫酸根浓度用作游离浓度。
 - 2026 福建 第 2、3 题　反应路线在前一组末尾，请先看第 1 题后的图。
 - 2026 甘肃 第 6、7 题　配合物的两幅结构在第 5 题下方。
@@ -194,6 +225,11 @@
 - 2026 四川 第 14 题　公开索引缺字母，配套详解列 D，按半径关系复算新参数约 1.44。
 - 2026 浙江（1月） 第 12 题　参考解析以 OH⁻ 跨膜补给阳极为前提，仅凭两侧均为 KOH 的示意图无法排除其他工作方式。
 - 2026 浙江（1月） 第 13 题　题图 C 项印为乙酸，配套解析按乙醇处理。电离式按 B 讲解，本题不自动评分。
+- 2025 上海 第 2、8 题　回忆版的部分条件或选项缺失。仅按第一步所示的可逆反应讨论，不参与评分。
+- 2025 上海 第 4 题　回忆题面中键的符号未显示，按配套的题型说明统计 σ 键。
+- 2025 上海 第 10 题　灯丝用途的选项未完整保留。这里区分发光时的要求与加工时的要求。
+- 2025 上海 第 16 题　缺晶胞参数，仅列出密度表达式。
+- 2025 上海 第 33、34、35、36 题　题面跨页。第 7 页为操作和主要反应，第 8 页接仪器、终点与计算。
 - 2026 上海 第 25 题　配位键计数在不同回忆整理版中采用不同结构表示。仅讨论可直接确认的作用力。
 - 2026 上海 第 26 题　回忆版给出的热力学数值与配套结论相矛盾，只作数据一致性练习，不据此判断 Cu⁺ 实际稳定性。
 - 2026 上海 第 27 题　公开框架的氨系数不满足氮守恒，按电子守恒与原子守恒分别校核。

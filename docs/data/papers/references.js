@@ -71,14 +71,14 @@ function sourceNote(item) {
   return null
 }
 // A link is displayed only if the exact file was checked. No third-party scripts
-// or images run inside the app. Multi-part questions can share an earlier stem.
+// run in the app. An opt-in reader can load images for a shared stem and a question.
 function chemistrySource(item) {
   const { p, num } = item
   if (p.sub !== 'C') return null
   const map = chemistryLedger[p.id],
     row = map?.[num]
   if (!row) return null
-  const [crop, page, answer, letter, enabled, prior] = row
+  const [crop, page, answer, letter, enabled, prior, more = 0, bounds = null, lead = ''] = row
   const file = (key) => (key ? chemistryFiles[key[0]] + key[1] + '.webp' : '')
   const context = prior && map[prior]
   return {
@@ -86,8 +86,12 @@ function chemistrySource(item) {
     hasCrop: !!crop,
     page: page[1] + 1,
     full: file(page),
+    next: Array.from({ length: more }, (_, index) => file([page[0], page[1] + index + 1])),
     context: context ? file(context[0] || context[1]) : '',
     prior,
+    bounds,
+    lead,
+    contextBounds: context?.[7],
     analysis: file(answer),
     choice: letter,
     enabled: !!enabled && !p.extra,

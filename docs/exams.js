@@ -27,10 +27,11 @@ function examSource(item) {
       (image.context ? examLink(image.context, '共用材料', '题组所需的前文', 'prior-paper') : '') +
       examLink(
         image.url,
-        image.hasCrop ? '看原题图' : '原卷第 ' + image.page + ' 页',
+        image.bounds ? '外站原题与解析' : image.hasCrop ? '看原题图' : '原卷第 ' + image.page + ' 页',
         '化学真题地图 · 公开题面，含图与选项',
         'student-paper chemical-paper'
-      )
+      ) +
+      (image.hasCrop ? '' : followingPages(image))
     )
   const booklet = studentBooklet(item)
   if (booklet) {
@@ -45,6 +46,11 @@ function examSource(item) {
     'original-paper'
   )
 }
+function followingPages(image) {
+  return image.next
+    .map((url, i) => examLink(url, '续页 ' + (image.page + i + 1), '接上页的题图或选项', 'next-paper'))
+    .join('')
+}
 function sourceCredit(item) {
   const note = sourceNote(item)
   const chem = chemistrySource(item)
@@ -52,6 +58,7 @@ function sourceCredit(item) {
   const other = chem
     ? [
         chem.hasCrop ? examLink(chem.full, '题面第 ' + chem.page + ' 页', '查看上下文', 'whole-page') : '',
+        chem.hasCrop ? followingPages(chem) : '',
         chem.analysis ? examLink(chem.analysis, '参考解析', '外部整理版本，以题设为准', 'chem-explain') : '',
       ].join('')
     : ''

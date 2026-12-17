@@ -24,6 +24,19 @@ OUTPUT = ROOT / "docs/data/papers/chem-sources.js"
 KINDS = (("imgQ", "pages_q", "q"), ("img", "pages", "p"), ("imgA", "pages_a", "as"))
 
 
+def dimensions(data):
+    # Verify expected display geometry without decoding or redistributing the scan.
+    kind = data[12:16]
+    if kind == b"VP8 ":
+        return [int.from_bytes(data[i:i+2], "little") & 16383 for i in (26, 28)]
+    if kind == b"VP8L":
+        value = int.from_bytes(data[21:25], "little")
+        return [1 + ((value >> shift) & 16383) for shift in (0, 14)]
+    if kind == b"VP8X":
+        return [int.from_bytes(data[i:i+3], "little") + 1 for i in (24, 27)]
+    raise ValueError("无法确认题图的尺寸")
+
+
 def check_file(cache, path, kind, expected, fetch):
     name = f"{kind}-{sha256(path.encode()).hexdigest()[:16]}.webp"
     local = cache / name
@@ -37,17 +50,18 @@ def check_file(cache, path, kind, expected, fetch):
     data = local.read_bytes()
     if data[:4] != b"RIFF" or data[8:12] != b"WEBP" or sha256(data).hexdigest() != expected:
         raise ValueError(f"文件摘要不符 {path}")
+    return dimensions(data)
 
 
 def inspect(args):
-    identifiers, addresses, sources = set(), {}, {}
+    identifiers, addresses, sources, geometry = set(), {}, {}, {}
     stems, notes, answers = [], {}, 0
     with LEDGER.open(encoding="utf-8-sig", newline="") as f:
         reader = csv.reader(f)
         next(reader)
         for line, row in enumerate(reader, 2):
-            if len(row) != 12:
-                raise ValueError(f"第 {line} 行应为 12 列")
+            if len(row) != 16:
+                raise ValueError(f"第 {line} 行应为 16 列")
             paper, num, answer, scored, prior, note, *refs = row
             key = f"{paper}-{num}"
             if not re.fullmatch(r"C202[2-6]-[^/ ]+-[1-9]\d?", key) or key in identifiers:
@@ -58,7 +72,19 @@ def inspect(args):
             if prior and (not prior.isdecimal() or int(prior) >= int(num)):
                 raise ValueError(f"同题组编号错误 {key}")
             parts = []
-            for index, (kind, folder, suffix) in enumerate(KINDS):
+            pages, hashes = refs[6].split(), refs[7].split()
+            mask, lead = refs[8:10]
+            if mask:
+                match = re.fullmatch(r"(\d+)x(\d+):(\d+)", mask)
+                if not match or not refs[0]:
+                    raise ValueError(f"题区尺寸格式有误 {key}")
+                mask = list(map(int, match.groups()))
+                if not (100 <= mask[0] and 20 <= mask[2] < mask[1]):
+                    raise ValueError(f"题区尺寸超出题图 {key}")
+            if len(pages) != len(hashes) or len(pages) > 6:
+                raise ValueError(f"续页与文件摘要不对应 {key}")
+            refs = refs[:6] + [s for pair in zip(pages, hashes) for s in pair]
+            for index, (kind, folder, suffix) in enumerate(KINDS + (KINDS[1],) * len(pages)):
                 url, digest = refs[index * 2:index * 2 + 2]
                 if not url and not digest and index != 1:
                     parts.append(None)
@@ -73,12 +99,18 @@ def inspect(args):
                 if url in addresses and addresses[url] != digest:
                     raise ValueError(f"同一链接存在不同的文件摘要 {key} {path}")
                 if url not in addresses and args.cache:
-                    check_file(args.cache, path, kind, digest, args.fetch_missing)
+                    geometry[url] = check_file(args.cache, path, kind, digest, args.fetch_missing)
+                if index == 0 and mask and args.cache and geometry[url] != mask[:2]:
+                    raise ValueError(f"显示范围与题图尺寸不一致 {key}")
                 addresses[url] = digest
                 before, number = url[:-len(match[3])-5], int(match[3])
                 if before not in stems:
                     stems.append(before)
-                parts.append([stems.index(before), number])
+                slot = stems.index(before)
+                if index < 3:
+                    parts.append([slot, number])
+                elif parts[1] != [slot, number - (index - 2)]:
+                    raise ValueError(f"续页必须来自同一份试卷并与前页连续 {key}")
             if note:
                 notes[key] = note
             answers += int(scored)
@@ -88,6 +120,12 @@ def inspect(args):
             if number >= len(table):
                 table.extend([None] * (number + 1 - len(table)))
             table[number] = [*parts, answer, int(scored), int(prior or 0)]
+            if pages or mask or lead:
+                table[number].append(len(pages))
+            if mask or lead:
+                table[number].append(mask or None)
+            if lead:
+                table[number].append(lead)
 
     def row_js(value):
         return json.dumps(value, ensure_ascii=False, separators=(",", ":"))
