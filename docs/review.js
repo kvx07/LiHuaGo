@@ -110,37 +110,6 @@ pages.review = () => {
     recallPanel() +
     '</aside></div>'
 }
-handlers.diag = () => {
-  pop(
-    subjects[ss()] + '入岛诊断',
-    '<p>用 6 道短题检查基础判断和计算。不会的题可以直接跳过，完成后按失分点推荐下一关。</p><label class="field">当前学习范围<select id="diagScope"><option value="main">必修与选择性必修</option><option value="comp">只看必修</option><option value="first">必修第一册</option></select></label><div class="actions">' +
-      action('开始诊断', 'diagnose') +
-      '</div>'
-  )
-}
-handlers.diagnose = () => {
-  const chosen = $('diagScope').value
-  const pool = mainS().filter(
-    (s) =>
-      s.priority < 3 &&
-      (chosen === 'first' ? s.ch.i === 0 : chosen === 'comp' ? s.ch.book.startsWith('必修') : true)
-  )
-  const bybook = []
-  for (const s of shuffle(pool).sort(byFocus)) {
-    bybook[s.ch.i] ??= []
-    bybook[s.ch.i].push(s)
-  }
-  const first = bybook.filter(Boolean).map((s) => s[0]),
-    rest = shuffle(pool.filter((s) => !first.includes(s))).sort(byFocus)
-  const list = [...first, ...rest].slice(0, 6)
-  const qs = list.map(
-    (s, i) =>
-      s.qs.find((q) => q.level === i % 2 && q.type !== 'written') ||
-      s.qs.find((q) => q.type !== 'written') ||
-      s.qs[0]
-  )
-  start(qs, 'diagnostic')
-}
 handlers.due = () => {
   const qs = subQuestions().filter(due)
   if (!qs.length) {

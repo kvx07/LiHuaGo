@@ -1,10 +1,22 @@
 // The two disciplines share a shoreline. Draw on an integer grid, then scale with nearest-neighbour pixels.
 function drawCoast(canvas, chemistry = false) {
-  const ctx = canvas.getContext('2d'),
+  const target = canvas.getContext('2d', { alpha: false }),
     w = 560,
     h = 154
   canvas.width = w
   canvas.height = h
+  function layer() {
+    const el = document.createElement('canvas')
+    el.width = w
+    el.height = h
+    return el
+  }
+  const sky = layer(),
+    floating = layer(),
+    horizon = layer(),
+    headland = layer(),
+    foreground = layer()
+  let ctx = sky.getContext('2d')
   let n = 5908
   const r = (m) => Math.floor(((n = (1664525 * n + 1013904223) >>> 0) / 4294967296) * m)
   const rect = (x, y, a, b, c) => {
@@ -44,8 +56,8 @@ function drawCoast(canvas, chemistry = false) {
     red = '#cf5637',
     orange = '#fa9151'
   const fill = ctx.createLinearGradient(0, 0, 0, 106)
-  fill.addColorStop(0, chemistry ? '#9ac4ce' : '#8ecadd')
-  fill.addColorStop(0.7, '#e0eded')
+  fill.addColorStop(0, chemistry ? '#94b9d5' : '#73bfd7')
+  fill.addColorStop(0.65, chemistry ? '#ffd4a7' : '#d8eded')
   fill.addColorStop(1, '#fff2d3')
   rect(0, 0, w, h, fill)
   function cloud(x, y, width) {
@@ -67,14 +79,21 @@ function drawCoast(canvas, chemistry = false) {
     rect(x - 11, y + 3, 24, 1, paper)
     rect(x + width - 16, y + 3, 32, 1, paper)
   }
+  ctx = floating.getContext('2d')
   cloud(253, 51, 73)
   cloud(335, 70, 47)
   cloud(458, 57, 103)
   cloud(522, 24, 51)
   cloud(216, 84, 66)
+  ctx = sky.getContext('2d')
+  const halo = ctx.createRadialGradient(358, 43, 15, 358, 43, 65)
+  halo.addColorStop(0, '#ffea9866')
+  halo.addColorStop(1, '#ffe1b100')
+  rect(282, 0, 160, 109, halo)
   disc(359, 43, 15, '#fff1bb')
   disc(359, 43, 13, '#fff4ce')
   rect(337, 51, 34, 1, paper)
+  ctx = horizon.getContext('2d')
   for (let j = 0; j < 3; j++) {
     for (let x = 146; x < 560; x++) {
       let d = Math.sin(x * 0.061 + j * 2.1) * 7 + Math.sin(x * 0.122 + j) * 2.6 + Math.sin(x * 0.37 + j) * 1.1
@@ -85,8 +104,15 @@ function drawCoast(canvas, chemistry = false) {
         Math.max(0, 1 - Math.abs(x - [488, 523, 545][j]) / 62) * 32 +
         d
       let y = Math.min(108, Math.round(t / 2) * 2)
-      if (y < 106) rect(x, y, 1, 107 - y, ['#abcdd0', '#83b4bb', '#6e9fa6'][j])
-      if (j == 1 && r(3) == 0) rect(x, y - r(3), 1, 4, '#83b4bb')
+      if (y < 106)
+        rect(
+          x,
+          y,
+          1,
+          107 - y,
+          (chemistry ? ['#debba8', '#bd9f98', '#849598'] : ['#abcdd0', '#83b4bb', '#6e9fa6'])[j]
+        )
+      if (j == 1 && r(3) == 0) rect(x, y - r(3), 1, 4, chemistry ? '#bd9f98' : '#83b4bb')
     }
   }
   for (let x = 0; x < 560; x++)
@@ -135,8 +161,7 @@ function drawCoast(canvas, chemistry = false) {
     rect(x - 4 * s, y + 1, 8 * s, 1, deep)
     rect(x - 2, y + 3, 10, 1, paper)
   }
-  boat(330, 123, 1.2)
-  boat(376, 111, 0.7)
+  ctx = headland.getContext('2d')
   function tree(x, y, s, c1, c2) {
     rect(x - 1, y - s, 2, s, navy)
     for (let k = 0; k < 5; k++) {
@@ -247,7 +272,6 @@ function drawCoast(canvas, chemistry = false) {
     line(x - 9, 20, x, 12, orange)
     rect(x - 11, 20, 22, 2, navy)
     rect(x, 5, 1, 9, navy)
-    rect(x + 1, 5, 6, 3, red)
   } else {
     rect(429, 54, 49, 44, navy)
     rect(431, 55, 44, 42, paper)
@@ -276,6 +300,28 @@ function drawCoast(canvas, chemistry = false) {
       y = Math.max(98, 139 - (x - 390) * 0.69) + r(9)
     rect(x, y, 3 + r(9), 4 + r(5), [green, pine, '#578948', '#739944'][r(4)])
   }
+  // Light on the ridge and a wooden stair to the landing stage.
+  for (let i = 0; i < 31; i++) {
+    let x = 418 + r(80),
+      y = 102 + r(7)
+    rect(x, y, 1, 2, deep)
+    rect(x - 1, y - 1, 2, 1, [sun, orange, paper, lime][r(4)])
+  }
+  for (let i = 0; i < 11; i++) {
+    const x = 432 - i * 4,
+      y = 110 + i * 3
+    if (i % 2 === 0) {
+      rect(x, y - 4, 1, 7, navy)
+      line(x, y - 3, x + 8, y - 9, deep)
+    }
+    rect(x, y, 10, 3, navy)
+    rect(x + 1, y + 1, 9, 2, '#905a3e')
+    rect(x, y, 10, 1, '#e8bb71')
+  }
+  rect(376, 142, 20, 3, navy)
+  rect(376, 142, 20, 1, '#f5be73')
+  for (const x of [378, 386]) rect(x, 140, 2, 10, navy)
+  ctx = foreground.getContext('2d')
   for (let i = 0; i < 17; i++)
     tree(478 + r(90), 163 + r(12), 32 + r(46), [navy, '#1f4648', pine][r(3)], '#447761')
   for (let i = 0; i < 20; i++) {
@@ -284,22 +330,105 @@ function drawCoast(canvas, chemistry = false) {
     disc(x, y, 3 + r(8), pine)
     rect(x, y - 6, 5, 2, green)
   }
-  for (let [x, y] of [
+  const mist = ctx.createLinearGradient(147, 0, 323, 15)
+  mist.addColorStop(0, '#e8f1e9')
+  mist.addColorStop(0.37, '#e8f1e9e8')
+  mist.addColorStop(0.77, '#e8f1e933')
+  mist.addColorStop(1, '#e8f1e900')
+  rect(0, 0, w, h, mist)
+
+  // A few frames of the same explorer used on the map.
+  const walker = layer()
+  pixelArt.draw(walker.getContext('2d'), 'player', 0, 0)
+  const ripples = Array.from({ length: 82 }, () => [248 + r(190), 108 + r(47), 2 + r(8), r(60)])
+  const flock = [
     [319, 36],
     [309, 31],
     [329, 29],
     [392, 60],
     [398, 57],
     [276, 67],
-  ]) {
-    rect(x - 2, y, 2, 1, navy)
-    rect(x, y + 1, 1, 1, navy)
-    rect(x + 1, y, 2, 1, navy)
+  ]
+  ctx = target
+  ctx.imageSmoothingEnabled = false
+  function frame(t) {
+    const wave = (a, period, phase = 0) => Math.round(a * Math.sin(phase + (t * Math.PI * 2) / period))
+    ctx.drawImage(sky, 0, 0)
+    ctx.drawImage(floating, wave(17, 1050), 0)
+    ctx.drawImage(horizon, 0, 0)
+    for (const [x, y, len, phase] of ripples) {
+      const d = (phase + t) % 60
+      if (d > 44) continue
+      const u = x - Math.floor(d / 7)
+      rect(
+        u,
+        y,
+        Math.round(len * Math.sin(d / 14)),
+        1,
+        Math.abs(u - 360) < 13 ? '#fff9c5' : d > 30 ? '#86d3bd' : '#caebd6'
+      )
+      if (len > 7 && d > 16 && d < 20) rect(u + 3, y - 1, 1, 3, sun)
+    }
+    boat(330 + wave(31, 812), 123 + wave(1, 44), 1.2)
+    boat(376 - wave(15, 658), 111 + wave(1, 43, 3), 0.7)
+    flock.forEach(([x, y], i) => {
+      const speed = i < 3 ? 440 : i < 5 ? 310 : 510
+      x += wave(i < 3 ? 27 : 18, speed)
+      y += wave(3, 144, i * 0.8)
+      const flap = wave(1, 14, i)
+      rect(x - 2, y, 2, 1, navy)
+      rect(x, y + 1, 1, 1, navy)
+      rect(x + 1, y, 2, 1, navy)
+      if (flap !== 0) {
+        rect(x - 3, y + flap, 1, 1, navy)
+        rect(x + 3, y + flap, 1, 1, navy)
+      }
+    })
+    // The beacon sweeps behind the tower. The research station has an unlit roof.
+    if (!chemistry) {
+      const size = wave(100, 196)
+      const glow = ctx.createLinearGradient(456, 28, 456 + (size || 1), 28)
+      glow.addColorStop(0, '#fff7bb94')
+      glow.addColorStop(1, '#fff8c500')
+      poly(
+        [
+          [456, 25],
+          [456 + size, 13],
+          [456 + size, 46],
+          [456, 31],
+        ],
+        glow
+      )
+    }
+    for (let i = 0; i < 5; i++) {
+      const d = (t + i * 12) % 60
+      ctx.globalAlpha = 0.55 * (1 - d / 60)
+      const x = 495 + Math.round(d * d * 0.004) + wave(1, 65, i),
+        y = 74 - Math.floor(d * 0.36)
+      rect(x - 1, y, 3 + Math.floor(d / 12), 2, paper)
+      rect(x, y - 1, 2 + Math.floor(d / 14), 1, paper)
+    }
+    ctx.globalAlpha = 1
+    ctx.drawImage(headland, 0, 0)
+    if (!chemistry) {
+      for (let j = 0; j < 10; j++) {
+        const y = 5 + wave(1, 15, -j * 0.52)
+        rect(457 + j, y, 1, 4, j < 4 ? red : '#c24432')
+        rect(457 + j, y, 1, 1, orange)
+      }
+      rect(451 + wave(1, 196), 24, 2, 5, t % 98 < 14 ? paper : sun)
+    } else {
+      for (let i = 0; i < 5; i++) {
+        const d = (t + 14 * i) % 90
+        if (d < 51) rect(436 + i * 8, 71, 3, 10, d < 43 ? '#ffca72' : '#f6a859')
+      }
+    }
+    ctx.save()
+    ctx.translate(447, 84 + wave(1, 52))
+    ctx.scale(-1, 1)
+    ctx.drawImage(walker, 0, 0, 24, 24, 0, 0, 22, 22)
+    ctx.restore()
+    ctx.drawImage(foreground, 0, 0)
   }
-  const mist = ctx.createLinearGradient(135, 0, 335, 15)
-  mist.addColorStop(0, '#e8f1e9')
-  mist.addColorStop(0.37, '#e8f1e9e8')
-  mist.addColorStop(0.77, '#e8f1e933')
-  mist.addColorStop(1, '#e8f1e900')
-  rect(0, 0, w, h, mist)
+  islandMotion.register(canvas, frame)
 }

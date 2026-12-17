@@ -1,6 +1,16 @@
 'use strict'
 const $ = (id) => document.getElementById(id)
 const glyphs = {
+  play: 'M7 4v16l13-8Z',
+  strike: 'M3 12h18M16 6c-3-4-11-3-10 1 .2 2 2.4 2.7 5 3.2m3 3.7c7 2.2 1.6 9-6 5.2L6 18',
+  undo: 'M3 10l6-6M3 10l6 6M3 10h11q7 0 7 6v3',
+  redo: 'M21 10l-6-6m6 6-6 6m6-6H10q-7 0-7 6v3',
+  minus: 'M4 12h16',
+  hand: 'M6 13V7a2 2 0 0 1 4 0V5a2 2 0 0 1 4 0v2a2 2 0 0 1 4 0v4a2 2 0 0 1 4 0v3q0 7-7 7h-3q-3 0-5-2l-5-6q-1-4 2-2l2 2Z',
+  pause: 'M8 4v16M16 4v16',
+  expand: 'M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5',
+  pin: 'M20 10c0 5-8 12-8 12s-8-7-8-12a8 8 0 0 1 16 0ZM15 10a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z',
+  list: 'M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01',
   chart: 'M4 3v18h17M8 16v-4m5 4V5m5 11V9',
   path: 'M6 9a3 3 0 1 0 0-6 3 3 0 0 0 0 6Zm12 12a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM9 6h8a3 3 0 0 1 0 6H7a3 3 0 0 0 0 6h8',
   external: 'M13 4h7v7M20 4 10 14M9 5H4v15h15v-5',
@@ -66,7 +76,7 @@ function btn(label, act, cls = 'btn', attrs = '') {
 const action = (label, act, k = 'arrow') => btn(label + icon(k, 17), act, 'btn primary')
 const navs = [
   ['home', '学习台'],
-  ['course', '全部课程'],
+  ['course', '关卡地图'],
   ['exams', '真题库'],
   ['lab', '实验室'],
   ['review', '复习'],
@@ -91,8 +101,10 @@ function jump(p, replace = false) {
 }
 function pop(title, body) {
   const m = $('modal')
+  m.setAttribute('aria-labelledby', 'modalTitle')
+  m.className = ''
   m.innerHTML =
-    '<div class="modalbar"><h2>' +
+    '<div class="modalbar"><h2 id="modalTitle">' +
     esc(title) +
     '</h2>' +
     btn(icon('x', 21), 'close', 'ico', 'aria-label="关闭"') +
@@ -106,6 +118,8 @@ function closePop() {
 }
 function render(scroll = true) {
   pauseTime()
+  chartRoutes.clear()
+  islandMotion.reset()
   viewToken++
   closePop()
   const parts = location.hash.replace(/^#\/?/, '').split('/')
@@ -144,7 +158,7 @@ function render(scroll = true) {
         esc(subjects[db.subject]) +
         '训练</span><div class="spacer"></div>' +
         btn('保存并退出', 'leave', 'btn quiet')
-      : '<nav>' +
+      : '<nav aria-label="主要功能">' +
         navs
           .map(
             ([k, label]) =>
@@ -209,6 +223,7 @@ function init() {
   })
   render()
 }
+handlers.motion = islandMotion.toggle
 handlers.close = closePop
 handlers.go = (p) => jump(p)
 handlers.sub = (k) => {
@@ -273,9 +288,10 @@ function skillLine(s, i, showchapter = false) {
   return (
     '<div class="studyrow">' +
     btn(
-      '<span class="idx">' +
-        (ok ? icon('check') : (i + 1 + '').padStart(2, '0')) +
-        '</span><span class="skillmain"><b>' +
+      (showchapter
+        ? '<span class="chapter-symbol">' + pixelArt(s.code, 35) + '</span>'
+        : '<span class="idx">' + (ok ? icon('check') : (i + 1 + '').padStart(2, '0')) + '</span>') +
+        '<span class="skillmain"><b>' +
         esc(s.name) +
         '</b><small>' +
         esc(showchapter ? s.ch.title : s.lead) +
@@ -325,193 +341,8 @@ handlers.star = (key, el) => {
 function currentRun() {
   return db.runs[db.subject]
 }
-function recommended() {
-  const list = subSkills()
-    .filter((s) => !s.custom && s.priority < 3)
-    .sort(byFocus)
-  const last = bySkill[db.last[ss()]]
-  const next = last?.ch.list.filter((s) => !s.custom && !complete(s)).sort(byFocus)[0]
-  return [...new Set([next, ...list].filter(Boolean))]
-}
 const mainS = () => subSkills().filter(mainline)
 const ss = () => db.subject
-function hero(s) {
-  const run = currentRun(),
-    link = run ? 'resume' : 'learn:' + s.id
-  const name = run ? run.name : s.name,
-    desc = run
-      ? '已完成 ' + Object.keys(run.results).length + ' / ' + run.keys.length + ' 题，继续上次的进度。'
-      : s.lead
-  return (
-    '<section class="hero"><canvas id="coast" aria-hidden="true"></canvas><div class="story"><div class="eyebrow"><span class="signal"></span>' +
-    (run ? '继续上次训练' : db.last[ss()] ? '下一关' : '今日推荐') +
-    '<span class="slash">/</span>' +
-    esc(run ? subjects[ss()] : s.ch.title) +
-    '</div><h1 class="' +
-    (name.length > 9 ? 'long' : '') +
-    '">' +
-    esc(name) +
-    '</h1><p>' +
-    esc(desc) +
-    '</p><div class="actions">' +
-    action(run ? '继续训练' : '开始闯关', link) +
-    (run
-      ? btn(icon('target') + '入岛诊断', 'diag', 'text')
-      : btn(icon('book') + '看讲解', 'go:lesson/' + s.id, 'text')) +
-    '</div></div></section>'
-  )
-}
-pages.home = () => {
-  const sub = ss(),
-    recs = recommended(),
-    s = recs.find((s) => !complete(s)) || recs[0]
-  const pending = subQuestions().filter(due),
-    wrong = subQuestions().filter(missed)
-  const todo = db.focus?.[sub]?.map((id) => bySkill[id]).filter((s) => s && !complete(s)) || []
-  const spotlight = todo[0] || s
-  const chosen = [...new Set([...todo, ...recs.filter((a) => !complete(a)), ...recs])]
-    .filter((t) => t !== spotlight || currentRun())
-    .slice(0, 5)
-  const total = subQuestions().filter(won).length
-  $('app').innerHTML =
-    hero(spotlight) +
-    '<div class="split"><section>' +
-    cardsHeader(todo.length ? '诊断后建议补练' : '重点训练', 'go:exams', '查看考频') +
-    '<div class="surface list">' +
-    chosen.map((a, i) => skillLine(a, i, true)).join('') +
-    '</div></section>' +
-    '<aside>' +
-    cardsHeader('复习计划', 'go:review', '查看计划') +
-    '<div class="surface reviewlist">' +
-    [
-      ['target', '入岛诊断', '六题定位薄弱考点', 'diag'],
-      ['repeat', '到期回顾', pending.length ? pending.length + ' 题待复习' : '完成练习后自动安排', 'due'],
-      ['layers', '阶段复习', '按章节查漏补缺', 'config:stage'],
-      ['book', '一轮复习', sub === 'P' ? '梳理模型与适用条件' : '梳理题型和解题方法', 'config:one'],
-      ['time', '二轮复习', '跨章节限时综合', 'config:two'],
-    ]
-      .map(([ic, t, d, a]) =>
-        btn(
-          '<span class="sq">' +
-            icon(ic, 21) +
-            '</span><span class="skillmain"><b>' +
-            t +
-            '</b><small>' +
-            d +
-            '</small></span>' +
-            icon('right', 15),
-          a,
-          'shortcut'
-        )
-      )
-      .join('') +
-    '</div><div class="rowhead"><h2>学习记录</h2>' +
-    btn('详细记录' + icon('right', 14), 'report', 'text muted') +
-    '</div><div class="surface stats">' +
-    [
-      ['已独立完成', total, 'report'],
-      ['待订正', wrong.length, 'go:errors'],
-      ['已过关', subSkills().filter(complete).length, 'go:course'],
-    ]
-      .map(([t, n, a]) => btn('<strong>' + n + '</strong><small>' + t + '</small>', a, 'stat'))
-      .join('') +
-    '</div></aside></div>'
-  drawCoast($('coast'), sub === 'C')
-}
-let courseState = { sub: null, search: '', book: 0, only: false }
-pages.course = (code) => {
-  const ch = chapters[code],
-    sub = ss(),
-    isDeep = ch && ch.sub === sub
-  if (courseState.sub !== sub || isDeep)
-    courseState = { sub, book: isDeep ? ch.i : 0, only: false, search: '' }
-  const st = courseState
-  $('app').innerHTML =
-    title(
-      sub === 'P' ? '物理模型与方法' : '化学题型与方法',
-      mainS().length + ' 个主线考点，另含选修与综合专题。点考点看讲解，或直接闯关。',
-      '<div class="actions">' +
-        btn(icon('chart') + '按考频选课', 'go:exams', 'text') +
-        btn(icon('target') + '入岛诊断', 'diag', 'btn') +
-        '</div>'
-    ) +
-    '<div class="tools"><label class="search">' +
-    icon('search') +
-    '<input id="search" type="search" placeholder="搜索章节、题型或知识点" aria-label="搜索课程"></label><label class="toggle"><input id="only" type="checkbox">只看主攻</label></div><div class="catalog"><div id="books"></div><div id="units"></div></div>'
-  $('search').value = st.search
-  $('only').checked = st.only
-  $('search').oninput = (e) => {
-    st.search = e.target.value.trim()
-    catalog()
-  }
-  $('only').onchange = (e) => {
-    st.only = e.target.checked
-    catalog()
-  }
-  catalog(code)
-}
-function catalog(code) {
-  const st = courseState
-  $('books').innerHTML =
-    books[ss()]
-      .map(([b], i) =>
-        btn(esc(b) + icon('right', 14), 'book:' + i, (!st.search && i === st.book ? 'active' : '') + ' book')
-      )
-      .join('') + btn('全部册次', 'book:-1', 'book' + (st.book < 0 && !st.search ? ' active' : ''))
-  const results = Object.values(chapters)
-    .filter((ch) => ch.sub === ss() && (st.search || st.book < 0 || ch.i === st.book))
-    .map((ch) => [
-      ch,
-      ch.list
-        .filter(
-          (s) =>
-            (!st.only || s.priority === 1) &&
-            (!st.search ||
-              [s.name, s.lead, s.why, s.rule, s.trap, ch.title, ch.book]
-                .join('')
-                .toLowerCase()
-                .includes(st.search.toLowerCase()))
-        )
-        .sort(byFocus),
-    ])
-    .filter((a) => a[1].length)
-  $('units').innerHTML =
-    results
-      .map(
-        ([ch, list], j) =>
-          '<details class="surface unit" ' +
-          (code ? (code === ch.code ? 'open' : '') : j === 0 || st.search ? 'open' : '') +
-          '><summary><small>' +
-          (st.search || st.book === -1 ? esc(ch.book) + ' · ' : '') +
-          '第 ' +
-          ch.num +
-          ' 章</small><strong>' +
-          esc(ch.title) +
-          '</strong><span>' +
-          list.filter(complete).length +
-          ' / ' +
-          list.length +
-          '</span>' +
-          icon('down', 16) +
-          '</summary><div class="list">' +
-          list.map((s, i) => skillLine(s, i)).join('') +
-          '</div><div class="actions unitfoot">' +
-          btn('本章速记' + icon('book', 16), 'memorize:' + ch.code, 'text') +
-          btn('章节测试' + icon('arrow', 16), 'chapter:' + ch.code, 'text') +
-          '</div></details>'
-      )
-      .join('') || blank('没有匹配的考点', '换个关键词或取消主攻筛选。', '恢复全部课程', 'resetcourse')
-}
-handlers.book = (i) => {
-  courseState.book = +i
-  courseState.search = ''
-  $('search').value = ''
-  catalog()
-}
-handlers.resetcourse = () => {
-  courseState = { sub: ss(), book: -1, search: '', only: false }
-  pages.course()
-}
 function principle(s) {
   return (
     '<div class="concept"><strong>' +

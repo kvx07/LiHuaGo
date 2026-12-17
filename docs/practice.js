@@ -16,7 +16,7 @@ const errTypes = ['审题遗漏', '知识遗忘', '选错方法', '条件判断'
 let pendingStart = null,
   activeClock = null
 const elapsed = (n) => Math.floor(n / 60) + ':' + String(Math.floor(n % 60)).padStart(2, '0')
-function start(qs, mode, name, limit = 0) {
+function start(qs, mode, name, limit = 0, scope = null) {
   if (!qs.length) {
     toast('当前范围没有题目，请换一个范围。')
     return
@@ -27,7 +27,7 @@ function start(qs, mode, name, limit = 0) {
     jump('run')
     return
   }
-  pendingStart = { keys, mode, name: name || modeNames[mode], limit }
+  pendingStart = { keys, mode, name: name || modeNames[mode], limit, scope }
   if (run) {
     pop(
       '还有一组训练未完成',
@@ -54,6 +54,7 @@ handlers.replace = () => {
     start: Date.now(),
   })
   pendingStart = null
+  if (run.mode === 'diagnostic' && run.scope) db.scope[ss()] = run.scope
   run.keys.forEach((k) => {
     const q = questions[k]
     if (q.type === 'pick') run.order[k] = shuffle(q.ans.map((a, i) => i))
@@ -141,72 +142,162 @@ function answerText(q) {
   if (q.type === 'pick') return esc(q.ans[0])
   if (q.type === 'written')
     return '<ol>' + q.ans.points.map((p) => '<li>' + esc(p) + '</li>').join('') + '</ol>'
-  return esc(q.ans)
-}
-function entry(run, q, out) {
-  const draft = run.draft[q.key],
-    saved = out ? ' disabled' : ''
-  if (q.type === 'pick')
-    return (
-      '<div class="options">' +
-      run.order[q.key]
-        .map((a, i) => {
-          const active = draft === a,
-            tone = out ? (a === 0 ? 'right' : active ? 'bad' : '') : active ? 'selected' : ''
-          return btn(
-            '<span>' +
-              'ABCD'[i] +
-              '</span><div>' +
-              esc(q.ans[a]) +
-              '</div>' +
-              (tone === 'right' ? icon('check') : tone === 'bad' ? icon('x') : ''),
-            'pick:' + a,
-            'option ' + tone,
-            'aria-pressed="' + active + '"' + saved
-          )
-        })
-        .join('') +
-      '</div>'
-    )
-  if (q.type === 'number')
-    return (
-      '<label class="numeric"><span>填写数值</span><input id="answer" type="text" autocomplete="off" inputmode="text" maxlength="64" placeholder="仅填数字，不带单位" value="' +
-      esc(draft) +
-      '" ' +
-      saved +
-      '></label>'
-    )
-  let html =
-    '<label class="written"><span>请在纸上作答，或在下方写下关键步骤</span><textarea id="answer" maxlength="1600" placeholder="列出依据、过程和结果，完成后逐点评分。" ' +
-    (run.revealed[q.key] || out ? 'readonly' : '') +
-    '>' +
-    esc(draft) +
-    '</textarea></label>'
-  if (run.revealed[q.key] || out) {
-    html +=
-      '<div class="rubric"><strong>按得分点自评</strong><p class="muted">只勾选已独立写出的步骤，等价解法也可计入。</p>' +
-      q.ans.points
-        .map(
-          (p, i) =>
-            '<label><input type="checkbox" name="point" value="' +
-            i +
-            '" ' +
-            ((out?.points ?? run.marked?.[q.key])?.includes(i) ? 'checked' : '') +
-            saved +
-            '>' +
-            esc(p) +
-            '</label>'
-        )
-        .join('') +
-      '</div>'
-  }
-  return html
+  return esc(q.ans) + (q.unit ? ' ' + esc(q.unit) : '')
 }
 function diagram(q) {
-  return q.s.sub === 'P' ? physicsFig(q) || drawPhysics(q) : chemistryFig(q) || drawChemistry(q)
+  return q.s.sub === 'P'
+    ? physicsFig(q) || drawPhysics(q) || physicsSupplement(q)
+    : chemistryFig(q) || drawChemistry(q) || chemistrySupplement(q)
 }
 function label(q) {
   return { pick: '单项选择', number: '数值填空', written: '纸笔作答' }[q.type]
+}
+function journeySteps(run) {
+  const lesson = run.mode === 'lesson'
+  return (
+    '<div class="steps ' +
+    (lesson ? 'ladder' : '') +
+    '" role="group" aria-label="题目导航">' +
+    run.keys
+      .map((k, j) => {
+        const completed = run.results[k],
+          active = j === run.index
+        const result = completed ? (completed.ok && !completed.help ? 'pass' : 'retry') : ''
+        const label =
+          '第 ' +
+          (j + 1) +
+          ' 题' +
+          (lesson ? '，' + stages[j] : '') +
+          (result === 'pass' ? '，独立完成' : result ? '，待补练' : '，未作答')
+        const picture =
+          result === 'pass'
+            ? icon('check', 16)
+            : result === 'retry'
+              ? icon('repeat', 15)
+              : lesson && active
+                ? pixelArt('player', 30)
+                : j + 1
+        return btn(
+          '<span>' + picture + '</span>' + (lesson ? stages[j] : ''),
+          'item:' + j,
+          (active ? 'active ' : '') + result,
+          'aria-label="' + label + '"' + (active ? ' aria-current="step"' : '')
+        )
+      })
+      .join('') +
+    '</div>'
+  )
+}
+function workHeading(run, q, blind) {
+  const s = q.s,
+    lesson = run.mode === 'lesson'
+  const topic = lesson ? s.ch.title : blind ? '独立作答' : s.name
+  return (
+    '<div class="worktop"><div class="work-title">' +
+    pixelArt(blind ? (run.mode === 'diagnostic' ? 'compass' : 'pencil') : s.code, 48) +
+    '<div><small>' +
+    subjects[ss()] +
+    '　/　' +
+    esc(topic) +
+    '</small><h1>' +
+    esc(run.name) +
+    '</h1></div></div>' +
+    '<div class="timer">' +
+    icon('time', 17) +
+    '<span id="clock"></span></div></div>'
+  )
+}
+function promptView(run, q) {
+  const index = run.index
+  return (
+    '<div class="prompt-side"><div class="between flex"><div class="eyebrow">' +
+    String(index + 1).padStart(2, '0') +
+    ' / ' +
+    run.keys.length +
+    '　' +
+    label(q) +
+    '</div>' +
+    '<div class="flex marking">' +
+    padButton(q) +
+    star(q) +
+    '</div></div><h2 class="stem">' +
+    esc(q.text) +
+    '</h2>' +
+    figureFrame(diagram(q), '放大题图与标注') +
+    '</div>'
+  )
+}
+function readyToSubmit(run, q, blind) {
+  const key = q.key,
+    view = run.revealed[key],
+    help = run.help[key] || 0
+  const available = !blind && !view
+  return (
+    (help
+      ? '<aside class="help"><b>第一步</b>　' +
+        esc(q.hint) +
+        (help === 2 ? hintLesson(q.s) + principle(q.s) : '') +
+        '</aside>'
+      : '') +
+    '<div class="answerbar"><div class="actions">' +
+    (available && help < 2 ? btn(icon('bulb') + (help ? '看图解与原理' : '给个提示'), 'help', 'text') : '') +
+    (!view ? btn('暂时不会', 'skip', 'text muted') : '') +
+    '</div>' +
+    action(q.type === 'written' ? (view ? '确认自评' : '核对步骤') : '提交答案', 'submit') +
+    '</div>' +
+    (available && !help
+      ? '<small class="hintnote">使用提示后，本题会安排独立复测。</small>'
+      : run.mode === 'diagnostic'
+        ? '<small class="hintnote">跳过的题会进入补练，先按自己的思路作答。</small>'
+        : '')
+  )
+}
+function afterAnswer(run, q, out) {
+  const s = q.s
+  const isEnd = Object.keys(run.results).length === run.keys.length
+  const feedback = out.ok
+    ? out.help
+      ? '在提示下完成'
+      : '独立完成'
+    : out.skip
+      ? '已跳过，来看看思路'
+      : '需要再练一次'
+  return (
+    '<section class="feedback ' +
+    (!out.ok ? 'retry' : out.help ? 'assisted' : '') +
+    '" id="feedback" role="status"><h3>' +
+    pixelArt(out.ok && !out.help ? 'badge' : 'idea', 29) +
+    feedback +
+    '<small>' +
+    elapsed(out.time) +
+    '</small></h3>' +
+    (q.type === 'number' ? '<p><b>正确数值</b>　' + answerText(q) + '</p>' : '') +
+    '<p>' +
+    esc(q.solution) +
+    '</p></section>' +
+    (!out.ok ? correction(q) : '') +
+    '<details class="memo" ' +
+    (!out.ok || q.level === 0 ? 'open' : '') +
+    '><summary>原理与适用条件' +
+    icon('down') +
+    '</summary>' +
+    principle(s) +
+    (s.custom
+      ? ''
+      : '<details class="solution"><summary>' +
+        icon('book', 16) +
+        '展开知识图解' +
+        icon('down', 15) +
+        '</summary>' +
+        hintLesson(s) +
+        '</details>') +
+    '</details><div class="answerbar"><div class="actions">' +
+    (s.custom ? '' : btn(icon('book', 16) + '讲解与真题', 'go:lesson/' + s.id, 'text')) +
+    (labFor(s) ? btn(icon('flask') + '去实验室', 'go:lab/' + labFor(s), 'text') : '') +
+    '</div>' +
+    action(isEnd ? '查看结果' : '下一题', isEnd ? 'finish' : 'next') +
+    '</div>'
+  )
 }
 pages.run = () => {
   const run = currentRun()
@@ -216,152 +307,31 @@ pages.run = () => {
     return
   }
   const q = currentQ(),
-    key = q.key,
-    s = q.s,
-    out = run.results[key],
-    i = run.index
-  const lesson = run.mode === 'lesson',
-    blind = ['two', 'diagnostic', 'chapter', 'stage'].includes(run.mode)
-  const written = q.type === 'written',
-    view = run.revealed[key]
-  const isEnd = Object.keys(run.results).length === run.keys.length
-  const topic = lesson
-    ? subjects[ss()] + '　/　' + s.ch.title
-    : blind && !out
-      ? subjects[ss()] + ' · 无提示训练'
-      : s.ch.title + '　/　' + s.name
-  let head =
-    '<div class="worktop"><div><small>' +
-    esc(topic) +
-    '</small><h1>' +
-    esc(run.name) +
-    '</h1></div><div class="timer">' +
-    icon('time', 17) +
-    '<span id="clock"></span></div></div>'
-  let bar =
-    '<div class="steps ' +
-    (lesson ? 'ladder' : '') +
-    '">' +
-    run.keys
-      .map((k, j) => {
-        const a = run.results[k]
-        return btn(
-          '<span>' + (a?.ok && !a.help ? icon('check', 15) : j + 1) + '</span>' + (lesson ? stages[j] : ''),
-          'item:' + j,
-          (i === j ? 'active ' : '') + (a ? (a.ok && !a.help ? 'pass' : 'retry') : ''),
-          'aria-label="第 ' + (j + 1) + ' 题"' + (i === j ? ' aria-current="step"' : '')
-        )
-      })
-      .join('') +
-    '</div>'
-  const prompt =
-    '<div class="between flex"><div class="eyebrow">' +
-    (i + 1 + '').padStart(2, '0') +
-    ' / ' +
-    run.keys.length +
-    '　' +
-    label(q) +
-    '</div>' +
-    star(q) +
-    '</div><h2 class="stem">' +
-    esc(q.text) +
-    '</h2>' +
-    diagram(q)
-  let body = entry(run, q, out)
-  if (!out) {
-    const help = run.help[key] || 0,
-      available = !blind && !view
-    if (help)
-      body +=
-        '<aside class="help"><b>第一步</b>　' +
-        esc(q.hint) +
-        (help === 2 ? hintLesson(s) + principle(s) : '') +
-        '</aside>'
-    body +=
-      '<div class="answerbar"><div class="actions">' +
-      (available && help < 2
-        ? btn(icon('bulb') + (help ? '看图解与原理' : '给个提示'), 'help', 'text')
-        : '') +
-      (!view ? btn('暂时不会', 'skip', 'text muted') : '') +
-      '</div>' +
-      action(written ? (view ? '确认自评' : '完成，核对步骤') : '提交答案', 'submit') +
-      '</div>'
-    if (available && !help) body += '<small class="hintnote">使用提示后，本题会安排独立复测。</small>'
-  } else {
-    body +=
-      '<section class="feedback ' +
-      (!out.ok ? 'retry' : out.help ? 'assisted' : '') +
-      '" id="feedback"><h3>' +
-      icon(out.ok ? 'check' : 'repeat', 21) +
-      (out.ok ? (out.help ? '在提示下完成' : '独立完成') : '需要再练一次') +
-      '<small>' +
-      elapsed(out.time) +
-      '</small></h3>' +
-      (q.type === 'number' ? '<p><b>正确数值</b>　' + answerText(q) + '</p>' : '') +
-      '<p>' +
-      esc(q.solution) +
-      '</p></section>' +
-      (!out.ok ? correction(q) : '') +
-      '<details class="memo" ' +
-      (!out.ok || q.level === 0 ? 'open' : '') +
-      '><summary>原理与适用条件' +
-      icon('down') +
-      '</summary>' +
-      principle(s) +
-      (s.custom
-        ? ''
-        : '<details class="solution"><summary>' +
-          icon('book', 16) +
-          '展开知识图解' +
-          icon('down', 15) +
-          '</summary>' +
-          hintLesson(s) +
-          '</details>') +
-      '</details>' +
-      '<div class="answerbar"><div class="actions">' +
-      (s.custom ? '' : btn(icon('book', 16) + '讲解与真题', 'go:lesson/' + s.id, 'text')) +
-      (labFor(s) ? btn(icon('flask') + '去实验室', 'go:lab/' + labFor(s), 'text') : '') +
-      '</div>' +
-      action(isEnd ? '查看结果' : '下一题', isEnd ? 'finish' : 'next') +
-      '</div>'
-  }
+    out = run.results[q.key]
+  const blind = ['two', 'diagnostic', 'chapter', 'stage'].includes(run.mode)
+  const keyboard =
+    q.type === 'pick' && !out
+      ? '<div class="keys-tip"><kbd>A</kbd> – <kbd>' +
+        'ABCD'[q.ans.length - 1] +
+        '</kbd> 选答　 <kbd>Shift</kbd> + 字母排除　 <kbd>Enter</kbd> 提交</div>'
+      : ''
   $('app').innerHTML =
     '<div class="work">' +
-    head +
-    bar +
-    '<article class="surface question">' +
-    prompt +
-    body +
-    '</article></div>'
-  const input = $('answer')
-  document.querySelectorAll('[name=point]').forEach(
-    (box) =>
-      (box.onchange = () => {
-        run.marked ??= {}
-        run.marked[key] = Array.from(document.querySelectorAll('[name=point]:checked'), (el) => +el.value)
-        save()
-      })
-  )
-  if (input)
-    input.oninput = () => {
-      run.draft[key] = input.value
-      save()
-    }
+    workHeading(run, q, blind && !out) +
+    journeySteps(run) +
+    '<article class="surface question"><div class="solve-grid">' +
+    promptView(run, q) +
+    '<div class="answer-side">' +
+    entry(run, q, out) +
+    (!out ? readyToSubmit(run, q, blind) : '') +
+    '</div></div>' +
+    (out ? afterAnswer(run, q, out) : '') +
+    '</article>' +
+    keyboard +
+    '</div>'
+  wireAnswers(run, q)
   startClock()
   showTime()
-}
-handlers.pick = (a, el) => {
-  const run = currentRun(),
-    q = currentQ()
-  if (run.results[q.key]) return
-  run.draft[q.key] = +a
-  save()
-  el.closest('.options')
-    .querySelectorAll('button')
-    .forEach((b) => {
-      b.classList.toggle('selected', b === el)
-      b.setAttribute('aria-pressed', b === el ? 'true' : 'false')
-    })
 }
 handlers.item = (i) => {
   pauseTime()
@@ -399,8 +369,7 @@ function submit(skipped) {
       toast('请先选择一个答案')
       return
     }
-    if (q.type === 'number' && !Number.isFinite(parseNumber(a))) {
-      toast('请输入有限数值，例如 0.25 或 3e-5')
+    if (q.type === 'number' && !numberMessage(q, true)) {
       $('answer').focus()
       return
     }
@@ -451,6 +420,7 @@ handlers.finish = () => {
     date: Date.now(),
     weak,
     limit: r.limit,
+    scope: r.scope,
     duration: Math.round((Date.now() - r.start) / 1000),
   })
   db.reports = db.reports.slice(0, 50)
@@ -503,11 +473,10 @@ pages.result = (id) => {
     '</small></div><div><strong>' +
     weak.length +
     '</strong><small>待巩固</small></div></div>' +
-    speedNote +
-    '<div class="actions">' +
-    cta +
-    btn('回学习台', 'go:home', 'btn') +
-    '</div></div>' +
+    (r.mode === 'diagnostic'
+      ? diagnosticBrief(r)
+      : speedNote + '<div class="actions">' + cta + btn('回学习台', 'go:home', 'btn') + '</div>') +
+    '</div>' +
     (r.weak.length
       ? '<div class="sect">' +
         cardsHeader('建议补练') +
@@ -539,7 +508,7 @@ pages.result = (id) => {
           '</summary><p>' +
           esc(questions[k].text) +
           '</p>' +
-          diagram(questions[k]) +
+          figureFrame(diagram(questions[k])) +
           (r.results[k].response ? '<p class="muted">你的作答　' + esc(r.results[k].response) + '</p>' : '') +
           '<b>' +
           answerText(questions[k]) +
@@ -560,17 +529,3 @@ handlers.redo = (id) => {
     'wrong'
   )
 }
-document.addEventListener('keydown', (e) => {
-  if (route !== 'run' || $('modal').open || e.isComposing || e.metaKey || e.ctrlKey || e.altKey) return
-  if (e.target === $('answer') && e.target.tagName === 'INPUT' && e.key === 'Enter') {
-    e.preventDefault()
-    submit(false)
-    return
-  }
-  if (e.target.closest('input,textarea,button,summary,select,a') || e.repeat) return
-  if (/^[1-4]$/.test(e.key)) document.querySelectorAll('.option')[+e.key - 1]?.click()
-  if (e.key === 'Enter') {
-    e.preventDefault()
-    document.querySelector('.answerbar .primary')?.click()
-  }
-})

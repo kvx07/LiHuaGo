@@ -79,7 +79,7 @@ function physicsFig(q) {
           box(-19, -30, 38, 30, sand) +
           arrow(19, -15, 90, -15, fire) +
           '</g>' +
-          txt(197, 14, 'F', fire) +
+          txt(201, 20, 'F', fire) +
           txt(70, 54, '木块重 10 N')
       )
     case 'P04-1_3':

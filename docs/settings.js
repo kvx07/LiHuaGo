@@ -86,11 +86,11 @@ function selectJSON(callback) {
     const file = input.files[0]
     if (!file) return
     try {
-      if (file.size > 3000000) throw Error()
+      if (file.size > 6000000) throw Error()
       const data = JSON.parse(await file.text())
       callback(data)
     } catch {
-      $('message').textContent = '无法读取文件。请检查 JSON 格式、章节和答案，文件应小于 3 MB。'
+      $('message').textContent = '无法读取文件。请检查 JSON 格式、章节和答案，文件应小于 6 MB。'
     }
   }
   input.click()
@@ -127,6 +127,44 @@ handlers.upload = () =>
     }
     replaceData({ ...db, custom: [...db.custom, ...extra] })
   })
+// Drawing files contain arrays of [palette index, x0 y0 ...] in a fixed 0–1000 space.
+function validInk(run) {
+  const ink = run.scratch || {}
+  return Object.keys(ink).every((key) => {
+    if (!run.keys.includes(key)) return false
+    const sheet = ink[key]
+    return ['figure', 'grid'].every((name) => {
+      const list = sheet?.[name]
+      return (
+        Array.isArray(list) &&
+        list.length <= 120 &&
+        list.every((pair) => {
+          if (!Array.isArray(pair) || pair.length !== 2 || ![0, 1, 2].includes(pair[0])) return false
+          const path = pair[1]
+          return (
+            Array.isArray(path) &&
+            path.length >= 2 &&
+            path.length <= 1600 &&
+            path.length % 2 === 0 &&
+            path.every((n) => Number.isInteger(n) && n >= 0 && n <= 1000)
+          )
+        })
+      )
+    })
+  })
+}
+function validAnswerTools(run) {
+  if (run.scope != null && !validScope(run.keys[0]?.[0], run.scope)) return false
+  if (!validInk(run)) return false
+  return [run.ruledOut, run.marked].every((map) =>
+    Object.entries(map || {}).every(
+      ([k, values]) =>
+        run.keys.includes(k) &&
+        Array.isArray(values) &&
+        values.every((n) => Number.isInteger(n) && n >= 0 && n < 12)
+    )
+  )
+}
 let backup
 handlers.restore = () =>
   selectJSON((obj) => {
@@ -148,7 +186,7 @@ handlers.restore = () =>
         'star',
         'last',
         'runs',
-        ...['practicalDone', 'examStudy', 'seen'].filter((k) => Object.hasOwn(x, k)),
+        ...['practicalDone', 'examStudy', 'seen', 'scope', 'focus'].filter((k) => Object.hasOwn(x, k)),
       ]
     if (
       !arrays.every((k) => Array.isArray(x[k])) ||
@@ -183,6 +221,8 @@ handlers.restore = () =>
           !r.draft ||
           !r.time
       ) ||
+      Object.entries(x.scope || {}).some(([sub, scope]) => !validScope(sub, scope)) ||
+      (x.motion != null && !['play', 'pause'].includes(x.motion)) ||
       Object.values(x.focus || {}).some(
         (list) => !Array.isArray(list) || list.some((id) => !/^([PC])\d\d-\d+$/.test(id))
       ) ||
@@ -208,6 +248,7 @@ handlers.restore = () =>
           !modes(r) ||
           !r.help ||
           !r.revealed ||
+          !validAnswerTools(r) ||
           !Number.isFinite(r.start) ||
           r.keys.some(
             (k) =>

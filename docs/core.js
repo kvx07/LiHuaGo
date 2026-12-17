@@ -97,6 +97,8 @@ const keyName = 'lihuago:1'
 function initial() {
   return {
     subject: 'P',
+    scope: {},
+    focus: {},
     answers: {},
     seen: {},
     practicalDone: {},
@@ -152,16 +154,49 @@ function record(q, correct, help, seconds, mode) {
   db.history = db.history.slice(0, 4500)
   return a
 }
-function parseNumber(str) {
-  str = String(str).normalize('NFKC').trim().replace(/[−﹣]/g, '-').replace(/。/g, '.')
-  if (!/^[+-]?(?:\d+\.?\d*|\.\d+)(e[+-]?\d+)?$/i.test(str)) return NaN
-  const v = Number(str)
-  return Number.isFinite(v) ? v : NaN
+// A deliberately small numeric language. Never evaluate arbitrary expressions.
+function parseNumber(str, unit = '') {
+  let text = String(str ?? '').trim()
+  if (!text || text.length > 96) return NaN
+  if (unit && text.endsWith(unit)) {
+    text = text.slice(0, -unit.length).trim()
+    unit = ''
+  }
+  text = text
+    .replace(/10([⁺⁻]?[⁰¹²³⁴⁵⁶⁷⁸⁹]+)/g, '10^$1')
+    .normalize('NFKC')
+    .replace(/[−﹣]/g, '-')
+    .replace(/。/g, '.')
+    .replace(/[⁄∕]/g, '/')
+    .replace(/\s*([/×*xX·^])\s*/g, '$1')
+  if (unit && text.endsWith(unit.normalize('NFKC')))
+    text = text.slice(0, -unit.normalize('NFKC').length).trim()
+  const decimal = (s) => {
+    if (!/^[+-]?(?:\d+\.?\d*|\.\d+)(e[+-]?\d+)?$/i.test(s)) return NaN
+    const n = Number(s)
+    if (!Number.isFinite(n) || (n === 0 && /[1-9]/.test(s.split(/[eE]/)[0]))) return NaN
+    return n
+  }
+  let factor = 1
+  const power = text.match(/^(?:(.+)[×*xX·])?10\^([+-]?\d{1,3})$/)
+  if (power) {
+    text = power[1] ?? '1'
+    if (/[eE]/.test(text)) return NaN
+    factor = 10 ** Number(power[2])
+    if (!factor || !Number.isFinite(factor)) return NaN
+  }
+  const parts = text.split('/')
+  if (parts.length > 2) return NaN
+  const a = decimal(parts[0]),
+    b = decimal(parts[1] ?? '1')
+  const value = (a / b) * factor
+  if (!Number.isFinite(value) || (!value && a !== 0)) return NaN
+  return value
 }
 function grade(q, answer) {
   if (q.type === 'pick') return answer === 0
   if (q.type === 'number') {
-    const a = parseNumber(answer)
+    const a = parseNumber(answer, q.unit)
     return Number.isFinite(a) && Math.abs(a - q.ans) <= Math.abs(q.ans) * 1e-8
   }
   return q.ans.points.every((_, i) => answer.includes(i))

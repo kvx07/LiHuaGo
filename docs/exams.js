@@ -354,7 +354,20 @@ function recallPanel() {
 }
 handlers.sprint = (kind) => {
   const marked = recallMarks(kind)
-  const source = route === 'exams' && kind === 'exam' ? selectedItems() : recallPool(kind)
+  let source = route === 'exams' && kind === 'exam' ? selectedItems() : recallPool(kind)
+  if (route === 'home') {
+    const topics = new Set(rangeSkills().map((s) => s.id))
+    source = source.filter((it) =>
+      kind === 'exam' ? it.ids.every((id) => topics.has(id)) : topics.has(it.id)
+    )
+    if (!source.length) {
+      pop(
+        '当前范围没有整题',
+        '<p>有些真题跨越了几个章节。可以先练这一阶段的模型辨认。</p>' + action('试试回忆', 'sprint:lesson')
+      )
+      return
+    }
+  }
   const score = (it) => (marked[it.key || it.id] === 1 ? 2 : marked[it.key || it.id] === 2 ? 0 : 1)
   const list = shuffle(source)
     .sort((a, b) => score(b) - score(a))

@@ -206,7 +206,14 @@ function chemistryFig(q) {
             .map(
               ([x, y]) =>
                 path('M48 ' + y + 'H' + x, grid, 1, '4 3') +
-                text(40, y + 5, String(81 - y).replace('-', '−'), ink, 'end', 13)
+                text(
+                  40,
+                  y + (y === 27 ? 1 : y === 39 ? 9 : 5),
+                  String(81 - y).replace('-', '−'),
+                  ink,
+                  'end',
+                  13
+                )
             )
             .join('') +
           path('M52 81H72C96 81 101 27 126 27S157 111 180 111S214 39 238 39S280 161 311 161H332', pine, 2.6) +
