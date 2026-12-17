@@ -28,13 +28,13 @@
 
 [样本卷与原卷链接](data/README.md) · [逐题索引 CSV](data/questions.csv) · [考点统计 CSV](data/topics.csv)
 
-2022 至 2026 年共 112 份新高考整卷，物理 96 份 1,524 题，化学 16 份 304 题。另收录 2026 江西物理卷的 14 道补充题，归档缺第 9 题，未计入整卷统计。各省卷公开情况不同，统计限于样本，不能推算全国命中率。真题速练给出题意摘要，先尝试说出切入点，再核对解题思路。完整图文与选项见逐题原卷链接。每道物理题同时给出学生卷 PDF 起始页码和固定版本 TeX 起始行。题库号与 PDF 编号不同时分别标注，可下载[原卷对照表](data/physics-sources.csv)查阅。个别化学卷为 DOCX 格式。
+2022 至 2026 年共 131 份新高考整卷，物理 96 份 1,524 题，化学 35 份 653 题。另有 2026 江西物理 14 题及上海化学等级考回忆版 29 题用于补充阅读，不计入整卷统计。各省卷公开情况不同，统计限于样本，不能推算全国命中率。真题速练给出题意摘要，先尝试说出切入点，再核对解题思路。完整图文与选项见逐题原卷链接。每道物理题同时给出学生卷 PDF 起始页码和固定版本 TeX 起始行。题库号与 PDF 编号不同时分别标注，可下载[原卷对照表](data/physics-sources.csv)查阅。[化学题源清单](data/chemistry-sources.csv)提供题图、原始页、部分解析与 SHA-256 摘要，注明核对依据。化学卷可直接看题图。部分完整卷存档为 DOCX 或需飞书登录，题图和原卷仅在点击时联网读取。
 
 - 卷频取命中试卷数占所选试卷数的比例。同一考点在一张卷中出现多次，只计一张卷。年度分布可逐年查看分子与分母。
-- 一题可关联多个考点，分值只归入首个考点。卷均分值用归入分值除以全部所选卷数，含没有命中的卷。二选一各计半权重。43 道化学非选择题只能核实题组总分，以组内均摊估计，逐题标记。主考点计分用于选课排序，不能当作细分评分标准。
+- 一题可关联多个考点，分值只归入首个考点。卷均分值用归入分值除以全部所选卷数，含没有命中的卷。二选一各计半权重。89 道化学非选择题只能核实题组总分，以组内均摊估计，逐题标记。主考点计分用于选课排序，不能当作细分评分标准。
 - 难度按基础判断、多步变式、跨章综合分别记 1、2、3，按关联题目平均。该值是教学估计，没有使用考生成绩。
 - 有命中的考点按 `50 × 卷频 + 35 × min(卷均分值 / 8, 1) + 15 × (4 − 平均难度) / 3` 排序，其余计 0。按科目考点总数的三分之一向上取整，排除课本选修拓展后，取综合分靠前的考点为主攻。章节保留教材顺序，章内按综合分排序。诊断与复习还会考虑自选范围、错题和到期日。
-- 原卷与各公开资料权利归相应权利人。题意和速解为本项目教学整理。校对参考各卷所列原始资料，以及 [Cognifair 高考化学真题卡公开引用索引](https://github.com/Cognifair/chem-exam-index)、[高考化学真题考点分布](https://github.com/tanzhiping01/gkchem-exam-map)。遇到整理版答案矛盾时根据题设复算。例如 2023 湖北化学第 18 题按 Cu²⁺ 和过氧根共得 3 个电子计算，结果为 96%。
+- 原卷与各公开资料权利归相应权利人。题意和速解为本项目教学整理。校对参考各卷所列原始资料，以及 [Cognifair 高考化学真题卡公开引用索引](https://github.com/Cognifair/chem-exam-index)、波波老师、让潘叔先来的[高考化学真题考点分布](https://github.com/tanzhiping01/gkchem-exam-map/tree/988c5f60836bdba4b3cd697ca9f07beb6d60bbb7)。遇到整理版答案矛盾时根据题设复算。例如 2023 湖北化学第 18 题按 Cu²⁺ 和过氧根共得 3 个电子计算，结果为 96%。
 
 ## 记录和教师题库
 
@@ -67,7 +67,7 @@ python3 -m http.server 3000 --directory docs
 
 专项浏览器测试还包括 `mistakes.py` 错因反馈， `voyage.py` 图形与动画，`check_probes.py` 交互推演，`expedition.py` 灯塔挑战，`check_lab_art.py`、`lab_journal.py`、`lab_reports.py` 实验，`notebook.py` 错题本，`timed.py` 交卷，`revision.py` 复习，`results.py` 复盘，`storage.py` 存档与多标签页。用 `python3 tools/文件名.py` 启动，默认读取开发版。设置环境变量 `LIHUAGO_RELEASE=1` 可验证打包后的页面。
 
-修改真题数据后先运行 `node tools/index_exams.mjs` 更新 CSV 和来源清单。物理原卷可用 `python3 tools/check_physics.py --cache /tmp/lihuago-tex --fetch-missing` 从固定版本获取并检查题号、分值、选择题答案及定位。安装 `pdftotext` 后用 `python3 tools/booklets.py --tex /tmp/lihuago-tex --cache /tmp/lihuago-students --fetch-missing` 对应检查每题 PDF 页码、题干匹配及源文件 SHA-256。
+编辑化学题源 CSV 后，用 `python3 tools/check_chemistry.py --write` 生成前端文件。检查本地已下载的题图用 `--cache /tmp/lihuago-chem`，加 `--fetch-missing` 会逐份下载缺少的公开文件。修改真题数据后先运行 `node tools/index_exams.mjs` 更新 CSV 和来源清单。物理原卷可用 `python3 tools/check_physics.py --cache /tmp/lihuago-tex --fetch-missing` 从固定版本获取并检查题号、分值、选择题答案及定位。安装 `pdftotext` 后用 `python3 tools/booklets.py --tex /tmp/lihuago-tex --cache /tmp/lihuago-students --fetch-missing` 对应检查每题 PDF 页码、题干匹配及源文件 SHA-256。
 
 浏览器测试使用 Python Playwright 和 Chromium。可设 CHROMIUM 指定浏览器可执行文件。study.py 逐项验证 39 个模拟实验、161 节图解课和真题检索。study.py 与 smoke.py 支持将已发布的完整网址作为首个参数。逐题测试按题库答案键验证作答、判分、回显、复习与保留记录。学科内容另行审题复算，遇到有疑问的题目，建议附上章名、考点、题干及推理过程提交 issue。
 

@@ -62,9 +62,41 @@ const paperProofs = {
 }
 function sourceNote(item) {
   const { p, num, key } = item
+  if (p.sub === 'C' && chemistryNotes[key]) return [chemistryNotes[key]]
   if (paperProofs[key]) return paperProofs[key]
   if (printedPairs[p.id] === num) return ['归档中两组实验使用相同题号，合计 12 分。学生卷单独排了两个题号。']
   if (p.id === 'P2026-江西' && num > 9)
     return ['归档缺少第 9 题，学生卷从这里起连续排版，编号比资料中的题号小 1。此卷不参与考频统计。']
   return null
+}
+// A link is displayed only if the exact file was checked. No third-party scripts
+// or images run inside the app. Multi-part questions can share an earlier stem.
+function chemistrySource(item) {
+  const { p, num } = item
+  if (p.sub !== 'C') return null
+  const map = chemistryLedger[p.id],
+    row = map?.[num]
+  if (!row) return null
+  const [crop, page, answer, letter, enabled, prior] = row
+  const file = (key) => (key ? chemistryFiles[key[0]] + key[1] + '.webp' : '')
+  const context = prior && map[prior]
+  return {
+    url: file(crop || page),
+    hasCrop: !!crop,
+    page: page[1] + 1,
+    full: file(page),
+    context: context ? file(context[0] || context[1]) : '',
+    prior,
+    analysis: file(answer),
+    choice: letter,
+    enabled: !!enabled && !p.extra,
+  }
+}
+function answerLetters(item) {
+  if (!item || item.p.extra) return ''
+  if (item.p.sub === 'C') {
+    const link = chemistrySource(item)
+    return link?.enabled ? link.choice : ''
+  }
+  return item.method.match(/选\s*([A-D]+)[。.]?\s*$/)?.[1] || ''
 }

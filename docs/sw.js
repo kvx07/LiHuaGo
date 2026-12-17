@@ -2,18 +2,18 @@
 // __PRECACHE__ contains only same-origin static assets. Progress and file imports
 // never enter Cache Storage. Install succeeds after the whole release verifies.
 const source = {
-  "version": "2095c3a321c50d3a",
+  "version": "89530ef9dfa49d4b",
   "files": {
     "dist-site/curriculum.js?v=4caac52fd3abe8": "sha256-TKrFL9Or6O9uWJbWN9dZIIp+STftPWMTIP9djaky8WY=",
-    "dist-site/sources.js?v=d7a80dabf22c90": "sha256-16gNq/IskKCF3C+WoWASCCQJT3oDg6xaiMH2NGnP81M=",
+    "dist-site/sources.js?v=8899ac913e7570": "sha256-iJmskT51cAqQOapTwf6f+gWCKjL0z0Kd2yJXVbJeZ0I=",
     "dist-site/instruments.js?v=a2f01977be3746": "sha256-ovAZd743Rr+hZnnYNu11p9g9rRpyltR5yu3IKoLonXY=",
-    "dist-site/island.js?v=f6e8af4213d178": "sha256-9uivQhPReKm583lLPbAyVw3/yawm34VURpncPFDQlLw=",
+    "dist-site/island.js?v=eb75421511d9b0": "sha256-63VCFRHZsNFtNfoAo92u/miC36agyDG6M7pmKO6oIE4=",
     "dist-site/layout.css?v=6952e0a374eead": "sha256-aVLgo3TurfSMK0u/BtWcd+MOOhlLgPlBdBZwfag7oDk=",
     "dist-site/lighthouse-192.png": "sha256-V90lsXUT2ob37zb8E1GxieljETRLPxWtEInzXEzPWhQ=",
     "dist-site/lighthouse-512.png": "sha256-MUZHRQLliyeP+8XOhRTfWIL5CRy2LqpMRxM7EwVPnXM=",
     "mark.svg": "sha256-P5jZO/R1bahsFJmhD9BvkfsxhAvnQsEVfnLWVNx1PhA=",
     "manifest.webmanifest": "sha256-BjKoHj05C7O5SbURA/Ji17dS4uxWEX9ASUPFSkIt2o0=",
-    "./": "sha256-x6bLc0qzbvyhwgmsVp+J1g1SUSANDoj4+FnvlJNiipk="
+    "./": "sha256-hYsJRijqi8q7Nj3tyW+3vZiTs4SXwDUit4Gb5JlcQB0="
   }
 }
 const root = self.registration.scope

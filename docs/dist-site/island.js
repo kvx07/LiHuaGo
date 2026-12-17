@@ -8306,6 +8306,17 @@ function examLink(href, label, origin, role) {
   return `<a class="text ${role}" href="${esc(href)}" target="_blank" rel="noopener noreferrer" title="${esc(origin)}">${esc(label)}${icon('external', 15)}</a>`
 }
 function examSource(item) {
+  const image = chemistrySource(item)
+  if (image)
+    return (
+      (image.context ? examLink(image.context, '共用材料', '题组所需的前文', 'prior-paper') : '') +
+      examLink(
+        image.url,
+        image.hasCrop ? '看原题图' : '原卷第 ' + image.page + ' 页',
+        '化学真题地图 · 公开题面，含图与选项',
+        'student-paper chemical-paper'
+      )
+    )
   const booklet = studentBooklet(item)
   if (booklet) {
     const label = `学生卷第 ${booklet.location} 页${booklet.label === String(item.num) ? '' : ` · 第 ${booklet.label} 题`}`
@@ -8321,13 +8332,27 @@ function examSource(item) {
 }
 function sourceCredit(item) {
   const note = sourceNote(item)
-  const fallback = studentBooklet(item)
-    ? examLink(fixedSource(item), '查题源', item.p.source, 'original-paper')
+  const chem = chemistrySource(item)
+  const hasCloud = item.p.url.includes('my.feishu.cn')
+  const other = chem
+    ? [
+        chem.hasCrop ? examLink(chem.full, '题面第 ' + chem.page + ' 页', '查看上下文', 'whole-page') : '',
+        chem.analysis ? examLink(chem.analysis, '参考解析', '外部整理版本，以题设为准', 'chem-explain') : '',
+      ].join('')
     : ''
+  const fallback =
+    studentBooklet(item) || chem
+      ? examLink(
+          fixedSource(item),
+          hasCloud ? '原卷存档' : '查题源',
+          hasCloud ? '飞书文件可能要求登录' : item.p.source,
+          'original-paper'
+        )
+      : ''
   const reference = note?.[1] ? examLink(note[1], '对照卷 · ' + note[2], '核对卷面分值', 'proof-paper') : ''
   const credit =
     fallback || note
-      ? `<div class="examcredits">${fallback}<small>${esc(item.p.source)}</small>${note ? `<p>${esc(note[0])}${reference}</p>` : ''}</div>`
+      ? `<div class="examcredits">${other}${fallback}<small>${esc(item.p.source)}${hasCloud ? ' · 存档可能需登录' : ''}</small>${note ? `<p>${esc(note[0])}${reference}</p>` : ''}</div>`
       : ''
   return credit
 }
@@ -8341,13 +8366,13 @@ function questionCard(item, topic = '') {
   const primary = ids[0]
   const owner = bySkill[topic || primary]
   return `<article class="examitem" data-paper="${esc(key)}">
-   <div class="examinfo"><b>${esc(examLabel(item))}</b><small>${weight < 1 ? '选考 · ' : ''}${split ? '约 ' : ''}${points} 分${split ? '（均摊）' : ''}　${difficulty[level]}${p.extra ? ' · 补充例题' : topic && topic !== primary ? ' · 关联考点' : ''}</small></div>
+   <div class="examinfo"><b>${esc(examLabel(item))}</b><small>${weight < 1 ? '选考 · ' : ''}${points == null ? '题分未标注' : (split ? '约 ' : '') + points + ' 分' + (split ? '（均摊）' : '')}　${difficulty[level]}${p.extra ? ' · 补充例题' : topic && topic !== primary ? ' · 关联考点' : ''}</small></div>
    <p>${esc(task)}</p>${paperDiagram(item)}
    <details class="solution"><summary>${icon('bolt', 16)}快速解题思路${icon('down', 14)}</summary>
    <p>${esc(method)}</p>${sourceCredit(item)}
    <div class="studyvote"><small>这道题的切入点能独立想出吗？</small>${selfRate('exam', key, seen)}</div>
    <div class="related">${ids.map((id) => btn(icon('book', 15) + esc(bySkill[id].name), 'go:lesson/' + id, 'text')).join('')}</div></details>
-   <div class="sourcebar">${examSource(item)}${studentBooklet(item) ? '' : '<small>' + esc(p.source) + '</small>'}${btn('练同类题' + icon('arrow', 15), 'learn:' + owner.id, 'text')}</div>
+   <div class="sourcebar">${examSource(item)}${chemistrySource(item)?.choice && !answerLetters(item) && !p.extra ? '<small>仅研读</small>' : ''}${btn('练同类题' + icon('arrow', 15), 'learn:' + owner.id, 'text')}</div>
   </article>`
 }
 function selfRate(kind, key, seen) {
@@ -8406,7 +8431,7 @@ function examMethod() {
   <p>难度按解题步骤与知识跨度估计。基础判断为 1，多步变式为 2，跨章综合为 3，取关联各题的平均值。没有使用考生成绩数据。</p>
   <h3>如何决定先学什么</h3><p>综合分 = 50 × 卷频 + 35 × min(卷均分值 ÷ 8, 1) + 15 × (4 − 平均难度) ÷ 3。没有命中时记 0。考查稳定、分值高、易于上手的考点排在前面。</p>
   <p>主攻取全样本中除选修拓展外排名靠前的考点，名额为本科目考点总数的三分之一，向上取整。学习台优先续学上次章节，复习优先错题和到期题。筛选省卷与年份只影响此页。</p>
-  <p>题意与速解均为教学整理，原文、选项和原图以链接所示原卷为准。部分链接为公开整理的试卷源码。补充例题仅用于教学，不进入统计。</p></div>`
+  <p>题意与速解均为教学整理，原文、选项和原图以链接所示原卷为准。部分链接为公开整理的试卷源码。补充例题仅用于教学，不进入统计。</p><p>物理学生卷来自高考物理真题档案。化学题图由波波老师、让潘叔先来整理的<a href="https://github.com/tanzhiping01/gkchem-exam-map" target="_blank" rel="noopener noreferrer">化学真题地图</a>提供公开链接。题图、配套解析及原卷存档均在点击时联网打开，个别整理版有缺字或公式缺失。核对说明随解题思路显示。</p></div>`
   )
 }
 handlers.examMethod = examMethod

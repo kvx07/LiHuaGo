@@ -100,13 +100,26 @@ for(const p of [...papers,...fieldExamples.map(it=>it.p)]){
      assert(pdf&&pdf.page>0&&pdf.last>=pdf.page&&pdf.url.endsWith('#page='+pdf.page),key+' student edition')
      assert(fixedSource(it).includes('.tex#L'),key+' source')
    }
-   assert(Number.isInteger(it.num)&&it.num>0 && it.points>0 && [1,2,3].includes(it.level),key)
+   if(p.sub==='C'){
+     const source=chemistrySource(it)
+     assert(source&&source.url.startsWith('https://')&&source.full.includes('__p')&&source.page>=1,key+' 化学题图')
+     assert(!source.hasCrop||source.url.endsWith('__q'+it.num+'.webp'),key+' 题图编号')
+     assert(!source.prior || source.context&&source.prior<it.num,key+' 材料出处')
+     if(source.choice)assert(it.method.includes(source.choice), key+' 选项与速解不一致')
+     const found=it.method.match(/选 *([A-D]+)。$/)
+     if(found)assert.equal(found[1],source.choice,key)
+     if(p.extra)assert(!answerLetters(it),key+' 补充题不评分')
+   }
+   assert(Number.isInteger(it.num)&&it.num>0 && (it.points>0 || (p.extra && it.points===null)) && [1,2,3].includes(it.level),key)
    assert(textOK(it.task) && textOK(it.method) && it.method.length>=14,key+' incomplete')
    assert(it.ids.length && new Set(it.ids).size===it.ids.length && it.ids.every(id=>bySkill[id].sub===p.sub),key)
    assert(!questionSet.has(key) && !statements.has(it.task),key+' duplicate')
    questionSet.add(key)
    statements.add(it.task)
  }
+}
+for(const [id,table] of Object.entries(chemistryLedger)){
+ table.forEach((row,i)=>{if(row)assert(questionSet.has(id+'-'+i),id+'-'+i+' 未引用的化学图源')})
 }
 for(const sub of ['P','C']){
  const sample=papers.filter(p=>p.sub===sub)

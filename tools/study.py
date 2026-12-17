@@ -110,6 +110,12 @@ INTERACTIONS = r"""() => {
         fail(row.textContent.includes(it.task) && row.textContent.includes(it.method),'missing text '+it.key)
         fail(row.querySelector('a.original-paper').getAttribute('href')===fixedSource(it) && fixedSource(it).startsWith(p.url),'wrong link '+it.key)
         const booklet=studentBooklet(it)
+        if(p.sub==='C'){
+          const archive=chemistrySource(it)
+          fail(archive&&row.querySelector('.sourcebar .chemical-paper').getAttribute('href')===archive.url,'题图 '+it.key)
+          if (archive.context) fail(row.querySelector('.prior-paper').getAttribute('href')===archive.context,'共用材料 '+it.key)
+          if (archive.analysis) fail(row.querySelector('.chem-explain').getAttribute('href')===archive.analysis,'解析 '+it.key)
+        }
         if(p.sub==='P')fail(booklet && row.querySelector('.sourcebar .student-paper').getAttribute('href')===booklet.url && booklet.page>0,'wrong PDF '+it.key)
       }
       width('whole '+p.id)
