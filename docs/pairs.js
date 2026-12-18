@@ -173,7 +173,7 @@ handlers.restartPair = (id) => {
 }
 function showPair(pair) {
   const { id, s, tasks, rule } = pair
-  document.title = pair.title + ' · 真题对读 · 理化岛'
+  document.title = plainMath(pair.title) + ' · 真题对读 · 理化岛'
   const rec = db.pairs[id] || blankPair()
   const { answers, seed } = rec
   const order = (i) => pairOrders[Math.floor(seed / 6 ** i) % 6]

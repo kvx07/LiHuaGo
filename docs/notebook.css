@@ -531,7 +531,8 @@
   word-break: keep-all;
   margin-bottom: 4px;
 }
-.point-comparison span {
+.point-comparison > li > span.earned,
+.point-comparison > li > span.missed {
   display: inline-block;
   font-size: 12px;
   line-height: 1.7;

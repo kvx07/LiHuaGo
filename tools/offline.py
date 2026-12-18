@@ -26,6 +26,7 @@ def serve(folder):
     for f in ('index.html','mark.svg','manifest.webmanifest','sw.js'):
         shutil.copy(DOCS/f,paths/f)
     shutil.copytree(DOCS/'dist-site',paths/'dist-site')
+    shutil.copytree(DOCS/'vendor',paths/'vendor')
     server=ThreadingHTTPServer(('127.0.0.1',0),partial(Handler,directory=folder))
     Thread(target=server.serve_forever,daemon=True).start()
     return server,'http://127.0.0.1:%d/LiHuaGo/' % server.server_port,paths
@@ -63,7 +64,8 @@ def run(browser,url,paths=None):
        const cache=await caches.open(names[0])
        return (await cache.keys()).map(r=>r.url)
     }""")
-    assert len(used)==10 and all(u.startswith(url) for u in used),used
+    vendor_count=sum(1 for p in (DOCS/'vendor').rglob('*') if p.is_file())
+    assert len(used)==10+vendor_count and all(u.startswith(url) for u in used),used
     js("handlers.settings()")
     assert '已下载' in pg.inner_text('#offlineSettings')
     assert js("document.querySelector('#modal').scrollWidth<=document.querySelector('#modal').clientWidth+1")

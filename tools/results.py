@@ -91,10 +91,10 @@ def check(browser,url):
         assert pg.locator('[data-result-key]:visible').count()==4
         pg.select_option('#resultFilter','marked')
         assert pg.locator('[data-result-key]:visible').count()==2
-        options=pg.locator('[data-result-key="'+keys[1]+'"] .sheet-options li').all_text_contents()
+        options=js("key=>[...document.querySelectorAll('[data-result-key=\"'+key+'\"] .sheet-options li')].map(el=>islandMath.source(el))", keys[1])
         pg.click('#printReportSet')
         assert pg.locator('.sheet-item').count()==2
-        assert pg.locator('.sheet-item .sheet-options li').all_text_contents()==options
+        assert js("[...document.querySelectorAll('.sheet-item .sheet-options li')].map(el=>islandMath.source(el))")==options
         pg.check('#includeKey')
         idx='ABCD'.index(pg.locator('.sheet-answer').first.text_content()[0])
         assert options[idx]==js('questions[db.reports[0].keys[1]].ans[0]')

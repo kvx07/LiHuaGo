@@ -89,9 +89,9 @@ HELPERS=r"""() => {
    for(let i=0;i<(m.cases?.length||1);i++){
      if(i)click('.probe-tools .advance')
      const task=changeTask(m,i)
-     need(body.querySelector('.probe-prompt').textContent===task.prompt,'prompt')
+     need(islandMath.source(body.querySelector('.probe-prompt'))===task.prompt,'prompt')
      click('[data-forecast="'+task.key+'"]')
-     need(select('.change-response p')?.textContent===task.explanation,'feedback')
+     need(islandMath.source(select('.change-response p'))===task.explanation,'feedback')
      need(all('[data-forecast]').every(b=>b.disabled),'option unlocked')
      if(m.cases)validateSize()
    }

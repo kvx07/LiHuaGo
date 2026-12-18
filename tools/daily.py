@@ -98,7 +98,7 @@ COUNTS = r"""sub=>{
  probeRecord(changes[id],5,grounds[id].key)
  assertCounts(n+10,1)
  jump('home')
- need(one('.hero h1').textContent.includes(file.title.slice(0,10)),'case resume')
+ need(islandMath.source(one('.hero h1')).includes(file.title.slice(0,10)),'case resume')
  need(+one('.stats strong').textContent===n+10,'home total')
  need(correctionCount()===1+n-1+1,'pending corrections')
  act('corrections')

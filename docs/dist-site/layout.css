@@ -7128,7 +7128,8 @@ dialog.preview-modal {
   word-break: keep-all;
   margin-bottom: 4px;
 }
-.point-comparison span {
+.point-comparison > li > span.earned,
+.point-comparison > li > span.missed {
   display: inline-block;
   font-size: 12px;
   line-height: 1.7;
@@ -12828,5 +12829,92 @@ dialog.big-picture[open] {
   }
   .log-block .actions .btn {
     padding: 9px 13px;
+  }
+}
+/* math.css */
+/* Native LaTeX typesetting (KaTeX). Kept last so formulas fit the island theme. */
+.math-inline {
+  white-space: nowrap;
+}
+.math-inline .katex {
+  font-size: 1.08em;
+}
+.math-inline.math-scroll {
+  display: inline-block;
+  max-width: 100%;
+  overflow-x: auto;
+  overflow-y: hidden;
+  vertical-align: middle;
+  padding-bottom: 2px;
+  -webkit-overflow-scrolling: touch;
+}
+/* Flex children must be allowed to shrink before a scrollable formula can cap itself. */
+.forecast-options button > span:not(.forecast-key):not(.forecast-state),
+.option > div,
+.options > .choice {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.options,
+.rubric {
+  grid-template-columns: minmax(0, 1fr);
+}
+.rubric > *,
+.rubric label > span {
+  min-width: 0;
+}
+.math-display {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  margin: 0.55em 0;
+  padding: 2px 0 5px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior-x: contain;
+  -webkit-overflow-scrolling: touch;
+}
+.math-display .katex-display {
+  margin: 0;
+}
+.math-display .katex {
+  font-size: 1.1em;
+}
+.katex {
+  color: inherit;
+}
+.katex .text {
+  font-family: KaTeX_Main, 'PingFang SC', 'Microsoft YaHei', 'Noto Sans CJK SC', sans-serif;
+}
+.katex-error {
+  color: #9d3c2d;
+  white-space: pre-wrap;
+}
+.math-error {
+  color: #9d3c2d;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  white-space: pre-wrap;
+}
+/* Formula-first surfaces should scroll rather than widen the page on phones. */
+.formula:has(.math-display),
+.guide-statement:has(.math-display),
+.knowledge-body:has(.math-display) {
+  overflow-x: auto;
+}
+@media print {
+  .math-display {
+    overflow: visible;
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+  .math-inline {
+    break-inside: avoid;
+  }
+  .math-inline.math-scroll {
+    max-width: none;
+    overflow: visible;
+  }
+  .katex {
+    color: inherit;
   }
 }

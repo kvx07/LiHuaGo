@@ -24,10 +24,10 @@ TOOLS=r"""() => {
   function pick(incorrect){
     const t=db.treks[ss()],item=t.items[t.pos],task=tripQuestion(item)
     const n=task.options.length
-    need($('taskStem').textContent===task.prompt,'title '+item.id)
+    need(islandMath.source($('taskStem'))===task.prompt,'title '+item.id)
     width()
     click('#walkTask [data-forecast="'+(task.key+Number(incorrect))%n+'"]')
-    need($('trailAnswer').innerText.includes(task.explanation),'feedback '+item.id)
+    need(islandMath.source($('trailAnswer')).includes(task.explanation),'feedback '+item.id)
     need(validTreks(db.treks),'backup '+item.id+JSON.stringify(item))
     width()
   }
@@ -78,7 +78,7 @@ TOOLS=r"""() => {
       pick(false)
       need(trekCount(t)===1&&db.probes[id].weak&&!(db.probes[id].weak&32),'did not repair')
       act('trekReview:0')
-      need(one('.walk-record')&&one('#modal').innerText.includes(grounds[id].explanation),'result review')
+      need(one('.walk-record')&&islandMath.source(one('#modal')).includes(grounds[id].explanation),'result review')
       if(m.fn)need(one('#walkCurve svg[role=img]'),'curve '+id)
       width()
       act('close')

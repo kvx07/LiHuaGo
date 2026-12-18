@@ -33,7 +33,7 @@ INTERACTIONS = r"""() => {
     tap('flipStudy:'+id)
     fail(one('#preview').hidden && one('#recall').open,'recall mode')
     tap('recognize:'+id+':'+id)
-    fail(one('.matchresult').textContent.includes(bySkill[id].rule),'recall answer')
+    fail(islandMath.source(one('.matchresult')).includes(bySkill[id].rule),'recall answer')
     one('#check summary').click()
     tap('rate:lesson:'+id+':1')
     fail(db.seen[id]===1,'recall state')
@@ -107,7 +107,7 @@ INTERACTIONS = r"""() => {
       for(const [i,row] of Array.from(document.querySelectorAll('.examitem')).entries()){
         const it=p.items[i]
         row.querySelector('summary').click()
-        fail(row.textContent.includes(it.task) && row.textContent.includes(it.method),'missing text '+it.key)
+        fail(islandMath.source(row).includes(it.task) && islandMath.source(row).includes(it.method),'missing text '+it.key)
         fail(row.querySelector('a.original-paper').getAttribute('href')===fixedSource(it) && fixedSource(it).startsWith(p.url),'wrong link '+it.key)
         const booklet=studentBooklet(it)
         if(p.sub==='C'){

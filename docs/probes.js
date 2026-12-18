@@ -26,7 +26,7 @@ function markForecast(container, task, k) {
       el.querySelector('.forecast-state').innerHTML = icon(right ? 'check' : 'x', 17)
       el.setAttribute(
         'aria-label',
-        task.options[i] + (i === k ? '，你的选择' : '') + (right ? '，正确' : '，错误')
+        plainMath(task.options[i]) + (i === k ? '，你的选择' : '') + (right ? '，正确' : '，错误')
       )
     }
   }

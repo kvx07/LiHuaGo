@@ -61,6 +61,7 @@ GitHub Pages 从 main 分支的 docs 目录发布。浏览器端无需外部依�
 
 ```sh
 node tools/validate.mjs
+node tools/check_math.mjs
 node tools/check_models.mjs
 node tools/check_steps.mjs
 node tools/check_handbook.mjs
@@ -73,11 +74,14 @@ node tools/index_exams.mjs --check
 python3 tools/study.py
 python3 tools/exercise_all.py
 python3 tools/smoke.py
+python3 tools/math_ui.py
 node tools/release.mjs
 node tools/release.mjs --check
 python3 tools/offline.py
 python3 -m http.server 3000 --directory docs
 ```
+
+正文与选项中的公式使用原生 LaTeX（`$...$`、`$$...$$`，化学式用 mhchem `\ce{}`），由随站点离线分发的 KaTeX 排版。书写约定、动态渲染范围和兼容说明见[公式书写与渲染](docs/MATH.md)。`check_math.mjs` 用同一份 KaTeX 校验全部已迁移公式，浏览器端回归由 `math_ui.py` 覆盖。
 
 专项浏览器测试还包括 `mistakes.py` 错因反馈， `voyage.py` 图形与动画，`check_probes.py` 交互推演，`expedition.py` 灯塔挑战，`check_lab_art.py`、`lab_journal.py`、`lab_reports.py` 实验，`notebook.py` 错题本，`timed.py` 交卷，`revision.py` 复习，`results.py` 复盘，`storage.py` 存档与多标签页，`pairs.py` 真题对读，`archive.py` 逐题研读与检索，`sheets.py` 原卷作答与复习，`source_reader.py` 图文阅读和本机 PDF。用 `python3 tools/文件名.py` 启动，默认读取开发版。设置环境变量 `LIHUAGO_RELEASE=1` 可验证打包后的页面。
 

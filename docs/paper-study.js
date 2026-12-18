@@ -88,7 +88,7 @@ function drawItemPage(item) {
   const sideLink = (v, label, go) =>
     v ? btn((go ? '' : icon('back', 15)) + label + (go ? icon('arrow', 15) : ''), itemAct(v), 'text') : ''
   readingOriginal = { key, item }
-  document.title = subjects[p.sub] + ' ' + examLabel(item) + ' · 理化岛'
+  document.title = subjects[p.sub] + ' ' + plainMath(examLabel(item)) + ' · 理化岛'
   $('app').innerHTML = `
   <div class="lessontrail">
    ${btn(icon('back', 15) + (p.extra ? '补充材料' : '整卷目录'), 'go:' + itemPath(p), 'text muted')}

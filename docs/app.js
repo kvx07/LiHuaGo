@@ -168,13 +168,15 @@ function render(scroll = true) {
                     ? ['cases', '跨章综合题']
                     : null)
   document.title =
-    (route === 'lesson'
-      ? bySkill[args[0]]?.name || '知识讲解'
-      : current
-        ? current[1]
-        : playing
-          ? '答题'
-          : '训练结果') + ' · 理化岛'
+    plainMath(
+      route === 'lesson'
+        ? bySkill[args[0]]?.name || '知识讲解'
+        : current
+          ? current[1]
+          : playing
+            ? '答题'
+            : '训练结果'
+    ) + ' · 理化岛'
   $('mast').innerHTML =
     '<div class="wrap top"><a href="#/home" class="logo"><img src="mark.svg" width="36" height="36" alt="">理化岛</a>' +
     (playing

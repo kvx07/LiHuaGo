@@ -5,6 +5,42 @@ import assert from 'node:assert/strict'
 import vm from 'node:vm'
 
 const read = (f) => readFileSync(new URL('../docs/' + f, import.meta.url), 'utf8')
+const mathContext = {
+  console,
+  document: {
+    readyState: 'loading',
+    compatMode: 'CSS1Compat',
+    addEventListener() {},
+    body: null,
+    documentElement: null,
+  },
+}
+mathContext.window = mathContext
+vm.createContext(mathContext)
+new vm.Script(read('math.js'), { filename: 'math.js' }).runInContext(mathContext)
+const plainMath = mathContext.plainMath
+const mathPlain = (value) =>
+  plainMath(String(value ?? ''))
+    .normalize('NFKC')
+    .toLowerCase()
+    .replace(/[−–—‐‑]/g, '-')
+    .replace(/[∶﹕]/g, ':')
+    .replace(/[′’]/g, "'")
+    .replace(/[()]/g, '')
+    .replace(/\s+/g, '')
+const mathMatch = (value) =>
+  plainMath(String(value ?? ''))
+    .normalize('NFKC')
+    .replace(/[−–—‐‑]/g, '-')
+    .replace(/[∶﹕]/g, ':')
+    .replace(/[′’]/g, "'")
+    .replace(/\s+/g, '')
+const proseOnly = (value) =>
+  String(value ?? '')
+    .replace(/\$\$[\s\S]+?\$\$/g, '')
+    .replace(/\$[^$\n]+?\$/g, '')
+    .replace(/\\\([\s\S]+?\\\)/g, '')
+    .replace(/\\\[[\s\S]+?\\\]/g, '')
 const scripts = Array.from(read('dev.html').matchAll(/<script src="([^"]+)"/g), (m) => m[1])
 const files = scripts.filter((f) => f === 'core.js' || f.startsWith('data/'))
 const source = [
@@ -125,7 +161,13 @@ for (const g of refs) {
     assert.equal(new Set(t.options.map((x) => x.normalize('NFKC').trim())).size, 3, id)
     assert(l.why.length >= 30 && l.statement.length >= 20 && l.limit.length >= 20, id)
     for (const x of [l.name, l.why, l.statement, l.limit, t.prompt, t.explanation, ...t.options]) {
-      assert(x.trim() === x && x && !/undefined|Infinity|\bNaN\b|[;；�<>]/.test(x), id + ' ' + x)
+      assert(
+        x.trim() === x &&
+          x &&
+          !/undefined|Infinity|\bNaN\b|[;；�]/.test(x) &&
+          !/[<>]/.test(proseOnly(x)),
+        id + ' ' + x
+      )
     }
     const svg = guideIllustration(l)
     assert(
@@ -144,7 +186,7 @@ for (const g of refs) {
       g.heading,
       g.page,
       id,
-      l.name,
+      plainMath(l.name).replace(/\s+/g, ' ').trim(),
       s.id,
       s.ch.title,
       s.name,
@@ -186,7 +228,20 @@ function key(prefix, answers) {
     assert(handbook[id] && !seen.has(id), id)
     seen.add(id)
     const { task: t } = handbook[id]
-    const picks = t.options.map((x) => (test instanceof RegExp ? test.test(x) : x === String(test)))
+    const picks = t.options.map((x) => {
+      if (test instanceof RegExp) {
+        const pattern = new RegExp(
+          test.source
+            .normalize('NFKC')
+            .replace(/[−–—‐‑]/g, '-')
+            .replace(/[∶﹕]/g, ':')
+            .replace(/\s+/g, ''),
+          test.flags
+        )
+        return pattern.test(mathMatch(x))
+      }
+      return mathPlain(x) === mathPlain(test)
+    })
     const message = id + ' ' + t.options.join(' / ') + ' vs ' + test
     assert.equal(picks.filter(Boolean).length, 1, message)
     assert(picks[t.key], message)
@@ -273,7 +328,7 @@ key('PB', {
   '332a': '纸面内向上',
   '332b': n(0.12 / (0.2 * 2), 2) + ' T',
   '333a': n(0.4 * 0.1 * Math.sin(PI / 6), 3) + ' Wb',
-  '333b': /没有，通量不变/,
+  '333b': /没有,通量不变/,
   '334a': /无线电/,
   '335a': n(3e8 / 100e6) + ' m',
   '336a': n(1 / (1 / 2)) + ' 倍',
@@ -445,7 +500,7 @@ key('CB', {
   '11f': n((1.1 * 1000 * 0.1) / 40) + ' mol/L',
   '11g': mol(2 * Math.min(3 / 2, 1)),
   '12a': /比较生成等量气体/,
-  '12b': /Na₂CO₃/,
+  '12b': /Na2CO3/,
   '13a': '过滤',
   '13b': '下层',
   '13c': '最后一次洗涤液',
@@ -470,7 +525,7 @@ key('CB', {
   '23d': 'Na⁺、K⁺、NO₃⁻',
   '23e': '原液含 SO₄²⁻',
   '23f': /引入待检/,
-  '24a': /Cu\(OH\)₂/,
+  '24a': /Cu\(OH\)2/,
   '24b': mol(0.4 / 2, 2),
   '24c': '1∶1',
   '24d': /可能有钠/,
@@ -488,7 +543,7 @@ key('CB', {
   '25h': '还原性',
   '25i': mol(2 / (6 - 4)),
   '25j': 'Si 与 SiO₂',
-  '26a': /Cu²⁺ 的滤液/,
+  '26a': /Cu2\+的滤液/,
   '26b': /电解溶有氧化铝/,
   '27a': 'Fe²⁺',
   '27b': /酸化剂本身/,
@@ -503,7 +558,7 @@ key('CB', {
   '32b': 'CO₂ 分子间作用力',
   '32c': n((8 - 2 * 2) / 2) + ' 对',
   '33a': n((0.4 * 3) / 2 / 2 / 10, 3) + ' mol/(L·s)',
-  '33b': /NH₃ 浓度/,
+  '33b': /NH3 浓度/,
   '33c': '相同',
   '34a': signed(436 + 243 - 431 * 2) + ' kJ',
   '34b': '锌极流向铜极',
@@ -558,7 +613,7 @@ key('CA', {
   '14a': n((0.89 / 8.9 / 100) * 1e4) + ' μm',
   '14b': mol((0.6 * 2) / 4, 2),
   '21a': 'T＞' + n((40 * 1000) / 100) + ' K',
-  '21b': /^CaCO₃/,
+  '21b': /^CaCO3/,
   '21c': ratio(1, 4 ** 2),
   '21d': 0.3 / (0.2 * 0.5) < 5 ? '正向' : '逆向',
   '21e': n((0.8 / 2) ** 2 / ((1 - 0.8 / 2) / 2), 3),
@@ -616,7 +671,7 @@ key('CS', {
   '21a': '离域电子',
   '21b': 'NH₃ 中的 N',
   '21c': signed(1 - -1 * 2) + '、' + n(2 * 2 + 2),
-  '21d': /正戊烷，分子间/,
+  '21d': /正戊烷,分子间/,
   '21e': /较强氢键/,
   '22a': each(3 + 2 + 1) + ' σ、' + each(1 + 2) + ' π',
   '22b': '乙烷 ＞ 乙烯 ＞ 乙炔',
@@ -671,7 +726,7 @@ key('CO', {
   '21g': 'C₆H₅CH₂Cl',
   '21h': '叔丁基苯',
   '22a': kinds([1, 2].length),
-  '22b': /OH⁻ 与银离子/,
+  '22b': /OH− 与银离子/,
   '22c': '丙酮',
   '22d': mol(3 - 1),
   '22e': mol(0.05 * 2 * 2, 2),

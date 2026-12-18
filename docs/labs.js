@@ -796,7 +796,7 @@ function practicalPage(index) {
     skill = labTopics[index][0]
   const next = experimentsList[index + 1]?.[0]?.[0] === ss()
   const reference = labTopics[index].find((k) => topicStats[k]?.items?.length) || skill
-  document.title = name + ' · 理化岛实验室'
+  document.title = plainMath(name) + ' · 理化岛实验室'
   $('app').innerHTML = `
   <div class="lessontrail bench-trail">${btn(icon('back', 16) + '实验室', 'go:lab/experiments/' + ss(), 'text muted')}
     <span id="practicalState" role="status">${db.practicalDone[index] ? '已完成模拟' : db.benches[index]?.live ? '已恢复上次操作' : '模拟中'}</span>

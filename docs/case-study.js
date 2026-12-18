@@ -195,7 +195,7 @@ function paintCase(focus = '') {
   if (focus) focusCase(focus)
 }
 function showCase(file) {
-  document.title = file.title + ' · 跨章综合题 · 理化岛'
+  document.title = plainMath(file.title) + ' · 跨章综合题 · 理化岛'
   liveCase = { file, r: db.cases[file.id] || blankCase(file), at: 0 }
   paintCase()
 }

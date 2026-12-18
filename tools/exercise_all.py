@@ -54,18 +54,19 @@ ACTIONS = r"""
     node.dispatchEvent(new Event('input', {bubbles:true}))
     check(currentRun().draft[currentQ().key] === value, 'draft not saved')
   }
+  const src = node => islandMath.source(node)
   function answer(q, intent='correct') {
     const r = currentRun(), k = q.key, attempts = stat(q).attempts || 0
     check(route==='run' && currentQ()===q && !r.results[k], 'unexpected active question')
-    check(one('.stem').textContent===q.text, 'question did not render intact')
+    check(src(one('.stem'))===q.text, 'question did not render intact')
     check(!document.querySelector('#feedback'), 'feedback shown too early')
     const assisted = intent==='hint', skipped = intent==='skip'
     const right = assisted || intent==='correct'
     if (assisted) {
       click('help')
-      check(one('.help').textContent.includes(q.hint), 'missing first hint')
+      check(src(one('.help')).includes(q.hint), 'missing first hint')
       click('help')
-      check(one('.help .concept').textContent.includes(q.s.rule), 'missing principle')
+      check(src(one('.help .concept')).includes(q.s.rule), 'missing principle')
     }
     if (skipped) {
       click('skip')
@@ -73,7 +74,7 @@ ACTIONS = r"""
       if (q.type==='pick') {
         const nodes = [...document.querySelectorAll('.options .option')]
         check(nodes.length===q.ans.length, 'wrong option count')
-        const options = nodes.map(node=>node.querySelector('div').textContent)
+        const options = nodes.map(node=>src(node.querySelector('div')))
         check(new Set(options).size===q.ans.length && q.ans.every(x=>options.includes(x)), 'options differ')
         const chosen = nodes[options.indexOf(q.ans[right?0:1])]
         check(!chosen.disabled && chosen.getClientRects().length, 'answer option hidden')
@@ -94,7 +95,7 @@ ACTIONS = r"""
         const boxes = [...document.querySelectorAll('.rubric input[name=point]')]
         check(boxes.length===q.ans.points.length && boxes.length, 'missing scoring points')
         boxes.forEach((box,i)=>{
-          check(box.closest('label').textContent.includes(q.ans.points[i]), 'rubric mismatch')
+          check(src(box.closest('label')).includes(q.ans.points[i]), 'rubric mismatch')
           if (right || i>0) box.click()
         })
       }
@@ -103,11 +104,11 @@ ACTIONS = r"""
     const out = r.results[k]
     check(out && out.ok===right && out.help===assisted && out.skip===skipped, 'incorrect grade')
     check(stat(q).attempts===attempts+1 && won(q)===(right&&!assisted), 'wrong progress')
-    check(one('#feedback').textContent.includes(q.solution), 'solution missing or truncated')
-    check(one('.memo').textContent.includes(q.s.trap), 'missing applicability notes')
+    check(src(one('#feedback')).includes(q.solution), 'solution missing or truncated')
+    check(src(one('.memo')).includes(q.s.trap), 'missing applicability notes')
     check(!document.querySelector('[data-act=submit]'), 'double submission possible')
     if (q.type==='pick') {
-      check(one('.option.right div').textContent===q.ans[0], 'wrong highlighted key')
+      check(src(one('.option.right div'))===q.ans[0], 'wrong highlighted key')
       check([...document.querySelectorAll('.option')].every(el=>el.disabled), 'option still editable')
     } else if (q.type==='number') {
       check(one('#answer').disabled && one('#feedback').textContent.includes(String(q.ans)), 'numeric result')

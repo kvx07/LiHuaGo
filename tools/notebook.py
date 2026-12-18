@@ -49,9 +49,9 @@ VIEWS=r"""()=>{
   const ids=Array.from(document.querySelectorAll('[data-page-key]'),b=>b.dataset.pageKey)
   need(ids.length===8&&JSON.stringify(ids)===JSON.stringify(markedQuestions().map(q=>q.key)),'page 2')
   document.querySelector('[data-act=printBook]').click()
-  const prompt=Array.from($('modal').querySelectorAll('.sheet-item h3'),e=>e.textContent)
+  const prompt=Array.from($('modal').querySelectorAll('.sheet-item h3'),e=>islandMath.source(e))
   need(prompt.length===8&&prompt.every((t,i)=>t.includes(questions[ids[i]].text)),'print first')
-  const order=()=>$('modal').querySelector('.sheet-options')?.textContent
+  const order=()=>islandMath.source($('modal').querySelector('.sheet-options'))
   const letters=order()
   $('includeKey').click()
   need(letters===order()&&$('modal').querySelectorAll('.sheet-solution').length===8,'scrambled')
@@ -59,7 +59,7 @@ VIEWS=r"""()=>{
     if(q.type!=='pick')continue
     const idx='ABCD'.indexOf($('modal').querySelectorAll('.sheet-answer')[j].textContent[0])
     const choice=Array.from($('modal').querySelectorAll('.sheet-item')[j].querySelectorAll('li'))[idx]
-    need(choice.textContent===q.ans[0],'wrong answer key '+q.key)
+    need(islandMath.source(choice)===q.ans[0],'wrong answer key '+q.key)
   }
   for(const el of $('modal').querySelectorAll('.sheet-item,.sheet-solution'))need(el.scrollWidth<=el.clientWidth+1,'print wrap')
   closePop()
@@ -98,7 +98,7 @@ CLEAR=r"""howMany=>{
     const current=pending.find(e=>e.key===notebook.key)
     need(current,'entry missing')
     const el=$('checkAgain')
-    need(el.textContent.includes(current.task.prompt),current.key)
+    need(islandMath.source(el).includes(current.task.prompt),current.key)
     need(document.documentElement.scrollWidth<=innerWidth+1,'overflow '+current.key)
     function choose(n){$('checkAgain').querySelector('[data-forecast="'+n+'"]').click()}
     function next(){$('checkAgain').querySelector('.forecast-reveal button').click()}
@@ -108,7 +108,7 @@ CLEAR=r"""howMany=>{
        next()
     }
     choose(current.task.key)
-    need(el.querySelector('.change-response').textContent.includes(current.task.explanation),'feedback '+current.key)
+    need(islandMath.source(el.querySelector('.change-response')).includes(current.task.explanation),'feedback '+current.key)
     need(pendingChecks().length===pending.length-1,'did not clear '+current.key)
     next()
  }

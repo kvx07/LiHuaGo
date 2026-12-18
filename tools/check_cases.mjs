@@ -2,6 +2,7 @@
 import { readFileSync } from 'node:fs'
 import vm from 'node:vm'
 import assert from 'node:assert/strict'
+import { mathText } from './math_plain.mjs'
 const read = (name) => readFileSync(new URL('../docs/' + name, import.meta.url), 'utf-8')
 const scripts = Array.from(read('dev.html').matchAll(/<script src="([^"]+)"/g), ([, x]) => x).filter(
   (x) => x === 'core.js' || x.startsWith('data/') || x === 'links.js'
@@ -71,8 +72,9 @@ const verify = (id, a, b, snippets = []) => {
     if (q.rounding) assert(!grade(q, String(q.ans + 10 ** -q.decimals)), label)
     count++
   })
+  const pointsText = mathText(c.tasks[3].ans.points.join('\n')).replace(/\s+/g, '')
   for (const snippet of snippets)
-    assert(c.tasks[3].ans.points.join('\n').includes(snippet), id + ' ' + snippet)
+    assert(pointsText.includes(mathText(snippet).replace(/\s+/g, '')), id + ' ' + snippet)
 }
 for (const alt of [false, true]) {
   const key = (id) => id + (alt ? 'b' : 'a')

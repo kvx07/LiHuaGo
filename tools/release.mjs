@@ -1,5 +1,5 @@
 // Create the static GitHub Pages entry and offline worker. Node 22.2+ only.
-import { readFileSync, writeFileSync, existsSync, mkdirSync } from 'node:fs'
+import { readFileSync, writeFileSync, existsSync, mkdirSync, readdirSync } from 'node:fs'
 import { createHash } from 'node:crypto'
 import { fileURLToPath } from 'node:url'
 import path from 'node:path'
@@ -35,8 +35,19 @@ function script(name, files) {
   return `<script defer src="${url}" integrity="${dependencies[url]}" onerror="islandLoadProblem()"></script>`
 }
 const template = source('dev.html')
-const styles = [...template.matchAll(/<link rel="stylesheet" href="([^"]+)"\s*\/>/g)].map((m) => m[1])
-const scripts = [...template.matchAll(/<script src="([^"]+)"><\/script>/g)].map((m) => m[1])
+const isVendor = (file) => file.startsWith('vendor/')
+const styles = [...template.matchAll(/<link rel="stylesheet" href="([^"]+)"\s*\/>/g)]
+  .map((m) => m[1])
+  .filter((file) => !isVendor(file))
+const vendorStyles = [...template.matchAll(/<link rel="stylesheet" href="([^"]+)"\s*\/>/g)]
+  .map((m) => m[1])
+  .filter(isVendor)
+const scripts = [...template.matchAll(/<script src="([^"]+)"><\/script>/g)]
+  .map((m) => m[1])
+  .filter((file) => !isVendor(file))
+const vendorScripts = [...template.matchAll(/<script src="([^"]+)"><\/script>/g)]
+  .map((m) => m[1])
+  .filter(isVendor)
 const starts = ['core.js', 'data/papers/chem-hebei.js', 'balance.js', 'app.js'].map((s) => scripts.indexOf(s))
 const files = ['curriculum', 'sources', 'instruments', 'island'].map((name, i) => {
   assert(starts[i] >= 0 && starts[i] < (starts[i + 1] ?? scripts.length), 'missing ' + name)
@@ -51,6 +62,16 @@ const css = emit(
 for (const dim of [192, 512]) emit(`dist-site/lighthouse-${dim}.png`, islandIcon(dim))
 for (const file of ['mark.svg', 'manifest.webmanifest'])
   dependencies[file] = integrity(readFileSync(path.join(siteRoot, file)))
+// Self-hosted math fonts and runtime stay as separate cacheable assets. Listing
+// every file (not only the CSS) lets the offline worker verify the whole family.
+const vendorFiles = (dir, prefix = '') =>
+  readdirSync(dir, { withFileTypes: true }).flatMap((entry) =>
+    entry.isDirectory()
+      ? vendorFiles(path.join(dir, entry.name), prefix + entry.name + '/')
+      : [prefix + entry.name]
+  )
+for (const file of vendorFiles(path.join(siteRoot, 'vendor')))
+  dependencies['vendor/' + file] = integrity(readFileSync(path.join(siteRoot, 'vendor', file)))
 const boot = `<script>
     function islandLoadProblem() {
       window.islandBootFailed = true
@@ -72,7 +93,9 @@ const entry = template
     <meta name="apple-mobile-web-app-title" content="理化岛" />
     <link rel="manifest" href="manifest.webmanifest" />
     <link rel="apple-touch-icon" href="dist-site/lighthouse-192.png" />
+    ${vendorStyles.map((file) => `<link rel="stylesheet" href="${file}" integrity="${dependencies[file]}" onerror="islandLoadProblem()" />`).join('\n    ')}
     <link rel="stylesheet" href="${css}" integrity="${dependencies[css]}" onerror="islandLoadProblem()" />
+    ${vendorScripts.map((file) => `<script defer src="${file}" integrity="${dependencies[file]}" onerror="islandLoadProblem()"></script>`).join('\n    ')}
     ${files.join('\n    ')}
   </head>`
   )

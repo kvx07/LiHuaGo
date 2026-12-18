@@ -14,8 +14,8 @@ SWEEP = r"""keys=>{
     const l=handbook[id]
     jump(guideUrl(l.sub,id))
     const svg=one('#guideAssess .island-fig svg')
-    need(ss()===l.sub && one('h1').innerText===l.name,'reader')
-    need($('guideAssess').innerText.includes(l.task.prompt),'prompt')
+    need(ss()===l.sub && islandMath.source(one('h1'))===l.name,'reader')
+    need(islandMath.source($('guideAssess')).includes(l.task.prompt),'prompt')
     fig(svg)
     const b=svg.getBBox(),s=svg.viewBox.baseVal
     need(b.x>=-.5&&b.x+b.width<=s.width+.5&&b.y>=-.5&&b.y+b.height<=s.height+.5,'out of frame')
@@ -25,7 +25,7 @@ SWEEP = r"""keys=>{
     width()
     need(leafFailed(l)&&leafDue(l)&&leafLog(l).tries===1,'failure')
     need(document.querySelectorAll('#guideAssess [data-forecast]:disabled').length===3,'locks')
-    need(one('.change-response').innerText.includes(l.task.explanation)&&one('[data-forecast="0"]').classList.contains('valid'),'answer')
+    need(islandMath.source(one('.change-response')).includes(l.task.explanation)&&one('[data-forecast="0"]').classList.contains('valid'),'answer')
     one('[data-forecast="0"]').click()
     need(leafLog(l).tries===1,'double answer')
   }
@@ -39,13 +39,13 @@ BLIND = r"""keys=>{
   for(const id of keys){
     const l=handbook[id], r=db.recitals[l.sub]
     need(r.keys[r.index]===id,'question index')
-    need(one('#recitalPrompt').innerText===l.task.prompt&&!one('.change-response')&&!one('.knowledge-body'),'blind')
+    need(islandMath.source(one('#recitalPrompt'))===l.task.prompt&&!one('.change-response')&&!one('.knowledge-body'),'blind')
     need([...document.querySelectorAll('[data-forecast]')].map(b=>b.dataset.forecast).join()===r.order[r.index].join(),'option order')
     width()
     fig(one('#guideAssess .island-fig svg'))
     one('[data-forecast="0"]').click()
     one('.after-reason').open=true
-    need(one('.knowledge-body').innerText.includes(l.statement),'unlocked')
+    need(islandMath.source(one('.knowledge-body')).includes(l.statement),'unlocked')
     const log=leafLog(l)
     need(!leafFailed(l)&&log.blind&&log.tries===3&&log.miss===1&&log.due===today()+1&&!log.streak,'same-day retry')
     width()

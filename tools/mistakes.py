@@ -29,7 +29,7 @@ CHECK=r"""sub=>{
       const r=currentRun()
       check(!find('.answer-guidance,.other-errors'),'guidance before answer')
       if(q.type==='pick'){
-        const node=Array.from(document.querySelectorAll('.options .option')).find(b=>b.querySelector('div').textContent===q.ans[idx+1])
+        const node=Array.from(document.querySelectorAll('.options .option')).find(b=>islandMath.source(b.querySelector('div'))===q.ans[idx+1])
         node.click()
       }else if(q.type==='written'){
         fill('只完成了其中几步')
@@ -37,13 +37,14 @@ CHECK=r"""sub=>{
         for(const b of document.querySelectorAll('[name=point]'))if(+b.value!==idx)b.click()
       }else fill(String(parts[idx]))
       click('submit')
+      islandMath.typeset(document.body)
       const out=r.results[k]
       check(!out.ok&&!out.skip,'grade')
-      check(find('.answer-guidance p')?.textContent===expected,'guidance '+out.response)
+      check(islandMath.source(find('.answer-guidance p'))===expected,'guidance '+out.response)
       const other=find('.question>.other-errors')
       if(other){
         other.open=true
-        check(Array.from(other.querySelectorAll('dd')).map(e=>e.textContent).every(text=>text!==expected),'duplicate hint')
+        check(Array.from(other.querySelectorAll('dd')).map(e=>islandMath.source(e)).every(text=>text!==expected),'duplicate hint')
       }
       check(document.documentElement.scrollWidth<=innerWidth+1,'feedback overflow '+innerWidth)
       click('finish')
@@ -51,10 +52,11 @@ CHECK=r"""sub=>{
       const node=find('[data-result-key]')
       node.open=true
       node.ontoggle()
-      check(find('.answer-content .answer-guidance p')?.textContent===expected,'history')
+      islandMath.typeset(document.body)
+      check(islandMath.source(find('.answer-content .answer-guidance p'))===expected,'history')
       const review=document.createElement('div')
       review.innerHTML=correctionSheet(q,latestObstacle(q))
-      check(review.querySelector('.answer-guidance p')?.textContent===expected,'notebook previous obstacle')
+      check(islandMath.source(review.querySelector('.answer-guidance p'))===expected,'notebook previous obstacle')
       check(document.documentElement.scrollWidth<=innerWidth+1,'history overflow '+innerWidth)
       tested[q.type]++
       tested.total++

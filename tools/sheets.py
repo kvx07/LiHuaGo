@@ -30,7 +30,7 @@ INSTALL=r"""() => {
       if(i)act('sheetGo:'+i)
       const letter=answerLetters(it)
       need(r.index===i && !one('.sheet-record')&&!one('.solution'),'leak '+it.key)
-      need(one('.sheet-heading h2').textContent===examLabel(it),'heading')
+      need(islandMath.source(one('.sheet-heading h2'))===examLabel(it),'heading')
       need(one('.sheet-from .student-paper').getAttribute('href')===(chemistrySource(it)?.url||studentBooklet(it)?.url),'source')
       if(it.p.sub==='C')need(!one('#sheetSource img'),'third party on entry')
       need(one('.bubble-head').textContent.includes(choiceFormat(it)),'format')
@@ -45,7 +45,7 @@ INSTALL=r"""() => {
     need(validAnswerSheets(db),'backup')
     for (const [i,d]of Array.from(document.querySelectorAll('.sheet-record')).entries()){
       const it=items[i]
-      need(d.textContent.includes(it.method)&&db.originals[it.key].correct,'review '+it.key)
+      need(islandMath.source(d).includes(it.method)&&db.originals[it.key].correct,'review '+it.key)
     }
     return r.keys.length
   }

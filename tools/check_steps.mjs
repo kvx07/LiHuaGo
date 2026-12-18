@@ -3,6 +3,7 @@
 // It cannot certify the scientific correctness of a human explanation.
 import { readFileSync } from 'node:fs'
 import vm from 'node:vm'
+import { mathText } from './math_plain.mjs'
 const read = (name) => readFileSync(new URL('../docs/' + name, import.meta.url), 'utf8')
 const files = [...read('dev.html').matchAll(/<script src="(.*?)"/g)].map((m) => m[1])
 const { questions, repairs, repairView, grade } = vm.runInNewContext(
@@ -13,6 +14,11 @@ const { questions, repairs, repairView, grade } = vm.runInNewContext(
 )
 const errors = [],
   counts = { questions: 0, numerical: 0, distractors: 0, points: 0, miscalculations: 0 }
+const refNorm = (value) =>
+  mathText(value)
+    .replace(/[−–—‐‑]/g, '-')
+    .replace(/[∶﹕]/g, ':')
+    .replace(/\s+/g, '')
 const test = (ok, msg) => {
   if (!ok) errors.push(msg)
 }
@@ -45,7 +51,7 @@ for (const [key, q] of Object.entries(questions)) {
       counts.miscalculations++
     }
   } else if (q.type === 'pick') {
-    test(q.ans[0].includes(reference), key + ' unmatched reference ' + reference + ' vs ' + q.ans[0])
+    test(refNorm(q.ans[0]).includes(refNorm(reference)), key + ' unmatched reference ' + reference + ' vs ' + q.ans[0])
     test(parts.length === q.ans.length - 1, key + ' options length')
     for (let i = 1; i < q.ans.length; i++) {
       checkText(parts[i - 1])
@@ -55,7 +61,8 @@ for (const [key, q] of Object.entries(questions)) {
     }
   } else {
     test(
-      q.ans.points.join('').includes(reference) || q.solution.includes(reference),
+      refNorm(q.ans.points.join('')).includes(refNorm(reference)) ||
+        refNorm(q.solution).includes(refNorm(reference)),
       key + ' unmatched reference ' + reference
     )
     test(

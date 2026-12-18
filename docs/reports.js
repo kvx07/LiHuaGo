@@ -225,7 +225,7 @@ pages.result = (id) => {
     r.mode === 'lesson'
       ? pixelArt(questions[r.keys[0]].s.code, 49)
       : pixelArt(r.mode === 'diagnostic' ? 'compass' : weak ? 'pencil' : 'badge', 49)
-  document.title = r.name + ' · 训练结果 · 理化岛'
+  document.title = plainMath(r.name) + ' · 训练结果 · 理化岛'
   $('app').innerHTML = `<div class="lessontrail report-trail">
    ${btn(icon('back', 16) + '复习计划', 'go:review', 'text muted')}
    ${btn(icon('time', 16) + '训练记录', 'report', 'text')}</div>

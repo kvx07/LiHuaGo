@@ -147,7 +147,7 @@ function leafSave(l) {
     icon('bookmark', 18),
     'leafSave:' + l.id,
     'ico leaf-save' + (on ? ' starred' : ''),
-    `aria-pressed="${on}" aria-label="${on ? '移除' : '添加'}书签 · ${esc(l.name)}" title="${on ? '移除' : '添加'}书签"`
+    `aria-pressed="${on}" aria-label="${on ? '移除' : '添加'}书签 · ${esc(plainMath(l.name))}" title="${on ? '移除' : '添加'}书签"`
   )
 }
 handlers.leafSave = (id, el) => {

@@ -21,11 +21,11 @@ INSTALL=r"""()=>{
    need(validCases({[file.id]:r}),'invalid '+JSON.stringify(r))
    const svg=one('#caseRef .island-fig svg')
    fig(svg)
-   need($('caseRef').innerText.includes(file.setup),'no material')
+   need(islandMath.source($('caseRef')).includes(file.setup),'no material')
    const q=file.tasks[r.pos]
-   need($('caseQuestion').innerText.includes(q.text),'prompt absent')
-   if(!(r.checked&1<<r.pos))need(!$('caseReply')&&!$('caseQuestion').innerText.includes(q.solution),'leak')
-   else need($('caseReply').innerText.includes(q.solution),'no reasoning')
+   need(islandMath.source($('caseQuestion')).includes(q.text),'prompt absent')
+   if(!(r.checked&1<<r.pos))need(!$('caseReply')&&!islandMath.source($('caseQuestion')).includes(q.solution),'leak')
+   else need(islandMath.source($('caseReply')).includes(q.solution),'no reasoning')
  }
  function sweep(ids,miss){
    for(const id of ids){
@@ -50,7 +50,7 @@ INSTALL=r"""()=>{
        if(c){
          if(miss&&i===2){
            act('caseClue')
-           need($('caseQuestion').innerText.includes(q.hint),'hint missing')
+           need(islandMath.source($('caseQuestion')).includes(q.hint),'hint missing')
          }
          act('caseLock')
          if(i!==3){
@@ -140,7 +140,7 @@ def run(browser,url):
     pg.set_viewport_size({'width':320,'height':724})
     js("jump('cases/C/C04a')")
     act('casePeek')
-    assert '0.1000' in pg.locator('#modal').inner_text()
+    assert '0.1000' in js("islandMath.source(document.querySelector('#modal'))")
     act('close')
     js("""()=>{
       const a=caseFiles.C04a,b=caseFiles.C04b

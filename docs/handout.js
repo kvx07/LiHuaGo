@@ -13,6 +13,9 @@ function paperPreview(label, topic, body, extra = '') {
     copy.id = 'paperCopy'
     copy.innerHTML = sheet
     document.body.append(copy)
+    // window.print() runs in this task, before the observer's microtask.
+    // Typeset the print copy synchronously so formulas never print as raw TeX.
+    if (typeof typesetMath === 'function') typesetMath(copy)
     const remove = () => copy.remove()
     window.addEventListener('afterprint', remove, { once: true })
     $('modal').addEventListener('close', remove, { once: true })

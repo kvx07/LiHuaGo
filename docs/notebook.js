@@ -75,10 +75,13 @@ const dayStamp = (day, year = false) => {
 }
 const dayLabel = (day) => (day === today() ? '今天' : day === today() - 1 ? '昨天' : dayStamp(day))
 const searchKey = (text) =>
-  String(text ?? '')
+  (typeof plainMath === 'function' ? plainMath(text) : String(text ?? ''))
     .normalize('NFKC')
     .toLowerCase()
     .replace(/\s+/g, '')
+    .replace(/[−–—‐‑]/g, '-')
+    .replace(/[∶﹕]/g, ':')
+    .replace(/[′’]/g, "'")
 function validObstacle(t) {
   return (
     Number.isSafeInteger(t.day) &&

@@ -135,7 +135,7 @@ handlers.flipStudy = (id, el) => {
   $('check').open = false
   el.innerHTML = icon(showRecall ? 'eye' : 'repeat', 16) + (showRecall ? '返回讲解' : '遮住讲解自测')
   el.setAttribute('aria-pressed', showRecall)
-  document.title = (showRecall ? '自测' : bySkill[id].name) + ' · 理化岛'
+  document.title = (showRecall ? '自测' : plainMath(bySkill[id].name)) + ' · 理化岛'
   if (showRecall) {
     $('flash').innerHTML = flashQuestion(bySkill[id])
     $('recallWrite').value = ''

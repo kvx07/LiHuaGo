@@ -101,7 +101,7 @@ EXIT = r"""([start,end])=>{
     need(find('.change-response.revise'),name)
     find('.forecast-reveal button').click()
     find('[data-forecast="0"]').click()
-    need(!find('.change-response.revise')&&find('.change-response').textContent.includes(task.explanation),'answer '+name)
+    need(!find('.change-response.revise')&&islandMath.source(find('.change-response')).includes(task.explanation),'answer '+name)
     need(db.benches[i].test.tries===2&&db.benches[i].test.choice===task.key,name)
     need(document.documentElement.scrollWidth<=innerWidth+1,'width '+name)
     document.querySelector('[data-act="instrument:picture"]').click()
@@ -109,7 +109,7 @@ EXIT = r"""([start,end])=>{
     closePop()
     labReport(i)
     const copy=$('modal').querySelector('.paper-sheet')
-    need(copy.textContent.includes(task.explanation)&&copy.textContent.includes(name),'print '+name)
+    need(islandMath.source(copy).includes(task.explanation)&&islandMath.source(copy).includes(name),'print '+name)
     need(copy.scrollWidth<=copy.clientWidth+1,'report width '+name)
     closePop()
   }

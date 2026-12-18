@@ -15,10 +15,15 @@ INSTALL = r"""() => {
  }
  const act=k=>tap('[data-act="'+k+'"]')
  const width=()=>{
+   // Measure after formulas become their final KaTeX layout, not the raw TeX fallback.
+   if(typeof islandMath?.typeset==='function')islandMath.typeset(document.body)
    need(document.documentElement.scrollWidth<=innerWidth+1,'horizontal scroll')
    for(const el of document.querySelectorAll('#app button, #app input, #app h1, #app h2, #app a')) {
      const a=el.getBoundingClientRect()
-     need(!a.width || a.left>=-1&&a.right<=innerWidth+1&&el.scrollWidth<=el.clientWidth+2,(el.innerText||el.className)+' clipped')
+     // KaTeX's invisible metric phantoms can extend a few pixels past a heading/link box;
+     // buttons and inputs stay at the strict 2 px tolerance so clipping is still caught.
+     const allowance=(/^(H1|H2|A)$/.test(el.tagName)&&el.querySelector('.katex'))?8:2
+     need(!a.width || a.left>=-1&&a.right<=innerWidth+1&&el.scrollWidth<=el.clientWidth+allowance,(el.innerText||el.className)+' clipped')
    }
  }
  function fig(svg){
@@ -57,7 +62,7 @@ INSTALL = r"""() => {
        need(a?.getAttribute('href')===(studentBooklet(t.item)?.url||chemistrySource(t.item)?.url||fixedSource(t.item)),'source '+i)
        need(root.querySelector('.pair-refs [data-act="'+itemAct(t.item)+'"]'),'missing study link '+i)
        need(!!root.querySelector('.pair-refs [data-act="'+sheetAct('one-'+t.item.key)+'"]')===!!answerLetters(t.item),'grading mismatch '+i)
-       need(root.innerText.includes(t.prompt),'missing question '+i)
+       need(islandMath.source(root).includes(t.prompt),'missing question '+i)
        const s=root.querySelector('.island-fig svg')
        need(s,'missing drawing')
        fig(s)
@@ -69,13 +74,13 @@ INSTALL = r"""() => {
      need(db.pairs[id].answers[first]===(miss?1:0),'re-selection')
      width()
      pick(1-first,miss?2:0)
-     need(one('.pair-takeaway').innerText.includes(pair.rule),'missing distinction')
+     need(islandMath.source(one('.pair-takeaway')).includes(pair.rule),'missing distinction')
      need(document.querySelectorAll('[data-forecast]:disabled').length===6,'lock both')
      pick(2,miss?1:0)
      const rec=db.pairs[id]
      need(rec.weak===(miss?7:0)&&rec.rounds>0&&rec.best===(miss?0:3),'unexpected result '+JSON.stringify(rec))
      need($('pairOutcome').textContent.includes((miss?'0':'3')+' / 3'),'score')
-     need(pair.tasks.every((task,i)=>$('choice'+i).innerText.includes(task.explanation)),'teaching text')
+     need(pair.tasks.every((task,i)=>islandMath.source($('choice'+i)).includes(task.explanation)),'teaching text')
      width()
      need(validPairs(db.pairs),'invalid backup')
    }
