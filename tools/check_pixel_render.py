@@ -10,14 +10,14 @@ CHECK = r"""async()=>{
   const pairs=[]
   const hb=Object.values(handbook)
   for(let i=0;i<hb.length;i+=25){const l=hb[i];pairs.push(['handbook:'+l.id,guidePlates[l.id](),guideIllustration(l)])}
-  for(const id of ['PB315c','PB113b','CS24b','CB34b','PS131a','CB35c','PS132a','PB211a','CB24a','CB25a','PB313a','PS111a','PS131b','PB321b','CB31a']){const l=handbook[id];pairs.push(['showpiece:'+id,guidePlates[id](),guideIllustration(l)])}
+  for(const id of ['PB315c','PB113b','CS24b','CB34b','PS131a','CB35c','PS132a','PB211a','CB24a','CB25a','PB313a','PS111a','PS131b','PB321b','CB31a','PS112c','PB333b']){const l=handbook[id];pairs.push(['showpiece:'+id,guidePlates[id](),guideIllustration(l)])}
   const sk=skills
   for(let i=0;i<sk.length;i+=8){const s=sk[i];const raw=s.custom?'':s.sub==='P'?conceptPhysics(s):conceptChemistry(s);pairs.push(['teaching:'+s.id,raw,teachingVisual(s)])}
   {const s=skills.find(x=>x.id==='P01-1');pairs.push(['showpiece:lesson:P01-1',conceptPhysics(s),teachingVisual(s)])}
   {const s=skills.find(x=>x.id==='P02-1');pairs.push(['showpiece:lesson:P02-1',conceptPhysics(s),teachingVisual(s)])}
   {const s=skills.find(x=>x.id==='P02-2');pairs.push(['showpiece:lesson:P02-2',conceptPhysics(s),teachingVisual(s)])}
   {const s=skills.find(x=>x.id==='P03-1');pairs.push(['showpiece:lesson:P03-1',conceptPhysics(s),teachingVisual(s)])}
-  {for(const id of ['P15-2','P19-1','C11-4']){const s=skills.find(x=>x.id===id);const raw=s.sub==='P'?conceptPhysics(s):conceptChemistry(s);pairs.push(['showpiece:lesson:'+id,raw,teachingVisual(s)])}}
+  {for(const id of ['P15-2','P19-1','C11-4','C06-1','C09-1']){const s=skills.find(x=>x.id===id);const raw=s.sub==='P'?conceptPhysics(s):conceptChemistry(s);pairs.push(['showpiece:lesson:'+id,raw,teachingVisual(s)])}}
   {const s=skills.find(x=>x.id==='P16-1');pairs.push(['showpiece:lesson:P16-1',conceptPhysics(s),teachingVisual(s)])}
   const qs=Object.values(questions)
   for(let i=0;i<qs.length;i+=40){const q=qs[i];const raw=q.s.sub==='P'?(physicsFig(q)||drawPhysics(q)||physicsSupplement(q)):(chemistryFig(q)||drawChemistry(q)||chemistrySupplement(q));pairs.push(['question:'+q.key,raw,diagram(q)])}
@@ -60,7 +60,7 @@ with sync_playwright() as pw:
     page.wait_for_function("typeof guidePlates === 'object' && Object.keys(guidePlates).length > 490 && typeof questions === 'object' && typeof skills === 'object' && typeof pixelFigures === 'object' && typeof pixelShowpieces === 'object'", timeout=30000)
     res = page.evaluate(CHECK)
     assert res['checked'] == res['total'] and res['checked'] >= 80 and not res['bad'] and not errors, (res['checked'], res['bad'], errors[:3])
-    want = {'PB315c':(720,300),'PB113b':(720,300),'CS24b':(720,300),'CB34b':(720,308),'PS131a':(720,300),'CB35c':(720,308),'lesson:P01-1':(660,272),'question:P01-2_3':(660,332),'PS132a':(720,300),'PB211a':(720,276),'CB24a':(720,300),'lesson:P02-1':(660,272),'lesson:P02-2':(660,272),'lesson:P03-1':(660,272),'CB25a':(720,300),'PB313a':(720,266),'PS111a':(720,300),'lesson:P15-2':(660,272),'lesson:P19-1':(660,272),'lesson:C11-4':(720,384),'PS131b':(720,300),'PB321b':(720,258),'CB31a':(720,272),'lesson:P16-1':(660,272)}
+    want = {'PB315c':(720,300),'PB113b':(720,300),'CS24b':(720,300),'CB34b':(720,308),'PS131a':(720,300),'CB35c':(720,308),'lesson:P01-1':(660,272),'question:P01-2_3':(660,332),'PS132a':(720,300),'PB211a':(720,276),'CB24a':(720,300),'lesson:P02-1':(660,272),'lesson:P02-2':(660,272),'lesson:P03-1':(660,272),'CB25a':(720,300),'PB313a':(720,266),'PS111a':(720,300),'lesson:P15-2':(660,272),'lesson:P19-1':(660,272),'lesson:C11-4':(720,384),'PS131b':(720,300),'PB321b':(720,258),'CB31a':(720,272),'lesson:P16-1':(660,272),'lesson:C06-1':(720,384),'lesson:C09-1':(720,384),'PS112c':(720,276),'PB333b':(720,300)}
     assert set(res['special']) == set(want), res['special']
     for id, s in res['special'].items(): assert s['ok'] and (s['w'], s['h']) == want[id], (id, s)
     browser.close()

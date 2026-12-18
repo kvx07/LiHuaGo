@@ -27,5 +27,9 @@ const pixelShowpieces = {
   'lesson:P16-1': { w: 660, h: 272, href: 'vendor/showpieces/P16-1.png' },
   PS131b: { w: 720, h: 300, href: 'vendor/showpieces/PS131b.png' },
   PB321b: { w: 720, h: 258, href: 'vendor/showpieces/PB321b.png' },
-  CB31a: { w: 720, h: 272, href: 'vendor/showpieces/CB31a.png' }
+  CB31a: { w: 720, h: 272, href: 'vendor/showpieces/CB31a.png' },
+  'lesson:C06-1': { w: 720, h: 384, href: 'vendor/showpieces/C06-1.png' },
+  'lesson:C09-1': { w: 720, h: 384, href: 'vendor/showpieces/C09-1.png' },
+  PS112c: { w: 720, h: 276, href: 'vendor/showpieces/PS112c.png' },
+  PB333b: { w: 720, h: 300, href: 'vendor/showpieces/PB333b.png' }
 }
