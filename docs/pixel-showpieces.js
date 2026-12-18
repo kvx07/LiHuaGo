@@ -35,5 +35,8 @@ const pixelShowpieces = {
   'lesson:P05-2': { w: 660, h: 272, href: 'vendor/showpieces/P05-2.png' },
   PS133c: { w: 720, h: 300, href: 'vendor/showpieces/PS133c.png' },
   'lesson:C18-3': { w: 720, h: 384, href: 'vendor/showpieces/C18-3.png' },
-  'lesson:C12-1': { w: 720, h: 384, href: 'vendor/showpieces/C12-1.png' }
+  'lesson:C12-1': { w: 720, h: 384, href: 'vendor/showpieces/C12-1.png' },
+  'lesson:C05-3': { w: 720, h: 384, href: 'vendor/showpieces/C05-3.png' },
+  PB225a: { w: 720, h: 300, href: 'vendor/showpieces/PB225a.png' },
+  'lesson:P02-3': { w: 660, h: 272, href: 'vendor/showpieces/P02-3.png' }
 }

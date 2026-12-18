@@ -4588,6 +4588,63 @@ function pixelTubePairPx(a, b, sa, sb, ca, cb) {
   </svg>`
 }
 
+
+// Scene-level pixel bench for experiment 23 (sulfate / sulfite test): white precipitates appear only when BaCl2 is added and acid is used; all labels and depths are live.
+function pixelSulfatePair(alt, nameL, nameR, resultL, resultR, precipL, precipR, depthL, depthR) {
+  const seq = (pixelSulfatePair.seq = (pixelSulfatePair.seq || 0) + 1)
+  const pid = 'c23p' + seq
+  const font = "font-family=\"'Fusion Pixel',monospace\""
+  const tube = (cx, tag, name, result, precip, depth, clipId) => {
+    const liquidPath = 'M-18 86H18V120H16V128H13V132H9V136H-9V136H-13V132H-16V128H-18Z'
+    const precipSvg = precip && depth > 0
+      ? `<g clip-path="url(#${clipId})"><rect x="-22" y="${138 - depth}" width="44" height="${depth + 4}" fill="#fffdf4"/><rect x="-22" y="${138 - depth}" width="44" height="${depth + 4}" fill="url(#${pid}prec)"/><circle cx="-13" cy="${138 - depth}" r="3" fill="#fffdf4"/><circle cx="-4" cy="${137 - depth}" r="3" fill="#fffdf4"/><circle cx="6" cy="${138 - depth}" r="3" fill="#fffdf4"/><circle cx="14" cy="${139 - depth}" r="2" fill="#fffdf4"/><circle cx="0" cy="${140 - depth}" r="2" fill="#e3ece2"/><circle cx="-8" cy="${134 - depth}" r="1" fill="#d8e2d8"/><circle cx="7" cy="${132 - depth}" r="1" fill="#d8e2d8"/><circle cx="14" cy="${132}" r="2" fill="#fffdf4"/><circle cx="-11" cy="${139}" r="2" fill="#e3ece2"/></g>`
+      : ''
+    const bubbles = name === '过氧化氢'
+      ? `<circle cx="-8" cy="124" r="2" fill="#fffdf4"/><circle cx="8" cy="112" r="1.5" fill="#fffdf4"/><circle cx="2" cy="102" r="1.5" fill="#fffdf4"/><circle cx="-11" cy="112" r="1" fill="#fffdf4"/><circle cx="11" cy="98" r="1" fill="#fffdf4"/>`
+      : `<circle cx="-9" cy="120" r="1.5" fill="#fffdf4"/><circle cx="7" cy="108" r="1" fill="#fffdf4"/>`
+    return `<g transform="translate(${cx} 6)">
+      <path d="M-22 32H22V112H21V124H18V131H14V136H8V140H-8V136H-14V131H-18V124H-21V112H-22Z" fill="#e9f5ef" stroke="#19393f" stroke-width="2" stroke-linejoin="miter"/>
+      <path d="${liquidPath}" fill="#dceff2"/>
+      <path d="${liquidPath}" fill="url(#${pid}lin)"/>
+      <rect x="-18" y="84" width="36" height="2" fill="#fffdf4"/><rect x="-18" y="86" width="36" height="1" fill="#68989d"/>
+      ${bubbles}
+      ${precipSvg}
+      <rect x="-16" y="38" width="3" height="38" fill="#fffdf4"/><rect x="-16" y="80" width="2" height="20" fill="#dcf2e8"/><rect x="9" y="66" width="6" height="1" fill="#fffdf4"/>
+      <rect x="-15" y="30" width="30" height="1" fill="#19393f"/><rect x="-18" y="35" width="36" height="1" fill="#bfe3df"/>
+      <rect x="22" y="50" width="7" height="1" fill="#68989d"/><rect x="22" y="60" width="5" height="1" fill="#68989d"/><rect x="22" y="70" width="7" height="1" fill="#68989d"/><rect x="22" y="80" width="5" height="1" fill="#68989d"/><rect x="22" y="90" width="7" height="1" fill="#68989d"/><rect x="22" y="100" width="5" height="1" fill="#68989d"/>
+      <rect x="-27" y="25" width="54" height="6" fill="#dcf2e8" stroke="#19393f" stroke-width="2"/>
+      <rect x="-24" y="24" width="48" height="2" fill="#add0cc"/><rect x="-20" y="28" width="40" height="1" fill="#19393f"/>
+      <text x="0" y="18" text-anchor="middle" font-size="14" fill="#57716d" ${font}>${tag}</text>
+    </g>
+    <text x="${cx}" y="169" text-anchor="middle" font-size="14" fill="#19393f" ${font}>${name}</text>
+    <text x="${cx}" y="186" text-anchor="middle" font-size="14" fill="#106a60" ${font}>${result}</text>`
+  }
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 194" width="100%" role="img" aria-label="${alt}" data-pxf="1" shape-rendering="crispEdges" style="display:block;width:100%;height:auto;${font}">
+  <title>${alt}</title>
+  <defs>
+    <pattern id="${pid}paper" width="24" height="24" patternUnits="userSpaceOnUse"><rect width="24" height="24" fill="#f8edd2"/><rect x="11" y="9" width="1" height="5" fill="#eadfc6"/><rect x="9" y="11" width="5" height="1" fill="#eadfc6"/><rect x="20" y="20" width="1" height="1" fill="#dcc8a3"/></pattern>
+    <pattern id="${pid}lin" width="6" height="6" patternUnits="userSpaceOnUse"><rect x="0" y="0" width="1" height="1" fill="#fffdf4"/><rect x="3" y="3" width="1" height="1" fill="#3585ae"/><rect x="1" y="4" width="1" height="1" fill="#8adae9"/></pattern>
+    <pattern id="${pid}prec" width="4" height="4" patternUnits="userSpaceOnUse"><rect x="0" y="0" width="1" height="1" fill="#fffdf4"/><rect x="2" y="1" width="1" height="1" fill="#e3ece2"/><rect x="1" y="3" width="1" height="1" fill="#d8e2d8"/><rect x="3" y="2" width="1" height="1" fill="#f6fbf4"/></pattern>
+    <clipPath id="${pid}c1"><path d="M-18 86H18V120H16V128H13V132H9V136H-9V136H-13V132H-16V128H-18Z"/></clipPath>
+    <clipPath id="${pid}c2"><path d="M-18 86H18V120H16V128H13V132H9V136H-9V136H-13V132H-16V128H-18Z"/></clipPath>
+  </defs>
+  <rect width="320" height="194" fill="url(#${pid}paper)"/>
+  <rect y="157" width="320" height="37" fill="#f1e3c5"/><rect y="157" width="320" height="1" fill="#ead8b2"/>
+  <!-- wooden shelf -->
+  <rect x="0" y="146" width="320" height="8" fill="#b97a3f"/><rect x="0" y="146" width="320" height="1" fill="#d9a05a"/><rect x="0" y="152" width="320" height="2" fill="#7a4a26"/><rect x="0" y="154" width="320" height="3" fill="#ead8b2"/>
+  <rect x="7" y="149" width="14" height="1" fill="#a9682f"/><rect x="34" y="150" width="10" height="1" fill="#7a4a26"/><rect x="112" y="149" width="18" height="1" fill="#a9682f"/><rect x="140" y="150" width="12" height="1" fill="#7a4a26"/><rect x="182" y="149" width="14" height="1" fill="#a9682f"/><rect x="278" y="150" width="18" height="1" fill="#a9682f"/>
+  <rect x="56" y="147" width="52" height="2" fill="#7a4a26"/><rect x="212" y="147" width="52" height="2" fill="#7a4a26"/>
+  <!-- reagent bottle left: amber with droplet mark -->
+  <rect x="8" y="114" width="24" height="32" fill="#b97a3f" stroke="#19393f" stroke-width="2"/><rect x="13" y="108" width="14" height="8" fill="#d9a05a" stroke="#19393f" stroke-width="1"/><rect x="10" y="102" width="20" height="6" fill="#19393f"/>
+  <rect x="13" y="116" width="3" height="24" fill="#d9a05a"/><rect x="15" y="121" width="15" height="13" fill="#fff6dc" stroke="#a9682f" stroke-width="1"/><path d="M22 123c-3 4-3 6 0 8 3-2 3-4 0-8z" fill="#eb6644"/><rect x="10" y="146" width="20" height="2" fill="#7a4a26"/>
+  <!-- reagent bottle right: violet BaCl2 look, no added words -->
+  <rect x="288" y="116" width="26" height="30" fill="#7765a4" stroke="#19393f" stroke-width="2"/><rect x="294" y="109" width="14" height="8" fill="#baaddd" stroke="#19393f" stroke-width="1"/><rect x="292" y="104" width="18" height="6" fill="#19393f"/>
+  <rect x="292" y="119" width="3" height="23" fill="#baaddd"/><rect x="294" y="123" width="15" height="11" fill="#fff6dc" stroke="#68989d" stroke-width="1"/><rect x="299" y="126" width="4" height="4" fill="#baaddd"/><rect x="300" y="128" width="5" height="1" fill="#573e79"/><rect x="290" y="146" width="22" height="2" fill="#573e79"/>
+  ${tube(82, '甲', nameL, resultL, precipL, depthL, pid + 'c1')}
+  ${tube(238, '乙', nameR, resultR, precipR, depthR, pid + 'c2')}
+  </svg>`
+}
+
 function setupChemistryPractical(el, index, saved = labLog(index).live, replacing = false) {
   const ink = '#1b3536',
     green = '#106a60',
@@ -4960,16 +5017,18 @@ function setupChemistryPractical(el, index, saved = labLog(index).live, replacin
         const yes = barium && acid,
           blank = barium ? (acid ? (aged ? 8 : 0) : 28) : 0
         const b = !barium ? '无沉淀' : !acid ? '白色沉淀' : aged ? '少量白色沉淀' : '无沉淀'
+        const altSulfate = '两份样品，甲' + (barium ? '白色沉淀' : '无沉淀') + '，乙' + b
         return [
-          frame(
-            194,
-            '两份样品，甲' + (barium ? '白色沉淀' : '无沉淀') + '，乙' + b,
-            text(83, 23, '甲') +
-              text(237, 23, '乙') +
-              tube(83, prepared ? '过氧化氢' : '原液', clear, barium ? 'white' : '', 70, 28) +
-              tube(237, prepared ? '等量水' : '原液', clear, blank ? 'white' : '', 70, blank) +
-              text(83, 185, barium ? '白色沉淀' : '无沉淀', green) +
-              text(237, 185, b, green)
+          pixelSulfatePair(
+            altSulfate,
+            prepared ? '过氧化氢' : '原液',
+            prepared ? '等量水' : '原液',
+            barium ? '白色沉淀' : '无沉淀',
+            b,
+            barium,
+            barium && blank > 0,
+            barium ? 28 : 0,
+            blank
           ),
           label('取样', aged ? '部分氧化' : '新配制') + label('酸化处理', acid ? '已完成' : '尚未酸化'),
           !prepared
@@ -45260,7 +45319,10 @@ const pixelShowpieces = {
   'lesson:P05-2': { w: 660, h: 272, href: 'vendor/showpieces/P05-2.png' },
   PS133c: { w: 720, h: 300, href: 'vendor/showpieces/PS133c.png' },
   'lesson:C18-3': { w: 720, h: 384, href: 'vendor/showpieces/C18-3.png' },
-  'lesson:C12-1': { w: 720, h: 384, href: 'vendor/showpieces/C12-1.png' }
+  'lesson:C12-1': { w: 720, h: 384, href: 'vendor/showpieces/C12-1.png' },
+  'lesson:C05-3': { w: 720, h: 384, href: 'vendor/showpieces/C05-3.png' },
+  PB225a: { w: 720, h: 300, href: 'vendor/showpieces/PB225a.png' },
+  'lesson:P02-3': { w: 660, h: 272, href: 'vendor/showpieces/P02-3.png' }
 }
 ;
 // pixel-art.js
