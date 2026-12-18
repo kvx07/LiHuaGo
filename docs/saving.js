@@ -45,6 +45,7 @@ const progressStore = (() => {
       (name === 'examWork' && route === 'item' && readingOriginal?.key === key) ||
       (name === 'sheets' && route === 'sheet' && liveSheet?.id === key) ||
       (name === 'cases' && route === 'cases' && args[1] === key) ||
+      (name === 'recitals' && route === 'recite' && ss() === key) ||
       (name === 'pairs' && route === 'pairs' && args[1] === key) ||
       (name === 'runs' && route === 'run' && key === ss()) ||
       (name === 'treks' && route === 'expedition' && key === ss()) ||

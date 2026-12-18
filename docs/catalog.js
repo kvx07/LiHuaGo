@@ -15,6 +15,7 @@ pages.course = (code) => {
       subjects[sub] + '关卡地图',
       list.length + ' 关，涵盖必修、选择性必修、拓展与综合专题。可自由选关。',
       '<div class="actions">' +
+        btn(icon('book') + '知识手册', 'go:handbook/' + sub, 'text') +
         btn(icon('chart') + '按考频选课', 'go:exams', 'text') +
         btn(icon('target') + '入岛诊断', 'diag', 'btn') +
         '</div>'
@@ -65,6 +66,7 @@ function unitMarkup(ch, list, isOpen, asPanel = false) {
     list.map((s, i) => skillLine(s, i)).join('') +
     '</div>' +
     '<div class="actions unitfoot">' +
+    btn('查知识点' + icon('search', 16), 'go:' + guidePage(ch.sub, { x: ch.code }), 'text') +
     btn('本章速记' + icon('book', 16), 'memorize:' + ch.code, 'text') +
     btn('章节测试' + icon('arrow', 16), 'chapter:' + ch.code, 'text') +
     '</div>'
@@ -176,6 +178,14 @@ function catalog() {
     ? '<div class="matching flex between"><small>找到 ' +
       results.reduce((a, [, list]) => a + list.length, 0) +
       ' 个考点</small>' +
+      btn(
+        icon('book', 15) +
+          '搜手册 · ' +
+          guideResults({ scope: '', target: '', term: st.search, facet: 'all' }).list.length +
+          ' 条',
+        'go:' + guidePage(ss(), { q: st.search.slice(0, 90) }),
+        'text'
+      ) +
       btn('清除搜索', 'clearSearch', 'text') +
       '</div>'
     : ''

@@ -142,7 +142,8 @@ function render(scroll = true) {
         : target === 'experiment'
           ? experimentsList[Number(detail)]?.[0]?.[0]
           : stations[target]?.[0]
-  if (['exams', 'expedition', 'pairs', 'sheet', 'item', 'cases'].includes(route)) deep = target
+  if (['exams', 'expedition', 'pairs', 'sheet', 'item', 'cases', 'handbook', 'recite'].includes(route))
+    deep = target
   if (route === 'errors') deep = detail
   if (route === 'course') deep = chapters[target]?.sub
   if (['P', 'C'].includes(deep) && deep !== db.subject) {
@@ -152,17 +153,21 @@ function render(scroll = true) {
   const playing = route === 'run'
   const current =
     navs.find((v) => v[0] === route) ||
-    (route === 'item'
-      ? ['item', '真题研读']
-      : route === 'sheet'
-        ? ['sheet', '真题实战']
-        : route === 'expedition'
-          ? ['expedition', '灯塔挑战']
-          : route === 'pairs'
-            ? ['pairs', '真题对读']
-            : route === 'cases'
-              ? ['cases', '跨章综合题']
-              : null)
+    (route === 'handbook'
+      ? ['handbook', handbook[args[1]]?.name || '知识手册']
+      : route === 'recite'
+        ? ['recite', '手册自测']
+        : route === 'item'
+          ? ['item', '真题研读']
+          : route === 'sheet'
+            ? ['sheet', '真题实战']
+            : route === 'expedition'
+              ? ['expedition', '灯塔挑战']
+              : route === 'pairs'
+                ? ['pairs', '真题对读']
+                : route === 'cases'
+                  ? ['cases', '跨章综合题']
+                  : null)
   document.title =
     (route === 'lesson'
       ? bySkill[args[0]]?.name || '知识讲解'
@@ -186,7 +191,7 @@ function render(scroll = true) {
               k +
               '" ' +
               (route === k ||
-              (route === 'lesson' && k === 'course') ||
+              (['lesson', 'handbook', 'recite'].includes(route) && k === 'course') ||
               (['pairs', 'sheet', 'item'].includes(route) && k === 'exams') ||
               (route === 'cases' && k === 'review') ||
               (route === 'expedition' && k === 'home')
@@ -266,7 +271,7 @@ handlers.sub = (k) => {
             ? 'course'
             : route === 'item'
               ? 'exams/' + k
-              : ['expedition', 'pairs', 'sheet', 'cases'].includes(route)
+              : ['expedition', 'pairs', 'sheet', 'cases', 'handbook', 'recite'].includes(route)
                 ? route + '/' + k
                 : navs.some((a) => a[0] === route)
                   ? route
@@ -457,6 +462,7 @@ const progressStore = (() => {
       (name === 'examWork' && route === 'item' && readingOriginal?.key === key) ||
       (name === 'sheets' && route === 'sheet' && liveSheet?.id === key) ||
       (name === 'cases' && route === 'cases' && args[1] === key) ||
+      (name === 'recitals' && route === 'recite' && ss() === key) ||
       (name === 'pairs' && route === 'pairs' && args[1] === key) ||
       (name === 'runs' && route === 'run' && key === ss()) ||
       (name === 'treks' && route === 'expedition' && key === ss()) ||
@@ -1049,6 +1055,7 @@ function hasStudied(sub = ss()) {
     db.last[sub] ||
     db.focus[sub] ||
     Object.entries(db.cases).some(([key, r]) => key[0] === sub && r.rounds) ||
+    Object.entries(db.guideLog).some(([key, r]) => key[0] === sub && r.tries) ||
     db.history.some(([key]) => key[0] === sub) ||
     Object.keys(db.seen).some((id) => id[0] === sub)
   )
@@ -1540,6 +1547,16 @@ function homeLog() {
         dueCount ? '开始回顾' : '阶段 / 一轮 / 二轮',
         dueCount ? 'due' : 'go:review',
       ],
+      [
+        'book',
+        '知识手册',
+        db.recitals[sub]
+          ? '继续自测'
+          : guidePool(sub).filter(leafDue).length
+            ? guidePool(sub).filter(leafDue).length + ' 条到期'
+            : '查原理与自测',
+        db.recitals[sub] ? 'go:recite/' + sub : 'go:handbook/' + sub,
+      ],
       ['pencil', '真题起手式', '练习第一步', 'sprint:exam'],
       ['compass', db.focus[sub] ? '重新诊断' : '入岛诊断', '6 道题', 'diag'],
     ]
@@ -1650,6 +1667,7 @@ pages.course = (code) => {
       subjects[sub] + '关卡地图',
       list.length + ' 关，涵盖必修、选择性必修、拓展与综合专题。可自由选关。',
       '<div class="actions">' +
+        btn(icon('book') + '知识手册', 'go:handbook/' + sub, 'text') +
         btn(icon('chart') + '按考频选课', 'go:exams', 'text') +
         btn(icon('target') + '入岛诊断', 'diag', 'btn') +
         '</div>'
@@ -1700,6 +1718,7 @@ function unitMarkup(ch, list, isOpen, asPanel = false) {
     list.map((s, i) => skillLine(s, i)).join('') +
     '</div>' +
     '<div class="actions unitfoot">' +
+    btn('查知识点' + icon('search', 16), 'go:' + guidePage(ch.sub, { x: ch.code }), 'text') +
     btn('本章速记' + icon('book', 16), 'memorize:' + ch.code, 'text') +
     btn('章节测试' + icon('arrow', 16), 'chapter:' + ch.code, 'text') +
     '</div>'
@@ -1811,6 +1830,14 @@ function catalog() {
     ? '<div class="matching flex between"><small>找到 ' +
       results.reduce((a, [, list]) => a + list.length, 0) +
       ' 个考点</small>' +
+      btn(
+        icon('book', 15) +
+          '搜手册 · ' +
+          guideResults({ scope: '', target: '', term: st.search, facet: 'all' }).list.length +
+          ' 条',
+        'go:' + guidePage(ss(), { q: st.search.slice(0, 90) }),
+        'text'
+      ) +
       btn('清除搜索', 'clearSearch', 'text') +
       '</div>'
     : ''
@@ -10497,7 +10524,8 @@ function validJournal(x, ids) {
           Object.hasOwn(notes, key) ||
           !!labNotes(key) ||
           Object.hasOwn(pastItems, key) ||
-          !!caseFiles[key]) &&
+          !!caseFiles[key] ||
+          !!handbook[key]) &&
         n &&
         typeof n.text === 'string' &&
         n.text.length <= 720 &&
@@ -10541,6 +10569,7 @@ function writeToJournal(key, value) {
     $('labNoteSlot').innerHTML = journalText(key)
   if ($('itemNoteSlot') && route === 'item' && readingOriginal?.key === key)
     $('itemNoteSlot').innerHTML = journalText(key)
+  if ($('guideNote') && $('guideNote').dataset.key === key) $('guideNote').innerHTML = journalText(key)
   if ($('noteSlot') && route === 'lesson' && args[0] === key) $('noteSlot').innerHTML = journalText(key)
 }
 function editJournal(key, extra = '') {
@@ -10548,18 +10577,31 @@ function editJournal(key, extra = '') {
     lab = labNotes(key),
     paper = pastItems[key],
     combined = caseFiles[key],
-    s = q?.s || bySkill[key] || bySkill[paper?.ids[0]]
+    leaf = handbook[key],
+    s = leaf?.s || q?.s || bySkill[key] || bySkill[paper?.ids[0]]
   if (!s && !lab && !combined) return
   const value = [db.journal[key]?.text || '', extra.trim()].filter(Boolean).join('\n')
-  const clue = combined ? combined.tasks[3].text : paper ? paper.task : lab ? lab[2] : q ? q.text : s.lead
-  pop(
-    combined
-      ? combined.title + ' · 综合题笔记'
+  const clue = leaf
+    ? leaf.task.prompt
+    : combined
+      ? combined.tasks[3].text
       : paper
-        ? examLabel(paper) + ' · 真题笔记'
+        ? paper.task
         : lab
-          ? lab[1] + ' · 实验结论'
-          : s.name + (q ? ' · 解题笔记' : ' · 课堂笔记'),
+          ? lab[2]
+          : q
+            ? q.text
+            : s.lead
+  pop(
+    leaf
+      ? leaf.name + ' · 手册笔记'
+      : combined
+        ? combined.title + ' · 综合题笔记'
+        : paper
+          ? examLabel(paper) + ' · 真题笔记'
+          : lab
+            ? lab[1] + ' · 实验结论'
+            : s.name + (q ? ' · 解题笔记' : ' · 课堂笔记'),
     `<div class="jot-dialog"><p>${esc(clue)}</p>
     <label for="jotField">${lab ? '用哪组观察或读数支持你的结论？' : q ? '哪条条件最容易忽略？' : '再遇到这种题，准备先做什么？'}</label>
     <textarea id="jotField" data-key="${esc(key)}" rows="5" maxlength="720" placeholder="${lab ? '控制……不变，我观察到……。据此判断……。还可能受……影响。' : q ? '下次先检查……' : '用自己的话写下判断依据或第一步……'}">${esc(value)}</textarea>
@@ -10849,6 +10891,7 @@ pages.lesson = (id) => {
         <div class="method-strip"><div><b>${icon('bolt', 17)}解题依据</b><strong>${esc(s.rule)}</strong></div>
         <div><b>${icon('target', 17)}易错条件</b><span>${esc(s.trap)}</span></div></div>
       </article>
+      ${guideDoor(s)}
       <div class="studygrid">
         <section>
           ${
@@ -29554,6 +29597,7 @@ function figureFrame(raw, caption = '放大图示') {
 }
 function workingDrawing() {
   if (route === 'cases') return caseDrawing()
+  if (route === 'recite' && $('recitalPrompt')) return recitalDrawing()
   if (route !== 'run') return null
   const r = currentRun()
   if (!r) return null
@@ -29704,6 +29748,7 @@ function showDrawing(original, initial) {
     save()
     const toggle = document.querySelector('.pad-open')
     if (toggle && route === 'run') toggle.outerHTML = padButton(currentQ())
+    if (toggle && route === 'recite') toggle.outerHTML = recitalPad(db.recitals[ss()])
   }
   function changeZoom(value) {
     const x = (scroll.scrollLeft + scroll.clientWidth / 2 - 10) / viewport.clientWidth
@@ -32393,6 +32438,9734 @@ handlers.printReport = (date, subset) => {
   )
 }
 ;
+// guide-memory.js
+'use strict'
+// A lookup, an open-book attempt and a closed-book recall have different consequences.
+// Only the last can lengthen a recall interval. These records never award a lesson step.
+const guideLeaves = Object.values(handbook)
+const guideSpans = [1, 1, 3, 7, 14, 30]
+const guidePerPage = 9
+const guidePool = (sub = ss()) => guideLeaves.filter((l) => l.sub === sub)
+const guideByLesson = (id) => guideLeaves.filter((l) => l.s.id === id)
+const leafLog = (l) => db.guideLog[l.id] || {}
+const leafFailed = (l) => !!leafLog(l).tries && leafLog(l).pick !== l.task.key
+const leafDue = (l) => Number.isSafeInteger(leafLog(l).due) && leafLog(l).due <= today()
+function guidePracticeSet(sub = ss(), scope = currentScope(sub)) {
+  const end = rangeEnd(sub, scope)
+  return guidePool(sub).filter((l) => l.through && l.through <= end)
+}
+function guideLessonSet(id, extra = false) {
+  return guideByLesson(id).filter((l) => (extra ? !l.through : !!l.through))
+}
+function readLeaf(leaf) {
+  const log = (db.guideLog[leaf.id] ??= {})
+  log.read = Date.now()
+  save()
+}
+function readToday(log, day = today()) {
+  if (!log.read) return false
+  const d = new Date(log.read)
+  return Math.floor(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 86400000) === day
+}
+function markLeaf(leaf, pick, blind) {
+  const log = (db.guideLog[leaf.id] ??= {})
+  const day = today(),
+    right = pick === leaf.task.key
+  const wasWrong = leafFailed(leaf)
+  const pending = leafDue(leaf)
+  const advance = blind && !readToday(log, day) && (!log.tries || (pending && log.day !== day))
+  const old = log.streak || 0
+  const streak = !right ? 0 : advance ? Math.min(5, old + 1) : wasWrong || pending ? 0 : old
+  const due = !right ? day : advance || !log.due || pending || wasWrong ? day + guideSpans[streak] : log.due
+  Object.assign(log, {
+    day,
+    pick,
+    due,
+    streak,
+    tries: (log.tries || 0) + 1,
+    miss: (log.miss || 0) + Number(!right),
+    blind: !!blind,
+  })
+  return log
+}
+function guideSchedule() {
+  const plan = new Map()
+  for (const leaf of guidePool()) {
+    const r = leafLog(leaf)
+    if (!r.tries || !Number.isSafeInteger(r.due)) continue
+    const d = Math.max(0, r.due - today())
+    if (!plan.has(d)) plan.set(d, [])
+    plan.get(d).push(leaf)
+  }
+  return plan
+}
+function pendingLeaves() {
+  return guidePool()
+    .filter(leafFailed)
+    .map((leaf) => ({
+      key: leaf.id,
+      code: leaf.s.code,
+      day: leafLog(leaf).day,
+      kind: '手册自测',
+      title: leaf.s.name,
+      text: leaf.task.prompt,
+      s: leaf.s,
+      task: leaf.task,
+      leaf,
+    }))
+}
+function guideRound(pool, max = 8) {
+  // Prefer unfinished recalls, then weak skills in the chosen scope. Give each
+  // distinct lesson one slot before taking another unseen prompt from that lesson.
+  const logs = new Map(pool.map((l) => [l, leafLog(l)]))
+  const used = new Set()
+  const choices = shuffle(pool)
+  const now = today()
+  const score = (l) => {
+    const r = logs.get(l)
+    if (r.due <= now) return 20000 + Math.min(100, now - r.due) * 10 + (leafFailed(l) ? 2000 : 0)
+    const s = l.s,
+      incorrect = s.qs.some((q) => missed(q))
+    return (
+      (!r.tries ? 6000 : 0) +
+      (incorrect ? 250 : 0) +
+      (used.has(s.id) ? 0 : 500) +
+      (r.flag ? 100 : 0) +
+      examScore(s) -
+      (readToday(r, now) || r.day === now ? 1100 : 0)
+    )
+  }
+  const result = []
+  while (result.length < max && choices.length) {
+    let best = 0,
+      bestScore = -Infinity
+    for (let i = 0; i < choices.length; i++) {
+      const p = score(choices[i])
+      if (p > bestScore) {
+        bestScore = p
+        best = i
+      }
+    }
+    const l = choices.splice(best, 1)[0]
+    used.add(l.s.id)
+    result.push(l)
+  }
+  return result
+}
+function validHandbook(x) {
+  const nat = (n, max = 1e7) => Number.isSafeInteger(n) && n >= 0 && n <= max
+  const choice = (k) => Number.isInteger(k) && k >= -1 && k < 3
+  const logs = x.guideLog || {}
+  if (
+    !Object.entries(logs).every(([id, a]) => {
+      if (!handbook[id] || !a || typeof a !== 'object' || Array.isArray(a)) return false
+      if ((a.flag != null && typeof a.flag !== 'boolean') || (a.read != null && !nat(a.read, 8.64e15)))
+        return false
+      if (a.tries == null)
+        return ['pick', 'day', 'due', 'streak', 'miss', 'blind'].every((k) => a[k] === undefined)
+      if (
+        !nat(a.tries) ||
+        !a.tries ||
+        !nat(a.miss, a.tries) ||
+        typeof a.blind !== 'boolean' ||
+        !nat(a.day) ||
+        !nat(a.streak, 5) ||
+        !choice(a.pick) ||
+        !nat(a.due)
+      )
+        return false
+      return a.pick === handbook[id].task.key
+        ? a.due > a.day && a.due <= a.day + 30
+        : a.miss > 0 && a.due === a.day && a.streak === 0
+    })
+  )
+    return false
+  const validSet = (collection, finished) =>
+    Object.entries(collection || {}).every(([sub, r]) => {
+      if (
+        !['P', 'C'].includes(sub) ||
+        !r ||
+        !Array.isArray(r.keys) ||
+        !r.keys.length ||
+        r.keys.length > 12 ||
+        !nat(r.index, r.keys.length - 1) ||
+        !r.keys.every((id) => typeof id === 'string' && handbook[id]?.sub === sub) ||
+        new Set(r.keys).size !== r.keys.length ||
+        !Array.isArray(r.order) ||
+        r.order.length !== r.keys.length ||
+        !r.order.every(
+          (a) => Array.isArray(a) && a.length === 3 && a.every((k) => nat(k, 2)) && new Set(a).size === 3
+        ) ||
+        !Array.isArray(r.picks) ||
+        r.picks.length < r.index ||
+        r.picks.length > r.index + 1 ||
+        !r.picks.every(choice)
+      )
+        return false
+      if (finished) {
+        if (
+          !nat(r.finished) ||
+          r.index + 1 !== r.keys.length ||
+          r.picks.length !== r.keys.length ||
+          r.scratch != null
+        )
+          return false
+      } else if (
+        r.finished != null ||
+        (r.scratch != null && (typeof r.scratch !== 'object' || Array.isArray(r.scratch) || !validInk(r)))
+      )
+        return false
+      return typeof r.title === 'string' && r.title.length <= 96 && nat(r.start, 8.64e15)
+    })
+  return validSet(x.recitals, false) && validSet(x.guideRecaps, true)
+}
+;
+// guide-art.js
+'use strict'
+// Reading and closed-book practice share the original problem figure. Keep the
+// labels to observable quantities, apparatus and variables in the prompt.
+const guidePlates = Object.create(null)
+function guideDrawing(id, title, draw, h = 150) {
+  if (!handbook[id] || guidePlates[id]) throw Error('手册题图索引 ' + id)
+  guidePlates[id] = () => plateKit.pic(title, draw(), h)
+}
+function guideIllustration(l) {
+  return guidePlates[l.id]?.() || ''
+}
+function guideFrame(l) {
+  const raw = guideIllustration(l)
+  return raw ? `<div class="guide-sketch">${figureFrame(raw, '放大题图并标注')}</div>` : ''
+}
+;(() => {
+  const {
+    pic,
+    lab,
+    t,
+    l,
+    b,
+    p,
+    g,
+    rep,
+    o,
+    cup,
+    compare,
+    arrow,
+    ink,
+    teal,
+    rust,
+    sky,
+    pale,
+    gray,
+    blue,
+    white,
+    warm,
+    grid,
+    dim,
+  } = plateKit
+  guideDrawing(
+    'PB113b',
+    '速度随时间从 −2 m/s 均匀增至 2 m/s',
+    () =>
+      grid(56, 27, 240, 100, 60, 25) +
+      arrow(39, 77, 322, 77, ink) +
+      arrow(56, 136, 56, 12, ink) +
+      l(56, 127, 296, 27, teal, 2.5) +
+      o(56, 127, 3.5, white, teal, 2) +
+      o(296, 27, 3.5, white, teal, 2) +
+      l(296, 27, 296, 79, blue, 1.4, '4 3') +
+      l(60, 27, 296, 27, blue, 1.4, '4 3') +
+      t(69, 18, 'v / (m·s⁻¹)', ink, 13, 'start') +
+      t(335, 82, 't / s', ink, 13) +
+      t(39, 33, '2') +
+      t(35, 132, '−2') +
+      t(41, 96, '0') +
+      t(296, 97, '4')
+  )
+  guideDrawing(
+    'PS112c',
+    '同质量球，左球以每秒 4 米接近静止的右球，寻求可行分离速度',
+    () =>
+      rep(2, (i) => l(22, 57 + i * 65, 338, 57 + i * 65, gray, 1)) +
+      rep(
+        4,
+        (i) =>
+          o(i % 2 ? 225 : 131, i < 2 ? 40 : 105, 16, i % 2 ? warm : pale, i % 2 ? rust : teal) +
+          t(i % 2 ? 225 : 131, i < 2 ? 45 : 110, 'm', ink, 14)
+      ) +
+      t(46, 45, '碰前') +
+      t(46, 110, '碰后') +
+      arrow(150, 40, 198, 40) +
+      t(175, 28, '4 m/s', teal, 13) +
+      t(279, 45, '静止', rust) +
+      t(96, 110, 'v₁？', teal) +
+      t(267, 110, 'v₂？', rust),
+    138
+  )
+})()
+// A shared drawing vocabulary keeps line widths and label sizes consistent
+// while allowing each question to use its own diagram and unknowns.
+const guideKit = (() => {
+  const {
+    p,
+    l,
+    b,
+    o,
+    t,
+    g,
+    arrow,
+    lab,
+    ink,
+    gray,
+    white,
+    teal,
+    pale,
+    warm,
+    rust,
+    sky,
+    blue,
+    gold,
+    rep,
+    ellipse,
+  } = plateKit
+  const register = (id, fn) => {
+    if (!handbook[id] || guidePlates[id]) throw Error('手册题图索引 ' + id)
+    guidePlates[id] = fn
+  }
+  const table = (id, ...args) => register(id, () => plateKit.compare(...args))
+  const flow = (id, ...args) => register(id, () => plateKit.flow(...args))
+  const dash = (x, y, u, v, c = gray) => l(x, y, u, v, c, 1.25, '4 4')
+  const guide = (x, y, s, c = ink) => t(x, y, s, c, 13)
+  const ground = (x, y, u, c = ink) =>
+    l(x, y, u, y, c) +
+    rep(Math.floor((u - x) / 9), (i) => l(x + i * 9 + 7, y + 1, x + i * 9 + 2, y + 6, gray, 1))
+  const spring = (x, y, u, h = 7, c = ink, n = 7) => {
+    const d = ((u - x) * 0.78) / n
+    return g(
+      x,
+      y,
+      l(0, 0, (u - x) * 0.11, 0, c) +
+        p(
+          `M${(u - x) * 0.11} 0` +
+            rep(n, () => `l${d / 4} ${-h} ${d / 2} ${h * 2} ${d / 4} ${-h}`) +
+            `H${u - x}`,
+          c,
+          1.65
+        )
+    )
+  }
+  const box = (x, y, text = '', w = 50, h = 34, hot = false) =>
+    b(x - w / 2, y - h, w, h, hot ? warm : pale, hot ? rust : teal, 2) +
+    (text ? t(x, y - h / 2 + 5, text) : '')
+  const cart = (x, y, hot = false, w = 46) =>
+    g(
+      x,
+      y,
+      b(-w / 2, -23, w, 17, hot ? warm : pale, hot ? rust : teal, 3) +
+        b(-w / 2 + 5, -29, w * 0.55, 6, hot ? '#ffd599' : '#b8dac7', ink, 1) +
+        rep(2, (i) => o((i - 0.5) * w * 0.6, -5, 5, white, ink, 2))
+    )
+  const person = (x, y, k = 1, c = teal) =>
+    g(
+      x,
+      y,
+      o(0, -51, 7, warm, ink) +
+        p('M-15 -21L-9 -37Q0 -41 9 -37L15 -21M-8 -1V-20H8V-1', ink, 4) +
+        b(-9, -39, 18, 21, c, c, 5),
+      0,
+      k
+    )
+  const axis = (x = 54, y = 119, ux = 320, uy = 20, tx = 't', ty = 'v') =>
+    arrow(x - 8, y, ux, y, ink) +
+    arrow(x, y + 6, x, uy, ink) +
+    t(ux + 13, y + 5, tx) +
+    t(x - 12, uy + 4, ty) +
+    guide(x - 13, y + 17, 'O', gray)
+  const arc = (x, y, r, a, z, c = rust, w = 1.55) => {
+    const q = (d) => [x + r * Math.cos((d * Math.PI) / 180), y + r * Math.sin((d * Math.PI) / 180)].join(' ')
+    return p(
+      'M' +
+        q(a) +
+        'A' +
+        r +
+        ' ' +
+        r +
+        ' 0 ' +
+        (Math.abs(z - a) > 180 ? 1 : 0) +
+        ' ' +
+        (z > a ? 1 : 0) +
+        ' ' +
+        q(z),
+      c,
+      w
+    )
+  }
+  const cross = (x, y, rx = 5, c = blue) =>
+    p(`M${x - rx} ${y - rx}l${rx * 2} ${rx * 2}m0 ${-rx * 2}l${-2 * rx} ${rx * 2}`, c, 1.5)
+  const frame = (x, y, w, h, cols = 5, rows = 3, out = false, c = blue) =>
+    b(x, y, w, h, sky, 'none', 3) +
+    rep(rows * cols, (i) => {
+      const u = x + (((i % cols) + 0.5) * w) / cols,
+        v = y + ((Math.floor(i / cols) + 0.5) * h) / rows
+      return out ? o(u, v, 4, white, c, 1) + o(u, v, 1.25, c, c, 0.8) : cross(u, v, 3.1, c)
+    })
+  const orbit = (x, y, r, c = blue) =>
+    `<circle cx="${x}" cy="${y}" r="${r}" fill="none" stroke="${c}" stroke-width="1.35" stroke-dasharray="4 3"/>`
+  const coil = (x, y, n = 6, c = teal, w = 9, h = 29) =>
+    rep(n, (i) => ellipse(x + i * w, y, w * 0.78, h, 'none', c))
+  const ticks = (x, y, len, n = 10, c = ink, h = 8, sign = 1) =>
+    l(x, y, x + len, y, c) +
+    rep(n + 1, (i) => l(x + (len * i) / n, y, x + (len * i) / n, y + sign * (i % 5 ? h * 0.6 : h), c, 1.25))
+  const sun = (x, y, r = 15) =>
+    o(x, y, r, '#ffdc91', rust) + rep(12, (i) => g(x, y, l(0, -r - 4, 0, -r - 8, rust, 1.7), i * 30))
+  const wire = (d, c = ink) => p(d, c, 2.25)
+  const em = (x, y, s, r = 16, c = teal) => o(x, y, r, white, c, 1.6) + t(x, y + 5, s, c)
+  const vector = (x, y, u, v, label, c = teal, dx = 0, dy = -9) =>
+    arrow(x, y, u, v, c, 2.2) + t((x + u) / 2 + dx, (y + v) / 2 + dy, label, c)
+  const band = (x, y, w, h, c = pale) => b(x, y, w, h, c, 'none', 4)
+  const atom = (x, y, s, r = 12, c = teal, f = pale) => o(x, y, r, f, c) + t(x, y + 4.8, s, c, 13)
+  const flask = (x, y, f = sky) =>
+    g(
+      x,
+      y,
+      p('M-20 -29H20L29 -10Q32 -2 25 -2H-25Q-32 -2 -29 -10Z', 'none', 0, f) +
+        p('M-11 -67H-8V-49L-30 -10Q-34 0 -25 0H25Q34 0 30 -10L8 -49V-67H11', ink) +
+        l(-18, -29, 18, -29, blue, 1.2)
+    )
+  const tube = (x, y, f = sky, h = 65, w = 24, volume = 0.5) =>
+    g(
+      x,
+      y,
+      p(
+        `M${-w / 2 + 1} ${-h * volume}V${-w / 2}a${w / 2 - 1} ${w / 2 - 1} 0 0 0 ${w - 2} 0V${-h * volume}Z`,
+        'none',
+        0,
+        f
+      ) + p(`M${-w / 2 - 3} ${-h}h3V${-w / 2}a${w / 2} ${w / 2} 0 0 0 ${w} 0V${-h}h3`, ink)
+    )
+  return {
+    ...plateKit,
+    draw: guideDrawing,
+    table,
+    flow,
+    dash,
+    guide,
+    ground,
+    spring,
+    box,
+    cart,
+    person,
+    axis,
+    arc,
+    cross,
+    frame,
+    orbit,
+    coil,
+    ticks,
+    sun,
+    wire,
+    em,
+    vector,
+    band,
+    atom,
+    flask,
+    tube,
+  }
+})()
+Object.assign(
+  guideKit,
+  (() => {
+    const { g, l, b, p, t, o, ink, rust, teal, pale, sky, blue, warm, white, gray, rep, guide, arrow } =
+      guideKit
+    const res = (x, y, s = '', w = 47, hot = false, n = 13) =>
+      b(x - w / 2, y - 9, w, 18, hot ? warm : pale, hot ? rust : teal, 1) +
+      (s ? t(x, y + 5, s, hot ? rust : teal, n) : '')
+    const cell = (x, y) =>
+      l(x - 5, y - 15, x - 5, y + 15, ink, 1.8) +
+      l(x + 5, y - 8, x + 5, y + 8, ink, 3.5) +
+      b(x - 4, y - 1.8, 7.5, 3.6, white, 'none', 0)
+    const node = (x, y) => o(x, y, 3, ink, ink, 0.6)
+    const slide = (x, y, s = 'R', w = 75) =>
+      res(x, y, s, w) + arrow(x - w / 2 - 6, y + 21, x + w / 2 + 6, y - 21, rust, 1.6)
+    const cap = (x, y) => g(x, y, b(-6, -3, 12, 6, white, 'none') + p('M-6 -18V18M6 -18V18', teal, 2.8))
+    const plate = (x, y, w, plus = true, num = 5) =>
+      g(
+        x,
+        y,
+        b(0, -3, w, 6, plus ? warm : sky, plus ? rust : blue, 1) +
+          rep(num, (i) => t((w * (i + 0.5)) / num, plus ? -8 : 18, plus ? '+' : '−', plus ? rust : blue, 14))
+      )
+    const lamp = (x, y, r = 15) =>
+      o(x, y, r, warm, rust) +
+      p(
+        'M' +
+          (x - r * 0.7) +
+          ' ' +
+          (y - r * 0.7) +
+          'l' +
+          r * 1.4 +
+          ' ' +
+          r * 1.4 +
+          'm0 -' +
+          r * 1.4 +
+          'l-' +
+          r * 1.4 +
+          ' ' +
+          r * 1.4,
+        rust
+      )
+    const turn = (x, y, c = teal) => g(x, y, p('M-8 -5H8M-8 5H8M-2 -13V13', c, 2))
+    return { res, cell, node, slide, cap, plate, lamp, turn }
+  })()
+)
+Object.assign(
+  guideKit,
+  (() => {
+    const {
+      g,
+      p,
+      l,
+      b,
+      o,
+      t,
+      rep,
+      arrow,
+      lab,
+      ink,
+      rust,
+      teal,
+      gray,
+      pale,
+      warm,
+      sky,
+      blue,
+      white,
+      cup,
+      ellipse,
+      guide,
+      drop,
+      atom,
+      draw,
+      tube,
+      flask,
+    } = guideKit
+    const solid = '#d2e4df',
+      pink = '#ffccd5',
+      violet = '#e0d5f5',
+      aqua = '#b5e3f7',
+      sand = '#ebcd99',
+      grn = '#c5e7c7'
+    const water = (x, y, tag = '') =>
+      g(
+        x,
+        y,
+        l(0, -7, -16, 6) +
+          l(0, -7, 16, 6) +
+          atom(0, -7, 'O', 10, rust, warm) +
+          rep(2, (i) => atom(32 * i - 16, 6, tag || 'H', tag ? 12 : 8, blue, sky))
+      )
+    const jar = (x, y, w = 92, h = 71, f = sky, q = 0.72) => g(x, y, cup(-w / 2, -h, w, h, q, f))
+    const bottle = (x, y, formula = '', f = sky) =>
+      g(
+        x,
+        y,
+        p('M-28 -49H28V-4H-28Z', 'none', 0, f) +
+          p('M-14 -84V-68Q-30 -65 -30 -52V-4Q-30 0 -26 0H26Q30 0 30 -4V-52Q30 -65 14 -68V-84Z') +
+          b(-17, -90, 34, 12, solid, ink, 2) +
+          b(-26, -47, 52, 29, white, gray, 2) +
+          guide(0, -28, formula)
+      )
+    const vol = (x, y, f = sky) =>
+      g(
+        x,
+        y,
+        p(
+          'M-7 -82H7V-54C7 -39 37 -31 24 -10Q21 -4 13 -2H-13Q-21 -4 -24 -10C-37 -31 -7 -39 -7 -54Z',
+          'none',
+          0,
+          f
+        ) +
+          p('M-8 -105V-54C-8 -39 -39 -30 -25 -9Q-21 -2 -13 0H13Q21 -2 25 -9C39 -30 8 -39 8 -54V-105Z') +
+          b(-11, -111, 22, 10, solid, ink, 2) +
+          l(-13, -82, 13, -82, rust, 1.35)
+      )
+    const gas = (x, y, s, f = pale, c = teal, w = 95, h = 52) =>
+      g(x, y, b(-w / 2, -h / 2, w, h, f, c, 8) + t(0, 5, s, ink, 14))
+    const bubble = (x, y, n = 6, c = blue) =>
+      rep(n, (i) => o(x + 7 * Math.sin(5 * i), y - 5.2 * i, 1.9 + (i % 3) * 0.75, white, c, 1))
+    const filter = (x, y) =>
+      g(x, y, p('M-36 -79H36L4 -34V-7L-4 -2V-34Z', ink, 1.6, white) + p('M-26 -73L0 -39L26 -73', gray, 1.3))
+    const tubes = (id, title, labels, inks, actions, under = []) =>
+      draw(id, title, () =>
+        labels
+          .map((s, i) => {
+            const x = 180 + (i - (labels.length - 1) / 2) * (labels.length === 2 ? 158 : 112)
+            return (
+              tube(x, 109, inks[i], 72, 30) +
+              guide(x, 25, s) +
+              guide(x, 134, under[i] || '') +
+              (i
+                ? arrow(
+                    x - (labels.length === 2 ? 112 : 79),
+                    73,
+                    x - (labels.length === 2 ? 49 : 33),
+                    73,
+                    gray
+                  )
+                : '') +
+              (actions?.[i] || '')
+            )
+          })
+          .join('')
+      )
+    const reaction = (id, name, sides, edge, under = '', over = '') =>
+      draw(
+        id,
+        name,
+        () => {
+          const d = typeof sides[0] === 'string' ? [sides] : sides
+          const y0 = (over ? 28 : 2) + (d.length === 1 ? 46 : 37)
+          return (
+            (over ? guide(180, 21, over) : '') +
+            d
+              .map(([a, b], i) => {
+                const y = y0 + i * 51,
+                  label = Array.isArray(edge) ? edge[i] : edge
+                return (
+                  lab(80, y, a, 124, false, 14) +
+                  arrow(149, y, 211, y, gray) +
+                  lab(280, y, b, 124, true, 14) +
+                  (label ? guide(180, y - 9, label) : '')
+                )
+              })
+              .join('') +
+            (under ? guide(180, y0 + (d.length - 1) * 51 + 41, under) : '')
+          )
+        },
+        (over ? 26 : 0) + dHeight(sides) + (under ? 31 : 0)
+      )
+    function dHeight(sides) {
+      return typeof sides[0] === 'string' ? 86 : 77 + (sides.length - 1) * 51
+    }
+    const bond = (x, y, u, v, n = 1, c = ink, w = 1.8, sep = 4.5) => {
+      const d = Math.hypot(u - x, v - y)
+      return g(
+        x,
+        y,
+        rep(n, (i) => l(0, (i - (n - 1) * 0.5) * sep, d, (i - (n - 1) * 0.5) * sep, c, w)),
+        (Math.atan2(v - y, u - x) * 180) / Math.PI
+      )
+    }
+    const centerText = (x, y, s, c = ink, f = white, w = 21) =>
+      b(x - w / 2, y - 10, w, 20, f, 'none', 1) + t(x, y + 5, s, c, 14)
+    const sample = (x, y, label, w = 83, h = 57, hot = false) =>
+      g(
+        x,
+        y,
+        p(`M${-w / 2} ${-h}V-2H${w / 2}V${-h}`, ink, 1.4) +
+          b(-w / 2 - 3, -h - 6, w + 6, 10, solid, ink, 2) +
+          b(-w / 2 + 2, -h + 5, w - 4, h - 8, hot ? warm : pale, 'none', 1) +
+          t(0, -h / 2 + 6, label, hot ? rust : teal)
+      )
+    const scale = (x, y, label) =>
+      g(
+        x,
+        y,
+        b(-63, -39, 126, 39, solid, ink, 3) +
+          b(-49, -33, 79, 27, white, gray, 2) +
+          guide(-9, -15, label) +
+          o(45, -19, 6, white, teal) +
+          b(-47, -46, 94, 7, white, ink, 1)
+      )
+    const pile = (x, y, c = sand) =>
+      g(
+        x,
+        y,
+        p('M-23 0Q-2 -28 23 0Z', gray, 1.3, c) +
+          rep(6, (i) => o(-15 + 6 * i, -2 - (i % 3) * 1.6, 1, gray, gray, 0.5))
+      )
+    return {
+      solid,
+      pink,
+      violet,
+      aqua,
+      sand,
+      grn,
+      water,
+      jar,
+      bottle,
+      vol,
+      gas,
+      bubble,
+      filter,
+      tubes,
+      reaction,
+      bond,
+      centerText,
+      sample,
+      scale,
+      pile,
+    }
+  })()
+)
+Object.assign(
+  guideKit,
+  (() => {
+    const {
+      g,
+      l,
+      b,
+      o,
+      p,
+      t,
+      guide,
+      arrow,
+      em,
+      pale,
+      white,
+      blue,
+      teal,
+      ink,
+      gray,
+      rust,
+      rep,
+      jar,
+      solid,
+      sky,
+      aqua,
+    } = guideKit
+    const electrode = (x, y, metal, fill = solid, w = 22, h = 68) =>
+      g(x, y, b(-w / 2, 0, w, h, fill, ink, 1) + (metal ? t(0, h * 0.5 + 5, metal, ink, 13) : ''))
+    const bridge = (x = 180, y = 89) =>
+      g(
+        x,
+        y,
+        p('M-53 0V-26Q-53 -39 -41 -39H41Q53 -39 53 -26V0', ink, 12) +
+          p('M-53 0V-26Q-53 -39 -41 -39H41Q53 -39 53 -26V0', pale, 8)
+      )
+    const daniell = (connected = true, right = 'Cu', cation = 'Cu²⁺', fill = aqua) => {
+      return (
+        jar(97, 122, 114, 60, sky, 0.73) +
+        jar(263, 122, 114, 60, fill, 0.73) +
+        p('M74 41V21H286V42', ink, 2) +
+        em(180, 21, 'A', 14) +
+        electrode(74, 36, 'Zn', solid, 30) +
+        electrode(286, 36, right, right === 'Cu' ? '#f8bc87' : solid, 31) +
+        guide(101, 142, 'Zn²⁺') +
+        guide(260, 142, cation) +
+        (connected ? bridge() : guide(181, 51, '移除盐桥', rust))
+      )
+    }
+    const droplet = (x, y, s, fill = sky) =>
+      g(x, y, p('M-96 0Q-63 -45 0 -45Q63 -45 96 0Z', blue, 1.35, fill) + guide(0, -17, s, blue))
+    const dc = (x, y) => g(x, y, b(-39, -13, 78, 26, pale, teal, 2) + guide(0, 5, '直流电源'))
+    const triad = (names, opts = {}) =>
+      names
+        .map((s, i) => {
+          const x = 180 + (i - (names.length - 1) / 2) * (names.length === 3 ? 114 : 167)
+          return g(
+            x,
+            0,
+            b(-50, 32, 100, 48, pale, teal, 2) +
+              t(0, 61, s) +
+              (opts.above ? guide(0, 22, opts.above[i]) : '') +
+              (opts.below ? guide(0, 107, opts.below[i]) : '')
+          )
+        })
+        .join('')
+    const hinge = (x, y, dir = '⇌') => t(x, y, dir, teal, 20)
+    const pipette = (x, y) =>
+      g(
+        x,
+        y,
+        p('M-7 -56V-25H7V-56M-3 -20V-7L0 0L3 -7V-20', ink, 1.5) +
+          b(-14, -25, 28, 6, solid, ink, 1) +
+          rep(5, (i) => l(-7, -53 + 5 * i, -3, -53 + 5 * i, gray, 1.2))
+      )
+    return { electrode, bridge, daniell, droplet, dc, triad, hinge, pipette }
+  })()
+)
+Object.assign(
+  guideKit,
+  (() => {
+    const { g, l, p, b, t, o, bond, ink, teal, gray, white, blue, rust, warm, rep, centerText } = guideKit
+    const fen = (x, y, r = 30, rot = 0) =>
+      g(
+        x,
+        y,
+        rep(6, (i) => g(0, 0, bond(r, 0, r * 0.5, r * Math.sqrt(0.75)), i * 60)) +
+          o(0, 0, r * 0.55, 'none', ink, 1.5),
+        rot
+      )
+    const linePart = (x, y, s, c = ink, f = white) =>
+      centerText(
+        x,
+        y,
+        s,
+        c,
+        f,
+        Math.max(
+          15,
+          4 + Array.from(s).reduce((w, r) => w + (/[₀-₉²³¹⁸]/.test(r) ? 6.3 : r === 'l' ? 4.8 : 9.9), 0)
+        )
+      )
+    const chain = (x, y, parts, order = [], d = 58, c = ink) =>
+      g(
+        x - ((parts.length - 1) * d) / 2,
+        y,
+        rep(parts.length - 1, (i) => bond(i * d, 0, (i + 1) * d, 0, order[i] || 1, c)) +
+          parts
+            .map((part, i) =>
+              Array.isArray(part) ? linePart(i * d, 0, part[0], part[1]) : linePart(i * d, 0, part)
+            )
+            .join('')
+      )
+    const branch = (x, y, s, n = 1, h = -40, c = ink) =>
+      bond(x, y + Math.sign(h) * 10, x, y + h, n, c) + linePart(x, y + h, s, c)
+    const wedge = (x, y, u, v, w = 7, c = ink) =>
+      g(
+        x,
+        y,
+        p(`M0 0L${Math.hypot(x - u, y - v)} ${w}v${-w * 2}Z`, c, 0.8, c),
+        (Math.atan2(v - y, u - x) * 180) / Math.PI
+      )
+    const hiddenBond = (x, y, u, v, w = 7, c = ink) =>
+      g(
+        x,
+        y,
+        rep(7, (i) =>
+          l(
+            (Math.hypot(x - u, y - v) * (i + 1)) / 7,
+            (-(i + 1) * w) / 7,
+            (Math.hypot(x - u, y - v) * (i + 1)) / 7,
+            ((i + 1) * w) / 7,
+            c,
+            1.4
+          )
+        ),
+        (Math.atan2(v - y, u - x) * 180) / Math.PI
+      )
+    const repeatUnit = (x, y, body, width = 156, h = 54) =>
+      g(
+        x,
+        y,
+        body +
+          rep(2, (i) => g((i - 0.5) * width, 0, p(`M9 ${-h / 2}H0V${h / 2}H9`, teal, 1.75), 180 * i)) +
+          t(width / 2 + 11, h / 2 + 9, 'n', teal)
+      )
+    const ester = (x, y) =>
+      chain(x, y, ['CH₃', 'C', ['O', rust], 'CH₂', 'CH₃'], [], 56) + branch(x - 56, y, 'O', 2, -36, rust)
+    return { fen, linePart, chain, branch, wedge, hiddenBond, repeatUnit, ester }
+  })()
+)
+;
+// guide-sketch-motion.js
+'use strict'
+;(() => {
+  const {
+    t,
+    l,
+    b,
+    p,
+    g,
+    rep,
+    o,
+    arrow,
+    ink,
+    teal,
+    rust,
+    pale,
+    gray,
+    blue,
+    white,
+    warm,
+    lab,
+    grid,
+    dim,
+    draw,
+    dash,
+    guide,
+    ground,
+    spring,
+    box,
+    cart,
+    person,
+    axis,
+    arc,
+    vector,
+    band,
+  } = guideKit
+  draw(
+    'PB111a',
+    '沿同一斜面，在相等时间间隔末记录小球位置',
+    () =>
+      g(
+        39,
+        41,
+        ground(-18, 7, 301) +
+          rep(
+            4,
+            (i) =>
+              o(30 * i * i, 0, 6.5, i ? warm : pale, i ? rust : teal, 1.8) +
+              g(30 * i * i, 0, t(0, -14, ['0', 't', '2t', '3t'][i]), -14)
+          ),
+        14
+      ) +
+      rep(3, (i) => t([67, 157, 300][i], [84, 105, 140][i], ['5 cm', '20 cm', '45 cm'][i], teal, 13)) +
+      t(218, 30, '从起点量起', gray, 13)
+  )
+  draw(
+    'PB112a',
+    '列车车头刚入洞和车尾刚出洞的两个位置',
+    () => {
+      const train = (x, y) =>
+        b(x, y, 50, 20, pale, teal, 3) +
+        rep(4, (i) => b(x + 4 + 11 * i, y + 4, 8, 7, white, teal, 1)) +
+        rep(3, (i) => o(x + 9 + i * 16, y + 21, 3, ink, ink))
+      return (
+        band(80, 41, 200, 79) +
+        p('M80 121V41H280V121', teal, 1.5) +
+        dim(80, 15, 280, '隧道 800 m') +
+        dim(30, 15, 80, '200 m') +
+        rep(2, (i) => l(14, 75 + i * 39, 346, 75 + i * 39, gray, 1.25) + train(30 + i * 250, 50 + i * 39)) +
+        dash(80, 75, 80, 150) +
+        dash(330, 113, 330, 150) +
+        vector(80, 150, 330, 150, '车头前进 ？', rust)
+      )
+    },
+    162
+  )
+  draw(
+    'PB112b',
+    '两条平行道路，地面参考系中向东为正',
+    () =>
+      l(36, 72, 321, 72, gray, 1.2) +
+      l(36, 130, 321, 130, gray, 1.2) +
+      cart(107, 72) +
+      g(239, 130, `<g transform="scale(-1 1)">${cart(0, 0, true)}</g>`) +
+      t(61, 62, '甲') +
+      t(287, 121, '乙') +
+      vector(137, 57, 227, 57, '6 m/s') +
+      vector(207, 116, 147, 116, '4 m/s', rust) +
+      vector(262, 31, 322, 31, '东（＋）', ink),
+    145
+  )
+  draw(
+    'PB113a',
+    '小车先前进后折返，记录每段路程和所用时间',
+    () =>
+      l(25, 110, 334, 110, ink) +
+      rep(10, (i) => l(42 + i * 30, 110, 42 + i * 30, 117)) +
+      rep(3, (i) => {
+        const x = [42, 312, 192][i]
+        return (
+          dash(x, [45, 45, 83][i], x, 110) +
+          o(x, 110, 4, white, i === 2 ? rust : teal) +
+          t(x, 136, ['起点', '折返', '终点'][i])
+        )
+      }) +
+      vector(42, 45, 312, 45, '9 m　·　3 s') +
+      vector(312, 83, 192, 83, '4 m　·　2 s', rust)
+  )
+  draw(
+    'PB113c',
+    '沿直线匀加速行驶的两个时刻',
+    () =>
+      ground(17, 95, 344) +
+      cart(55, 95) +
+      cart(225, 95, true) +
+      vector(56, 49, 81, 49, '2 m/s') +
+      vector(225, 49, 325, 49, '8 m/s', rust) +
+      dim(55, 112, 225, '15 m') +
+      t(289, 127, 'a ＝ ？', teal),
+    144
+  )
+  draw(
+    'PB113d',
+    '纸带上相邻的计数点间还各有四个未选中的点',
+    () =>
+      b(17, 57, 326, 32, '#f3f6f2', gray, 2) +
+      rep(11, (i) =>
+        o(52 + i * 11.2 + 1.12 * i * i, 73, i % 5 ? 1.6 : 3.7, i % 5 ? ink : rust, i % 5 ? ink : rust, 0.5)
+      ) +
+      rep(3, (i) => t([52, 136, 276][i], 47, ['A', 'B', 'C'][i])) +
+      t(305, 38, '50 Hz', teal) +
+      dim(52, 102, 136, '3 cm') +
+      dim(136, 102, 276, '5 cm'),
+    136
+  )
+  draw(
+    'PB113e',
+    '同方向前车匀速、后车减速，位置按质点计算',
+    () =>
+      ground(18, 92, 342) +
+      cart(66, 92, true) +
+      cart(251, 92) +
+      vector(66, 48, 166, 48, '10 m/s', rust) +
+      vector(251, 48, 311, 48, '6 m/s') +
+      guide(128, 85, '减速', rust) +
+      guide(308, 85, '匀速', teal) +
+      dim(66, 110, 251, '起始间距 ？'),
+    142
+  )
+  draw(
+    'PB114a',
+    '上抛球在同一条竖直线上往返，落地点低于抛出点',
+    () =>
+      ground(45, 129, 312) +
+      dash(161, 16, 161, 127) +
+      o(161, 59, 8, warm, rust) +
+      arrow(161, 49, 161, 14, rust) +
+      t(209, 32, '10 m/s', rust) +
+      p('M124 59h-9v70h9', teal, 1.45) +
+      t(86, 99, '15 m') +
+      t(190, 71, '起抛') +
+      t(201, 122, '落地') +
+      arrow(277, 48, 277, 99, blue) +
+      t(291, 79, 'g', blue)
+  )
+  draw(
+    'PB114b',
+    '自由落体在各秒末的位置，标出所问时间段',
+    () =>
+      dash(137, 17, 137, 134) +
+      rep(
+        4,
+        (i) =>
+          o(137, 18 + 13 * i * i, 5, i === 3 ? warm : pale, i === 3 ? rust : teal) +
+          guide(i ? 100 : 187, 23 + 13 * i * i, i ? i + ' s' : '静止释放')
+      ) +
+      p('M155 70h10v65h-10', rust) +
+      t(219, 108, '第 3 秒内', rust) +
+      arrow(272, 35, 272, 78, teal) +
+      t(287, 60, 'g', teal)
+  )
+  draw(
+    'PB121a',
+    '竖直细绳、球和水平面，拉力等于球的重力',
+    () =>
+      ground(45, 121, 314) +
+      o(154, 92, 29, pale, teal, 1.8) +
+      t(154, 98, 'm') +
+      l(154, 63, 154, 20) +
+      arrow(154, 63, 154, 14, rust) +
+      t(195, 41, 'T＝mg', rust) +
+      p('M157 120L210 95H228', gray, 1.2) +
+      t(263, 99, 'N ＝ ？'),
+    142
+  )
+  draw(
+    'PB121b',
+    '同一弹簧在弹性限度内两次伸长，用刻度读长度',
+    () =>
+      g(60, 17, ground(0, 0, 105), 90) +
+      rep(
+        2,
+        (i) =>
+          spring(60, 39 + i * 63, 204 + i * 72, 8, teal) +
+          vector(204 + i * 72, 39 + i * 63, 227 + i * 103, 39 + i * 63, [2, 5][i] + ' N', rust) +
+          dim(60, 57 + i * 63, 204 + i * 72, [12, 18][i] + ' cm')
+      ),
+    151
+  )
+  draw(
+    'PB121c',
+    '水平推力作用下静止的木箱，地面有摩擦',
+    () =>
+      ground(24, 111, 335) +
+      box(153, 111, '静止', 78, 52) +
+      vector(45, 85, 114, 85, '6 N', rust) +
+      lab(265, 49, 'fₘₐₓ＝10 N', 119) +
+      t(188, 136, '水平地面', gray, 13)
+  )
+  draw(
+    'PB122a',
+    '两绳与竖直线成相同角度，悬挂物体处于平衡',
+    () =>
+      g(180, 22, ground(-143, 0, 143), 180) +
+      p('M72.6 22L180 84L287.4 22') +
+      dash(180, 20, 180, 84) +
+      arc(180, 84, 34, -150, -90) +
+      arc(180, 84, 34, -90, -30) +
+      t(154, 44, '60°', rust, 13) +
+      t(206, 44, '60°', rust, 13) +
+      t(112, 68, 'T', teal) +
+      t(248, 68, 'T', teal) +
+      o(180, 84, 3.5) +
+      l(180, 84, 180, 102) +
+      box(180, 134, '60 N', 63, 32, true)
+  )
+  const pressed = (x, deg) => {
+    const h = 26 / Math.tan((deg * Math.PI) / 180)
+    return g(
+      x,
+      0,
+      g(0, 15, ground(0, 0, 122), 90) +
+        l(0, 46, 26, 46 + h, ink, 2) +
+        o(26, 46 + h, 26, pale, teal) +
+        o(0, 46, 3, ink) +
+        dash(0, 46, 26, 46 + h, rust) +
+        t(34, 56 + h, 'G') +
+        arc(0, 46, 17, 90 - deg, 90) +
+        t(31, 27, deg + '°', rust)
+    )
+  }
+  draw(
+    'PB122b',
+    '同一小球贴着光滑墙面，绳与墙的夹角发生变化',
+    () => pressed(65, 30) + pressed(247, 60) + vector(146, 81, 212, 81, '缓变', gray)
+  )
+  draw(
+    'PB123a',
+    '滑块在停止前向右滑，合力始终水平向左',
+    () =>
+      ground(33, 109, 327) +
+      box(183, 109, '2 kg', 71, 50) +
+      vector(147, 85, 53, 85, '合力 6 N', rust) +
+      vector(183, 38, 280, 38, 'v → 0') +
+      t(253, 85, 'a ＝ ？', teal),
+    134
+  )
+  const lift = (scale) =>
+    b(103, 12, 117, 126, white, ink, 1) +
+    l(111, 20, 111, 127, gray, 1) +
+    l(212, 20, 212, 127, gray, 1) +
+    person(159, scale ? 110 : 121, 1.55) +
+    (scale ? b(129, 110, 60, 13, warm, rust, 2) + t(159, 121, '？', rust, 12) : '') +
+    l(107, 123, 216, 123, ink, 2.5)
+  draw(
+    'PB123b',
+    '人站在加速上升的电梯内，比较脚和地板之间的作用力',
+    () =>
+      lift(false) +
+      arrow(249, 105, 249, 38) +
+      t(281, 76, '上升', teal) +
+      arrow(78, 87, 78, 38, rust) +
+      t(59, 68, 'a', rust)
+  )
+  draw(
+    'PB123c',
+    '人站在电梯内的秤上，电梯向下运动且速度减小',
+    () =>
+      lift(true) +
+      arrow(249, 34, 249, 105) +
+      t(298, 70, '向下减速', teal) +
+      t(62, 71, '50 kg') +
+      l(89, 65, 137, 65, gray, 1.2)
+  )
+  draw(
+    'PB123d',
+    '在光滑面上推左侧木块，两块保持接触',
+    () =>
+      l(24, 114, 336, 114, ink, 2) +
+      box(144, 113, '1 kg', 56, 43, true) +
+      box(210, 113, '2 kg', 76, 55) +
+      guide(144, 60, '甲', rust) +
+      guide(210, 47, '乙', teal) +
+      vector(47, 91, 116, 91, '12 N', rust) +
+      vector(246, 27, 310, 27, 'a') +
+      t(177, 136, '光滑水平面', gray, 13)
+  )
+  draw(
+    'PB124a',
+    '力与速度图的两点，标出斜率三角形的直角边',
+    () =>
+      grid(55, 21, 244, 96, 30, 24) +
+      axis(55, 117, 310, 15, 'v', 'F') +
+      l(55, 113, 281, 16, teal, 2.5) +
+      p('M111 89H245V31', rust, 1.6, 'none', '4 3') +
+      o(111, 89, 3, white, teal) +
+      o(245, 31, 3, white, teal) +
+      guide(178, 106, 'Δv / (m·s⁻¹)', rust) +
+      guide(282, 63, 'ΔF / N', rust),
+    146
+  )
+  draw(
+    'PB123e',
+    '物体和水平带均向右运动，初始速度不同',
+    () =>
+      b(27, 79, 305, 43, pale, teal, 21) +
+      rep(2, (i) => o(50 + 258 * i, 100, 15, white, teal) + o(50 + 258 * i, 100, 4, teal, teal)) +
+      box(93, 78, '物体', 58, 30, true) +
+      vector(93, 32, 189, 32, '6 m/s', rust) +
+      vector(150, 105, 214, 105, '4 m/s') +
+      t(268, 48, '足够长', gray, 13),
+    136
+  )
+})()
+;
+// guide-sketch-mechanics.js
+'use strict'
+;(() => {
+  const {
+    t,
+    l,
+    b,
+    p,
+    g,
+    rep,
+    o,
+    ellipse,
+    arrow,
+    ink,
+    teal,
+    rust,
+    sky,
+    pale,
+    gray,
+    blue,
+    white,
+    warm,
+    gold,
+    lab,
+    grid,
+    dim,
+    draw,
+    dash,
+    guide,
+    ground,
+    spring,
+    box,
+    cart,
+    arc,
+    orbit,
+    em,
+    vector,
+    band,
+  } = guideKit
+  draw(
+    'PB211a',
+    '向右上方拉木箱，力与水平位移成 60 度角',
+    () =>
+      ground(23, 117, 337) +
+      box(97, 117, '木箱', 62, 40) +
+      dash(128, 97, 235, 97) +
+      arrow(128, 97, 173, 19, rust, 2.3) +
+      arc(128, 97, 37, -60, 0) +
+      t(185, 72, '60°', rust) +
+      t(199, 35, '20 N', rust) +
+      vector(180, 110, 307, 110, '3 m', teal, 22, -9),
+    138
+  )
+  draw(
+    'PB211b',
+    '电动机通过绳轮提升重物，输入功率未知',
+    () =>
+      box(94, 60, '电机', 72, 42) +
+      arrow(20, 39, 58, 39, rust) +
+      t(35, 28, 'P入？', rust, 13) +
+      t(94, 86, 'η＝80%', teal) +
+      p('M130 35H204A18 18 0 0 1 222 53V97') +
+      o(204, 53, 17, sky, blue) +
+      o(204, 53, 4, white, blue) +
+      p('M204 53L166 67H58', ink, 3) +
+      box(222, 132, '200 kg', 74, 35, true) +
+      arrow(280, 114, 280, 47) +
+      t(318, 82, '0.50', teal) +
+      guide(318, 99, 'm/s', teal)
+  )
+  draw(
+    'PB211c',
+    '行驶中的汽车，标出牵引功率、瞬时车速和阻力',
+    () =>
+      ground(23, 113, 337) +
+      g(177, 113, cart(0, 0, false, 54), 0, 1.75) +
+      vector(126, 88, 42, 88, '2.0 kN', rust) +
+      vector(229, 88, 324, 88, '牵引力 ？') +
+      vector(184, 39, 273, 39, '20 m/s', blue) +
+      lab(91, 25, '60 kW', 73),
+    135
+  )
+  draw(
+    'PB212a',
+    '同一小球初末速率对比，箭头长度与速率成正比',
+    () =>
+      l(24, 89, 334, 89, gray) +
+      rep(2, (i) => {
+        const x = 58 + i * 125
+        return (
+          o(x, 70, 18, i ? warm : pale, i ? rust : teal) +
+          t(x, 76, 'm') +
+          vector(x + 21, 70, x + 61 + i * 80, 70, [2, 6][i] + ' m/s', i ? rust : teal) +
+          guide(x, 111, i ? '末态' : '初态')
+        )
+      }) +
+      t(167, 26, 'W合 / Eₖ₀ ＝ ？'),
+    127
+  )
+  draw(
+    'PB212b',
+    '力从正变负，横坐标是位置 x',
+    () =>
+      grid(55, 24, 224, 104, 28, 13) +
+      arrow(48, 102, 312, 102, ink) +
+      arrow(55, 135, 55, 13, ink) +
+      t(83, 18, 'F/N') +
+      t(331, 109, 'x/m') +
+      guide(39, 115, 'O') +
+      dash(279, 128, 279, 102) +
+      dash(55, 128, 279, 128) +
+      l(55, 24, 279, 128, teal, 2.5) +
+      t(39, 29, '6') +
+      t(34, 135, '−2') +
+      t(282, 94, '4') +
+      o(55, 24, 3.5, white, teal) +
+      o(279, 128, 3.5, white, teal)
+  )
+  draw(
+    'PB213a',
+    '参考面上方和下方的两个高度',
+    () =>
+      dash(23, 98, 337, 98) +
+      guide(66, 90, '参考面') +
+      l(129, 23, 129, 123, gray, 1.2) +
+      p('M121 23h16M121 98h16M121 123h16', gray, 1.3) +
+      t(103, 64, '3 m') +
+      t(103, 122, '1 m') +
+      o(176, 23, 11, pale, teal) +
+      t(212, 29, '2 kg') +
+      o(225, 123, 11, warm, rust) +
+      arrow(184, 40, 217, 108, rust) +
+      arrow(295, 32, 295, 76, blue) +
+      t(310, 59, 'g', blue)
+  )
+  draw(
+    'PB213b',
+    '用虚线标弹簧原长，比较从压缩到伸长的末端位置',
+    () =>
+      g(51, 12, ground(0, 0, 123), 90) +
+      dash(202, 17, 202, 135) +
+      rep(
+        3,
+        (i) =>
+          spring(51, 29 + 44 * i, 202 + (i - 1) * 41, 7, i === 1 ? gray : teal) +
+          o(202 + (i - 1) * 41, 29 + 44 * i, 3.5, white, ink) +
+          t(296, 34 + 44 * i, ['压缩 2 cm', '原长', '伸长 2 cm'][i], i === 1 ? gray : ink)
+      ),
+    142
+  )
+  draw(
+    'PB214a',
+    '轻绳两端悬挂不同质量的重物，从静止释放',
+    () =>
+      g(179, 10, ground(-45, 0, 45), 180) +
+      l(179, 10, 179, 46, ink, 3) +
+      p('M150 80V46A29 29 0 0 1 208 46V106') +
+      o(179, 46, 28, sky, blue) +
+      o(179, 46, 4, white, blue) +
+      box(150, 119, '3 kg', 52, 39, true) +
+      box(208, 141, '1 kg', 42, 35) +
+      arrow(106, 70, 106, 124, rust) +
+      t(67, 102, '0.4 m', rust) +
+      arrow(251, 119, 251, 65) +
+      t(291, 97, 'v ＝ ？', teal)
+  )
+  draw(
+    'PB214b',
+    '计时器打下纸带的连续点迹，比较 A、B 位置的能量变化',
+    () =>
+      b(138, 9, 24, 97, white, gray, 1) +
+      rep(7, (i) => {
+        const y = 98 - 3 * i - 1.58 * i * i
+        return o(150, y, i === 2 || i === 5 ? 3.1 : 1.7, i === 2 || i === 5 ? rust : ink, 'none')
+      }) +
+      p('M173 43h10v43h-10', blue) +
+      t(199, 70, 'h', blue) +
+      t(118, 91, 'A', rust) +
+      t(118, 48, 'B', rust) +
+      box(150, 138, '重锤', 55, 32) +
+      arrow(241, 42, 241, 110, teal) +
+      t(276, 83, '下落', teal) +
+      guide(61, 105, '频率 f')
+  )
+  draw(
+    'PB214c',
+    '以地面为参考，物块和木板移动距离不同',
+    () =>
+      l(20, 127, 340, 127, ink, 2) +
+      box(165, 126, '木板', 275, 29) +
+      box(95, 97, '块', 51, 32, true) +
+      vector(95, 45, 299, 45, '6 m', rust) +
+      vector(172, 84, 240, 84, '2 m') +
+      guide(275, 75, 'f＝5 N', ink)
+  )
+  draw(
+    'PB214d',
+    '滑块从木板左端滑入，寻找全程恰不滑出的板长',
+    () =>
+      box(172, 99, '木板', 254, 25) +
+      box(52, 74, '', 21, 20, true) +
+      o(52, 64, 2.2, ink) +
+      vector(57, 47, 170, 47, '相对 6 m/s', rust) +
+      dim(52, 113, 299, 'L 至少为 ？') +
+      guide(267, 47, '2 s 后共速'),
+    145
+  )
+  draw(
+    'PB221a',
+    '速度指向东，合力指向东北',
+    () =>
+      dash(127, 124, 127, 15) +
+      dash(58, 109, 302, 109) +
+      arrow(127, 109, 283, 109, teal, 2.5) +
+      arrow(127, 109, 214, 22, rust, 2.4) +
+      o(127, 109, 7, white, ink) +
+      t(268, 96, 'v', teal) +
+      t(239, 36, 'F合', rust) +
+      arc(127, 109, 41, -45, 0, gray) +
+      t(181, 90, '45°', gray) +
+      t(127, 142, '南') +
+      t(104, 22, '北') +
+      t(313, 114, '东') +
+      t(43, 114, '西')
+  )
+  draw(
+    'PB221b',
+    '俯视图中目标位于正对岸，水向右流，船头方向未定',
+    () =>
+      band(33, 30, 296, 89, sky) +
+      l(33, 30, 329, 30, blue, 2) +
+      l(33, 119, 329, 119, blue, 2) +
+      dash(184, 30, 184, 119, teal) +
+      o(184, 30, 4, warm, rust) +
+      t(184, 19, '目标', rust) +
+      o(184, 119, 5, white, teal) +
+      guide(183, 140, '出发') +
+      vector(230, 77, 305, 77, '3 m/s', blue) +
+      p('M59 34H48V115H59', ink, 1.4) +
+      t(85, 81, '60 m') +
+      guide(262, 107, '船速 5 m/s')
+  )
+  function thrown(x, y, u, v) {
+    return (
+      p(`M${x} ${y}Q${(x + u) / 2} ${y} ${u} ${v}`, teal, 2, 'none', '5 4') +
+      o(x, y, 5.5, pale, teal) +
+      o(u, v, 3, warm, rust)
+    )
+  }
+  draw(
+    'PB222a',
+    '小球由平台边缘以给定水平初速飞出',
+    () =>
+      ground(32, 113, 331) +
+      p('M22 29H88V113H22', ink, 1.6, pale) +
+      dash(88, 24, 88, 113) +
+      thrown(88, 29, 290, 113) +
+      vector(96, 29, 177, 29, '6 m/s', rust, 0, -10) +
+      t(54, 81, '1.25 m') +
+      dim(88, 124, 290, '水平射程 ？'),
+    152
+  )
+  draw(
+    'PB222b',
+    '平抛轨迹和直斜面相交，标出着地速度方向和水平线',
+    () =>
+      p('M45 29L259 114.6H45Z', gray, 1.5, pale) +
+      dash(49, 29, 246, 29) +
+      thrown(45, 29, 259, 114.6) +
+      arrow(49, 29, 123, 29) +
+      t(105, 19, 'v₀', teal) +
+      arc(45, 29, 46, 0, 21.8) +
+      t(101, 47, 'α', rust) +
+      guide(98, 99, 'tan α＝0.40') +
+      dash(177, 114.6, 336, 114.6) +
+      arrow(259, 114.6, 303, 149.8, rust, 2.4) +
+      t(318, 152, 'v', rust) +
+      arc(259, 114.6, 28, 0, 38.65) +
+      t(306, 134, 'θ', rust),
+    163
+  )
+  draw(
+    'PB222c',
+    '斜抛的初速度分量与最高点的水平位置',
+    () =>
+      p('M63 105Q187 12 311 105', teal, 2, 'none', '5 4') +
+      dash(187, 58.5, 187, 121) +
+      o(187, 58.5, 4, white, teal) +
+      t(187, 45, '最高点') +
+      arrow(63, 105, 143, 105, blue) +
+      arrow(63, 105, 63, 45, rust) +
+      arrow(63, 105, 143, 45, ink, 2.3) +
+      o(63, 105, 5, warm, ink) +
+      dash(63, 45, 143, 45) +
+      dash(143, 45, 143, 105) +
+      guide(36, 62, '6 m/s', rust) +
+      guide(121, 96, '8 m/s', blue) +
+      dim(63, 121, 187, 'x ＝ ？')
+  )
+  draw('PB223a', '两个半径不同的轮由同一条绷紧皮带连接，无相对滑动', () => {
+    const d = 42 / 170,
+      h = Math.sqrt(1 - d * d)
+    return (
+      rep(2, (i) => {
+        const x = 86 + 170 * i,
+          r = 21 + 42 * i
+        return (
+          o(x, 74, r, i ? pale : warm, ink, 2.4) +
+          o(x, 74, 3, ink) +
+          l(x, 74, x + r, 74, gray, 1.3) +
+          t(x + r / 2 + 3, 69, i ? '3r' : 'r')
+        )
+      }) +
+      rep(2, (i) =>
+        l(86 - 21 * d, 74 + 21 * h * (i * 2 - 1), 256 - 63 * d, 74 + 63 * h * (i * 2 - 1), ink, 2.5)
+      ) +
+      guide(126, 22, '皮带不打滑', teal)
+    )
+  })
+  draw(
+    'PB223b',
+    '水平弯道俯视图，半径指向车所在位置，车速沿切线',
+    () =>
+      arc(166, 137, 102, -163, -17, sky, 38) +
+      arc(166, 137, 82, -163, -17, blue) +
+      arc(166, 137, 122, -163, -17, blue) +
+      l(166, 137, 166, 36, gray) +
+      o(166, 137, 3.5, ink) +
+      t(151, 143, 'O') +
+      t(151, 96, 'r') +
+      b(145, 24, 42, 22, warm, rust, 5) +
+      b(156, 26, 17, 18, white, rust, 2) +
+      vector(188, 35, 267, 35, 'v', teal, 22, -10) +
+      guide(66, 137, '静摩擦限度不变')
+  )
+  draw(
+    'PB223c',
+    '小球在竖直圆周最高点与刚性杆相连',
+    () =>
+      orbit(150, 81, 56) +
+      l(150, 81, 150, 25, ink, 4.5) +
+      o(150, 81, 5, white, ink) +
+      t(135, 92, 'O') +
+      t(131, 59, 'R') +
+      o(150, 25, 10, warm, rust) +
+      t(122, 28, 'm') +
+      arrow(162, 25, 231, 25) +
+      t(253, 30, 'v', teal) +
+      t(272, 88, 'v²＝gR/2') +
+      arrow(57, 45, 57, 103, blue) +
+      t(43, 79, 'g', blue)
+  )
+  draw(
+    'PB224a',
+    '两条轨道共用一个焦点，给出两半长轴的比例',
+    () =>
+      ellipse(183, 75, 108, 64.8, 'none', blue) +
+      ellipse(135, 75, 48, 28.8, 'none', teal) +
+      o(96.6, 75, 6, gold, rust) +
+      o(291, 75, 5.5, sky, blue) +
+      o(135, 46.2, 4, pale, teal) +
+      l(183, 75, 291, 75, blue, 1.4) +
+      l(135, 75, 183, 75, teal, 1.7) +
+      o(183, 75, 2, blue) +
+      o(135, 75, 2, teal) +
+      t(251, 65, 'a₁', blue) +
+      t(156, 68, 'a₂', teal) +
+      t(298, 143, 'a₁∶a₂＝9∶4'),
+    155
+  )
+  draw(
+    'PB224b',
+    '等密度均匀球体，甲半径为乙的两倍',
+    () =>
+      rep(2, (i) => {
+        const x = 98 + 154 * i,
+          r = i ? 25 : 50
+        return (
+          o(x, 67, r, i ? sky : pale, i ? blue : teal) +
+          o(x, 67, 2.6, ink) +
+          l(x, 67, x + r, 67) +
+          t(x + r / 2, 59, i ? 'R' : '2R') +
+          o(x + r, 67, 4, warm, rust) +
+          guide(x, 136, (i ? '乙' : '甲') + '　g ＝ ？')
+        )
+      }) + t(226, 22, 'ρ甲＝ρ乙', gray)
+  )
+  draw(
+    'PB225a',
+    '地球半径 R 与距地心 4R 的圆轨道',
+    () =>
+      orbit(137, 75, 61) +
+      o(137, 75, 15.25, sky, blue) +
+      o(137, 75, 2, blue) +
+      l(137, 75, 137, 14, ink) +
+      t(120, 46, '4R') +
+      l(137, 75, 152, 75) +
+      t(164, 82, 'R') +
+      o(137, 14, 5.5, warm, rust) +
+      arrow(144, 14, 215, 14) +
+      t(244, 21, 'v ？', teal) +
+      t(265, 97, '近地圆轨道') +
+      t(265, 120, '7.9 km/s', blue)
+  )
+  draw(
+    'PB225b',
+    '低圆轨道上加速后沿椭圆到达远地点，与高圆轨道相切',
+    () =>
+      orbit(182, 75, 26, gray) +
+      orbit(182, 75, 64, blue) +
+      ellipse(201, 75, 45, Math.sqrt(26 * 64), 'none', teal) +
+      o(182, 75, 11, sky, blue) +
+      o(156, 75, 4.5, warm, rust) +
+      o(246, 75, 4.5, warm, rust) +
+      arrow(156, 69, 156, 32, rust) +
+      p('M151 76H69', gray, 1.2) +
+      t(68, 64, '切向加速', rust) +
+      p('M251 75H311', gray, 1.2) +
+      t(298, 64, '远地点', rust)
+  )
+  draw(
+    'PB231a',
+    '比较微观尺度、日常运动和接近光速的运动',
+    () =>
+      rep(3, (i) => t([67, 180, 293][i], 121, ['原子', '球类运动', '高速粒子'][i])) +
+      o(67, 63, 7, warm, rust) +
+      orbit(67, 63, 31) +
+      o(98, 63, 4, blue, blue) +
+      p('M136 89Q183 -16 228 89', teal, 1.8, 'none', '4 3') +
+      o(166, 43, 9, gold, rust) +
+      p('M158 42h16M166 34v18', rust, 1.2) +
+      o(268, 64, 7, sky, blue) +
+      vector(277, 64, 334, 64, 'v ≈ c', blue),
+    140
+  )
+  draw('PB232a', '地面参考系中的两个发射事件，飞船带有同一个钟', () => {
+    const craft = (x, angle) =>
+      g(
+        x,
+        50,
+        p('M-42 -13H21Q34 -12 46 0Q34 12 21 13H-42L-33 0Z', teal, 1.6, pale) +
+          o(0, 0, 10, white, ink) +
+          l(0, 0, 0, -7, ink, 1.35) +
+          g(0, 0, l(0, 0, 6, 0, rust, 1.6), angle) +
+          rep(2, (i) => arc(0, 22, 10 + 7 * i, 48, 132, blue))
+      )
+    return (
+      craft(79, 0) +
+      craft(278, 50) +
+      t(79, 23, '第一次发射') +
+      t(278, 23, '第二次发射') +
+      vector(144, 50, 213, 50, 'v') +
+      ground(23, 114, 337) +
+      rep(2, (i) => em(79 + 199 * i, 99, i ? 'B' : 'A', 13, gray)) +
+      guide(178, 139, '地面')
+    )
+  })
+  draw(
+    'PB233a',
+    '对齐两幅光谱的波长轴，比较同一条谱线的位置',
+    () =>
+      rep(
+        2,
+        (i) =>
+          guide(53, 39 + 48 * i, i ? '观测光谱' : '实验室') +
+          band(101, 14 + 48 * i, 235, 38, sky) +
+          rep(27, (j) => l(106 + 8.6 * j, 18 + 48 * i, 106 + 8.6 * j, 48 + 48 * i, white, 1)) +
+          l(161 + i * 107, 17 + 48 * i, 161 + i * 107, 49 + 48 * i, i ? rust : teal, 4) +
+          dash(161 + i * 107, 51 + 48 * i, 161 + i * 107, 114, i ? rust : teal)
+      ) +
+      arrow(101, 114, 342, 114, ink) +
+      guide(161, 134, '500 nm', teal) +
+      guide(268, 134, '550 nm', rust) +
+      t(336, 134, 'λ')
+  )
+  draw(
+    'PB223d',
+    '小球沿圆弧滑到水平切线的出口，随后做平抛运动',
+    () =>
+      arc(124, 10, 45, 90, 180, ink, 3) +
+      ground(41, 127, 335) +
+      thrown(124, 55, 239.2, 127) +
+      dash(124, 59, 124, 126) +
+      t(91, 95, '1.25 m') +
+      vector(130, 55, 204, 55, '4 m/s', rust) +
+      t(124, 34, '出口') +
+      dim(124, 139, 239.2, '射程 ？'),
+    169
+  )
+})()
+;
+// guide-sketch-charge.js
+'use strict'
+;(() => {
+  const {
+    t,
+    b,
+    p,
+    g,
+    rep,
+    o,
+    arrow,
+    ink,
+    teal,
+    rust,
+    sky,
+    pale,
+    gray,
+    blue,
+    white,
+    warm,
+    lab,
+    particle,
+    dim,
+    draw,
+    dash,
+    guide,
+    arc,
+    frame,
+    wire,
+    vector,
+    band,
+    res,
+    cap,
+    plate,
+  } = guideKit
+  draw(
+    'PB311a',
+    '两个相同导体球接触后再分开，比较右球前后电量',
+    () =>
+      rep(3, (i) => {
+        const x = i * 117 + 63,
+          d = i === 1 ? 21 : 27
+        return (
+          rep(
+            2,
+            (j) =>
+              o(x + (2 * j - 1) * d, 62, 21, j ? sky : warm, j ? blue : rust) +
+              t(
+                x + (2 * j - 1) * d,
+                67,
+                (i === 0 ? ['＋6', '−2'] : i === 1 ? ['甲', '乙'] : ['？', '？'])[j],
+                j ? blue : rust
+              )
+          ) + guide(x, 111, ['初始 / nC', '接触', '再分开 / nC'][i])
+        )
+      }) + rep(2, (i) => arrow(114 + 117 * i, 62, 132 + 117 * i, 62, gray)),
+    134
+  )
+  draw(
+    'PB311b',
+    '金属球接地时先移走正电棒，之后再断开地线',
+    () =>
+      b(143, 75, 18, 46, sky, blue) +
+      b(121, 121, 62, 6, pale, teal, 1) +
+      o(152, 64, 32, '#e7ece8', ink) +
+      t(152, 69, '金属球', ink, 13) +
+      b(50, 26, 24, 87, warm, rust, 9) +
+      rep(4, (i) => t(62, 44 + i * 19, '＋', rust)) +
+      arrow(49, 67, 12, 67, rust) +
+      guide(67, 138, '① 移开棒', rust) +
+      wire('M184 64H291V116') +
+      p('M275 116h32m-26 6h20m-15 6h10') +
+      o(224, 64, 3, white, ink) +
+      o(253, 64, 3, white, ink) +
+      guide(254, 42, '② 断开接地', teal)
+  )
+  draw('PB312a', '两组点电荷相隔距离和电量的变化', () =>
+    rep(2, (i) => {
+      const d = i ? 207 : 69,
+        y = 36 + 70 * i
+      return (
+        rep(2, (j) => {
+          const x = 168 + (j - 0.5) * d
+          return (
+            o(x, y, 5, i ? warm : pale, i ? rust : teal) + t(x, y - 12, (i ? '2' : '') + (j ? 'q₂' : 'q₁'))
+          )
+        }) +
+        dim(168 - d / 2, y + 12, 168 + d / 2, i ? '3r' : 'r') +
+        t(309, y + 3, i ? 'F′ ？' : 'F', i ? rust : teal)
+      )
+    })
+  )
+  draw(
+    'PB313a',
+    '负电荷仅受向东的力，标出所在点与电量',
+    () =>
+      particle(120, 68, '−', 18) +
+      vector(139, 68, 298, 68, '6 mN', rust) +
+      t(120, 112, '−2 μC', blue) +
+      guide(319, 74, '东') +
+      t(120, 32, 'E ＝ ？', teal),
+    133
+  )
+  draw(
+    'PB313b',
+    '等量异号点电荷与几何中点 O',
+    () =>
+      dash(39, 60, 325, 60) +
+      particle(68, 60, '+', 17) +
+      particle(292, 60, '−', 17) +
+      t(68, 31, '＋Q', rust) +
+      t(292, 31, '−Q', blue) +
+      o(180, 60, 3.5, ink) +
+      t(180, 41, 'O') +
+      dim(68, 93, 180, 'r') +
+      dim(180, 93, 292, 'r'),
+    128
+  )
+  draw(
+    'PB314a',
+    '壳内空腔没有电荷，壳外有静止点电荷',
+    () =>
+      o(169, 75, 62, '#d9e6df', ink) +
+      o(169, 75, 44, white, ink) +
+      t(169, 80, '空腔') +
+      p('M129 43L93 24H54', gray, 1.3) +
+      guide(59, 43, '金属壳') +
+      particle(287, 75, '+', 14) +
+      guide(285, 116, '静止点电荷', rust)
+  )
+  draw(
+    'PB315a',
+    '电子从电势为 2 V 的 A 点移到电势为 7 V 的 B 点',
+    () =>
+      particle(72, 51, '−', 13) +
+      vector(95, 51, 277, 51, '电子的位移', teal) +
+      o(288, 51, 4.5, white, ink) +
+      rep(2, (i) => lab(72 + 216 * i, 94, ['A　2 V', 'B　7 V'][i], 97, !!i)),
+    125
+  )
+  draw(
+    'PB315b',
+    '位移与向右的电场线成 60 度，垂线指向水平投影',
+    () =>
+      rep(4, (i) => arrow(34, 25 + i * 34, 324, 25 + i * 34, blue, 1.2)) +
+      band(50, 8, 111, 26, white) +
+      t(105, 25, 'E＝200 V/m', blue) +
+      arrow(166, 127, 223, 28.3, rust, 2.8) +
+      o(166, 127, 4, white, rust) +
+      o(223, 28.3, 4, white, rust) +
+      dash(223, 28.3, 223, 127) +
+      p('M213 127V117H223', gray, 1.2) +
+      band(101, 64, 77, 27, white) +
+      t(140, 82, '0.10 m', rust) +
+      arc(166, 127, 31, -60, 0) +
+      t(206, 113, '60°', rust) +
+      t(147, 122, 'A') +
+      t(242, 44, 'B')
+  )
+  draw(
+    'PB315c',
+    '质子和 α 粒子分别经同一加速电场和同一偏转电场',
+    () =>
+      rep(2, (i) => {
+        const x = 44 + 74 * i
+        return (
+          rep(2, (j) => b(x, 30 + j * 52, 6, 37, i ? sky : warm, i ? blue : rust, 0)) +
+          t(x + 3, 24, i ? '−' : '+', i ? blue : rust)
+        )
+      }) +
+      dash(47, 75, 333, 75) +
+      arrow(100, 75, 151, 75, ink) +
+      t(83, 56, 'U₁') +
+      guide(85, 100, '从静止') +
+      plate(171, 36, 143, true) +
+      plate(171, 113, 143, false) +
+      arrow(249, 50, 249, 95, blue) +
+      t(266, 63, 'E', blue) +
+      t(333, 59, 'y ？', rust) +
+      guide(89, 138, '加速区')
+  )
+  draw(
+    'PB316a',
+    '电源已断开，平板的间距加倍',
+    () =>
+      rep(2, (i) => {
+        const d = i ? 39 : 19.5,
+          x = 21 + i * 193
+        return (
+          plate(x, 73 - d, 102, true, 4) +
+          plate(x, 73 + d, 102, false, 4) +
+          g(x + 116, 73, p(`M-6 ${-d}H0V${d}H-6`, gray, 1.25) + t(17, 5, i ? '2d' : 'd'))
+        )
+      }) + arrow(176, 73, 203, 73, ink)
+  )
+  draw(
+    'PB316b',
+    '断开电源后，电容器通过电阻放电，比较两个时刻的电压',
+    () =>
+      wire('M47 41H175V111H47Z') +
+      cap(111, 41) +
+      res(111, 111, 'R') +
+      t(111, 79, '10 μF', teal) +
+      t(272, 40, '6 V', rust) +
+      arrow(272, 52, 272, 89, gray) +
+      t(272, 113, '2 V', rust),
+    136
+  )
+  draw(
+    'PB315d',
+    '正离子经过两段电势差，中间通过垂直纸面的匀强磁场偏转',
+    () =>
+      frame(149, 20, 100, 100, 4, 4, true) +
+      arrow(35, 25, 149, 25, rust, 2.5) +
+      particle(35, 25, '+', 11) +
+      p('M149 25A45 45 0 0 1 149 115', rust, 2.4) +
+      arrow(149, 115, 41, 115, rust, 2.5) +
+      guide(86, 51, '电势降 20 V') +
+      guide(86, 99, '电势升 8 V') +
+      guide(285, 66, 'B 向外', blue) +
+      guide(285, 89, 'ΔEₖ ＝ ？', teal),
+    139
+  )
+})()
+;
+// guide-sketch-circuit.js
+'use strict'
+;(() => {
+  const {
+    t,
+    l,
+    b,
+    p,
+    g,
+    rep,
+    o,
+    ellipse,
+    arrow,
+    ink,
+    teal,
+    rust,
+    pale,
+    gray,
+    blue,
+    white,
+    warm,
+    lab,
+    grid,
+    dim,
+    split,
+    draw,
+    dash,
+    guide,
+    arc,
+    wire,
+    em,
+    vector,
+    res,
+    cell,
+    node,
+    slide,
+    lamp,
+  } = guideKit
+  draw('PB321a', '欧姆表指针停在刻度 32 处，倍率选为十', () => {
+    const angle = (r) => (128 * 32) / (32 + r) - 64,
+      read = [Infinity, 100, 32, 10, 0]
+    return (
+      arc(141, 135, 99, 206, 334) +
+      rep(33, (i) => g(141, 135, l(0, -99, 0, -94, gray, 1), -64 + i * 4)) +
+      read
+        .map((r, i) => {
+          const z = angle(r),
+            u = (z * Math.PI) / 180
+          return (
+            g(141, 135, l(0, -99, 0, -88, ink, 1.45), z) +
+            t(141 + 117 * Math.sin(u), 139 - 117 * Math.cos(u), i ? r : '∞', i === 2 ? rust : ink)
+          )
+        })
+        .join('') +
+      arrow(141, 135, 141, 41, rust, 2.3) +
+      o(141, 135, 5, pale, ink) +
+      t(182, 92, 'Ω') +
+      lab(292, 114, '×10 挡', 95)
+    )
+  })
+  draw(
+    'PB321b',
+    '表头内阻和满偏电流已知，需要接入电阻改装',
+    () =>
+      l(29, 60, 156, 60) +
+      em(94, 60, 'G', 24) +
+      rep(2, (i) => o(29 + 127 * i, 60, 4, white, ink)) +
+      guide(94, 23, 'I表＝1 mA') +
+      guide(94, 108, 'R表＝100 Ω') +
+      wire('M194 60H326') +
+      res(260, 60, 'R ？', 65, true) +
+      guide(260, 108, '目标量程 3 V'),
+    129
+  )
+  draw(
+    'PB321c',
+    '两种表接法的比较，电压表跨接的范围不同',
+    () =>
+      rep(2, (i) =>
+        g(
+          i * 173 + 12,
+          0,
+          wire('M10 41H156') +
+            res(111, 41, 'Rₓ', 54) +
+            em(47, 41, 'A', 15) +
+            wire(`M${i ? 19 : 74} 41V94H147V41`) +
+            em(i ? 83 : 110, 94, 'V', 15, blue) +
+            node(i ? 19 : 74, 41) +
+            node(147, 41) +
+            t(85, 136, i ? '内接' : '外接', teal)
+        )
+      ) + split()
+  )
+  draw(
+    'PB321d',
+    '小灯泡和滑动变阻器，请判断能让灯泡端电压从零开始调节的接线方式',
+    () =>
+      wire('M31 88H176') +
+      res(103, 88, '', 108) +
+      rep(14, (i) => l(54 + i * 7.5, 80, 57 + i * 7.5, 96, teal, 1.2)) +
+      arrow(109, 32, 109, 78, ink) +
+      l(109, 32, 176, 32) +
+      rep(3, (i) => o(i === 0 ? 31 : 176, i === 2 ? 32 : 88, 4, white, ink)) +
+      guide(103, 125, '滑动变阻器') +
+      wire('M217 70H331') +
+      lamp(274, 70, 21) +
+      o(217, 70, 4, white, ink) +
+      o(331, 70, 4, white, ink) +
+      guide(274, 125, '小灯泡'),
+    143
+  )
+  draw(
+    'PB322a',
+    '均匀导线拉伸前后，长度翻倍，材料和体积不变',
+    () =>
+      rep(2, (i) => {
+        const w = (i + 1) * 113,
+          h = 24 / Math.sqrt(i + 1),
+          x = 180 - w / 2,
+          y = 31 + i * 72
+        return (
+          b(x, y - h / 2, w, h, i ? warm : pale, i ? rust : teal, 0) +
+          ellipse(x, y, h / 4, h / 2, white, i ? rust : teal) +
+          ellipse(x + w, y, h / 4, h / 2, i ? warm : pale, i ? rust : teal) +
+          dim(x, y + h / 2 + 6, x + w, i ? '2L' : 'L')
+        )
+      }) + t(299, 35, 'V 不变', gray)
+  )
+  draw(
+    'PB322b',
+    '粗、细两段导线相连，截面积之比为三比一',
+    () =>
+      p('M34 37H171V48H321V80H171V91H34Z', teal, 1.5, pale) +
+      ellipse(34, 64, 9, 27, white, teal) +
+      ellipse(171, 64, 9, 27, 'none', teal) +
+      ellipse(321, 64, 5.3, 16, pale, teal) +
+      t(99, 69, '3S') +
+      t(249, 69, 'S') +
+      vector(142, 24, 216, 24, 'I', rust, 0, -6) +
+      guide(99, 116, 'v粗') +
+      guide(246, 116, 'v细'),
+    130
+  )
+  draw(
+    'PB323a',
+    '电路图标出三个电阻和两个外接端点',
+    () =>
+      wire('M22 70H78M78 70V29H199V111H78V70M199 70H338') +
+      node(78, 70) +
+      node(199, 70) +
+      res(138, 29, '6 Ω', 64) +
+      res(138, 111, '3 Ω', 64) +
+      res(268, 70, '4 Ω', 63, true) +
+      o(22, 70, 4, white, ink) +
+      o(338, 70, 4, white, ink),
+    139
+  )
+  draw(
+    'PB324a',
+    '闭合下方开关，在原负载旁并入另一个同阻值电阻',
+    () =>
+      wire('M54 29H306V114H113M74 114H54V29M54 72H306') +
+      cell(135, 29) +
+      res(215, 29, '1 Ω') +
+      t(90, 24, '6 V', teal) +
+      node(54, 72) +
+      node(306, 72) +
+      res(180, 72, '5 Ω', 60) +
+      res(180, 114, '5 Ω', 60, true) +
+      l(74, 114, 109, 99, ink, 2) +
+      o(74, 114, 3, white, ink) +
+      o(113, 114, 3, white, ink) +
+      guide(94, 136, 'S') +
+      arrow(81, 72, 119, 72, teal, 2.2) +
+      t(101, 64, 'I', teal)
+  )
+  draw(
+    'PB324b',
+    '路端电压与总电流的拟合线，取两点读数，纵轴截断',
+    () =>
+      grid(64, 26, 246, 100, 41, 20) +
+      arrow(64, 132, 321, 132, ink) +
+      p('M64 132V124l-6 -4 12 -4 -6 -4V24') +
+      arrow(64, 29, 64, 11, ink) +
+      t(27, 20, 'U/V') +
+      t(336, 139, 'I/A') +
+      guide(50, 147, '0') +
+      l(78, 32.83, 238, 110.88, teal, 2.4) +
+      rep(2, (i) => {
+        const x = 105 + i * 123,
+          y = 46 + i * 60
+        return (
+          dash(x, y, 64, y) +
+          dash(x, y, x, 132) +
+          o(x, y, 3.8, warm, rust) +
+          guide(38, y + 5, i ? '2.60' : '2.90') +
+          guide(x, 151, i ? '0.80' : '0.20')
+        )
+      }),
+    161
+  )
+  draw(
+    'PB324c',
+    '电源与连续可调的外接负载串联',
+    () =>
+      wire('M60 31H300V107H60Z') +
+      cell(126, 31) +
+      res(229, 31, '2 Ω', 65) +
+      t(96, 26, '4 V') +
+      slide(178, 107, '', 84) +
+      t(180, 80, 'R 可调', teal) +
+      t(257, 99, 'P出 ？', rust),
+    145
+  )
+  draw(
+    'PB325a',
+    '工作中的电动机向外界传递机械功，线圈还会发热',
+    () =>
+      wire('M39 31H193V112H39Z') +
+      cell(116, 31) +
+      t(76, 25, '12 V') +
+      em(193, 77, 'M', 24) +
+      vector(58, 112, 126, 112, '2 A') +
+      guide(154, 139, '线圈 1 Ω') +
+      arrow(219, 71, 262, 48, teal) +
+      arrow(219, 85, 262, 108, rust) +
+      guide(301, 52, '机械功', teal) +
+      guide(301, 113, '热', rust)
+  )
+  draw(
+    'PB326a',
+    '电热器额定功率和工作时间，画出功率随时间的关系',
+    () =>
+      b(72, 42, 213, 70, warm, 'none', 0) +
+      l(72, 42, 285, 42, rust, 2.6) +
+      dash(285, 42, 285, 112) +
+      arrow(66, 112, 334, 112, ink) +
+      arrow(72, 119, 72, 15, ink) +
+      t(40, 22, 'P/kW') +
+      t(320, 138, 't/min') +
+      guide(47, 48, '1.2') +
+      guide(55, 133, '0') +
+      guide(281, 136, '20')
+  )
+  draw(
+    'PB324d',
+    '电压表仅测可变电阻两端，保护电阻与电源串联',
+    () =>
+      wire('M39 34H320V81H39V34M174 81V132H302V81') +
+      cell(134, 34) +
+      t(100, 29, 'E') +
+      res(208, 34, 'r') +
+      res(92, 81, '2 Ω', 54, true) +
+      em(146, 81, 'A', 16) +
+      slide(238, 81, '', 65) +
+      em(238, 132, 'V', 16, blue) +
+      node(174, 81) +
+      node(302, 81) +
+      guide(91, 120, '保护电阻', rust) +
+      guide(257, 58, 'R', teal),
+    164
+  )
+})()
+;
+// guide-sketch-magnet.js
+'use strict'
+;(() => {
+  const {
+    t,
+    l,
+    b,
+    p,
+    g,
+    rep,
+    o,
+    cup,
+    arrow,
+    ink,
+    teal,
+    rust,
+    sky,
+    pale,
+    gray,
+    blue,
+    white,
+    warm,
+    lab,
+    wave,
+    dim,
+    split,
+    draw,
+    dash,
+    guide,
+    cart,
+    person,
+    arc,
+    frame,
+    sun,
+    wire,
+    em,
+    vector,
+    band,
+  } = guideKit
+  draw(
+    'PB331a',
+    '俯视通电前后的指南针和旁边的竖直长直导线，电流未给方向',
+    () =>
+      rep(2, (i) => {
+        const x = 86 + i * 184
+        return (
+          o(x + 47, 30, 9, i ? warm : sky, i ? rust : gray, 2) +
+          guide(x + 62, 68, '导线', i ? rust : gray) +
+          o(x, 65, 37, pale, teal) +
+          g(
+            x,
+            65,
+            i
+              ? t(0, 6, '？', teal, 23)
+              : p('M0 -29L-8 0H8Z', rust, 1.5, warm) + p('M0 29L-8 0H8Z', blue, 1.5, sky)
+          ) +
+          guide(x, 137, i ? '通电后' : '未通电') +
+          (i ? '' : t(x, 20, 'N', rust))
+        )
+      }) + split()
+  )
+  draw(
+    'PB332a',
+    '电流垂直纸面向外，观察点 P 在导线右侧',
+    () =>
+      o(109, 65, 16, pale, teal) +
+      o(109, 65, 4, teal, teal) +
+      dash(126, 65, 258, 65) +
+      o(258, 65, 3.5, ink) +
+      t(258, 50, 'P') +
+      t(109, 107, 'I 向外', teal) +
+      t(258, 107, 'B ＝ ？', rust),
+    134
+  )
+  draw(
+    'PB332b',
+    '垂直伸入纸面方向磁场中的通电导线，有效长度 20 cm',
+    () =>
+      frame(60, 17, 240, 87, 6, 4) +
+      wire('M25 60H333') +
+      arrow(131, 60, 201, 60, rust, 3) +
+      band(138, 36, 53, 20, white) +
+      t(165, 51, '2 A', rust) +
+      dim(60, 119, 300, '20 cm') +
+      t(330, 36, 'B', blue)
+  )
+  draw(
+    'PB333a',
+    '线圈侧视图，磁场与线圈所在平面夹角为 30 度',
+    () =>
+      l(52, 100, 304, 100, ink, 4) +
+      dash(161, 15, 161, 135) +
+      guide(136, 26, '法线', gray) +
+      arrow(101, 134.64, 295, 22.64, blue, 2.6) +
+      arc(161, 100, 54, -30, 0) +
+      t(230, 90, '30°', rust) +
+      t(294, 50, 'B', blue) +
+      guide(272, 125, '线圈平面')
+  )
+  draw(
+    'PB333b',
+    '矩形线圈整个位于匀强磁场内，从虚线框处平移到实线框处',
+    () =>
+      frame(25, 16, 310, 119, 10, 5) +
+      p('M58 39H151V111H58Z', gray, 2, 'none', '5 3') +
+      p('M213 39H306V111H213Z', teal, 2.7) +
+      band(153, 48, 56, 34, white) +
+      vector(157, 73, 206, 73, 'v', rust)
+  )
+  draw('PB334a', '月面上两位宇航员没有固体连接，需要远距离交换声音信息', () => {
+    const suit = (x) =>
+      g(
+        x,
+        112,
+        person(0, 0, 1.1) +
+          o(0, -55, 15, white, ink) +
+          b(-11, -60, 23, 12, sky, blue, 5) +
+          b(-8, -35, 16, 13, white, gray)
+      )
+    return (
+      p('M15 114Q62 111 103 115T254 113T345 112V132H15Z', gray, 1.25, pale) +
+      suit(61) +
+      suit(300) +
+      dim(84, 86, 276, '数米') +
+      guide(181, 39, '月面近似真空', gray) +
+      t(181, 69, '？', rust, 20)
+    )
+  })
+  draw(
+    'PB335a',
+    '发射天线旁用空间波形示意一段无线电波，待求一个波长',
+    () =>
+      p('M29 122H84M40 122L57 43L75 122M49 86L70 101H44L65 86Z', ink, 1.5, pale) +
+      o(57, 43, 5, warm, rust) +
+      rep(2, (i) => arc(57, 43, 13 + i * 9, -65, 65, rust) + arc(57, 43, 13 + i * 9, 115, 245, rust)) +
+      wave(103, 69, 231, 105, 28) +
+      dash(103, 69, 334, 69) +
+      dim(129.25, 110, 234.25, 'λ ＝ ？') +
+      t(251, 23, 'f＝100 MHz', teal)
+  )
+  draw(
+    'PB336a',
+    '对比同一空间范围的两束单色光，甲波长为乙波长两倍',
+    () =>
+      rep(2, (i) => {
+        const y = 52 + i * 61
+        return (
+          t(38, y + 5, i ? '乙' : '甲') +
+          dash(69, y, 325, y) +
+          wave(69, y, 256, 128 / (1 + i), 18, i ? blue : teal)
+        )
+      }) + t(180, 19, '总能量相同')
+  )
+  const rotor = (x, y, c = teal) =>
+    o(x, y, 5, white, c) + rep(3, (i) => g(x, y, p('M0 -5Q-8 -22 0 -38L4 -14Z', c, 1.4, pale), i * 120))
+  draw(
+    'PB341a',
+    '三种发电设施的示意图，分析它们的能量转换过程',
+    () =>
+      rep(3, (i) => guide(64 + i * 116, 128, ['水电站', '光伏屋顶', '核电站'][i])) +
+      p('M20 38H59V96H105V106H20Z', blue, 1.5, sky) +
+      p('M49 100L57 26H66L77 100Z', ink, 1.4, white) +
+      p('M27 67H67Q84 68 84 94', blue, 5) +
+      o(84, 91, 9, white, teal) +
+      sun(154, 36, 12) +
+      b(154, 77, 56, 26, white, ink, 0) +
+      p('M139 80L177 54L221 80Z', ink, 1.5, pale) +
+      p('M142 72L162 52H207L187 72Z', blue, 1.4, sky) +
+      p('M152 62H197M158 72L178 52M173 72L193 52', blue, 1) +
+      p('M251 103V80A20 20 0 0 1 291 80V103ZM287 103Q305 68 293 33H325Q315 67 337 103Z', ink, 1.4, pale) +
+      p('M308 24Q301 15 308 10M322 23Q331 16 323 7', gray)
+  )
+  draw(
+    'PB342a',
+    '制动时，车辆动能的一部分转成电池储能',
+    () =>
+      g(73, 82, cart(0, 0, false, 49), 0, 1.8) +
+      l(23, 83, 128, 83, ink) +
+      t(73, 110, '动能 −80 kJ') +
+      vector(141, 59, 231, 59, '制动回收') +
+      b(251, 36, 74, 47, white, ink, 4) +
+      b(325, 47, 7, 24, pale, ink, 1) +
+      rep(3, (i) => b(257 + 16 * i, 42, 13, 35, pale, teal, 1)) +
+      t(283, 110, '储能 ＋52 kJ'),
+    135
+  )
+  draw(
+    'PB343a',
+    '风力发电机为电解槽供能，收集产生的氢气',
+    () =>
+      b(57, 51, 7, 57, pale, ink, 1) +
+      rotor(60, 49) +
+      guide(60, 133, '风能') +
+      vector(105, 72, 152, 72, '电能') +
+      cup(169, 49, 70, 58) +
+      rep(2, (i) => b(181 + i * 28, 39, 14, 54, white, gray, 1)) +
+      rep(4, (i) => o(192 + i * 5, 98 - i * 9, 2 + i * 0.6, sky, blue, 1)) +
+      guide(204, 133, '电解槽') +
+      arrow(250, 68, 288, 68, gray) +
+      em(316, 68, 'H₂', 21, blue)
+  )
+  draw(
+    'PB344a',
+    '考虑全寿命排放，区分一次项和随送电量增加的项',
+    () =>
+      rep(2, (i) => {
+        const x = 92 + 176 * i
+        return (
+          guide(x, 26, i ? '运行排放' : '制造与回收') +
+          lab(x, 55, i ? '10 g / (kW·h)' : '300 kg', 139, !!i) +
+          p(`M${x} 75V94H180`, gray, 1.3)
+        )
+      }) +
+      arrow(180, 94, 180, 109, gray) +
+      t(180, 131, '一生送出 6000 kW·h')
+  )
+})()
+;
+// guide-sketch-waves.js
+'use strict'
+;(() => {
+  const {
+    t,
+    l,
+    b,
+    p,
+    g,
+    rep,
+    o,
+    arrow,
+    ink,
+    teal,
+    rust,
+    sky,
+    pale,
+    gray,
+    blue,
+    white,
+    warm,
+    lab,
+    grid,
+    wave,
+    dim,
+    draw,
+    dash,
+    guide,
+    ground,
+    spring,
+    box,
+    cart,
+    person,
+    axis,
+    arc,
+    orbit,
+    vector,
+    band,
+  } = guideKit
+  draw(
+    'PS111a',
+    '小球垂直撞击墙壁，速度方向在反弹后改变',
+    () =>
+      g(291, 12, ground(0, 0, 120), 90) +
+      rep(2, (i) => {
+        const y = 43 + i * 63
+        return (
+          guide(53, y + 4, i ? '反弹后' : '撞前') +
+          o(211, y, 13, i ? warm : pale, i ? rust : teal) +
+          vector(i ? 191 : 104, y, i ? 131 : 194, y, i ? '4 m/s' : '6 m/s', i ? rust : teal) +
+          l(226, y, 289, y, gray, 1, '3 4')
+        )
+      }) +
+      t(139, 140, 'm＝0.2 kg')
+  )
+  draw(
+    'PS111b',
+    '人着地后经过一段时间停下，比较接触前后的状态',
+    () =>
+      ground(31, 111, 329) +
+      person(82, 103, 1.36) +
+      arrow(45, 36, 45, 82, rust) +
+      guide(123, 45, '3 m/s', rust) +
+      vector(144, 89, 211, 89, '0.30 s', gray) +
+      person(259, 110, 1.24) +
+      guide(311, 60, 'v＝0', teal) +
+      t(181, 136, '质量 50 kg')
+  )
+  draw(
+    'PS111c',
+    '斜面体置于光滑水平面上，可自由移动，小球在斜面顶端',
+    () =>
+      l(23, 124, 337, 124, ink, 2) +
+      p('M88 39L271 124H88Z', teal, 1.5, pale) +
+      o(109, 35, 12, warm, rust) +
+      t(139, 104, '斜面体') +
+      t(181, 144, '光滑水平面', gray, 13)
+  )
+  draw(
+    'PS112a',
+    '两颗等质量钢球相向运动，水平向右为正方向',
+    () =>
+      l(21, 104, 339, 104) +
+      rep(
+        2,
+        (i) =>
+          o(73 + i * 214, 86, 18, i ? warm : pale, i ? rust : teal) +
+          t(73 + i * 214, 91, 'm') +
+          t(73 + i * 214, 128, i ? '乙' : '甲')
+      ) +
+      vector(95, 86, 195, 86, '5 m/s') +
+      vector(265, 86, 225, 86, '2 m/s', rust, 4) +
+      vector(133, 35, 227, 35, '正方向', ink),
+    143
+  )
+  draw(
+    'PS112b',
+    '两辆小车追碰并粘连，比较碰前后平动动能',
+    () =>
+      rep(
+        2,
+        (i) => l(32, 61 + i * 68, 329, 61 + i * 68, gray) + guide(53, 50 + i * 68, i ? '碰后' : '碰前')
+      ) +
+      cart(112, 61) +
+      cart(268, 61, true) +
+      vector(142, 46, 209, 46, '3 m/s') +
+      guide(112, 25, '2 kg', teal) +
+      guide(268, 25, '1 kg', rust) +
+      guide(307, 38, '静止') +
+      cart(149, 129) +
+      cart(195, 129, true) +
+      vector(225, 114, 289, 114, 'v ？', ink),
+    144
+  )
+  draw(
+    'PS113a',
+    '人沿船面向右走，标出相对于船的路程',
+    () =>
+      wave(17, 117, 326, 27, 2.2, blue) +
+      p('M36 95H324L295 118H54Z', teal, 1.5, pale) +
+      person(92, 94, 1.16) +
+      vector(124, 53, 250, 53, '相对船走 5 m', rust) +
+      guide(57, 53, '60 kg') +
+      t(179, 111, '90 kg') +
+      t(181, 141, '船对岸 ？', teal)
+  )
+  draw(
+    'PS113b',
+    '小球嵌入沙袋，共同摆至虚线位置，升高了给定高度',
+    () =>
+      g(182, 13, ground(-33, 0, 33), 180) +
+      l(182, 13, 182, 114) +
+      dash(182, 13, 261, 76) +
+      arc(182, 13, 101, 38.57, 90, gray) +
+      box(182, 134, '3m', 43, 40) +
+      o(118, 112, 7, warm, rust) +
+      t(118, 95, 'm', rust) +
+      vector(126, 112, 159, 112, 'v', rust) +
+      p('M239 56H282V96H239Z', teal, 1.5, 'none', '4 4') +
+      o(253, 77, 6, warm, rust) +
+      dash(204, 114, 301, 114) +
+      dash(267, 76, 301, 76) +
+      p('M290 76H298V114H290', rust) +
+      guide(326, 100, '0.20 m')
+  )
+  draw(
+    'PS121a',
+    '简谐振动的加速度对位移作图，给定负斜率',
+    () =>
+      grid(51, 20, 252, 112, 28, 28) +
+      arrow(37, 76, 323, 76, ink) +
+      arrow(177, 137, 177, 13, ink) +
+      t(163, 23, 'a') +
+      t(337, 82, 'x') +
+      t(190, 70, 'O') +
+      l(78, 21, 276, 131, teal, 2.6) +
+      t(258, 35, 'a＝−16x', teal) +
+      guide(85, 123, '国际单位', gray)
+  )
+  draw(
+    'PS121b',
+    '在位移为正的下降段标出当前时刻',
+    () =>
+      arrow(28, 76, 329, 76, ink) +
+      arrow(45, 137, 45, 13, ink) +
+      t(29, 20, 'x') +
+      t(340, 80, 't') +
+      t(31, 93, 'O') +
+      wave(45, 76, 266, 216, 49) +
+      dash(128, 44, 128, 76) +
+      o(128, 43.24, 5, warm, rust) +
+      p('M139 41L167 29H192', gray) +
+      guide(226, 32, '此刻', rust)
+  )
+  draw(
+    'PS121c',
+    '简谐位移图上标出振幅与一个周期，未规定计时起点',
+    () =>
+      arrow(44, 69, 326, 69, ink) +
+      arrow(55, 118, 55, 15, ink) +
+      wave(55, 69, 258, 142, 37) +
+      t(27, 21, 'x/cm') +
+      t(337, 76, 't') +
+      dash(55, 32, 91, 32) +
+      t(39, 40, '6') +
+      t(35, 112, '−6') +
+      dash(55, 106, 161.5, 106) +
+      dim(55, 126, 197, '0.8 s'),
+    154
+  )
+  draw('PS122a', '同一点附近的两个单摆，小摆角、摆长和摆球质量对比', () =>
+    rep(2, (i) => {
+      const x = 91 + i * 160,
+        h = i ? 96 : 24
+      return (
+        g(x, 17, ground(-33, 0, 33), 180) +
+        dash(x, 18, x, 140) +
+        g(x, 17, l(0, 0, 0, h) + o(0, h, i ? 11 : 8, i ? warm : pale, i ? rust : teal), -6) +
+        guide(x - 40, 36 + 25 * i, i ? '1.00 m' : '0.25 m') +
+        t(x + 37, 22 + h, i ? '2m' : 'm')
+      )
+    })
+  )
+  draw(
+    'PS122b',
+    '纵坐标为周期的平方，横坐标为摆长',
+    () =>
+      grid(65, 22, 219, 96, 24, 16) +
+      axis(65, 118, 307, 16, 'L', '') +
+      guide(32, 26, 'T²') +
+      l(65, 118, 284, 22, teal, 2.3) +
+      p('M136 87H251V37', rust, 1.6, 'none', '4 4') +
+      guide(180, 107, 'ΔL', rust) +
+      guide(270, 68, 'ΔT²', rust) +
+      t(135, 34, '斜率 4.0 s²/m'),
+    143
+  )
+  draw(
+    'PS123a',
+    '机器安装在做周期振动的底座上，标出激励与固有频率',
+    () =>
+      box(129, 75, '机器', 100, 54) +
+      rep(2, (i) => g(98 + i * 62, 75, spring(0, 0, 37, 6, gray, 4), 90)) +
+      box(129, 128, '', 177, 16, true) +
+      arrow(27, 98, 27, 135, rust) +
+      arrow(27, 135, 27, 98, rust) +
+      l(179, 48, 211, 48, gray, 1.1) +
+      guide(266, 52, '固有 20 Hz') +
+      guide(274, 124, '地面 12 Hz', rust)
+  )
+  draw(
+    'PS124a',
+    '一列绳波的某一时刻，圆点为拴在绳上的标记',
+    () =>
+      dash(25, 60, 335, 60) +
+      wave(26, 60, 308, 154, 37) +
+      o(141.5, 97, 5.5, warm, rust) +
+      guide(143, 121, '标记', rust) +
+      dim(64.5, 16, 218.5, 'λ＝0.8 m') +
+      t(280, 122, '5 Hz', teal),
+    137
+  )
+  draw(
+    'PS124b',
+    '波向右传播，标记点处在穿过平衡位置的上升段',
+    () =>
+      arrow(22, 75, 327, 75, ink) +
+      wave(29, 75, 287, 227, 45, teal, (2 * Math.PI * (29 - 171)) / 227) +
+      o(171, 75, 5, warm, rust) +
+      t(152, 63, 'P', rust) +
+      t(339, 80, 'x') +
+      vector(269, 35, 327, 35, '传播', ink),
+    139
+  )
+  draw(
+    'PS124c',
+    '两帧同波长的波形，图上两个相邻波峰的横向距离为 1 米',
+    () =>
+      dash(21, 77, 339, 77) +
+      wave(31, 77, 298, 156, 34) +
+      wave(31, 77, 298, 156, 34, rust, -Math.PI / 2) +
+      rep(2, (i) => dash(70 + 39 * i, 28, 70 + 39 * i, 43)) +
+      l(70, 30, 109, 30) +
+      guide(89, 23, '1 m') +
+      guide(203, 24, '初帧', teal) +
+      guide(288, 24, '0.50 s 后', rust) +
+      dim(70, 121, 226, '4 m'),
+    151
+  )
+  draw(
+    'PS125a',
+    '水槽中的平面波射向宽度固定的狭缝',
+    () =>
+      band(23, 18, 312, 113, sky) +
+      rep(6, (i) => l(46 + i * 28, 29, 46 + i * 28, 120, blue)) +
+      p('M211 19V52M211 97V130', ink, 6) +
+      vector(73, 74, 155, 74, '', rust) +
+      guide(251, 79, '狭缝') +
+      t(302, 80, '？', teal, 20)
+  )
+  draw(
+    'PS125b',
+    '两相干波源与观察点的几何距离分别为 1.0 米和 1.8 米',
+    () =>
+      rep(
+        2,
+        (i) =>
+          o(78, 39 + i * 72, 5, i ? warm : pale, i ? rust : teal) +
+          rep(2, (j) => orbit(78, 39 + i * 72, (j + 1) * 18, i ? rust : teal)) +
+          t(24, 44 + i * 72, i ? 'S₂' : 'S₁')
+      ) +
+      dash(78, 39, 122.775, 43.5) +
+      dash(78, 111, 122.775, 43.5) +
+      o(122.775, 43.5, 4.5, ink) +
+      t(142, 51, 'P') +
+      guide(139, 22, '1.0 m') +
+      guide(148, 99, '1.8 m') +
+      lab(263, 55, 'λ＝0.4 m') +
+      guide(262, 97, '同频、同相')
+  )
+  draw(
+    'PS126a',
+    '站台上的人静止，鸣笛的列车正在远离',
+    () =>
+      person(56, 105, 1.16) +
+      ground(19, 106, 112) +
+      guide(56, 131, '站台') +
+      l(113, 114, 339, 114, ink, 2) +
+      b(186, 68, 108, 37, pale, teal, 4) +
+      rep(4, (i) => b(194 + 23 * i, 75, 15, 14, white, teal, 1)) +
+      rep(3, (i) => o(206 + 36 * i, 110, 4, ink, ink)) +
+      vector(215, 49, 299, 49, '列车远离') +
+      rep(3, (i) => arc(180, 83, 12 + i * 11, 140, 220, blue))
+  )
+})()
+;
+// guide-sketch-optics.js
+'use strict'
+;(() => {
+  const {
+    t,
+    l,
+    b,
+    p,
+    g,
+    rep,
+    o,
+    ellipse,
+    arrow,
+    ink,
+    teal,
+    rust,
+    sky,
+    pale,
+    gray,
+    blue,
+    warm,
+    dim,
+    draw,
+    dash,
+    guide,
+    arc,
+    wire,
+    band,
+  } = guideKit
+  const border = (x, y, a = '空气', b = '玻璃') =>
+    band(21, y, 318, 142 - y, sky) +
+    l(21, y, 339, y, blue, 1.5) +
+    dash(x, 8, x, 142) +
+    guide(299, y - 17, a) +
+    guide(299, y + 25, b, blue)
+  draw(
+    'PS131a',
+    '入射线和界面夹角 30 度，折射线和法线夹角也为 30 度',
+    () =>
+      border(175, 75) +
+      arrow(72, 15.53, 175, 75, rust, 2.25) +
+      arrow(175, 75, 210, 135.62, teal, 2.25) +
+      arc(175, 75, 44, 180, 210) +
+      arc(175, 75, 31, 60, 90, teal) +
+      t(109, 63, '30°', rust) +
+      t(191, 139, '30°', teal, 13) +
+      guide(200, 21, '法线', gray)
+  )
+  draw('PS131b', '以入射点为圆心，圆上两个交点到法线的垂距已知', () => {
+    const x = 174,
+      y = 75,
+      r = 62,
+      a = 54,
+      b = 36,
+      u = y - Math.sqrt(r * r - a * a),
+      v = y + Math.sqrt(r * r - b * b)
+    return (
+      border(x, y) +
+      o(x, y, r, 'none', gray) +
+      arrow(x - a, u, x, y, rust, 2) +
+      arrow(x, y, x + b, v, teal, 2) +
+      dash(x - a, u, x, u, rust) +
+      dash(x, v, x + b, v, teal) +
+      o(x - a, u, 3.5, warm, rust) +
+      o(x + b, v, 3.5, pale, teal) +
+      guide(75, u + 5, '4.5 cm', rust) +
+      guide(253, v + 6, '3.0 cm', teal) +
+      guide(188, y - 6, 'O')
+    )
+  })
+  draw(
+    'PS132a',
+    '光线从纤芯内部倾斜入射到折射率较低的包层界面',
+    () =>
+      band(16, 15, 328, 29, sky) +
+      band(16, 44, 328, 67, pale) +
+      band(16, 111, 328, 27, sky) +
+      l(16, 44, 344, 44, blue) +
+      l(16, 111, 344, 111, blue) +
+      dash(205, 13, 205, 110) +
+      arrow(88, 100.66, 205, 44, rust, 2.3) +
+      arc(205, 44, 34, 90, 154.16) +
+      t(180, 85, 'i', rust) +
+      guide(67, 35, '包层 n₂', blue) +
+      guide(286, 86, '纤芯 n₁', teal) +
+      guide(182, 129, 'n₁∶n₂＝5∶4')
+  )
+  draw(
+    'PS133a',
+    '双缝与观察屏，第 1 条至第 6 条亮纹的间距为 12 毫米',
+    () =>
+      p('M95 14V44M95 51V75M95 82V110', ink, 5) +
+      rep(4, (i) => l(26 + i * 15, 30, 26 + i * 15, 96, teal)) +
+      rep(2, (i) => dash(95, 47.5 + i * 31, 250, 63)) +
+      band(250, 11, 26, 104, '#184341') +
+      rep(6, (i) => l(252, 18 + i * 18, 274, 18 + i * 18, '#ffdb89', 4)) +
+      rep(2, (i) => guide(287, 23 + i * 90, i ? '6' : '1')) +
+      p('M297 18H305V108H297', rust, 1.3) +
+      guide(329, 58, '12', rust) +
+      guide(329, 77, 'mm', rust) +
+      guide(149, 29, '0.25 mm') +
+      p('M109 47H117V79H109', gray, 1.4) +
+      dim(95, 124, 250, '1.0 m'),
+    151
+  )
+  draw('PS133b', '同一束单色光通过宽度不同的单缝，观察屏的距离相同', () =>
+    rep(2, (i) => {
+      const y = 38 + 69 * i,
+        d = i ? 7 : 14
+      return (
+        rep(4, (j) => l(32 + j * 18, y - 20, 32 + j * 18, y + 20, teal)) +
+        arrow(91, y, 136, y, teal) +
+        p(`M147 ${y - 27}V${y - d}M147 ${y + d}V${y + 27}`, ink, 4) +
+        t(168, y + 5, i ? 'a/2' : 'a') +
+        dash(192, y, 307, y) +
+        l(317, y - 25, 317, y + 25, blue, 4) +
+        t(252, y - 10, 'L')
+      )
+    })
+  )
+  draw(
+    'PS133c',
+    '先让两偏振片透光轴垂直，再转动第一片',
+    () =>
+      arrow(28, 72, 83, 72, gray) +
+      guide(56, 58, '自然光') +
+      rep(2, (i) => {
+        const x = 128 + 117 * i
+        return (
+          ellipse(x, 72, 25, 43, i ? sky : pale, i ? blue : teal) +
+          g(
+            x,
+            72,
+            rep(2, (j) => arrow(0, 0, 0, 27 * (2 * j - 1), i ? blue : teal)),
+            i ? 90 : 0
+          ) +
+          guide(x, 136, i ? '固定' : '转 90°')
+        )
+      }) +
+      arrow(163, 72, 207, 72, gray) +
+      t(312, 79, '？', rust, 20)
+  )
+  draw(
+    'PS134a',
+    '一束激光经分光后沿两条光路到同一位置叠加',
+    () =>
+      b(18, 95, 61, 28, warm, rust) +
+      guide(48, 113, '激光', rust) +
+      wire('M79 109H119', rust) +
+      p('M119 109V36H244V109M119 109H244V109H320', rust, 2) +
+      rep(2, (i) =>
+        rep(2, (j) =>
+          g(119 + 125 * i, 36 + 73 * j, l(-12, i ? -12 : 12, 12, i ? 12 : -12, i === j ? ink : blue, 3))
+        )
+      ) +
+      l(324, 77, 324, 135, ink, 3) +
+      arrow(151, 36, 198, 36, rust) +
+      arrow(151, 109, 198, 109, rust) +
+      guide(84, 33, '反射镜') +
+      guide(157, 137, '分光') +
+      guide(249, 137, '叠加') +
+      guide(326, 64, '屏')
+  )
+})()
+;
+// guide-sketch-induction.js
+'use strict'
+;(() => {
+  const {
+    t,
+    l,
+    b,
+    p,
+    g,
+    rep,
+    o,
+    arrow,
+    ink,
+    teal,
+    rust,
+    sky,
+    pale,
+    gray,
+    blue,
+    white,
+    warm,
+    lab,
+    particle,
+    draw,
+    dash,
+    guide,
+    axis,
+    arc,
+    cross,
+    frame,
+    coil,
+    wire,
+    em,
+    vector,
+    band,
+    res,
+    cell,
+    node,
+    plate,
+    lamp,
+  } = guideKit
+  draw(
+    'PS211a',
+    '俯视纸面内的导线，磁场垂直纸面向里',
+    () =>
+      frame(56, 16, 248, 112, 7, 4) +
+      l(18, 72, 342, 72, ink, 2.3) +
+      arrow(150, 72, 218, 72, rust, 3) +
+      t(164, 63, 'I', rust) +
+      t(328, 38, 'B', blue),
+    142
+  )
+  draw(
+    'PS211b',
+    '导轨沿斜面，棒受到的安培力保持水平',
+    () =>
+      p('M72 125H221V13Z', gray, 1.45, pale) +
+      l(72, 125, 221, 13, ink, 2.5) +
+      arc(72, 125, 54, -36.932, 0) +
+      t(147, 109, '37°', rust) +
+      o(140, 62, 9, white, teal, 1.7) +
+      arrow(140, 62, 290, 62, rust, 2.4) +
+      t(251, 51, '10 N', rust) +
+      t(114, 51, '棒'),
+    144
+  )
+  draw(
+    'PS212a',
+    '电子射入方向向右，磁场垂直纸面向里',
+    () =>
+      frame(149, 17, 162, 116, 4, 4) +
+      particle(94, 75, '−', 14) +
+      vector(111, 75, 149, 75, 'v') +
+      t(334, 43, 'B', blue) +
+      guide(95, 113, '电子', blue)
+  )
+  draw(
+    'PS212b',
+    '速度选择器中两种电荷沿同一方向入射，正离子恰好直线通过',
+    () =>
+      frame(126, 34, 174, 82, 5, 4) +
+      plate(126, 31, 174, true) +
+      plate(126, 119, 174, false) +
+      particle(40, 48, '+', 12) +
+      particle(40, 101, '−', 12) +
+      p('M54 48L81 75L54 101', gray, 1.3, 'none', '3 3') +
+      vector(81, 75, 126, 75, 'v') +
+      dash(125, 75, 323, 75) +
+      arrow(322, 38, 322, 111, blue) +
+      t(338, 81, 'E', blue)
+  )
+  draw(
+    'PS213a',
+    '同一粒子前后两次射入同一磁场的速度大小不同',
+    () =>
+      rep(2, (i) =>
+        g(
+          3 + 177 * i,
+          0,
+          frame(88, 14, 75, 111, 3, 4) +
+            o(20, 65, 6, i ? warm : pale, i ? rust : teal) +
+            vector(27, 65, 55 + i * 28, 65, i ? '2v' : 'v', i ? rust : teal) +
+            guide(88, 145, i ? '第二次' : '第一次')
+        )
+      ),
+    157
+  )
+  draw(
+    'PS213b',
+    '圆弧的两条半径与入射点和出射点间的弦',
+    () =>
+      band(30, 3, 300, 31.397, sky) +
+      rep(4, (i) => cross(46 + i * 81, 11, 3)) +
+      arc(135, 121, 100, -120, -60, teal, 2.5) +
+      p('M85 34.397L135 121L185 34.397Z', ink, 1.4, 'none', '4 4') +
+      o(135, 121, 3.6, ink) +
+      o(85, 34.397, 4, warm, rust) +
+      o(185, 34.397, 4, warm, rust) +
+      t(118, 134, 'O') +
+      t(70, 50, 'A') +
+      t(200, 50, 'B') +
+      t(95, 82, 'r') +
+      t(176, 82, 'r') +
+      t(135, 56, 'r', rust) +
+      guide(274, 72, '半径 r') +
+      guide(274, 99, 'AB＝r')
+  )
+  draw(
+    'PS213c',
+    '同压加速后在磁场内的两条离子轨迹，轨道半径比二比一',
+    () =>
+      frame(160, 12, 140, 126, 5, 4) +
+      vector(41, 131, 160, 131, '同一 U', ink, -32) +
+      arc(160, 73, 58, -90, 90, teal, 2.5) +
+      arc(160, 102, 29, -90, 90, rust, 2.5) +
+      o(160, 131, 3, ink) +
+      dash(160, 73, 218, 73) +
+      dash(160, 102, 189, 102, rust) +
+      guide(127, 107, '乙 r', rust) +
+      guide(124, 46, '甲 2r', teal)
+  )
+  draw(
+    'PS221a',
+    '闭合铜环静止，穿过线圈向里的磁场随时间减弱',
+    () =>
+      frame(42, 13, 159, 124, 5, 4) +
+      o(121.5, 75, 50, 'none', rust, 3.2) +
+      t(276, 57, 'B 向里', blue) +
+      guide(276, 85, '逐渐减弱', blue) +
+      guide(276, 114, '铜环静止', rust)
+  )
+  const rail = (x, txt = 'R') =>
+    frame(51, 19, 251, 113, 8, 4) +
+    p('M310 39H43V112H310', ink, 2.2) +
+    g(43, 75.5, res(0, 0, txt), 90) +
+    b(x - 4, 29, 8, 93, warm, rust, 1)
+  draw(
+    'PS221b',
+    '水平光滑导轨俯视图，外力保持导体棒匀速运动',
+    () =>
+      rail(182) +
+      arrow(187, 75, 283, 75, rust, 2.5) +
+      band(199, 46, 72, 22, white) +
+      guide(235, 62, '恒定 v', rust) +
+      t(324, 81, 'B', blue) +
+      guide(151, 148, '外力功率 12 W'),
+    159
+  )
+  draw(
+    'PS222a',
+    '线圈每一匝的磁通量从初值减小到末值，变化不必均匀',
+    () =>
+      coil(54, 62, 7, teal, 9, 31) +
+      arrow(28, 62, 135, 62, blue) +
+      guide(84, 122, '50 匝　10 Ω') +
+      t(245, 32, '0.030 Wb', blue) +
+      arrow(243, 44, 243, 91, gray) +
+      t(291, 74, '0.20 s') +
+      t(245, 117, '0.010 Wb', blue),
+    139
+  )
+  draw(
+    'PS222b',
+    '导轨俯视图，棒和速度垂直，磁场垂直导轨平面',
+    () =>
+      rail(159, '2 Ω') +
+      arrow(164, 75, 250, 75, rust, 2.5) +
+      band(177, 47, 67, 21, white) +
+      guide(210, 63, 'F＝1 N', rust) +
+      p('M312 39H322V112H312', ink, 1.45) +
+      guide(296, 147, 'L＝0.5 m') +
+      guide(77, 147, 'B＝1 T', blue),
+    158
+  )
+  draw(
+    'PS222c',
+    '两根棒横跨水平导轨，右棒向右运动，左棒静止',
+    () =>
+      frame(31, 24, 294, 100, 8, 4) +
+      p('M25 42H334M25 104H334', ink, 2.4) +
+      rep(
+        2,
+        (i) =>
+          b(95 + i * 111, 29, 8, 90, i ? warm : pale, i ? rust : teal, 1) + guide(98 + 111 * i, 143, '1 kg')
+      ) +
+      guide(98, 18, '静止') +
+      vector(215, 73, 301, 73, '', rust) +
+      t(222, 18, '4 m/s', rust),
+    155
+  )
+  const winding = (x, y) => g(x, y, p('M-43 0H-36' + rep(6, () => 'a6 11 0 0 1 12 0') + 'H43', teal, 2.4))
+  draw(
+    'PS223a',
+    '电源支路断开后，灯泡与线圈两条支路构成回路',
+    () =>
+      wire('M56 31H98M137 31H304V120H56V31M56 75H304') +
+      cell(219, 31) +
+      l(98, 31, 133, 14, ink, 2) +
+      o(98, 31, 3, white, ink) +
+      o(137, 31, 3, white, ink) +
+      node(56, 75) +
+      node(304, 75) +
+      lamp(180, 75) +
+      band(139, 107, 82, 19, white) +
+      winding(180, 120) +
+      t(244, 110, 'L', teal) +
+      guide(174, 28, 'S'),
+    141
+  )
+  draw(
+    'PS223b',
+    '实心铁芯与多层绝缘薄片的截面比较',
+    () =>
+      b(42, 25, 89, 66, '#b0c8c3', ink, 2) +
+      rep(8, (i) => b(223, 25 + i * 8.5, 90, 6, pale, teal, 0)) +
+      rep(2, (i) => guide(87 + 182 * i, 120, i ? '绝缘叠片' : '实心铁芯')) +
+      arrow(150, 58, 203, 58, gray),
+    141
+  )
+  draw('PS224a', '从侧面看线圈由中性面转过直角，转轴垂直纸面', () =>
+    rep(2, (i) =>
+      g(
+        15 + 174 * i,
+        0,
+        rep(4, (j) => arrow(10, 30 + 25 * j, 144, 30 + 25 * j, blue, 1.45)) +
+          g(76, 67.5, b(-4, -48, 8, 96, warm, rust, 1) + o(0, 0, 4.5, white, ink), 90 * i) +
+          guide(76, 139, i ? '转过 90°' : '中性面')
+      )
+    )
+  )
+  draw(
+    'PS224b',
+    '单向周期电流，在每个周期的前四分之一为 4 安',
+    () =>
+      axis(50, 105, 321, 15, 't', 'I') +
+      p('M50 105V36H81V105H174V36H205V105H298', teal, 2.5) +
+      t(25, 41, '4 A') +
+      rep(2, (i) => guide(81 + 93 * i, 130, i ? 'T' : 'T/4')) +
+      guide(298, 130, '2T'),
+    144
+  )
+  draw(
+    'PS225a',
+    '理想变压器的原线圈接恒压交流电源，副线圈外接纯电阻',
+    () =>
+      wire('M127 31H48V115H127M185 31H289V115H185') +
+      em(48, 73, '∿', 17, blue) +
+      rep(2, (i) => g(127 + i * 58, 73, g(0, 0, winding(0, 0), i ? -90 : 90))) +
+      p('M151 23V124M161 23V124', ink, 2.6) +
+      g(289, 73, res(0, 0, 'R'), 90) +
+      arrow(79, 31, 115, 31, teal) +
+      guide(87, 23, 'I₁ ？', teal) +
+      guide(279, 139, 'R → R/2', rust)
+  )
+  draw(
+    'PS225b',
+    '比较相同输送功率下两种输电电压与线路损耗',
+    () =>
+      rep(2, (i) =>
+        g(
+          0,
+          31 + i * 78,
+          lab(61, 0, i ? '50 kV' : '10 kV', 83, !!i) +
+            wire('M103 0H265') +
+            res(184, 0, 'R线', 68) +
+            lab(306, 0, '用户', 78)
+        )
+      ) + t(179, 76, '输送功率相同', gray, 13),
+    141
+  )
+  draw(
+    'PS226a',
+    '风机转轴的机械输入与发电机电输出的功率读数',
+    () =>
+      o(181, 67, 35, pale, teal) +
+      t(181, 73, '发电机', teal) +
+      vector(26, 67, 144, 67, '5.0 kW', ink) +
+      vector(218, 67, 334, 67, '4.5 kW', rust) +
+      guide(81, 98, '转轴输入') +
+      guide(278, 98, '负载获得'),
+    132
+  )
+})()
+;
+// guide-sketch-signals.js
+'use strict'
+;(() => {
+  const {
+    t,
+    l,
+    b,
+    p,
+    g,
+    rep,
+    o,
+    arrow,
+    ink,
+    teal,
+    rust,
+    sky,
+    pale,
+    gray,
+    blue,
+    white,
+    warm,
+    grid,
+    wave,
+    draw,
+    dash,
+    guide,
+    axis,
+    coil,
+    wire,
+    em,
+    band,
+    res,
+    cell,
+    node,
+    cap,
+  } = guideKit
+  draw(
+    'PS231a',
+    '线圈静止，磁场穿过线圈，磁感应强度随时间改变',
+    () =>
+      coil(70, 67, 7, teal, 10, 40) +
+      rep(3, (i) => arrow(36, 48 + 19 * i, 170, 48 + 19 * i, blue)) +
+      guide(99, 130, '静止线圈') +
+      t(253, 52, 'B 随 t 变', blue) +
+      guide(255, 91, '驱动电荷的是？', teal)
+  )
+  const tank = () =>
+    wire('M138 31H258V121H138M71 31H100M100 121H71V31') +
+    p('M100 31H138M100 121H138') +
+    cap(179, 31) +
+    band(143, 103, 72, 24, white) +
+    p('M143 121' + rep(6, () => 'a6 12 0 0 1 12 0'), teal, 2) +
+    t(181, 101, 'L', teal)
+  draw(
+    'PS232a',
+    '理想 LC 回路初始时电容器两端带电量达到最大值',
+    () =>
+      tank() +
+      t(158, 26, '＋', rust) +
+      t(200, 26, '−', blue) +
+      t(179, 68, 'Qₘ') +
+      guide(306, 51, '初始') +
+      guide(305, 80, 't＝0')
+  )
+  draw(
+    'PS233a',
+    '可变电容与固定电感构成调谐回路，要提高接收频率',
+    () => tank() + arrow(156, 55, 202, 9, rust) + guide(181, 75, 'C 可调', rust) + guide(305, 87, 'f → 2f')
+  )
+  draw(
+    'PS233b',
+    '雷达发出脉冲再收到同一脉冲的回波，给出往返时间',
+    () =>
+      p('M42 82L58 121H25L42 82ZM28 43Q0 88 77 96Z', teal, 1.65, pale) +
+      l(43, 79, 73, 49, ink) +
+      o(73, 49, 4, warm, rust) +
+      arrow(84, 49, 275, 49, rust) +
+      arrow(276, 87, 88, 87, teal) +
+      b(285, 35, 35, 69, sky, blue, 3) +
+      guide(302, 127, '目标') +
+      guide(179, 36, '发射', rust) +
+      guide(179, 112, '回波', teal) +
+      t(176, 72, '40 μs')
+  )
+  draw(
+    'PS234a',
+    '比较三种电磁波的单个光子能量，波形仅作示意',
+    () =>
+      rep(3, (i) => {
+        const y = 29 + i * 44
+        return (
+          guide(55, y + 4, ['红外线', '可见红光', '紫外线'][i]) +
+          wave(98, y, 230, [115, 76.667, 46][i], 14, [teal, rust, '#66568d'][i])
+        )
+      }),
+    146
+  )
+  draw(
+    'PS241a',
+    '压力传感器输出电压随压力线性改变，在给定输出电压处求压力',
+    () =>
+      grid(67, 24, 222, 101, 22.2, 20.2) +
+      axis(67, 125, 310, 12, 'F', '') +
+      guide(91, 18, 'U/V') +
+      l(67, 108.33, 289, 25, teal, 2.6) +
+      rep(3, (i) => {
+        const y = 108.33 - 41.665 * i,
+          x = 67 + 111 * i
+        return (
+          dash(67, y, x, y, i === 1 ? rust : gray) +
+          guide(35, y + 4, ['0.20', '0.70', '1.20'][i], i === 1 ? rust : ink) +
+          (i === 1 ? '' : o(x, y, 3.6, white, teal))
+        )
+      }) +
+      dash(289, 25, 289, 125) +
+      guide(289, 145, '10 N'),
+    156
+  )
+  function sensor() {
+    return (
+      wire('M46 38H314V85H46V38M180 85V132H290V85') +
+      cell(180, 38) +
+      res(108, 85, 'R₀', 62) +
+      res(235, 85, '', 60, true) +
+      node(180, 85) +
+      node(290, 85) +
+      em(235, 132, 'V', 15, blue)
+    )
+  }
+  draw(
+    'PS242a',
+    '定值电阻串联光敏电阻，电压表并在光敏电阻两端',
+    () =>
+      sensor() +
+      t(130, 32, 'U') +
+      rep(2, (i) => arrow(214 + 16 * i, 53, 238 + 16 * i, 73, rust)) +
+      guide(278, 60, '光照', rust),
+    160
+  )
+  draw(
+    'PS242b',
+    '热敏电阻与定值电阻串联，监测的是定值电阻两端的电压',
+    () =>
+      wire('M57 35H303V95H57Z') +
+      cell(151, 35) +
+      t(105, 28, '6 V') +
+      res(121, 95, '2 kΩ', 69) +
+      res(239, 95, 'Rₜ', 66, true) +
+      p('M86 78V68H156V78', teal, 1.4) +
+      guide(121, 60, '≥ 4 V', teal) +
+      guide(121, 132, '启动条件') +
+      guide(239, 132, '热敏电阻', rust)
+  )
+  draw(
+    'PS243a',
+    '带八个等距孔的转盘，转到传感器前的孔会产生脉冲',
+    () =>
+      o(85, 75, 58, pale, teal) +
+      o(85, 75, 6, white, teal) +
+      rep(8, (i) => g(85, 75, o(0, -42, 7, white, teal), i * 45)) +
+      b(128, 64, 38, 22, warm, rust) +
+      guide(179, 55, '传感器', rust) +
+      p('M205 86' + rep(5, () => 'h12v-22h8v22h6'), teal, 2) +
+      guide(267, 121, '2 s · 80 个脉冲')
+  )
+})()
+;
+// guide-sketch-heat.js
+'use strict'
+;(() => {
+  const {
+    t,
+    l,
+    b,
+    p,
+    g,
+    rep,
+    o,
+    ellipse,
+    drop,
+    arrow,
+    ink,
+    teal,
+    rust,
+    sky,
+    pale,
+    gray,
+    blue,
+    white,
+    warm,
+    gold,
+    lab,
+    grid,
+    dim,
+    draw,
+    dash,
+    guide,
+    axis,
+    arc,
+    vector,
+    band,
+  } = guideKit
+  draw(
+    'PS311a',
+    '溶液滴入水面，溶剂挥发后油酸分子形成单分子层，纵向放大',
+    () =>
+      drop(69, 49) +
+      t(69, 25, '0.050 mL', blue) +
+      arrow(69, 64, 69, 91, blue) +
+      p('M16 98H125V125H16Z', blue, 1.4, sky) +
+      arrow(130, 89, 174, 89, gray) +
+      band(181, 91, 141, 34, sky) +
+      l(181, 91, 322, 91, blue) +
+      rep(14, (i) => g(186 + i * 10, 88, p('M0 -3L-2 -11L2 -19L0 -27', teal, 1.7) + o(0, 0, 3, pale, teal))) +
+      guide(252, 45, '0.025 m²') +
+      p('M326 61H335V91H326', rust, 1.3) +
+      t(344, 82, '?', rust) +
+      guide(253, 114, '水')
+  )
+  const dots = (x, y, n = 4) =>
+    rep(n * 3, (i) =>
+      o(
+        x + (i % n) * 27 + 5 * Math.sin(2 * i),
+        y + Math.floor(i / n) * 21 + 5 * Math.cos(i),
+        3.6,
+        white,
+        teal
+      )
+    )
+  draw(
+    'PS311b',
+    '气体分子在容器中分散，示意平均每个分子对应空间',
+    () =>
+      b(35, 22, 125, 93, pale, teal) +
+      dots(57, 46) +
+      guide(98, 136, '1 mol') +
+      arrow(176, 73, 223, 73, gray) +
+      p('M242 56H298V111H242ZM242 56L264 34H320V89L298 111M298 56L320 34', blue, 1.3) +
+      o(280, 73, 4, white, teal) +
+      guide(278, 136, 'V平均 ＝ ？')
+  )
+  draw(
+    'PS311c',
+    '分子间的距离从平衡值增大，比较两种位置的分子势能',
+    () =>
+      rep(2, (i) => {
+        const y = 36 + 67 * i
+        return (
+          o(76, y, 14, pale, teal) +
+          o(157 + i * 118, y, 14, warm, rust) +
+          dim(76, y + 19, 157 + i * 118, i ? 'r ＞ r₀' : 'r₀')
+        )
+      }) +
+      dash(157, 50, 157, 103) +
+      arrow(181, 102, 244, 102, gray)
+  )
+  draw('PS312a', '显微镜下每隔三十秒记录一次位置，连接记录点的折线并非实际路径', () => {
+    const pts = [
+      [76, 101],
+      [112, 52],
+      [180, 104],
+      [262, 69],
+      [220, 31],
+    ]
+    return (
+      grid(26, 12, 308, 120, 28, 24) +
+      pts
+        .map(
+          ([x, y], i) =>
+            (i ? dash(...pts[i - 1], x, y) : '') +
+            o(x, y, 4.5, i ? white : warm, i ? teal : rust) +
+            guide(x + (i === 3 ? 24 : 0), y + (i % 2 === 0 && i !== 4 ? 20 : -10), 30 * i + ' s')
+        )
+        .join('')
+    )
+  })
+  draw(
+    'PS312b',
+    '密闭容器中分子数保持不变，比较升温前后的状态',
+    () =>
+      rep(2, (i) => {
+        const x = 22 + 198 * i
+        return (
+          b(x, 34, 118, 82, i ? warm : pale, i ? rust : teal) +
+          dots(x + 18, 52) +
+          t(x + 59, 20, i ? 'T₂' : 'T₁', i ? rust : teal)
+        )
+      }) +
+      arrow(150, 74, 210, 74, rust) +
+      guide(180, 64, '升温', rust) +
+      t(180, 140, '分子数不变')
+  )
+  draw(
+    'PS313a',
+    '样品沿各方向导热性质相同，同时有固定熔点',
+    () =>
+      b(48, 37, 77, 77, pale, teal) +
+      rep(4, (i) => g(86.5, 75.5, arrow(0, 0, 0, -59, rust), i * 90)) +
+      o(86.5, 75.5, 7, gold, rust) +
+      guide(252, 55, '方向不同') +
+      guide(252, 78, '导热性相同', teal) +
+      lab(252, 114, '固定熔点', 104)
+  )
+  draw(
+    'PS313b',
+    '屏幕前的偏振片转动，比较透过的亮度',
+    () =>
+      b(27, 29, 107, 77, '#d5ebe5', ink) +
+      b(34, 36, 93, 63, white, gray, 2) +
+      p('M66 106V117H96V106M52 117H111', ink, 2) +
+      arrow(143, 70, 176, 70, gray) +
+      ellipse(207, 70, 20, 43, sky, blue) +
+      l(207, 36, 207, 104, blue, 2) +
+      arc(207, 70, 31, -42, 49, teal) +
+      arrow(231, 90, 225, 97, teal) +
+      arrow(249, 72, 270, 72, gray) +
+      p('M278 72Q304 46 331 72Q304 98 278 72Z', ink, 1.4, white) +
+      o(304, 72, 7, pale, teal) +
+      guide(81, 139, '液晶屏') +
+      guide(207, 139, '偏振片')
+  )
+  draw(
+    'PS314a',
+    '同种材料的两根圆丝等长，粗丝直径为细丝两倍',
+    () =>
+      rep(2, (i) => {
+        const y = 42 + 65 * i,
+          h = 13 * (i + 1)
+        return (
+          b(94, y - h / 2, 165, h, i ? warm : pale, i ? rust : teal, 0) +
+          ellipse(259, y, 3 * (i + 1), h / 2, white, i ? rust : teal) +
+          arrow(92, y, 39, y, ink) +
+          arrow(268, y, 322, y, ink) +
+          t(178, y - h * 0.5 - 8, i ? '直径 2d' : '直径 d', i ? rust : teal)
+        )
+      }),
+    141
+  )
+  draw(
+    'PS315a',
+    '正面看肥皂膜和滑杆，膜的前后两面都拉动滑杆',
+    () =>
+      band(58, 32, 168, 84, sky) +
+      p('M285 32H58V116H285', ink, 3) +
+      b(221, 21, 10, 107, warm, rust, 1) +
+      guide(139, 79, '肥皂膜', blue) +
+      t(226, 146, '滑杆', rust) +
+      p('M292 32H299V116H292', gray, 1.2) +
+      t(327, 78, '0.10 m', ink, 13),
+    157
+  )
+  const piston = (x, h, caption, hot = false, stop = false) =>
+    g(
+      x,
+      0,
+      band(-54, h, 108, 129 - h, hot ? warm : pale) +
+        p('M-55 16V129H55V16', ink, 2.3) +
+        b(-54, h - 10, 108, 10, '#c5d4d1', ink, 1) +
+        (stop ? rep(2, (i) => b(i ? 42 : -54, h, 12, 9, white, ink, 1)) : '') +
+        t(0, (129 + h) / 2 + (stop ? -4 : 5), caption, hot ? rust : teal)
+    )
+  draw(
+    'PS316a',
+    '同一密闭刚性容器中的理想气体从 27 摄氏度升至 127 摄氏度',
+    () =>
+      rep(
+        2,
+        (i) =>
+          b(29 + i * 206, 32, 96, 79, i ? warm : pale, i ? rust : teal, 2) +
+          t(77 + 206 * i, 78, i ? '127 ℃' : '27 ℃') +
+          guide(77 + 206 * i, 134, i ? 'p₂' : 'p₁')
+      ) + vector(140, 74, 220, 74, 'V 不变', ink)
+  )
+  draw(
+    'PS316b',
+    '气体压强增大而体积缩小，图示各自的比例',
+    () =>
+      piston(75, 41, 'p₀') +
+      piston(285, 63, '2p₀', true) +
+      t(75, 24, 'V₀') +
+      t(285, 42, '0.75V₀') +
+      vector(142, 78, 217, 78, 'T₂ / T₁ ？', gray),
+    142
+  )
+  draw(
+    'PS316c',
+    '活塞上方受大气压力，下方封闭理想气体',
+    () =>
+      piston(163, 68, 'p ＝ ？') +
+      t(163, 21, '大气 p₀', blue) +
+      rep(3, (i) => arrow(133 + i * 30, 27, 133 + i * 30, 55, blue)) +
+      p('M211 63H256', gray, 1) +
+      guide(290, 68, '2 kg') +
+      guide(279, 101, 'S＝20 cm²')
+  )
+  draw(
+    'PS316d',
+    '活塞下有支撑，缸内加热到活塞刚离开支撑',
+    () =>
+      piston(115, 65, '80 kPa', false, true) +
+      guide(115, 118, '300 K') +
+      p('M164 69H205V49H227', gray, 1.3) +
+      guide(266, 53, '限位挡块') +
+      lab(267, 104, '100 kPa 起动', 135, true)
+  )
+  draw(
+    'PS321a',
+    '两种能量传递，外界做功，气体对外放热',
+    () =>
+      b(130, 34, 97, 71, pale, teal) +
+      t(178, 75, '气体') +
+      vector(24, 71, 128, 71, '150 J', teal) +
+      guide(78, 99, '外界做功') +
+      vector(230, 71, 334, 71, '90 J', rust) +
+      guide(282, 99, '放热'),
+    135
+  )
+  draw(
+    'PS321b',
+    '等压过程的压强体积图，标出体积增加量',
+    () =>
+      grid(78, 29, 238, 88, 34, 22) +
+      axis(78, 117, 316, 15, 'V', 'p') +
+      t(42, 57, '200 kPa', ink, 13) +
+      vector(127, 51, 274, 51, '等压膨胀') +
+      o(127, 51, 3, white, ink) +
+      dash(127, 51, 127, 117) +
+      dash(274, 51, 274, 117) +
+      dash(78, 51, 127, 51) +
+      dim(127, 128, 274, '2 L'),
+    158
+  )
+  draw(
+    'PS322a',
+    '循环热机与两个热源的能量交换及对外做功',
+    () =>
+      lab(69, 34, '高温热源', 100, true) +
+      arrow(122, 34, 185, 59, rust) +
+      t(158, 31, '800 J', rust) +
+      b(188, 48, 72, 54, pale, teal) +
+      t(224, 80, '热机') +
+      lab(69, 115, '低温热源', 100) +
+      arrow(185, 91, 122, 115, blue) +
+      t(161, 129, '500 J', blue) +
+      vector(261, 75, 337, 75, 'W ？')
+  )
+  draw(
+    'PS323a',
+    '封闭绝热房间内放置开门冰箱，只有电能经过房间边界',
+    () =>
+      b(121, 18, 209, 113, white, ink, 3) +
+      t(272, 44, '绝热房间') +
+      b(149, 35, 61, 84, pale, teal, 3) +
+      b(156, 42, 47, 70, white, teal) +
+      l(157, 69, 202, 69, teal) +
+      l(157, 90, 202, 90, teal) +
+      p('M210 36L244 58V130L210 118Z', teal, 1.4, pale) +
+      arrow(32, 85, 148, 85, rust, 2.4) +
+      guide(70, 61, '电能 100 J', rust) +
+      t(288, 93, '空气', gray)
+  )
+})()
+;
+// guide-sketch-atomic.js
+'use strict'
+;(() => {
+  const {
+    t,
+    l,
+    b,
+    p,
+    g,
+    rep,
+    o,
+    arrow,
+    ink,
+    teal,
+    rust,
+    sky,
+    pale,
+    gray,
+    blue,
+    white,
+    warm,
+    lab,
+    wave,
+    particle,
+    dim,
+    split,
+    draw,
+    dash,
+    guide,
+    axis,
+    arc,
+    frame,
+    atom,
+  } = guideKit
+  draw(
+    'PS331a',
+    '窄束 α 粒子射向金箔，探测屏分布在不同散射角',
+    () =>
+      arc(185, 74, 61, -150, 150, blue, 5) +
+      rep(6, (i) => g(185, 74, o(61, 0, 3, white, blue), -125 + 50 * i)) +
+      b(181, 38, 8, 72, '#f7cd74', rust, 1) +
+      t(185, 31, '金箔', ink, 13) +
+      b(21, 61, 52, 26, warm, rust) +
+      t(47, 79, 'α', rust) +
+      rep(3, (i) => arrow(78, 67 + i * 7, 171, 67 + i * 7, teal, 1.3)) +
+      guide(300, 80, '探测屏', blue)
+  )
+  const levels = (n) =>
+    rep(n, (i) => {
+      const y = 129 - 110 * (1 - 1 / (i + 1) ** 2)
+      return l(85, y, 247, y, teal, 1.9) + guide(55, y + 5, 'n＝' + (i + 1))
+    })
+  draw(
+    'PS331b',
+    '氢原子能级示意，从第二能级跃迁至第一能级',
+    () =>
+      levels(2) +
+      arrow(158, 47, 158, 127, rust, 2.2) +
+      t(297, 51, '−3.40 eV') +
+      t(297, 134, '−13.6 eV') +
+      wave(165, 87, 80, 26, 6, rust) +
+      t(274, 92, 'hν', rust)
+  )
+  draw(
+    'PS331c',
+    '氢原子的四条能级线，大量氢原子最初处于第四能级',
+    () =>
+      rep(4, (i) => {
+        const y = [126, 77, 46, 24][i]
+        return l(92, y, 255, y, i === 3 ? rust : teal, 2) + t(61, y + 4, 'n＝' + (i + 1))
+      }) +
+      rep(6, (i) => o(110 + 25 * i, 24, 3.7, warm, rust)) +
+      guide(299, 28, '初态', rust) +
+      guide(214, 145, '示意图，能级间隔未按比例', gray),
+    158
+  )
+  const nucleus = (x, y, s, c = teal) => o(x, y, 26, pale, c) + t(x, y + 6, s, c, 16)
+  draw(
+    'PS332a',
+    '由铀核放出一个 α 粒子，用质量数和电荷数确定子核',
+    () =>
+      nucleus(77, 73, 'U') +
+      t(32, 62, '238') +
+      t(35, 90, '92') +
+      arrow(115, 73, 173, 73) +
+      t(148, 58, '衰变') +
+      nucleus(221, 73, 'X') +
+      t(186, 59, 'A', rust) +
+      t(186, 93, 'Z', rust) +
+      t(267, 79, '＋') +
+      atom(320, 73, 'He', 18, rust, warm) +
+      guide(296, 60, '4') +
+      guide(296, 94, '2'),
+    140
+  )
+  draw(
+    'PS332b',
+    '一个中子转化为质子，另有电子和反中微子射出',
+    () =>
+      nucleus(80, 75, 'n') +
+      arrow(109, 75, 193, 75, ink) +
+      o(198, 75, 3.5, ink) +
+      rep(3, (i) => {
+        const y = 28 + 47 * i
+        return (
+          arrow(200, 75, 246, y, [rust, blue, teal][i]) +
+          atom(264, y, ['p', 'e⁻', 'ν̅ₑ'][i], 15, [rust, blue, teal][i], white) +
+          guide(316, y + 5, ['质子', '电子', '反中微子'][i])
+        )
+      })
+  )
+  draw(
+    'PS333a',
+    '按半衰期把九天分为三个相同时间段，区分剩余和已经衰变的母核',
+    () =>
+      arrow(38, 65, 324, 65, ink) +
+      rep(
+        4,
+        (i) => o(50 + 83 * i, 65, 4.5, white, i === 3 ? rust : teal) + t(50 + 83 * i, 91, i * 3 + ' 天')
+      ) +
+      t(50, 41, '80 mg', teal) +
+      t(293, 41, '剩余 ？', rust) +
+      guide(171, 125, '问已衰变的量'),
+    141
+  )
+  draw(
+    'PS333b',
+    '三种射线以相同入射方向进入磁场，磁场垂直纸面',
+    () =>
+      frame(157, 16, 161, 119, 5, 4) +
+      rep(3, (i) => {
+        const y = 36 + 39 * i
+        return t(55, y + 5, ['α', 'β⁻', 'γ'][i]) + arrow(75, y, 157, y, [rust, blue, teal][i], 2.1)
+      }) +
+      t(333, 85, 'B', blue)
+  )
+  draw(
+    'PS334a',
+    '用二十个符号表示核子个数，求每个核子的平均结合能',
+    () =>
+      rep(20, (i) => o(43 + (i % 5) * 21, 38 + Math.floor(i / 5) * 22, 8, pale, teal)) +
+      guide(85, 133, '20 个核子') +
+      t(251, 51, '总结合能') +
+      lab(251, 84, '160 MeV', 107, true) +
+      guide(251, 130, '平均值 ？', rust)
+  )
+  draw(
+    'PS334b',
+    '反应前后静质量总和比较，给出质量差',
+    () =>
+      rep(2, (i) => {
+        const y = 35 + 51 * i
+        return (
+          guide(46, y + 5, i ? '反应后' : '反应前') +
+          b(86, y - 11, 164 - 54 * i, 22, i ? warm : pale, i ? rust : teal, 2)
+        )
+      }) +
+      p('M118 19L126 51M118 70L126 102', white, 13) +
+      p('M113 19L121 51M123 19L131 51M113 70L121 102M123 70L131 102', gray, 1.3) +
+      dash(250, 51, 250, 109) +
+      dash(196, 97, 196, 109) +
+      dim(196, 111, 250, '相差 0.0100 u'),
+    145
+  )
+  draw('PS335a', '入射粒子波与两个尺寸不同的待分辨结构', () =>
+    rep(2, (i) => {
+      const y = 39 + 68 * i,
+        r = i ? 9 : 21
+      return (
+        wave(35, y, 131, 44, 12, teal) +
+        arrow(174, y, 218, y, ink) +
+        o(259, y, r, i ? warm : pale, i ? rust : teal) +
+        guide(317, y + 5, i ? '更小' : '原结构')
+      )
+    })
+  )
+  draw(
+    'PS341a',
+    '光子照射金属表面，观察光电子最大初动能',
+    () =>
+      b(52, 101, 256, 34, sky, blue) +
+      t(180, 124, '金属　W₀＝2.3 eV') +
+      g(84, 35, wave(0, 0, 93, 20, 5, rust) + arrow(93, 0, 112, 0, rust), 35) +
+      guide(80, 22, '3.1 eV', rust) +
+      arrow(181, 95, 251, 39, teal) +
+      particle(265, 29, '−', 12) +
+      guide(269, 79, 'Eₖₘ ＝ ？', teal)
+  )
+  draw(
+    'PS341b',
+    '遏止电压对频率的直线图，标出两个点间的差值',
+    () =>
+      axis(52, 122, 311, 16, 'ν', 'Uₛ') +
+      l(90, 122, 297, 17, teal, 2.4) +
+      p('M124 104.75H267V32.22', rust, 1.55, 'none', '4 3') +
+      o(124, 104.75, 4, warm, rust) +
+      o(267, 32.22, 4, warm, rust) +
+      t(303, 76, 'ΔUₛ', rust) +
+      t(194, 99, 'Δν', rust)
+  )
+  draw(
+    'PS342a',
+    '电子由静止经电势差加速，比较两种电压下的物质波波长',
+    () =>
+      rep(2, (i) => {
+        const x = 23 + 173 * i
+        return g(
+          x,
+          0,
+          b(4, 35, 7, 74, sky, blue, 1) +
+            b(122, 35, 7, 74, warm, rust, 1) +
+            particle(34, 70, '−', 11) +
+            arrow(52, 70, 107, 70, teal) +
+            t(66, 23, i ? '9U' : 'U', i ? rust : ink) +
+            t(66, 134, i ? 'λ′ ＝ ？' : 'λ') +
+            guide(8, 25, '−', blue) +
+            guide(125, 25, '＋', rust)
+        )
+      }) + split()
+  )
+})()
+;
+// guide-sketch-technology.js
+'use strict'
+;(() => {
+  const {
+    t,
+    l,
+    b,
+    p,
+    g,
+    rep,
+    o,
+    ellipse,
+    arrow,
+    ink,
+    teal,
+    rust,
+    sky,
+    pale,
+    gray,
+    blue,
+    white,
+    warm,
+    gold,
+    particle,
+    dim,
+    split,
+    draw,
+    dash,
+    guide,
+    box,
+    orbit,
+    coil,
+    wire,
+    em,
+    vector,
+    band,
+    res,
+    lamp,
+  } = guideKit
+  draw(
+    'PX111a',
+    '内外圆轨道共用一个中心，半径比为一比四',
+    () =>
+      orbit(143, 75, 63.2, blue) +
+      orbit(143, 75, 15.8, teal) +
+      o(143, 75, 6, gold, rust) +
+      o(143, 59.2, 3, pale, teal) +
+      o(206.2, 75, 4.8, sky, blue) +
+      l(143, 75, 206, 75, blue, 1.4) +
+      t(179, 66, '4r', blue) +
+      l(143, 68, 143, 59, teal, 1.4) +
+      t(131, 57, 'r', teal) +
+      guide(280, 72, 'T外 / T内 ？')
+  )
+  draw(
+    'PX112a',
+    '小球从斜面进入完全光滑的水平轨道',
+    () =>
+      p('M33 22Q90 112 146 112H330', ink, 2.4) +
+      o(161, 101, 11, pale, teal) +
+      vector(162, 83, 236, 83, '初速度') +
+      guide(237, 135, '完全光滑') +
+      t(106, 59, '第一段', gray, 13)
+  )
+  draw('PX113a', '两根阴极射线管改变阴极和气体，所测荷质比不变', () =>
+    rep(2, (i) => {
+      const y = 42 + i * 68
+      return (
+        b(29, y - 22, 210, 44, i ? warm : pale, i ? rust : teal, 21) +
+        b(56, y - 17, 6, 34, white, ink, 1) +
+        wire(`M18 ${y}H55`) +
+        t(80, y + 5, '−') +
+        arrow(97, y, 218, y, i ? rust : teal) +
+        guide(155, y - 6, i ? '气体乙' : '气体甲') +
+        guide(290, y + 5, i ? '同一 q/m' : '测 q/m')
+      )
+    })
+  )
+  draw(
+    'PX114a',
+    '电子逐个入射双缝，从单个落点到多次探测所得的累积图样',
+    () =>
+      particle(32, 73, '−', 12) +
+      arrow(49, 73, 104, 73) +
+      p('M115 18V48M115 55V91M115 98V132', ink, 4) +
+      guide(68, 115, '逐个发射') +
+      b(164, 13, 63, 121, pale, teal, 1) +
+      o(197, 88, 2.5, teal, teal) +
+      arrow(237, 74, 267, 74, gray) +
+      b(276, 13, 63, 121, sky, blue, 1) +
+      rep(165, (i) => {
+        const r = i % 7,
+          d = Math.sin(39.14 * (i + 3)) * 239.38
+        return o(281 + (d - Math.floor(d)) * 52, 22 + 16 * r + 4 * Math.cos(i * 1.37), 1.2, blue, blue, 0.24)
+      })
+  )
+  draw(
+    'PX115a',
+    '可见光范围内的氢原子发射谱线，位置以纳米为单位',
+    () =>
+      band(19, 34, 322, 53, '#17383b') +
+      rep(4, (i) => {
+        const x = [43, 69, 122, 294][i]
+        return (
+          l(x, 38, x, 83, ['#bc96ff', '#aebcff', '#65eaff', '#fb8675'][i], 2 + i * 0.55) +
+          guide(x, 105 + 17 * (i === 1), [410, 434, 486, 656][i])
+        )
+      }) +
+      guide(303, 125, 'λ / nm'),
+    141
+  )
+  draw(
+    'PX116a',
+    '比较两个探测方向的理论和观测结果，已排除效率差异',
+    () =>
+      rep(2, (i) => {
+        const y = 38 + i * 68
+        return (
+          guide(46, y + 5, i ? '观测' : '预言') +
+          o(200, y, 7, ink, ink) +
+          arrow(190, y, i ? 151 : 106, y, teal, 2.4) +
+          arrow(210, y, i ? 331 : 294, y, rust, 2.4) +
+          guide(i ? 163 : 132, y - 12, i ? '少' : '相同', teal) +
+          guide(i ? 270 : 264, y - 12, i ? '多' : '相同', rust)
+        )
+      }),
+    135
+  )
+  draw(
+    'PX121a',
+    '两部蒸汽机输出相同有用功，热量输入不同',
+    () =>
+      rep(2, (i) => {
+        const y = 36 + i * 65
+        return (
+          guide(49, y + 4, i ? '改造后' : '改造前') +
+          b(88, y - 11, 100 - 20 * i, 22, warm, rust, 1) +
+          guide(128, y + 5, i ? '0.8Q' : 'Q', rust) +
+          arrow(199, y, 230, y, gray) +
+          box(252, y + 17, '机', 40) +
+          vector(276, y, 336, y, 'W')
+        )
+      }),
+    132
+  )
+  draw(
+    'PX122a',
+    '发电、输电和用电，输电线路两侧各有变压器',
+    () =>
+      em(36, 74, '∿', 18) +
+      rep(2, (i) =>
+        g(
+          90 + 178 * i,
+          0,
+          rep(2, (j) => coil(-15 + 22 * j, 75, 3, teal, 4, 21)) +
+            l(0, 47, 0, 101, ink, 2.4) +
+            guide(0, 131, i ? '降压' : '升压')
+        )
+      ) +
+      p('M54 74H70M108 63H248M108 87H248M286 74H302') +
+      res(179, 63, 'R线', 60, true) +
+      lamp(317, 74, 17) +
+      guide(179, 34, '输电线路')
+  )
+  draw(
+    'PX123a',
+    '八个独立二进制存储单元，每格可以取零或一',
+    () =>
+      rep(8, (i) => {
+        const x = 43 + 39 * i
+        return (
+          b(x - 16, 39, 32, 51, i % 2 ? pale : sky, i % 2 ? teal : blue) +
+          t(x, 70, '？') +
+          guide(x, 114, i + 1)
+        )
+      }) + guide(180, 24, '每格选 0 或 1'),
+    131
+  )
+  draw(
+    'PX124a',
+    '灰度像素矩阵经固定比特率的信道发送',
+    () =>
+      rep(80, (i) => {
+        const f = Math.round(232 - (70 + 60 * Math.sin(i * 0.34) + 32 * Math.cos(i * 0.25)))
+        return b(48 + (i % 10) * 11, 19 + Math.floor(i / 10) * 11, 11, 11, `rgb(${f},${f},${f})`, white, 0)
+      }) +
+      guide(103, 130, '1000 × 800') +
+      vector(183, 63, 293, 63, '8 Mbit/s') +
+      guide(247, 99, '8 bit / 像素') +
+      b(304, 37, 30, 56, pale, teal, 6)
+  )
+  draw(
+    'PX125a',
+    '密闭示踪样品放在同一探测器前，比较两个时刻的平均计数率',
+    () =>
+      rep(2, (i) => {
+        const x = 79 + i * 185
+        return (
+          b(x - 38, 41, 24, 54, sky, blue) +
+          b(x - 40, 32, 28, 11, pale, ink, 1) +
+          rep(6, (j) => o(x - 34 + (j % 3) * 7, 63 + Math.floor(j / 3) * 19, 1.9, blue, blue)) +
+          b(x + 12, 33, 46, 64, white, ink) +
+          b(x + 18, 46, 34, 25, pale, teal) +
+          guide(x + 35, 64, i ? '？' : 'n') +
+          guide(x + 6, 127, i ? '一个半衰期后' : '初始')
+        )
+      }) + split()
+  )
+  draw(
+    'PX131a',
+    '当月供电由水电和煤电构成，按比例分摊家庭用电量',
+    () =>
+      b(30, 43, 180, 44, sky, blue, 1) +
+      b(210, 43, 120, 44, warm, rust, 1) +
+      t(120, 71, '水电 60%', blue) +
+      t(269, 71, '煤电', rust) +
+      dim(30, 100, 330, '家庭当月用电 200 kW·h'),
+    133
+  )
+  draw(
+    'PX132a',
+    '时间轴上相同帧尺寸，每秒的画面帧数提高',
+    () =>
+      rep(2, (i) => {
+        const y = 35 + i * 64
+        return (
+          guide(60, y + 5, i ? '50 帧 / 秒' : '25 帧 / 秒') +
+          rep(4 * (i + 1), (j) =>
+            b(119 + Math.floor(45 / (i + 1)) * j, y - 13, 18, 26, i ? warm : pale, i ? rust : teal, 1)
+          ) +
+          l(115, y + 20, 303, y + 20, gray, 1.1)
+        )
+      }) + guide(206, 141, '相同时间 0.16 s'),
+    153
+  )
+  draw(
+    'PX133a',
+    '手机电池标注容量和输出电压，设备消耗恒定平均功率',
+    () =>
+      b(26, 38, 144, 65, pale, teal, 7) +
+      b(170, 54, 10, 34, white, teal, 1) +
+      guide(97, 64, '4000 mA·h') +
+      t(97, 88, '3.8 V') +
+      vector(197, 69, 252, 69, '1.9 W', rust) +
+      b(270, 18, 56, 105, white, ink, 7) +
+      b(275, 27, 46, 79, sky, 'none') +
+      t(298, 72, 't ？') +
+      o(298, 114, 3, pale, teal),
+    140
+  )
+  draw(
+    'PX134a',
+    '信号沿光纤从左端传到右端，仅计单程',
+    () =>
+      b(36, 47, 288, 32, sky, blue, 0) +
+      p('M37 47L98 79L160 47L221 79L282 47L319 66', rust, 1.8) +
+      arrow(312, 62, 322, 68, rust) +
+      dim(36, 101, 324, '100 km') +
+      guide(179, 30, 'v＝2×10⁸ m/s'),
+    132
+  )
+  draw(
+    'PX135a',
+    '地面固定天线始终指向赤道上空的同一个卫星位置',
+    () =>
+      o(110, 74, 54, sky, blue) +
+      ellipse(110, 74, 54, 14, 'none', blue) +
+      dash(110, 9, 110, 141) +
+      o(164, 74, 4, teal, teal) +
+      p('M164 74L254 61M164 74L254 87', teal, 1.2, 'none', '3 3') +
+      guide(79, 79, '赤道') +
+      g(
+        265,
+        74,
+        b(-9, -17, 18, 34, warm, rust) + rep(2, (i) => b(13 + i * -45, -12, 19, 24, pale, teal, 1)),
+        -15
+      ) +
+      guide(265, 123, '卫星')
+  )
+})()
+;
+// guide-sketch-applications.js
+'use strict'
+;(() => {
+  const {
+    t,
+    l,
+    b,
+    p,
+    g,
+    rep,
+    o,
+    ellipse,
+    arrow,
+    ink,
+    teal,
+    rust,
+    sky,
+    pale,
+    gray,
+    blue,
+    white,
+    warm,
+    grid,
+    wave,
+    dim,
+    split,
+    draw,
+    table,
+    dash,
+    guide,
+    box,
+    axis,
+    arc,
+    coil,
+    wire,
+    em,
+    vector,
+    band,
+  } = guideKit
+  draw(
+    'PX211a',
+    '探头和反射界面之间的脉冲往返，已知总耗时',
+    () =>
+      band(45, 43, 270, 81, sky) +
+      l(45, 43, 315, 43, blue) +
+      l(45, 124, 315, 124, blue, 2.2) +
+      box(160, 42, '探头', 87, 30) +
+      arrow(147, 46, 147, 120, teal) +
+      arrow(176, 120, 176, 46, rust) +
+      guide(100, 89, '发射', teal) +
+      guide(216, 89, '返回', rust) +
+      guide(254, 28, '共 60 μs') +
+      guide(187, 142, '反射界面') +
+      p('M322 43H331V124H322', gray, 1.3) +
+      t(343, 89, 'd')
+  )
+  draw(
+    'PX212a',
+    '血流速度沿血管方向不变，比较两个声束与血流的夹角',
+    () =>
+      rep(2, (i) => {
+        const x = 87 + i * 180
+        return (
+          band(x - 72, 65, 144, 48, warm) +
+          p(`M${x - 72} 65h144M${x - 72} 113h144`, rust) +
+          arrow(x, 89, x + 63, 89, rust, 2) +
+          arrow(x - (i ? 40.5 : 67), 89 - (i ? 70.15 : 0), x - (i ? 2.6 : 5), 89 - (i ? 4.5 : 0), teal, 2.4) +
+          o(x, 89, 4.5, white, ink) +
+          guide(x, 136, i ? '60°' : '0°')
+        )
+      }) +
+      dash(267, 89, 291, 130.57) +
+      arc(267, 89, 31, 0, 60, teal) +
+      guide(310, 81, '血流', rust) +
+      guide(61, 52, '声束', teal) +
+      split()
+  )
+  draw(
+    'PX213a',
+    '入射强度和厚度相同，两块样品的衰减比例不同',
+    () =>
+      rep(2, (i) => {
+        const y = 42 + 66 * i
+        return (
+          vector(27, y, 119, y, 'I₀', blue) +
+          b(119, y - 24, 130, 48, i ? warm : pale, i ? rust : teal) +
+          t(184, y + 4, i ? '乙　40%' : '甲　70%') +
+          vector(250, y, 332, y, 'I ？', ink)
+        )
+      }) + guide(184, 147, '标注为衰减百分比'),
+    161
+  )
+  draw(
+    'PX214a',
+    '两块平行薄片在正面观察时轮廓完全重合',
+    () =>
+      rep(2, (i) =>
+        g(
+          113 + i * 84,
+          72,
+          p('M0 -35L29 -52V35L0 52Z', i ? teal : blue, 1.5, i ? pale : sky) + t(14, 5, i ? '乙' : '甲')
+        )
+      ) +
+      rep(2, (i) => dash(113, 37 + 87 * i, 197, 37 + 87 * i)) +
+      vector(18, 73, 97, 73, '正视', gray) +
+      arrow(235, 72, 262, 72, gray) +
+      b(275, 30, 62, 85, '#d2e8eb', teal, 1) +
+      guide(305, 136, '投影')
+  )
+  draw(
+    'PX215a',
+    '利用传播和回波定位内部界面，示意从探头获得的回波信号',
+    () =>
+      b(28, 50, 48, 49, pale, teal) +
+      p('M76 50L92 37V112L76 99Z', teal, 1.4, pale) +
+      rep(3, (i) => arc(87, 75, 19 + i * 9, -42, 42, blue)) +
+      p('M151 20Q170 42 155 67T159 123', ink, 2.6) +
+      guide(152, 141, '界面') +
+      axis(207, 104, 317, 27, 't', '') +
+      p('M211 96H222l4 -54 5 54H266l3 -34 4 34H309', rust, 2) +
+      guide(274, 29, '回波')
+  )
+  draw(
+    'PX221a',
+    '按一天计量，比较实际发电量和全天满功率发电量',
+    () =>
+      grid(61, 39, 247, 65, 61.75, 32.5) +
+      p('M61 102V39H308V102Z', teal, 1.5, pale) +
+      t(185, 63, '额定 100 MW', teal) +
+      guide(185, 87, '实际 720 MW·h') +
+      dim(61, 115, 308, '一天'),
+    144
+  )
+  draw(
+    'PX222a',
+    '入射线与面板法线的夹角为 60 度，标出面板面积',
+    () =>
+      b(50, 99, 260, 13, sky, blue, 2) +
+      rep(10, (i) => l(61 + 26 * i, 99, 61 + 26 * i, 112, blue, 1.1)) +
+      dash(186, 13, 186, 99) +
+      guide(212, 26, '法线') +
+      arrow(50, 20.48, 186, 99, rust, 2.6) +
+      arc(186, 99, 48, -150, -90) +
+      t(153, 48, '60°', rust) +
+      guide(266, 73, '效率 20%') +
+      guide(180, 139, '面板 2 m²', blue)
+  )
+  draw(
+    'PX223a',
+    '相同时间间隔均为一个半衰期，观察发热功率变化',
+    () =>
+      rep(3, (i) => {
+        const x = 62 + i * 118
+        return (
+          o(x, 64, 24, i ? warm : pale, i ? rust : teal) +
+          t(x, 69, ['P₀', 'P₁', 'P₂'][i]) +
+          guide(x, 120, ['初始', 'T½', '2T½'][i]) +
+          (i < 2 ? arrow(x + 30, 64, x + 86, 64, gray) : '')
+        )
+      }),
+    139
+  )
+  draw(
+    'PX224a',
+    '同样扫风面积和空气密度下，入射风速翻倍',
+    () =>
+      rep(2, (i) => {
+        const x = 132 + i * 171
+        return (
+          ellipse(x, 68, 15, 46, pale, teal) +
+          rep(3, (j) => arrow(x - 18 - 46 * (i + 1), 48 + 20 * j, x - 18, 48 + 20 * j, blue)) +
+          t(x - 51, 33, i ? '2v' : 'v', blue) +
+          guide(x, 137, '面积 S')
+        )
+      }) + split()
+  )
+  table(
+    'PX231a',
+    '两种材料的强度和密度，按单位密度对应强度比较',
+    ['材料', '强度 / MPa', '密度 / (g·cm⁻³)'],
+    [
+      ['甲', 600, 3],
+      ['乙', 800, 5],
+    ]
+  )
+  draw('PX232a', '立方体沿每一条边分成十等份，再把所有小立方体分开', () => {
+    const cube = (x, y, n) =>
+      g(
+        x,
+        y,
+        p('M0 0L3 -2H13V8L10 10H0Z', teal, 0.24, pale) + p('M0 0H10V10M10 0L13 -2M10 10L13 8', teal, 0.24),
+        0,
+        n
+      )
+    return (
+      cube(49, 41, 8) +
+      rep(9, (i) => {
+        const a = 8 + 8 * i
+        return p(
+          `M49 ${41 + a}h80l24 -16M${49 + a} 121V41l24 -16M${51.4 + 2.4 * i} ${39.4 - i * 1.6}h80v80`,
+          teal,
+          0.72
+        )
+      }) +
+      arrow(171, 76, 208, 76, gray) +
+      rep(9, (i) => cube(225 + (i % 3) * 32, 33 + Math.floor(i / 3) * 32, 1.79)) +
+      guide(265, 137, '共 1000 块')
+    )
+  })
+  draw(
+    'PX233a',
+    '超导线圈在恒定直流下工作，考察线圈本身的电阻损耗',
+    () =>
+      coil(97, 72, 11, teal, 16, 39) +
+      wire('M23 72H85M269 72H337') +
+      vector(26, 72, 82, 72, 'I', rust) +
+      guide(178, 134, '保持超导')
+  )
+  draw(
+    'PX234a',
+    '传感器接收声压变化，输出电信号',
+    () =>
+      rep(5, (i) => arc(25, 67, 32 + i * 13, -32, 32, blue)) +
+      guide(85, 132, '声压变化', blue) +
+      b(140, 30, 60, 73, pale, teal) +
+      t(170, 72, '探头') +
+      p('M200 48H233V76H260M200 82H223V101H260') +
+      b(260, 49, 74, 64, white, ink) +
+      wave(266, 80, 62, 24, 15, rust) +
+      guide(295, 132, '电信号', rust)
+  )
+  draw(
+    'PX241a',
+    '连续声信号在等间隔时刻采样，每次按相同位数编码',
+    () =>
+      wave(29, 61, 300, 159, 38, blue) +
+      l(29, 61, 329, 61, gray, 1.2) +
+      rep(15, (i) => {
+        const x = 32 + i * 21,
+          y = 61 - 38 * Math.sin(((x - 29) * Math.PI * 2) / 159)
+        return l(x, 61, x, y, teal, 1.4) + o(x, y, 3.5, warm, rust)
+      }) +
+      guide(179, 134, '每秒 8000 次，每次 16 bit')
+  )
+  draw(
+    'PX242a',
+    '手机和机内敏感元件一同自由下落，忽略空气阻力',
+    () =>
+      b(120, 16, 64, 110, pale, teal, 8) +
+      b(126, 23, 52, 87, white, teal) +
+      o(152, 118, 3, pale, teal) +
+      b(140, 57, 24, 21, sky, blue, 1) +
+      p('M164 67L208 44H222', gray, 1.3) +
+      guide(268, 47, '加速度计') +
+      arrow(90, 26, 90, 111, rust) +
+      guide(56, 73, '下落', rust) +
+      guide(269, 100, '读数 ？', teal)
+  )
+  draw(
+    'PX243a',
+    '屏幕上的新修改，已保存文件和纸质备份处在不同介质中',
+    () =>
+      b(31, 39, 78, 58, pale, teal, 4) +
+      b(36, 44, 68, 46, white, gray, 1) +
+      rep(3, (i) => l(43, 54 + 11 * i, 85 + 6 * i, 54 + 11 * i, i === 2 ? rust : teal, 2)) +
+      p('M70 98v12m-20 0h40') +
+      b(152, 40, 57, 67, sky, blue, 7) +
+      o(180, 69, 19, white, blue) +
+      o(180, 69, 4, white, ink) +
+      l(199, 96, 187, 72, ink, 3) +
+      b(255, 41, 57, 67, pale, teal, 1) +
+      b(263, 32, 57, 67, white, ink, 1) +
+      rep(4, (i) => l(272, 47 + 12 * i, 311, 47 + 12 * i, gray, 1.1)) +
+      rep(3, (i) => guide(70 + 109 * i, 135, ['编辑器', '硬盘', '纸质备份'][i]))
+  )
+  draw(
+    'PX244a',
+    '卫星发出定位信号，接收机本地时钟带有偏差',
+    () =>
+      g(
+        68,
+        40,
+        b(-11, -20, 22, 40, white, teal) + rep(2, (i) => b(-49 + 64 * i, -10, 34, 20, sky, blue)),
+        20
+      ) +
+      p('M28 130Q188 108 326 135', teal, 2.5) +
+      arrow(78, 65, 245, 108, blue) +
+      guide(186, 56, '传播') +
+      b(249, 100, 38, 26, pale, teal) +
+      l(277, 83, 277, 100, ink, 2.2) +
+      em(277, 43, '', 18) +
+      p('M278 30V43H290', rust) +
+      guide(320, 76, '1 μs', rust)
+  )
+})()
+;
+// guide-sketch-space.js
+'use strict'
+;(() => {
+  const {
+    t,
+    l,
+    b,
+    p,
+    g,
+    rep,
+    o,
+    ellipse,
+    arrow,
+    ink,
+    teal,
+    rust,
+    sky,
+    pale,
+    gray,
+    blue,
+    white,
+    warm,
+    gold,
+    lab,
+    graph,
+    wave,
+    particle,
+    dim,
+    draw,
+    dash,
+    guide,
+    ground,
+    box,
+    person,
+    axis,
+    orbit,
+    vector,
+    atom,
+  } = guideKit
+  draw(
+    'PX311a',
+    '电子按相同方式制备，在固定探测区重复记录到达事件',
+    () =>
+      rep(5, (i) => particle(35 + i * 27, 68, '−', 10)) +
+      arrow(184, 68, 244, 68, ink) +
+      b(260, 20, 26, 98, white, gray, 2) +
+      b(260, 50, 26, 35, pale, teal, 1) +
+      guide(96, 114, '再次发射 100 个') +
+      guide(310, 44, '目标区', teal) +
+      guide(269, 138, '长期约 30%')
+  )
+  draw('PX312a', '大小不同代表不同质量，等长箭头表示动量大小相等', () =>
+    rep(2, (i) => {
+      const y = 39 + 70 * i
+      return (
+        o(82, y, 10 + 17 * i, i ? pale : warm, i ? teal : rust) +
+        vector(124, y, 259, y, 'p', ink) +
+        t(302, y + 5, 'λ ？', i ? teal : rust)
+      )
+    })
+  )
+  draw(
+    'PX313a',
+    '横轴为位置，比较中心相同、宽度相差三倍的两个分布',
+    () =>
+      arrow(30, 125, 318, 125, ink) +
+      t(335, 129, 'x') +
+      graph((x) => 125 - 33 * Math.exp(-0.5 * ((x - 166) / 54) ** 2), 33, 305, teal, 2) +
+      graph((x) => 125 - 99 * Math.exp(-0.5 * ((x - 166) / 18) ** 2), 78, 252, rust, 2) +
+      t(87, 79, 'Δx', teal) +
+      t(226, 52, 'Δx / 3', rust) +
+      dash(166, 27, 166, 127)
+  )
+  draw(
+    'PX314a',
+    '三个价夸克组成的粒子，按各自电荷相加',
+    () =>
+      o(152, 75, 61, 'none', gray) +
+      atom(152, 44, 'u', 19, rust, warm) +
+      atom(128, 95, 'd', 19, teal, pale) +
+      atom(176, 95, 'd', 19, teal, pale) +
+      t(278, 81, 'Q ＝ ？', teal)
+  )
+  draw(
+    'PX315a',
+    '初始总动量为零，给出全部可见产物的合动量方向',
+    () =>
+      o(138, 73, 6, warm, rust) +
+      vector(147, 73, 285, 73, '可见动量', teal) +
+      t(304, 79, '东') +
+      guide(74, 45, '初态 p总＝0') +
+      lab(183, 120, '未探测粒子  p ？', 162, true)
+  )
+  const rocket = (x, y) =>
+    g(
+      x,
+      y,
+      p('M-56 -16H24Q45 -14 62 0Q45 14 24 16H-56L-44 0Z', teal, 1.5, pale) +
+        rep(3, (i) => o(-22 + 19 * i, 0, 6, white, teal)) +
+        p('M-53 -7L-76 0L-53 7L-48 0Z', rust, 1.35, warm)
+    )
+  draw(
+    'PX321a',
+    '飞船相对地面匀速飞行，沿前进方向发出激光',
+    () =>
+      rocket(111, 71) +
+      vector(83, 37, 160, 37, '0.6c') +
+      vector(175, 71, 313, 71, '激光', rust) +
+      ground(28, 123, 331) +
+      person(275, 122, 0.54) +
+      guide(176, 113, '地面系')
+  )
+  draw(
+    'PX322a',
+    '飞船沿长度方向运动，在地面系同一时刻标出首尾位置',
+    () =>
+      rocket(177, 68) +
+      vector(164, 32, 249, 32, '0.6c') +
+      dash(121, 84, 121, 120) +
+      dash(239, 68, 239, 120) +
+      dim(121, 115, 239, '同时测量　L ？') +
+      guide(79, 27, 'L₀＝100 m')
+  )
+  draw(
+    'PX322b',
+    '实验室中沿直线飞行的不稳定粒子，比较两种参考系中的平均寿命',
+    () =>
+      o(76, 67, 15, pale, teal) +
+      vector(96, 67, 262, 67, '0.8c') +
+      o(273, 67, 4, warm, rust) +
+      rep(3, (i) => g(273, 67, arrow(7, 0, 50, 0, rust), i * 43 - 43)) +
+      guide(77, 109, '产生') +
+      guide(269, 127, '衰变') +
+      t(123, 26, '固有 2.0 μs', teal)
+  )
+  draw(
+    'PX323a',
+    '系统初末均静止，能量输入后都保留在内部',
+    () =>
+      rep(2, (i) => {
+        const x = 75 + i * 210
+        return box(x, 92, i ? 'm₀＋Δm' : 'm₀', 94, 48, !!i) + guide(x, 121, '静止')
+      }) + vector(131, 68, 228, 68, '9×10¹² J', rust),
+    140
+  )
+  draw(
+    'PX324a',
+    '观测视场中，前景星系团周围出现多个光谱对应的像',
+    () =>
+      o(125, 75, 63, '#163b42', ink) +
+      rep(20, (i) => {
+        const u = i * 2.4
+        return g(
+          125 + Math.sqrt(i) * 6 * Math.cos(u),
+          75 + Math.sqrt(i) * 6 * Math.sin(u),
+          ellipse(0, 0, 5.2, 2, '#abdeda', white),
+          i * 32
+        )
+      }) +
+      rep(4, (i) => g(125, 75, o(46, 0, 4.1, '#ffdc90', gold), i * 92 + 9)) +
+      p('M177 83L214 101H227', gray, 1.3) +
+      guide(264, 106, '多个像', rust) +
+      guide(273, 59, '星系团在前')
+  )
+  draw(
+    'PX325a',
+    '粒子沿直线运动，比较同一速度下的两种动量表达式',
+    () =>
+      o(74, 49, 17, pale, teal) +
+      t(74, 55, 'm') +
+      vector(95, 49, 278, 49, '0.8c', teal) +
+      lab(97, 105, 'p 相对论', 121, true) +
+      t(179, 111, '÷') +
+      lab(261, 105, 'mv', 121),
+    136
+  )
+  draw('PX331a', '同一谱线的发射与接收波长在同一尺度下对比', () =>
+    rep(2, (i) => {
+      const y = 36 + i * 70
+      return (
+        t(57, y + 5, i ? '观测' : '发射') +
+        wave(103, y, 222, i ? 111 : 74, 17, i ? rust : teal) +
+        guide(208, y + 35, i ? '750 nm' : '500 nm', i ? rust : teal)
+      )
+    })
+  )
+  draw(
+    'PX332a',
+    '星体绕中心天体做近圆周运动，标出半径和切向速度',
+    () =>
+      orbit(147, 76, 60) +
+      o(147, 76, 19, pale, teal) +
+      t(147, 82, 'M') +
+      l(167, 76, 207, 76, ink, 1.3) +
+      t(185, 69, 'r') +
+      o(207, 76, 6, warm, rust) +
+      arrow(207, 69, 207, 20, rust) +
+      t(222, 47, 'v', rust)
+  )
+  draw(
+    'PX333a',
+    '星系外围转动曲线呈平台，同一平台上的半径相差一倍',
+    () =>
+      axis(48, 119, 316, 18, 'r', 'v') +
+      p('M48 119C74 32 99 39 141 48Q173 52 228 50H302', teal, 2.4) +
+      dash(48, 50, 272, 50) +
+      rep(
+        2,
+        (i) =>
+          dash(160 + 112 * i, 50, 160 + 112 * i, 119) +
+          o(160 + 112 * i, 50, 3.5, warm, rust) +
+          t(160 + 112 * i, 138, i ? '2r₀' : 'r₀')
+      )
+  )
+  draw(
+    'PX334a',
+    '初始电子和正电子近似静止，末态为两个光子',
+    () =>
+      particle(148, 72, '−', 12) +
+      particle(212, 72, '+', 12) +
+      arrow(163, 72, 176, 72, gray) +
+      arrow(197, 72, 184, 72, gray) +
+      o(180, 72, 4, ink) +
+      rep(2, (i) => g(180, 72, wave(0, 0, 45, 16, 4, rust) + arrow(45, 0, 63, 0, rust), -52 + 180 * i)) +
+      guide(73, 34, '电子') +
+      guide(266, 114, '正电子') +
+      t(261, 28, 'γ', rust) +
+      t(98, 129, 'γ', rust)
+  )
+  draw(
+    'PX335a',
+    '同一事件的两种信号，在接收时间轴上标注到达时刻差',
+    () =>
+      arrow(33, 95, 325, 95, ink) +
+      t(338, 100, 't') +
+      rep(2, (i) => {
+        const x = 105 + 127 * i
+        return (
+          p(`M${x - 34} 94h22l7 -13 5 -39 5 39 6 13h19`, i ? rust : teal, 2) +
+          guide(x, 27, i ? '信号乙' : '信号甲', i ? rust : teal)
+        )
+      }) +
+      dim(105, 112, 232, '到达相差 2 s')
+  )
+  draw(
+    'PX341a',
+    '恒星和绕行的行星，考察天体尺度下的相互作用',
+    () =>
+      ellipse(181, 75, 102, 64, 'none', teal) +
+      o(101.6, 75, 13, gold, rust) +
+      t(56, 115, '恒星') +
+      t(308, 115, '行星') +
+      dash(117, 75, 269, 75) +
+      o(283, 75, 12, sky, blue) +
+      guide(193, 62, '主要相互作用 ？')
+  )
+  draw(
+    'PX342a',
+    '两个理论预测曲线通过已有测量点，外推结果不同',
+    () =>
+      axis(44, 120, 308, 15, 'x', 'y') +
+      l(47, 112, 298, 28, teal, 2.2) +
+      p('M47 112L137 82Q212 57 298 98', rust, 2.2) +
+      rep(3, (i) => {
+        const x = 71 + 28 * i,
+          y = 112 - (x - 47) / 3
+        return l(x, y - 9, x, y + 9, ink, 1.4) + o(x, y, 3.4, white, ink)
+      }) +
+      t(315, 34, '甲', teal) +
+      t(315, 104, '乙', rust) +
+      guide(106, 49, '已有测量')
+  )
+})()
+;
+// guide-sketch-evidence.js
+'use strict'
+;(() => {
+  const {
+    t,
+    l,
+    b,
+    p,
+    g,
+    rep,
+    o,
+    drop,
+    arrow,
+    ink,
+    teal,
+    rust,
+    sky,
+    pale,
+    gray,
+    blue,
+    white,
+    warm,
+    lab,
+    dim,
+    split,
+    draw,
+    dash,
+    guide,
+    ticks,
+    vector,
+    band,
+    atom,
+    flask,
+    tube,
+    solid,
+    pink,
+    sand,
+    jar,
+    bottle,
+    vol,
+    gas,
+    bubble,
+    filter,
+    bond,
+    scale,
+    pile,
+  } = guideKit
+  draw(
+    'CB11a',
+    '密闭容器内的冰受热全部熔化，选择恰当的微观变化',
+    () =>
+      rep(2, (i) => {
+        const x = 78 + i * 203
+        return (
+          b(x - 51, 29, 102, 82, white, ink, 5) +
+          b(x - 54, 21, 108, 10, solid, ink, 2) +
+          (i
+            ? band(x - 49, 84, 98, 25, sky) + l(x - 49, 84, x + 49, 84, blue)
+            : rep(3, (j) =>
+                g(x - 18 + j * 20, j === 1 ? 54 : 84, b(-15, -15, 30, 30, sky, blue, 3), [9, 18, 4][j])
+              )) +
+          t(x, 136, i ? '液态水' : '冰')
+        )
+      }) + vector(139, 69, 220, 69, '受热', rust)
+  )
+  draw(
+    'CB11b',
+    '称取无水硫酸钠，计数对象为钠离子',
+    () =>
+      scale(99, 119, '14.2 g') +
+      pile(99, 72, solid) +
+      t(99, 40, 'Na₂SO₄') +
+      arrow(175, 81, 216, 81, gray) +
+      o(269, 72, 33, pale, teal) +
+      t(269, 78, 'Na⁺', teal, 17) +
+      guide(269, 130, '计数 ？')
+  )
+  draw(
+    'CB11c',
+    '标出水分子中氢、氧的核素质量数',
+    () =>
+      bond(113, 49, 60, 91) +
+      bond(113, 49, 166, 91) +
+      atom(113, 49, '¹⁶O', 22, rust, warm) +
+      rep(2, (i) => atom(60 + 106 * i, 91, '²H', 17, blue, sky)) +
+      guide(112, 133, '²H₂¹⁶O') +
+      lab(272, 58, '纯样 20 g', 108) +
+      guide(271, 100, '中子物质的量')
+  )
+  draw(
+    'CB11d',
+    '相同温度和压强下相同体积的氧气和臭氧',
+    () =>
+      rep(2, (i) => {
+        const x = 90 + 182 * i
+        return (
+          b(x - 57, 17, 114, 81, i ? sky : pale, i ? blue : teal) +
+          rep(i ? 3 : 2, (j) =>
+            o(x + (i ? (j - 1) * 21 : (j - 0.5) * 23), i && j === 1 ? 48 : 62, 13, white, i ? blue : teal)
+          ) +
+          guide(x, 121, i ? 'O₃　5.6 L' : 'O₂　5.6 L')
+        )
+      }) + split(),
+    137
+  )
+  draw(
+    'CB11e',
+    '同温同压，氢气和氮气的气体体积比为一比三',
+    () =>
+      rep(4, (i) => gas(72 + i * 72, 61, i ? 'N₂' : 'H₂', i ? sky : warm, i ? blue : rust, 66, 64)) +
+      dim(39, 103, 105, 'V') +
+      dim(111, 103, 321, '3V'),
+    136
+  )
+  draw(
+    'CB11f',
+    '根据质量分数、密度和摩尔质量换算溶质的物质的量浓度',
+    () =>
+      bottle(84, 115, 'NaOH') +
+      guide(84, 137, '质量分数 10%') +
+      arrow(132, 73, 182, 73, gray) +
+      t(266, 45, 'ρ＝1.10 g/mL') +
+      t(266, 72, 'M＝40 g/mol') +
+      lab(266, 109, 'c ＝ ？')
+  )
+  draw(
+    'CB11g',
+    '对照反应式检查氢气和氧气的投料量',
+    () =>
+      rep(
+        2,
+        (i) =>
+          gas(
+            71,
+            39 + 64 * i,
+            [3, 1][i] + ' mol ' + (i ? 'O₂' : 'H₂'),
+            i ? sky : pale,
+            i ? blue : teal,
+            98,
+            42
+          ) + arrow(125, 39 + i * 64, 188, 70, gray)
+      ) +
+      b(187, 48, 62, 49, white, ink) +
+      guide(218, 77, '反应') +
+      arrow(252, 72, 280, 72) +
+      t(315, 77, 'H₂O ？'),
+    142
+  )
+  draw(
+    'CB12a',
+    '用多组相同反应装置比较产气速率，温度与投料可调整',
+    () =>
+      rep(2, (i) => {
+        const x = 55 + i * 173
+        return (
+          flask(x, 111, i ? warm : sky) +
+          b(x - 10, 39, 20, 8, solid, ink, 1) +
+          p(`M${x} 61V26h37`, ink, 2) +
+          b(x + 37, 16, 57, 20, white, ink, 1) +
+          b(x + 70, 17, 5, 18, pale, teal, 0) +
+          l(x + 75, 26, x + 102, 26, teal, 2.4) +
+          l(x + 102, 18, x + 102, 34, teal, 2) +
+          ticks(x + 40, 17, 25, 5, gray, 6) +
+          bubble(x, 102, 4) +
+          t(x, 136, i ? '乙组' : '甲组') +
+          t(x - 39, 64, i ? 'T₂' : 'T₁')
+        )
+      }) + split()
+  )
+  draw(
+    'CB12b',
+    '无色溶液加入酚酞后变红，判断溶质能否确定',
+    () =>
+      jar(81, 117, 69, 66, sky, 0.64) +
+      drop(81, 38) +
+      guide(118, 28, '酚酞') +
+      arrow(136, 86, 220, 86, gray) +
+      jar(273, 117, 69, 66, pink, 0.64) +
+      guide(81, 139, '待测液') +
+      guide(273, 139, '变红', rust)
+  )
+  draw(
+    'CB13a',
+    '含泥沙的食盐水，要保留溶液，去除不溶物',
+    () =>
+      rep(2, (i) => {
+        const x = 82 + 196 * i
+        return (
+          jar(x, 112, 90, 79, i ? sky : '#e8e1cf') +
+          (i
+            ? ''
+            : rep(27, (j) =>
+                o(x + Math.cos(j * 3.36) * 38, 106 - (j % 4) * 3.5, 2.5, sand, '#8c725e', 0.65)
+              )) +
+          guide(x, 139, i ? '澄清食盐水' : '食盐水与泥沙')
+        )
+      }) + vector(141, 75, 222, 75, '操作 ？')
+  )
+  draw(
+    'CB13b',
+    '静置分层的分液漏斗，已知两相密度，判断有机相所在位置',
+    () =>
+      g(
+        93,
+        0,
+        p('M-9 18V31Q-48 38 -37 67Q-34 80 -5 98V126L5 134V98Q34 80 37 67Q48 38 9 31V18Z', ink, 1.7, pale) +
+          p('M-36 63Q-35 77 0 98Q35 77 36 63Z', 'none', 0, sky) +
+          l(-37, 63, 37, 63, blue, 1.2) +
+          b(-15, 11, 30, 11, solid, ink, 1) +
+          b(-13, 102, 26, 8, solid, ink, 2) +
+          guide(0, 56, '甲') +
+          guide(0, 81, '乙')
+      ) +
+      t(250, 46, 'ρ有机＝1.25 g/mL') +
+      t(250, 75, 'ρ水＝1.02 g/mL') +
+      guide(250, 112, '有机相在 ？', teal)
+  )
+  draw(
+    'CB13c',
+    '洗涤难溶固体，原滤液和洗涤液分别收集',
+    () =>
+      filter(78, 111) +
+      p('M59 46Q78 35 97 46L78 70Z', gray, 1.15, solid) +
+      drop(78, 21) +
+      jar(78, 138, 56, 44, sky, 0.42) +
+      rep(
+        3,
+        (i) =>
+          tube(170 + i * 72, 107, sky, 62, 26, 0.45) +
+          guide(170 + i * 72, 133, ['原滤液', '初洗液', '末洗液'][i])
+      )
+  )
+  draw(
+    'CB13d',
+    '在含有少量碳酸钾的氯化钾溶液中加入待选试剂',
+    () =>
+      jar(103, 120, 120, 89) +
+      guide(103, 78, 'KCl') +
+      guide(103, 103, '少量 K₂CO₃', rust) +
+      drop(126, 33) +
+      p('M143 23H219', gray, 1.25) +
+      t(268, 36, '试剂 ？', teal) +
+      t(263, 82, '去 K₂CO₃') +
+      guide(262, 110, '不引入新盐')
+  )
+  draw(
+    'CB14a',
+    '无色液体瓶失去可辨认的标签，无法确认内容',
+    () =>
+      bottle(94, 123, '', sky) +
+      g(
+        196,
+        96,
+        b(-28, -17, 56, 34, white, gray, 1) +
+          rep(3, (i) => l(-18, -9 + i * 9, 16, -9 + i * 9, gray, 1.3, '3 3')),
+        12
+      ) +
+      t(95, 94, '？', rust) +
+      guide(208, 44, '标签脱落') +
+      p('M284 48L317 105H251Z', rust, 2, warm) +
+      t(284, 92, '!', rust, 26)
+  )
+  draw(
+    'CB14b',
+    '废液的澄清度与酸碱性不能反映全部组分，需核对原记录',
+    () =>
+      jar(83, 112, 80, 69, sky) +
+      guide(83, 135, '澄清废液') +
+      b(168, 24, 149, 101, pale, teal) +
+      b(211, 16, 63, 16, white, ink, 3) +
+      t(241, 55, '废液记录') +
+      guide(241, 83, '接近中性') +
+      t(241, 111, '含 Ag⁺', rust)
+  )
+  draw(
+    'CB15a',
+    '容量瓶配液，求需称取的氯化钠质量',
+    () =>
+      scale(88, 123, '？ g') +
+      pile(88, 76, solid) +
+      t(88, 45, 'NaCl') +
+      arrow(160, 86, 215, 86, gray) +
+      vol(273, 128) +
+      t(273, 115, '250', ink, 13) +
+      guide(324, 121, 'mL') +
+      guide(181, 33, '0.200 mol/L', teal)
+  )
+  draw(
+    'CB15b',
+    '眼睛低于刻度线，斜向上观察液面和近侧刻度',
+    () =>
+      p('M190 15V127M268 15V127', ink, 2) +
+      p('M191 32Q229 53 267 32V128H191Z', 'none', 0, sky) +
+      p('M191 32Q229 53 267 32', blue, 1.6) +
+      l(179, 57, 191, 57, rust, 2.6) +
+      dash(56, 106, 229, 42.5, teal) +
+      p('M29 107Q42 90 62 106Q46 122 29 107Z', ink, 1.6, white) +
+      o(48, 105, 5, teal, teal) +
+      guide(138, 48, '刻度线', rust) +
+      t(60, 140, '仰视') +
+      guide(309, 84, '瓶颈')
+  )
+  draw(
+    'CB15c',
+    '原液量取后稀释至容量瓶刻度，溶质种类相同',
+    () =>
+      bottle(72, 113, '原液') +
+      guide(72, 136, '2.00 mol/L') +
+      vol(281, 116) +
+      guide(282, 139, '0.300 mol/L') +
+      t(281, 101, '100', blue, 13) +
+      vector(118, 68, 231, 68, '量取 V ？') +
+      guide(182, 91, '加水稀释') +
+      guide(324, 114, 'mL')
+  )
+})()
+;
+// guide-sketch-reactions.js
+'use strict'
+;(() => {
+  const {
+    t,
+    l,
+    b,
+    p,
+    g,
+    rep,
+    o,
+    drop,
+    arrow,
+    ink,
+    teal,
+    rust,
+    sky,
+    pale,
+    gray,
+    blue,
+    white,
+    warm,
+    lab,
+    split,
+    draw,
+    flow,
+    guide,
+    wire,
+    vector,
+    atom,
+    flask,
+    tube,
+    cell,
+    lamp,
+    solid,
+    aqua,
+    jar,
+    gas,
+    bubble,
+    reaction,
+    sample,
+    scale,
+  } = guideKit
+  draw(
+    'CB21a',
+    '容器中只有由同一种原子构成的两种分子模型',
+    () =>
+      b(46, 14, 268, 117, white, teal, 3) +
+      rep(8, (i) => {
+        const n = i % 3 === 0 ? 3 : 2
+        return g(
+          81 + 65 * (i % 4),
+          42 + 56 * Math.floor(i / 4),
+          rep(n, (j) => o((j - (n - 1) / 2) * 15, j === 1 && n === 3 ? -9 : 0, 9, sky, blue)),
+          ((i * 47) % 150) - 65
+        )
+      })
+  )
+  draw(
+    'CB21b',
+    '同一种氧化物在酸和碱溶液中的两条反应路径',
+    () =>
+      sample(68, 99, '氧化物') +
+      rep(2, (i) => {
+        const y = 36 + i * 73
+        return (
+          arrow(119, 73, 218, y, i ? teal : rust) +
+          guide(162, y + (i ? 16 : 0), i ? '强碱' : '强酸', i ? teal : rust) +
+          lab(278, y, i ? '铝酸盐' : '铝盐', 105, !!i)
+        )
+      })
+  )
+  draw(
+    'CB21c',
+    '一个分散系中共存较大的胶体粒子和小离子，区分两者尺寸',
+    () =>
+      jar(110, 122, 148, 100, pale, 0.88) +
+      rep(4, (i) => o([80, 124, 147, 89][i], [64, 51, 95, 97][i], 11, '#ceede3', teal)) +
+      rep(10, (i) => {
+        const x = [55, 88, 105, 163, 110, 134, 64, 118, 172, 59][i],
+          y = [47, 44, 73, 63, 111, 72, 91, 90, 104, 111][i]
+        return o(x, y, 3.7, i % 2 ? sky : warm, i % 2 ? blue : rust)
+      }) +
+      o(228, 54, 11, '#ceede3', teal) +
+      guide(284, 59, '胶体粒子') +
+      o(228, 94, 3.7, warm, rust) +
+      guide(284, 99, '小离子')
+  )
+  draw(
+    'CB21d',
+    '在几条转化中跟踪反应前后的铁元素',
+    () =>
+      gas(76, 32, 'Fe₂O₃') +
+      gas(76, 112, 'Fe²⁺', sky, blue) +
+      gas(205, 72, 'Fe³⁺', warm, rust, 70, 42) +
+      gas(317, 72, 'Fe', pale, teal, 56, 42) +
+      arrow(129, 32, 167, 58) +
+      arrow(129, 112, 167, 86) +
+      arrow(247, 72, 284, 72)
+  )
+  reaction(
+    'CB22a',
+    '在铁和铜离子反应中分别追踪两种元素',
+    [
+      ['Fe', 'Fe²⁺'],
+      ['Cu²⁺', 'Cu'],
+    ],
+    ['', ''],
+    '判断谁得到电子'
+  )
+  draw(
+    'CB22b',
+    '跟踪铝从单质变成三价离子时转移的电子',
+    () =>
+      atom(76, 78, 'Al', 25, ink, solid) +
+      atom(279, 78, 'Al³⁺', 27, teal, pale) +
+      arrow(105, 78, 246, 78, teal) +
+      guide(76, 125, '0.20 mol') +
+      p('M116 67Q177 0 238 67', gray, 1.4, 'none', '4 4') +
+      t(174, 26, 'n(e⁻) ？', rust)
+  )
+  reaction(
+    'CB22c',
+    '酸性条件下高锰酸根和二价铁分别变化，反应式尚未配平',
+    [
+      ['MnO₄⁻', 'Mn²⁺'],
+      ['Fe²⁺', 'Fe³⁺'],
+    ],
+    ['1 mol', '？ mol'],
+    '',
+    '按元素分别追踪'
+  )
+  draw(
+    'CB22d',
+    '同一物质中氯元素分别进入两种不同产物',
+    () =>
+      o(82, 73, 47, pale, teal) +
+      atom(66, 73, 'Cl', 16, teal, white) +
+      atom(98, 73, 'Cl', 16, teal, white) +
+      guide(80, 140, 'Cl₂　1 mol') +
+      rep(2, (i) => {
+        const y = 38 + i * 69
+        return arrow(134, 73, 225, y, i ? rust : teal) + lab(276, y, i ? 'ClO⁻' : 'Cl⁻', 86, !!i)
+      }) +
+      guide(180, 26, 'OH⁻')
+  )
+  reaction(
+    'CB22e',
+    '按已经发生的反应追踪铁与碘两种元素',
+    [
+      ['2Fe³⁺', '2Fe²⁺'],
+      ['2I⁻', 'I₂'],
+    ],
+    '',
+    '反应显著向右'
+  )
+  draw(
+    'CB23a',
+    '将不同固体接入相同的导电性检测电路，另判断物质分类',
+    () =>
+      wire('M139 91H60V42H300V91H221') +
+      cell(118, 42) +
+      lamp(232, 42) +
+      o(139, 91, 4, white, ink) +
+      o(221, 91, 4, white, ink) +
+      p('M145 77H215V106H145Z', gray, 1.4, 'none', '4 3') +
+      guide(180, 96, '样品') +
+      guide(180, 134, '室温固态')
+  )
+  draw(
+    'CB23b',
+    '醋酸和氢氧化钠两溶液混合，判断净离子式里的粒子形式',
+    () =>
+      rep(2, (i) => {
+        const x = 95 + i * 169
+        return (
+          jar(x, 107, 89, 74, i ? sky : warm) +
+          guide(x, 87, i ? 'NaOH' : 'CH₃COOH') +
+          guide(x, 133, i ? '氢氧化钠溶液' : '醋酸溶液')
+        )
+      }) + t(180, 84, '＋', gray, 20)
+  )
+  draw(
+    'CB23c',
+    '缓慢少量加酸到碳酸钠溶液中，滴加顺序固定',
+    () =>
+      jar(144, 127, 142, 74, sky) +
+      t(144, 110, '1 mol Na₂CO₃') +
+      p('M128 11V33L134 44L140 33V11') +
+      drop(134, 61) +
+      l(158, 87, 219, 26, teal, 3) +
+      guide(251, 38, '搅拌') +
+      guide(68, 31, '0.50 mol HCl', rust) +
+      t(277, 104, '主要产物 ？', teal)
+  )
+  draw(
+    'CB23d',
+    '澄清无色的酸性溶液，考察可大量共存的离子',
+    () =>
+      jar(101, 117, 111, 92, sky) +
+      rep(3, (i) => guide(72 + 31 * i, [75, 97, 71][i], 'H⁺', blue)) +
+      guide(101, 140, '大量 H⁺') +
+      guide(255, 44, '澄清、无色') +
+      lab(255, 78, '候选离子组', 124) +
+      t(255, 122, '能否大量共存 ？')
+  )
+  draw(
+    'CB23e',
+    '依次观察加盐酸和加氯化钡时的现象',
+    () =>
+      rep(3, (i) => {
+        const x = 63 + 117 * i
+        return (
+          tube(x, 107, sky, 66, 28, 0.66) +
+          guide(x, 25, ['原液', '加稀盐酸', '再加 BaCl₂'][i]) +
+          guide(x, 133, ['待测', '无沉淀', '白色沉淀'][i]) +
+          (i ? arrow(x - 83, 73, x - 36, 73, gray) : '')
+        )
+      }) + rep(10, (i) => o(289 + (i % 5) * 4, 98 - Math.floor(i / 5) * 5, 2.35, white, gray, 0.6))
+  )
+  flow(
+    'CB23f',
+    '先加盐酸再加硝酸银，判断能否据此追溯原有氯离子',
+    ['原样', '加盐酸', '加 AgNO₃'],
+    ['待检 Cl⁻', 'HCl', '观察'],
+    ['可能有碳酸盐', '', '证据足够吗']
+  )
+  draw(
+    'CB24a',
+    '根据模拟记录判断水溶液中引入少量钠后形成的固体',
+    () =>
+      jar(172, 116, 129, 88, aqua, 0.66) +
+      t(172, 99, 'CuSO₄ 溶液', blue) +
+      bubble(126, 77, 4) +
+      bubble(215, 77, 4) +
+      lab(64, 33, '模拟', 74) +
+      t(174, 39, '少量 Na') +
+      guide(293, 85, '固体 ？') +
+      l(267, 95, 228, 106, gray, 1.3)
+  )
+  draw(
+    'CB24b',
+    '按反应计量，给定过氧化钠和过量二氧化碳，求氧气的量',
+    () =>
+      sample(63, 93, 'Na₂O₂', 70) +
+      guide(63, 122, '0.40 mol') +
+      t(120, 75, '＋') +
+      gas(175, 69, 'CO₂', sky, blue, 73, 48) +
+      guide(175, 122, '足量') +
+      arrow(224, 69, 252, 69, gray) +
+      gas(301, 69, 'O₂', warm, rust, 76, 48) +
+      guide(301, 122, '？ mol'),
+    140
+  )
+  draw(
+    'CB24c',
+    '两种钠盐各取相同物质的量，分别与足量盐酸反应',
+    () =>
+      rep(2, (i) => {
+        const x = 90 + 180 * i
+        return (
+          flask(x, 111) +
+          bubble(x, 100, 4) +
+          guide(x, 25, i ? 'NaHCO₃' : 'Na₂CO₃') +
+          guide(x, 136, '0.10 mol') +
+          guide(x + 53, 86, 'HCl', rust)
+        )
+      }) + split()
+  )
+  draw(
+    'CB24d',
+    '观察记录中火焰呈黄色，所取样品成分未知',
+    () =>
+      b(85, 108, 40, 29, sky, ink, 3) +
+      p('M92 108C58 72 111 62 101 14Q158 70 119 108Z', rust, 1.5, '#ffd55b') +
+      p('M101 108Q80 90 107 70Q123 97 111 108Z', 'none', 0, '#fffce1') +
+      guide(239, 62, '观察记录') +
+      t(239, 91, '火焰呈黄色', rust)
+  )
+  draw(
+    'CB24e',
+    '四氧化三铁在非氧化性酸中溶解，追踪铁的两种价态',
+    () =>
+      sample(74, 99, 'Fe₃O₄') +
+      guide(74, 125, '1 mol') +
+      vector(125, 70, 222, 70, '溶解') +
+      jar(276, 109, 88, 86, pale) +
+      t(276, 66, 'Fe²⁺') +
+      t(276, 93, 'Fe³⁺')
+  )
+  draw(
+    'CB24f',
+    '铜在氯化铁溶液中全部转化为铜离子，追踪电子转移',
+    () =>
+      jar(107, 113, 108, 79, '#fee4a6') +
+      g(86, 76, b(-7, -33, 14, 66, '#d98659', rust, 1), 21) +
+      guide(126, 91, 'Fe³⁺') +
+      guide(107, 137, 'Cu　0.10 mol') +
+      arrow(173, 74, 217, 74, gray) +
+      lab(273, 52, 'Cu²⁺', 95) +
+      guide(271, 108, '耗 Fe³⁺ ？')
+  )
+  draw(
+    'CB24g',
+    '铁铜混合样品的总质量和反应后氢气的物质的量',
+    () =>
+      scale(93, 118, '10.0 g') +
+      b(71, 48, 21, 24, solid, gray, 1) +
+      b(94, 53, 26, 19, '#ecaa82', rust, 1) +
+      guide(94, 31, 'Fe、Cu') +
+      vector(166, 77, 236, 77, '稀盐酸') +
+      gas(289, 77, 'H₂', sky, blue, 83, 49) +
+      guide(289, 130, '0.10 mol')
+  )
+  draw(
+    'CB24h',
+    '按给定量向铝盐溶液加入氢氧根，判断最终沉淀量',
+    () =>
+      jar(129, 116, 123, 67, sky) +
+      drop(127, 41) +
+      guide(124, 23, '3.5 mol OH⁻') +
+      guide(129, 96, '1 mol Al³⁺') +
+      arrow(206, 85, 244, 85, gray) +
+      guide(287, 78, 'Al(OH)₃') +
+      guide(287, 102, '？ mol', teal),
+    136
+  )
+})()
+;
+// guide-sketch-elements.js
+'use strict'
+;(() => {
+  const {
+    t,
+    l,
+    b,
+    p,
+    g,
+    rep,
+    o,
+    cup,
+    drop,
+    arrow,
+    ink,
+    teal,
+    rust,
+    sky,
+    pale,
+    gray,
+    blue,
+    white,
+    warm,
+    lab,
+    split,
+    draw,
+    guide,
+    vector,
+    atom,
+    tube,
+    solid,
+    jar,
+    gas,
+    filter,
+    tubes,
+    sample,
+  } = guideKit
+  tubes(
+    'CB25a',
+    '演示记录中紫色石蕊先变红后褪色',
+    ['紫色石蕊', '加入氯水', '继续观察'],
+    ['#b795d5', '#f58286', white],
+    [],
+    ['紫色', '变红', '褪色']
+  )
+  draw(
+    'CB25b',
+    '由化学式识别计量关系，求对应的次氯酸根物质的量',
+    () =>
+      sample(93, 101, 'Ca(ClO)₂', 115) +
+      guide(91, 129, '0.10 mol') +
+      arrow(161, 72, 219, 72, gray) +
+      atom(267, 72, 'ClO⁻', 28, teal, pale) +
+      guide(266, 129, '？ mol')
+  )
+  draw(
+    'CB25c',
+    '比较两种物质中各元素的去向，追踪可能损失的养分',
+    () =>
+      sample(74, 97, '(NH₄)₂SO₄', 100) +
+      sample(193, 97, 'Ca(OH)₂', 91, 57, true) +
+      guide(73, 124, '硫酸铵') +
+      guide(194, 124, '熟石灰') +
+      arrow(251, 63, 289, 36, gray) +
+      guide(302, 70, '气体 ？'),
+    141
+  )
+  draw(
+    'CB25d',
+    '模拟喷泉的水柱因密封状态改变而降低',
+    () =>
+      rep(2, (i) => {
+        const x = 87 + i * 185
+        return g(
+          x,
+          0,
+          o(0, 44, 34, white, ink) +
+            b(-11, 72, 22, 11, solid, ink, 1) +
+            cup(-33, 94, 66, 36, 0.76, sky) +
+            b(-3, 50, 6, 69, white, blue, 0) +
+            l(0, 50, 0, 119, blue, 1.4) +
+            (i
+              ? p('M0 50Q5 40 10 51M0 50Q-4 40 -10 51', blue) + p('M6 69L11 74L7 83', rust, 2.4)
+              : p('M0 50Q5 5 18 35M0 50Q-6 7 -18 36', blue, 2)) +
+            guide(61, 50, 'NH₃') +
+            guide(-58, 90, i ? '漏气' : '完好', i ? rust : teal)
+        )
+      }) + split()
+  )
+  draw(
+    'CB25e',
+    '将三组氮元素转化放在一起，辨认氮的固定',
+    () =>
+      rep(3, (i) => {
+        const y = 28 + i * 46
+        return (
+          t(90, y + 5, ['NH₃', 'N₂', 'NO₂'][i]) +
+          arrow(135, y, 222, y, teal) +
+          t(270, y + 5, ['NO', 'NH₃', 'HNO₃'][i])
+        )
+      }),
+    147
+  )
+  draw(
+    'CB25f',
+    '跟踪二氧化氮最终转变为硝酸，氧气用量待求',
+    () =>
+      gas(73, 35, 'NO₂', warm, rust) +
+      gas(73, 107, 'O₂', sky, blue) +
+      guide(162, 40, '0.60 mol') +
+      guide(160, 112, '？ mol', rust) +
+      arrow(199, 35, 242, 61, gray) +
+      arrow(199, 107, 242, 81, gray) +
+      lab(294, 72, 'HNO₃', 85) +
+      guide(277, 29, '有水参与')
+  )
+  draw(
+    'CB25g',
+    '稀硝酸反应后的氮分别存在于硝酸盐和还原产物中',
+    () =>
+      lab(69, 65, '稀 HNO₃', 98) +
+      guide(100, 110, 'Cu　0.30 mol') +
+      rep(2, (i) => {
+        const y = 35 + i * 72
+        return arrow(125, 65, 224, y, i ? rust : teal) + lab(281, y, i ? 'NO' : 'Cu(NO₃)₂', 101, !!i)
+      }) +
+      guide(269, 140, '被还原的部分 ？', rust)
+  )
+  draw(
+    'CB25h',
+    '演示记录给出溶液褪色和硫元素的最终化合价',
+    () =>
+      tube(72, 111, '#b8a1d3', 80, 32, 0.7) +
+      tube(210, 111, white, 80, 32, 0.7) +
+      guide(76, 137, '酸性 KMnO₄') +
+      vector(109, 69, 178, 69, 'SO₂') +
+      guide(210, 137, '褪色') +
+      guide(294, 61, '最终') +
+      guide(295, 88, 'S 为 ＋6', rust)
+  )
+  draw(
+    'CB25i',
+    '根据反应式中硫的去向区分生成盐的硫和被还原的硫',
+    () =>
+      t(180, 26, 'Cu ＋ 2H₂SO₄ → CuSO₄ ＋ SO₂ ＋ 2H₂O') +
+      lab(74, 85, '2H₂SO₄', 106) +
+      rep(2, (i) => {
+        const y = 59 + 55 * i
+        return arrow(133, 84, 217, y, gray) + lab(276, y, i ? 'SO₂' : 'CuSO₄', 99, !!i)
+      })
+  )
+  draw(
+    'CB25j',
+    '集成电路的基片与石英光纤，比较材料成分',
+    () =>
+      b(57, 37, 72, 64, pale, ink, 2) +
+      rep(5, (i) =>
+        rep(2, (j) =>
+          p(
+            `M${68 + i * 12} ${j ? 101 : 37}v${j ? 10 : -10}M${j ? 129 : 57} ${45 + 12 * i}h${j ? 10 : -10}`,
+            ink,
+            2
+          )
+        )
+      ) +
+      b(76, 50, 34, 38, teal, teal, 1) +
+      guide(93, 137, '芯片基底') +
+      split() +
+      p('M220 33C252 35 236 94 310 95', blue, 16) +
+      p('M220 33C252 35 236 94 310 95', sky, 11) +
+      p('M220 33C252 35 236 94 310 95', rust, 2) +
+      guide(272, 137, '石英光纤')
+  )
+  draw(
+    'CB26a',
+    '混合物经酸处理和过滤，判断应从滤液还是滤渣回收铜',
+    () =>
+      sample(62, 93, 'CuO、SiO₂', 104) +
+      vector(116, 63, 188, 63, '稀硫酸') +
+      filter(227, 111) +
+      jar(227, 141, 47, 42, sky, 0.42) +
+      guide(309, 60, '滤渣 ？') +
+      guide(309, 129, '滤液 ？')
+  )
+  draw(
+    'CB26b',
+    '从铝的化合物获得金属铝，选择工业冶炼方法',
+    () =>
+      sample(73, 101, '铝的化合物', 100) +
+      vector(135, 72, 215, 72, '冶炼 ？') +
+      rep(2, (i) => g(266 + 14 * i, 80 - 15 * i, p('M-40 4L-33 -10H28L37 4Z', ink, 1.4, solid))) +
+      guide(272, 117, '金属铝'),
+    137
+  )
+  tubes(
+    'CB27a',
+    '铁盐溶液加硫氰酸钾，再加合适氧化剂的现象',
+    ['原液', '加 KSCN', '再氧化'],
+    ['#f5f7f7', '#f5f7f7', '#dc625a'],
+    [],
+    ['待测', '未显红', '显红']
+  )
+  draw(
+    'CB27b',
+    '反应后用稀硫酸酸化再检验硫酸根，审查证据来源',
+    () =>
+      jar(103, 115, 111, 68, sky) +
+      drop(102, 44) +
+      guide(102, 25, '稀 H₂SO₄', rust) +
+      guide(103, 98, '反应后溶液') +
+      arrow(177, 82, 218, 82, gray) +
+      lab(279, 83, '检 SO₄²⁻', 103) +
+      guide(260, 122, '来源唯一吗')
+  )
+  draw(
+    'CB27c',
+    '粗盐水净化的实际加药顺序，氯化钡最后加入',
+    () =>
+      rep(3, (i) => {
+        const x = 62 + 118 * i
+        return (
+          jar(x, 107, 70, 53, sky) +
+          guide(x, 26, ['NaOH', 'Na₂CO₃', 'BaCl₂'][i]) +
+          drop(x, 42) +
+          (i ? arrow(x - 77, 76, x - 40, 76, gray) : '')
+        )
+      }) + guide(180, 135, '三种除杂试剂都过量')
+  )
+})()
+;
+// guide-sketch-bonds.js
+'use strict'
+;(() => {
+  const {
+    t,
+    l,
+    b,
+    p,
+    g,
+    rep,
+    o,
+    arrow,
+    ink,
+    teal,
+    rust,
+    sky,
+    pale,
+    gray,
+    blue,
+    white,
+    warm,
+    lab,
+    split,
+    draw,
+    dash,
+    guide,
+    axis,
+    vector,
+    atom,
+    solid,
+    jar,
+    bubble,
+    bond,
+    daniell,
+    triad,
+    hinge,
+  } = guideKit
+  draw(
+    'CB31a',
+    '用核素符号标出质量数、原子序数和离子电荷',
+    () =>
+      t(172, 86, 'Cl', ink, 38) +
+      t(139, 63, '37', blue, 18) +
+      t(139, 94, '17', teal, 18) +
+      t(203, 58, '−', rust, 21) +
+      guide(73, 51, '质量数', blue) +
+      l(100, 50, 124, 55, blue, 1) +
+      guide(65, 110, '原子序数', teal) +
+      l(100, 104, 124, 94, teal, 1) +
+      guide(277, 44, '所带电荷', rust) +
+      l(217, 50, 241, 43, rust, 1),
+    136
+  )
+  draw(
+    'CB31b',
+    '样品中的两种核素按个数三比一出现',
+    () =>
+      rep(4, (i) =>
+        atom(75 + i * 70, 61, i === 3 ? '37' : '35', 26, i === 3 ? rust : teal, i === 3 ? warm : pale)
+      ) + guide(180, 116, '圆内为各核素的近似相对质量'),
+    134
+  )
+  draw(
+    'CB31c',
+    '两种粒子中一种为中性原子，一种已形成二价阴离子',
+    () =>
+      atom(77, 65, 'X', 27) +
+      atom(277, 65, 'X²⁻', 29, blue, sky) +
+      vector(116, 65, 238, 65, '得到 2e⁻') +
+      guide(77, 121, '原子序数 ？') +
+      guide(277, 121, '18 个电子'),
+    138
+  )
+  draw(
+    'CB31d',
+    '三种离子的核电荷数和核外电子数，未表示半径大小',
+    () =>
+      triad(['O²⁻', 'Na⁺', 'Mg²⁺'], { above: ['Z＝8', 'Z＝11', 'Z＝12'], below: ['10e⁻', '10e⁻', '10e⁻'] }),
+    126
+  )
+  draw(
+    'CB31e',
+    '在元素周期表的第三周期标出硫、氯两个位置',
+    () =>
+      rep(
+        6,
+        (i) =>
+          b(
+            32 + 50 * i,
+            41,
+            46,
+            40,
+            i === 3 ? warm : i === 4 ? sky : white,
+            i === 3 ? rust : i === 4 ? blue : gray,
+            1
+          ) +
+          t(55 + i * 50, 67, ['Al', 'Si', 'P', 'S', 'Cl', 'Ar'][i]) +
+          guide(55 + i * 50, 27, 13 + i)
+      ) +
+      guide(88, 111, '最高价含氧酸') +
+      guide(189, 111, 'H₂SO₄', rust) +
+      guide(275, 111, 'HClO₄', blue),
+    131
+  )
+  draw(
+    'CB31f',
+    '三种卤素的氧化性顺序已知，判断溴能参与的置换',
+    () =>
+      rep(
+        3,
+        (i) =>
+          lab(67 + 113 * i, 57, ['Cl₂', 'Br₂', 'I₂'][i], 76, i === 1) +
+          t(67 + 113 * i, 121, ['Cl⁻', 'Br⁻', 'I⁻'][i])
+      ) +
+      vector(32, 28, 327, 28, '氧化性减弱', ink, 0, -6) +
+      guide(180, 93, '对应离子', gray),
+    138
+  )
+  draw(
+    'CB32a',
+    '在三种物质的化学式中寻找粒子之间的成键关系',
+    () => triad(['NaCl', 'H₂O', 'NH₄Cl']) + guide(180, 109, '哪些粒子之间形成哪种键 ？'),
+    128
+  )
+  draw('CB32b', '由固态升华到气态，比较二氧化碳分子本身和分子间的关系', () => {
+    const co2 = (x, y, d = 0) =>
+      g(
+        x,
+        y,
+        rep(3, (i) => o((i - 1) * 13, 0, 7.4, i === 1 ? solid : warm, i === 1 ? ink : rust)),
+        d
+      )
+    return (
+      rep(4, (i) => co2(58 + (i % 2) * 50, 48 + Math.floor(i / 2) * 37)) +
+      vector(134, 66, 203, 66, '升华') +
+      co2(229, 34, 34) +
+      co2(311, 51, -15) +
+      co2(236, 96, -58) +
+      co2(303, 105, 26) +
+      guide(82, 133, '干冰') +
+      guide(271, 137, '气体')
+    )
+  })
+  draw(
+    'CB32c',
+    '水分子的两个氧氢单键，未标出非键合电子',
+    () =>
+      g(
+        127,
+        52,
+        rep(2, (i) => bond(0, 0, (i ? 1 : -1) * 53, 41) + atom((i ? 1 : -1) * 53, 41, 'H', 15, blue, sky)) +
+          atom(0, 0, 'O', 22, rust, warm)
+      ) +
+      guide(264, 55, '共 8 个价电子') +
+      guide(264, 90, '孤电子对 ？', teal),
+    131
+  )
+  draw(
+    'CB33a',
+    '恒容反应中跟踪十秒内氢气消耗量与氨气净增加量',
+    () =>
+      b(28, 22, 304, 106, white, ink, 4) +
+      t(180, 57, 'N₂ ＋ 3H₂ ⇌ 2NH₃') +
+      dash(42, 72, 318, 72) +
+      guide(93, 103, '2 L　·　10 s') +
+      guide(237, 103, 'NH₃　＋0.40 mol', teal)
+  )
+  draw(
+    'CB33b',
+    '可逆反应在恒温恒容密闭容器中进行，判断哪些量能反映平衡状态',
+    () =>
+      b(52, 26, 255, 80, pale, teal) +
+      rep(3, (i) => t(100 + i * 80, 71, ['N₂', '3H₂', '2NH₃'][i])) +
+      t(139, 71, '＋') +
+      hinge(218, 73) +
+      guide(180, 134, '恒温　恒容　密闭')
+  )
+  draw(
+    'CB33c',
+    '两组初态、温度和体积相同，比较使用催化剂和未使用催化剂的结果',
+    () =>
+      rep(2, (i) => {
+        const x = 89 + i * 182
+        return (
+          b(x - 60, 33, 120, 64, sky, blue) +
+          t(x, 72, '反应物 ⇌ 产物') +
+          (i ? rep(9, (j) => o(x - 40 + j * 10, 91, 3, solid, teal)) : '') +
+          guide(x, 124, i ? '另加催化剂' : '未加催化剂')
+        )
+      }) + split()
+  )
+  draw(
+    'CB34a',
+    '氢气与氯气反应，比较反应前后的化学键种类和个数',
+    () =>
+      rep(4, (i) => {
+        const x = i < 2 ? 76 : 278,
+          y = i % 2 ? 97 : 34
+        const a = i === 1 ? 'Cl' : 'H',
+          z = i === 0 ? 'H' : 'Cl'
+        return (
+          bond(x - 25, y, x + 25, y) +
+          atom(x - 25, y, a, 14, a === 'H' ? blue : teal, a === 'H' ? sky : pale) +
+          atom(x + 25, y, z, 14, z === 'H' ? blue : teal, z === 'H' ? sky : pale)
+        )
+      }) +
+      arrow(133, 68, 226, 68, gray) +
+      guide(77, 135, '反应前') +
+      guide(278, 135, '反应后')
+  )
+  draw('CB34b', '锌铜原电池由导线和盐桥连通，未标电子流向', () => daniell(), 154)
+  draw(
+    'CB34c',
+    '反应需要点燃，反应结束时已向环境净放热',
+    () =>
+      b(124, 43, 91, 64, pale, teal) +
+      t(170, 81, '反应体系') +
+      vector(26, 75, 121, 75, '点燃') +
+      vector(219, 75, 334, 75, '净放热 85 kJ', rust) +
+      guide(177, 137, '恒压')
+  )
+  draw(
+    'CB35a',
+    '同种酸中两种金属最初的反应现象，表面状态未经统一处理',
+    () =>
+      rep(2, (i) => {
+        const x = 91 + i * 178
+        return (
+          jar(x, 115, 100, 82, sky, 0.73) +
+          g(x, 80, b(-10, -39, 20, 65, solid, gray, 1), -20) +
+          bubble(x + 31, 94, i ? 2 : 6) +
+          (i ? '' : bubble(x - 20, 97, 6)) +
+          guide(x, 137, i ? '未处理 Al' : 'Mg')
+        )
+      }) + split()
+  )
+  draw(
+    'CB35b',
+    '记录两条产气曲线首次达到 30 毫升所需时间，总产气量相同',
+    () =>
+      axis(71, 117, 317, 18, 't', '') +
+      guide(111, 18, 'V/mL') +
+      dash(71, 30, 307, 30) +
+      dash(71, 64.8, 214, 64.8) +
+      guide(51, 34, '50') +
+      guide(51, 70, '30') +
+      rep(2, (i) => {
+        const x = 142 + 71 * i
+        return (
+          p(
+            i
+              ? 'M71 117Q145 84 213 64.8Q292 42 317 34Q329 30 340 30'
+              : 'M71 117Q108 83 142 64.8Q210 30 266 30H340',
+            i ? rust : teal,
+            2.4
+          ) +
+          dash(x, 65, x, 117) +
+          o(x, 64.8, 3.5, white, i ? rust : teal) +
+          guide(x, 137, i ? '40 s' : '20 s')
+        )
+      }) +
+      t(141, 51, '甲', teal) +
+      t(233, 88, '乙', rust)
+  )
+  draw('CB35c', '锌铜装置两槽间盐桥已取走，导线和电流表仍保持连接', () => daniell(false), 154)
+})()
+;
+// guide-sketch-materials.js
+'use strict'
+;(() => {
+  const {
+    t,
+    l,
+    b,
+    p,
+    g,
+    rep,
+    o,
+    arrow,
+    ink,
+    teal,
+    rust,
+    sky,
+    pale,
+    gray,
+    blue,
+    white,
+    warm,
+    lab,
+    dim,
+    draw,
+    dash,
+    guide,
+    box,
+    vector,
+    atom,
+    flask,
+    node,
+    solid,
+    jar,
+    bottle,
+    gas,
+    bubble,
+    bond,
+    sample,
+    scale,
+    pile,
+    triad,
+    linePart,
+    chain,
+    branch,
+    wedge,
+    hiddenBond,
+    repeatUnit,
+    ester,
+  } = guideKit
+  draw(
+    'CB41a',
+    '比较三种结构简式，书写顺序不表示实际空间构型',
+    () =>
+      chain(88, 58, ['H', 'C', 'C', 'H'], [1, 3, 1], 30) +
+      chain(206, 58, ['CH₂', 'CH₂'], [2], 57) +
+      linePart(310, 58, 'CH₄') +
+      guide(180, 107, '结构简式，排版不表示键角', gray),
+    131
+  )
+  draw(
+    'CB41b',
+    '展开乙酸乙酯的结构简式，观察两个氧的相对位置',
+    () => ester(180, 78) + guide(180, 120, 'CH₃COOCH₂CH₃'),
+    137
+  )
+  draw(
+    'CB41c',
+    '观察同一组元素按照不同方式连接形成的两种分子',
+    () =>
+      chain(178, 41, ['CH₃', 'CH₂', ['O', rust], 'H'], [], 61) +
+      dash(48, 70, 312, 70) +
+      chain(178, 99, ['CH₃', ['O', rust], 'CH₃'], [], 61),
+    135
+  )
+  draw(
+    'CB42a',
+    '观察碳碳键在反应前后的变化，乙烯与水反应生成乙醇',
+    () =>
+      chain(76, 67, ['CH₂', 'CH₂'], [2], 53) +
+      t(130, 71, '＋') +
+      linePart(161, 67, 'H₂O', blue) +
+      arrow(185, 67, 219, 67, gray) +
+      chain(283, 67, ['CH₃', 'CH₂', 'OH'], [], 46) +
+      guide(181, 112, '适当条件'),
+    134
+  )
+  draw(
+    'CB42b',
+    '乙醇结构中羟基氢的位置，给出乙醇的物质的量',
+    () =>
+      chain(138, 58, ['CH₃', 'CH₂', 'O', ['H', rust]], [], 53) +
+      guide(132, 107, '0.20 mol') +
+      arrow(236, 58, 273, 58, gray) +
+      t(295, 62, 'H₂', teal) +
+      guide(297, 106, '？ mol'),
+    134
+  )
+  draw(
+    'CB42c',
+    '标记乙醇羟基的氧，追踪酯化时标记的去向',
+    () =>
+      chain(93, 75, ['CH₃', 'C', 'OH'], [], 53) +
+      branch(93, 75, 'O', 2, -38) +
+      t(190, 80, '＋') +
+      chain(273, 75, ['C₂H₅', ['¹⁸O', rust], 'H'], [], 47) +
+      guide(90, 121, '乙酸') +
+      guide(270, 121, '标记乙醇', rust),
+    141
+  )
+  draw(
+    'CB43a',
+    '给出三种糖类的名称和分子式或通式，判断是否能继续水解',
+    () =>
+      triad(['C₁₂H₂₂O₁₁', '(C₆H₁₀O₅)ₙ', 'C₆H₁₂O₆'], { above: ['蔗糖', '淀粉', '葡萄糖'] }) +
+      guide(180, 111, '继续水解 ？'),
+    132
+  )
+  draw(
+    'CB43b',
+    '乙烯和聚乙烯的重复单元，忽略末端基团',
+    () =>
+      chain(69, 61, ['CH₂', 'CH₂'], [2], 59) +
+      arrow(132, 61, 172, 61, teal) +
+      repeatUnit(255, 61, l(-74, 0, 74, 0) + chain(0, 0, ['CH₂', 'CH₂'], [], 53), 122) +
+      guide(69, 119, 'Mᵣ＝28') +
+      guide(253, 119, '平均 Mᵣ≈28000'),
+    140
+  )
+  draw(
+    'CB44a',
+    '甲烷球棍模型，实楔线向前，虚楔线向后',
+    () =>
+      bond(117, 67, 117, 19) +
+      bond(117, 67, 55, 100) +
+      wedge(117, 67, 142, 123) +
+      hiddenBond(117, 67, 178, 95) +
+      atom(117, 67, 'C', 14, ink, solid) +
+      [
+        [117, 19],
+        [55, 100],
+        [142, 123],
+        [178, 95],
+      ]
+        .map(([x, y]) => atom(x, y, 'H', 12, blue, sky))
+        .join('') +
+      wedge(222, 53, 247, 53, 5) +
+      hiddenBond(222, 95, 247, 95, 5) +
+      guide(294, 58, '向前') +
+      guide(294, 100, '向后')
+  )
+  draw(
+    'CB44b',
+    '未知样品可能为乙醇、乙酸或混合物，给出放气的阳性证据',
+    () =>
+      lab(85, 39, 'CH₃COOH') +
+      lab(85, 106, 'CH₃CH₂OH') +
+      guide(85, 77, '可混合') +
+      vector(150, 72, 225, 72, 'NaHCO₃', rust) +
+      flask(282, 115) +
+      bubble(280, 100, 5) +
+      guide(281, 28, 'CO₂')
+  )
+  draw(
+    'CB51a',
+    '比较方程式的原子去向和实际分离的收率',
+    () =>
+      t(180, 35, 'CH₂＝CH₂ ＋ H₂O → CH₃CH₂OH') +
+      b(48, 60, 264, 26, white, teal, 1) +
+      b(48, 60, 198, 26, pale, teal, 1) +
+      guide(149, 78, '实际分离 75%', teal) +
+      dim(48, 104, 312, '理论产量'),
+    139
+  )
+  draw(
+    'CB51b',
+    '稳态循环流程中反应器总进料由新鲜进料与回流组成',
+    () =>
+      box(208, 82, '反应器', 77, 44) +
+      arrow(22, 60, 168, 60) +
+      guide(69, 50, '新鲜进料 ？') +
+      arrow(247, 60, 337, 60) +
+      p('M292 60V119H117V60', rust, 1.8) +
+      arrow(117, 98, 117, 62, rust) +
+      node(117, 60) +
+      node(292, 60) +
+      guide(209, 26, '总进料 120 kg/h') +
+      guide(207, 111, '回流 35 kg/h', rust),
+    137
+  )
+  draw(
+    'CB52a',
+    '玻璃钢中纤维和树脂的相对位置示意',
+    () =>
+      p('M32 54L91 25H251V85L193 114H32ZM193 114V54L251 25', teal, 1.6, pale) +
+      l(32, 54, 193, 54, teal) +
+      rep(8, (i) => {
+        const x = 42 + i * 20
+        return l(x, 48, x + 47, 25, rust, 2.6) + rep(3, (j) => o(x, 67 + j * 17, 3, warm, rust))
+      }) +
+      p('M208 59L261 45H271', gray, 1.1) +
+      guide(301, 50, '树脂') +
+      p('M181 98L239 124H252', gray, 1.1) +
+      guide(290, 129, '玻璃纤维', rust)
+  )
+  draw(
+    'CB52b',
+    '同一检测样本的总质量与目标物质量，单位不同',
+    () =>
+      sample(86, 96, '总样本') +
+      guide(85, 124, '0.50 g') +
+      dash(142, 75, 221, 75) +
+      lab(274, 75, '目标物', 97, true) +
+      guide(274, 124, '100 mg', rust),
+    144
+  )
+  draw(
+    'CB53a',
+    '两轮反应中只把未反应的氮气送入下一轮',
+    () =>
+      rep(2, (i) => {
+        const x = 111 + i * 150
+        return (
+          box(x, 94, '转化 20%', 86, 44) +
+          guide(x, 33, '第' + (i + 1) + '轮') +
+          arrow(x, 95, x, 121, rust) +
+          guide(x, 140, '移出氨', rust)
+        )
+      }) +
+      arrow(21, 72, 66, 72) +
+      t(39, 59, 'N₂') +
+      arrow(155, 72, 216, 72) +
+      guide(187, 60, '剩余') +
+      arrow(305, 72, 341, 72)
+  )
+  draw(
+    'CB53b',
+    '从原料中所含硫原子出发，追踪制酸的总利用率',
+    () =>
+      sample(73, 103, '含硫原料', 94) +
+      guide(74, 131, '2.0 mol S') +
+      vector(132, 71, 234, 71, '总利用率 90%') +
+      bottle(284, 110, 'H₂SO₄') +
+      guide(283, 134, '？ mol')
+  )
+  draw(
+    'CB53c',
+    '示意长碳链变为一个较短烷烃和一个烯烃，不指定具体碳数',
+    () =>
+      p('M52 49l31 -18 31 18 31 -18 31 18 31 -18 31 18 31 -18 31 18', ink, 2) +
+      arrow(177, 53, 177, 88, teal) +
+      p('M37 114l31 -18 31 18 31 -18 31 18', teal, 2) +
+      t(188, 112, '＋') +
+      p('M213 96l31 18 31 -18 31 18M219 94l25 14', rust, 2) +
+      guide(94, 137, '较短烷烃') +
+      guide(266, 137, '烯烃')
+  )
+  draw(
+    'CB53d',
+    '从海水到沉淀，再从沉淀回收镁，标出两段各自的回收率',
+    () =>
+      jar(56, 92, 58, 54, sky) +
+      guide(56, 123, '海水') +
+      vector(96, 67, 144, 67, '90%') +
+      pile(185, 84, solid) +
+      guide(184, 123, '沉淀') +
+      vector(221, 67, 266, 67, '80%', rust) +
+      atom(307, 67, 'Mg', 19) +
+      guide(307, 123, '回收'),
+    140
+  )
+  draw(
+    'CB54a',
+    '按硫原子守恒追踪烟气脱硫中的二氧化硫和石膏',
+    () =>
+      gas(69, 54, 'SO₂', sky, blue) +
+      vector(130, 54, 203, 54, '1 ∶ 1', teal) +
+      lab(277, 54, 'CaSO₄·2H₂O', 132, true) +
+      guide(68, 107, '64 kg') +
+      guide(278, 107, '质量 ？'),
+    132
+  )
+  draw(
+    'CB54b',
+    '给同一份废水加入清水，终体积是原体积四倍',
+    () =>
+      jar(83, 119, 97, 100, sky, 0.2) +
+      jar(277, 119, 97, 100, sky, 0.8) +
+      t(83, 90, 'V') +
+      t(277, 31, '4V') +
+      vector(142, 71, 218, 71, '加清水') +
+      guide(83, 142, '污染物 200 g') +
+      guide(278, 142, '去除率 ？'),
+    155
+  )
+  draw(
+    'CB55a',
+    '样本中的目标物质量和按每千克给出的限值',
+    () =>
+      scale(97, 127, '0.25 kg') +
+      sample(97, 81, '样品', 70, 44) +
+      guide(97, 23, '含目标物 4.0 mg') +
+      t(201, 90, '？', rust, 20) +
+      lab(278, 85, '20 mg/kg', 115, true) +
+      guide(278, 46, '给定限值'),
+    147
+  )
+})()
+;
+// guide-sketch-energy.js
+'use strict'
+;(() => {
+  const {
+    t,
+    l,
+    b,
+    p,
+    g,
+    rep,
+    o,
+    arrow,
+    ink,
+    teal,
+    rust,
+    sky,
+    pale,
+    gray,
+    blue,
+    white,
+    warm,
+    lab,
+    dim,
+    draw,
+    dash,
+    guide,
+    axis,
+    vector,
+    band,
+    atom,
+    res,
+    solid,
+    aqua,
+    grn,
+    jar,
+    gas,
+    bubble,
+    electrode,
+    daniell,
+    droplet,
+    dc,
+  } = guideKit
+  draw(
+    'CA11a',
+    '反应体系同时向环境传热和做功，比较内能变化',
+    () =>
+      b(119, 37, 122, 78, pale, teal) +
+      t(180, 70, '反应体系') +
+      guide(180, 96, 'ΔU ＝ ？', teal) +
+      vector(116, 73, 22, 73, '60 kJ', rust) +
+      guide(69, 99, '放热') +
+      vector(244, 73, 338, 73, '5 kJ', blue) +
+      guide(288, 99, '做功'),
+    139
+  )
+  draw(
+    'CA11b',
+    '恒压膨胀时体系内能减少，并有体积功输出',
+    () =>
+      p('M78 25V121H218V25', ink, 2) +
+      band(79, 43, 138, 77, pale) +
+      b(79, 31, 138, 12, solid, ink, 2) +
+      dash(79, 70, 218, 70) +
+      t(146, 99, 'ΔU＝−30 kJ') +
+      arrow(243, 70, 243, 32, rust) +
+      guide(292, 41, '对外做功') +
+      t(294, 67, '4 kJ', rust) +
+      guide(150, 143, '恒压')
+  )
+  draw(
+    'CA12a',
+    '从反应物和生成物各自出发到同一个能垒顶端，标出活化能',
+    () =>
+      axis(36, 130, 315, 11, '', 'E') +
+      p('M55 88H88C133 88 140 24 183 24C230 24 222 124 272 124H293', teal, 2.4) +
+      dash(67, 24, 291, 24) +
+      rep(2, (i) => {
+        const x = 67 + 221 * i
+        return arrow(x, 84 + 36 * i, x, 26, rust, 1.6) + t(x + (i ? -24 : 22), 52, i ? '125' : '80', rust)
+      }) +
+      guide(181, 112, 'kJ/mol', gray) +
+      guide(299, 147, '反应进程'),
+    157
+  )
+  draw(
+    'CA12b',
+    '原热化学方程式和改写后的方程式，比较反应方向与物质的量',
+    () =>
+      t(180, 26, '2H₂(g) ＋ O₂(g) → 2H₂O(l)') +
+      guide(180, 50, 'ΔH＝−572 kJ/mol', teal) +
+      arrow(180, 61, 180, 80, gray) +
+      t(180, 105, 'H₂O(l) → H₂(g) ＋ ½ O₂(g)') +
+      guide(180, 132, 'ΔH ＝ ？', rust)
+  )
+  draw(
+    'CA12c',
+    '盖斯定律焓变图，比较直达和经过中间状态两条路径',
+    () =>
+      atom(63, 105, 'A', 18) +
+      atom(182, 31, 'B', 18) +
+      atom(298, 105, 'C', 18) +
+      arrow(83, 93, 162, 43, teal) +
+      arrow(200, 43, 279, 93, rust) +
+      arrow(86, 105, 275, 105, teal) +
+      t(92, 58, '−50', teal) +
+      t(275, 58, '？', rust) +
+      t(180, 97, '−130', teal) +
+      guide(180, 136, '单位 kJ/mol', gray)
+  )
+  draw(
+    'CA12d',
+    '已知一定量甲烷的燃烧放热，换算每摩尔燃烧焓',
+    () =>
+      gas(70, 72, 'CH₄', pale, teal) +
+      guide(70, 124, '0.25 mol') +
+      vector(130, 73, 225, 73, '完全燃烧') +
+      lab(290, 73, '222.5 kJ', 102, true) +
+      guide(290, 124, '放出的热'),
+    145
+  )
+  draw(
+    'CA12e',
+    '简易量热装置，给出溶液质量、温升和生成水的量',
+    () =>
+      b(54, 35, 111, 98, warm, rust) +
+      jar(109.5, 127, 92, 82, sky) +
+      b(47, 29, 125, 12, solid, ink, 2) +
+      b(86, 8, 8, 97, white, ink, 3) +
+      l(90, 51, 90, 104, rust, 3) +
+      o(90, 104, 5, rust, rust) +
+      p('M131 13V102h16', teal, 2.6) +
+      t(257, 45, '100 g 溶液') +
+      t(257, 75, '升高 5.0 ℃', rust) +
+      guide(257, 111, '生成 0.040 mol H₂O')
+  )
+  draw(
+    'CA12f',
+    '混合盐酸和氢氧化钠溶液，根据投料和生成水的量求放热',
+    () =>
+      rep(2, (i) => {
+        const x = 84 + i * 192
+        return (
+          jar(x, 94, 86, 66, i ? sky : warm) +
+          t(x, 76, i ? 'NaOH' : 'HCl') +
+          guide(x, 120, i ? '0.080 mol' : '0.050 mol')
+        )
+      }) + t(180, 70, '＋', gray, 20),
+    139
+  )
+  const bath = (left, right, f = sky, a = solid, b = solid) =>
+    jar(180, 137, 214, 82, f) +
+    p('M113 42V21H247V42', ink, 2) +
+    dc(180, 21) +
+    electrode(113, 41, left, a, 34, 80) +
+    electrode(247, 41, right, b, 34, 80)
+  draw(
+    'CA13a',
+    '金属离子到工件表面析出为金属，电源极性待定',
+    () =>
+      bath('', '工件') +
+      guide(285, 33, '？', rust) +
+      arrow(185, 95, 224, 95) +
+      t(164, 100, 'Mⁿ⁺', blue) +
+      l(229, 82, 229, 118, rust, 4) +
+      guide(318, 98, '镀层', rust)
+  )
+  draw(
+    'CA13b',
+    '氧气在碱性溶液中的阴极表面得到电子',
+    () =>
+      jar(214, 127, 202, 77, sky) +
+      electrode(153, 40, '阴极', solid, 35, 74) +
+      guide(43, 33, 'O₂', teal) +
+      p('M33 37H126V53', teal, 2) +
+      arrow(126, 53, 126, 82, teal) +
+      bubble(124, 100, 3, teal) +
+      arrow(153, 11, 153, 37, rust) +
+      t(187, 27, '4e⁻', rust) +
+      t(241, 98, '碱性介质'),
+    143
+  )
+  draw('CA13c', '锌与银离子反应形成原电池，观察两极各自变化', () => daniell(true, 'Ag', 'Ag⁺', sky), 155)
+  draw(
+    'CA13d',
+    '两室用离子选择膜分开，外电路的电量已知',
+    () =>
+      jar(180, 130, 230, 88, sky) +
+      p('M99 45V32H261V45', ink, 2) +
+      electrode(99, 40, '', solid, 19) +
+      electrode(261, 40, '', solid, 19) +
+      t(180, 21, '0.60 mol e⁻') +
+      b(176, 49, 8, 81, grn, teal, 0) +
+      t(134, 101, 'Mg²⁺', blue) +
+      t(221, 101, 'Mg²⁺', blue) +
+      guide(180, 149, '仅允许 Mg²⁺ 通过', teal),
+    158
+  )
+  draw(
+    'CA13e',
+    '层状电极放电时有锂离子从电极中脱出',
+    () =>
+      rep(4, (i) => b(31, 20 + i * 28, 130, 7, solid, ink, 1)) +
+      rep(3, (i) => t(75 + (i % 2) * 43, 42 + i * 28, 'Li⁺', teal)) +
+      vector(151, 65, 224, 65, 'Li⁺', teal) +
+      t(285, 71, '0.20 mol') +
+      guide(96, 137, 'LiC₆') +
+      guide(269, 118, '电极质量 ？', rust)
+  )
+  draw(
+    'CA13f',
+    '电池放电过程保持恒定电流，横轴给出分钟',
+    () =>
+      b(67, 36, 205, 72, pale, 'none', 0) +
+      axis(67, 108, 319, 18, '', '') +
+      l(67, 36, 272, 36, teal, 2.45) +
+      dash(272, 36, 272, 108) +
+      t(39, 21, 'I/A') +
+      t(40, 45, '2.0') +
+      t(272, 131, '30') +
+      guide(324, 132, 't/min')
+  )
+  draw(
+    'CA13g',
+    '铜电极接直流电源，电解液为硫酸铜',
+    () =>
+      bath('Cu', 'Cu', aqua, '#f4b590', '#f4b590') +
+      t(180, 110, 'CuSO₄') +
+      t(94, 31, '＋', rust) +
+      t(266, 31, '−', blue)
+  )
+  draw(
+    'CA13h',
+    '外电路总电子量中有一部分用于铜离子还原',
+    () =>
+      b(36, 42, 288, 35, white, gray, 1) +
+      b(36, 42, 230.4, 35, pale, teal, 1) +
+      t(150, 64, 'Cu²⁺ → Cu　80%', teal) +
+      dim(36, 99, 324, '总电子量 0.50 mol') +
+      t(296, 64, '其他', gray, 13),
+    137
+  )
+  draw(
+    'CA13i',
+    '两个惰性电极电解稀硫酸钠溶液，观察阴极附近的酸碱性',
+    () =>
+      bath('阳极', '阴极') +
+      t(180, 113, 'Na₂SO₄') +
+      p('M266 97H305', rust, 1.2) +
+      guide(324, 91, 'pH ？', rust)
+  )
+  draw(
+    'CA13j',
+    '潮湿空气中氧气参与铁的吸氧腐蚀，两处电极区域在同一铁表面',
+    () =>
+      b(38, 95, 282, 36, solid, ink, 1) +
+      droplet(180, 95, '水膜') +
+      guide(101, 118, 'Fe → Fe²⁺') +
+      guide(260, 118, '正极') +
+      arrow(256, 33, 238, 79, blue) +
+      guide(269, 22, '0.10 mol O₂', blue) +
+      t(100, 41, 'Fe ？', rust)
+  )
+  draw(
+    'CA13k',
+    '两种镀层同样破损，露出少量铁基体，表面均有水膜',
+    () =>
+      rep(2, (i) =>
+        g(
+          90 + 180 * i,
+          0,
+          b(-73, 85, 146, 34, solid, ink) +
+            t(0, 108, 'Fe') +
+            rep(2, (j) => b(-73 + j * 83, 74, 63, 11, i ? warm : pale, i ? rust : teal, 1)) +
+            p('M-58 73Q0 20 58 73H9V84H-9V73Z', blue, 1.35, sky) +
+            guide(0, 28, i ? 'Sn 镀层' : 'Zn 镀层')
+        )
+      ),
+    138
+  )
+  draw(
+    'CA14a',
+    '均匀镀层的截面，标出覆盖面积、质量与未知厚度',
+    () =>
+      b(42, 74, 242, 45, solid, ink, 1) +
+      b(42, 47, 242, 27, warm, rust, 1) +
+      t(159, 66, '镀层　0.89 g', rust) +
+      t(159, 102, '基体') +
+      p('M290 47H299V74H290', ink, 1.2) +
+      t(323, 66, 'd ？') +
+      guide(151, 30, '覆盖面积 100 cm²'),
+    137
+  )
+  draw(
+    'CA14b',
+    '氢氧燃料电池以质子交换膜分隔两侧气体，外电路接负载',
+    () =>
+      b(113, 52, 134, 77, pale, teal, 1) +
+      b(175, 52, 10, 77, sky, blue, 1) +
+      p('M125 53V26H235V53', ink, 2) +
+      res(180, 26, '负载', 55) +
+      rep(2, (i) => electrode(125 + i * 110, 52, '', solid, 18, 77)) +
+      vector(30, 84, 111, 84, 'H₂') +
+      vector(330, 84, 249, 84, 'O₂', rust) +
+      guide(61, 112, '0.60 mol') +
+      guide(300, 112, '？ mol') +
+      guide(181, 148, '质子交换膜'),
+    157
+  )
+})()
+;
+// guide-sketch-equilibrium.js
+'use strict'
+;(() => {
+  const {
+    t,
+    l,
+    b,
+    p,
+    g,
+    rep,
+    o,
+    arrow,
+    ink,
+    teal,
+    rust,
+    sky,
+    pale,
+    gray,
+    blue,
+    white,
+    warm,
+    lab,
+    dim,
+    split,
+    draw,
+    table,
+    dash,
+    guide,
+    axis,
+    vector,
+    band,
+    solid,
+    jar,
+    hinge,
+  } = guideKit
+  draw(
+    'CA21a',
+    '恒温恒压下给出焓变和熵变，需统一单位判断温度范围',
+    () =>
+      lab(92, 54, '＋40 kJ/mol', 145) +
+      lab(268, 54, '＋100 J/(mol·K)', 153, true) +
+      guide(92, 27, 'ΔH') +
+      guide(268, 27, 'ΔS') +
+      p('M92 78V92H268V78', gray, 1.3) +
+      guide(180, 119, '正向自发的温度范围 ？'),
+    137
+  )
+  draw(
+    'CA21b',
+    '三个过程里的物态和反应计量信息',
+    () =>
+      rep(
+        3,
+        (i) =>
+          band(32, 11 + i * 42, 296, 39, i % 2 ? white : pale) +
+          t(
+            180,
+            36 + i * 42,
+            ['H₂O(g) → H₂O(l)', 'N₂(g) ＋ 3H₂(g) → 2NH₃(g)', 'CaCO₃(s) → CaO(s) ＋ CO₂(g)'][i]
+          )
+      ),
+    145
+  )
+  draw(
+    'CA21c',
+    '同一温度下，反应方向和方程式计量数都发生变化',
+    () =>
+      rep(2, (i) => {
+        const y = 37 + i * 62
+        return (
+          lab(72, y, i ? '4B' : 'A', 86, !!i) +
+          hinge(138, y + 6) +
+          lab(199, y, i ? '2A' : '2B', 79, !i) +
+          t(295, y + 6, i ? 'K′ ？' : 'K＝4')
+        )
+      }) + dash(23, 68, 336, 68),
+    135
+  )
+  draw(
+    'CA21d',
+    '可逆反应的当前浓度和该温度下的平衡常数',
+    () =>
+      rep(
+        3,
+        (i) => lab(66 + 114 * i, 56, ['0.20', '0.50', '0.30'][i], 82) + guide(66 + 114 * i, 26, 'ABC'[i])
+      ) +
+      t(122, 61, '＋') +
+      hinge(237, 62) +
+      guide(180, 113, '当前浓度 / (mol·L⁻¹)　　 Kc＝5'),
+    134
+  )
+  table(
+    'CA21e',
+    '记录 A 与 B 在初始、变化和平衡三个阶段的物质的量',
+    ['2 L', 'A (g)', '2B (g)'],
+    [
+      ['起始 / mol', '1.0', '0'],
+      ['变化 / mol', '？', '？'],
+      ['平衡 / mol', '？', '0.80'],
+    ]
+  )
+  draw(
+    'CA21f',
+    '原料 A 在反应后分成未反应、目标反应和其他反应三部分',
+    () =>
+      lab(84, 73, 'A　100 mol', 123) +
+      rep(3, (i) => {
+        const y = 29 + 45 * i
+        return (
+          arrow(151, 74, 211, y, i === 1 ? teal : gray) +
+          lab(278, y, ['剩余 20 mol', '目标 60 mol', '其他 ？'][i], 125, i === 1)
+        )
+      })
+  )
+  draw(
+    'CA21g',
+    '按气体物质的量表示混合比例，一格代表一摩尔',
+    () =>
+      b(30, 27, 300, 56, white, gray, 3) +
+      rep(
+        6,
+        (i) =>
+          b(34 + i * 49, 31, 45, 48, i < 2 ? pale : i === 2 ? warm : sky, 'none', 1) +
+          guide(56 + i * 49, 61, i < 2 ? 'A' : i === 2 ? 'B' : '惰性')
+      ) +
+      dim(30, 94, 330, '总压 300 kPa') +
+      guide(179, 139, '每格 1 mol', gray)
+  )
+  draw(
+    'CA21h',
+    '充入氩气时温度和总压保持不变，活塞可移动',
+    () =>
+      p('M107 15V125H301V15', ink, 2) +
+      band(109, 60, 190, 63, pale) +
+      b(108, 49, 192, 13, solid, ink, 1) +
+      t(208, 101, 'N₂ ＋ 3H₂ ⇌ 2NH₃') +
+      guide(205, 35, 'T、p 恒定') +
+      vector(20, 92, 118, 92, 'Ar', blue),
+    143
+  )
+  draw(
+    'CA21i',
+    '同一反应在两种温度下的平衡常数，测量点之间未做插值',
+    () =>
+      axis(51, 115, 308, 12, '', 'K') +
+      rep(2, (i) => {
+        const x = 125 + i * 131,
+          y = 27 + i * 66
+        return (
+          dash(x, y, 51, y) +
+          dash(x, y, x, 115) +
+          o(x, y, 5, white, i ? rust : teal) +
+          guide(x, 136, i ? '500 K' : '400 K') +
+          guide(x + 24, y + 5, i ? '2.0' : '8.0')
+        )
+      }) +
+      t(319, 121, 'T')
+  )
+  table(
+    'CA22a',
+    '比较两次初始浓度和初速率',
+    ['比较项', '实验 1', '实验 2'],
+    [
+      ['c(A)', 'a', '3a'],
+      ['c(B)', 'b', 'b'],
+      ['初速率', 'v', '9v'],
+    ]
+  )
+  draw(
+    'CA22b',
+    '相同质量的碳酸钙，粉末和块状接触相同的过量盐酸',
+    () =>
+      rep(2, (i) => {
+        const x = 90 + i * 182
+        return (
+          jar(x, 114, 103, 81, sky) +
+          guide(x, 24, '同温　盐酸') +
+          guide(x, 137, i ? '粉末' : '大块') +
+          (i
+            ? rep(35, (j) => o(x - 42 + (j % 12) * 7.5, 109 - Math.floor(j / 12) * 6.5, 3, white, gray, 1))
+            : b(x - 17, 83, 34, 30, white, gray, 2))
+        )
+      }) + split()
+  )
+  draw(
+    'CA22c',
+    '两步反应的相对能量，依次经过两个峰和一个中间态',
+    () =>
+      arrow(40, 131, 320, 131, ink) +
+      arrow(40, 131, 40, 16, ink) +
+      t(26, 21, 'E') +
+      p('M52 82H75C93 82 99 30 124 30S151 108 184 108S216 43 243 43S272 95 292 95H317', teal, 2.4) +
+      [
+        [63, 75, '0'],
+        [124, 21, '80'],
+        [183, 125, '−40'],
+        [243, 34, '60'],
+        [307, 86, '−20'],
+      ]
+        .map((a) => guide(...a))
+        .join('') +
+      guide(292, 147, 'kJ/mol', gray),
+    156
+  )
+  draw(
+    'CA22d',
+    '反应已经开始五秒才密闭收集，比较计时与实际收集区间',
+    () =>
+      arrow(34, 72, 331, 72, ink) +
+      rep(3, (i) => {
+        const x = [55, 157, 294][i]
+        return o(x, 72, 4.5, white, i === 1 ? rust : teal) + guide(x, 50, ['反应开始', '密闭收集', '读数'][i])
+      }) +
+      dim(55, 95, 157, '5 s', rust) +
+      dim(157, 95, 294, '实际收集', teal) +
+      guide(160, 21, '计时从反应开始算'),
+    136
+  )
+  draw(
+    'CA23a',
+    '只记录一分钟时的产率高低，尚未达到平衡',
+    () =>
+      axis(63, 116, 294, 19, 't', '') +
+      guide(33, 24, '产率') +
+      dash(176, 26, 176, 116) +
+      guide(176, 139, '1 min') +
+      rep(2, (i) => {
+        const y = 42 + i * 47
+        return o(176, y, 5, i ? pale : warm, i ? teal : rust) + guide(217, y + 5, i ? '350 K' : '400 K')
+      }) +
+      guide(257, 23, '均未平衡', gray)
+  )
+  table(
+    'CA23b',
+    '同温同压下两种催化剂的反应和选择性数据',
+    ['催化剂', '转化率', '选择性'],
+    [
+      ['甲', '90%', '60%'],
+      ['乙', '80%', '80%'],
+    ]
+  )
+  draw(
+    'CA24a',
+    '恒温压缩二氧化氮平衡体系，比较压缩后的瞬间和稍后的颜色',
+    () =>
+      rep(2, (i) => {
+        const x = 76 + i * 207
+        return (
+          p(`M${x - 51} 21V108H${x + 51}V21`, ink, 2) +
+          b(x - 50, 54, 100, 52, i ? white : '#eed0ae', 'none', 2) +
+          b(x - 50, 42, 100, 12, solid, ink, 1) +
+          guide(x, 134, i ? '稍后' : '刚压缩完') +
+          (i ? t(x, 87, '？', rust, 19) : '')
+        )
+      }) +
+      vector(141, 74, 218, 74, '恒温') +
+      guide(180, 24, '2NO₂ ⇌ N₂O₄')
+  )
+  table(
+    'CA24b',
+    '反应前后 A 的投入和 C 的生成量，均以摩尔计',
+    ['实验 / mol', '甲', '乙'],
+    [
+      ['初始 A', '1.0', '2.0'],
+      ['初始 C', '0', '0'],
+      ['平衡 C', '0.60', '0.80'],
+    ]
+  )
+})()
+;
+// guide-sketch-aqueous.js
+'use strict'
+;(() => {
+  const {
+    t,
+    l,
+    b,
+    p,
+    g,
+    rep,
+    ellipse,
+    drop,
+    arrow,
+    ink,
+    teal,
+    rust,
+    sky,
+    pale,
+    gray,
+    blue,
+    white,
+    warm,
+    lab,
+    split,
+    draw,
+    table,
+    dash,
+    guide,
+    ticks,
+    vector,
+    band,
+    flask,
+    solid,
+    jar,
+    bottle,
+    vol,
+    gas,
+    pile,
+    hinge,
+    pipette,
+  } = guideKit
+  draw(
+    'CA31a',
+    '碳酸钠水溶液电荷守恒式的两侧，系数未给',
+    () =>
+      band(24, 25, 127, 95, pale) +
+      band(184, 14, 155, 117, sky) +
+      t(87, 53, 'Na⁺') +
+      t(87, 77, '＋', gray, 12) +
+      t(87, 101, 'H⁺') +
+      t(167, 78, '＝') +
+      t(258, 56, '＋', gray, 12) +
+      t(258, 100, '＋', gray, 12) +
+      t(258, 34, 'HCO₃⁻') +
+      t(258, 78, '？ × CO₃²⁻', rust) +
+      t(258, 122, 'OH⁻') +
+      guide(180, 149, '按各离子浓度计'),
+    158
+  )
+  draw(
+    'CA31b',
+    '醋酸钠溶液中两种含碳物种共同构成初始的总浓度',
+    () =>
+      lab(79, 74, 'CH₃COONa', 127) +
+      guide(80, 111, '0.10 mol/L') +
+      rep(2, (i) => {
+        const y = 37 + i * 66
+        return (
+          arrow(147, 73, 209, y, gray) +
+          lab(277, y, i ? 'CH₃COO⁻' : 'CH₃COOH', 116, !!i) +
+          guide(277, y + 36, i ? '？ mol/L' : 'x mol/L')
+        )
+      })
+  )
+  draw(
+    'CA31c',
+    '弱酸盐水解体系中标出两种水离子的浓度，追踪 HA',
+    () =>
+      jar(179, 126, 220, 107, pale, 0.7) +
+      guide(180, 42, 'NaA 溶液') +
+      t(124, 78, 'c(H⁺)＝a') +
+      t(229, 78, 'c(OH⁻)＝b') +
+      t(180, 110, 'c(HA) ＝ ？', teal)
+  )
+  draw(
+    'CA32a',
+    '一元弱酸电离平衡的初始浓度与常数，待求氢离子浓度',
+    () =>
+      t(180, 45, 'HA  ⇌  H⁺ ＋ A⁻', teal, 17) +
+      dash(30, 67, 330, 67) +
+      guide(98, 94, '初始 0.10 mol/L') +
+      guide(259, 94, 'Kₐ＝1.0×10⁻⁵') +
+      guide(180, 128, '小电离近似')
+  )
+  draw(
+    'CA32b',
+    '用水稀释同种一元弱酸，比较两种溶液的氢离子浓度',
+    () =>
+      rep(2, (i) => {
+        const x = 83 + i * 194
+        return jar(x, 101, 81, 71, pale) + t(x, 80, 'HA') + guide(x, 128, i ? '0.0010 mol/L' : '0.10 mol/L')
+      }) +
+      vector(136, 64, 225, 64, '稀释', blue) +
+      guide(181, 89, 'c(H⁺) ？') +
+      guide(181, 148, '浓度对比，液体体积未按比例', gray),
+    159
+  )
+  draw(
+    'CA32c',
+    '同一溶液里给出的 pH 和弱酸常数，待求两种形态的平衡浓度比',
+    () =>
+      lab(83, 57, 'HA', 95) +
+      hinge(180, 64) +
+      lab(277, 57, 'A⁻ ＋ H⁺', 116, true) +
+      guide(81, 101, 'pKₐ＝5') +
+      guide(278, 101, 'pH＝6'),
+    130
+  )
+  draw(
+    'CA32d',
+    '用给定温度下水的离子积判断中性点位置',
+    () =>
+      guide(174, 25, 'Kw＝1.0×10⁻¹²') +
+      ticks(42, 82, 252, 12, ink, 10) +
+      rep(7, (i) => guide(42 + i * 42, 109, 2 * i)) +
+      arrow(178.5, 61, 178.5, 81, rust) +
+      t(179, 54, 'pH＝6.5', rust) +
+      guide(324, 102, 'pH') +
+      guide(174, 138, '中性点 ？', teal)
+  )
+  draw(
+    'CA32e',
+    '同一杯盐酸中的氢离子来自溶质和水，pH 给出合计信息',
+    () =>
+      rep(2, (i) => {
+        const y = 36 + i * 70
+        return lab(75, y, i ? '水电离' : '盐酸', 104, !!i) + arrow(134, y, 211, 71, i ? rust : teal)
+      }) +
+      jar(275, 111, 100, 79, sky) +
+      t(275, 90, 'H⁺') +
+      guide(271, 135, 'pH＝2')
+  )
+  draw(
+    'CA32f',
+    '同浓度的酸和碱，分别取十毫升酸和二十毫升碱比较反应物的量',
+    () =>
+      rep(2, (i) => {
+        const x = 87 + i * 184
+        return (
+          jar(x, 114, 84, 86, i ? sky : warm, i ? 0.8 : 0.4) +
+          t(x, 102, i ? 'NaOH' : 'HCl') +
+          guide(x, 139, i ? '20 mL' : '10 mL')
+        )
+      }) +
+      t(177, 96, '＋') +
+      guide(178, 19, '均为 0.30 mol/L')
+  )
+  draw(
+    'CA32g',
+    '在两次 pH 读数之间有细小变化，选择合适的测量工具',
+    () =>
+      ticks(45, 72, 270, 30, ink, 12) +
+      rep(7, (i) => guide(45 + 45 * i, 107, (5.4 + i * 0.05).toFixed(2))) +
+      guide(180, 28, '关注的 pH 区间') +
+      arrow(45, 50, 270, 50, teal) +
+      l(45, 45, 45, 60, teal, 1.2),
+    131
+  )
+  draw(
+    'CA33a',
+    '一对共轭酸碱的电离常数和水解常数',
+    () =>
+      t(137, 41, 'HA ⇌ H⁺ ＋ A⁻') +
+      guide(275, 41, 'Kₐ＝10⁻⁵', teal) +
+      t(134, 85, 'A⁻ ＋ H₂O ⇌ HA ＋ OH⁻') +
+      guide(275, 85, 'Kₕ ＝ ？', rust) +
+      dash(28, 104, 327, 104) +
+      guide(180, 132, '25 ℃　水的离子积为 10⁻¹⁴')
+  )
+  draw(
+    'CA33b',
+    '两性微粒既可以继续电离，也可以水解，比较对应常数',
+    () =>
+      lab(177, 73, 'HA⁻', 72) +
+      hinge(118, 79) +
+      hinge(238, 79) +
+      gas(60, 73, 'H₂A', pale, teal, 65, 37) +
+      gas(294, 73, 'A²⁻', warm, rust, 65, 37) +
+      guide(60, 27, 'Kₐ₁＝10⁻⁵') +
+      guide(296, 27, 'Kₐ₂＝10⁻¹¹') +
+      guide(178, 127, 'NaHA 溶液'),
+    140
+  )
+  draw(
+    'CA33c',
+    '醋酸钠水解后，比较溶液中的钠离子和醋酸根浓度',
+    () =>
+      jar(180, 124, 237, 105, sky) +
+      t(180, 39, 'CH₃COONa 溶液') +
+      t(124, 83, 'Na⁺', blue) +
+      t(231, 83, 'CH₃COO⁻', blue) +
+      guide(177, 112, '少量 CH₃COOH')
+  )
+  draw(
+    'CA33d',
+    '加水稀释后，比较盐的水解程度和溶液酸碱性',
+    () =>
+      jar(83, 119, 103, 74, sky) +
+      drop(83, 29) +
+      guide(120, 28, 'H₂O', blue) +
+      t(83, 98, 'Na₂CO₃') +
+      arrow(151, 86, 207, 49, gray) +
+      arrow(151, 86, 207, 112, gray) +
+      lab(273, 49, '水解程度 ？', 113) +
+      lab(273, 112, 'pH ？', 113, true)
+  )
+  draw(
+    'CA34a',
+    '氟化钙在水中建立沉淀溶解平衡，求摩尔溶解度',
+    () =>
+      jar(104, 119, 139, 88, sky) +
+      rep(6, (i) => b(52 + i * 17, 107 - 3 * (i % 2), 12, 10, white, gray, 1)) +
+      t(104, 78, 'Ca²⁺、F⁻') +
+      guide(106, 141, 'CaF₂ (s)') +
+      guide(266, 60, 'Kₛₚ＝4.0×10⁻¹²') +
+      lab(264, 101, 's ＝ ？', 93, true)
+  )
+  draw(
+    'CA34b',
+    '等体积溶液混合，比较混合后的离子积与溶度积',
+    () =>
+      rep(2, (i) => {
+        const x = 72 + 216 * i
+        return jar(x, 105, 84, 70, sky) + t(x, 88, i ? 'NaCl' : 'AgNO₃') + guide(x, 128, '等体积 V')
+      }) +
+      arrow(125, 77, 161, 77) +
+      arrow(235, 77, 199, 77) +
+      t(180, 83, '？', rust) +
+      guide(178, 22, '原浓度均为 2×10⁻⁵ mol/L')
+  )
+  table(
+    'CA34c',
+    '比较两种盐开始沉淀的临界条件',
+    ['加 X⁻', 'A⁺', 'B⁺'],
+    [
+      ['c₀ / (mol/L)', '0.0010', '0.10'],
+      ['对应固体', 'AX', 'BX'],
+      ['Kₛₚ', '10⁻¹⁰', '10⁻⁹'],
+    ]
+  )
+  draw(
+    'CA34d',
+    '比较两种一比一型难溶盐的溶解和沉淀转化',
+    () =>
+      lab(85, 52, 'AX(s) ＋ Y⁻', 130) +
+      hinge(180, 59) +
+      lab(273, 52, 'AY(s) ＋ X⁻', 130, true) +
+      guide(86, 103, 'Kₛₚ(AX)＝10⁻⁸') +
+      guide(273, 103, 'Kₛₚ(AY)＝10⁻¹²'),
+    131
+  )
+  draw(
+    'CA35a',
+    '逐步沉淀金属离子，按残留浓度上限判断最低 pH',
+    () =>
+      jar(103, 123, 112, 81, pale) +
+      pile(103, 121, solid) +
+      guide(102, 91, 'M²⁺') +
+      guide(103, 143, 'M(OH)₂') +
+      drop(103, 35) +
+      guide(143, 28, 'OH⁻') +
+      guide(253, 62, '残留 M²⁺ 上限') +
+      lab(254, 96, '10⁻⁶ mol/L', 123, true),
+    155
+  )
+  draw(
+    'CA35b',
+    '滴定管向弱酸中加入等浓度的碱，标出两份体积',
+    () =>
+      pipette(124, 68) +
+      drop(124, 81) +
+      flask(124, 147) +
+      guide(235, 41, 'NaOH　10.00 mL') +
+      guide(233, 122, 'HA　20.00 mL') +
+      guide(234, 147, 'pKₐ＝4.8'),
+    158
+  )
+  draw(
+    'CA35c',
+    '从原试液准确分取一份，再用标准溶液滴定',
+    () =>
+      vol(64, 121, pale) +
+      guide(64, 145, '250.0 mL') +
+      vector(105, 71, 200, 71, '取 25.00 mL') +
+      t(150, 107, 'Fe²⁺') +
+      flask(252, 140, pale) +
+      pipette(252, 62) +
+      drop(252, 83, '#8652a1') +
+      guide(302, 22, 'KMnO₄') +
+      guide(310, 49, '20.00 mL'),
+    156
+  )
+  draw(
+    'CA36a',
+    '滴定管局部放大，读数从上到下增大，比较初始和终点位置',
+    () =>
+      rep(2, (i) => {
+        const x = 91 + 176 * i,
+          y = 64 + 18 * i
+        return g(
+          x,
+          0,
+          b(-30, 16, 60, 97, white, ink, 1) +
+            p(`M-29 ${y - 8}Q0 ${y + 8} 29 ${y - 8}V112H-29Z`, blue, 1.15, sky) +
+            rep(11, (j) => l(-30, 19 + j * 9, -30 + (j % 5 ? 9 : 16), 19 + j * 9, gray, 1.2)) +
+            dash(0, y, 39, y, rust) +
+            guide(65, y + 5, i ? '20.70' : '0.50', rust) +
+            guide(-48, 24, i ? '20' : '0') +
+            guide(-48, 114, i ? '21' : '1') +
+            guide(0, 137, i ? '终点 / mL' : '初始 / mL')
+        )
+      }) + split()
+  )
+  draw(
+    'CA36b',
+    '滴定管尖嘴放大，初读时有气泡，终点气泡消失',
+    () =>
+      rep(2, (i) =>
+        g(
+          88 + 183 * i,
+          0,
+          p('M-17 13V49L-7 70V110H7V70L17 49V13', ink, 1.5, sky) +
+            b(-24, 43, 48, 11, solid, ink, 1) +
+            (i ? '' : ellipse(0, 86, 6, 12, white, blue)) +
+            guide(0, 136, i ? '终点' : '初始')
+        )
+      ) + split()
+  )
+  draw(
+    'CA36c',
+    '要保持氯化铁溶液澄清，加入少量酸且不引入新阴离子',
+    () =>
+      bottle(100, 122, 'FeCl₃', '#f9dc95') +
+      vector(243, 46, 157, 46, '少量酸 ？', rust) +
+      guide(246, 87, '保持澄清') +
+      guide(241, 116, '不引入新阴离子')
+  )
+})()
+;
+// guide-sketch-configuration.js
+'use strict'
+;(() => {
+  const {
+    t,
+    l,
+    b,
+    p,
+    g,
+    rep,
+    o,
+    ellipse,
+    arrow,
+    ink,
+    teal,
+    rust,
+    sky,
+    pale,
+    gray,
+    blue,
+    white,
+    warm,
+    wave,
+    split,
+    draw,
+    dash,
+    guide,
+    wire,
+    atom,
+    res,
+    cell,
+    solid,
+    gas,
+    bond,
+    linePart,
+    chain,
+    wedge,
+    hiddenBond,
+  } = guideKit
+  draw('CS11a', '氢原子基态电子云的示意图，中心深色点代表原子核', () => {
+    let seed = 14213
+    const rand = () => {
+      seed = (seed * 16807) % 2147483647
+      return seed / 2147483647
+    }
+    return (
+      rep(555, () => {
+        const a = rand() * 2 * Math.PI,
+          r = -11.5 * Math.log(rand() * rand())
+        return r < 68 ? o(111 + Math.cos(a) * r, 75 + Math.sin(a) * r, 0.93, teal, teal, 0.13) : ''
+      }) +
+      o(111, 75, 3.2, ink, ink) +
+      t(256, 61, '氢原子基态') +
+      guide(257, 91, '电子云示意', gray)
+    )
+  })
+  const orbitals = (x, y, name, count, num = -1, d = 27, labels = true) => {
+    return g(
+      x,
+      y,
+      (labels ? guide(0, -24, name, teal) : '') +
+        rep(count, (i) => {
+          const u = (i - (count - 1) / 2) * d
+          return (
+            b(u - d / 2, -15, d, 30, white, ink, 0) +
+            (num > i ? arrow(u - 4, 10, u - 4, -10, teal) : '') +
+            (num >= count + i + 1 ? arrow(u + 4, -10, u + 4, 10, rust) : '')
+          )
+        })
+    )
+  }
+  draw(
+    'CS11b',
+    '第三能层含有 s、p、d 三个能级的轨道框，待填入电子',
+    () =>
+      orbitals(45, 69, '3s', 1) +
+      orbitals(121, 69, '3p', 3) +
+      orbitals(264, 69, '3d', 5) +
+      guide(180, 119, '第三能层 n＝3'),
+    137
+  )
+  draw(
+    'CS11c',
+    '同一原子两条发射谱线，波长之比一比二',
+    () =>
+      rep(2, (i) => {
+        const y = 39 + i * 67
+        return (
+          t(40, y + 5, i ? '乙' : '甲') +
+          wave(67, y, 221, i ? 110.5 : 55.25, 20, i ? rust : blue) +
+          t(321, y + 4, i ? '2λ' : 'λ')
+        )
+      }),
+    143
+  )
+  draw(
+    'CS12a',
+    '四个电子待排入三个等能 2p 轨道，轨道框留空',
+    () =>
+      orbitals(238, 65, '2p', 3, -1, 39) +
+      rep(
+        4,
+        (i) =>
+          o(53 + (i % 2) * 32, 50 + Math.floor(i / 2) * 33, 11, sky, blue) +
+          guide(53 + (i % 2) * 32, 55 + Math.floor(i / 2) * 33, 'e⁻', blue)
+      ) +
+      arrow(116, 65, 164, 65, gray) +
+      guide(235, 118, '基态氧原子'),
+    136
+  )
+  draw(
+    'CS12b',
+    '原子序数 33，从氩核外电子排布出发，判断其余电子的排布',
+    () =>
+      t(41, 75, '[Ar]') +
+      orbitals(125, 70, '3d', 5, -1, 22) +
+      orbitals(212, 70, '4s', 1, -1, 22) +
+      orbitals(285, 70, '4p', 3, -1, 22) +
+      guide(184, 114, '基态　Z＝33', teal),
+    135
+  )
+  draw(
+    'CS12c',
+    '铬原子的氩芯与 3d、4s 空轨道框，待按基态排布',
+    () =>
+      t(55, 70, '[Ar]') +
+      orbitals(174, 65, '3d', 5, -1, 30) +
+      orbitals(295, 65, '4s', 1, -1, 30) +
+      guide(178, 115, 'Cr　Z＝24', teal),
+    137
+  )
+  draw(
+    'CS12d',
+    '已知铜原子的基态排布，判断失去两个电子后 3d 的占据',
+    () =>
+      guide(48, 62, 'Cu') +
+      orbitals(168, 57, '3d', 5, 10, 30) +
+      orbitals(287, 57, '4s', 1, 1, 30) +
+      arrow(48, 73, 48, 99, gray) +
+      guide(48, 123, 'Cu²⁺') +
+      orbitals(168, 118, '', 5, -1, 30, false) +
+      orbitals(287, 118, '', 1, -1, 30, false)
+  )
+  draw(
+    'CS13a',
+    '观察三个原子价层电子的分布，比较第一电离能',
+    () =>
+      rep(3, (i) => {
+        const y = 39 + 41 * i
+        return (
+          guide(60, y + 5, ['Mg', 'Al', 'Si'][i]) +
+          orbitals(124, y, '', 1, 2, 32, false) +
+          orbitals(224, y, '', 3, i, 32, false)
+        )
+      }) +
+      guide(124, 18, '3s', teal) +
+      guide(226, 18, '3p', teal)
+  )
+  draw(
+    'CS13b',
+    '逐级电离能柱状图，柱高按给定能量绘制',
+    () =>
+      rep(4, (i) => {
+        const v = [740, 1450, 7730, 10500][i],
+          x = 68 + 71 * i,
+          h = v * 0.0085
+        return (
+          b(x - 19, 122 - h, 38, h, pale, teal, 1) +
+          guide(x, 114 - h, String(v)) +
+          guide(x, 142, ['I₁', 'I₂', 'I₃', 'I₄'][i])
+        )
+      }) +
+      l(30, 122, 331, 122) +
+      guide(78, 26, 'kJ/mol', gray),
+    154
+  )
+  draw(
+    'CS13c',
+    '给出的电负性关系和羰基的双键，判断电荷偏移',
+    () =>
+      atom(117, 78, 'C', 20, ink, solid) +
+      atom(233, 78, 'O', 20, rust, warm) +
+      bond(139, 78, 211, 78, 2, ink, 2, 7) +
+      guide(180, 32, '电负性　O ＞ C ＞ H') +
+      t(118, 125, 'δ ？', teal) +
+      t(233, 125, 'δ ？', teal)
+  )
+  draw(
+    'CS13d',
+    '将已知排布末段画成轨道图，判断元素的位置',
+    () =>
+      orbitals(91, 70, '3d', 5, 10, 26) +
+      orbitals(194, 70, '4s', 1, 2, 26) +
+      orbitals(271, 70, '4p', 3, 4, 26) +
+      guide(180, 118, '3d¹⁰ 4s² 4p⁴'),
+    135
+  )
+  draw(
+    'CS21a',
+    '闭合直流电路中的金属导线，考察导线内部载流微粒',
+    () =>
+      wire('M60 35H300V99H60Z') +
+      cell(121, 35) +
+      res(246, 35, 'R') +
+      b(101, 87, 166, 24, solid, ink) +
+      ellipse(101, 99, 5, 12, white, ink) +
+      ellipse(267, 99, 5, 12, solid, ink) +
+      t(184, 104, '金属导线') +
+      guide(186, 139, '载流微粒 ？')
+  )
+  draw(
+    'CS21b',
+    '氨分子与氢离子结合成为铵离子，找出共用电子对的来源',
+    () =>
+      gas(69, 65, 'NH₃', pale, teal, 78, 49) +
+      t(127, 70, '＋') +
+      atom(165, 65, 'H⁺', 17, blue, sky) +
+      arrow(193, 65, 236, 65, gray) +
+      gas(287, 65, 'NH₄⁺', warm, rust, 82, 49) +
+      guide(180, 120, '成键电子对由谁提供 ？'),
+    139
+  )
+  draw(
+    'CS21c',
+    '钴配离子含两个中性双齿配体和两个配位氯离子，仅示意连接',
+    () =>
+      rep(2, (i) =>
+        g(
+          144,
+          68,
+          g(
+            0,
+            0,
+            rep(2, (j) => {
+              const y = (j - 0.5) * 55
+              return bond(0, 0, 61, y) + atom(61, y, 'N', 11)
+            }) + p('M71 -27Q105 0 71 27', teal, 1.8),
+            180 * i
+          )
+        )
+      ) +
+      bond(144, 22, 144, 114) +
+      rep(2, (i) => atom(144, 21 + i * 94, 'Cl', 13, blue, sky)) +
+      atom(144, 68, 'Co', 17, ink, white) +
+      guide(292, 42, '2 个 en') +
+      guide(292, 70, '2 个 Cl⁻') +
+      guide(295, 104, '总电荷 ＋1', rust) +
+      guide(144, 149, '仅示意连接关系', gray),
+    160
+  )
+  draw(
+    'CS21d',
+    '比较相同分子式的直链和支链碳骨架',
+    () =>
+      p('M22 75l32 -24 32 24 32 -24 32 24', teal, 2.5) +
+      p('M230 32L296 98M230 98L296 32', rust, 2.5) +
+      guide(87, 126, '正戊烷') +
+      guide(262, 126, '新戊烷') +
+      split()
+  )
+  draw(
+    'CS21e',
+    '乙醇和二甲醚的氧原子相连对象不同，比较沸点',
+    () =>
+      chain(172, 41, ['CH₃', 'CH₂', ['O', rust], 'H'], [], 60) +
+      chain(172, 104, ['CH₃', ['O', rust], 'CH₃']) +
+      dash(50, 73, 312, 73) +
+      guide(310, 46, '乙醇') +
+      guide(312, 109, '二甲醚'),
+    137
+  )
+  draw(
+    'CS22a',
+    '展开丙烯腈的所有碳氢键、碳碳键和碳氮键',
+    () =>
+      chain(180, 75, ['C', 'C', 'C', 'N'], [2, 1, 3], 58) +
+      rep(3, (i) => {
+        const x = i === 2 ? 151 : 93,
+          y = i === 1 ? 116 : 34,
+          u = i === 2 ? 151 : 43
+        return (
+          bond(x + (i === 2 ? 0 : -7), 75 + (i === 2 ? -10 : i === 1 ? 6 : -6), u, y) + linePart(u, y, 'H')
+        )
+      }) +
+      guide(243, 127, 'CH₂＝CH—C≡N', teal)
+  )
+  draw(
+    'CS22b',
+    '三种结构简式中的碳碳键，图中长度不代表实测键长',
+    () =>
+      rep(
+        3,
+        (i) =>
+          chain(68 + 112 * i, 60, [[['H₃C', 'H₂C', 'HC'][i], ink], ['CH₃', 'CH₂', 'CH'][i]], [i + 1], 57) +
+          guide(68 + 112 * i, 99, ['乙烷', '乙烯', '乙炔'][i])
+      ) + guide(180, 136, '排版长度不代表实际键长', gray)
+  )
+  draw(
+    'CS22c',
+    '四氯化碳的球棍图，实楔向前、虚楔向后',
+    () =>
+      bond(115, 68, 115, 22) +
+      bond(115, 68, 48, 99) +
+      wedge(115, 68, 144, 125) +
+      hiddenBond(115, 68, 180, 97) +
+      atom(115, 68, 'C', 14, ink, solid) +
+      [
+        [115, 21],
+        [48, 99],
+        [144, 125],
+        [180, 97],
+      ]
+        .map(([x, y]) => atom(x, y, 'Cl', 15, teal, pale))
+        .join('') +
+      guide(272, 60, '每条 C—Cl') +
+      guide(272, 86, '都有极性', rust)
+  )
+})()
+;
+// guide-sketch-lattices.js
+'use strict'
+;(() => {
+  const {
+    t,
+    l,
+    b,
+    p,
+    g,
+    rep,
+    o,
+    arrow,
+    ink,
+    teal,
+    rust,
+    sky,
+    pale,
+    gray,
+    blue,
+    white,
+    warm,
+    lab,
+    dim,
+    draw,
+    table,
+    dash,
+    guide,
+    arc,
+    band,
+    atom,
+    solid,
+    filter,
+    bond,
+    triad,
+    linePart,
+    chain,
+    branch,
+  } = guideKit
+  draw(
+    'CS23a',
+    '氨分子中心氮的三对成键电子与一对孤电子，尚未安排空间方向',
+    () =>
+      atom(75, 67, 'N', 20, teal, pale) +
+      rep(3, (i) => {
+        const x = 158 + 48 * i
+        return b(x - 19, 45, 38, 38, sky, blue, 3) + t(x, 70, 'σ', blue, 18)
+      }) +
+      rep(2, (i) => o(296 + 11 * i, 64, 3.3, teal, teal)) +
+      guide(75, 115, '中心') +
+      guide(207, 115, '3 个 σ 键') +
+      guide(303, 115, '孤电子对'),
+    135
+  )
+  draw(
+    'CS23b',
+    '硝酸根的原子组成与离子总电荷，电子分布待确定',
+    () =>
+      p('M45 20H33V117H45M204 20H216V117H204', ink, 2) +
+      t(233, 27, '−', rust, 20) +
+      atom(67, 68, 'N', 18) +
+      rep(3, (i) => atom(113 + i * 37, 68, 'O', 16, rust, warm)) +
+      guide(109, 141, '按组成列出原子', gray) +
+      guide(286, 65, '价电子') +
+      guide(286, 90, '共 24 个')
+  )
+  draw(
+    'CS23c',
+    '从左往右标出乙腈的两个碳原子，比较杂化方式',
+    () =>
+      chain(180, 66, ['H₃C', 'C', 'N'], [1, 3], 70) +
+      guide(110, 113, '第 1 个碳') +
+      guide(197, 113, '第 2 个碳') +
+      arrow(117, 94, 117, 80, teal) +
+      arrow(189, 94, 181, 80, teal),
+    134
+  )
+  draw(
+    'CS23d',
+    '三种氢化物的组成及要比较的键角',
+    () => triad(['CH₄', 'NH₃', 'H₂O'], { below: ['∠HCH', '∠HNH', '∠HOH'] }),
+    132
+  )
+  draw(
+    'CS23e',
+    '乳酸的结构示意，标出侧链羟基和羧基中的氧',
+    () =>
+      chain(182, 80, ['CH₃', 'CH', 'C', 'OH'], [], 62) +
+      branch(151, 80, 'OH', 1, -44, teal) +
+      branch(213, 80, 'O', 2, -44, rust) +
+      guide(180, 124, 'CH₃—CH(OH)—COOH'),
+    141
+  )
+  draw(
+    'CS23f',
+    '两种醇都带一个羟基，比较碳链长度',
+    () =>
+      chain(128, 41, ['CH₃', 'CH₂', ['OH', rust]], [], 50) +
+      guide(279, 46, '乙醇') +
+      p('M39 110l27 -23 27 23 27 -23 27 23 27 -23 27 23', ink, 2) +
+      linePart(210, 110, 'OH', rust) +
+      guide(287, 110, '正己醇'),
+    138
+  )
+  table(
+    'CS24a',
+    '同种晶体在熔化前后的导电性，熔化中未分解',
+    ['比较项', '固态', '熔融态'],
+    [
+      ['能否导电', '不能', '能'],
+      ['成分变化', '同一物质', '未分解'],
+    ]
+  )
+  // x and y span the near face. z projects the rear face right and up.
+  const proj = ([x, y, z]) => [58 + 85 * x + 31 * z, 128 - 85 * y - 25 * z]
+  const vertices = Array.from({ length: 8 }, (_, i) => [i & 1, (i >> 1) & 1, (i >> 2) & 1])
+  const edges = vertices.flatMap((a, i) => [1, 2, 4].filter((n) => !(i & n)).map((n) => [a, vertices[i + n]]))
+  const mid = (a, b) => a.map((v, j) => (v + b[j]) / 2)
+  const site = (v, hot = false, r = 6.3) => o(...proj(v), r, hot ? warm : pale, hot ? rust : teal, 1.65)
+  const corner = () => vertices.map((v) => site(v)).join('')
+  const frame3 = () =>
+    edges
+      .map(([a, b]) => {
+        const key = a.join('') === '001' || b.join('') === '001'
+        return l(...proj(a), ...proj(b), key ? gray : ink, 1.45, key ? '4 4' : 'none')
+      })
+      .join('')
+  draw(
+    'CS24b',
+    '立方晶胞有两种位点，顶点和体心为 A，棱心为 B',
+    () =>
+      frame3() +
+      corner() +
+      site([0.5, 0.5, 0.5]) +
+      edges.map(([a, b]) => site(mid(a, b), true, 5.2)).join('') +
+      o(230, 50, 6, pale, teal) +
+      guide(285, 55, 'A · 顶点') +
+      guide(285, 76, '与体心') +
+      o(230, 103, 6, warm, rust) +
+      guide(285, 108, 'B · 棱心')
+  )
+  draw(
+    'CS24c',
+    '氯化铯型立方晶胞的顶点与体心是异种离子，考察近邻数',
+    () =>
+      frame3() +
+      corner() +
+      site([0.5, 0.5, 0.5], true, 8) +
+      o(240, 53, 6, pale, teal) +
+      guide(292, 58, '顶点离子') +
+      o(240, 92, 8, warm, rust) +
+      guide(292, 97, '体心离子')
+  )
+  draw(
+    'CS24d',
+    '一个立方晶胞的棱长和所含化学式单元数',
+    () =>
+      frame3() +
+      dim(58, 136, 143, '0.50 nm') +
+      guide(262, 57, '4 个化学式单元') +
+      guide(263, 85, 'M＝60 g/mol') +
+      guide(258, 119, 'ρ ＝ ？', teal),
+    163
+  )
+  draw(
+    'CS24e',
+    '两种坐标在同一条周期链上重复，寻找离 A 最近的 B',
+    () =>
+      l(23, 66, 337, 66) +
+      rep(
+        3,
+        (i) => l(40 + 140 * i, 53, 40 + 140 * i, 78, gray) + guide(40 + 140 * i, 100, ['0', '1', '2'][i])
+      ) +
+      rep(2, (i) =>
+        rep(2, (j) => {
+          const x = 54 + 140 * i + 112 * j
+          return o(x, 66, 6, j ? warm : pale, j ? rust : teal) + t(x, 44, j ? 'A' : 'B', j ? rust : teal)
+        })
+      ) +
+      dim(40, 111, 180, 'a') +
+      dim(180, 111, 320, 'a'),
+    144
+  )
+  draw(
+    'CS24f',
+    '面心立方的一个正方形面，角点与面心均有球心',
+    () =>
+      p('M58 17H164V123H58Z', ink, 1.5) +
+      rep(4, (i) => o(58 + (i % 2) * 106, 17 + Math.floor(i / 2) * 106, 6.4, pale, teal)) +
+      o(111, 70, 6.4, pale, teal) +
+      t(44, 74, 'a') +
+      guide(264, 60, '正方形面') +
+      guide(264, 90, '最近邻距 ？', teal)
+  )
+  draw(
+    'CS24g',
+    '简单立方晶胞的一个面，位于顶点的球沿棱相切',
+    () =>
+      rep(4, (i) =>
+        g(
+          66 + (i % 2) * 104,
+          20 + Math.floor(i / 2) * 104,
+          p('M0 0H52A52 52 0 0 1 0 52Z', teal, 1.4, pale),
+          [0, 90, -90, 180][i]
+        )
+      ) +
+      p('M66 20H170V124H66Z', ink, 1.6) +
+      t(48, 75, 'a') +
+      guide(265, 61, '沿晶胞面剖开') +
+      guide(265, 92, '球沿棱相切', teal)
+  )
+  draw(
+    'CS24h',
+    '氧化物中两种价态的铁共计 0.90 mol，氧离子为一摩尔',
+    () =>
+      lab(73, 53, 'Fe²⁺', 91) +
+      t(131, 58, '＋') +
+      lab(187, 53, 'Fe³⁺', 82, true) +
+      lab(298, 53, 'O²⁻', 75) +
+      dim(30, 87, 224, '合计 0.90 mol') +
+      guide(297, 105, '1.00 mol') +
+      guide(178, 137, '整体电中性', gray)
+  )
+  draw(
+    'CS24i',
+    '四个晶体学位置的平均占位率，不表示某个晶胞的瞬时分布',
+    () =>
+      rep(4, (i) => {
+        const x = 72 + 72 * i
+        return o(x, 64, 25, white, teal) + p(`M${x} 64V39a25 25 0 1 1 -25 25Z`, teal, 1.4, pale)
+      }) + guide(181, 120, '每个位置的平均占位率 75%'),
+    139
+  )
+  draw('CS24j', '石墨单层蜂窝结构的局部，忽略图中边界', () => {
+    const r = 22,
+      h = (r * Math.sqrt(3)) / 2
+    const pts = new Map(),
+      lines = new Set()
+    let path = ''
+    const mark = (x, y) => {
+      const key = x.toFixed(3) + '|' + y.toFixed(3)
+      pts.set(key, [x, y])
+      return key
+    }
+    const hex = (x, y) => {
+      const keys = Array.from({ length: 6 }, (_, i) =>
+        mark(x + r * Math.cos((i * Math.PI) / 3), y + r * Math.sin((i * Math.PI) / 3))
+      )
+      keys.forEach((k, i) => {
+        const k2 = keys[(i + 1) % 6],
+          edge = [k, k2].sort().join('/')
+        if (!lines.has(edge)) path += l(...pts.get(k), ...pts.get(k2), teal, 2)
+        lines.add(edge)
+      })
+    }
+    for (let i = 0; i < 4; i++)
+      for (let j = 0; j < 2; j++) hex(54 + 1.5 * r * i, 47 + 2 * j * h + (i % 2) * h)
+    return (
+      path +
+      Array.from(pts.values())
+        .map(([x, y]) => o(x, y, 4.1, pale, teal))
+        .join('') +
+      guide(276, 54, '忽略边界') +
+      guide(276, 79, '共 N 个碳') +
+      guide(276, 104, 'σ 键 ？', teal)
+    )
+  })
+  draw(
+    'CS25a',
+    '配离子中四个氨分子为中性配体，标明整体电荷数',
+    () =>
+      rep(4, (i) => {
+        const x = 149 + 60 * Math.cos((i * Math.PI) / 2),
+          y = 74 + 46 * Math.sin((i * Math.PI) / 2)
+        return bond(149, 74, x, y) + linePart(x, y, i === 2 ? 'H₃N' : 'NH₃', teal)
+      }) +
+      atom(149, 74, 'Cu', 17, ink, solid) +
+      p('M68 14H57V136H68M230 14H241V136H230', ink, 1.8) +
+      t(264, 29, '2＋', rust) +
+      guide(297, 88, '氧化数 ？')
+  )
+  draw(
+    'CS31a',
+    '比较不同大小的客体与同一空腔的匹配',
+    () =>
+      rep(3, (i) => {
+        const x = 69 + i * 111
+        return arc(x, 97, 26, -53, 233, teal, 9) + o(x, 33, 11 + 7 * i, warm, rust)
+      }) + guide(180, 145, '同一空腔，不同尺寸的离子'),
+    156
+  )
+  draw(
+    'CS32a',
+    '所要测定的是晶胞内原子的空间排列',
+    () =>
+      frame3() +
+      rep(5, (i) =>
+        site(
+          [
+            [0.1, 0.2, 0.3],
+            [0.5, 0.8, 0.1],
+            [0.85, 0.4, 0.7],
+            [0.1, 0.75, 0.8],
+            [0.9, 0.15, 0.4],
+          ][i],
+          i % 2 === 0
+        )
+      ) +
+      guide(270, 61, '三维位置') +
+      t(270, 91, '(x, y, z)', teal)
+  )
+  draw(
+    'CS32b',
+    '平行晶面和衍射角，入射方向的延长线与衍射线夹角为二倍掠射角',
+    () =>
+      rep(2, (i) => l(49, 68 + i * 47, 326, 68 + i * 47, gray, 2)) +
+      arrow(69, 12, 166, 68, rust, 2.1) +
+      arrow(166, 68, 263, 12, teal, 2.1) +
+      dash(166, 68, 271, 128) +
+      arc(166, 68, 42, -30, 30) +
+      arc(166, 68, 32, 180, 210, blue) +
+      band(215, 52, 78, 27, white) +
+      guide(254, 71, '2θ＝60°', rust) +
+      t(117, 59, 'θ', blue) +
+      p('M61 68H52V115H61', ink, 1.35) +
+      t(37, 97, 'd') +
+      guide(124, 139, 'λ＝0.154 nm')
+  )
+  table(
+    'CS33a',
+    '两种材料的试样质量与总吸附质量',
+    ['样品', '样品质量', '吸附量'],
+    [
+      ['甲', '2 g', '12 mg'],
+      ['乙', '5 g', '20 mg'],
+    ]
+  )
+})()
+;
+// guide-sketch-formula.js
+'use strict'
+;(() => {
+  const {
+    t,
+    l,
+    p,
+    g,
+    rep,
+    arrow,
+    ink,
+    teal,
+    rust,
+    sky,
+    pale,
+    gray,
+    blue,
+    warm,
+    lab,
+    draw,
+    dash,
+    guide,
+    axis,
+    atom,
+    bond,
+    sample,
+    scale,
+    fen,
+    linePart,
+    chain,
+    branch,
+    ester,
+  } = guideKit
+  draw(
+    'CO11a',
+    '由仅含碳氢氧的样品质量与两种燃烧产物的质量反求组成',
+    () =>
+      scale(91, 126, '4.6 g') +
+      sample(91, 80, 'C / H / O', 88, 46) +
+      guide(157, 22, '完全燃烧') +
+      rep(2, (i) => {
+        const y = 45 + 68 * i
+        return arrow(148, 77, 212, y, gray) + lab(274, y, i ? '5.4 g H₂O' : '8.8 g CO₂', 111, !!i)
+      })
+  )
+  draw(
+    'CO11b',
+    '最简式给出原子个数比，单电荷分子离子给出相对分子质量',
+    () =>
+      lab(89, 62, '(CH₂O)ₙ', 113) +
+      guide(89, 112, '最简式 CH₂O') +
+      axis(192, 93, 292, 20, '', '') +
+      l(259, 93, 259, 32, rust, 2.6) +
+      guide(260, 24, '分子离子', rust) +
+      guide(260, 114, '90') +
+      guide(312, 112, 'm/z'),
+    138
+  )
+  draw(
+    'CO11c',
+    '拆出分子式中碳、氢和氧的原子个数',
+    () =>
+      t(175, 29, 'C₈H₈O₂', ink, 18) +
+      rep(3, (i) => {
+        const x = 66 + i * 113
+        return (
+          atom(x, 71, ['C', 'H', 'O'][i], 16, [teal, blue, rust][i], [pale, sky, warm][i]) +
+          t(x, 120, ['8', '8', '2'][i])
+        )
+      }),
+    138
+  )
+  draw(
+    'CO11d',
+    '简化红外图，显示羧酸的羟基宽吸收与羰基的强吸收',
+    () =>
+      arrow(35, 107, 328, 107, ink) +
+      arrow(35, 107, 35, 15, ink) +
+      t(19, 26, 'T') +
+      p(
+        'M41 28L74 29C98 30 101 77 141 74S181 30 204 27H257Q266 27 270 87Q274 95 278 48Q280 28 285 28H318',
+        teal,
+        2.2
+      ) +
+      guide(135, 54, 'O—H') +
+      guide(236, 79, 'C＝O', rust) +
+      guide(99, 128, '3300') +
+      guide(187, 128, '2500') +
+      guide(272, 128, '1710') +
+      guide(324, 128, 'cm⁻¹') +
+      rep(3, (i) => l([99, 187, 272][i], 107, [99, 187, 272][i], 113, gray, 1)),
+    145
+  )
+  draw(
+    'CO11e',
+    '展开酯的结构，比较不同位置上氢原子的化学环境',
+    () => ester(180, 74) + guide(180, 120, '¹H NMR　忽略偶然重叠'),
+    139
+  )
+  draw(
+    'CO11f',
+    '比较邻、间、对三种二甲苯中环氢的位置',
+    () =>
+      rep(3, (i) => {
+        const x = 67 + 113 * i
+        return (
+          g(
+            x,
+            73,
+            fen(0, 0, 23, -90) +
+              rep(2, (j) => {
+                const angle = ((-90 + j * (i + 1) * 60) * Math.PI) / 180
+                return (
+                  l(23 * Math.cos(angle), 23 * Math.sin(angle), 40 * Math.cos(angle), 40 * Math.sin(angle)) +
+                  linePart(49 * Math.cos(angle) + 7, 49 * Math.sin(angle), 'CH₃', teal)
+                )
+              })
+          ) + guide(x, 152, ['邻位', '间位', '对位'][i])
+        )
+      }),
+    165
+  )
+  draw(
+    'CO11g',
+    '三种候选烯烃的结构简式，判断哪一项需要标顺反',
+    () =>
+      chain(180, 20, ['CH₂', 'CH', 'CH₂', 'CH₃'], [2], 52) +
+      chain(180, 63, ['CH₃', 'CH', 'CH', 'CH₃'], [1, 2], 52) +
+      chain(180, 100, ['CH₂', 'C', 'CH₃'], [2], 52) +
+      branch(180, 100, 'CH₃', 1, 31) +
+      dash(51, 42, 309, 42) +
+      dash(51, 82, 309, 82)
+  )
+  draw(
+    'CO12a',
+    '支链烷烃的结构，最长链和编号由读者确定',
+    () =>
+      chain(180, 86, ['CH₃', 'CH', 'CH₂', 'CH₂', 'CH₃'], [], 62) +
+      branch(118, 86, 'CH₃', 1, -51) +
+      guide(180, 132, '写出系统名称', teal)
+  )
+  draw(
+    'CO12b',
+    '展开分子中含氧部分，观察含氧基团两端的连接',
+    () =>
+      chain(180, 76, ['CH₃', 'C', 'CH₂', 'CH₃'], [], 62) +
+      branch(149, 76, 'O', 2, -44, rust) +
+      guide(180, 123, 'CH₃COCH₂CH₃'),
+    141
+  )
+  draw(
+    'CO12c',
+    '苯环与含氧基团的三种不同连接方式',
+    () =>
+      rep(3, (i) => {
+        const x = 65 + 114 * i
+        return (
+          fen(x, 91, 28, -90) +
+          l(x, 63, x, 37) +
+          linePart(x + [17, 5, 13][i], 25, ['CH₂OH', 'OH', 'OCH₃'][i], teal)
+        )
+      }),
+    138
+  )
+  draw(
+    'CO12d',
+    '两步转化保持两碳骨架，追踪氧和氢的变化',
+    () =>
+      rep(3, (i) => {
+        const x = 63 + 117 * i
+        return (
+          linePart(x, 75, ['CH₃CH₂OH', 'CH₃CHO', 'CH₃COOH'][i]) +
+          guide(x, 111, ['乙醇', '乙醛', '乙酸'][i]) +
+          (i === 2 ? '' : arrow(x + 46, 75, x + 73, 75, gray) + guide(x + 59, 53, '？', rust))
+        )
+      }),
+    136
+  )
+  draw(
+    'CO13a',
+    '对照两种乙基化合物的键连接，氢氧化钠水溶液提供反应条件',
+    () =>
+      chain(87, 39, ['CH₃', 'CH₂', ['Br', rust]], [], 54) +
+      chain(87, 111, ['CH₃', 'CH₂', ['OH', teal]], [], 54) +
+      arrow(86, 55, 86, 95, gray) +
+      guide(239, 79, 'NaOH 水溶液'),
+    142
+  )
+  draw(
+    'CO13b',
+    '比较羟基连接苯环和连接乙基的两种物质',
+    () =>
+      fen(66, 79, 31) +
+      bond(97, 79, 137, 79) +
+      linePart(140, 79, 'OH', rust) +
+      chain(263, 79, ['CH₃', 'CH₂', ['OH', rust]], [], 50) +
+      dash(180, 40, 180, 139) +
+      guide(89, 136, '苯酚') +
+      guide(266, 136, '乙醇') +
+      t(180, 23, '同浓度', gray, 13)
+  )
+})()
+;
+// guide-sketch-organic.js
+'use strict'
+;(() => {
+  const {
+    t,
+    l,
+    b,
+    g,
+    rep,
+    o,
+    drop,
+    arrow,
+    ink,
+    teal,
+    rust,
+    sky,
+    pale,
+    gray,
+    white,
+    warm,
+    lab,
+    split,
+    draw,
+    table,
+    dash,
+    guide,
+    box,
+    vector,
+    atom,
+    jar,
+    bond,
+    fen,
+    linePart,
+    chain,
+    branch,
+  } = guideKit
+  draw(
+    'CO21a',
+    '五个碳原子和指定分子式，寻找互不相同的连接方式',
+    () =>
+      t(178, 29, 'C₅H₁₂', ink, 18) +
+      rep(5, (i) => atom(68 + i * 56, 72, 'C', 17, teal, pale)) +
+      guide(180, 125, '碳原子待连接，只计构造异构'),
+    141
+  )
+  draw(
+    'CO21b',
+    '中心碳连接四个甲基，考虑一氯取代位置',
+    () =>
+      chain(159, 73, ['H₃C', 'C', 'CH₃'], [], 80) +
+      branch(159, 73, 'CH₃', 1, -48) +
+      branch(159, 73, 'CH₃', 1, 48) +
+      lab(304, 74, '取代 1 H', 88, true)
+  )
+  draw(
+    'CO21c',
+    '丙烷的三个碳位，选两个氢做氯取代',
+    () =>
+      chain(180, 65, ['CH₃', 'CH₂', 'CH₃'], [], 85) +
+      rep(3, (i) => guide(95 + i * 85, 33, i + 1, teal)) +
+      guide(180, 116, '共取代两个氢，只计构造异构'),
+    135
+  )
+  draw(
+    'CO21d',
+    '同一碳链上有双键和三键，按完全加氢考虑',
+    () => chain(173, 60, ['CH₂', 'CH', 'C', 'CH'], [2, 1, 3], 68) + guide(180, 108, '1 mol　完全加氢成烷烃'),
+    134
+  )
+  draw(
+    'CO21e',
+    '烯烃断裂形成相同的两分子乙醛，观察两个羰基位置',
+    () =>
+      t(180, 24, '某链状单烯烃') +
+      arrow(180, 32, 180, 52) +
+      chain(90, 104, ['H₃C', 'C', 'H'], [], 45) +
+      branch(90, 104, 'O', 2, -37, rust) +
+      t(180, 108, '＋') +
+      chain(264, 104, ['H', 'C', 'CH₃'], [], 45) +
+      branch(264, 104, 'O', 2, -37, rust) +
+      guide(180, 139, '产物各 1 分子')
+  )
+  draw(
+    'CO21f',
+    '给共轭二烯的四个碳原子编号，按一四加成考虑',
+    () =>
+      chain(180, 69, ['CH₂', 'CH', 'CH', 'CH₂'], [2, 1, 2], 64) +
+      rep(4, (i) => guide(84 + 64 * i, 42, i + 1, teal)) +
+      guide(179, 118, 'Br₂　1,4-加成'),
+    138
+  )
+  draw(
+    'CO21g',
+    '光照下甲苯发生指定位置的取代，原有环和甲基连接',
+    () =>
+      fen(110, 78, 44) +
+      l(154, 78, 188, 78) +
+      linePart(199, 78, 'CH₃') +
+      vector(222, 78, 301, 78, '光照', rust) +
+      t(324, 83, '？', teal)
+  )
+  draw(
+    'CO21h',
+    '三种烷基苯的支链结构，重点观察与苯环直接相连的碳',
+    () =>
+      rep(3, (i) => {
+        const x = 61 + 115 * i
+        return (
+          fen(x, 103, 24, -90) +
+          l(x, 79, x, 54) +
+          linePart(x + (i === 1 ? 8 : 17), 42, ['CH₂CH₃', 'CH₃', 'C(CH₃)₃'][i], teal) +
+          guide(x, 153, ['乙苯', '甲苯', '叔丁基苯'][i])
+        )
+      }),
+    167
+  )
+  draw(
+    'CO22a',
+    '观察 2-溴丁烷中连接溴的碳及其两侧相邻碳，判断一次消去的产物',
+    () =>
+      chain(180, 78, ['CH₃', 'CH', 'CH₂', 'CH₃'], [], 65) +
+      branch(143, 78, 'Br', 1, -44, rust) +
+      guide(180, 125, '一次消去，不计顺反异构'),
+    142
+  )
+  draw(
+    'CO22b',
+    '水解后仍有过量碱，直接向同一溶液加硝酸银',
+    () =>
+      jar(117, 126, 129, 82, sky, 0.75) +
+      drop(117, 38) +
+      guide(117, 20, 'AgNO₃') +
+      guide(117, 86, 'Br⁻') +
+      guide(117, 110, '过量 NaOH', rust) +
+      arrow(197, 83, 241, 83, gray) +
+      guide(292, 79, '干扰物') +
+      guide(292, 104, '？', rust)
+  )
+  draw(
+    'CO22c',
+    '2-丙醇催化氧化，保持碳骨架不变',
+    () =>
+      chain(123, 77, ['H₃C', 'CH', 'CH₃'], [], 58) +
+      branch(118, 77, 'OH', 1, -43, teal) +
+      vector(209, 77, 295, 77, '催化氧化', rust) +
+      t(319, 82, '？') +
+      guide(125, 126, '2-丙醇'),
+    142
+  )
+  draw(
+    'CO22d',
+    '对甲基苯酚的酚羟基和甲基位于苯环的对位',
+    () =>
+      fen(138, 74, 42) +
+      l(60, 74, 96, 74) +
+      linePart(49, 74, 'H₃C') +
+      l(180, 74, 211, 74) +
+      linePart(221, 74, 'OH', teal) +
+      guide(299, 59, 'Br₂') +
+      guide(298, 86, '取代', rust) +
+      guide(137, 142, '1 mol 对甲基苯酚')
+  )
+  draw(
+    'CO22e',
+    '乙二醛两端的含氧结构，找出氧化时参与反应的部位',
+    () =>
+      chain(180, 78, ['H', 'C', 'C', 'H'], [], 56) +
+      rep(2, (i) => branch(152 + 56 * i, 78, 'O', 2, -39, rust)) +
+      guide(181, 127, '乙二醛　0.050 mol')
+  )
+  draw(
+    'CO22f',
+    '丙醛和丙酮的羰基在不同位置，比较两种候选结构',
+    () =>
+      chain(90, 78, ['H₃C', 'CH₂', 'C', 'H'], [], 40) +
+      branch(110, 78, 'O', 2, -38, rust) +
+      chain(270, 78, ['H₃C', 'C', 'CH₃'], [], 50) +
+      branch(270, 78, 'O', 2, -38, rust) +
+      split() +
+      guide(90, 128, '丙醛') +
+      guide(270, 128, '丙酮')
+  )
+  draw(
+    'CO22g',
+    '乙酸苯酯中酯氧直接连到苯环，用过量氢氧化钠处理',
+    () =>
+      fen(93, 80, 39) +
+      bond(132, 80, 168, 80) +
+      chain(214, 80, [['O', rust], 'C', 'CH₃'], [], 55) +
+      branch(214, 80, 'O', 2, -43, rust) +
+      guide(185, 142, '1 mol　足量 NaOH'),
+    155
+  )
+  draw(
+    'CO22h',
+    '乙酰水杨酸的游离羧基和酚酯基在邻位',
+    () =>
+      fen(98, 83, 46) +
+      l(121, 43.16, 133, 22.4) +
+      linePart(157, 20, 'COOH', teal) +
+      l(144, 83, 183, 83) +
+      chain(238, 83, [['O', rust], 'C', 'CH₃'], [], 55) +
+      branch(238, 83, 'O', 2, -43, rust) +
+      guide(226, 139, '足量 NaOH')
+  )
+  table(
+    'CO22i',
+    '待鉴别的同一物质分取两份，记录与碱和碳酸氢钠的不同反应',
+    ['分样', '所加试剂', '观察结果'],
+    [
+      ['甲', 'NaOH', '生成盐'],
+      ['乙', 'NaHCO₃', '未生成 CO₂'],
+    ]
+  )
+  draw(
+    'CO22j',
+    '三种候选结构中的碳、氮和氧的连接方式',
+    () =>
+      chain(92, 41, ['CH₃', 'CH₂', 'NH₂'], [], 51) +
+      chain(92, 103, ['CH₃', 'O', 'CH₃'], [], 51) +
+      split(181) +
+      chain(265, 77, ['CH₃', 'C', 'NH₂'], [], 50) +
+      branch(265, 77, 'O', 2, -42, rust)
+  )
+  draw(
+    'CO23a',
+    '展开目标酯的结构，推断直接参与酯化的酸与醇',
+    () =>
+      chain(180, 78, ['CH₃', 'CH₂', 'C', ['O', rust], 'CH₃'], [], 56) +
+      branch(180, 78, 'O', 2, -43, rust) +
+      guide(180, 124, '目标产物　CH₃CH₂COOCH₃'),
+    144
+  )
+  draw(
+    'CO23b',
+    '把给定的醛基转化规则应用到丙醛，比较 R 所代表的碳链',
+    () =>
+      chain(76, 50, [['R', teal], 'CHO'], [], 46) +
+      arrow(133, 50, 181, 50, gray) +
+      chain(263, 50, [['R', teal], 'CH', 'CH₃'], [], 51) +
+      branch(259, 50, 'OH', 1, 32, rust) +
+      dash(37, 97, 326, 97) +
+      t(180, 127, '底物　CH₃CH₂CHO')
+  )
+  table(
+    'CO23c',
+    '要求生成羧酸同时保留双键，比较两种给定试剂的作用',
+    ['位点', '试剂甲', '试剂乙'],
+    [
+      ['—CHO', '氧化', '氧化'],
+      ['C＝C', '保留', '断裂'],
+    ]
+  )
+  draw(
+    'CO23d',
+    '跟踪两步反应中碳原子的去向，分别失水和脱羧',
+    () =>
+      rep(2, (i) =>
+        rep(
+          3,
+          (j) => o(37 + j * 23, 40 + i * 64, 10, white, teal) + t(37 + j * 23, 45 + i * 64, 'C', teal, 12)
+        )
+      ) +
+      arrow(98, 42, 142, 69, gray) +
+      arrow(98, 102, 142, 74, gray) +
+      lab(183, 72, '中间体', 69) +
+      guide(170, 36, '失 H₂O') +
+      vector(224, 72, 291, 72, '失 CO₂', rust) +
+      t(314, 78, '？') +
+      guide(70, 139, '三碳原料 × 2')
+  )
+  draw(
+    'CO24a',
+    '每批同时计入目标物和无回收废物，质量单位相同',
+    () =>
+      box(76, 94, '每批', 79, 53) +
+      rep(2, (i) => {
+        const y = 38 + 67 * i
+        return (
+          arrow(120, 69, 191, y, gray) +
+          b(197, y - 15, 46 * (i + 2), 30, i ? warm : pale, i ? rust : teal, 2) +
+          guide(243 + 23 * i, y + 5, i ? '废物 3 kg' : '目标物 2 kg')
+        )
+      }),
+    143
+  )
+  draw(
+    'CO25a',
+    '乙酸乙酯粗品中有乙酸，考察更换洗液和延长接触时间的影响',
+    () =>
+      jar(93, 119, 151, 94, warm, 0.79) +
+      guide(93, 75, 'CH₃COOC₂H₅') +
+      guide(93, 100, 'CH₃COOH') +
+      arrow(179, 69, 222, 69, gray) +
+      lab(281, 69, '大量强碱', 97, true) +
+      guide(280, 111, '长时间接触'),
+    138
+  )
+  draw(
+    'CO25b',
+    '比较理论质量和粗品质量，粗品中八成为目标酯',
+    () =>
+      rep(2, (i) => {
+        const y = 34 + 57 * i
+        return (
+          b(102, y - 15, i ? 196 : 224, 30, i ? white : pale, teal, 1) +
+          (i ? b(102, y - 15, 156.8, 30, warm, rust, 1) : '') +
+          guide(53, y + 5, i ? '粗品 7.70 g' : '理论 8.80 g') +
+          guide(183, y + 5, i ? '目标酯 80%' : '理论产量')
+        )
+      }) + guide(189, 135, '只按纯酯质量计算')
+  )
+  draw(
+    'CO25c',
+    '未知原样分开检验，第一份的溴水褪色现象不能区分两者',
+    () =>
+      lab(80, 75, '乙醛或乙烯', 123) +
+      rep(2, (i) => {
+        const y = 40 + i * 68
+        return arrow(145, 74, 211, y, gray) + lab(279, y, i ? '另一份 ？' : '溴水褪色', 123, !!i)
+      })
+  )
+})()
+;
+// guide-sketch-polymers.js
+'use strict'
+;(() => {
+  const {
+    t,
+    l,
+    b,
+    p,
+    g,
+    rep,
+    o,
+    arrow,
+    ink,
+    teal,
+    rust,
+    sky,
+    pale,
+    gray,
+    blue,
+    white,
+    warm,
+    lab,
+    wave,
+    split,
+    draw,
+    dash,
+    guide,
+    vector,
+    flask,
+    tube,
+    solid,
+    gas,
+    sample,
+    linePart,
+    chain,
+    branch,
+    repeatUnit,
+  } = guideKit
+  draw(
+    'CO31a',
+    '加聚物主链和甲基支链，两个括号外的键通向相邻单元',
+    () =>
+      repeatUnit(
+        176,
+        72,
+        l(-107, -18, 107, -18) + chain(0, -18, ['CH₂', 'CH'], [], 77) + branch(34, -18, 'CH₃', 1, 42),
+        173,
+        89
+      ) + guide(180, 143, '由一种烯烃加聚得到'),
+    157
+  )
+  draw(
+    'CO31b',
+    '聚丁二烯的重复单元，给定 n 等于一百',
+    () =>
+      repeatUnit(
+        179,
+        60,
+        l(-139, 0, 139, 0) + chain(0, 0, ['CH₂', 'CH', 'CH', 'CH₂'], [1, 2, 1], 51),
+        239,
+        53
+      ) + guide(180, 117, 'n＝100　忽略端基'),
+    140
+  )
+  draw(
+    'CO31c',
+    '聚酯重复单元中的酯键与碳链连接，求单体',
+    () =>
+      repeatUnit(
+        168,
+        65,
+        l(-118, 16, 118, 16) + chain(0, 16, ['O', 'CH₂', 'C'], [], 56) + branch(56, 16, 'O', 2, -42, rust),
+        183,
+        86
+      ) + guide(179, 142, '由一种羟基酸缩聚得到'),
+    156
+  )
+  draw(
+    'CO31d',
+    '等数目的二元酸和二元醇形成一条无环链，比较单体个数与连接数',
+    () =>
+      rep(10, (i) => {
+        const x = 40 + i * 31
+        return (
+          (i ? l(x - 19, 55, x - 12, 55) : '') +
+          b(x - 12, 41, 24, 28, i % 2 ? pale : warm, i % 2 ? teal : rust, 2) +
+          guide(x, 97, i % 2 ? '醇' : '酸')
+        )
+      }) + guide(180, 128, '每形成一处酯键脱去 1 个 H₂O'),
+    145
+  )
+  draw(
+    'CO32a',
+    '把葡萄糖水溶液中的环状和开链形式分别列出，考虑还原性',
+    () =>
+      p('M45 76L69 39H113L137 76L113 113H69Z', teal, 2) +
+      linePart(113, 39, 'O', rust) +
+      guide(89, 80, '环状') +
+      guide(90, 137, '仅画环骨架', gray) +
+      split(170) +
+      t(257, 66, '开链') +
+      guide(258, 93, '含醛基') +
+      guide(258, 132, '比例很小', gray)
+  )
+  draw(
+    'CO32b',
+    '各一摩尔二糖分别充分水解，比较实际生成的葡萄糖量',
+    () =>
+      rep(2, (i) => {
+        const y = 39 + i * 65
+        return (
+          lab(79, y, i ? '麦芽糖' : '蔗糖', 93, !!i) +
+          guide(152, y + 5, '1 mol') +
+          vector(180, y, 255, y, '水解') +
+          guide(303, y + 5, '葡萄糖 ？')
+        )
+      }),
+    142
+  )
+  draw(
+    'CO32c',
+    '由纯淀粉水解获得葡萄糖，关注计量单元中的元素组成',
+    () =>
+      sample(75, 97, '(C₆H₁₀O₅)ₙ', 111) +
+      guide(75, 126, '32.4 g') +
+      vector(144, 68, 218, 68, '水解') +
+      gas(286, 68, 'C₆H₁₂O₆') +
+      guide(285, 125, '？ g'),
+    140
+  )
+  draw(
+    'CO32d',
+    '甘氨酸结构简式，在足量强碱中判断主要存在形态',
+    () =>
+      chain(179, 71, ['H₂N', 'CH₂', 'C', 'OH'], [], 63) +
+      branch(210.5, 71, 'O', 2, -40, rust) +
+      guide(179, 122, '置于强碱溶液，判断净电荷'),
+    143
+  )
+  draw(
+    'CO32e',
+    '共有三条彼此独立的开链，链段长度未按实数绘制',
+    () =>
+      rep(3, (i) => {
+        const y = 27 + i * 36
+        return (
+          t(41, y + 5, 'N', teal) +
+          t(319, y + 5, 'C', rust) +
+          rep(
+            2,
+            (j) =>
+              l(60 + 150 * j, y, 148 + 150 * j, y, ink, 1.4) +
+              rep(4, (k) => o(60 + 150 * j + k * 29.33, y, 8, pale, teal))
+          ) +
+          dash(158, y, 200, y)
+        )
+      }) + guide(180, 138, '总计 120 个残基　·　中间省略', gray)
+  )
+  draw(
+    'CO32f',
+    '鸡蛋清受热前可流动，受热后出现凝固现象',
+    () =>
+      tube(88, 109, sky, 76, 42, 0.62) +
+      tube(274, 109, white, 76, 42, 0.62) +
+      rep(15, (i) => o(274 + 12 * Math.sin(i * 5), 65 + Math.floor(i / 3) * 8, 5, solid, gray, 0.8)) +
+      guide(89, 137, '蛋清') +
+      vector(132, 77, 231, 77, '受热', rust) +
+      guide(275, 137, '凝固')
+  )
+  draw(
+    'CO32g',
+    '腺嘌呤与核糖相连，给定分子没有磷酸基团',
+    () =>
+      p('M42 52L112 28L152 78L103 111L43 96Z', teal, 1.8, pale) +
+      t(91, 78, '核糖') +
+      l(152, 78, 218, 78, ink, 2.4) +
+      guide(188, 62, '糖苷键') +
+      b(218, 50, 102, 56, warm, rust, 3) +
+      t(269, 83, '腺嘌呤') +
+      guide(179, 136, '不含磷酸基团')
+  )
+  draw(
+    'CO32h',
+    '两条互补链，给定整段碱基对总数和腺嘌呤总数',
+    () =>
+      p('M33 43H326M33 99H326', ink, 2.5) +
+      rep(7, (i) => {
+        const x = 52 + i * 43
+        return i === 3
+          ? dash(x - 9, 71, x + 16, 71)
+          : rep(2, (j) => b(x - 12, 44 + 31 * j, 24, 23, j ? pale : sky, j ? teal : blue, 2))
+      }) +
+      guide(180, 26, '共 100 对') +
+      guide(180, 133, '两条链合计 30 个 A')
+  )
+  draw(
+    'CO32i',
+    '区分二肽链的氨基端和羧基端，两个待排残基分别来自甘氨酸和丙氨酸',
+    () =>
+      lab(100, 32, '甘氨酸', 107) +
+      lab(260, 32, '丙氨酸', 107, true) +
+      t(52, 102, 'N 端') +
+      t(309, 102, 'C 端') +
+      l(92, 97, 268, 97) +
+      rep(2, (i) => b(107 + i * 83, 77, 63, 40, white, gray) + t(138 + i * 83, 103, '？', teal)),
+    141
+  )
+  draw(
+    'CO33a',
+    '线性高分子与具有交联点的网络，线条仅表示链的连接关系',
+    () =>
+      rep(
+        3,
+        (i) =>
+          wave(25, 37 + 31 * i, 128, 94, 10, teal, i * 0.79) +
+          wave(206, 37 + 31 * i, 128, 94, 10, blue, i * 0.79)
+      ) +
+      rep(5, (i) => {
+        const x = 225 + i * 24,
+          k = i % 2
+        const y = (j) => 37 + 31 * j - 10 * Math.sin(((x - 206) * Math.PI * 2) / 94 + j * 0.79)
+        return l(x, y(k), x, y(k + 1), rust, 1.9) + o(x, y(k), 3, warm, rust) + o(x, y(k + 1), 3, warm, rust)
+      }) +
+      split() +
+      guide(90, 137, '线性链') +
+      guide(269, 137, '交联网络')
+  )
+  draw(
+    'CO33b',
+    '拉伸前后的链段取向变化，纤维轴沿水平方向',
+    () =>
+      rep(4, (i) => {
+        const y = 43 + 19 * i
+        return wave(28, y, 109, 60, 13, teal, i)
+      }) +
+      vector(145, 73, 206, 73, '拉伸', rust) +
+      rep(4, (i) => wave(222, 32 + 20 * i, 106, 105, 3, teal, i)) +
+      vector(222, 133, 328, 133, '轴向', ink)
+  )
+  draw(
+    'CO34a',
+    '同一水解液分为两份，一份遇碘显蓝，另一份检出还原性糖',
+    () =>
+      flask(77, 106) +
+      guide(77, 132, '水解后') +
+      rep(2, (i) => {
+        const y = 38 + 71 * i
+        return (
+          arrow(131, 72, 194, y, gray) +
+          tube(216, y + 23, i ? sky : '#596dad', 48, 23, 0.58) +
+          guide(285, y + 4, i ? '还原糖阳性' : '遇碘显蓝')
+        )
+      })
+  )
+  draw(
+    'CO34b',
+    '水解样品和葡萄糖对照进行相同检验，未观察到阳性现象',
+    () =>
+      rep(2, (i) => {
+        const x = 88 + i * 181
+        return (
+          tube(x, 108, sky, 69, 31, 0.6) +
+          guide(x, 25, i ? '已知葡萄糖' : '水解液') +
+          guide(x, 135, '未见阳性', rust)
+        )
+      }) + split()
+  )
+})()
+;
+// guide-sketch-practice.js
+'use strict'
+;(() => {
+  const {
+    t,
+    l,
+    b,
+    p,
+    g,
+    rep,
+    o,
+    ellipse,
+    drop,
+    arrow,
+    ink,
+    teal,
+    rust,
+    sky,
+    pale,
+    gray,
+    blue,
+    white,
+    warm,
+    lab,
+    split,
+    draw,
+    table,
+    dash,
+    guide,
+    box,
+    axis,
+    wire,
+    em,
+    vector,
+    band,
+    solid,
+    aqua,
+    grn,
+    jar,
+    gas,
+    sample,
+    scale,
+    pile,
+    electrode,
+    bridge,
+    chain,
+    branch,
+    repeatUnit,
+  } = guideKit
+  draw(
+    'CX11a',
+    '样品中的氯全部由氯化钠提供，回收并称量纯氯化银',
+    () =>
+      rep(2, (i) => {
+        const x = 79 + i * 202
+        return (
+          scale(x, 119, i ? '1.435 g' : '1.000 g') +
+          pile(x, 72, white) +
+          guide(x, 39, i ? '干燥 AgCl' : '含 NaCl 样品')
+        )
+      }) +
+      arrow(131, 57, 228, 57, teal) +
+      guide(181, 46, '追踪 Cl', teal),
+    139
+  )
+  draw(
+    'CX11b',
+    '同一溶剂质量下，降温前后饱和盐溶液的溶解度',
+    () =>
+      rep(2, (i) => {
+        const x = 88 + i * 184
+        return (
+          b(x - 44, 66, 88, 52, sky, blue, 0) +
+          b(x - 44, i ? 50.4 : 24.4, 88, i ? 15.6 : 41.6, pale, teal, 0) +
+          guide(x, 98, '水 100 g') +
+          guide(x, i ? 43 : 50, i ? '盐 30 g' : '盐 80 g', teal)
+        )
+      }) +
+      vector(140, 83, 220, 83, '降温', ink) +
+      guide(180, 142, '均按 100 g 水计', gray)
+  )
+  draw(
+    'CX11c',
+    '降温后无水盐随母液和水合晶体分配，给出各自的含盐百分数',
+    () =>
+      jar(82, 109, 99, 76, sky) +
+      guide(83, 87, '含盐 30%') +
+      guide(83, 134, '100 g') +
+      rep(2, (i) => {
+        const y = 37 + i * 73
+        return arrow(145, 74, 197, y, gray) + lab(267, y, i ? '晶体　60%' : '母液　20%', 119, !!i)
+      })
+  )
+  draw(
+    'CX11d',
+    '以底端为高度零点，分别标出原点、斑点中心和溶剂前沿',
+    () =>
+      b(114, 10, 84, 126, '#f7f6ed', gray, 1) +
+      l(114, 24, 198, 24, blue) +
+      l(114, 114, 198, 114, ink, 1.3) +
+      ellipse(156, 69, 13, 7, grn, teal) +
+      rep(4, (i) => {
+        const y = 129 - [0, 15, 60, 105][i]
+        return (
+          guide(76, y + 4 + (i === 0 ? 6 : i === 1 ? -4 : 0), [0, 1, 4, 7][i] + ' cm') +
+          dash(98, y, 114, y) +
+          guide(
+            268,
+            y + 4 + (i === 0 ? 6 : i === 1 ? -4 : 0),
+            ['底端', '起始线', '斑点中心', '溶剂前沿'][i]
+          ) +
+          dash(198, y, 223, y)
+        )
+      }) +
+      dash(130, 69, 197, 69, teal)
+  )
+  draw(
+    'CX11e',
+    '同一吸收管方案，主实验和空白对照的增重不同',
+    () =>
+      rep(2, (i) => {
+        const x = 90 + i * 180
+        return (
+          guide(x, 24, i ? '空白对照' : '主实验') +
+          g(
+            x,
+            74,
+            p('M-41 -27V17Q-41 28 -27 28H27Q41 28 41 17V-27', teal, 16) +
+              p('M-41 -27V17Q-41 28 -27 28H27Q41 28 41 17V-27', pale, 12) +
+              p('M-57 -38H-41V-20M41 -20V-38H57', ink, 2)
+          ) +
+          guide(x, 131, i ? '＋0.08 g' : '＋0.96 g')
+        )
+      }) + split()
+  )
+  draw(
+    'CX12a',
+    '已知晶胞体积和其中的化学式单元数，用密度建立质量关系',
+    () =>
+      p('M51 50H125V124H51ZM51 50L86 23H160V97L125 124M125 50L160 23', teal) +
+      p('M51 124L86 97H160M86 97V23', gray, 1.3, 'none', '4 3') +
+      guide(264, 38, 'Z＝2') +
+      guide(264, 71, 'ρ＝2.0 g/cm³') +
+      guide(264, 104, 'V＝1.0×10⁻²² cm³')
+  )
+  table(
+    'CX12b',
+    '一比一配位体系，记录初始和平衡浓度',
+    ['mol/L', 'M', 'L', 'ML'],
+    [
+      ['初始', '0.020', '0.020', '0'],
+      ['平衡', '？', '？', '0.010'],
+    ]
+  )
+  draw(
+    'CX12c',
+    '由两片纯铜和不同浓度的铜离子溶液构成的浓差电池',
+    () =>
+      wire('M74 41V21H286V41') +
+      em(180, 21, 'A', 14) +
+      rep(2, (i) => {
+        const x = 74 + i * 212
+        return (
+          jar(i ? 263 : 97, 122, 114, 60, i ? aqua : sky) +
+          electrode(x, 37, 'Cu', '#f8bc87', 30) +
+          guide(i ? 263 : 97, 143, i ? '1.0 mol/L' : '0.010 mol/L')
+        )
+      }) +
+      bridge(),
+    156
+  )
+  draw(
+    'CX13a',
+    '从碳酸氢钠得到纯碱，按纯物质质量计算',
+    () =>
+      rep(2, (i) => {
+        const x = 78 + i * 204
+        return sample(x, 91, i ? 'Na₂CO₃' : 'NaHCO₃', 98, 50, !!i) + guide(x, 121, i ? '？ kg' : '168 kg')
+      }) + vector(142, 65, 216, 65, '分解', rust),
+    139
+  )
+  draw(
+    'CX13b',
+    '稳态下杂质随新料进入，只由排出液离开',
+    () =>
+      box(181, 99, '装置', 74, 66) +
+      arrow(23, 66, 143, 66, gray) +
+      vector(219, 66, 335, 66, '排出液', teal) +
+      guide(82, 50, '新料') +
+      guide(80, 99, '杂质 2 kg/h') +
+      guide(273, 99, '含杂质 5%') +
+      guide(180, 135, '杂质不反应')
+  )
+  draw(
+    'CX13c',
+    '尼龙六六的重复单元，注意括号下标和两个酰胺羰基',
+    () =>
+      repeatUnit(
+        176,
+        63,
+        l(-157, 14, 157, 14) +
+          chain(0, 14, ['NH', '(CH₂)₆', 'NH', 'C', '(CH₂)₄', 'C'], [], 51) +
+          branch(25.5, 14, 'O', 2, -37, rust) +
+          branch(127.5, 14, 'O', 2, -37, rust),
+        284,
+        90
+      ) + guide(180, 140, '尼龙-66')
+  )
+  draw(
+    'CX14a',
+    '吸光度校准线不经过原点，标出稀释样读数',
+    () =>
+      axis(63, 125, 301, 18, '', 'A') +
+      l(63, 120, 286, 30.8, teal, 2.5) +
+      dash(63, 40, 263, 40) +
+      o(263, 40, 4, warm, rust) +
+      guide(35, 46, '0.34', rust) +
+      guide(137, 31, '稀释 5 倍') +
+      guide(203, 103, 'A＝0.040c＋0.020') +
+      guide(305, 143, 'c / (mg/L)'),
+    154
+  )
+  draw(
+    'CX14b',
+    '先加入定量盐酸，再用标准碱测量反应剩余的酸',
+    () =>
+      lab(78, 69, '10.0 mmol HCl', 128) +
+      rep(2, (i) => {
+        const y = 35 + i * 68
+        return arrow(148, 69, 222, y, gray) + lab(282, y, i ? '剩余酸' : '样品消耗', 101, !!i)
+      }) +
+      arrow(161, 123, 220, 108, rust) +
+      guide(101, 138, 'NaOH 滴定', rust)
+  )
+  table(
+    'CX14c',
+    '比较膜处理的进水和透过液数据，两种指标采用不同的基准',
+    ['测量项', '进水', '透过液'],
+    [
+      ['体积 / L', '100', '60'],
+      ['浓度 / (mg/L)', '50', '5'],
+    ]
+  )
+  draw(
+    'CX21a',
+    '营养标签按每一百克列出钠含量，实际只取一半样品',
+    () =>
+      b(23, 24, 152, 97, white, ink) +
+      band(24, 24, 150, 36, pale) +
+      guide(99, 48, '模拟标签 / 每 100 g') +
+      guide(99, 95, '钠　230 mg') +
+      arrow(189, 73, 222, 73, teal) +
+      sample(280, 97, '50 g', 92) +
+      guide(277, 128, 'NaCl ？', rust)
+  )
+  draw(
+    'CX21b',
+    '拌水后的水泥试样置于持续潮湿的环境中',
+    () =>
+      rep(2, (i) => {
+        const x = 86 + 190 * i
+        return (
+          drop(x - 18, 30) +
+          drop(x + 15, 39) +
+          p(`M${x - 48} 75l30 -18h68v26l-32 18h-66Z`, gray, 1.6, i ? solid : pale) +
+          p(`M${x - 48} 75h66v26M${x + 18} 75l32 -18`, gray, 1.4) +
+          guide(x, 129, i ? '逐渐硬化' : '已拌水')
+        )
+      }) + vector(143, 77, 216, 77, '潮湿', blue)
+  )
+  draw(
+    'CX21c',
+    '测试室体积固定，先后测量同种物质的浓度',
+    () =>
+      b(40, 21, 280, 111, white, ink) +
+      guide(180, 46, '测试室　50 m³') +
+      lab(113, 85, '0.12 mg/m³', 104) +
+      arrow(173, 85, 187, 85, gray) +
+      lab(247, 85, '0.04 mg/m³', 104, true)
+  )
+  draw(
+    'CX22a',
+    '液化空气中两种组分的沸点不同，选择分离方法',
+    () =>
+      jar(86, 115, 85, 83, sky) +
+      guide(86, 90, '液化空气') +
+      rep(2, (i) => {
+        const y = 35 + i * 73
+        return (
+          arrow(142, 73, 219, y, gray) + gas(271, y, i ? 'O₂' : 'N₂', i ? sky : pale, i ? blue : teal, 86, 45)
+        )
+      }) +
+      guide(170, 24, '沸点不同')
+  )
+  draw(
+    'CX22b',
+    '给出废料与产品的铜质量分数，区别于中间回收率',
+    () =>
+      rep(2, (i) => {
+        const x = 72 + 216 * i
+        return (
+          sample(x, 96, i ? '含铜 96%' : '含铜 24%', 97, 53, !!i) +
+          guide(x, 128, i ? '产品 ？ kg' : '废料 500 kg')
+        )
+      }) + vector(128, 72, 233, 72, '铜回收率 90%'),
+    145
+  )
+  draw(
+    'CX23a',
+    '两股水流在汇合处混合，流量不同，混合时不反应',
+    () =>
+      rep(2, (i) => {
+        const y = 34 + 74 * i
+        return (
+          t(85, y, i ? '3 L/s' : '1 L/s', i ? blue : teal) +
+          guide(85, y + 20, i ? '2 mg/L' : '10 mg/L') +
+          arrow(131, y + 6, 211, 76, i ? blue : teal, i ? 5 : 1.8)
+        )
+      }) + vector(215, 76, 325, 76, '合流 ？', ink)
+  )
+  table(
+    'CX23b',
+    '区分固定制造排放与每次使用产生的排放',
+    ['方案', '一次性', '重复使用'],
+    [
+      ['固定项', '无', '80 g'],
+      ['每次新增', '12 g', '2 g'],
+    ]
+  )
+  table(
+    'CX31a',
+    '不同催化剂的活性位数量和每分钟产量',
+    ['催化剂', '甲', '乙'],
+    [
+      ['活性位 / mmol', '2', '3'],
+      ['每分钟 / mmol', '12', '15'],
+    ]
+  )
+  draw(
+    'CX31b',
+    '在信号轴上从空白均值向上增加三个标准差',
+    () =>
+      arrow(38, 81, 331, 81, ink) +
+      rep(4, (i) => l(74 + i * 70, 74, 74 + i * 70, 88, i === 3 ? rust : teal, 2)) +
+      rep(3, (i) => guide(109 + i * 70, 65, '＋σ', teal)) +
+      guide(74, 109, '均值 0.020') +
+      guide(284, 109, '阈值 ？', rust) +
+      guide(180, 32, 'σ＝0.003'),
+    131
+  )
+  draw(
+    'CX32a',
+    '同一份溶液吸附前后体积不变，吸附材料质量已知',
+    () =>
+      rep(2, (i) => {
+        const x = 78 + i * 204
+        return (
+          jar(x, 113, 94, 79, i ? pale : sky) +
+          guide(x, 83, i ? '12 mg/L' : '60 mg/L') +
+          guide(x, 137, '0.50 L')
+        )
+      }) +
+      vector(135, 78, 225, 78, '吸附') +
+      guide(180, 101, '材料 2.0 g')
+  )
+  draw(
+    'CX32b',
+    '电极材料的比容量和平均电压已知，按材料质量为基准',
+    () =>
+      b(35, 37, 97, 65, white, ink) +
+      b(132, 58, 10, 24, solid, ink, 1) +
+      rep(3, (i) => b(42 + 28 * i, 43, 25, 52, pale, teal, 1)) +
+      guide(81, 127, '平均 3.2 V') +
+      t(248, 47, '150 mA·h/g') +
+      guide(248, 77, '以电极材料计') +
+      lab(248, 113, 'W·h/kg ？', 119, true)
+  )
+  draw(
+    'CX33a',
+    '气液反应的速率随搅拌增强而上升，右侧接近平台',
+    () =>
+      axis(56, 112, 310, 14, '', '') +
+      guide(29, 27, '速率') +
+      guide(267, 136, '搅拌速度') +
+      p('M63 100C125 43 134 31 187 31H294', teal, 2.4) +
+      dash(189, 34, 189, 112) +
+      guide(119, 87, '低速区') +
+      guide(244, 74, '平台区'),
+    148
+  )
+  draw(
+    'CX33b',
+    '同一初态经快冷或慢冷到达相同的最终温度，均等待至平衡',
+    () =>
+      axis(49, 112, 311, 16, 't', 'T') +
+      p('M49 30L112 91H294', teal, 2.4) +
+      p('M49 30L242 91H294', rust, 2.2, 'none', '5 4') +
+      guide(77, 91, '快冷', teal) +
+      guide(221, 65, '慢冷', rust) +
+      guide(273, 136, '均达平衡'),
+    148
+  )
+})()
+;
+// handbook.js
+'use strict'
+// The index can follow a curriculum clause, a lesson or a chapter. An exam rank
+// belongs to the linked lesson; it is never inferred for a smaller entry.
+let guideBrowse
+const guideFacets = { all: '全部', due: '到期', wrong: '待辨析', flag: '书签', new: '未测' }
+const guideUrl = (sub = ss(), list = '', filter = '') =>
+  'handbook/' + sub + (list ? '/' + list : '') + (filter ? '/' + filter : '')
+const guidePage = (sub, params = {}) => guideUrl(sub, 'find', new URLSearchParams(params).toString())
+const guideModuleKey = (l) =>
+  l.code === 'CB' ? 'CB' : ['CA', 'CS', 'CO'].includes(l.code) ? l.code : l.code + l.id[2]
+function guideModulesFor(sub) {
+  const groups = new Map()
+  const labels = {
+    PB1: '必修一',
+    PB2: '必修二',
+    PB3: '必修三',
+    PS1: '选择性必修一',
+    PS2: '选择性必修二',
+    PS3: '选择性必修三',
+    PX1: '选修一 · 物理学与社会发展',
+    PX2: '选修二 · 物理学与技术应用',
+    PX3: '选修三 · 近代物理学初步',
+    CB: '化学必修',
+    CX1: '选修一 · 实验化学',
+    CX2: '选修二 · 化学与社会',
+    CX3: '选修三 · 发展中的化学科学',
+  }
+  for (const l of guidePool(sub)) {
+    const key = guideModuleKey(l)
+    if (!groups.has(key)) groups.set(key, labels[key] || l.tag)
+  }
+  return groups
+}
+function guideParams(sub, raw = '') {
+  const q = new URLSearchParams(raw),
+    book = q.get('b') || '',
+    target = q.get('x') || '',
+    facet = q.get('f')
+  return {
+    scope: guideModulesFor(sub).has(book) || book === 'current' ? book : '',
+    target:
+      (bySkill[target]?.sub === sub && !bySkill[target].custom) ||
+      chapters[target]?.sub === sub ||
+      curriculumGuide[target]?.ref?.[0] === sub
+        ? target
+        : '',
+    term: (q.get('q') || '').slice(0, 90),
+    facet: Object.hasOwn(guideFacets, facet) ? facet : 'all',
+    page: /^[0-9]{1,3}$/.test(q.get('p')) ? +q.get('p') : 0,
+  }
+}
+function guideQuery(st) {
+  const q = new URLSearchParams()
+  if (st.scope) q.set('b', st.scope)
+  if (st.target) q.set('x', st.target)
+  if (st.term.trim()) q.set('q', st.term.trim())
+  if (st.facet !== 'all') q.set('f', st.facet)
+  if (st.page) q.set('p', st.page)
+  return q.toString()
+}
+function guideNormal(s) {
+  return searchKey(s)
+    .replace(/[₀₁₂₃₄₅₆₇₈₉]/g, (d) => '₀₁₂₃₄₅₆₇₈₉'.indexOf(d))
+    .replace(/[−–—]/g, '-')
+    .replace(/[*×·_^{}]/g, '')
+    .replaceAll('μ', 'u')
+    .replaceAll('ω', 'omega')
+    .replaceAll('λ', 'lambda')
+    .replaceAll('π', 'pi')
+    .replaceAll('σ', 'sigma')
+}
+const guideIndex = new Map()
+function guideHits(l, terms) {
+  if (!terms.length) return 1
+  if (!guideIndex.has(l))
+    guideIndex.set(
+      l,
+      [
+        l.name + ' ' + l.id,
+        l.statement,
+        l.why + ' ' + l.limit,
+        l.task.prompt + ' ' + l.task.explanation,
+        l.s.name +
+          ' ' +
+          l.s.id +
+          ' ' +
+          l.s.ch.title +
+          ' ' +
+          l.s.ch.book +
+          ' ' +
+          l.ref.heading +
+          ' ' +
+          l.ref.ref +
+          ' ' +
+          l.tag,
+        searchNames[l.s.code] || '',
+      ].map(guideNormal)
+    )
+  const strings = guideIndex.get(l)
+  let v = 0
+  for (const term of terms) {
+    const i = strings.findIndex((s) => s.includes(term))
+    if (i < 0) return 0
+    v += [15, 10, 7, 5, 3, 1][i]
+  }
+  return v
+}
+function guideResults(st, sub = ss()) {
+  const allowed = st.scope === 'current' ? new Set(guidePracticeSet(sub)) : null
+  const terms = st.term.trim().split(/\s+/).filter(Boolean).map(guideNormal).filter(Boolean)
+  const hits = new Map()
+  const base = guidePool(sub).filter((l) => {
+    if (st.target && ![l.s.id, l.s.code, l.ref.ref].includes(st.target)) return false
+    if (allowed ? !allowed.has(l) : st.scope && guideModuleKey(l) !== st.scope) return false
+    hits.set(l, guideHits(l, terms))
+    return hits.get(l) > 0
+  })
+  const groups = {
+    all: base,
+    wrong: base.filter(leafFailed),
+    due: base.filter(leafDue),
+    flag: base.filter((l) => leafLog(l).flag),
+    new: base.filter((l) => !leafLog(l).tries),
+  }
+  const list = groups[st.facet]
+  list.sort(
+    (a, b) =>
+      hits.get(b) - hits.get(a) ||
+      (st.facet === 'due' ? leafLog(a).due - leafLog(b).due : 0) ||
+      (st.scope === 'current' ? byFocus(a.s, b.s) : 0) ||
+      a.ref.page - b.ref.page ||
+      a.id.localeCompare(b.id)
+  )
+  // Alphabetical module keys do not follow the printed chemistry sequence.
+  return { list, groups }
+}
+function leafBanner(l, clock = false) {
+  const r = leafLog(l)
+  if (leafFailed(l)) return `<span class="rust">${icon('repeat', 14)}待辨析</span>`
+  if (leafDue(l)) return `<span class="rust">${icon('time', 14)}到期</span>`
+  if (r.tries) return `<span>${icon('check', 14)}${clock ? dayStamp(r.due) + ' 回顾' : '已答对'}</span>`
+  return `<small>${r.read ? '已读' : '未测'}</small>`
+}
+function leafSave(l) {
+  const on = !!leafLog(l).flag
+  return btn(
+    icon('bookmark', 18),
+    'leafSave:' + l.id,
+    'ico leaf-save' + (on ? ' starred' : ''),
+    `aria-pressed="${on}" aria-label="${on ? '移除' : '添加'}书签 · ${esc(l.name)}" title="${on ? '移除' : '添加'}书签"`
+  )
+}
+handlers.leafSave = (id, el) => {
+  const rec = (db.guideLog[id] ??= {})
+  rec.flag = !rec.flag
+  save()
+  if ($('guideHits')) updateGuide()
+  else el.outerHTML = leafSave(handbook[id])
+  toast(rec.flag ? '已加入知识手册的书签。' : '已移除这条书签。')
+}
+const guideTitle = (st) => {
+  const t = st.target
+  if (t) return bySkill[t]?.name || chapters[t]?.title || curriculumGuide[t].heading
+  if (st.scope === 'current') return rangeName(ss(), currentScope())
+  return guideModulesFor(ss()).get(st.scope) || '全部模块'
+}
+function guideCaption(st) {
+  return [guideTitle(st), st.term.trim(), st.facet === 'all' ? '' : guideFacets[st.facet]]
+    .filter(Boolean)
+    .join(' · ')
+    .slice(0, 96)
+}
+function guideTime(sub = ss()) {
+  const recent = guidePool(sub)
+    .filter((l) => leafLog(l).read)
+    .sort((a, b) => leafLog(b).read - leafLog(a).read)[0]
+  return recent
+    ? btn(
+        `上次读到　${esc(recent.name)}${icon('right', 14)}`,
+        'go:' + guideUrl(sub, recent.id),
+        'text guide-resume'
+      )
+    : ''
+}
+function guideSelect(st, sub) {
+  const option = (val, label) =>
+    `<option value="${esc(val)}" ${st.scope === val ? 'selected' : ''}>${esc(label)}</option>`
+  const rows = guideModulesFor(sub)
+  return `<select id="guideScope" aria-label="按学习范围或课标模块筛选">${option('', '全部模块')}${option('current', '在学范围 · ' + rangeName(sub, currentScope()))}${Array.from(rows, ([id, label]) => option(id, label)).join('')}</select>`
+}
+function guideFilter(st) {
+  const x = st.target
+  if (!x) return ''
+  const label = guideTitle(st)
+  return `<div class="guide-target" id="guideTarget">${pixelArt(bySkill[x]?.code || chapters[x]?.code || 'book', 29)}
+         <b>${esc(label)}</b><div class="spacer"></div>${btn('清除限定' + icon('x', 15), 'guideUnlink', 'text')}</div>`
+}
+function guideHub(sub, raw = '') {
+  const st = (guideBrowse = guideParams(sub, raw))
+  const bank = guidePool(sub)
+  const n = bank.filter((l) => leafLog(l).tries).length
+  $('app').innerHTML = `${title(
+    subjects[sub] + '知识手册',
+    '共 ' + bank.length + ' 条　·　已自测 ' + n + ' 条',
+    `<div class="actions">${btn(icon('map', 16) + '关卡地图', 'go:course', 'text')}${btn(icon('book', 16) + '课标索引', 'guideContents', 'btn')}</div>`
+  )}
+    <div class="guide-search">
+      <label class="search">${icon('search')}<input type="search" id="guideInput" maxlength="90" autocomplete="off" aria-label="搜索知识手册" placeholder="${sub === 'P' ? '搜概念或公式，如 动量 反弹、BLv' : '搜物质或题型，如 Fe3+、酯 水解'}"></label>
+      ${guideSelect(st, sub)}
+    </div>
+    ${guideFilter(st)}
+    <div class="guide-index"><aside>
+      <div class="surface guide-lens">
+        <div id="guideTabs" role="group" aria-label="按自测状态筛选"></div>
+        <div id="guideTry"></div>
+      </div>
+      ${guideTime(sub)}
+      <details class="guide-cred"><summary>内容与排期说明${icon('down', 14)}</summary>${guideMethod(sub)}</details>
+    </aside>
+    <section class="surface" id="guideHits" aria-label="知识点检索"></section></div>`
+  const input = $('guideInput')
+  input.value = st.term
+  input.oninput = () => {
+    st.term = input.value
+    st.page = 0
+    updateGuide()
+  }
+  input.onkeydown = (e) => {
+    if (e.key === 'Enter' && !e.isComposing) $('guideHits').querySelector('a')?.focus()
+  }
+  $('guideScope').onchange = (e) => {
+    st.page = 0
+    st.scope = e.target.value
+    st.target = ''
+    $('guideTarget')?.remove()
+    updateGuide()
+  }
+  updateGuide(false)
+}
+function guideMethod(sub) {
+  return `<p>按《普通高中${subjects[sub]}课程标准（2017 年版 2020 年修订）》的${sub === 'P' ? '内容要求' : '主题与二级条目'}编排，用原创短题检查易错条件。选修供拓展，考试范围以当地要求为准。课标模块与教材册次可能不同。</p>
+    <p>“在学范围”按题目需要的知识筛选必修与选择性必修，参照近五年样卷中的关卡考频、分值和估计难度排序。单条知识点不另计考频。</p>
+    <p>答错后进入“易混判断”。先读再做的随堂题答对后，次日再测。合上讲解独立答对，间隔逐步增至 1、3、7、14、30 天。提前重做或当天重做都不会延长间隔。每科保留最近一组自测结果。</p>
+    <a target="_blank" rel="noopener noreferrer" href="https://www.moe.gov.cn/srcsite/A26/s8001/202006/t20200603_462199.html">查看教育部课标原文 ${icon('external', 14)}</a>`
+}
+function guidePager(page, count) {
+  if (count < 2) return ''
+  return `<div class="browse-pages">
+      ${btn(icon('back', 16), 'guideTurn:-1', '', 'aria-label="上一页"' + (page ? '' : ' disabled'))}
+      <label><select class="guide-pages" aria-label="选择页码">${Array.from({ length: count }, (_, i) => `<option value="${i}"${i === page ? ' selected' : ''}>${i + 1} / ${count}</option>`).join('')}</select></label>
+      ${btn(icon('arrow', 16), 'guideTurn:1', '', 'aria-label="下一页"' + (page === count - 1 ? ' disabled' : ''))}
+    </div>`
+}
+function guideRows(st, list, raw) {
+  return list
+    .map((l) => {
+      const extended = ['PX', 'CX'].includes(l.code)
+      return `<article class="guide-row">
+      <a href="#/${esc(guideUrl(l.sub, l.id, raw || 'p=0'))}">${pixelArt(l.s.code, 34)}
+      <span class="guide-item"><small>${esc(extended ? l.tag + ' · ' + l.ref.heading : l.s.ch.title + ' · ' + l.s.name)}</small><b>${esc(l.name)}</b></span>
+      <span class="guide-status">${leafBanner(l)}</span></a>
+      ${leafSave(l)}</article>`
+    })
+    .join('')
+}
+function updateGuide(replace = true) {
+  const st = guideBrowse
+  const { list, groups } = guideResults(st)
+  const n = list.length,
+    pageCount = Math.ceil(n / guidePerPage)
+  st.page = Math.max(0, Math.min(st.page, pageCount - 1))
+  const raw = guideQuery(st)
+  if (replace) history.replaceState(null, '', '#/' + guideUrl(ss(), 'find', raw))
+  const page = list.slice(guidePerPage * st.page, guidePerPage * (st.page + 1))
+  st.visible = page
+  st.list = list
+  $('guideTabs').innerHTML = Object.entries(guideFacets)
+    .map(([k, label]) =>
+      btn(
+        `${icon({ all: 'layers', wrong: 'repeat', due: 'time', flag: 'bookmark', new: 'eye' }[k], 16)}<span>${label}</span><small>${groups[k].length}</small>`,
+        'guideFacet:' + k,
+        '',
+        `aria-pressed="${st.facet === k}"`
+      )
+    )
+    .join('')
+  const run = db.recitals[ss()],
+    last = db.guideRecaps[ss()]
+  const [pool, , current] = guideQuickPool(st)
+  const label = (run ? '另选' : current ? '在学抽测' : '抽测') + ' ' + Math.min(pool.length, 8) + ' 题'
+  $('guideTry').innerHTML = `
+      ${run ? btn(`继续自测　${run.picks.length} / ${run.keys.length}${icon('arrow', 15)}`, 'go:recite/' + ss(), 'btn primary') : ''}
+      ${pool.length ? btn(label + icon('play', 15), 'guideQuick', run ? 'btn' : 'btn primary') : ''}
+      ${n > 1 ? btn('自选题量与范围' + icon('down', 14), 'guideChoose', 'text') : ''}
+      ${last ? btn('上次自测　' + last.picks.filter((k, i) => handbook[last.keys[i]].task.key === k).length + ' / ' + last.keys.length + icon('right', 14), 'go:recite/' + ss() + '/last', 'text') : ''}
+    `
+  const heading = `<div class="guide-caption"><div aria-live="polite"><b>${esc(st.target ? '关联内容' : guideTitle(st))}</b>　<small>${n} 条</small></div>${guidePager(st.page, pageCount)}</div>`
+  $('guideHits').innerHTML =
+    heading +
+    (n
+      ? `
+      <div class="guide-lines">${guideRows(st, page, raw)}</div>
+      <div class="guide-print">${btn(icon('sheet', 16) + '打印本页 ' + page.length + ' 题', 'guidePrint', 'text')}
+      ${btn('自测本页' + icon('right', 14), 'guidePageTest', 'text')}</div>`
+      : blank('这个范围内没有匹配项', '可换个关键词，或清除当前筛选。', '重置筛选', 'go:handbook/' + ss()))
+  for (const el of $('guideHits').querySelectorAll('.guide-pages')) el.onchange = () => guideToPage(+el.value)
+}
+handlers.guideUnlink = () => {
+  guideBrowse.target = ''
+  guideBrowse.page = 0
+  $('guideTarget')?.remove()
+  updateGuide()
+}
+function guideToPage(p) {
+  guideBrowse.page = p
+  updateGuide()
+  $('guideHits').scrollIntoView({ block: 'start' })
+  $('guideHits').querySelector('a')?.focus({ preventScroll: true })
+}
+handlers.guideTurn = (k) => guideToPage(guideBrowse.page + Number(k))
+handlers.guideFacet = (k) => {
+  guideBrowse.facet = k
+  guideBrowse.page = 0
+  updateGuide()
+  $('guideTabs').querySelector('[aria-pressed=true]')?.focus({ preventScroll: true })
+}
+handlers.guideContents = () => {
+  const bank = guidePool()
+  const row = (l) =>
+    `<div><p>${esc(l.ref.heading)}　·　第 ${l.ref.page} 页</p>${[...l.ref.items]
+      .sort()
+      .map((id) =>
+        btn(esc(handbook[id].name) + icon('right', 14), 'go:' + guideUrl(ss(), id, 'x=' + l.ref.ref), 'text')
+      )
+      .join('')}</div>`
+  const content = Array.from(guideModulesFor(ss()), ([key, name]) => {
+    const entries = bank.filter((l) => guideModuleKey(l) === key).sort((a, b) => a.id.localeCompare(b.id))
+    return `<details><summary>${esc(name)}　<small>${entries.length} 条</small>${icon('down', 15)}</summary>
+        <div class="guide-chapter">${btn('查看本模块' + icon('arrow', 15), 'go:' + guidePage(ss(), { b: key }), 'text')}
+        ${entries
+          .filter((l) => l.ref.items[0] === l.id)
+          .map((l) => row(l).replace('<p>', '<p>' + l.ref.ref.slice(2) + '　'))
+          .join('')}</div></details>`
+  }).join('')
+  pop(
+    subjects[ss()] + '课标索引',
+    `<div class="guide-contents"><p>按课标目录查找。页码对应内容要求或主题起始页。</p>${content}
+      <div class="guide-cred">${guideMethod(ss())}</div></div>`
+  )
+}
+function bookReference(l) {
+  return `<small class="guide-source">${l.sub === 'P' ? '物理' : '化学'}课标　${esc(l.label)}　${esc(l.ref.heading)}</small>`
+}
+function leafNotebook(l) {
+  return `<div id="guideNote" data-key="${l.id}">${journalText(l.id)}</div>`
+}
+function guideLessonCard(l) {
+  const s = l.s,
+    lab = labButtons(s),
+    a = topicStats[s.id]
+  const matches = a?.items?.length || fieldExamples.some((it) => it.ids.includes(s.id))
+  const extended = ['PX', 'CX'].includes(l.code)
+  return `<section class="guide-path">
+      <h3>${pixelArt(s.code, 29)}关联关卡</h3>
+      <a href="#/lesson/${s.id}"><span><small>${esc(s.ch.title)}</small><b>${esc(s.name)}</b></span>${icon('right', 16)}</a>
+      <div class="guide-onward">
+        ${btn('开始闯关' + icon('play', 15), 'learn:' + s.id, 'btn')}
+        ${!extended && matches ? btn(icon('sheet', 15) + '关卡真题', 'go:exams/' + s.sub + '/' + s.id, 'text') : ''}
+        ${!extended && comparisons[s.id] ? btn(icon('layers', 16) + '真题对读', 'go:pairs/' + s.sub + '/' + s.id, 'text') : ''}
+      </div>
+      ${lab && !extended ? `<div class="guide-experiments">${lab}</div>` : ''}
+    </section>`
+}
+function leafKnowledge(l) {
+  return `<div class="knowledge-body">
+       <p class="guide-statement">${esc(l.statement)}</p>
+       <div><b>${icon('path', 16)}为什么</b><p>${esc(l.why)}</p></div>
+       <div class="guide-caution"><b>${icon('target', 16)}容易忽略的条件</b><p>${esc(l.limit)}</p></div>
+    </div>`
+}
+function leafPrompt(l, order, blind) {
+  return `<h2 class="guide-problem">${esc(l.task.prompt)}</h2>
+    ${guideFrame(l)}
+    <div class="guide-options">${probeOptions(l.task, order)}</div>
+    <div id="leafBeneath" tabindex="-1">${blind ? btn('想不起来，看解析', 'guideSkip', 'text muted') : ''}</div>`
+}
+function leafResponse(l, box, pick) {
+  const over = markForecast(box, l.task, pick)
+  const r = leafLog(l)
+  const now = leafFailed(l)
+    ? '已列入错题本的「易混判断」'
+    : leafDue(l)
+      ? '已到回顾日'
+      : r.due
+        ? dayStamp(r.due) + ' 再测'
+        : ''
+  return over + (now ? `<p class="leaf-due">${icon(leafFailed(l) ? 'repeat' : 'time', 16)}${now}</p>` : '')
+}
+function leafRevealFocus() {
+  const node = $('leafBeneath')
+  node.focus({ preventScroll: true })
+  if (node.getBoundingClientRect().bottom > innerHeight - 8) node.scrollIntoView({ block: 'nearest' })
+}
+function leafReader(l, raw) {
+  const { s } = l
+  const st = (guideBrowse = guideParams(l.sub, raw))
+  // A direct link groups the entry with other points in the same lesson.
+  if (!raw) st.target = s.id
+  let { list } = guideResults(st)
+  if (!list.includes(l)) list = guideByLesson(s.id)
+  const at = list.indexOf(l)
+  const turn = (i, next) => {
+    const target = list[i]
+    return target
+      ? btn(
+          next ? '下一条' + icon('arrow', 16) : icon('back', 16) + '上一条',
+          'guideLeaf:' + target.id,
+          next ? 'btn' : 'text'
+        )
+      : ''
+  }
+  st.list = list
+  const related = guideByLesson(s.id)
+  const neighbors = related.length > 1 ? related : guidePool().filter((t) => t.s.ch === s.ch)
+  const test = l.through ? 'guideLesson:' + s.id : 'guideExtra:' + s.id
+  const prev = turn(at - 1, false),
+    next = turn(at + 1, true)
+  const back = guideUrl(l.sub, 'find', guideQuery(st))
+  readLeaf(l)
+  $('app').innerHTML = `
+    <div class="guide-bar">
+      <a href="#/${esc(back)}" class="text muted">${icon('back', 17)}知识手册</a>
+      <div class="spacer"></div>
+      ${journalButton(l.id)}${leafSave(l)}
+    </div>
+    <div class="guide-fold">
+      <section class="surface guide-reading">
+       <header><div class="guide-kicker">${pixelArt(s.code, 32)}${esc(l.ref.heading)}<span>${esc(l.tag)}</span></div>
+       <h1>${esc(l.name)}</h1></header>
+       ${leafNotebook(l)}${leafKnowledge(l)}${bookReference(l)}
+      </section>
+      <section class="surface guide-assess" id="guideAssess">
+       <div class="guide-kicker">${pixelArt('pencil', 26)}随堂一题 <span class="guide-status" id="leafStatus">${leafBanner(l, true)}</span></div>
+       ${leafPrompt(l, shuffle([0, 1, 2]), false)}
+      </section>
+      <div class="guide-edge">${prev}<span>${at + 1} / ${list.length}</span>${next || btn('返回目录' + icon('list', 16), 'go:' + back, 'btn')}</div>
+      <div class="guide-related surface">
+        ${guideLessonCard(l)}
+        <section class="guide-neighbors">
+         <div class="rowhead"><h3>${pixelArt('book', 27)}${related.length > 1 ? '这关还用到' : '本章还用到'}</h3>${btn((l.through ? '合上讲解自测' : '拓展自测') + icon('play', 14), test, 'text')}</div>
+         <div>${
+           neighbors
+             .filter((t) => t !== l)
+             .slice(0, 8)
+             .map((t) =>
+               btn(
+                 esc((t.through ? '' : '拓展 · ') + t.name) + icon('right', 14),
+                 'go:' + guideUrl(l.sub, t.id),
+                 'text'
+               )
+             )
+             .join('') || btn('本章练习' + icon('right', 14), 'chapter:' + s.code, 'text')
+         }</div>
+         ${neighbors.length > 9 ? btn('查看全部 ' + neighbors.length + ' 条', 'go:' + guidePage(ss(), { x: related.length > 1 ? s.id : s.code }), 'text') : ''}
+        </section>
+      </div>
+    </div>`
+  const box = $('guideAssess')
+  for (const el of box.querySelectorAll('[data-forecast]'))
+    el.onclick = () => {
+      if (el.disabled || !box.isConnected) return
+      const pick = Number(el.dataset.forecast)
+      markLeaf(l, pick, false)
+      save()
+      $('leafStatus').innerHTML = leafBanner(l, true)
+      $('leafBeneath').innerHTML =
+        leafResponse(l, box, pick) +
+        `<div class="guide-actions">${pick === l.task.key ? btn('试试本关' + icon('right', 15), 'learn:' + s.id, 'text') : journalButton(l.id)}
+        ${next || btn(l.through ? '再练同关' : '拓展自测', test, 'btn')}</div>`
+      leafRevealFocus()
+    }
+}
+handlers.guideLeaf = (id) => {
+  const st = guideBrowse
+  st.page = Math.floor(
+    Math.max(
+      0,
+      st.list.findIndex((l) => l.id === id)
+    ) / guidePerPage
+  )
+  jump(guideUrl(ss(), id, guideQuery(st) || 'p=0'), true)
+}
+pages.handbook = (sub, what, raw) => {
+  const l = handbook[what]
+  if (l?.sub === ss()) return leafReader(l, raw)
+  if (what && what !== 'find') return jump(guideUrl(ss()), true)
+  guideHub(ss(), raw)
+}
+function guideDoor(s) {
+  const standard = guideLessonSet(s.id),
+    extended = guideLessonSet(s.id, true),
+    items = [...standard, ...extended]
+  if (!items.length) return ''
+  return `<details class="guide-at-lesson">
+      <summary>${pixelArt('book', 24)}<b>知识手册</b><small>本关 ${items.length} 条</small>${icon('down', 15)}</summary>
+      <div>${items.map((l) => btn(`<span>${l.through ? '' : '<small>拓展</small>'}${esc(l.name)}</span>${icon('right', 15)}`, 'go:' + guideUrl(s.sub, l.id), 'text')).join('')}</div>
+      <div class="actions">${standard.length ? btn('本关自测' + icon('play', 15), 'guideLesson:' + s.id, 'btn') : ''}${extended.length ? btn('拓展自测' + icon('play', 15), 'guideExtra:' + s.id, 'btn') : ''}${btn('查全部知识点', 'go:' + guideUrl(s.sub), 'text')}</div>
+    </details>`
+}
+function guideReviewDoor() {
+  const sub = ss(),
+    run = db.recitals[sub],
+    list = guidePool(),
+    due = list.filter(leafDue).length
+  return `<section class="guide-return">
+      ${cardsHeader('知识手册', 'go:' + guideUrl(sub), '查知识点')}
+      <div class="surface"><div>${pixelArt('book', 35)}
+        <div><b>${run ? '继续手册自测' : due ? due + ' 条待回顾' : '合上讲解自测'}</b>
+        <p>${run ? '上次已答 ' + run.picks.length + ' / ' + run.keys.length + ' 题' : due ? '做完再回看原理和易错条件。' : '从在学范围抽题，优先做薄弱考点。'}</p></div>
+      </div>${btn((run ? '继续' : due ? '开始回顾' : '抽测 ' + Math.min(8, guidePracticeSet().length) + ' 题') + icon('arrow', 15), run ? 'go:recite/' + sub : due ? 'guideDue' : 'guideScopeTest', 'btn')}</div>
+    </section>`
+}
+;
+// recital.js
+'use strict'
+// A short set has stable prompts, option orders, and answers. The learner can leave
+// between picking an option and moving on without being asked to answer twice.
+function openRecital(pool, label, limit = 8, random = true) {
+  const list = random ? guideRound(pool, limit) : pool.slice(0, 12)
+  if (!list.length) {
+    toast('这个范围暂时没有自测题。')
+    return
+  }
+  const sub = ss()
+  const submit = () => {
+    db.recitals[sub] = {
+      keys: list.map((l) => l.id),
+      order: list.map(() => shuffle([0, 1, 2])),
+      index: 0,
+      picks: [],
+      start: Date.now(),
+      title: label.slice(0, 96),
+    }
+    save()
+    jump('recite/' + sub)
+  }
+  const prev = db.recitals[sub]
+  if (prev) {
+    pop(
+      '有一组自测还没结束',
+      `<p>${esc(prev.title)}，已答 ${prev.picks.length} / ${prev.keys.length} 题。另开一组会结束上次自测，已做题的回顾日期和错题记录都会保留。</p>
+       <div class="actions">${btn('继续上次自测', 'go:recite/' + sub, 'btn primary')}<button type="button" class="btn" id="confirmRecital">另开 ${list.length} 题</button></div>`
+    )
+    $('confirmRecital').onclick = submit
+  } else submit()
+}
+handlers.guideLesson = (id) => openRecital(guideLessonSet(id), bySkill[id].name)
+handlers.guideExtra = (id) => openRecital(guideLessonSet(id, true), '拓展 · ' + bySkill[id].name)
+handlers.guideDue = () => openRecital(guidePool().filter(leafDue), '手册到期回顾')
+const guideInScope = () => [guidePracticeSet(), '在学范围 · ' + rangeName(ss(), currentScope())]
+const guideQuickPool = (st) =>
+  !st.scope && !st.target && !st.term.trim() && st.facet === 'all'
+    ? [...guideInScope(), true]
+    : [st.list, guideCaption(st), st.scope === 'current' && !st.term.trim() && st.facet === 'all']
+handlers.guideScopeTest = () => openRecital(...guideInScope())
+handlers.guideQuick = () => {
+  const [pool, label] = guideQuickPool(guideBrowse)
+  openRecital(pool, label)
+}
+handlers.guidePageTest = () =>
+  openRecital(guideBrowse.visible, '本页自测 · ' + guideTitle(guideBrowse), 12, false)
+handlers.guideChoose = () => {
+  const st = guideBrowse
+  const useCurrent = guideQuickPool(st)[2]
+  const other = [
+    st.list,
+    guideCaption(st) + (st.scope || st.term || st.target || st.facet !== 'all' ? '' : '（含选修）'),
+  ]
+  const pools = [
+    ...(useCurrent ? [guideInScope(), ...(st.scope === 'current' ? [] : [other])] : [other, guideInScope()]),
+    [st.visible, '本页'],
+    [guidePool().filter(leafDue), '所有到期项'],
+    [guidePool().filter(leafFailed), '等待辨析的手册题'],
+    [guidePool().filter((l) => leafLog(l).flag), '手册书签'],
+  ].filter(([p]) => p.length)
+  pop(
+    '手册自测',
+    `<div class="guide-choose">
+      <label for="reciteFrom">范围</label>
+      <select id="reciteFrom">${pools.map(([p, t], i) => `<option value="${i}">${esc(t)} · ${p.length} 条</option>`).join('')}</select>
+      <label for="reciteCount">本组题数</label><select id="reciteCount"></select>
+      <p>先看题，答完再看讲解。优先抽取待辨析与到期题，余下的按关卡薄弱点和真题统计挑选。</p>
+      <button type="button" class="btn primary" id="reciteStart">开始自测${icon('arrow', 16)}</button></div>`
+  )
+  const from = $('reciteFrom'),
+    count = $('reciteCount')
+  from.onchange = () => {
+    const max = Math.min(12, pools[+from.value][0].length)
+    count.innerHTML = Array.from(
+      { length: max },
+      (_, i) => `<option value="${i + 1}">${i + 1} 题</option>`
+    ).join('')
+    count.value = Math.min(max, 8)
+  }
+  from.onchange()
+  $('reciteStart').onclick = () => openRecital(...pools[+from.value], +count.value)
+}
+function recitalProgress(r, done = false) {
+  const total = r.keys.length
+  return `<div class="recital-track">
+      <b>第 ${r.index + 1} / ${total} 题</b>
+      <div>${r.keys
+        .map((id, i) => {
+          const label =
+            i < r.picks.length
+              ? r.picks[i] === handbook[id].task.key
+                ? '已答对'
+                : '需巩固'
+              : i === r.index && !done
+                ? '正在作答'
+                : '未作答'
+          return `<span title="第 ${i + 1} 题，${label}" aria-label="第 ${i + 1} 题，${label}" class="${i < r.picks.length ? (r.picks[i] === handbook[id].task.key ? 'hit' : 'miss') : i === r.index && !done ? 'now' : ''}"></span>`
+        })
+        .join('')}</div>
+    </div>`
+}
+function recitalPad(r) {
+  const saved = r.scratch?.[r.keys[r.index]]
+  return btn(
+    icon('pen', 16) + (saved && (saved.grid.length || saved.figure.length) ? '查看草稿' : '草稿纸'),
+    'reciteScratch',
+    'text pad-open'
+  )
+}
+handlers.reciteScratch = () => showDrawing(document.querySelector('#guideAssess .artboard svg'), 'grid')
+function recitalDrawing() {
+  const r = db.recitals[ss()]
+  if (!r) return null
+  r.scratch ??= {}
+  return (r.scratch[r.keys[r.index]] ??= { figure: [], grid: [] })
+}
+function paintRecital(r) {
+  const sub = ss(),
+    i = r.index,
+    l = handbook[r.keys[i]],
+    picked = r.picks.length > i
+  const exit = btn('保存并退出', 'go:' + guideUrl(sub), 'btn quiet')
+  $('app').innerHTML = `
+    <div class="guide-bar"><a class="text muted" href="#/${guideUrl(sub)}">${icon('back', 16)}知识手册</a><div class="spacer"></div>${exit}</div>
+    <article class="surface recital-desk">
+      <header><h1>${pixelArt('pencil', 30)}${subjects[sub]}自测</h1>${recitalProgress(r)}</header>
+      <div id="guideAssess">
+         <div class="recital-body">
+           <div>
+            <h2 class="guide-problem" tabindex="-1" id="recitalPrompt">${esc(l.task.prompt)}</h2>
+            ${guideFrame(l)}
+           </div>
+           <div class="recital-options">
+             <div class="guide-kicker">选出一个答案<small>A / B / C</small>${recitalPad(r)}</div>
+             ${probeOptions(l.task, r.order[i])}
+             <div id="leafBeneath" tabindex="-1">${btn('想不起来，看解析', 'guideSkip', 'text muted')}</div>
+           </div>
+         </div>
+         <div id="readAfter"></div>
+      </div>
+    </article>`
+  if (picked) return showRecitalAnswer(r, false)
+  for (const el of $('guideAssess').querySelectorAll('[data-forecast]'))
+    el.onclick = () => {
+      if (!el.disabled && el.isConnected) submitRecital(+el.dataset.forecast)
+    }
+}
+function submitRecital(pick) {
+  const r = db.recitals[ss()]
+  if (!r || r.index !== r.picks.length || route !== 'recite' || !$('recitalPrompt')) return
+  const l = handbook[r.keys[r.index]]
+  r.picks.push(pick)
+  markLeaf(l, pick, true)
+  save()
+  showRecitalAnswer(r, true)
+}
+function showRecitalAnswer(r, focus) {
+  const l = handbook[r.keys[r.index]],
+    pick = r.picks[r.index],
+    win = pick === l.task.key
+  const box = $('guideAssess')
+  const progress = document.querySelector('.recital-track')
+  if (progress) progress.outerHTML = recitalProgress(r)
+  $('leafBeneath').innerHTML =
+    leafResponse(l, box, pick) +
+    `<div class="guide-actions">${btn('看原理' + icon('down', 15), 'readBelow', 'text')}${action(r.index + 1 === r.keys.length ? '查看结果' : '下一题', 'reciteNext')}</div>`
+  $('readAfter').innerHTML = `<details class="after-reason" ${win ? '' : 'open'}><summary>
+      ${pixelArt(l.s.code, 31)}<span>${esc(l.name)}</span>${icon('down', 16)}</summary>
+      <div class="after-body">${leafKnowledge(l)}
+       <div>${leafNotebook(l)}<div class="guide-bar">${journalButton(l.id)}${leafSave(l)}</div>
+       ${guideLessonCard(l)}${bookReference(l)}</div></div></details>`
+  if (focus) leafRevealFocus()
+}
+handlers.readBelow = () => {
+  const block = $('readAfter').querySelector('details')
+  block.open = true
+  block.querySelector('summary').focus({ preventScroll: true })
+  block.scrollIntoView({ block: 'start' })
+}
+handlers.guideSkip = () => submitRecital(-1)
+handlers.reciteNext = () => {
+  const sub = ss(),
+    r = db.recitals[sub]
+  if (!r || r.index >= r.picks.length) return
+  if (r.index + 1 === r.keys.length) {
+    const { scratch, ...result } = r
+    db.guideRecaps[sub] = { ...result, finished: today() }
+    delete db.recitals[sub]
+    save()
+    jump('recite/' + sub + '/last', true)
+    return
+  }
+  r.index++
+  save()
+  paintRecital(r)
+  window.scrollTo(0, 0)
+  $('recitalPrompt').focus({ preventScroll: true })
+}
+function recapRecital(r) {
+  const misses = r.keys.filter((id, i) => handbook[id].task.key !== r.picks[i])
+  const sorted = [...misses, ...r.keys.filter((id) => !misses.includes(id))]
+  const row = (id) => {
+    const l = handbook[id],
+      pick = r.picks[r.keys.indexOf(id)],
+      win = pick === l.task.key
+    return `<details class="recap-leaf">
+        <summary><span class="${win ? '' : 'rust'}">${icon(win ? 'check' : 'repeat', 17)}</span>
+          <b>${esc(l.name)}</b>${icon('down', 16)}</summary>
+        <p>${esc(l.task.prompt)}</p>${guideFrame(l)}${win ? '' : `<p class="rust">${pick < 0 ? '这道题没有作答' : '你的选择　' + esc(l.task.options[pick])}</p>`}
+        <p><strong>参考答案　${esc(l.task.options[l.task.key])}</strong></p>
+        <p>${esc(l.task.explanation)}</p>
+        <div class="guide-actions">${btn('回到手册' + icon('arrow', 16), 'go:' + guideUrl(l.sub, id), 'text')}${journalButton(id)}</div></details>`
+  }
+  $('app').innerHTML = `<article class="surface recital-finish">
+      <header>${pixelArt(misses.length ? 'idea' : 'badge', 50)}
+       <div><small>${dayLabel(r.finished)}　·　${esc(r.title)}</small><h1>答对 ${r.keys.length - misses.length} / ${r.keys.length} 题</h1></div>
+      </header>
+      <p>${misses.length ? '先看需要巩固的题。换一下选项顺序，再试一次。' : '答对的知识点已安排间隔回顾。下一步可以把原理放回关卡里练。'}</p>
+      <div class="actions">${misses.length ? btn('再测这 ' + misses.length + ' 题' + icon('repeat', 16), '', 'btn primary', 'id="recallMisses"') : action('去关卡地图', 'go:course')}
+       ${btn('知识手册', 'go:' + guideUrl(), 'btn')}${btn('查看日程', 'calendar', 'text')}${btn('打印本组', '', 'text', 'id="recitePaper"')}</div>
+      ${sorted.map(row).join('')}</article>`
+  if ($('recallMisses'))
+    $('recallMisses').onclick = () =>
+      openRecital(
+        misses.map((k) => handbook[k]),
+        '重测 · ' + r.title.replace(/^重测 · /, ''),
+        12
+      )
+  $('recitePaper').onclick = () =>
+    printGuide(
+      r.keys.map((k) => handbook[k]),
+      r.order
+    )
+  window.scrollTo(0, 0)
+  $('app').focus({ preventScroll: true })
+}
+pages.recite = (sub, mode) => {
+  if (mode === 'last' && db.guideRecaps[ss()]) return recapRecital(db.guideRecaps[ss()])
+  const r = db.recitals[ss()]
+  if (!r) return jump(guideUrl(), true)
+  paintRecital(r)
+}
+document.addEventListener('keydown', (e) => {
+  if (
+    !['recite', 'handbook'].includes(route) ||
+    e.ctrlKey ||
+    e.altKey ||
+    e.metaKey ||
+    e.isComposing ||
+    e.repeat ||
+    $('modal').open ||
+    !$('guideAssess')
+  )
+    return
+  const k = e.key.toLowerCase()
+  if (k === 'enter' && route === 'recite' && e.target === $('leafBeneath')) {
+    e.preventDefault()
+    handlers.reciteNext()
+  }
+  const i = ['a', 'b', 'c'].indexOf(k)
+  if (i < 0) return
+  const opt = $('guideAssess').querySelectorAll('[data-forecast]')[i]
+  if (opt && !opt.disabled) {
+    e.preventDefault()
+    opt.click()
+  }
+})
+function printGuide(list, orders = list.map(() => shuffle([0, 1, 2])), withKeys = false) {
+  const question = (l, i) => {
+    const t = l.task
+    return `<section class="leaf-print">
+        <div><b>${i + 1}．${esc(t.prompt)}</b><ol type="A">${orders[i].map((k) => `<li>${esc(t.options[k])}</li>`).join('')}</ol></div>
+        ${guideIllustration(l)}</section>`
+  }
+  const answer = (
+    l,
+    i
+  ) => `<section class="leaf-key"><b>${i + 1}．${'ABC'[orders[i].indexOf(l.task.key)]}　${esc(l.name)}</b>
+      <p>${esc(l.task.explanation)}</p><p>注意　${esc(l.limit)}</p></section>`
+  paperPreview(
+    '手册自测题单',
+    subjects[ss()] + ' · 知识手册',
+    `<h2>自测　${list.length} 题</h2><p>姓名　　　　　　　　　日期　　　　　　　每题选出一个答案。</p>
+        ${list.map(question).join('')}
+        ${withKeys ? `<div class="guide-answer-print"><h2>参考答案与解析</h2>${list.map(answer).join('')}</div>` : ''}`,
+    btn((withKeys ? '隐藏答案' : '附答案与解析') + icon('sheet', 16), '', 'btn', 'id="guidePaperToggle"')
+  )
+  $('guidePaperToggle').onclick = () => printGuide(list, orders, !withKeys)
+}
+handlers.guidePrint = () => printGuide(guideBrowse.visible)
+;
 // notebook.js
 'use strict'
 const bookTabs = [
@@ -32408,7 +42181,7 @@ const bookTips = [
   '还记得上次错在哪里吗？隔几天再试一次，看看能不能独立完成。',
   '收藏的题可以自由组卷。取消收藏不会清除答题记录。',
   '这些题上次用过提示。合上讲解，试试自己找出第一步。',
-  '来自变式、真题对读、综合题、灯塔和实验追问。重新判断正确后移出这里，四阶成绩单独计算。',
+  '来自变式、真题对读、综合题、灯塔、手册和实验追问。重新判断正确后移出这里，四阶成绩单独计算。',
   '记录课堂上的想法、做题时的提醒和实验结论。点开一条就能回到原处。',
 ]
 const bookBlanks = [
@@ -32503,10 +42276,21 @@ function savedNotices() {
       q = questions[key],
       paper = pastItems[key],
       caseFile = caseFiles[key],
-      s = q?.s || bySkill[key] || bySkill[paper?.ids[0]] || caseFile?.tasks[0].s
+      leaf = handbook[key],
+      s = leaf?.s || q?.s || bySkill[key] || bySkill[paper?.ids[0]] || caseFile?.tasks[0].s
     const code = lab?.[0] || s?.code
     if (!code || code[0] !== ss()) continue
-    const kind = caseFile ? '综合题笔记' : paper ? '真题笔记' : lab ? '实验结论' : q ? '解题笔记' : '课堂笔记'
+    const kind = leaf
+      ? '手册笔记'
+      : caseFile
+        ? '综合题笔记'
+        : paper
+          ? '真题笔记'
+          : lab
+            ? '实验结论'
+            : q
+              ? '解题笔记'
+              : '课堂笔记'
     list.push({
       key,
       code,
@@ -32514,9 +42298,20 @@ function savedNotices() {
       kind,
       text,
       caseFile,
-      title: caseFile ? caseFile.title : paper ? examLabel(paper) : lab ? lab[1] : s.name,
+      leaf,
+      title: leaf ? leaf.name : caseFile ? caseFile.title : paper ? examLabel(paper) : lab ? lab[1] : s.name,
       paper,
-      clue: caseFile ? caseFile.tasks[3].text : paper ? paper.task : lab ? lab[2] : q ? q.text : s.lead,
+      clue: leaf
+        ? leaf.task.prompt
+        : caseFile
+          ? caseFile.tasks[3].text
+          : paper
+            ? paper.task
+            : lab
+              ? lab[2]
+              : q
+                ? q.text
+                : s.lead,
       q,
       s,
       lab,
@@ -32525,7 +42320,7 @@ function savedNotices() {
   return list.sort((a, b) => b.day - a.day)
 }
 function pendingChecks() {
-  const list = [...pendingComparisons(), ...pendingCaseChecks()]
+  const list = [...pendingComparisons(), ...pendingCaseChecks(), ...pendingLeaves()]
   for (const s of subSkills()) {
     const past = db.probes[s.id],
       m = changes[s.id]
@@ -32617,6 +42412,8 @@ function visibleCards(cards = errorCards(errorTab)) {
 }
 const errList = () => (errorTab < 4 ? visibleCards().map((e) => e.q) : [])
 function returnToSource(entry) {
+  if (entry.leaf)
+    return btn('回到手册' + icon('right', 16), 'go:handbook/' + ss() + '/' + entry.leaf.id, 'text')
   if (entry.paper) return btn('回看原题' + icon('right', 16), itemAct(entry.paper), 'text')
   if (entry.caseFile) return btn('回看综合题' + icon('right', 16), casePath(entry.caseFile), 'text')
   if (entry.pair) return btn('回看对读' + icon('right', 16), 'go:pairs/' + ss() + '/' + entry.pair.id, 'text')
@@ -32694,14 +42491,14 @@ function notebookPanel(entry) {
      entry.q
        ? folioQuestion(entry, true)
        : `<p class="folio-stem">${esc(entry.clue)}</p><div class="folio-end">${returnToSource(entry)}
-     ${entry.lab ? btn('实验报告' + icon('sheet', 16), 'labReport:' + entry.key.split('-')[1], 'text') : btn('开始闯关' + icon('arrow', 16), 'learn:' + (entry.paper?.ids[0] || entry.caseFile?.tasks[0].s.id || entry.key), 'text')}</div>`
+     ${entry.lab ? btn('实验报告' + icon('sheet', 16), 'labReport:' + entry.key.split('-')[1], 'text') : btn('开始闯关' + icon('arrow', 16), 'learn:' + (entry.paper?.ids[0] || entry.caseFile?.tasks[0].s.id || entry.leaf?.s.id || entry.key), 'text')}</div>`
    }`
     )
   return (
     head +
     `<div id="checkAgain">
    ${entry.task.setup ? `<p>${esc(entry.task.setup)}</p>` : ''}
-   ${entry.pair ? pairedFigure(entry.pair, entry.i) : ''}<h3 class="probe-prompt">${esc(entry.task.prompt)}</h3>${probeOptions(entry.task, shuffle(entry.task.options.map((a, i) => i)))}
+   ${entry.leaf ? guideFrame(entry.leaf) : ''}${entry.pair ? pairedFigure(entry.pair, entry.i) : ''}<h3 class="probe-prompt">${esc(entry.task.prompt)}</h3>${probeOptions(entry.task, shuffle(entry.task.options.map((a, i) => i)))}
    <div class="forecast-reveal"></div></div><div class="folio-end">${returnToSource(entry)}</div>`
   )
 }
@@ -32762,7 +42559,10 @@ function viewNotebookPage(item) {
   for (const b of box.querySelectorAll('[data-forecast]'))
     b.onclick = () => {
       const choice = +b.dataset.forecast
-      if (item.caseFile) correctCaseCheck(item, choice)
+      if (item.leaf) {
+        markLeaf(item.leaf, choice, true)
+        save()
+      } else if (item.caseFile) correctCaseCheck(item, choice)
       else if (item.pair) correctComparison(item.pair, item.i, choice)
       else if (item.index !== undefined) {
         const log = labLog(item.index)
@@ -33231,6 +43031,7 @@ function weekQueue() {
   const solve = new Map(upcoming()),
     memory = recallSchedule(),
     apply = caseSchedule(),
+    handbookPlan = guideSchedule(),
     originals = new Map()
   for (const it of sheetRecall()) {
     const d = Math.max(0, db.originals[it.key].due - today())
@@ -33244,9 +43045,10 @@ function weekQueue() {
       exam = memory.get(d)?.exam || []
     const original = originals.get(d) || []
     const scenarios = apply.get(d) || []
-    const total = qs.length + lesson.length + exam.length + original.length + scenarios.length
+    const leaves = handbookPlan.get(d) || []
+    const total = qs.length + lesson.length + exam.length + original.length + scenarios.length + leaves.length
     const date = new Date((today() + d) * 86400000)
-    result.push({ d, qs, lesson, exam, original, scenarios, total, date })
+    result.push({ d, qs, lesson, exam, original, scenarios, leaves, total, date })
   }
   return result
 }
@@ -33260,8 +43062,8 @@ function dayBar(queue) {
   const max = Math.max(1, ...days.map((d) => d.total))
   return `<div class="due-days" role="group" aria-label="未来七天复习安排">
   ${days
-    .map(({ d, qs, lesson, exam, original, scenarios, total, date }) => {
-      const title = `${dayStamp(today() + d)}　练习 ${qs.length} 题，原理 ${lesson.length} 项，真题口述 ${exam.length} 项，原卷 ${original.length} 题，综合变式 ${scenarios.length} 题`
+    .map(({ d, qs, lesson, exam, original, scenarios, leaves, total, date }) => {
+      const title = `${dayStamp(today() + d)}　练习 ${qs.length} 题，原理 ${lesson.length} 项，真题口述 ${exam.length} 项，原卷 ${original.length} 题，综合变式 ${scenarios.length} 题，手册自测 ${leaves.length} 条`
       return btn(
         `<small>${weekDayLabel(d)}</small>
     <span class="due-count">${total || '—'}</span>
@@ -33273,7 +43075,7 @@ function dayBar(queue) {
       )
     })
     .join('')}</div>
-  <div class="chart-label"><span>练习与原卷</span><span>口述回忆</span><small>数字为到期项数</small></div>`
+  <div class="chart-label"><span>练习与自测</span><span>口述回忆</span><small>数字为到期项数</small></div>`
 }
 function upcomingPanel(queue) {
   return `<section class="revision-calendar"><div class="rowhead">
@@ -33282,7 +43084,7 @@ function upcomingPanel(queue) {
 }
 function todayReview(queue) {
   const run = currentRun()
-  const { qs, lesson, exam, original, scenarios } = queue[0],
+  const { qs, lesson, exam, original, scenarios, leaves } = queue[0],
     wrong = subQuestions().filter(missed)
   const checks = pendingChecks().length
   const transfer = qs.filter((q) => q.level === 4 && !stat(q).attempts).length
@@ -33318,6 +43120,10 @@ function todayReview(queue) {
         .filter(Boolean)
         .join('、') + '。先遮住答案，独立复述依据。'
     call = action('开始回忆', 'sprintDue:' + (lesson.length ? 'lesson' : 'exam'))
+  } else if (leaves.length) {
+    name = leaves.length + ' 条手册自测到期'
+    desc = '合上讲解再判断，答完后回到易错条件核对。'
+    call = action('自测回顾', 'guideDue')
   } else if (wrong.length) {
     name = `${wrong.length} 题待订正`
     desc = '今天的到期任务已清空。可以回看做错的题目，先检查最容易漏掉的条件。'
@@ -33341,7 +43147,8 @@ function todayReview(queue) {
   const side =
     (run && queue[0].total) ||
     ((qs.length || recall) && original.length) ||
-    (scenarios.length && qs.length + original.length + recall)
+    (scenarios.length && qs.length + original.length + recall) ||
+    (leaves.length && queue[0].total > leaves.length)
       ? btn('查看到期任务', 'dayQueue:0', 'text')
       : qs.length && recall
         ? btn('另有 ' + recall + ' 项回忆', 'dayQueue:0', 'text')
@@ -33358,7 +43165,7 @@ handlers.intervals = () =>
  <div class="interval-sequence" aria-label="逐步拉开复习间隔">${[1, 3, 7, 14, 30].map((n, i) => `${i ? icon('right', 14) : ''}<b>${n} 天</b>`).join('')}</div>
  <h3>答题</h3><p>独立答对后，按上面的间隔回顾。做错、跳过或使用提示，次日再练。首次做过某关的训练题满 7 天后，会有一道新情境迁移题。</p>
  <h3>原卷作答</h3><p>与练习题采用同样的间隔，单独按正确选项核对。改正一道原题后，次日再复习。</p><h3>口述回忆</h3><p>能独立说出第一步或原理，也会按上面的间隔复习。选择“再想一遍”会留在当日。回忆自评不影响闯关成绩。</p>
- <h3>综合变式</h3><p>完成同专题的第一题后，隔 3 天提醒练另一题。可以提前练完，已完成就不再提醒。</p><h3>误区辨析</h3><p>课堂变式、灯塔挑战、实验追问、真题对读和综合题暴露的易错点，集中在错题本的“易混判断”。答对后移出。</p></div>`
+ <h3>综合变式</h3><p>完成同专题的第一题后，隔 3 天提醒练另一题。可以提前练完，已完成就不再提醒。</p><h3>手册自测</h3><p>答错或跳过先留在今天。看过讲解再答对，次日独立重测。隔日合上讲解答对，会逐步拉开间隔。</p><h3>误区辨析</h3><p>课堂变式、灯塔挑战、实验追问、真题对读和综合题暴露的易错点，集中在错题本的“易混判断”。答对后移出。</p></div>`
   )
 handlers.calendar = () => {
   const days = weekQueue().filter((day) => day.total)
@@ -33366,10 +43173,10 @@ handlers.calendar = () => {
     '全部日程',
     `<p>今天包含逾期项。计划随作答更新，点开日期可查看具体内容。</p>` +
       (days
-        .map(({ d, qs, lesson, exam, original, scenarios, total }) =>
+        .map(({ d, qs, lesson, exam, original, scenarios, leaves, total }) =>
           btn(
             `<div><b>${dayStamp(today() + d)}　${weekDayLabel(d)}</b>
-       <small>练习 ${qs.length}　·　原理 ${lesson.length}　·　真题口述 ${exam.length}　·　原卷 ${original.length}${scenarios.length ? '　·　综合 ' + scenarios.length : ''}</small></div>
+       <small>练习 ${qs.length}　·　原理 ${lesson.length}　·　真题口述 ${exam.length}　·　原卷 ${original.length}${scenarios.length ? '　·　综合 ' + scenarios.length : ''}${leaves.length ? '　·　手册 ' + leaves.length : ''}</small></div>
        <span>${total} 项</span>${icon('right', 16)}`,
             'dayQueue:' + d,
             'reportrow'
@@ -33381,7 +43188,7 @@ handlers.calendar = () => {
 }
 handlers.dayQueue = (value) => {
   const d = +value
-  const { qs, lesson, exam, original, scenarios, total } = weekQueue()[d]
+  const { qs, lesson, exam, original, scenarios, leaves, total } = weekQueue()[d]
   const section = (name, list, what, target) => {
     if (!list.length) return ''
     const data = [...new Set(list.map(what))]
@@ -33395,6 +43202,7 @@ handlers.dayQueue = (value) => {
    ${section('练习题', qs, (q) => q.s.name + (q.level === 4 ? ' · 迁移' : ''), 'due')}
    ${section('原卷选择题', original, (it) => examLabel(it), sheetAct('due-' + ss()))}
    ${section('综合变式', scenarios, (f) => f.title, scenarios.length ? casePath(scenarios[0]) : '')}
+   ${section('手册自测', leaves, (l) => l.name, 'guideDue')}
    ${section('原理回忆', lesson, (s) => s.name, 'sprintDue:lesson')}
    ${section('真题起手式', exam, (it) => examLabel(it), 'sprintDue:exam')}
    <div class="actions">${btn(icon('time', 16) + '全部日程', 'calendar', 'text')}${btn('如何排期', 'intervals', 'text')}</div></div>`
@@ -33576,7 +43384,7 @@ pages.review = () => {
        )
        .join('')}</div></section>
     ${pathsPane()}</div>
-    <aside>${weakChapterPanel()}${recallPanel()}${chapterAtlas()}</aside>
+    <aside>${weakChapterPanel()}${recallPanel()}${guideReviewDoor()}${chapterAtlas()}</aside>
    </div>`
 }
 
@@ -34092,6 +43900,9 @@ handlers.restore = () =>
           'treks',
           'pairs',
           'cases',
+          'guideLog',
+          'recitals',
+          'guideRecaps',
           'originals',
           'examWork',
           'sheets',
@@ -34155,6 +43966,7 @@ handlers.restore = () =>
       !validTreks(x.treks) ||
       !validPairs(x.pairs) ||
       !validCases(x.cases) ||
+      !validHandbook(x) ||
       !validAnswerSheets(x) ||
       !validReading(x.examWork) ||
       !validBenches(x.benches) ||
@@ -34185,7 +43997,9 @@ handlers.restore = () =>
       '恢复本机记录',
       '<p>备份中有 ' +
         Object.keys(x.answers).length +
-        ' 道题的学习记录和 ' +
+        ' 道训练题的记录、' +
+        Object.values(x.guideLog || {}).filter((log) => log.tries).length +
+        ' 条手册自测记录和 ' +
         x.custom.length +
         ' 道自编题。恢复后，本机现有记录将被替换。</p><div class="actions">' +
         btn('取消', 'close') +

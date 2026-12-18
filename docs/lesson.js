@@ -243,6 +243,7 @@ pages.lesson = (id) => {
         <div class="method-strip"><div><b>${icon('bolt', 17)}解题依据</b><strong>${esc(s.rule)}</strong></div>
         <div><b>${icon('target', 17)}易错条件</b><span>${esc(s.trap)}</span></div></div>
       </article>
+      ${guideDoor(s)}
       <div class="studygrid">
         <section>
           ${

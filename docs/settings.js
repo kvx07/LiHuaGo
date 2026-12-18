@@ -199,6 +199,9 @@ handlers.restore = () =>
           'treks',
           'pairs',
           'cases',
+          'guideLog',
+          'recitals',
+          'guideRecaps',
           'originals',
           'examWork',
           'sheets',
@@ -262,6 +265,7 @@ handlers.restore = () =>
       !validTreks(x.treks) ||
       !validPairs(x.pairs) ||
       !validCases(x.cases) ||
+      !validHandbook(x) ||
       !validAnswerSheets(x) ||
       !validReading(x.examWork) ||
       !validBenches(x.benches) ||
@@ -292,7 +296,9 @@ handlers.restore = () =>
       '恢复本机记录',
       '<p>备份中有 ' +
         Object.keys(x.answers).length +
-        ' 道题的学习记录和 ' +
+        ' 道训练题的记录、' +
+        Object.values(x.guideLog || {}).filter((log) => log.tries).length +
+        ' 条手册自测记录和 ' +
         x.custom.length +
         ' 道自编题。恢复后，本机现有记录将被替换。</p><div class="actions">' +
         btn('取消', 'close') +

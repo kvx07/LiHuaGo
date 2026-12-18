@@ -7,7 +7,8 @@ function validJournal(x, ids) {
           Object.hasOwn(notes, key) ||
           !!labNotes(key) ||
           Object.hasOwn(pastItems, key) ||
-          !!caseFiles[key]) &&
+          !!caseFiles[key] ||
+          !!handbook[key]) &&
         n &&
         typeof n.text === 'string' &&
         n.text.length <= 720 &&
@@ -51,6 +52,7 @@ function writeToJournal(key, value) {
     $('labNoteSlot').innerHTML = journalText(key)
   if ($('itemNoteSlot') && route === 'item' && readingOriginal?.key === key)
     $('itemNoteSlot').innerHTML = journalText(key)
+  if ($('guideNote') && $('guideNote').dataset.key === key) $('guideNote').innerHTML = journalText(key)
   if ($('noteSlot') && route === 'lesson' && args[0] === key) $('noteSlot').innerHTML = journalText(key)
 }
 function editJournal(key, extra = '') {
@@ -58,18 +60,31 @@ function editJournal(key, extra = '') {
     lab = labNotes(key),
     paper = pastItems[key],
     combined = caseFiles[key],
-    s = q?.s || bySkill[key] || bySkill[paper?.ids[0]]
+    leaf = handbook[key],
+    s = leaf?.s || q?.s || bySkill[key] || bySkill[paper?.ids[0]]
   if (!s && !lab && !combined) return
   const value = [db.journal[key]?.text || '', extra.trim()].filter(Boolean).join('\n')
-  const clue = combined ? combined.tasks[3].text : paper ? paper.task : lab ? lab[2] : q ? q.text : s.lead
-  pop(
-    combined
-      ? combined.title + ' · 综合题笔记'
+  const clue = leaf
+    ? leaf.task.prompt
+    : combined
+      ? combined.tasks[3].text
       : paper
-        ? examLabel(paper) + ' · 真题笔记'
+        ? paper.task
         : lab
-          ? lab[1] + ' · 实验结论'
-          : s.name + (q ? ' · 解题笔记' : ' · 课堂笔记'),
+          ? lab[2]
+          : q
+            ? q.text
+            : s.lead
+  pop(
+    leaf
+      ? leaf.name + ' · 手册笔记'
+      : combined
+        ? combined.title + ' · 综合题笔记'
+        : paper
+          ? examLabel(paper) + ' · 真题笔记'
+          : lab
+            ? lab[1] + ' · 实验结论'
+            : s.name + (q ? ' · 解题笔记' : ' · 课堂笔记'),
     `<div class="jot-dialog"><p>${esc(clue)}</p>
     <label for="jotField">${lab ? '用哪组观察或读数支持你的结论？' : q ? '哪条条件最容易忽略？' : '再遇到这种题，准备先做什么？'}</label>
     <textarea id="jotField" data-key="${esc(key)}" rows="5" maxlength="720" placeholder="${lab ? '控制……不变，我观察到……。据此判断……。还可能受……影响。' : q ? '下次先检查……' : '用自己的话写下判断依据或第一步……'}">${esc(value)}</textarea>

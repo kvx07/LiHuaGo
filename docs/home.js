@@ -123,6 +123,16 @@ function homeLog() {
         dueCount ? '开始回顾' : '阶段 / 一轮 / 二轮',
         dueCount ? 'due' : 'go:review',
       ],
+      [
+        'book',
+        '知识手册',
+        db.recitals[sub]
+          ? '继续自测'
+          : guidePool(sub).filter(leafDue).length
+            ? guidePool(sub).filter(leafDue).length + ' 条到期'
+            : '查原理与自测',
+        db.recitals[sub] ? 'go:recite/' + sub : 'go:handbook/' + sub,
+      ],
       ['pencil', '真题起手式', '练习第一步', 'sprint:exam'],
       ['compass', db.focus[sub] ? '重新诊断' : '入岛诊断', '6 道题', 'diag'],
     ]

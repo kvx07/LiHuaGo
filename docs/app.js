@@ -139,7 +139,8 @@ function render(scroll = true) {
         : target === 'experiment'
           ? experimentsList[Number(detail)]?.[0]?.[0]
           : stations[target]?.[0]
-  if (['exams', 'expedition', 'pairs', 'sheet', 'item', 'cases'].includes(route)) deep = target
+  if (['exams', 'expedition', 'pairs', 'sheet', 'item', 'cases', 'handbook', 'recite'].includes(route))
+    deep = target
   if (route === 'errors') deep = detail
   if (route === 'course') deep = chapters[target]?.sub
   if (['P', 'C'].includes(deep) && deep !== db.subject) {
@@ -149,17 +150,21 @@ function render(scroll = true) {
   const playing = route === 'run'
   const current =
     navs.find((v) => v[0] === route) ||
-    (route === 'item'
-      ? ['item', '真题研读']
-      : route === 'sheet'
-        ? ['sheet', '真题实战']
-        : route === 'expedition'
-          ? ['expedition', '灯塔挑战']
-          : route === 'pairs'
-            ? ['pairs', '真题对读']
-            : route === 'cases'
-              ? ['cases', '跨章综合题']
-              : null)
+    (route === 'handbook'
+      ? ['handbook', handbook[args[1]]?.name || '知识手册']
+      : route === 'recite'
+        ? ['recite', '手册自测']
+        : route === 'item'
+          ? ['item', '真题研读']
+          : route === 'sheet'
+            ? ['sheet', '真题实战']
+            : route === 'expedition'
+              ? ['expedition', '灯塔挑战']
+              : route === 'pairs'
+                ? ['pairs', '真题对读']
+                : route === 'cases'
+                  ? ['cases', '跨章综合题']
+                  : null)
   document.title =
     (route === 'lesson'
       ? bySkill[args[0]]?.name || '知识讲解'
@@ -183,7 +188,7 @@ function render(scroll = true) {
               k +
               '" ' +
               (route === k ||
-              (route === 'lesson' && k === 'course') ||
+              (['lesson', 'handbook', 'recite'].includes(route) && k === 'course') ||
               (['pairs', 'sheet', 'item'].includes(route) && k === 'exams') ||
               (route === 'cases' && k === 'review') ||
               (route === 'expedition' && k === 'home')
@@ -263,7 +268,7 @@ handlers.sub = (k) => {
             ? 'course'
             : route === 'item'
               ? 'exams/' + k
-              : ['expedition', 'pairs', 'sheet', 'cases'].includes(route)
+              : ['expedition', 'pairs', 'sheet', 'cases', 'handbook', 'recite'].includes(route)
                 ? route + '/' + k
                 : navs.some((a) => a[0] === route)
                   ? route

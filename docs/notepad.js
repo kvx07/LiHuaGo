@@ -16,6 +16,7 @@ function figureFrame(raw, caption = '放大图示') {
 }
 function workingDrawing() {
   if (route === 'cases') return caseDrawing()
+  if (route === 'recite' && $('recitalPrompt')) return recitalDrawing()
   if (route !== 'run') return null
   const r = currentRun()
   if (!r) return null
@@ -166,6 +167,7 @@ function showDrawing(original, initial) {
     save()
     const toggle = document.querySelector('.pad-open')
     if (toggle && route === 'run') toggle.outerHTML = padButton(currentQ())
+    if (toggle && route === 'recite') toggle.outerHTML = recitalPad(db.recitals[ss()])
   }
   function changeZoom(value) {
     const x = (scroll.scrollLeft + scroll.clientWidth / 2 - 10) / viewport.clientWidth

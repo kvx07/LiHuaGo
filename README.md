@@ -8,6 +8,8 @@
 
 - **第一次用**　在学习台切换科目，做 6 题入岛诊断。按学校进度选择必修第一册、全部必修、完整主线，或指定具体学到哪一章。诊断只是一次短测，推荐依据是这次暴露的薄弱点。
 - **跟课学习**　按册、章选关或搜索知识点。读原理、看图推演，先预测再拖变量验证，或比较不同条件的现象。161 节课含 114 个可以调参的模型和 47 组条件对照，另有 256 道预测与辨析。可遮住讲解自测，写下第一步，保存课堂笔记。
+- **知识手册**　[物理 221 条](https://kvx07.github.io/LiHuaGo/#/handbook/P)与[化学 280 条](https://kvx07.github.io/LiHuaGo/#/handbook/C)各自按模块、课标条目、在学范围、书签和复习状态筛选。每条含结论、推理、易错条件、一道配图自测和关联关卡。可以搜“动量 反弹”或“Fe3+ 检验”，也可按页打印，另附答案。选修拓展另有自测入口。
+- **手册自测**　默认从学过的范围抽至多 8 道，也能自选 1 至 12 道。答后才显示解析，支持 A、B、C 键，答完按回车进入下一题。草稿、图示标注与选项顺序保留到本组结束，每科可重看最近一份结果。答错或跳过会进入错题本，先看讲解再答对的次日再测。当天重测和提前重测不延后原定回顾日。
 - **灯塔挑战**　试试[物理](https://kvx07.github.io/LiHuaGo/#/expedition/P)和[化学](https://kvx07.github.io/LiHuaGo/#/expedition/C)的短途挑战。答对一道推进一段，答错后换题检验关键条件。另备 161 道纠偏题。挑战表现与主线独立作答分开记录。
 - **原卷实战**　进入[物理选择题](https://kvx07.github.io/LiHuaGo/#/sheet/P)或[化学选择题](https://kvx07.github.io/LiHuaGo/#/sheet/C)，按年份、地区选卷，也能从一个考点抽题或混编选练。点开物理学生卷的题页，支持 PDF 阅读器的浏览器还可在页面里对照本地文件。化学可按需显示题图，手机可横向全屏作答。独立计时、标记、改选、记演算或打印空白答题卡。选项完全一致才计对，不折算卷面分。错题和空题会进入错题本，单独安排间隔回顾。两科共保留最近 32 次交卷详情。
 - **研读原卷**　每道题都能单独打开，例如[单摆与水平圆周运动比较](https://kvx07.github.io/LiHuaGo/#/item/P/P2026-北京-18)。先独立写下关系式或关键判断，再展开速解、检查适用条件、整理笔记。综合题按自己的解题步骤对照，口述回忆与原卷作答分开记录。
@@ -26,6 +28,8 @@
 | 化学 | 20 | 69 | 80 | 400 |
 
 依据人教版高中教材常用册次，另设 6 个选修模块或系列及 6 个综合专题。实验与选修分类参照[教育部发布的课程方案和课程标准（2017 年版 2020 年修订）](https://www.moe.gov.cn/srcsite/A26/s8001/202006/t20200603_462199.html)。练习包含 805 道原创分阶题和延迟迁移题。章节地图强调可考查的核心技能，具体考试范围以所在地区、当届要求为准。
+
+[手册与课程对照表](data/coverage.csv)列出课标索引、起始印刷页、关联考点和抽测起点。物理按 137 条内容要求编排，必修、选择性必修各 85 条讲解，另有 51 条选修拓展。化学按 73 个二级条目或选修主题编排，必修 95 条、化学反应原理 62 条、物质结构与性质 40 条、有机化学基础 56 条、选修拓展 27 条。课标条目下的例子与教学建议采用代表性问题，具体教材章节名可能不同。手册条目沿用关联关卡的统计，未给单条公式单列考频。
 
 ## 近五年真题与选课顺序
 
@@ -58,6 +62,8 @@ GitHub Pages 从 main 分支的 docs 目录发布。浏览器端无需外部依�
 node tools/validate.mjs
 node tools/check_models.mjs
 node tools/check_steps.mjs
+node tools/check_handbook.mjs
+python3 tools/handbook.py
 node tools/check_cases.mjs
 python3 tools/cases.py
 node tools/check_benches.mjs
@@ -72,6 +78,8 @@ python3 -m http.server 3000 --directory docs
 ```
 
 专项浏览器测试还包括 `mistakes.py` 错因反馈， `voyage.py` 图形与动画，`check_probes.py` 交互推演，`expedition.py` 灯塔挑战，`check_lab_art.py`、`lab_journal.py`、`lab_reports.py` 实验，`notebook.py` 错题本，`timed.py` 交卷，`revision.py` 复习，`results.py` 复盘，`storage.py` 存档与多标签页，`pairs.py` 真题对读，`archive.py` 逐题研读与检索，`sheets.py` 原卷作答与复习，`source_reader.py` 图文阅读和本机 PDF。用 `python3 tools/文件名.py` 启动，默认读取开发版。设置环境变量 `LIHUAGO_RELEASE=1` 可验证打包后的页面。
+
+修改手册索引后用 `node tools/check_handbook.mjs --write` 重建 `data/coverage.csv`。检查将覆盖条目、题图、答案含义、关键计算和 47 章抽测边界。
 
 编辑化学题源 CSV 后，用 `python3 tools/check_chemistry.py --write` 生成前端文件。检查本地已下载的题图用 `--cache /tmp/lihuago-chem`，加 `--fetch-missing` 会逐份下载缺少的公开文件。修改真题数据后先运行 `node tools/index_exams.mjs` 更新 CSV 和来源清单。物理原卷可用 `python3 tools/check_physics.py --cache /tmp/lihuago-tex --fetch-missing` 从固定版本获取并检查题号、分值、选择题答案及定位。安装 `pdftotext` 后用 `python3 tools/booklets.py --tex /tmp/lihuago-tex --cache /tmp/lihuago-students --fetch-missing` 对应检查每题 PDF 页码、题干匹配及源文件 SHA-256。
 
