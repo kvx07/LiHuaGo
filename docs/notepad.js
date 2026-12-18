@@ -2,6 +2,7 @@
 // All drawing coordinates are normalised to the diagram, not the current window or pixel ratio.
 function figureFrame(raw, caption = '放大图示') {
   if (!raw || !raw.includes('<svg')) return raw
+  if (typeof pixelFigures !== 'undefined') raw = pixelFigures.transform(raw)
   return (
     '<div class="artboard">' +
     raw +

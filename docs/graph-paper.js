@@ -257,8 +257,9 @@ function recordedPlot(index, rows, print = false) {
     .join(
       '、'
     )} 组${points.length === 2 ? '两点连线' : '做最小二乘直线拟合'}。${points.length === 2 ? '增加取点能检查是否接近直线。' : '图线仅覆盖取点范围。'}`
+  const shownGraph = typeof pixelFigures !== 'undefined' ? pixelFigures.transform(graph) : graph
   return `<section class="saved-graph">
- <div>${print ? graph : figureFrame(graph, '放大本次记录的图线')}</div>
+ <div>${print ? shownGraph : figureFrame(shownGraph, '放大本次记录的图线')}</div>
  <div><h3>我的数据图</h3>
  <p>${esc(summary)}</p>
  ${points.length < rows.length ? '<p class="data-limit">按最新一组的条件筛选，排除条件不符、读数未就绪或横坐标重复的组。</p>' : ''}

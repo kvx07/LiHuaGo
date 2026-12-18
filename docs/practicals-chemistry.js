@@ -193,7 +193,7 @@ function setupChemistryPractical(el, index, saved = labLog(index).live, replacin
       snapshot = { fields: { ...fields }, action, vars: capture(), passed }
       const [image, metrics, observation, evidence, guide] = advance(fields, action)
       values()
-      local('figure').innerHTML = image
+      local('figure').innerHTML = typeof pixelFigures !== 'undefined' ? pixelFigures.transform(image) : image
       local('metrics').innerHTML = metrics
       local('findings').textContent = observation
       local('state').innerHTML =

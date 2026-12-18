@@ -1737,7 +1737,8 @@
       answer = $('.ph-ask input')
     function draw(p) {
       view = lab.read(s, p)
-      figure.innerHTML = svg(view.g, lab.instrument + ' 仪器示意')
+      const raw = svg(view.g, lab.instrument + ' 仪器示意')
+      figure.innerHTML = typeof pixelFigures !== 'undefined' ? pixelFigures.transform(raw) : raw
     }
     function stop() {
       cancelAnimationFrame(anim)
@@ -1758,7 +1759,8 @@
       }
       for (const [id] of lab.actions || []) op(id).disabled = !!view.block?.includes(id)
       $('.graph-lens').hidden = !view.chart
-      $('.ph-plot').innerHTML = view.chart ? plot(view.chart) : ''
+      const chart = view.chart ? plot(view.chart) : ''
+      $('.ph-plot').innerHTML = chart && typeof pixelFigures !== 'undefined' ? pixelFigures.transform(chart) : chart
       $('.ph-keys').innerHTML = view.values
         .map(([k, v]) => '<div><span>' + k + '</span><strong>' + v + '</strong></div>')
         .join('')

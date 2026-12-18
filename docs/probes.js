@@ -263,7 +263,8 @@ function mountCurve(root, m) {
     checkTarget(m.points[pos])
   }
   function redraw(x) {
-    canvas.innerHTML = inScene ? alt.draw(x, time) : graph(x)
+    const markup = inScene ? alt.draw(x, time) : graph(x)
+    canvas.innerHTML = markup && typeof pixelFigures !== 'undefined' ? pixelFigures.transform(markup) : markup
     find('.scene-note').textContent = inScene
       ? typeof alt.note === 'function'
         ? alt.note(x, time)

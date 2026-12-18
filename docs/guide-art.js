@@ -7,7 +7,8 @@ function guideDrawing(id, title, draw, h = 150) {
   guidePlates[id] = () => plateKit.pic(title, draw(), h)
 }
 function guideIllustration(l) {
-  return guidePlates[l.id]?.() || ''
+  const raw = guidePlates[l.id]?.() || ''
+  return raw && typeof pixelFigures !== 'undefined' ? pixelFigures.transform(raw) : raw
 }
 function guideFrame(l) {
   const raw = guideIllustration(l)

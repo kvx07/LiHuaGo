@@ -2,7 +2,8 @@
 // The situation stays fixed; each step can draw attention to a different given.
 const caseArt = []
 function caseImage(file, step = -1) {
-  return caseArt[file.i](file.art, file.alt, step)
+  const raw = caseArt[file.i](file.art, file.alt, step)
+  return raw && typeof pixelFigures !== 'undefined' ? pixelFigures.transform(raw) : raw
 }
 ;(() => {
   const {

@@ -15,7 +15,8 @@ function blankExamView(sub) {
 }
 let examView = blankExamView('')
 function paperDiagram(item) {
-  return item.p.sub === 'P' ? examVisualP(item) : examVisualC(item)
+  const raw = item.p.sub === 'P' ? examVisualP(item) : examVisualC(item)
+  return raw && typeof pixelFigures !== 'undefined' ? pixelFigures.transform(raw) : raw
 }
 function examLink(href, label, origin, role) {
   return `<a class="text ${role}" href="${esc(href)}" target="_blank" rel="noopener noreferrer" title="${esc(origin)}">${esc(label)}${icon('external', 15)}</a>`

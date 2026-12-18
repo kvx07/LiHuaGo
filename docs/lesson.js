@@ -60,7 +60,8 @@ function labButtons(s) {
 }
 function teachingVisual(s) {
   if (s.custom) return ''
-  return s.sub === 'P' ? conceptPhysics(s) : conceptChemistry(s)
+  const raw = s.sub === 'P' ? conceptPhysics(s) : conceptChemistry(s)
+  return raw && typeof pixelFigures !== 'undefined' ? pixelFigures.transform(raw) : raw
 }
 function hintLesson(s) {
   const n = notes[s.id]

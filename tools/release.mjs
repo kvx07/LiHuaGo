@@ -56,7 +56,10 @@ const files = ['curriculum', 'sources', 'instruments', 'island'].map((name, i) =
 assert(starts[0] === 0 && styles.length >= 10)
 const css = emit(
   'dist-site/layout.css',
-  styles.map((f) => `/* ${f} */\n${source(f).trim()}\n`).join(''),
+  // Styles are emitted one level deeper (dist-site/), so rebase relative asset URLs.
+  styles
+    .map((f) => `/* ${f} */\n${source(f).trim().replace(/url\((['"])vendor\//g, 'url($1../vendor/')}\n`)
+    .join(''),
   true
 )
 for (const dim of [192, 512]) emit(`dist-site/lighthouse-${dim}.png`, islandIcon(dim))

@@ -1,0 +1,6 @@
+/* Pixel-art figure renderer: Fusion Pixel is only used inside SVG illustrations. */
+@font-face {
+  font-family: 'Fusion Pixel';
+  src: url('vendor/fusion-pixel/fusion-pixel-12px-proportional-zh_hans.otf.woff2') format('woff2');
+  font-display: swap;
+}
