@@ -2,12 +2,12 @@
 // __PRECACHE__ contains only same-origin static assets. Progress and file imports
 // never enter Cache Storage. Install succeeds after the whole release verifies.
 const source = {
-  "version": "80bdf60bb24b1de6",
+  "version": "d8a623a588803f04",
   "files": {
     "dist-site/curriculum.js?v=4254dacacb60e4": "sha256-QlTaystg5AybPOUZxj6LCPzMaOnM+HaR1jsUeYvSOoY=",
     "dist-site/sources.js?v=9fcbf648a3ee39": "sha256-n8v2SKPuOS4GkELJR71IpL3h4InLcv0Jbp9aDLh7zWk=",
     "dist-site/instruments.js?v=a2f01977be3746": "sha256-ovAZd743Rr+hZnnYNu11p9g9rRpyltR5yu3IKoLonXY=",
-    "dist-site/island.js?v=9d04a81b624055": "sha256-nQSoG2JAVbWdutLOpNpjYpwmbFE6qOQ51c4h7bD79y8=",
+    "dist-site/island.js?v=157fadc614ce8f": "sha256-FX+txhTOj27tep2s/WrOlVaUao32lW/k+PvrwH6aLnI=",
     "dist-site/layout.css?v=274b59961fd615": "sha256-J0tZlh/WFTkZvULMS634cHHOaeaItoYcqPInrMyLexw=",
     "dist-site/lighthouse-192.png": "sha256-V90lsXUT2ob37zb8E1GxieljETRLPxWtEInzXEzPWhQ=",
     "dist-site/lighthouse-512.png": "sha256-MUZHRQLliyeP+8XOhRTfWIL5CRy2LqpMRxM7EwVPnXM=",
@@ -66,6 +66,7 @@ const source = {
     "vendor/showpieces/C11-4.png": "sha256-sMARxGErPyqrFQPN6PLeM/qBoEltBDgp/7uwTYJxwzE=",
     "vendor/showpieces/C12-1.png": "sha256-mufxB9tGk/1kORwyfhS1iAqizxyp5dlQayXNKEJA804=",
     "vendor/showpieces/C18-3.png": "sha256-EhySqgVSBeDSLchS5CGr4p6sMa5/XFYnwGqDvCppVU8=",
+    "vendor/showpieces/C19-1.png": "sha256-hPTGPOTt8iFE5VhH57N6my6+LLPjMbYJeJmGBxAwc5Q=",
     "vendor/showpieces/CB24a.png": "sha256-Onzjay01Zq1KiYMAr3C+ZBQtwdU83E526VEWb1jQwFY=",
     "vendor/showpieces/CB25a.png": "sha256-DOJkgvapPcZ24DfdrNLi8R4QoiETaU9ClfSg+BBe37E=",
     "vendor/showpieces/CB31a.png": "sha256-BkLf2TL7UGTtkV1oXZsQH9bvkJMmmP8Nsvanmmx/TKE=",
@@ -79,9 +80,11 @@ const source = {
     "vendor/showpieces/P02-3.png": "sha256-eM7OHLYKQaX4aHb1sWYJbxvSClifZqH5A+hSMX2ra9s=",
     "vendor/showpieces/P03-1.png": "sha256-RgDHb8J0cZpqMbPeTj25zEmbFR4GJ+MBPi2w52euM/c=",
     "vendor/showpieces/P05-2.png": "sha256-DD1BRcZS5U6OQ1PBeJE7vJ7/KtY8Emo2QP941D5OHMo=",
+    "vendor/showpieces/P06-1.png": "sha256-RahihrBaf/p4I2q1S30RlxaYAz7AAAhnZf5gyl4z1DE=",
     "vendor/showpieces/P15-2.png": "sha256-sUR82McK0unS43yfU4fSmWHkQn9s7aoOBkoYGGzl8D4=",
     "vendor/showpieces/P16-1.png": "sha256-Lm959huHcXL+2yIuItGLFa1/PVcIkDZI6xX59wUbiww=",
     "vendor/showpieces/P17-1.png": "sha256-RlikMKluGS1HVa7ela3giqPiyGNGV/i8uczqt1D6KLg=",
+    "vendor/showpieces/P18-1.png": "sha256-NkqB38UVlKXoCOHOWcBw16gknc5N0iOz9A6AAVexkeE=",
     "vendor/showpieces/P19-1.png": "sha256-X9mVOwNZ+5jNGHGXp/DL/2eBsVEXFS3keHHwSbISMWs=",
     "vendor/showpieces/PB113b.png": "sha256-mtz0QRrprUZs0Xr6wye8wNdgaEM7t2ZsngIdWg2PTDc=",
     "vendor/showpieces/PB211a.png": "sha256-IOLM2hu1vaMZOQyVV1KKLjYq+Z5qCc668aA/Fg7QszE=",
@@ -95,10 +98,11 @@ const source = {
     "vendor/showpieces/PS131a.png": "sha256-y2mgTK9BkZvOn3iWa1SNwquSpHiqfsOCkmw68QJxQMk=",
     "vendor/showpieces/PS131b.png": "sha256-vQLeAU3fk8psmK/DMrCR8eY3MTEdfG9EhU/gl0t7R18=",
     "vendor/showpieces/PS132a.png": "sha256-9tTU2Db6b5nMyzf0zaUxYLVWwdUHU5UL8KIghgft8xY=",
+    "vendor/showpieces/PS133a.png": "sha256-O0e0Pd2vR6aSiTzF//F9jffZ8vF5gH8+KVBLvfZBqWw=",
     "vendor/showpieces/PS133c.png": "sha256-KN3tjiRNgbbjX8eFc7g9ulkPFeIK5J1uoKCrzKotvTg=",
     "vendor/showpieces/PS213a.png": "sha256-0qLkj9+W3PeWkemDxh9u9fmvwufKNO4z0WTtgMf173g=",
     "vendor/showpieces/PS311a.png": "sha256-a5W+021BASI2ovqC/ii/FAU5tfM+s05BvknCXyDFz+4=",
-    "./": "sha256-zLAijqMPrHTNgmYWW4RszPzD3isefSTy7jAn8ic5PAU="
+    "./": "sha256-XYSoYhhi/MihGRuIct41xU+3HkV4wMW7AnmpXiTxRNQ="
   }
 }
 const root = self.registration.scope
