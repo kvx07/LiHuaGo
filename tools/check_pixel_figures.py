@@ -73,7 +73,7 @@ with sync_playwright() as pw:
     for attempt in range(3):
         page.goto(URL, wait_until='domcontentloaded', timeout=60000)
         for _ in range(30):
-            ready = page.evaluate("typeof guidePlates === 'object' && Object.keys(guidePlates).length > 490 && typeof questions === 'object' && typeof skills === 'object' && typeof pixelFigures === 'object' && typeof pixelShowpieces === 'object'")
+            ready = page.evaluate("typeof guidePool !== 'undefined' && typeof pendingComparisons === 'function' && typeof guidePlates === 'object' && Object.keys(guidePlates).length > 490 && typeof questions === 'object' && typeof skills === 'object' && typeof pixelFigures === 'object' && typeof pixelShowpieces === 'object' && document.readyState === 'complete'")
             if ready: break
             page.wait_for_timeout(500)
         if ready:
@@ -81,11 +81,11 @@ with sync_playwright() as pw:
             break
     if not ready:
         raise RuntimeError('dev page did not finish loading scripts: ' + str(errors[:4]))
-    page.wait_for_timeout(500)
+    page.wait_for_timeout(900)
     res = page.evaluate(CHECK)
     assert res['total'] == 2039, res
     assert res['pxf'] == 2039 and res['textsOk'] == 2039 and res['wrapperOk'] == 2039, res
-    assert res['special'] == 28, res
+    assert res['special'] == 32, res
     assert not res['problems'] and not errors, (res['problems'], errors[:3])
     # font loads on a regular (non-showpiece) figure with live SVG text
     regular = page.evaluate("Object.values(handbook).find(l => l.id[0] === 'C' && !pixelShowpieces[l.id]).id")
