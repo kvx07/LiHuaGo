@@ -45240,7 +45240,11 @@ const pixelShowpieces = {
   PS132a: { w: 720, h: 300, href: 'vendor/showpieces/PS132a.png' },
   PB211a: { w: 720, h: 276, href: 'vendor/showpieces/PB211a.png' },
   'lesson:P02-1': { w: 660, h: 272, href: 'vendor/showpieces/P02-1.png' },
-  CB24a: { w: 720, h: 300, href: 'vendor/showpieces/CB24a.png' }
+  CB24a: { w: 720, h: 300, href: 'vendor/showpieces/CB24a.png' },
+  'lesson:P02-2': { w: 660, h: 272, href: 'vendor/showpieces/P02-2.png' },
+  'lesson:P03-1': { w: 660, h: 272, href: 'vendor/showpieces/P03-1.png' },
+  CB25a: { w: 720, h: 300, href: 'vendor/showpieces/CB25a.png' },
+  PB313a: { w: 720, h: 266, href: 'vendor/showpieces/PB313a.png' }
 }
 ;
 // pixel-art.js
