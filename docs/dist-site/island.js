@@ -4529,122 +4529,6 @@ function chemistryFig(q) {
 'use strict'
 
 // 课标实验 22—39。每个实例保存自己的实验条件与观察记录，只在取得指定证据后上报。
-
-// Scene-level pixel bench for experiment 22 (iron test). Native SVG on the same
-// 320×196 viewBox; all state-dependent colours and labels stay live DOM text.
-function pixelTubePairPx(a, b, sa, sb, ca, cb) {
-  const seq = (pixelTubePairPx.seq = (pixelTubePairPx.seq || 0) + 1)
-  const pid = 'c22p' + seq
-  const pal = {
-    '#e8eddb': ['#e8eddb', '#b9c6aa', '#f8fbef'],
-    '#ebefdf': ['#ebefdf', '#bccbb4', '#fbfdf4'],
-    '#b43832': ['#b43832', '#7d1f22', '#ef8a73'],
-    '#9f62b8': ['#9f62b8', '#6e3f89', '#d6aee6'],
-  }[ca] || ['#dfe9e2', '#8fa8a0', '#ffffff']
-  const palB = {
-    '#e8eddb': ['#e8eddb', '#b9c6aa', '#f8fbef'],
-    '#ebefdf': ['#ebefdf', '#bccbb4', '#fbfdf4'],
-    '#b43832': ['#b43832', '#7d1f22', '#ef8a73'],
-    '#9f62b8': ['#9f62b8', '#6e3f89', '#d6aee6'],
-  }[cb] || ['#dfe9e2', '#8fa8a0', '#ffffff']
-  const font = "font-family=\"'Fusion Pixel',monospace\""
-  const tube = (cx, tag, name, result, p) => `<g transform="translate(${cx} 6)">
-    <path d="M-22 32H22V112H21V124H18V131H14V136H8V140H-8V136H-14V131H-18V124H-21V112H-22Z" fill="#e9f5ef" stroke="#19393f" stroke-width="2" stroke-linejoin="miter"/>
-    <path d="M-18 85H18V120H16V128H13V132H9V136H-9V136H-13V132H-16V128H-18Z" fill="${p[0]}"/>
-    <path d="M-18 85H18V120H16V128H13V132H9V136H-9V136H-13V132H-16V128H-18Z" fill="url(#${pid}lin)"/>
-    <rect x="-18" y="84" width="36" height="2" fill="${p[2]}"/><rect x="-18" y="86" width="36" height="1" fill="${p[1]}"/>
-    <rect x="-16" y="38" width="3" height="38" fill="#fffdf4"/><rect x="-16" y="80" width="2" height="20" fill="#dcf2e8"/><rect x="9" y="66" width="6" height="1" fill="#fffdf4"/>
-    <rect x="-15" y="30" width="30" height="1" fill="#19393f"/><rect x="-18" y="35" width="36" height="1" fill="#bfe3df"/>
-    <rect x="22" y="50" width="7" height="1" fill="#68989d"/><rect x="22" y="60" width="5" height="1" fill="#68989d"/><rect x="22" y="70" width="7" height="1" fill="#68989d"/><rect x="22" y="80" width="5" height="1" fill="#68989d"/><rect x="22" y="90" width="7" height="1" fill="#68989d"/><rect x="22" y="100" width="5" height="1" fill="#68989d"/>
-    <circle cx="-8" cy="120" r="2" fill="#fffdf4"/><circle cx="7" cy="112" r="1.5" fill="#e9f5ef"/><circle cx="1" cy="128" r="1" fill="#fffdf4"/>
-    <rect x="-27" y="25" width="54" height="6" fill="#dcf2e8" stroke="#19393f" stroke-width="2"/>
-    <rect x="-24" y="24" width="48" height="2" fill="#add0cc"/><rect x="-20" y="28" width="40" height="1" fill="#19393f"/>
-    <text x="0" y="18" text-anchor="middle" font-size="14" fill="#57716d" ${font}>${tag}</text>
-  </g>
-  <text x="${cx}" y="171" text-anchor="middle" font-size="14" fill="#19393f" ${font}>${name}</text>
-  <text x="${cx}" y="188" text-anchor="middle" font-size="14" fill="#106a60" ${font}>${result}</text>`
-  const alt = a + '与' + b + '的实验现象'
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 196" width="100%" role="img" aria-label="${alt}" data-pxf="1" shape-rendering="crispEdges" style="display:block;width:100%;height:auto;${font}">
-  <title>${alt}</title>
-  <defs>
-    <pattern id="${pid}paper" width="24" height="24" patternUnits="userSpaceOnUse"><rect width="24" height="24" fill="#f8edd2"/><rect x="11" y="9" width="1" height="5" fill="#eadfc6"/><rect x="9" y="11" width="5" height="1" fill="#eadfc6"/><rect x="20" y="20" width="1" height="1" fill="#dcc8a3"/></pattern>
-    <pattern id="${pid}lin" width="6" height="6" patternUnits="userSpaceOnUse"><rect x="0" y="0" width="1" height="1" fill="#fffdf4"/><rect x="3" y="3" width="1" height="1" fill="#19393f"/><rect x="1" y="4" width="1" height="1" fill="#fffdf4"/></pattern>
-  </defs>
-  <rect width="320" height="196" fill="url(#${pid}paper)"/>
-  <rect y="157" width="320" height="39" fill="#f1e3c5"/>
-  <rect y="157" width="320" height="1" fill="#ead8b2"/>
-  <!-- wooden shelf -->
-  <rect x="0" y="146" width="320" height="8" fill="#b97a3f"/><rect x="0" y="146" width="320" height="1" fill="#d9a05a"/><rect x="0" y="152" width="320" height="2" fill="#7a4a26"/><rect x="0" y="154" width="320" height="3" fill="#ead8b2"/>
-  <rect x="7" y="149" width="14" height="1" fill="#a9682f"/><rect x="34" y="150" width="10" height="1" fill="#7a4a26"/><rect x="112" y="149" width="18" height="1" fill="#a9682f"/><rect x="140" y="150" width="12" height="1" fill="#7a4a26"/><rect x="182" y="149" width="14" height="1" fill="#a9682f"/><rect x="278" y="150" width="18" height="1" fill="#a9682f"/>
-  <rect x="56" y="147" width="52" height="2" fill="#7a4a26"/><rect x="212" y="147" width="52" height="2" fill="#7a4a26"/>
-  <!-- reagent bottle left: amber -->
-  <rect x="8" y="114" width="24" height="32" fill="#b97a3f" stroke="#19393f" stroke-width="2"/><rect x="13" y="108" width="14" height="8" fill="#d9a05a" stroke="#19393f" stroke-width="1"/><rect x="10" y="102" width="20" height="6" fill="#19393f"/>
-  <rect x="13" y="116" width="3" height="24" fill="#d9a05a"/><rect x="15" y="121" width="15" height="13" fill="#fff6dc" stroke="#a9682f" stroke-width="1"/><rect x="21" y="124" width="2" height="7" fill="#eb6644"/><rect x="19" y="126" width="6" height="2" fill="#eb6644"/><rect x="10" y="146" width="20" height="2" fill="#7a4a26"/>
-  <!-- reagent bottle right: blue -->
-  <rect x="288" y="116" width="26" height="30" fill="#3585ae" stroke="#19393f" stroke-width="2"/><rect x="294" y="109" width="14" height="8" fill="#8adae9" stroke="#19393f" stroke-width="1"/><rect x="292" y="104" width="18" height="6" fill="#19393f"/>
-  <rect x="292" y="119" width="3" height="23" fill="#8adae9"/><rect x="294" y="123" width="15" height="11" fill="#fff6dc" stroke="#68989d" stroke-width="1"/><rect x="299" y="126" width="4" height="4" fill="#5ec7a4"/><rect x="301" y="128" width="4" height="1" fill="#3585ae"/><rect x="290" y="146" width="22" height="2" fill="#1b4f6d"/>
-  ${tube(82, '甲', a, sa, pal)}
-  ${tube(238, '乙', b, sb, palB)}
-  </svg>`
-}
-
-
-// Scene-level pixel bench for experiment 23 (sulfate / sulfite test): white precipitates appear only when BaCl2 is added and acid is used; all labels and depths are live.
-function pixelSulfatePair(alt, nameL, nameR, resultL, resultR, precipL, precipR, depthL, depthR) {
-  const seq = (pixelSulfatePair.seq = (pixelSulfatePair.seq || 0) + 1)
-  const pid = 'c23p' + seq
-  const font = "font-family=\"'Fusion Pixel',monospace\""
-  const tube = (cx, tag, name, result, precip, depth, clipId) => {
-    const liquidPath = 'M-18 86H18V120H16V128H13V132H9V136H-9V136H-13V132H-16V128H-18Z'
-    const precipSvg = precip && depth > 0
-      ? `<g clip-path="url(#${clipId})"><rect x="-22" y="${138 - depth}" width="44" height="${depth + 4}" fill="#fffdf4"/><rect x="-22" y="${138 - depth}" width="44" height="${depth + 4}" fill="url(#${pid}prec)"/><circle cx="-13" cy="${138 - depth}" r="3" fill="#fffdf4"/><circle cx="-4" cy="${137 - depth}" r="3" fill="#fffdf4"/><circle cx="6" cy="${138 - depth}" r="3" fill="#fffdf4"/><circle cx="14" cy="${139 - depth}" r="2" fill="#fffdf4"/><circle cx="0" cy="${140 - depth}" r="2" fill="#e3ece2"/><circle cx="-8" cy="${134 - depth}" r="1" fill="#d8e2d8"/><circle cx="7" cy="${132 - depth}" r="1" fill="#d8e2d8"/><circle cx="14" cy="${132}" r="2" fill="#fffdf4"/><circle cx="-11" cy="${139}" r="2" fill="#e3ece2"/></g>`
-      : ''
-    const bubbles = name === '过氧化氢'
-      ? `<circle cx="-8" cy="124" r="2" fill="#fffdf4"/><circle cx="8" cy="112" r="1.5" fill="#fffdf4"/><circle cx="2" cy="102" r="1.5" fill="#fffdf4"/><circle cx="-11" cy="112" r="1" fill="#fffdf4"/><circle cx="11" cy="98" r="1" fill="#fffdf4"/>`
-      : `<circle cx="-9" cy="120" r="1.5" fill="#fffdf4"/><circle cx="7" cy="108" r="1" fill="#fffdf4"/>`
-    return `<g transform="translate(${cx} 6)">
-      <path d="M-22 32H22V112H21V124H18V131H14V136H8V140H-8V136H-14V131H-18V124H-21V112H-22Z" fill="#e9f5ef" stroke="#19393f" stroke-width="2" stroke-linejoin="miter"/>
-      <path d="${liquidPath}" fill="#dceff2"/>
-      <path d="${liquidPath}" fill="url(#${pid}lin)"/>
-      <rect x="-18" y="84" width="36" height="2" fill="#fffdf4"/><rect x="-18" y="86" width="36" height="1" fill="#68989d"/>
-      ${bubbles}
-      ${precipSvg}
-      <rect x="-16" y="38" width="3" height="38" fill="#fffdf4"/><rect x="-16" y="80" width="2" height="20" fill="#dcf2e8"/><rect x="9" y="66" width="6" height="1" fill="#fffdf4"/>
-      <rect x="-15" y="30" width="30" height="1" fill="#19393f"/><rect x="-18" y="35" width="36" height="1" fill="#bfe3df"/>
-      <rect x="22" y="50" width="7" height="1" fill="#68989d"/><rect x="22" y="60" width="5" height="1" fill="#68989d"/><rect x="22" y="70" width="7" height="1" fill="#68989d"/><rect x="22" y="80" width="5" height="1" fill="#68989d"/><rect x="22" y="90" width="7" height="1" fill="#68989d"/><rect x="22" y="100" width="5" height="1" fill="#68989d"/>
-      <rect x="-27" y="25" width="54" height="6" fill="#dcf2e8" stroke="#19393f" stroke-width="2"/>
-      <rect x="-24" y="24" width="48" height="2" fill="#add0cc"/><rect x="-20" y="28" width="40" height="1" fill="#19393f"/>
-      <text x="0" y="18" text-anchor="middle" font-size="14" fill="#57716d" ${font}>${tag}</text>
-    </g>
-    <text x="${cx}" y="169" text-anchor="middle" font-size="14" fill="#19393f" ${font}>${name}</text>
-    <text x="${cx}" y="186" text-anchor="middle" font-size="14" fill="#106a60" ${font}>${result}</text>`
-  }
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 194" width="100%" role="img" aria-label="${alt}" data-pxf="1" shape-rendering="crispEdges" style="display:block;width:100%;height:auto;${font}">
-  <title>${alt}</title>
-  <defs>
-    <pattern id="${pid}paper" width="24" height="24" patternUnits="userSpaceOnUse"><rect width="24" height="24" fill="#f8edd2"/><rect x="11" y="9" width="1" height="5" fill="#eadfc6"/><rect x="9" y="11" width="5" height="1" fill="#eadfc6"/><rect x="20" y="20" width="1" height="1" fill="#dcc8a3"/></pattern>
-    <pattern id="${pid}lin" width="6" height="6" patternUnits="userSpaceOnUse"><rect x="0" y="0" width="1" height="1" fill="#fffdf4"/><rect x="3" y="3" width="1" height="1" fill="#3585ae"/><rect x="1" y="4" width="1" height="1" fill="#8adae9"/></pattern>
-    <pattern id="${pid}prec" width="4" height="4" patternUnits="userSpaceOnUse"><rect x="0" y="0" width="1" height="1" fill="#fffdf4"/><rect x="2" y="1" width="1" height="1" fill="#e3ece2"/><rect x="1" y="3" width="1" height="1" fill="#d8e2d8"/><rect x="3" y="2" width="1" height="1" fill="#f6fbf4"/></pattern>
-    <clipPath id="${pid}c1"><path d="M-18 86H18V120H16V128H13V132H9V136H-9V136H-13V132H-16V128H-18Z"/></clipPath>
-    <clipPath id="${pid}c2"><path d="M-18 86H18V120H16V128H13V132H9V136H-9V136H-13V132H-16V128H-18Z"/></clipPath>
-  </defs>
-  <rect width="320" height="194" fill="url(#${pid}paper)"/>
-  <rect y="157" width="320" height="37" fill="#f1e3c5"/><rect y="157" width="320" height="1" fill="#ead8b2"/>
-  <!-- wooden shelf -->
-  <rect x="0" y="146" width="320" height="8" fill="#b97a3f"/><rect x="0" y="146" width="320" height="1" fill="#d9a05a"/><rect x="0" y="152" width="320" height="2" fill="#7a4a26"/><rect x="0" y="154" width="320" height="3" fill="#ead8b2"/>
-  <rect x="7" y="149" width="14" height="1" fill="#a9682f"/><rect x="34" y="150" width="10" height="1" fill="#7a4a26"/><rect x="112" y="149" width="18" height="1" fill="#a9682f"/><rect x="140" y="150" width="12" height="1" fill="#7a4a26"/><rect x="182" y="149" width="14" height="1" fill="#a9682f"/><rect x="278" y="150" width="18" height="1" fill="#a9682f"/>
-  <rect x="56" y="147" width="52" height="2" fill="#7a4a26"/><rect x="212" y="147" width="52" height="2" fill="#7a4a26"/>
-  <!-- reagent bottle left: amber with droplet mark -->
-  <rect x="8" y="114" width="24" height="32" fill="#b97a3f" stroke="#19393f" stroke-width="2"/><rect x="13" y="108" width="14" height="8" fill="#d9a05a" stroke="#19393f" stroke-width="1"/><rect x="10" y="102" width="20" height="6" fill="#19393f"/>
-  <rect x="13" y="116" width="3" height="24" fill="#d9a05a"/><rect x="15" y="121" width="15" height="13" fill="#fff6dc" stroke="#a9682f" stroke-width="1"/><path d="M22 123c-3 4-3 6 0 8 3-2 3-4 0-8z" fill="#eb6644"/><rect x="10" y="146" width="20" height="2" fill="#7a4a26"/>
-  <!-- reagent bottle right: violet BaCl2 look, no added words -->
-  <rect x="288" y="116" width="26" height="30" fill="#7765a4" stroke="#19393f" stroke-width="2"/><rect x="294" y="109" width="14" height="8" fill="#baaddd" stroke="#19393f" stroke-width="1"/><rect x="292" y="104" width="18" height="6" fill="#19393f"/>
-  <rect x="292" y="119" width="3" height="23" fill="#baaddd"/><rect x="294" y="123" width="15" height="11" fill="#fff6dc" stroke="#68989d" stroke-width="1"/><rect x="299" y="126" width="4" height="4" fill="#baaddd"/><rect x="300" y="128" width="5" height="1" fill="#573e79"/><rect x="290" y="146" width="22" height="2" fill="#573e79"/>
-  ${tube(82, '甲', nameL, resultL, precipL, depthL, pid + 'c1')}
-  ${tube(238, '乙', nameR, resultR, precipR, depthR, pid + 'c2')}
-  </svg>`
-}
-
 function setupChemistryPractical(el, index, saved = labLog(index).live, replacing = false) {
   const ink = '#1b3536',
     green = '#106a60',
@@ -4972,7 +4856,7 @@ function setupChemistryPractical(el, index, saved = labLog(index).live, replacin
         reveal = action === 'verify' && tested && guess !== 0
         const right = reveal && guess === [3, 2, 1][sample]
         return [
-          pixelTubePairPx(
+          tubePair(
             'KSCN',
             '酸性 KMnO₄',
             a,
@@ -5017,18 +4901,16 @@ function setupChemistryPractical(el, index, saved = labLog(index).live, replacin
         const yes = barium && acid,
           blank = barium ? (acid ? (aged ? 8 : 0) : 28) : 0
         const b = !barium ? '无沉淀' : !acid ? '白色沉淀' : aged ? '少量白色沉淀' : '无沉淀'
-        const altSulfate = '两份样品，甲' + (barium ? '白色沉淀' : '无沉淀') + '，乙' + b
         return [
-          pixelSulfatePair(
-            altSulfate,
-            prepared ? '过氧化氢' : '原液',
-            prepared ? '等量水' : '原液',
-            barium ? '白色沉淀' : '无沉淀',
-            b,
-            barium,
-            barium && blank > 0,
-            barium ? 28 : 0,
-            blank
+          frame(
+            194,
+            '两份样品，甲' + (barium ? '白色沉淀' : '无沉淀') + '，乙' + b,
+            text(83, 23, '甲') +
+              text(237, 23, '乙') +
+              tube(83, prepared ? '过氧化氢' : '原液', clear, barium ? 'white' : '', 70, 28) +
+              tube(237, prepared ? '等量水' : '原液', clear, blank ? 'white' : '', 70, blank) +
+              text(83, 185, barium ? '白色沉淀' : '无沉淀', green) +
+              text(237, 185, b, green)
           ),
           label('取样', aged ? '部分氧化' : '新配制') + label('酸化处理', acid ? '已完成' : '尚未酸化'),
           !prepared
@@ -11356,7 +11238,7 @@ function labButtons(s) {
 function teachingVisual(s) {
   if (s.custom) return ''
   const raw = s.sub === 'P' ? conceptPhysics(s) : conceptChemistry(s)
-  return raw && typeof pixelFigures !== 'undefined' ? pixelFigures.transform(raw, 'lesson:' + s.id) : raw
+  return raw && typeof pixelFigures !== 'undefined' ? pixelFigures.transform(raw) : raw
 }
 function hintLesson(s) {
   const n = notes[s.id]
@@ -30922,7 +30804,7 @@ function diagram(q) {
   const raw = q.s.sub === 'P'
     ? physicsFig(q) || drawPhysics(q) || physicsSupplement(q)
     : chemistryFig(q) || drawChemistry(q) || chemistrySupplement(q)
-  return raw && typeof pixelFigures !== 'undefined' ? pixelFigures.transform(raw, 'question:' + q.key) : raw
+  return raw && typeof pixelFigures !== 'undefined' ? pixelFigures.transform(raw) : raw
 }
 function label(q) {
   return { pick: '单项选择', number: '数值填空', written: '纸笔作答' }[q.type]
@@ -33293,7 +33175,7 @@ function guideDrawing(id, title, draw, h = 150) {
 }
 function guideIllustration(l) {
   const raw = guidePlates[l.id]?.() || ''
-  return raw && typeof pixelFigures !== 'undefined' ? pixelFigures.transform(raw, l.id) : raw
+  return raw && typeof pixelFigures !== 'undefined' ? pixelFigures.transform(raw) : raw
 }
 function guideFrame(l) {
   const raw = guideIllustration(l)
@@ -45281,62 +45163,6 @@ handlers.applyBackup = () => {
   else start()
 })()
 ;
-// pixel-showpieces.js
-'use strict'
-// Hand-pixelled flagship scenes drawn natively on the target pixel grid and
-// exported at exact integer 2x (720×300 or 720×308). They are frameless:
-// no plate border, number, header or footer. The surrounding HTML and viewBox
-// stay untouched; title/aria are updated where the new scene shows more detail.
-const pixelShowpieces = {
-  PB315c: { w: 720, h: 300, href: 'vendor/showpieces/PB315c.png' },
-  PB113b: { w: 720, h: 300, href: 'vendor/showpieces/PB113b.png' },
-  CS24b: { w: 720, h: 300, alt: "晶胞均摊的四种位置：金色球为顶点，海绿球为棱心，珊瑚球为面心，淡紫球为体心；右侧标本图例分别标出 1/8、1/4、1/2、1，左下标注晶体标本与 27 个格点。", href: 'vendor/showpieces/CS24b.png' },
-  CB34b: { w: 720, h: 308, alt: "锌铜双液原电池：Zn 为负极、Cu 为正极，KCl 盐桥连通两杯溶液，灵敏电流计 G 接入外电路；电子从 Zn 经外电路流向 Cu，K⁺ 向 CuSO₄ 一侧迁移，Cl⁻ 向 ZnSO₄ 一侧迁移。", href: 'vendor/showpieces/CB34b.png' },
-  PS131a: { w: 720, h: 300, alt: "光从空气斜射入玻璃：灯塔光源发出一束光，入射光线与水平界面成 30°，折射光线进入下方玻璃块，与法线成 30°；虚线法线垂直于界面，标有空气、玻璃与法线。", href: 'vendor/showpieces/PS131a.png' },
-  CB35c: { w: 720, h: 308, href: 'vendor/showpieces/CB35c.png' },
-  'lesson:P01-1': { w: 660, h: 272, href: 'vendor/showpieces/P01-1.png' },
-  'question:P01-2_3': { w: 660, h: 332, href: 'vendor/showpieces/P01-2_3.png' },
-  PS132a: { w: 720, h: 300, href: 'vendor/showpieces/PS132a.png' },
-  PB211a: { w: 720, h: 276, href: 'vendor/showpieces/PB211a.png' },
-  'lesson:P02-1': { w: 660, h: 272, href: 'vendor/showpieces/P02-1.png' },
-  CB24a: { w: 720, h: 300, href: 'vendor/showpieces/CB24a.png' },
-  'lesson:P02-2': { w: 660, h: 272, href: 'vendor/showpieces/P02-2.png' },
-  'lesson:P03-1': { w: 660, h: 272, href: 'vendor/showpieces/P03-1.png' },
-  CB25a: { w: 720, h: 300, href: 'vendor/showpieces/CB25a.png' },
-  PB313a: { w: 720, h: 266, href: 'vendor/showpieces/PB313a.png' },
-  'lesson:P15-2': { w: 660, h: 272, href: 'vendor/showpieces/P15-2.png' },
-  'lesson:P19-1': { w: 660, h: 272, href: 'vendor/showpieces/P19-1.png' },
-  PS111a: { w: 720, h: 300, href: 'vendor/showpieces/PS111a.png' },
-  'lesson:C11-4': { w: 720, h: 384, href: 'vendor/showpieces/C11-4.png' },
-  'lesson:P16-1': { w: 660, h: 272, href: 'vendor/showpieces/P16-1.png' },
-  PS131b: { w: 720, h: 300, href: 'vendor/showpieces/PS131b.png' },
-  PB321b: { w: 720, h: 258, href: 'vendor/showpieces/PB321b.png' },
-  CB31a: { w: 720, h: 272, href: 'vendor/showpieces/CB31a.png' },
-  'lesson:C06-1': { w: 720, h: 384, href: 'vendor/showpieces/C06-1.png' },
-  'lesson:C09-1': { w: 720, h: 384, href: 'vendor/showpieces/C09-1.png' },
-  PS112c: { w: 720, h: 276, href: 'vendor/showpieces/PS112c.png' },
-  PB333b: { w: 720, h: 300, href: 'vendor/showpieces/PB333b.png' },
-  'lesson:P05-2': { w: 660, h: 272, href: 'vendor/showpieces/P05-2.png' },
-  PS133c: { w: 720, h: 300, href: 'vendor/showpieces/PS133c.png' },
-  'lesson:C18-3': { w: 720, h: 384, href: 'vendor/showpieces/C18-3.png' },
-  'lesson:C12-1': { w: 720, h: 384, href: 'vendor/showpieces/C12-1.png' },
-  'lesson:C05-3': { w: 720, h: 384, href: 'vendor/showpieces/C05-3.png' },
-  PB225a: { w: 720, h: 300, href: 'vendor/showpieces/PB225a.png' },
-  'lesson:P02-3': { w: 660, h: 272, href: 'vendor/showpieces/P02-3.png' },
-  'lesson:P17-1': { w: 660, h: 272, href: 'vendor/showpieces/P17-1.png' },
-  PS213a: { w: 720, h: 314, href: 'vendor/showpieces/PS213a.png' },
-  'lesson:C02-1': { w: 720, h: 384, href: 'vendor/showpieces/C02-1.png' },
-  PS311a: { w: 720, h: 300, href: 'vendor/showpieces/PS311a.png' },
-  'lesson:P06-1': { w: 660, h: 272, href: 'vendor/showpieces/P06-1.png' },
-  'lesson:P18-1': { w: 660, h: 272, href: 'vendor/showpieces/P18-1.png' },
-  'lesson:C19-1': { w: 720, h: 384, href: 'vendor/showpieces/C19-1.png' },
-  PS133a: { w: 720, h: 302, href: 'vendor/showpieces/PS133a.png' },
-  'lesson:P08-3': { w: 660, h: 272, href: 'vendor/showpieces/P08-3.png' },
-  'lesson:P09-1': { w: 660, h: 272, href: 'vendor/showpieces/P09-1.png' },
-  'lesson:C07-2': { w: 720, h: 384, href: 'vendor/showpieces/C07-2.png' },
-  PS332a: { w: 720, h: 280, href: 'vendor/showpieces/PS332a.png' }
-}
-;
 // pixel-art.js
 'use strict'
 // Pixel-art figure layer. Existing figure generators keep their own geometry,
@@ -45785,47 +45611,10 @@ const pixelShowpieces = {
     }
     return svg
   }
-  function showpieceHTML(raw, key) {
-    if (typeof pixelShowpieces === 'undefined' || !pixelShowpieces[key]) return null
-    const item = pixelShowpieces[key]
-    const doc = new DOMParser().parseFromString('<div id="pxf-root">' + raw + '</div>', 'text/html')
-    const root = doc.getElementById('pxf-root')
-    const svg = root && root.querySelector('svg')
-    if (!svg) return null
-    const vb = (svg.getAttribute('viewBox') || '0 0 360 ' + item.h).trim().split(/[\s,]+/).map(Number)
-    if (vb.length !== 4 || !vb.every(Number.isFinite)) return null
-    const title = svg.querySelector('title')
-    if (item.alt) {
-      svg.setAttribute('aria-label', item.alt)
-      if (title) title.textContent = item.alt
-    }
-    const NS = 'http://www.w3.org/2000/svg'
-    const ground = doc.createElementNS(NS, 'rect')
-    ground.setAttribute('x', vb[0]); ground.setAttribute('y', vb[1]); ground.setAttribute('width', vb[2]); ground.setAttribute('height', vb[3]); ground.setAttribute('fill', '#f8edd2'); ground.setAttribute('data-pxf-ground', '1')
-    const img = doc.createElementNS(NS, 'image')
-    img.setAttribute('href', item.href)
-    img.setAttribute('x', vb[0]); img.setAttribute('y', vb[1]); img.setAttribute('width', vb[2]); img.setAttribute('height', vb[3])
-    img.setAttribute('preserveAspectRatio', 'xMidYMid meet')
-    img.setAttribute('image-rendering', 'pixelated')
-    img.setAttribute('style', 'image-rendering:pixelated')
-    img.setAttribute('data-showpiece-plate', key)
-    svg.replaceChildren(...(title ? [title.cloneNode(true)] : []), ground, img)
-    svg.setAttribute('data-pxf', '1')
-    svg.setAttribute('data-pxf-showpiece', key)
-    svg.setAttribute('shape-rendering', 'crispEdges')
-    return root.innerHTML
-  }
-  function transformHTML(raw, key) {
+  function transformHTML(raw) {
     if (!raw || raw.indexOf('<svg') < 0 || typeof DOMParser === 'undefined') return raw
     if (raw.indexOf('data-pxf="1"') >= 0) return raw
     if (cache.has(raw)) return cache.get(raw)
-    if (key) {
-      const special = showpieceHTML(raw, key)
-      if (special) {
-        if (cache.size < 4000) cache.set(raw, special)
-        return special
-      }
-    }
     const doc = new DOMParser().parseFromString('<div id="pxf-root">' + raw + '</div>', 'text/html')
     const root = doc.getElementById('pxf-root')
     if (!root) return raw

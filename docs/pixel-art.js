@@ -445,47 +445,10 @@
     }
     return svg
   }
-  function showpieceHTML(raw, key) {
-    if (typeof pixelShowpieces === 'undefined' || !pixelShowpieces[key]) return null
-    const item = pixelShowpieces[key]
-    const doc = new DOMParser().parseFromString('<div id="pxf-root">' + raw + '</div>', 'text/html')
-    const root = doc.getElementById('pxf-root')
-    const svg = root && root.querySelector('svg')
-    if (!svg) return null
-    const vb = (svg.getAttribute('viewBox') || '0 0 360 ' + item.h).trim().split(/[\s,]+/).map(Number)
-    if (vb.length !== 4 || !vb.every(Number.isFinite)) return null
-    const title = svg.querySelector('title')
-    if (item.alt) {
-      svg.setAttribute('aria-label', item.alt)
-      if (title) title.textContent = item.alt
-    }
-    const NS = 'http://www.w3.org/2000/svg'
-    const ground = doc.createElementNS(NS, 'rect')
-    ground.setAttribute('x', vb[0]); ground.setAttribute('y', vb[1]); ground.setAttribute('width', vb[2]); ground.setAttribute('height', vb[3]); ground.setAttribute('fill', '#f8edd2'); ground.setAttribute('data-pxf-ground', '1')
-    const img = doc.createElementNS(NS, 'image')
-    img.setAttribute('href', item.href)
-    img.setAttribute('x', vb[0]); img.setAttribute('y', vb[1]); img.setAttribute('width', vb[2]); img.setAttribute('height', vb[3])
-    img.setAttribute('preserveAspectRatio', 'xMidYMid meet')
-    img.setAttribute('image-rendering', 'pixelated')
-    img.setAttribute('style', 'image-rendering:pixelated')
-    img.setAttribute('data-showpiece-plate', key)
-    svg.replaceChildren(...(title ? [title.cloneNode(true)] : []), ground, img)
-    svg.setAttribute('data-pxf', '1')
-    svg.setAttribute('data-pxf-showpiece', key)
-    svg.setAttribute('shape-rendering', 'crispEdges')
-    return root.innerHTML
-  }
-  function transformHTML(raw, key) {
+  function transformHTML(raw) {
     if (!raw || raw.indexOf('<svg') < 0 || typeof DOMParser === 'undefined') return raw
     if (raw.indexOf('data-pxf="1"') >= 0) return raw
     if (cache.has(raw)) return cache.get(raw)
-    if (key) {
-      const special = showpieceHTML(raw, key)
-      if (special) {
-        if (cache.size < 4000) cache.set(raw, special)
-        return special
-      }
-    }
     const doc = new DOMParser().parseFromString('<div id="pxf-root">' + raw + '</div>', 'text/html')
     const root = doc.getElementById('pxf-root')
     if (!root) return raw
