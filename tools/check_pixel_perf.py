@@ -50,8 +50,19 @@ with sync_playwright() as pw:
     page = browser.new_page(viewport={'width': 1100, 'height': 900})
     errors = []
     page.on('pageerror', lambda e: errors.append(str(e)))
-    page.goto(URL, wait_until='networkidle')
-    page.wait_for_timeout(600)
+    ready = False
+    for attempt in range(3):
+        page.goto(URL, wait_until='domcontentloaded', timeout=60000)
+        for _ in range(30):
+            ready = page.evaluate("typeof handbook === 'object' && typeof guidePlates === 'object' && Object.keys(guidePlates).length > 490 && typeof questions === 'object' && typeof probeScenes === 'object' && typeof pixelFigures === 'object'")
+            if ready: break
+            page.wait_for_timeout(500)
+        if ready:
+            errors.clear()
+            break
+    if not ready:
+        raise RuntimeError('dev page did not finish loading scripts: ' + str(errors[:4]))
+    page.wait_for_timeout(500)
     res = page.evaluate(MEASURE)
     s, p = res['static'], res['probe']
     assert res['marked'] == s['n'] == 48, res

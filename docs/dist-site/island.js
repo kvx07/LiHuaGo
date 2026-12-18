@@ -45236,7 +45236,11 @@ const pixelShowpieces = {
   PS131a: { w: 720, h: 300, alt: "光从空气斜射入玻璃：灯塔光源发出一束光，入射光线与水平界面成 30°，折射光线进入下方玻璃块，与法线成 30°；虚线法线垂直于界面，标有空气、玻璃与法线。", href: 'vendor/showpieces/PS131a.png' },
   CB35c: { w: 720, h: 308, href: 'vendor/showpieces/CB35c.png' },
   'lesson:P01-1': { w: 660, h: 272, href: 'vendor/showpieces/P01-1.png' },
-  'question:P01-2_3': { w: 660, h: 332, href: 'vendor/showpieces/P01-2_3.png' }
+  'question:P01-2_3': { w: 660, h: 332, href: 'vendor/showpieces/P01-2_3.png' },
+  PS132a: { w: 720, h: 300, href: 'vendor/showpieces/PS132a.png' },
+  PB211a: { w: 720, h: 276, href: 'vendor/showpieces/PB211a.png' },
+  'lesson:P02-1': { w: 660, h: 272, href: 'vendor/showpieces/P02-1.png' },
+  CB24a: { w: 720, h: 300, href: 'vendor/showpieces/CB24a.png' }
 }
 ;
 // pixel-art.js
