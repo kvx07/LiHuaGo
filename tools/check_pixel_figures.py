@@ -74,10 +74,11 @@ with sync_playwright() as pw:
     res = page.evaluate(CHECK)
     assert res['total'] == 2039, res
     assert res['pxf'] == 2039 and res['textsOk'] == 2039 and res['wrapperOk'] == 2039, res
+    assert res['special'] == 5, res
     assert not res['problems'] and not errors, (res['problems'], errors[:3])
     # font loads as soon as at least one figure exists
     page.evaluate("jump('handbook/C/CB35c')"); page.wait_for_timeout(500)
     font = page.evaluate("document.fonts.check('12px \"Fusion Pixel\"') && document.querySelectorAll('svg[data-pxf=\"1\"]').length>0")
     assert font, 'Fusion Pixel font not loaded on figure'
     browser.close()
-print(f"PASS pixel figures: {res['total']} outputs, {res['pxf']} marked, {res['textsOk']} same labels, {res['wrapperOk']} wrappers unchanged, {res['ms']} ms total, font loaded")
+print(f"PASS pixel figures: {res['total']} outputs, {res['pxf']} marked, {res['special']} native showpieces, {res['textsOk']} labels, {res['wrapperOk']} wrappers unchanged, font loaded")

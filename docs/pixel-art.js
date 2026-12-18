@@ -171,6 +171,7 @@
     svg.setAttribute('style', style)
     const elements = Array.from(svg.querySelectorAll('g,path,line,rect,circle,ellipse,text,polygon,polyline'))
     const families = new WeakMap()
+    const patternUsed = new Set()
     const prefix = 'pxf' + (++svgSeq)
     const NS = 'http://www.w3.org/2000/svg'
     for (const el of elements) {
@@ -329,7 +330,10 @@
           else big = parseFloat(el.getAttribute('rx') || '0') >= 12
           // keep the presentation attribute a plain hex colour (tests/readers read it),
           // and apply the dither pattern as inline CSS fill so it draws on top.
-          if (big && el.getAttribute('fill') && el.getAttribute('fill') !== 'none') el.style.fill = `url(#${prefix}-${fam.key})`
+          if (big && el.getAttribute('fill') && el.getAttribute('fill') !== 'none') {
+            el.style.fill = `url(#${prefix}-${fam.key})`
+            patternUsed.add(fam.key)
+          }
         }
       }
       // larger closed paths (beakers, plates, leaves, blocks) get the same grain
@@ -337,7 +341,10 @@
         const fam = families.get(el)
         const fill = el.getAttribute('fill')
         const d = el.getAttribute('d') || ''
-        if (fam && fill && fill !== 'none' && fam.key !== 'white' && d.length >= 26) el.style.fill = `url(#${prefix}-${fam.key})`
+        if (fam && fill && fill !== 'none' && fam.key !== 'white' && d.length >= 26) {
+          el.style.fill = `url(#${prefix}-${fam.key})`
+          patternUsed.add(fam.key)
+        }
       }
       // shaded pixel sphere on filled medium circles / ellipses
       if ((tag === 'circle' || tag === 'ellipse') && opts.circleHighlight) {
@@ -392,7 +399,8 @@
       purple: [[0, 0, 'light'], [4, 4, 'light'], [2, 6, 'dark'], [6, 2, 'dark']],
       white: [[1, 1, 'light'], [5, 5, 'dark'], [3, 6, 'light']],
     }
-    for (const [key, f] of Object.entries(FAM)) {
+    for (const key of patternUsed) {
+      const f = FAM[key]
       const pat = svg.ownerDocument.createElementNS(NS, 'pattern')
       pat.setAttribute('id', prefix + '-' + key)
       pat.setAttribute('width', '8'); pat.setAttribute('height', '8'); pat.setAttribute('patternUnits', 'userSpaceOnUse')

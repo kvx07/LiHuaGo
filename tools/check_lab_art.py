@@ -25,6 +25,7 @@ CHECKS=r"""([first,last,steps])=>{
      if(document.documentElement.scrollWidth>innerWidth+1)fail('page')
      for(const s of el.querySelectorAll('.cp-figure svg,.ph-figure svg')){
        if(!s.getAttribute('aria-label')||/NaN|Infinity|undefined| (?:height|width|r)="-\d/.test(s.outerHTML))fail('invalid picture')
+       if(!s.hasAttribute('data-pxf'))fail('picture not pixel-styled')
        const frame=s.getBoundingClientRect()
        const labels=Array.from(s.querySelectorAll('text'),t=>[t.textContent,t.getBoundingClientRect()])
        const tolerance=frame.width/s.viewBox.baseVal.width

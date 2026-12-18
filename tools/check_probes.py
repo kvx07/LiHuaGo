@@ -21,6 +21,7 @@ HELPERS=r"""() => {
  function checkSVG(){
    const el=select('.probe-canvas svg')
    need(el?.getAttribute('aria-label')&&!/NaN|undefined|Infinity/.test(el.outerHTML),'invalid scene')
+   need(el.hasAttribute('data-pxf'),'scene not pixel-styled')
    const frame=el.getBoundingClientRect()
    const words=Array.from(el.querySelectorAll('text')).map(n=>[n.textContent,n.getBoundingClientRect()])
    for(let i=0;i<words.length;i++){
@@ -54,7 +55,8 @@ HELPERS=r"""() => {
       const found=new Set()
       for(const x of m.points)for(const phase of phases){
         try{
-          root.innerHTML=scene.draw(x,phase)
+          const raw=scene.draw(x,phase)
+          root.innerHTML=typeof pixelFigures!=='undefined'&&raw?pixelFigures.transform(raw):raw
           need(!/ (?:r|width|height|rx|ry)="-\d/.test(root.innerHTML),'negative dimension')
           checkSVG()
           tested++
