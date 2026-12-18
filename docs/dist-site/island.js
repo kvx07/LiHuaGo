@@ -142,7 +142,7 @@ function render(scroll = true) {
         : target === 'experiment'
           ? experimentsList[Number(detail)]?.[0]?.[0]
           : stations[target]?.[0]
-  if (['exams', 'expedition', 'pairs', 'sheet', 'item', 'cases', 'handbook', 'recite'].includes(route))
+  if (['exams', 'expedition', 'pairs', 'sheet', 'item', 'cases', 'handbook', 'recite', 'log'].includes(route))
     deep = target
   if (route === 'errors') deep = detail
   if (route === 'course') deep = chapters[target]?.sub
@@ -153,21 +153,23 @@ function render(scroll = true) {
   const playing = route === 'run'
   const current =
     navs.find((v) => v[0] === route) ||
-    (route === 'handbook'
-      ? ['handbook', handbook[args[1]]?.name || '知识手册']
-      : route === 'recite'
-        ? ['recite', '手册自测']
-        : route === 'item'
-          ? ['item', '真题研读']
-          : route === 'sheet'
-            ? ['sheet', '真题实战']
-            : route === 'expedition'
-              ? ['expedition', '灯塔挑战']
-              : route === 'pairs'
-                ? ['pairs', '真题对读']
-                : route === 'cases'
-                  ? ['cases', '跨章综合题']
-                  : null)
+    (route === 'log'
+      ? ['log', '学习记录']
+      : route === 'handbook'
+        ? ['handbook', handbook[args[1]]?.name || '知识手册']
+        : route === 'recite'
+          ? ['recite', '手册自测']
+          : route === 'item'
+            ? ['item', '真题研读']
+            : route === 'sheet'
+              ? ['sheet', '真题实战']
+              : route === 'expedition'
+                ? ['expedition', '灯塔挑战']
+                : route === 'pairs'
+                  ? ['pairs', '真题对读']
+                  : route === 'cases'
+                    ? ['cases', '跨章综合题']
+                    : null)
   document.title =
     (route === 'lesson'
       ? bySkill[args[0]]?.name || '知识讲解'
@@ -194,7 +196,7 @@ function render(scroll = true) {
               (['lesson', 'handbook', 'recite'].includes(route) && k === 'course') ||
               (['pairs', 'sheet', 'item'].includes(route) && k === 'exams') ||
               (route === 'cases' && k === 'review') ||
-              (route === 'expedition' && k === 'home')
+              (['expedition', 'log'].includes(route) && k === 'home')
                 ? 'aria-current="page"'
                 : '') +
               '>' +
@@ -271,7 +273,7 @@ handlers.sub = (k) => {
             ? 'course'
             : route === 'item'
               ? 'exams/' + k
-              : ['expedition', 'pairs', 'sheet', 'cases', 'handbook', 'recite'].includes(route)
+              : ['expedition', 'pairs', 'sheet', 'cases', 'handbook', 'recite', 'log'].includes(route)
                 ? route + '/' + k
                 : navs.some((a) => a[0] === route)
                   ? route
@@ -488,6 +490,27 @@ const progressStore = (() => {
     }
     return merged
   }
+  function mergeActivity(base, here, other) {
+    // Deltas are additive, even if two students' tabs happened to have the same
+    // number of attempts. A first entry can already include older saved answers.
+    const merged = { ...here }
+    for (const key of new Set([...Object.keys(base.activity), ...Object.keys(other)])) {
+      const a = base.activity[key],
+        b = here[key],
+        c = other[key]
+      if (same(a, c)) continue
+      if (!b || !c) {
+        if (c) merged[key] = c
+        else if (same(b, a)) delete merged[key]
+        continue
+      }
+      const [d, type] = key.slice(1).split('-')
+      const origin = a || legacyDay(type, key[0], +d, base)
+      merged[key] = b.map((n, i) => n + c[i] - origin[i])
+    }
+    if (!validActivity(merged)) conflict()
+    return merged
+  }
   function mergeReports(base, here, other) {
     const asMap = (arr) => Object.fromEntries(arr.map((report) => [report.date, report]))
     return Object.values(mergeMap('reports', asMap(base), asMap(here), asMap(other)))
@@ -528,6 +551,7 @@ const progressStore = (() => {
         if (name === 'subject' || name === 'custom' || name === 'generation' || same(value, other[name]))
           continue
         if (name === 'history') merged.history = mergeHistory(value, db.history, other.history)
+        else if (name === 'activity') merged.activity = mergeActivity(base, db.activity, other.activity)
         else if (name === 'reports') merged.reports = mergeReports(value, db.reports, other.reports)
         else if (value && typeof value === 'object' && !Array.isArray(value))
           merged[name] = mergeMap(name, value, db[name] || {}, other[name] || {})
@@ -1053,6 +1077,8 @@ function hasStudied(sub = ss()) {
   return !!(
     db.scope[sub] ||
     db.last[sub] ||
+    Object.keys(db.activity).some((k) => k[0] === sub) ||
+    Object.keys(db.originals).some((k) => k[0] === sub) ||
     db.focus[sub] ||
     Object.entries(db.cases).some(([key, r]) => key[0] === sub && r.rounds) ||
     Object.entries(db.guideLog).some(([key, r]) => key[0] === sub && r.tries) ||
@@ -1421,24 +1447,538 @@ const chartRoutes = (() => {
   return { mount, select, clear }
 })()
 ;
+// activity.js
+'use strict'
+// The rolling register holds only aggregate counts. Primary exercises already
+// have a dated log, so they are read directly and never mirrored here.
+const activityTypes = {
+  exercise: ['分阶与组卷', '独立答对', 'pencil'],
+  sheet: ['原卷选择题', '完全答对', 'pencil'],
+  guide: ['手册自测', '答对', 'book'],
+  probe: ['条件判断与灯塔', '答对', 'beacon'],
+  pair: ['真题对读', '答对', 'chart'],
+  scenario: ['跨章综合小问', '独立满分', 'map'],
+  check: ['错题辨析', '答对', 'idea'],
+  lab: ['实验追问', '答对', 'flask'],
+  recall: ['口述回忆', '自评想起', 'compass'],
+}
+function validActivity(records) {
+  if (records === undefined) return true
+  if (!records || typeof records !== 'object' || Array.isArray(records)) return false
+  return Object.entries(records).every(([id, row]) => {
+    const match = /^([PC])(\d{1,7})-([a-z]+)$/.exec(id)
+    return (
+      match &&
+      match[3] !== 'exercise' &&
+      Object.hasOwn(activityTypes, match[3]) &&
+      Array.isArray(row) &&
+      row.length === 2 &&
+      row.every((v) => Number.isSafeInteger(v) && v >= 0) &&
+      row[0] > 0 &&
+      row[0] <= 1e7 &&
+      row[0] >= row[1]
+    )
+  })
+}
+function legacyDay(type, sub, day, records = db) {
+  let total = 0,
+    ok = 0
+  // Older versions have no attempt log for these activities. Use the known
+  // retained submissions and the last recorded choice where available.
+  if (type === 'sheet') {
+    for (const r of Object.values(records.sheetLog))
+      if (r.day === day && r.sub === sub) {
+        total += r.keys.length
+        ok += countSheet(r).right
+      }
+  } else if (type === 'guide') {
+    for (const [id, r] of Object.entries(records.guideLog))
+      if (id[0] === sub && r.day === day && r.tries && handbook[id]) {
+        total++
+        ok += Number(handbook[id].task.key === r.pick)
+      }
+  }
+  return [total, ok]
+}
+function logStudy(kind, correct, count = 1, sub = ss()) {
+  const day = today(),
+    id = sub + day + '-' + kind
+  const entry = db.activity[id]
+  if (!entry) {
+    for (const key of Object.keys(db.activity))
+      if (+key.slice(1, key.indexOf('-')) < day - 34) delete db.activity[key]
+  }
+  const [n, hits] = entry || legacyDay(kind, sub, day)
+  db.activity[id] = [n + count, hits + Number(correct)]
+}
+function activitySummary(sub = ss(), days = 7) {
+  const now = today()
+  const rows = Array.from({ length: days }, (_, i) => ({
+    day: now - days + 1 + i,
+    total: 0,
+    voice: 0,
+    kinds: {},
+  }))
+  const at = (day) => rows[day - now + days - 1]
+  function add(day, kind, n, good) {
+    const row = at(day)
+    if (!row || !n) return
+    const v = (row.kinds[kind] ??= [0, 0])
+    v[0] += n
+    v[1] += good
+    if (kind === 'recall') row.voice += n
+    else row.total += n
+  }
+  for (const [key, day, independent] of db.history)
+    if (key[0] === sub) add(day, 'exercise', 1, +!!independent)
+  for (const [id, [n, ok]] of Object.entries(db.activity)) {
+    if (id[0] !== sub) continue
+    const [d, type] = id.slice(1).split('-')
+    add(+d, type, n, ok)
+  }
+  for (const r of Object.values(db.sheetLog))
+    if (r.sub === sub && !db.activity[sub + r.day + '-sheet'] && at(r.day))
+      add(r.day, 'sheet', r.keys.length, countSheet(r).right)
+  for (const [id, r] of Object.entries(db.guideLog))
+    if (id[0] === sub && r.tries && handbook[id] && at(r.day) && !db.activity[sub + r.day + '-guide'])
+      add(r.day, 'guide', 1, Number(handbook[id].task.key === r.pick))
+  return rows
+}
+function correctionGroups() {
+  const other = pendingChecks()
+  return [
+    ['pencil', '分阶与组卷', subQuestions().filter(missed).length, 'go:errors/open/' + ss()],
+    ['idea', '易混判断', other.length, 'go:errors/checks/' + ss()],
+    ['chart', '原卷选择题', originalErrors().length, sheetAct('errors')],
+  ].filter((row) => row[2])
+}
+function correctionCount(list = correctionGroups()) {
+  return list.reduce((n, row) => n + row[2], 0)
+}
+function activeStudy() {
+  const sub = ss(),
+    run = currentRun(),
+    trip = db.treks[sub],
+    r = db.recitals[sub],
+    tasks = []
+  const offer = (art, kind, name, desc, act, when, button = '继续') => {
+    tasks.push({ art, kind, name, desc, act, when: Number.isSafeInteger(when) ? when : 0, button })
+  }
+  const progress = (n, m) => '已作答 ' + n + ' / ' + m + ' 题'
+  if (run) {
+    const n = run.deferred ? paperOverview(run).answered : Object.keys(run.results).length
+    const mark = freezeRun(run)
+    const done = !mark && !run.deferred && n === run.keys.length
+    offer(
+      'pencil',
+      modeNames[run.mode] || '训练',
+      run.name,
+      mark
+        ? '已交卷，纸笔题还需要逐项自评。'
+        : done
+          ? '本组已答完，查看结果后完成本次训练。'
+          : progress(n, run.keys.length) + '，已保留答案和草稿。',
+      'resume',
+      run.touched || run.start,
+      mark ? '继续自评' : done ? '回到答题页' : '继续训练'
+    )
+  }
+  if (r)
+    offer(
+      'book',
+      '手册自测',
+      r.title,
+      progress(r.picks.length, r.keys.length) + '，上次的选项顺序和演算已保留。',
+      'go:recite/' + sub,
+      r.when || r.start,
+      '继续自测'
+    )
+  for (const d of currentSheets()) {
+    const n = countSheet(d)
+    if (!n.answered && !n.marks && !d.work.some(Boolean) && !d.index) continue
+    offer(
+      'chart',
+      '原卷选择题',
+      sheetLabel(d.id),
+      progress(n.answered, d.keys.length) + '，标记 ' + n.marks + ' 题。交卷后再核对答案。',
+      sheetAct(d.id),
+      d.stamp,
+      '继续作答'
+    )
+  }
+  for (const [id, d] of Object.entries(db.cases)) {
+    const f = caseFiles[id]
+    if (f?.sub === sub && d.status !== 'done' && hasCaseWork(d))
+      offer(
+        'map',
+        '跨章综合题',
+        f.title,
+        caseProgress(f) + '　·　' + caseSteps[d.pos],
+        casePath(f),
+        d.when,
+        d.status === 'mark' ? '继续自评' : '接着解题'
+      )
+  }
+  if (
+    trip &&
+    trip.pos < trip.items.length &&
+    trip.items.some((a) => a.answer !== undefined) &&
+    trekCount(trip) < trip.items.length
+  )
+    offer(
+      'beacon',
+      '灯塔挑战',
+      '点亮山路上的灯',
+      `已点亮 ${trekCount(trip)} / ${trip.items.length} 盏。`,
+      'go:expedition/' + sub,
+      trip.when || trip.day * 86400000,
+      '继续挑战'
+    )
+  for (const [id, pair] of Object.entries(db.pairs)) {
+    if (id[0] !== sub || pair.answers[2] !== -1 || pair.answers.every((k) => k === -1)) continue
+    offer(
+      bySkill[id].code,
+      '真题对读',
+      comparisons[id].title,
+      progress(pair.answers.filter((k) => k !== -1).length, 3) + '，比较两种条件再解变式。',
+      'go:pairs/' + sub + '/' + id,
+      pair.when || pair.day * 86400000,
+      '继续对读'
+    )
+  }
+  for (const [id, b] of Object.entries(db.benches)) {
+    const [code, name] = experimentsList[id]
+    if (code[0] !== sub || !b.live || b.live.passed || (b.solved ?? db.practicalDone[id]) || !b.touched)
+      continue
+    offer(
+      'lab' + id,
+      '实验模拟',
+      name,
+      '仪器状态已保存。' + (b.rows.length ? '已有 ' + b.rows.length + ' 组记录。' : ''),
+      'go:lab/experiment/' + id,
+      b.touched,
+      '继续实验'
+    )
+  }
+  return tasks.sort((a, b) => b.when - a.when)
+}
+function studyRows(list) {
+  return list
+    .map((a) =>
+      btn(
+        `${pixelArt(a.art, 36)}<span><small>${esc(a.kind)}</small><b>${esc(a.name)}</b>
+      <small>${esc(a.desc)}</small></span>${icon('right', 16)}`,
+        a.act,
+        'log-action'
+      )
+    )
+    .join('')
+}
+function correctionLinks(list) {
+  return list
+    .map(([art, t, n, op]) =>
+      btn(`${pixelArt(art, 29)}<b>${esc(t)}</b><span>${n} 项</span>${icon('right', 15)}`, op, 'log-action')
+    )
+    .join('')
+}
+handlers.corrections = () => {
+  const list = correctionGroups()
+  if (!list.length) return jump('errors')
+  if (list.length === 1) return dispatch(list[0][3])
+  pop('待订正　' + correctionCount(list) + ' 项', `<div class="log-actions">${correctionLinks(list)}</div>`)
+}
+;
+// daily.js
+'use strict'
+// One concrete, reproducible practice suggestion, bounded by the learner's
+// chosen chapter. A transfer question stays hidden until at least a week later.
+function dailyPractice(limit = 6) {
+  const now = today(),
+    pool = recommended(),
+    weak = new Set()
+  for (const it of originalErrors()) for (const id of it.ids) weak.add(id)
+  for (const item of pendingChecks()) if (item.s) weak.add(item.s.id)
+  const options = [],
+    stages = ['理解', '巩固', '串联', '深入', '延迟迁移']
+  pool.forEach((s, index) => {
+    const bundle = s.qs.slice()
+    if (s.transfer && firstSeen(s) + 7 <= now) bundle.push(s.transfer)
+    const first = s.qs.findIndex((q) => !won(q))
+    for (const q of bundle) {
+      const status = stat(q)
+      const transfer = !status.attempts && q === s.transfer
+      const overdue = due(q)
+      let reason, score
+      if (overdue) {
+        reason = transfer ? '一周后迁移' : missed(q) ? '到期错题' : status.help ? '去掉提示' : '到期回顾'
+        score = 5000 + (transfer ? 300 : missed(q) ? 450 : status.help ? 200 : 0)
+      } else if (missed(q) || status.help) {
+        reason = missed(q) ? '错题订正' : '去掉提示'
+        score = 3800
+      } else if (!status.attempts && q.level < 4) {
+        if (q.level > first + 1 || (q.level === 3 && first < 3)) continue
+        const diagnosis = db.focus[ss()]?.includes(s.id)
+        reason = weak.has(s.id)
+          ? '易错点再练'
+          : diagnosis
+            ? '诊断建议'
+            : done(s)
+              ? '继续进阶'
+              : s.priority === 1
+                ? '主攻考点'
+                : '基础练习'
+        score =
+          (weak.has(s.id) ? 3100 : diagnosis ? 2900 : done(s) ? 2600 : 2300) - (q.level > first ? 550 : 0)
+      } else if (status.day !== now && won(q)) {
+        score = 600 - Math.min(90, status.due - now)
+        reason = '提前巩固'
+      } else continue
+      options.push({
+        q,
+        score: score + priorityFor(q) + Math.max(0, 80 - index * 4),
+        reason,
+        stage: stages[q.level],
+      })
+    }
+  })
+  const picked = [],
+    seen = new Map()
+  const merit = (item) => item.score - 310 * (seen.get(item.q.s.id) || 0)
+  while (options.length && picked.length < limit) {
+    options.sort((a, b) => merit(b) - merit(a))
+    const item = options.shift()
+    if (picked.length && item.reason === '提前巩固' && picked[0].reason !== '提前巩固') break
+    picked.push(item)
+    const id = item.q.s.id
+    seen.set(id, (seen.get(id) || 0) + 1)
+  }
+  return picked
+}
+const dailyLimits = [3, 6, 10]
+function dailyForm() {
+  return `<section class="surface log-block daily-form">
+    <header><h2>${pixelArt('pencil', 29)}今日短练</h2>${btn(esc(rangeName(ss(), currentScope())) + icon('down', 14), 'range', 'text muted')}</header>
+    <div class="daily-quantity" role="group" aria-label="最多抽取的题数">
+      ${dailyLimits.map((k) => btn(k + ' 题', 'dailyCount:' + k, '', `aria-pressed="${k === 6}"`)).join('')}
+    </div><div id="dailyPool"></div>
+  </section>`
+}
+let dailyChoices = []
+function paintPractice(limit = 6) {
+  const rows = (dailyChoices = dailyPractice(limit))
+  for (const button of document.querySelectorAll('[data-act^="dailyCount:"]'))
+    button.setAttribute('aria-pressed', button.dataset.act === 'dailyCount:' + limit)
+  const n = rows.length
+  if (!n) {
+    $('dailyPool').innerHTML = `<p>这个范围内今天没有合适的新题。稍后可看下一次复习日期，或试试手册自测。</p>
+    <div class="actions">${btn('复习日程', 'calendar', 'btn')}${btn('知识手册', 'go:handbook/' + ss(), 'text')}</div>`
+    return
+  }
+  const dueCount = rows.filter(({ q }) => due(q)).length,
+    correction = rows.filter(({ q }) => !due(q) && (missed(q) || stat(q).help)).length,
+    topics = new Set(rows.map((t) => t.q.s.id)).size,
+    count = (key) => rows.filter(({ q }) => q.type === key).length
+  const info = [
+    dueCount && '到期 ' + dueCount + ' 题',
+    correction && '订正 ' + correction + ' 题',
+    count('written') && '含纸笔题 ' + count('written') + ' 道',
+  ].filter(Boolean)
+  const intro =
+    rows[0].reason === '提前巩固'
+      ? '没有到期或未学题，以下为提前巩固。'
+      : `${n} 道题，涉及 ${topics} 个考点。${info.length ? info.join('，') + '。' : '按你的进度选取，先练最值得补的地方。'}`
+  $('dailyPool').innerHTML = `<p>${intro}</p>
+    <div class="daily-types">${[
+      ['pick', '选择'],
+      ['number', '填空'],
+      ['written', '纸笔'],
+    ]
+      .map(([key, name]) => {
+        const m = count(key)
+        return m ? `<span class="${key}" style="flex:${m}">${name} ${m}</span>` : ''
+      })
+      .join('')}</div>
+    <details class="log-details"><summary>查看考点与选题依据${icon('down', 15)}</summary>
+    ${rows.map(({ q, reason, stage }) => `<div class="daily-focus"><b>${esc(q.s.name)}</b><small>${esc(reason)}　·　${stage}</small></div>`).join('')}
+    <p>限在学范围。先处理到期任务和错题，再参考原卷、易混判断、诊断结果和同关训练表现。已答对的题当天不再加入。</p></details>
+    <label class="daily-mode"><input type="checkbox" id="dailyDelayed">交卷后一起核对</label>
+    <div class="actions">${action('开始 ' + n + ' 题', 'dailyStart')}${btn(icon('sheet', 16) + '打印题单', 'dailyPrint', 'text')}</div>`
+}
+handlers.dailyCount = (n) => paintPractice(+n)
+handlers.dailyPrint = () =>
+  worksheet(
+    dailyChoices.map((x) => x.q),
+    '今日短练 · ' + dayStamp(today())
+  )
+handlers.dailyStart = () =>
+  start(
+    dailyChoices.map((x) => x.q),
+    'daily',
+    '今日短练 · ' + dailyChoices.length + ' 题',
+    0,
+    null,
+    $('dailyDelayed').checked
+  )
+function activityDescription(row) {
+  return `${dayStamp(row.day)}，作答 ${row.total} 次${row.voice ? '，口述回忆 ' + row.voice + ' 次' : ''}`
+}
+function daysGrid(rows, chosen) {
+  return `<div class="log-calendar" role="group" aria-label="最近四周，选一天查看记录">
+    ${rows
+      .slice(-7)
+      .map(({ day }) => `<small>${'日一二三四五六'[new Date(day * 86400000).getUTCDay()]}</small>`)
+      .join('')}
+    ${rows
+      .map((row, i) => {
+        const count = row.total + row.voice
+        const strength = count === 0 ? 0 : count < 4 ? 1 : count < 8 ? 2 : count < 15 ? 3 : 4
+        const stamp = new Date(row.day * 86400000)
+        const text =
+          row.day === today()
+            ? '今'
+            : stamp.getUTCDate() === 1
+              ? stamp.getUTCMonth() + 1 + '月'
+              : stamp.getUTCDate()
+        return btn(
+          text,
+          'chooseDay:' + row.day,
+          'day-cell tone' + strength,
+          `aria-pressed="${chosen === row.day}" title="${activityDescription(row)}" aria-label="${activityDescription(row)}"`
+        )
+      })
+      .join('')}
+  </div><p class="day-scale"><small>活动少</small>${[0, 1, 2, 3, 4].map((i) => `<span class="tone${i}"></span>`).join('')}<small>多</small></p>`
+}
+function dayActivity(row) {
+  const kinds = Object.keys(activityTypes).filter((k) => row.kinds[k])
+  const files = db.reports.filter((r) => r.sub === ss() && readToday({ read: r.date }, row.day))
+  const sheets = sheetHistory().filter((r) => r.day === row.day)
+  const last = db.guideRecaps[ss()]
+  const submissions = [
+    ...files.map((r) => [r.date, r.name, 'go:result/' + r.date]),
+    ...sheets.map((r) => [r.stamp, sheetLabel(r.id), sheetAct('r' + r.stamp)]),
+    ...(last?.finished === row.day
+      ? [[last.start, '手册自测 · ' + last.title, 'go:recite/' + ss() + '/last']]
+      : []),
+  ].sort((a, b) => b[0] - a[0])
+  return `<div class="log-balance">
+    <h3>${dayLabel(row.day)}</h3>
+    <div><b>${row.total} 次作答</b>${row.voice ? `<small>另有 ${row.voice} 次口述</small>` : ''}</div>
+  </div>
+  ${
+    kinds.length
+      ? `<div class="log-kinds">${kinds
+          .map((k) => {
+            const [n, h] = row.kinds[k],
+              [name, label, art] = activityTypes[k]
+            return `<div>${pixelArt(art, 25)}<span>${name}</span><small>${label} ${h} / ${n}</small></div>`
+          })
+          .join('')}</div>`
+      : `<p class="log-empty">${row.day === today() ? '还没有提交作答。今天可以从一组短练开始。' : '这一天没有作答记录。'}</p>`
+  }
+  ${
+    submissions.length
+      ? `<details class="log-details" open><summary>可回看的报告　${submissions.length}${icon('down', 15)}</summary>
+   ${submissions.map(([date, name, link]) => btn(esc(name) + icon('right', 15), link, 'text')).join('')}</details>`
+      : ''
+  }`
+}
+handlers.chooseDay = (d) => {
+  const day = +d,
+    row = activitySummary(ss(), 28).find((r) => r.day === day)
+  if (!row) return jump('log/' + ss(), true)
+  for (const cell of document.querySelectorAll('.day-cell'))
+    cell.setAttribute('aria-pressed', cell.dataset.act === 'chooseDay:' + d)
+  history.replaceState(null, '', '#/log/' + ss() + '/' + d)
+  $('logDay').innerHTML = dayActivity(row)
+}
+function workList(list) {
+  if (!list.length) return ''
+  return `<section class="surface log-block log-tasks"><header><h2>${pixelArt('compass', 27)}接着上次</h2><small>${list.length} 项</small></header>
+    <div class="log-actions">${studyRows(list.slice(0, 3))}
+    ${list.length > 3 ? `<details class="log-details"><summary>其余 ${list.length - 3} 项${icon('down', 14)}</summary>${studyRows(list.slice(3))}</details>` : ''}</div></section>`
+}
+pages.log = (s, d) => {
+  const sub = ss()
+  const rows = activitySummary(sub, 28),
+    now = today(),
+    sel = rows.find((r) => r.day === +d) || rows.at(-1)
+  const list = activeStudy(),
+    corrections = correctionGroups(),
+    due = weekQueue()[0]
+  const days = rows.filter((r) => r.total + r.voice > 0).length
+  const active = rangeSkills(sub),
+    n = active.filter(complete).length,
+    stable = active.filter(mastered).length
+  $('app').innerHTML =
+    `${title(subjects[sub] + '学习记录', `近 28 天里，有 ${days} 天提交过作答或回忆。`, `<div class="actions">${btn('训练报告' + icon('chart', 15), 'report', 'btn')}${btn('复习日程' + icon('right', 15), 'go:review', 'text')}</div>`)}
+  <div class="log-layout">
+    <section class="surface log-block log-days">
+      <header><h2>${pixelArt('calendar', 30)}最近四周</h2>
+      ${btn('回到今天', 'chooseDay:' + now, 'text')}</header>
+      ${daysGrid(rows, sel.day)}
+      <div id="logDay" aria-live="polite">${dayActivity(sel)}</div>
+      <details class="log-details"><summary>记录说明${icon('down', 15)}</summary>
+      <p>按本机日期累计提交次数。空题、重练和订正都会计入。交卷前的试卷草稿、单纯阅读和调节仪器不计入。口述回忆单独统计。</p>
+      <p>分阶训练与组卷需要独立答对。综合题按每个小问计，用过提示就不算独立满分。原卷选择题需全部选对且没有错选。纸笔题包含自评。</p>
+      <p>以前的版本没有记录全部分项。旧记录按本机留存的训练、原卷和手册作答统计。最近的 50 组训练、32 张原卷答题卡及每科上一组手册自测可以回看。</p>
+      </details>
+    </section>
+    <div class="log-focus">
+     ${workList(list)}
+     ${dailyForm()}
+     <section class="surface log-block">
+       <header><h2>${pixelArt('idea', 27)}复习与订正</h2>${btn('错题本' + icon('right', 15), 'go:errors', 'text')}</header>
+       <div class="log-actions">
+        ${due.total ? btn(`${pixelArt('calendar', 29)}<b>今日到期</b><span>${due.total} 项</span>${icon('right', 15)}`, 'dayQueue:0', 'log-action') : ''}
+        ${correctionLinks(corrections)}
+       </div>
+       <p>${!due.total && !corrections.length ? '暂时没有到期或待订正的题。' : due.total && corrections.length ? '待订正的题也可能在到期任务里。' : ''}</p>
+       <div class="log-completion"><small>在学范围　${active.length} 关</small><b>${n} 关通过，${stable} 关稳定</b></div>
+       <div class="log-meter" role="img" aria-label="已过关 ${n}，其中稳定 ${stable}"><div style="width:${(n / active.length) * 100}%"></div><span style="width:${(stable / active.length) * 100}%"></span></div>
+       <p>通过四阶，且在第一次作答满一周后独立解出迁移题，才会标记稳定。</p>
+     </section>
+    </div>
+  </div>`
+  paintPractice()
+  if (d === 'daily')
+    requestAnimationFrame(() => {
+      if (route === 'log') document.querySelector('.daily-form')?.scrollIntoView({ block: 'start' })
+    })
+}
+;
 // home.js
 'use strict'
 function hero(s) {
   const sub = ss(),
-    run = currentRun(),
+    run = activeStudy()[0],
     first = !hasStudied() && !run
   const finished = !run && complete(s)
-  const heading = run ? run.name : first ? '从哪一关出发？' : finished ? '这一程已通过' : s.name
-  const overline = run ? '继续上次训练' : first ? '初次入岛' : finished ? '进度达成' : priorityReason(s)
+  const heading = run
+    ? run.name.length > 18
+      ? run.name.slice(0, 17) + '…'
+      : run.name
+    : first
+      ? '从哪一关出发？'
+      : finished
+        ? '这一程已通过'
+        : s.name
+  const overline = run
+    ? '接着上次 · ' + run.kind
+    : first
+      ? '初次入岛'
+      : finished
+        ? '进度达成'
+        : priorityReason(s)
   const desc = run
-    ? '已完成 ' + Object.keys(run.results).length + ' / ' + run.keys.length + ' 题，已保留你的答案和草稿。'
+    ? run.desc
     : first
       ? '先做 6 道短题，按学校进度找出最值得练的考点。'
       : finished
         ? '已独立完成当前范围的四阶训练。回顾旧题，或扩大范围尝试新关卡。'
         : s.lead
   const buttons = run
-    ? action('继续训练', 'resume') + btn(icon('map') + '查看地图', 'go:course', 'text')
+    ? action(run.button, run.act) + btn(icon('list') + '全部记录', 'go:log/' + sub, 'text')
     : first
       ? action('入岛诊断', 'diag') + btn(icon('map') + '自己选关', 'go:course', 'text')
       : finished
@@ -1485,67 +2025,51 @@ function mapCard(s, i) {
     '</div></div></div>'
   )
 }
-function activityWeek() {
-  const current = today(),
-    counts = Array(7).fill(0)
-  for (const [key, day] of db.history) {
-    const j = day - current + 6
-    if (key[0] === ss() && j >= 0 && j < 7) counts[j]++
-  }
-  return (
-    '<div class="week" aria-label="最近七天答题记录">' +
-    counts
-      .map((count, j) => {
-        const day = new Date((current + j - 6) * 86400000)
-        const title = day.getUTCMonth() + 1 + ' 月 ' + day.getUTCDate() + ' 日，作答 ' + count + ' 题'
-        return (
-          '<div class="' +
-          (count ? 'has-work ' : '') +
-          (j === 6 ? 'this-day' : '') +
-          '" title="' +
-          title +
-          '" aria-label="' +
-          title +
-          '"><span>' +
-          (j === 6 ? '今' : '日一二三四五六'[day.getUTCDay()]) +
-          '</span><b>' +
-          (count ? icon('check', 15) : '') +
-          '</b></div>'
-        )
-      })
-      .join('') +
-    '</div>'
-  )
+function activityWeek(rows) {
+  return `<div class="week" aria-label="最近七天答题记录">${rows
+    .map((row, j) => {
+      const title = activityDescription(row)
+      const name = j === 6 ? '今' : '日一二三四五六'[new Date(row.day * 86400000).getUTCDay()]
+      return btn(
+        `<span>${name}</span><b>${row.total || (row.voice ? icon('check', 14) : '')}</b>`,
+        'go:log/' + ss() + '/' + row.day,
+        (row.total + row.voice ? 'has-work ' : '') + (j === 6 ? 'this-day' : ''),
+        `title="${title}" aria-label="${title}"`
+      )
+    })
+    .join('')}</div>`
 }
 function homeLog() {
   const sub = ss()
-  const wrong = subQuestions().filter(missed).length,
-    dueCount = subQuestions().filter(due).length
-  const todayCount = db.history.filter(([id, day]) => id[0] === sub && day === today()).length
+  const wrong = correctionCount(),
+    dueCount = weekQueue()[0].total
+  const rowData = activitySummary(sub)
+  const todayCount = rowData.at(-1).total
+  const logAct = 'go:log/' + sub
   const passed = subSkills().filter(complete).length
   return (
     '<aside>' +
-    cardsHeader('学习记录', 'report', '详情') +
+    cardsHeader('学习记录', logAct, '详情') +
     '<div class="surface logbook">' +
     '<div class="stats">' +
     [
-      ['今日作答', todayCount, 'report'],
+      ['今日作答', todayCount, logAct],
       ['已过关', passed, 'go:course'],
-      ['待订正', wrong, 'go:errors'],
+      ['待订正', wrong, 'corrections'],
     ]
       .map(([label, count, act]) =>
         btn('<strong>' + count + '</strong><small>' + label + '</small>', act, 'stat')
       )
       .join('') +
     '</div>' +
-    activityWeek() +
+    activityWeek(rowData) +
     '<div class="daily-links">' +
     [
       [
         'calendar',
-        dueCount ? '到期回顾 · ' + dueCount + ' 题' : '复习计划',
+        dueCount ? '到期回顾 · ' + dueCount + ' 项' : '复习计划',
         dueCount ? '开始回顾' : '阶段 / 一轮 / 二轮',
-        dueCount ? 'due' : 'go:review',
+        dueCount ? 'dayQueue:0' : 'go:review',
       ],
       [
         'book',
@@ -1557,7 +2081,9 @@ function homeLog() {
             : '查原理与自测',
         db.recitals[sub] ? 'go:recite/' + sub : 'go:handbook/' + sub,
       ],
-      ['pencil', '真题起手式', '练习第一步', 'sprint:exam'],
+      hasStudied()
+        ? ['pencil', '今日短练', '按进度选题', logAct + '/daily']
+        : ['pencil', '真题起手式', '练习第一步', 'sprint:exam'],
       ['compass', db.focus[sub] ? '重新诊断' : '入岛诊断', '6 道题', 'diag'],
     ]
       .map(([pic, name, b, act]) =>
@@ -2243,10 +2769,8 @@ function saveLabStep(index, live, draft = '', solved = false) {
   const book = labLog(index)
   book.touched = Date.now()
   book.live = live
-  if (index < 21) {
-    book.draft = draft.slice(0, 96)
-    book.solved = solved
-  }
+  if (index < 21) book.draft = draft.slice(0, 96)
+  book.solved = solved
   save()
 }
 function recordLabRow(index, controls, values, note, snapshot) {
@@ -3137,6 +3661,7 @@ function labExit(index) {
     const prompt = container.querySelector('h3')
     function answer(k, first) {
       if (first) {
+        logStudy('lab', k === task.key)
         entry.test = { choice: k, tries: (entry.test?.tries || 0) + 1, day: today() }
         save()
       }
@@ -4198,7 +4723,7 @@ function setupChemistryPractical(el, index, saved = labLog(index).live, replacin
       local('explain').querySelector('div').textContent = guide
       const completed = evidence === true && !passed
       if (completed) passed = true
-      if (!initial || replacing) saveLabStep(index, snapshot)
+      if (!initial || replacing) saveLabStep(index, snapshot, '', passed)
       if (completed && !initial) {
         record()
         el.dispatchEvent(new CustomEvent('practical-complete', { bubbles: true, detail: { index } }))
@@ -8984,22 +9509,19 @@ function gradeSheet(r) {
   r.stamp = stamp
   r.day = day
   r.expected = r.keys.map((k) => answerLetters(pastItems[k]))
+  logStudy('sheet', countSheet(r).right, r.keys.length, r.sub)
   r.keys.forEach((key, i) => {
     const old = db.originals[key],
       last = r.answers[i],
       correct = r.expected[i] === last
-    const level = correct
-      ? old?.day === day && old.level
-        ? old.level
-        : Math.min((old?.level || 0) + 1, 5)
-      : 0
+    const { level, due } = nextReview(old, correct, day)
     db.originals[key] = {
       attempts: (old?.attempts || 0) + 1,
       miss: (old?.miss || 0) + Number(!correct),
       correct,
       day,
       level,
-      due: day + [1, 1, 3, 7, 14, 30][level],
+      due,
       last,
       lastBad: correct ? old?.lastBad || '' : last,
       reason: correct ? old?.reason || '' : '',
@@ -10296,7 +10818,6 @@ function savedPapers(query) {
 'use strict'
 // A statement of confidence is evidence about recall only. It never awards a scored exercise.
 const recallItems = () => [...papers.flatMap((p) => p.items), ...fieldExamples]
-const memorySteps = [0, 1, 3, 7, 14, 30]
 function validRecall(memory) {
   if (memory === undefined) return true
   const valid = new Set([...Object.keys(notes), ...recallItems().map((t) => t.key)])
@@ -10333,9 +10854,8 @@ function saveRecall(kind, key, value) {
   const marks = recallMarks(kind),
     was = db.memory[key],
     day = today()
-  const level =
-    value === 1 ? 0 : was?.day === day && was?.level ? was.level : Math.min(5, (was?.level || 0) + 1)
-  db.memory[key] = { day, due: day + memorySteps[level], level }
+  db.memory[key] = { day, ...nextReview(was, value !== 1, day, true) }
+  logStudy('recall', value !== 1)
   marks[key] = value
   save()
 }
@@ -11176,7 +11696,9 @@ function probeRecord(m, i, key) {
   r.tries++
   r.seen |= bit
   r.day = today()
-  if (key === (i === 5 ? grounds[m.id] : changeTask(m, i)).key) r.weak &= ~bit
+  const right = key === (i === 5 ? grounds[m.id] : changeTask(m, i)).key
+  logStudy(route === 'errors' ? 'check' : 'probe', right, 1, m.id[0])
+  if (right) r.weak &= ~bit
   else r.weak |= bit
   save()
 }
@@ -16678,6 +17200,7 @@ function pendingComparisons() {
 function correctComparison(pair, i, k) {
   const rec = db.pairs[pair.id]
   if (!rec) return
+  logStudy('check', k === pair.tasks[i].key, 1, pair.s.sub)
   if (k === pair.tasks[i].key) rec.weak &= ~(1 << i)
   rec.day = today()
   save()
@@ -16813,9 +17336,11 @@ function showPair(pair) {
     answers[i] = k
     db.pairs[id] = rec
     rec.day = today()
+    rec.when = Date.now()
     if (ready()) {
       const start = i === 2 ? 2 : 0
       for (let j = start; j <= (i === 2 ? 2 : 1); j++) {
+        logStudy('pair', tasks[j].key === answers[j])
         if (tasks[j].key === answers[j]) rec.weak &= ~(1 << j)
         else rec.weak |= 1 << j
       }
@@ -17216,6 +17741,7 @@ pages.expedition = () => {
               if (k !== task.key) item.mistakes++
             } else item.answer = k
             trip.day = today()
+            trip.when = Date.now()
             if (trekCount(trip) === n) trip.times++
             probeRecord(changes[item.id], item.repair ? 5 : item.i, k)
             progress()
@@ -30102,6 +30628,7 @@ document.addEventListener('keydown', (e) => {
 // practice.js
 'use strict'
 const modeNames = {
+  daily: '今日短练',
   chain: '跨章串联',
   lesson: '分阶训练',
   diagnostic: '入岛诊断',
@@ -30184,7 +30711,8 @@ handlers.leave = () => {
 function pauseTime() {
   if (!activeClock) return
   const { run, key, at } = activeClock
-  run.time[key] = (run.time[key] || 0) + (Date.now() - at) / 1000
+  run.touched = Date.now()
+  run.time[key] = (run.time[key] || 0) + Math.max(0, run.touched - at) / 1000
   activeClock = null
 }
 function startClock() {
@@ -30427,7 +30955,7 @@ pages.run = () => {
   const q = currentQ(),
     out = run.results[q.key]
   if (run.deferred) return timedSession(run, q)
-  const blind = ['two', 'diagnostic', 'chapter', 'stage'].includes(run.mode)
+  const blind = ['two', 'diagnostic', 'chapter', 'stage', 'daily'].includes(run.mode)
   const keyboard =
     q.type === 'pick' && !out
       ? '<div class="keys-tip"><kbd>A</kbd> – <kbd>' +
@@ -30594,7 +31122,7 @@ function correctionGuide(q, out) {
 function validDeferred(run) {
   const d = run.deferred
   if (!d) return true
-  if (!['two', 'stage', 'chapter'].includes(run.mode)) return false
+  if (!['two', 'stage', 'chapter', 'daily'].includes(run.mode)) return false
   const flags = (x) =>
     x &&
     typeof x === 'object' &&
@@ -31715,6 +32243,7 @@ function caseLock(file, r, i) {
     q = file.tasks[i]
   if (r.checked & mask) return
   r.checked |= mask
+  logStudy('scenario', partScore(q, r) === q.marks && !(r.help & mask), 1, file.sub)
   if (partScore(q, r) < q.marks || r.help & mask) r.weak |= mask
   else r.weak &= ~mask
   if (r.checked === 15) {
@@ -31754,7 +32283,8 @@ function pendingCaseChecks() {
   return Array.from(entries.values())
 }
 function correctCaseCheck(item, k) {
-  if (item.task.key !== k) return
+  logStudy('check', item.task.key === k)
+  if (item.task.key !== k) return save()
   for (const version of ['a', 'b']) {
     const r = db.cases[item.caseFile.code + version]
     if (r) r.weak &= ~(1 << item.i)
@@ -32443,7 +32973,6 @@ handlers.printReport = (date, subset) => {
 // A lookup, an open-book attempt and a closed-book recall have different consequences.
 // Only the last can lengthen a recall interval. These records never award a lesson step.
 const guideLeaves = Object.values(handbook)
-const guideSpans = [1, 1, 3, 7, 14, 30]
 const guidePerPage = 9
 const guidePool = (sub = ss()) => guideLeaves.filter((l) => l.sub === sub)
 const guideByLesson = (id) => guideLeaves.filter((l) => l.s.id === id)
@@ -32471,12 +33000,13 @@ function markLeaf(leaf, pick, blind) {
   const log = (db.guideLog[leaf.id] ??= {})
   const day = today(),
     right = pick === leaf.task.key
+  logStudy('guide', right, 1, leaf.sub)
   const wasWrong = leafFailed(leaf)
   const pending = leafDue(leaf)
   const advance = blind && !readToday(log, day) && (!log.tries || (pending && log.day !== day))
   const old = log.streak || 0
   const streak = !right ? 0 : advance ? Math.min(5, old + 1) : wasWrong || pending ? 0 : old
-  const due = !right ? day : advance || !log.due || pending || wasWrong ? day + guideSpans[streak] : log.due
+  const due = !right ? day : advance || !log.due || pending || wasWrong ? day + reviewSteps[streak] : log.due
   Object.assign(log, {
     day,
     pick,
@@ -42027,6 +42557,7 @@ function submitRecital(pick) {
   if (!r || r.index !== r.picks.length || route !== 'recite' || !$('recitalPrompt')) return
   const l = handbook[r.keys[r.index]]
   r.picks.push(pick)
+  r.when = Date.now()
   markLeaf(l, pick, true)
   save()
   showRecitalAnswer(r, true)
@@ -42566,6 +43097,7 @@ function viewNotebookPage(item) {
       else if (item.pair) correctComparison(item.pair, item.i, choice)
       else if (item.index !== undefined) {
         const log = labLog(item.index)
+        logStudy('check', choice === item.task.key)
         log.test = { choice, day: today(), tries: (log.test?.tries || 0) + 1 }
         save()
       } else probeRecord(changes[item.s.id], item.i, choice)
@@ -43161,7 +43693,7 @@ handlers.intervals = () =>
   pop(
     '复习怎么排',
     `
- <div class="interval-rule"><p>答题和回忆分开安排。每次复习后都会按最新结果更新时间。当天反复做对，间隔最多增加一次。</p>
+ <div class="interval-rule"><p>答题和回忆分开安排。每次复习后都会按最新结果更新时间。提前做对保留原日期，当天重复做对也不延长间隔。</p>
  <div class="interval-sequence" aria-label="逐步拉开复习间隔">${[1, 3, 7, 14, 30].map((n, i) => `${i ? icon('right', 14) : ''}<b>${n} 天</b>`).join('')}</div>
  <h3>答题</h3><p>独立答对后，按上面的间隔回顾。做错、跳过或使用提示，次日再练。首次做过某关的训练题满 7 天后，会有一道新情境迁移题。</p>
  <h3>原卷作答</h3><p>与练习题采用同样的间隔，单独按正确选项核对。改正一道原题后，次日再复习。</p><h3>口述回忆</h3><p>能独立说出第一步或原理，也会按上面的间隔复习。选择“再想一遍”会留在当日。回忆自评不影响闯关成绩。</p>
@@ -43903,6 +44435,7 @@ handlers.restore = () =>
           'guideLog',
           'recitals',
           'guideRecaps',
+          'activity',
           'originals',
           'examWork',
           'sheets',
@@ -43967,6 +44500,7 @@ handlers.restore = () =>
       !validPairs(x.pairs) ||
       !validCases(x.cases) ||
       !validHandbook(x) ||
+      !validActivity(x.activity) ||
       !validAnswerSheets(x) ||
       !validReading(x.examWork) ||
       !validBenches(x.benches) ||

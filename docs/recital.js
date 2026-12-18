@@ -151,6 +151,7 @@ function submitRecital(pick) {
   if (!r || r.index !== r.picks.length || route !== 'recite' || !$('recitalPrompt')) return
   const l = handbook[r.keys[r.index]]
   r.picks.push(pick)
+  r.when = Date.now()
   markLeaf(l, pick, true)
   save()
   showRecitalAnswer(r, true)

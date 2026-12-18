@@ -1,5 +1,6 @@
 'use strict'
 const modeNames = {
+  daily: '今日短练',
   chain: '跨章串联',
   lesson: '分阶训练',
   diagnostic: '入岛诊断',
@@ -82,7 +83,8 @@ handlers.leave = () => {
 function pauseTime() {
   if (!activeClock) return
   const { run, key, at } = activeClock
-  run.time[key] = (run.time[key] || 0) + (Date.now() - at) / 1000
+  run.touched = Date.now()
+  run.time[key] = (run.time[key] || 0) + Math.max(0, run.touched - at) / 1000
   activeClock = null
 }
 function startClock() {
@@ -325,7 +327,7 @@ pages.run = () => {
   const q = currentQ(),
     out = run.results[q.key]
   if (run.deferred) return timedSession(run, q)
-  const blind = ['two', 'diagnostic', 'chapter', 'stage'].includes(run.mode)
+  const blind = ['two', 'diagnostic', 'chapter', 'stage', 'daily'].includes(run.mode)
   const keyboard =
     q.type === 'pick' && !out
       ? '<div class="keys-tip"><kbd>A</kbd> – <kbd>' +

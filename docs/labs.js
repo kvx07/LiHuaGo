@@ -749,6 +749,7 @@ function labExit(index) {
     const prompt = container.querySelector('h3')
     function answer(k, first) {
       if (first) {
+        logStudy('lab', k === task.key)
         entry.test = { choice: k, tries: (entry.test?.tries || 0) + 1, day: today() }
         save()
       }

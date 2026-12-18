@@ -317,6 +317,7 @@ pages.expedition = () => {
               if (k !== task.key) item.mistakes++
             } else item.answer = k
             trip.day = today()
+            trip.when = Date.now()
             if (trekCount(trip) === n) trip.times++
             probeRecord(changes[item.id], item.repair ? 5 : item.i, k)
             progress()

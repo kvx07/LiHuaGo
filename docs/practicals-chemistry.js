@@ -201,7 +201,7 @@ function setupChemistryPractical(el, index, saved = labLog(index).live, replacin
       local('explain').querySelector('div').textContent = guide
       const completed = evidence === true && !passed
       if (completed) passed = true
-      if (!initial || replacing) saveLabStep(index, snapshot)
+      if (!initial || replacing) saveLabStep(index, snapshot, '', passed)
       if (completed && !initial) {
         record()
         el.dispatchEvent(new CustomEvent('practical-complete', { bubbles: true, detail: { index } }))

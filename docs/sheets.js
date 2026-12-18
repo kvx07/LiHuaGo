@@ -184,22 +184,19 @@ function gradeSheet(r) {
   r.stamp = stamp
   r.day = day
   r.expected = r.keys.map((k) => answerLetters(pastItems[k]))
+  logStudy('sheet', countSheet(r).right, r.keys.length, r.sub)
   r.keys.forEach((key, i) => {
     const old = db.originals[key],
       last = r.answers[i],
       correct = r.expected[i] === last
-    const level = correct
-      ? old?.day === day && old.level
-        ? old.level
-        : Math.min((old?.level || 0) + 1, 5)
-      : 0
+    const { level, due } = nextReview(old, correct, day)
     db.originals[key] = {
       attempts: (old?.attempts || 0) + 1,
       miss: (old?.miss || 0) + Number(!correct),
       correct,
       day,
       level,
-      due: day + [1, 1, 3, 7, 14, 30][level],
+      due,
       last,
       lastBad: correct ? old?.lastBad || '' : last,
       reason: correct ? old?.reason || '' : '',

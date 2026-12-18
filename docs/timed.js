@@ -4,7 +4,7 @@
 function validDeferred(run) {
   const d = run.deferred
   if (!d) return true
-  if (!['two', 'stage', 'chapter'].includes(run.mode)) return false
+  if (!['two', 'stage', 'chapter', 'daily'].includes(run.mode)) return false
   const flags = (x) =>
     x &&
     typeof x === 'object' &&

@@ -62,10 +62,8 @@ function saveLabStep(index, live, draft = '', solved = false) {
   const book = labLog(index)
   book.touched = Date.now()
   book.live = live
-  if (index < 21) {
-    book.draft = draft.slice(0, 96)
-    book.solved = solved
-  }
+  if (index < 21) book.draft = draft.slice(0, 96)
+  book.solved = solved
   save()
 }
 function recordLabRow(index, controls, values, note, snapshot) {

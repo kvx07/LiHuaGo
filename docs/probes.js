@@ -7,7 +7,9 @@ function probeRecord(m, i, key) {
   r.tries++
   r.seen |= bit
   r.day = today()
-  if (key === (i === 5 ? grounds[m.id] : changeTask(m, i)).key) r.weak &= ~bit
+  const right = key === (i === 5 ? grounds[m.id] : changeTask(m, i)).key
+  logStudy(route === 'errors' ? 'check' : 'probe', right, 1, m.id[0])
+  if (right) r.weak &= ~bit
   else r.weak |= bit
   save()
 }

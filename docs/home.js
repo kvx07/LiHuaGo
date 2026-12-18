@@ -1,20 +1,34 @@
 'use strict'
 function hero(s) {
   const sub = ss(),
-    run = currentRun(),
+    run = activeStudy()[0],
     first = !hasStudied() && !run
   const finished = !run && complete(s)
-  const heading = run ? run.name : first ? '从哪一关出发？' : finished ? '这一程已通过' : s.name
-  const overline = run ? '继续上次训练' : first ? '初次入岛' : finished ? '进度达成' : priorityReason(s)
+  const heading = run
+    ? run.name.length > 18
+      ? run.name.slice(0, 17) + '…'
+      : run.name
+    : first
+      ? '从哪一关出发？'
+      : finished
+        ? '这一程已通过'
+        : s.name
+  const overline = run
+    ? '接着上次 · ' + run.kind
+    : first
+      ? '初次入岛'
+      : finished
+        ? '进度达成'
+        : priorityReason(s)
   const desc = run
-    ? '已完成 ' + Object.keys(run.results).length + ' / ' + run.keys.length + ' 题，已保留你的答案和草稿。'
+    ? run.desc
     : first
       ? '先做 6 道短题，按学校进度找出最值得练的考点。'
       : finished
         ? '已独立完成当前范围的四阶训练。回顾旧题，或扩大范围尝试新关卡。'
         : s.lead
   const buttons = run
-    ? action('继续训练', 'resume') + btn(icon('map') + '查看地图', 'go:course', 'text')
+    ? action(run.button, run.act) + btn(icon('list') + '全部记录', 'go:log/' + sub, 'text')
     : first
       ? action('入岛诊断', 'diag') + btn(icon('map') + '自己选关', 'go:course', 'text')
       : finished
@@ -61,67 +75,51 @@ function mapCard(s, i) {
     '</div></div></div>'
   )
 }
-function activityWeek() {
-  const current = today(),
-    counts = Array(7).fill(0)
-  for (const [key, day] of db.history) {
-    const j = day - current + 6
-    if (key[0] === ss() && j >= 0 && j < 7) counts[j]++
-  }
-  return (
-    '<div class="week" aria-label="最近七天答题记录">' +
-    counts
-      .map((count, j) => {
-        const day = new Date((current + j - 6) * 86400000)
-        const title = day.getUTCMonth() + 1 + ' 月 ' + day.getUTCDate() + ' 日，作答 ' + count + ' 题'
-        return (
-          '<div class="' +
-          (count ? 'has-work ' : '') +
-          (j === 6 ? 'this-day' : '') +
-          '" title="' +
-          title +
-          '" aria-label="' +
-          title +
-          '"><span>' +
-          (j === 6 ? '今' : '日一二三四五六'[day.getUTCDay()]) +
-          '</span><b>' +
-          (count ? icon('check', 15) : '') +
-          '</b></div>'
-        )
-      })
-      .join('') +
-    '</div>'
-  )
+function activityWeek(rows) {
+  return `<div class="week" aria-label="最近七天答题记录">${rows
+    .map((row, j) => {
+      const title = activityDescription(row)
+      const name = j === 6 ? '今' : '日一二三四五六'[new Date(row.day * 86400000).getUTCDay()]
+      return btn(
+        `<span>${name}</span><b>${row.total || (row.voice ? icon('check', 14) : '')}</b>`,
+        'go:log/' + ss() + '/' + row.day,
+        (row.total + row.voice ? 'has-work ' : '') + (j === 6 ? 'this-day' : ''),
+        `title="${title}" aria-label="${title}"`
+      )
+    })
+    .join('')}</div>`
 }
 function homeLog() {
   const sub = ss()
-  const wrong = subQuestions().filter(missed).length,
-    dueCount = subQuestions().filter(due).length
-  const todayCount = db.history.filter(([id, day]) => id[0] === sub && day === today()).length
+  const wrong = correctionCount(),
+    dueCount = weekQueue()[0].total
+  const rowData = activitySummary(sub)
+  const todayCount = rowData.at(-1).total
+  const logAct = 'go:log/' + sub
   const passed = subSkills().filter(complete).length
   return (
     '<aside>' +
-    cardsHeader('学习记录', 'report', '详情') +
+    cardsHeader('学习记录', logAct, '详情') +
     '<div class="surface logbook">' +
     '<div class="stats">' +
     [
-      ['今日作答', todayCount, 'report'],
+      ['今日作答', todayCount, logAct],
       ['已过关', passed, 'go:course'],
-      ['待订正', wrong, 'go:errors'],
+      ['待订正', wrong, 'corrections'],
     ]
       .map(([label, count, act]) =>
         btn('<strong>' + count + '</strong><small>' + label + '</small>', act, 'stat')
       )
       .join('') +
     '</div>' +
-    activityWeek() +
+    activityWeek(rowData) +
     '<div class="daily-links">' +
     [
       [
         'calendar',
-        dueCount ? '到期回顾 · ' + dueCount + ' 题' : '复习计划',
+        dueCount ? '到期回顾 · ' + dueCount + ' 项' : '复习计划',
         dueCount ? '开始回顾' : '阶段 / 一轮 / 二轮',
-        dueCount ? 'due' : 'go:review',
+        dueCount ? 'dayQueue:0' : 'go:review',
       ],
       [
         'book',
@@ -133,7 +131,9 @@ function homeLog() {
             : '查原理与自测',
         db.recitals[sub] ? 'go:recite/' + sub : 'go:handbook/' + sub,
       ],
-      ['pencil', '真题起手式', '练习第一步', 'sprint:exam'],
+      hasStudied()
+        ? ['pencil', '今日短练', '按进度选题', logAct + '/daily']
+        : ['pencil', '真题起手式', '练习第一步', 'sprint:exam'],
       ['compass', db.focus[sub] ? '重新诊断' : '入岛诊断', '6 道题', 'diag'],
     ]
       .map(([pic, name, b, act]) =>

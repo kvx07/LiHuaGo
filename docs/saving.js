@@ -71,6 +71,27 @@ const progressStore = (() => {
     }
     return merged
   }
+  function mergeActivity(base, here, other) {
+    // Deltas are additive, even if two students' tabs happened to have the same
+    // number of attempts. A first entry can already include older saved answers.
+    const merged = { ...here }
+    for (const key of new Set([...Object.keys(base.activity), ...Object.keys(other)])) {
+      const a = base.activity[key],
+        b = here[key],
+        c = other[key]
+      if (same(a, c)) continue
+      if (!b || !c) {
+        if (c) merged[key] = c
+        else if (same(b, a)) delete merged[key]
+        continue
+      }
+      const [d, type] = key.slice(1).split('-')
+      const origin = a || legacyDay(type, key[0], +d, base)
+      merged[key] = b.map((n, i) => n + c[i] - origin[i])
+    }
+    if (!validActivity(merged)) conflict()
+    return merged
+  }
   function mergeReports(base, here, other) {
     const asMap = (arr) => Object.fromEntries(arr.map((report) => [report.date, report]))
     return Object.values(mergeMap('reports', asMap(base), asMap(here), asMap(other)))
@@ -111,6 +132,7 @@ const progressStore = (() => {
         if (name === 'subject' || name === 'custom' || name === 'generation' || same(value, other[name]))
           continue
         if (name === 'history') merged.history = mergeHistory(value, db.history, other.history)
+        else if (name === 'activity') merged.activity = mergeActivity(base, db.activity, other.activity)
         else if (name === 'reports') merged.reports = mergeReports(value, db.reports, other.reports)
         else if (value && typeof value === 'object' && !Array.isArray(value))
           merged[name] = mergeMap(name, value, db[name] || {}, other[name] || {})

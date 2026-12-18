@@ -340,7 +340,7 @@
   padding: 12px 4px;
   border-radius: 9px;
 }
-.week > div {
+.week > button {
   display: flex;
   flex-direction: column;
   gap: 6px;
@@ -375,7 +375,7 @@
   text-align: left;
   gap: 12px;
   font-size: 15px;
-  min-height: 61px;
+  min-height: 50px;
 }
 .daily-link b,
 .paths .shortcut b {
@@ -436,7 +436,7 @@ body.still .dock-sprite {
     gap: 16px;
   }
   .daily-link {
-    min-height: 74px;
+    min-height: 60px;
   }
 }
 @media (max-width: 730px) {

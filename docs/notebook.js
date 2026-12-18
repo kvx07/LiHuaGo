@@ -397,6 +397,7 @@ function viewNotebookPage(item) {
       else if (item.pair) correctComparison(item.pair, item.i, choice)
       else if (item.index !== undefined) {
         const log = labLog(item.index)
+        logStudy('check', choice === item.task.key)
         log.test = { choice, day: today(), tries: (log.test?.tries || 0) + 1 }
         save()
       } else probeRecord(changes[item.s.id], item.i, choice)

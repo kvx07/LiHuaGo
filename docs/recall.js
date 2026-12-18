@@ -1,7 +1,6 @@
 'use strict'
 // A statement of confidence is evidence about recall only. It never awards a scored exercise.
 const recallItems = () => [...papers.flatMap((p) => p.items), ...fieldExamples]
-const memorySteps = [0, 1, 3, 7, 14, 30]
 function validRecall(memory) {
   if (memory === undefined) return true
   const valid = new Set([...Object.keys(notes), ...recallItems().map((t) => t.key)])
@@ -38,9 +37,8 @@ function saveRecall(kind, key, value) {
   const marks = recallMarks(kind),
     was = db.memory[key],
     day = today()
-  const level =
-    value === 1 ? 0 : was?.day === day && was?.level ? was.level : Math.min(5, (was?.level || 0) + 1)
-  db.memory[key] = { day, due: day + memorySteps[level], level }
+  db.memory[key] = { day, ...nextReview(was, value !== 1, day, true) }
+  logStudy('recall', value !== 1)
   marks[key] = value
   save()
 }

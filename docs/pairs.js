@@ -62,6 +62,7 @@ function pendingComparisons() {
 function correctComparison(pair, i, k) {
   const rec = db.pairs[pair.id]
   if (!rec) return
+  logStudy('check', k === pair.tasks[i].key, 1, pair.s.sub)
   if (k === pair.tasks[i].key) rec.weak &= ~(1 << i)
   rec.day = today()
   save()
@@ -197,9 +198,11 @@ function showPair(pair) {
     answers[i] = k
     db.pairs[id] = rec
     rec.day = today()
+    rec.when = Date.now()
     if (ready()) {
       const start = i === 2 ? 2 : 0
       for (let j = start; j <= (i === 2 ? 2 : 1); j++) {
+        logStudy('pair', tasks[j].key === answers[j])
         if (tasks[j].key === answers[j]) rec.weak &= ~(1 << j)
         else rec.weak |= 1 << j
       }

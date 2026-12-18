@@ -145,6 +145,7 @@ function caseLock(file, r, i) {
     q = file.tasks[i]
   if (r.checked & mask) return
   r.checked |= mask
+  logStudy('scenario', partScore(q, r) === q.marks && !(r.help & mask), 1, file.sub)
   if (partScore(q, r) < q.marks || r.help & mask) r.weak |= mask
   else r.weak &= ~mask
   if (r.checked === 15) {
@@ -184,7 +185,8 @@ function pendingCaseChecks() {
   return Array.from(entries.values())
 }
 function correctCaseCheck(item, k) {
-  if (item.task.key !== k) return
+  logStudy('check', item.task.key === k)
+  if (item.task.key !== k) return save()
   for (const version of ['a', 'b']) {
     const r = db.cases[item.caseFile.code + version]
     if (r) r.weak &= ~(1 << item.i)

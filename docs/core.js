@@ -117,6 +117,7 @@ function initial() {
     guideLog: {},
     recitals: {},
     guideRecaps: {},
+    activity: {},
     runs: {},
     last: {},
     experiments: {},
@@ -128,12 +129,21 @@ function initial() {
 }
 let db = initial(),
   storageOK = true
+// Successful early practice must not postpone evidence of delayed recall.
+// After an error, an independent retry can earn at most tomorrow's interval.
+const reviewSteps = [1, 1, 3, 7, 14, 30]
+function nextReview(previous, success, day = today(), repeatToday = false) {
+  if (!success) return { level: 0, due: day + (repeatToday ? 0 : 1) }
+  const past = previous?.level ?? previous?.streak ?? 0
+  if (past > 0 && previous?.due > day && previous.due <= day + 30) return { level: past, due: previous.due }
+  const level = Math.min(5, Math.max(1, past + Number(previous?.day !== day)))
+  return { level, due: day + reviewSteps[level] }
+}
 function record(q, correct, help, seconds, mode, result) {
   const old = db.answers[q.key] || {},
-    prev = old.streak || 0,
     day = today()
   const independent = correct && !help
-  const streak = independent ? Math.min(5, prev + Number(old.day !== day || !old.independent)) : 0
+  const { level: streak, due } = nextReview(old, independent, day)
   const a = (db.answers[q.key] = {
     day,
     attempts: (old.attempts || 0) + 1,
@@ -141,7 +151,7 @@ function record(q, correct, help, seconds, mode, result) {
     help,
     independent,
     streak,
-    due: day + [1, 1, 3, 7, 14, 30][streak],
+    due,
     miss: (old.miss || 0) + Number(!correct),
     // Keep the most recent obstacle after a correct retry and after the full report expires.
     obstacle:

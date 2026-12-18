@@ -2,7 +2,6 @@
 // A lookup, an open-book attempt and a closed-book recall have different consequences.
 // Only the last can lengthen a recall interval. These records never award a lesson step.
 const guideLeaves = Object.values(handbook)
-const guideSpans = [1, 1, 3, 7, 14, 30]
 const guidePerPage = 9
 const guidePool = (sub = ss()) => guideLeaves.filter((l) => l.sub === sub)
 const guideByLesson = (id) => guideLeaves.filter((l) => l.s.id === id)
@@ -30,12 +29,13 @@ function markLeaf(leaf, pick, blind) {
   const log = (db.guideLog[leaf.id] ??= {})
   const day = today(),
     right = pick === leaf.task.key
+  logStudy('guide', right, 1, leaf.sub)
   const wasWrong = leafFailed(leaf)
   const pending = leafDue(leaf)
   const advance = blind && !readToday(log, day) && (!log.tries || (pending && log.day !== day))
   const old = log.streak || 0
   const streak = !right ? 0 : advance ? Math.min(5, old + 1) : wasWrong || pending ? 0 : old
-  const due = !right ? day : advance || !log.due || pending || wasWrong ? day + guideSpans[streak] : log.due
+  const due = !right ? day : advance || !log.due || pending || wasWrong ? day + reviewSteps[streak] : log.due
   Object.assign(log, {
     day,
     pick,

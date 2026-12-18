@@ -202,6 +202,7 @@ handlers.restore = () =>
           'guideLog',
           'recitals',
           'guideRecaps',
+          'activity',
           'originals',
           'examWork',
           'sheets',
@@ -266,6 +267,7 @@ handlers.restore = () =>
       !validPairs(x.pairs) ||
       !validCases(x.cases) ||
       !validHandbook(x) ||
+      !validActivity(x.activity) ||
       !validAnswerSheets(x) ||
       !validReading(x.examWork) ||
       !validBenches(x.benches) ||
