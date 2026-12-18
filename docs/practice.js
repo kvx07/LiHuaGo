@@ -164,7 +164,7 @@ function diagram(q) {
   const raw = q.s.sub === 'P'
     ? physicsFig(q) || drawPhysics(q) || physicsSupplement(q)
     : chemistryFig(q) || drawChemistry(q) || chemistrySupplement(q)
-  return raw && typeof pixelFigures !== 'undefined' ? pixelFigures.transform(raw) : raw
+  return raw && typeof pixelFigures !== 'undefined' ? pixelFigures.transform(raw, 'question:' + q.key) : raw
 }
 function label(q) {
   return { pick: '单项选择', number: '数值填空', written: '纸笔作答' }[q.type]

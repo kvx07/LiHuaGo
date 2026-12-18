@@ -8,5 +8,8 @@ const pixelShowpieces = {
   PB113b: { w: 720, h: 300, href: 'vendor/showpieces/PB113b.png' },
   CS24b: { w: 720, h: 300, alt: "晶胞均摊的四种位置：金色球为顶点，海绿球为棱心，珊瑚球为面心，淡紫球为体心；右侧标本图例分别标出 1/8、1/4、1/2、1，左下标注晶体标本与 27 个格点。", href: 'vendor/showpieces/CS24b.png' },
   CB34b: { w: 720, h: 308, alt: "锌铜双液原电池：Zn 为负极、Cu 为正极，KCl 盐桥连通两杯溶液，灵敏电流计 G 接入外电路；电子从 Zn 经外电路流向 Cu，K⁺ 向 CuSO₄ 一侧迁移，Cl⁻ 向 ZnSO₄ 一侧迁移。", href: 'vendor/showpieces/CB34b.png' },
-  PS131a: { w: 720, h: 300, alt: "光从空气斜射入玻璃：灯塔光源发出一束光，入射光线与水平界面成 30°，折射光线进入下方玻璃块，与法线成 30°；虚线法线垂直于界面，标有空气、玻璃与法线。", href: 'vendor/showpieces/PS131a.png' }
+  PS131a: { w: 720, h: 300, alt: "光从空气斜射入玻璃：灯塔光源发出一束光，入射光线与水平界面成 30°，折射光线进入下方玻璃块，与法线成 30°；虚线法线垂直于界面，标有空气、玻璃与法线。", href: 'vendor/showpieces/PS131a.png' },
+  CB35c: { w: 720, h: 308, href: 'vendor/showpieces/CB35c.png' },
+  'lesson:P01-1': { w: 660, h: 272, href: 'vendor/showpieces/P01-1.png' },
+  'question:P01-2_3': { w: 660, h: 332, href: 'vendor/showpieces/P01-2_3.png' }
 }

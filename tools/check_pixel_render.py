@@ -10,11 +10,13 @@ CHECK = r"""async()=>{
   const pairs=[]
   const hb=Object.values(handbook)
   for(let i=0;i<hb.length;i+=25){const l=hb[i];pairs.push(['handbook:'+l.id,guidePlates[l.id](),guideIllustration(l)])}
-  for(const id of ['PB315c','PB113b','CS24b','CB34b','PS131a']){const l=handbook[id];pairs.push(['showpiece:'+id,guidePlates[id](),guideIllustration(l)])}
+  for(const id of ['PB315c','PB113b','CS24b','CB34b','PS131a','CB35c']){const l=handbook[id];pairs.push(['showpiece:'+id,guidePlates[id](),guideIllustration(l)])}
   const sk=skills
   for(let i=0;i<sk.length;i+=8){const s=sk[i];const raw=s.custom?'':s.sub==='P'?conceptPhysics(s):conceptChemistry(s);pairs.push(['teaching:'+s.id,raw,teachingVisual(s)])}
+  {const s=skills.find(x=>x.id==='P01-1');pairs.push(['showpiece:lesson:P01-1',conceptPhysics(s),teachingVisual(s)])}
   const qs=Object.values(questions)
   for(let i=0;i<qs.length;i+=40){const q=qs[i];const raw=q.s.sub==='P'?(physicsFig(q)||drawPhysics(q)||physicsSupplement(q)):(chemistryFig(q)||drawChemistry(q)||chemistrySupplement(q));pairs.push(['question:'+q.key,raw,diagram(q)])}
+  {const q=questions['P01-2_3'];const raw=physicsFig(q)||drawPhysics(q)||physicsSupplement(q);pairs.push(['showpiece:question:P01-2_3',raw,diagram(q)])}
   const ps=Object.values(comparisons)
   for(let i=0;i<ps.length;i+=8)for(const j of [0,1])pairs.push(['pair:'+ps[i].id+':'+j,comparisonArt[ps[i].id](j),pairedFigure(ps[i],j)])
   const cs=Object.values(caseFiles)
@@ -49,12 +51,13 @@ with sync_playwright() as pw:
     page = browser.new_page(viewport={'width': 1280, 'height': 900})
     errors = []
     page.on('pageerror', lambda e: errors.append(str(e)))
-    page.goto(URL, wait_until='networkidle'); page.wait_for_timeout(600)
-    page.wait_for_function("typeof guidePlates === 'object' && Object.keys(guidePlates).length > 490 && typeof questions === 'object' && typeof pixelFigures === 'object'", timeout=15000)
+    page.goto(URL, wait_until='domcontentloaded', timeout=60000); page.wait_for_timeout(600)
+    page.wait_for_function("typeof guidePlates === 'object' && Object.keys(guidePlates).length > 490 && typeof questions === 'object' && typeof skills === 'object' && typeof pixelFigures === 'object' && typeof pixelShowpieces === 'object'", timeout=30000)
     res = page.evaluate(CHECK)
     assert res['checked'] == res['total'] and res['checked'] >= 80 and not res['bad'] and not errors, (res['checked'], res['bad'], errors[:3])
-    assert set(res['special']) == {'PB315c','PB113b','CS24b','CB34b','PS131a'}, res['special']
-    for id, s in res['special'].items(): assert s['ok'] and s['w'] in (720,) and s['h'] in (300,308), (id, s)
+    want = {'PB315c':(720,300),'PB113b':(720,300),'CS24b':(720,300),'CB34b':(720,308),'PS131a':(720,300),'CB35c':(720,308),'lesson:P01-1':(660,272),'question:P01-2_3':(660,332)}
+    assert set(res['special']) == set(want), res['special']
+    for id, s in res['special'].items(): assert s['ok'] and (s['w'], s['h']) == want[id], (id, s)
     browser.close()
 sp = res['special']; summary = ', '.join(f"{k}={v['w']}x{v['h']}" for k, v in sp.items())
 print(f"PASS pixel render: {res['checked']} figures at 480px and 360px keep identical rendered box/aspect; bad=0; showpieces PNG {summary} (exact 2x)")

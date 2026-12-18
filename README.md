@@ -86,7 +86,7 @@ python3 -m http.server 3000 --directory docs
 
 正文与选项中的公式使用原生 LaTeX（`$...$`、`$$...$$`，化学式用 mhchem `\ce{}`），由随站点离线分发的 KaTeX 排版。书写约定、动态渲染范围和兼容说明见[公式书写与渲染](docs/MATH.md)。`check_math.mjs` 用同一份 KaTeX 校验全部已迁移公式，浏览器端回归由 `math_ui.py` 覆盖。
 
-内容插图由 `docs/pixel-art.js` 的统一像素绘制层输出：原图生成器保留几何、标注与外层容器，仅把 SVG 内部重绘为理化岛的像素语言（暖纸底、sprite 色板、分族抖动纹理/倒角/像素球/仪表刻度与 Fusion Pixel 字体）；`viewBox` 与占位尺寸不变，不添加原图没有的外框、编号、底栏或水印。另有 5 张旗舰手册配图（`PB315c`、`PB113b`、`CS24b`、`CB34b`、`PS131a`）使用原生像素画格手绘、严格整数 2× 资产的无框场景覆写。共覆盖 2039 处静态插图、39 个实验的仪器/图表视图与 161 个交互探针场景，范围、取舍与校验命令见[像素插图](docs/ART.md)。
+内容插图由 `docs/pixel-art.js` 的统一像素绘制层输出：原图生成器保留几何、标注与外层容器，仅把 SVG 内部重绘为理化岛的像素语言（暖纸底、sprite 色板、分族抖动纹理/倒角/像素球/仪表刻度与 Fusion Pixel 字体）；`viewBox` 与占位尺寸不变，不添加原图没有的外框、编号、底栏或水印。另有 8 张原生像素画格手绘、严格整数 2× 资产的无框静态场景覆写（手册 `PB315c`、`PB113b`、`CS24b`、`CB34b`、`PS131a`、`CB35c`，课程概念 `P01-1`，题目 `P01-2_3`）及 `C22` 实验台的像素 SVG 场景。共覆盖 2039 处静态插图、39 个实验的仪器/图表视图与 161 个交互探针场景；其中 2031 个静态输出、38 个实验和全部探针仍为通用层，逐图手绘尚未完成，范围与证据见[像素插图](docs/ART.md)。
 
 专项浏览器测试还包括 `mistakes.py` 错因反馈， `voyage.py` 图形与动画，`check_probes.py` 交互推演，`expedition.py` 灯塔挑战，`check_lab_art.py`、`lab_journal.py`、`lab_reports.py` 实验，`notebook.py` 错题本，`timed.py` 交卷，`revision.py` 复习，`results.py` 复盘，`storage.py` 存档与多标签页，`pairs.py` 真题对读，`archive.py` 逐题研读与检索，`sheets.py` 原卷作答与复习，`source_reader.py` 图文阅读和本机 PDF。用 `python3 tools/文件名.py` 启动，默认读取开发版。设置环境变量 `LIHUAGO_RELEASE=1` 可验证打包后的页面。
 

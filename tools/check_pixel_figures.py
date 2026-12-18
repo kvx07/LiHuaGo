@@ -69,15 +69,17 @@ with sync_playwright() as pw:
     page = browser.new_page(viewport={'width': 1280, 'height': 900})
     errors = []
     page.on('pageerror', lambda e: errors.append(str(e)))
-    page.goto(URL, wait_until='networkidle')
-    page.wait_for_timeout(700)
+    page.goto(URL, wait_until='domcontentloaded', timeout=60000)
+    page.wait_for_function("typeof guidePlates === 'object' && Object.keys(guidePlates).length > 490 && typeof questions === 'object' && typeof skills === 'object' && typeof pixelFigures === 'object' && typeof pixelShowpieces === 'object'", timeout=30000)
+    page.wait_for_timeout(500)
     res = page.evaluate(CHECK)
     assert res['total'] == 2039, res
     assert res['pxf'] == 2039 and res['textsOk'] == 2039 and res['wrapperOk'] == 2039, res
-    assert res['special'] == 5, res
+    assert res['special'] == 8, res
     assert not res['problems'] and not errors, (res['problems'], errors[:3])
-    # font loads as soon as at least one figure exists
-    page.evaluate("jump('handbook/C/CB35c')"); page.wait_for_timeout(500)
+    # font loads on a regular (non-showpiece) figure with live SVG text
+    regular = page.evaluate("Object.values(handbook).find(l => l.id[0] === 'C' && !pixelShowpieces[l.id]).id")
+    page.evaluate("(id) => jump('handbook/C/' + id)", regular); page.wait_for_timeout(500)
     font = page.evaluate("document.fonts.check('12px \"Fusion Pixel\"') && document.querySelectorAll('svg[data-pxf=\"1\"]').length>0")
     assert font, 'Fusion Pixel font not loaded on figure'
     browser.close()
