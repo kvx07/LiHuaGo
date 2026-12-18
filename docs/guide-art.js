@@ -8,7 +8,7 @@ function guideDrawing(id, title, draw, h = 150) {
 }
 function guideIllustration(l) {
   const raw = guidePlates[l.id]?.() || ''
-  return raw && typeof pixelFigures !== 'undefined' ? pixelFigures.transform(raw) : raw
+  return raw && typeof pixelFigures !== 'undefined' ? pixelFigures.transform(raw, l.id) : raw
 }
 function guideFrame(l) {
   const raw = guideIllustration(l)

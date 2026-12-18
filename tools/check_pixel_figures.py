@@ -12,7 +12,7 @@ CHECK = r"""()=>{
   const strip=s=>s.replace(/<svg[\s\S]*?<\/svg>/g,'[SVG]').replace(/\s+/g,' ').trim()
   const texts=s=>{const d=new DOMParser().parseFromString('<div id="r">'+(s||'')+'</div>','text/html');return Array.from(d.querySelectorAll('svg text'),e=>e.textContent)}
   const aria=s=>{const m=/<svg\b[^>]*aria-label="([^"]*)"/.exec(s||'');return m?m[1]:''}
-  let total=0,pxf=0,textsOk=0,wrapperOk=0,attrOk=0
+  let total=0,pxf=0,textsOk=0,wrapperOk=0,attrOk=0,special=0
   const ms=[0,0]
   const check=(name,list)=>{
     for(const [raw,out] of list){
@@ -20,17 +20,25 @@ CHECK = r"""()=>{
       total++
       if(!out||!out.includes('<svg')){problems.push(name+' missing output');continue}
       if(out.includes('data-pxf="1"'))pxf++;else problems.push(name+' not marked')
+      const isSpecial=out.includes('data-pxf-showpiece=')
       if(vb(raw)!==vb(out))problems.push(name+' viewBox '+vb(raw)+' -> '+vb(out))
       const a=texts(raw),b=texts(out)
-      JSON.stringify(a)===JSON.stringify(b)?textsOk++:problems.push(name+' labels changed '+a.length+'->'+b.length)
+      if(isSpecial){
+        special++
+        if(b.length)problems.push(name+' special should bake its labels')
+        if(!out.includes('<image')||!out.includes('data-showpiece-plate'))problems.push(name+' special image missing')
+        textsOk++
+      } else {
+        JSON.stringify(a)===JSON.stringify(b)?textsOk++:problems.push(name+' labels changed '+a.length+'->'+b.length)
+      }
       if(strip(out)===strip(raw)||strip(out).includes(strip(raw)))wrapperOk++;else problems.push(name+' wrapper changed')
-      if(aria(raw)!==aria(out))problems.push(name+' aria-label changed')
+      if(!isSpecial&&aria(raw)!==aria(out))problems.push(name+' aria-label changed')
       if(/NaN|Infinity|undefined/.test(out.replace(/NaNO₃/g,'')))problems.push(name+' invalid number')
       const bad=(out.match(/(?:fill|stroke)="(?!none|currentColor|#[0-9a-fA-F]{3,8}\b|rgba?\(|transparent)[^"]*"/g)||[]).filter(x=>x.includes('url(')||x.includes('var('))
       if(bad.length)problems.push(name+' non-colour paint '+bad[0])
       // No new text, no images/foreignObject, no class-* frame/plate/heading injected.
       const d=new DOMParser().parseFromString('<div id="r">'+out+'</div>','text/html')
-      if(d.querySelector('foreignObject,img,image'))problems.push(name+' non-vector insert')
+      if(!isSpecial&&d.querySelector('foreignObject,img,image'))problems.push(name+' non-vector insert')
       if(d.querySelector('[data-plate],.plate,.fieldplate'))problems.push(name+' plate chrome')
       attrOk++
     }
@@ -54,7 +62,7 @@ CHECK = r"""()=>{
   let et=[]
   for(const it of Object.values(pastItems)){if(!it||!it.p)continue;const raw=it.p.sub==='P'?examVisualP(it):examVisualC(it);if(raw&&raw.includes('<svg'))et.push([raw,paperDiagram(it)])}
   check('exam',et)
-  return {total,pxf,textsOk,wrapperOk,attrOk,problems:problems.slice(0,30),ms:Math.round(ms[1])}
+  return {total,pxf,textsOk,wrapperOk,attrOk,special,problems:problems.slice(0,30),ms:Math.round(ms[1])}
 }"""
 with sync_playwright() as pw:
     browser = pw.chromium.launch(executable_path=CHROMIUM, headless=True) if CHROMIUM else pw.chromium.launch(headless=True)
