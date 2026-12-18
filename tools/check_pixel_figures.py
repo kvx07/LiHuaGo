@@ -85,7 +85,7 @@ with sync_playwright() as pw:
     res = page.evaluate(CHECK)
     assert res['total'] == 2039, res
     assert res['pxf'] == 2039 and res['textsOk'] == 2039 and res['wrapperOk'] == 2039, res
-    assert res['special'] == 43, res
+    assert res['special'] == 47, res
     assert not res['problems'] and not errors, (res['problems'], errors[:3])
     # font loads on a regular (non-showpiece) figure with live SVG text
     regular = page.evaluate("Object.values(handbook).find(l => l.id[0] === 'C' && !pixelShowpieces[l.id]).id")
