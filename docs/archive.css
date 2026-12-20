@@ -623,3 +623,16 @@
     max-width: 73px;
   }
 }
+
+.paper-practice strong {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+  font-size: 14px;
+  color: var(--accent);
+}
+.paper-practice span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}

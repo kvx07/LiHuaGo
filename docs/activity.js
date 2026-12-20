@@ -187,6 +187,19 @@ function activeStudy() {
       '继续自测',
       r.keys.every((k) => scopeContains(handbook[k]?.through))
     )
+  for (const item of unfinishedOriginals(sub)) {
+    const work = db.examWork[item.key]
+    offer(
+      'chart',
+      '真题研读',
+      examLabel(item),
+      bySkill[item.ids[0]].name + ' · 第一步已保存，继续写或对照解题思路。',
+      itemAct(item),
+      draftTime(work),
+      '继续研读',
+      visibleExam(item, topics)
+    )
+  }
   for (const d of currentSheets()) {
     const n = countSheet(d)
     if (!n.answered && !n.marks && !d.work.some(Boolean) && !d.index) continue

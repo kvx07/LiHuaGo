@@ -234,7 +234,10 @@ pages.lesson = (id) => {
   if (!s || !n) return jump('course', true)
   const a = topicStats[id]
   const origin = flowOrigin()
-  const back = origin && origin.kind !== 'lesson' ? flowReturn(origin) : null
+  const source = lessonMaterial(id)
+  const back = origin && origin.kind !== 'lesson'
+    ? flowReturn(origin)
+    : source && { label: source.label, act: 'backToMaterial' }
   $('app').innerHTML = `
     <div class="lessontrail">
       ${btn(icon('back', 16) + esc(back?.label || s.ch.book + ' · ' + s.ch.title), back?.act || 'go:course/' + s.code, 'text muted', 'id="readerBack"')}

@@ -2,7 +2,7 @@
 // __PRECACHE__ contains only same-origin static assets. Progress and file imports
 // never enter Cache Storage. Install succeeds after the whole release verifies.
 const source = {
-  "version": "97de97055a3b9e4e",
+  "version": "4a813a4c12091bbf",
   "files": {
     "dist-site/paper-organic.js?v=093d8b86a1bd6b": "sha256-CT2LhqG9a3RWURrVavvRonXS9znnnQFJTf/jtsSZTU8=",
     "dist-site/paper-reactions.js?v=93561b8c9f7d12": "sha256-k1YbjJ99ElJn26zE46Aw8TUTe4gIq+zKJG2Tefr/nZc=",
@@ -15,7 +15,7 @@ const source = {
     "dist-site/sources.js?v=c918e649adf8da": "sha256-yRjmSa342tz5kRdKkY2wVps4kw3octL+zFwFPwkEfmM=",
     "dist-site/challenges.js?v=d4bb5a694a7e5f": "sha256-1LtaaUp+X5YXUm1cTR7C/xsDV3XXPFwf4b2tPc4o4Pk=",
     "dist-site/instruments.js?v=ea35639575ed9b": "sha256-6jVjlXXtmxSuHXcZaEwKmMI80+ilBmvO3EADZbwBmjA=",
-    "dist-site/island.js?v=6c31f740276657": "sha256-bDH3QCdmV9tHTwc8cCZmoQ+sLa4TxqDpx4Yv7+RmypQ=",
+    "dist-site/island.js?v=6b07d2176ad93a": "sha256-awfSF2rZOmx8kEsXH+jrDnyvgQ3p9g/890aK4w7eFIw=",
     "dist-site/laboratory.js?v=db2d70598c6650": "sha256-2y1wWYxmUCxJ3G0VsGXqKBEn/SKczM/TYURTt6dwhEI=",
     "dist-site/challenge-art.js?v=a71ed1d8d05b8a": "sha256-px7R2NBbimiOs16XoOY0BIy4alQIINSdpOa9/O7nOGE=",
     "dist-site/exercise-art.js?v=7acfa024563270": "sha256-es+gJFYycAYY7XsDh59buWGtTFWm2MKY4uGfo1Ar4sg=",
@@ -23,9 +23,9 @@ const source = {
     "dist-site/practice.js?v=581656bdd15ddd": "sha256-WBZWvdFd3UWFxzrk9gTxOS70d0b49UEAy+O1jK3o5y0=",
     "dist-site/handbook.js?v=7f326aeb73adf5": "sha256-fzJq63Ot9WnfBMoG8WXBviQAHyWDhQcYhxFotJfcATw=",
     "dist-site/learning.js?v=0a8c691523ce6d": "sha256-CoxpFSPObcVliPEzsMSTsF9NK1Z0eRavTMewRyULQSc=",
-    "dist-site/harbor.js?v=c2f1a17e50f99e": "sha256-wvGhflD5nnN8c7AELnXmvvAUP//680J0yUSP7FyPgCk=",
+    "dist-site/harbor.js?v=3f352b159668bc": "sha256-PzUrFZZovIk0GytNypr6RBLm1lMgVII6hy13kHkQ9F0=",
     "dist-site/workshops.js?v=ebe8a9f6508080": "sha256-6+ip9lCAgOYAZYSNPkOBVQ5ZivhoYzjcDGOUm+1U4S0=",
-    "dist-site/layout.css?v=1c4df77873ad74": "sha256-HE33eHOtdABxYTf2jLrIXwzQi0E4/GfNqY6TJsCYbj4=",
+    "dist-site/layout.css?v=47d5988ef78a5d": "sha256-R9WYjveKXbQXpYve5cfcFo+q5ljUx7Y0C6fF9GMjRnw=",
     "dist-site/lighthouse-192.png": "sha256-V90lsXUT2ob37zb8E1GxieljETRLPxWtEInzXEzPWhQ=",
     "dist-site/lighthouse-512.png": "sha256-MUZHRQLliyeP+8XOhRTfWIL5CRy2LqpMRxM7EwVPnXM=",
     "mark.svg": "sha256-P5jZO/R1bahsFJmhD9BvkfsxhAvnQsEVfnLWVNx1PhA=",
@@ -76,7 +76,7 @@ const source = {
     "vendor/katex/katex.min.css": "sha256-AlDsZJcd6Vi4jgzjLxwq7fjpvCbIjRalWV6cuAw7b7E=",
     "vendor/katex/katex.min.js": "sha256-+hQEmLjPyDAsvl58sb28H5Urw4s/oljt4J5z7b+adLw=",
     "vendor/katex/mhchem.min.js": "sha256-qvIBRcC47NRQzPbrDOvs4vd9jmoCww0pHyjBFntXst8=",
-    "./": "sha256-WzEUEz7DliHtfjrQ//xW2JNFdtmRAUG3KulJhK7wz/A="
+    "./": "sha256-jWr2GFvEvFgLc7747NmPqU0uFyg+hMk2+kq29XfusEo="
   }
 }
 const root = self.registration.scope

@@ -6546,6 +6546,33 @@ handlers.backToRun = () => {
   save()
   jump('run')
 }
+// A lesson opened from a reference keeps a short breadcrumb. Store only
+// validated catalogue keys, never a copy of a lab report or an answer.
+function materialSource() {
+  if (route === 'lab' && args[0] === 'experiment') return { kind: 'lab', key: Number(args[1]) }
+  if (route === 'handbook') return { kind: 'leaf', key: args[1], filter: args[2] }
+  if (route === 'item' && readingOriginal)
+    return { kind: 'item', key: readingOriginal.key, method: !$('methodCard')?.hidden }
+}
+function lessonMaterial(id, source = history.state?.material) {
+  if (!source) return null
+  const { kind, key, filter } = source
+  if (kind === 'lab' && Number.isInteger(key) && labTopics[key]?.includes(id))
+    return { label: '返回实验', path: 'lab/experiment/' + key }
+  if (kind === 'leaf' && handbook[key]?.s?.id === id) {
+    const query = typeof filter === 'string' && !filter.includes('/') && filter.length < 2048 ? filter : ''
+    return { label: '返回手册', path: guideUrl(handbook[key].sub, key, query) }
+  }
+  if (kind === 'item' && pastItems[key]?.ids?.includes(id))
+    return { label: '返回原题', path: itemAct(pastItems[key]).slice(3), method: source.method === true }
+  return null
+}
+handlers.backToMaterial = () => {
+  const back = lessonMaterial(args[0])
+  if (!back) return jump('course')
+  jump(back.path)
+  if (back.method && route === 'item') readingOriginal?.reopen?.()
+}
 function flowHistory(destination) {
   const [page, id, step] = destination.split('/')
   const reading = ['lesson', 'item', 'lab', 'handbook', 'pairs'].includes(page)
@@ -6565,10 +6592,20 @@ function flowHistory(destination) {
     if (prior?.kind === 'quest') from = flowTask(prior.id, prior.stage, prior.spot, prior.paper)
   }
   if (coaching && !(from?.kind === 'quest' && from.id === id && from.stage >= 6)) return null
-  if (route === 'lesson' && !from && page !== 'lesson' && notes[args[0]])
+  if (route === 'lesson' && !from && page !== 'lesson' && notes[args[0]]) {
+    if (lessonMaterial(args[0])?.path === destination) return null
     from = { kind: 'lesson', id: args[0] }
-  if (!from || (from.kind === 'lesson' && page === 'lesson' && id === from.id)) return null
-  return { learning: from }
+  }
+  if (from?.kind === 'lesson') {
+    const material = history.state?.material
+    if (page === 'lesson' && id === from.id) return material ? { material } : null
+    return { learning: from, material }
+  }
+  if (!from && page === 'lesson') {
+    const material = materialSource()
+    if (material && lessonMaterial(id, material)) return { material }
+  }
+  return from ? { learning: from } : null
 }
 // Reading the exam stem is allowed. Opening an explanation, hint or
 // derivation counts as help only on the still ungraded attempt.

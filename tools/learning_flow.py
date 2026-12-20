@@ -124,7 +124,13 @@ def run(browser):
     click('.study-return button')
     assert question()==original and not js("!!flowRow().help")
     click('.quest-origin button')
+    p.clock.set_fixed_time(DAY+timedelta(seconds=10))
     p.fill('#firstMove','先标氧化数。')
+    go('home')
+    assert '真题研读' in p.inner_text('.side-resume')
+    click('.side-resume')
+    assert js("route==='item' && flowOrigin()?.spot===1 && validReading(db.examWork)")
+    assert not p.locator('.paper-practice').count()
     p.reload()
     assert p.input_value('#firstMove')=='先标氧化数。'
     click('#openMethod')
@@ -222,6 +228,85 @@ def run(browser):
     }""")
     no_errors()
     print('PASS four seasonal palettes, save, cancel, backup validation and seven widths',flush=True)
+    js("db=initial();db.subject='C';db.scope.C='main';save();jump('home')")
+    key='C2024-北京-3'
+    go('item/C/'+js("encodeURIComponent('C2024-北京-3')"))
+    p.fill('#firstMove','先判断电子沿外电路的方向。')
+    go('home')
+    assert js("activeStudy()[0].kind==='真题研读'")
+    click('.hero .primary')
+    assert p.input_value('#firstMove')=='先判断电子沿外电路的方向。'
+    width(320)
+    click('.paper-practice')
+    assert js("args.slice(0,3).join('/')==='C06-2/7/1' && !flowRow().help && !db.history.length")
+    assert js("decodeURIComponent(args[3])")==key
+    click('.quest-origin button')
+    click('#openMethod')
+    assert not js("unfinishedOriginals().length")
+    click('.study-return button')
+    assert js("args[2]==='1' && flowRow().help && !db.history.length")
+    js("""()=>{
+      const old={day:today(),draft:'旧草稿',prior:''}
+      const check=(work)=>validReading({'C2024-北京-3':work})
+      if(!check(old) || check({...old,touched:-1}) || check({...old,from:{id:'P04-3',spot:1}}))
+        throw Error('original draft validation')
+    }""")
+    go('home')
+    assert js("""()=>{
+      let count=0
+      for(const links of Object.values(examLinks)){
+        for(const link of Object.values(links)){
+          const html=originalChallenge(link.item)
+          if(!html.includes(encodeURIComponent(link.item.key)) || html.includes('undefined')) return false
+          count++
+        }
+      }
+      return count===390
+    }""")
+    no_errors()
+    print('PASS stand-alone original, return from the desk, legacy drafts and 390 pinned practice links',flush=True)
+    go('item/C/'+js("encodeURIComponent('C2024-北京-3')"))
+    p.fill('#firstMove','只比较外电路中的定向移动。')
+    click('#openMethod')
+    saved=js("JSON.stringify(db.examWork)")
+    p.locator('.reason-points [data-act^="go:lesson/"]').first.click()
+    assert p.inner_text('#readerBack').strip()=='返回原题'
+    p.reload()
+    click('#readerBack')
+    assert p.locator('#methodCard').is_visible() and p.input_value('#firstMove')=='只比较外电路中的定向移动。'
+    assert js("JSON.stringify(db.examWork)") == saved and not p.locator('.study-return').count()
+    go('lab/experiment/0')
+    p.locator('.bench-next [data-act^="go:lesson/"]').first.click()
+    assert p.inner_text('#readerBack').strip()=='返回实验'
+    p.locator('.guide-at-lesson summary').first.click()
+    p.locator('.guide-at-lesson button').first.click()
+    click('.study-return button')
+    assert p.inner_text('#readerBack').strip()=='返回实验'
+    click('#readerBack')
+    assert js("route==='lab' && args.join('/')==='experiment/0'")
+    path=js("guideUrl('C',guideLeaves.find(l=>l.sub==='C' && l.through).id,'p=0')")
+    go(path)
+    p.locator('.guide-path a').first.click()
+    assert p.inner_text('#readerBack').strip()=='返回手册'
+    p.reload()
+    click('#readerBack')
+    assert js("[route,...args].join('/')") == path
+    assert not p.locator('.study-return').count()
+    no_errors()
+    js("""()=>{
+      function verify(id, source, expected) {
+        if (!notes[id] || lessonMaterial(id, source)?.path !== expected)
+          throw Error('material link '+id+' '+expected)
+      }
+      for (const [key,topics] of labTopics.entries())
+        for (const id of topics) verify(id,{kind:'lab',key},'lab/experiment/'+key)
+      for (const l of guideLeaves)
+        verify(l.s.id,{kind:'leaf',key:l.id,filter:'p=1'},'handbook/'+l.sub+'/'+l.id+'/p=1')
+      for (const item of Object.values(pastItems))
+        for (const id of item.ids)
+          verify(id,{kind:'item',key:item.key},'item/'+item.p.sub+'/'+encodeURIComponent(item.key))
+    }""")
+    print('PASS material round trips from a revealed method, lab and handbook, including nested references',flush=True)
     p.close()
 
 

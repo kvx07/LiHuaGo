@@ -2198,6 +2198,19 @@ function activeStudy() {
       '继续自测',
       r.keys.every((k) => scopeContains(handbook[k]?.through))
     )
+  for (const item of unfinishedOriginals(sub)) {
+    const work = db.examWork[item.key]
+    offer(
+      'chart',
+      '真题研读',
+      examLabel(item),
+      bySkill[item.ids[0]].name + ' · 第一步已保存，继续写或对照解题思路。',
+      itemAct(item),
+      draftTime(work),
+      '继续研读',
+      visibleExam(item, topics)
+    )
+  }
   for (const d of currentSheets()) {
     const n = countSheet(d)
     if (!n.answered && !n.marks && !d.work.some(Boolean) && !d.index) continue
@@ -9693,6 +9706,10 @@ function validReading(work) {
       Object.hasOwn(pastItems, key) &&
       r &&
       Number.isSafeInteger(r.day) &&
+      (r.touched === undefined || (Number.isSafeInteger(r.touched) && r.touched >= 0)) &&
+      (r.from === undefined ||
+        (r.from && typeof r.from.id === 'string' && [0, 1].includes(r.from.spot) &&
+          !!examLinks[r.from.id]?.[key])) &&
       typeof r.draft === 'string' &&
       r.draft.length <= 720 &&
       typeof r.prior === 'string' &&
@@ -9721,16 +9738,42 @@ function companionArt(item) {
   return `<figure class="associate-art">${pairedFigure(pair, i)}<figcaption>对读示意 · 条件按教学需要简化，数值请看原卷</figcaption></figure>`
 }
 function nextExercise(item) {
-  const skill = item.ids[0]
-  return topicStats[skill].items
-    .filter((it) => it.p.id !== item.p.id)
-    .sort(
-      (a, b) =>
-        Number(b.ids[0] === skill) - Number(a.ids[0] === skill) ||
-        Number(!!db.examStudy[a.key]) - Number(!!db.examStudy[b.key]) ||
-        Math.abs(a.level - item.level) - Math.abs(b.level - item.level) ||
-        b.p.year - a.p.year
-    )[0]
+  const id = item.ids[0]
+  const items = topicStats[id].items.filter((it) => it.p.id !== item.p.id)
+  return examMatches(id, { items, limit: 1 })[0]
+}
+// The exercise is pinned to the paper being read, even if a newer paper
+// or a different level would normally come first in the chapter.
+function originalChallenge(item) {
+  const from = flowOrigin()
+  if (from?.stage === 7 && from.paper === item.key) return ''
+  const id = item.ids.find((id) => examLinks[id]?.[item.key])
+  if (!id) return ''
+  const s = bySkill[id]
+  const task = examLinks[id][item.key]
+  const rows = [0, 1].map((j) => tripTask(s, 7, j, item.key))
+  const draft = rows.findIndex(flowHasDraft)
+  const done = rows.every((row) => row?.solo && !row.weak)
+  const spot = draft >= 0 ? draft : !done && rows[0]?.solo && !rows[0].weak ? 1 : 0
+  const label = draft >= 0 ? '继续作答' : done ? '回看两问' : spot ? '练变式' : '做两问'
+  return btn(
+    `<span><small>本题改编 · 与原卷分开记录</small><b>${esc(task.goal)}</b></span><strong>${label}${icon('right', 15)}</strong>`,
+    'go:' + tripRoute(s, 7, spot, item.key),
+    'pair-door paper-practice'
+  )
+}
+function draftTime(work) {
+  return work.touched ?? work.day * 86400000
+}
+function resumePaperDraft(item) {
+  if (history.state?.learning) return
+  const work = db.examWork[item.key]
+  if (!work?.draft?.trim() || !work.from) return
+  const { id, spot } = work.from
+  const from = flowTask(id, 7, spot, item.key)
+  if (from && tripTask(bySkill[id], 7, spot, item.key)) {
+    history.replaceState({ ...history.state, learning: from }, '', location.href)
+  }
 }
 function workLink(item, here) {
   const label = here ? '回到第一步' : db.examWork[item.key]?.draft ? '继续研读' : '研读'
@@ -9739,7 +9782,7 @@ function workLink(item, here) {
 function unfinishedOriginals(sub = ss()) {
   return Object.entries(db.examWork)
     .filter(([k, val]) => val.draft?.trim() && k[0] === sub && pastItems[k])
-    .sort((a, b) => b[1].day - a[1].day)
+    .sort((a, b) => draftTime(b[1]) - draftTime(a[1]))
     .map(([key]) => pastItems[key])
 }
 function itemSummary(item) {
@@ -9762,7 +9805,8 @@ function drawItemPage(item) {
     pos = col.indexOf(item)
   const previous = col[pos - 1],
     next = col[pos + 1],
-    extend = nextExercise(item)
+    follow = nextExercise(item),
+    extend = follow?.item
   const companion = studyCompanion(item)
   const state = db.examWork[key] || { day: today(), draft: '', prior: '' }
   const art = paperDiagram(item)
@@ -9814,9 +9858,10 @@ function drawItemPage(item) {
     </article>
    </div>
   </div>
+  ${originalChallenge(item)}
   <section class="paper-outlets" hidden>
    ${companion ? pairDoor(companion.pair.s) : ''}
-   ${extend ? btn(`<span><small>换一份卷，试试同一考点</small><b>${esc(examLabel(extend))}</b>${esc(extend.task)}</span>${icon('arrow')}`, itemAct(extend), 'pair-door next-original') : ''}
+   ${extend ? btn(`<span><small>换一份卷，试试同一考点</small><b>${esc(examLabel(extend))}</b>${esc(extend.task)}<small>${esc(follow.reason)}</small></span>${icon('arrow')}`, itemAct(extend), 'pair-door next-original') : ''}
   </section>
   <div class="rowhead read-next">${sideLink(previous, '上一题', false)}${btn('同考点真题', 'go:exams/' + p.sub + '/' + base.id, 'text')}${sideLink(next, '下一题', true)}</div>`
   setupPaperReader(item)
@@ -9830,6 +9875,11 @@ function drawItemPage(item) {
   function writeDraft() {
     state.day = today()
     state.draft = field.value
+    state.touched = Date.now()
+    const from = flowOrigin()
+    if (state.draft.trim() && from?.stage === 7 && from.paper === key)
+      state.from = { id: from.id, spot: from.spot }
+    else delete state.from
     if (!state.prior && !state.draft) delete db.examWork[key]
     else db.examWork[key] = state
     save()
@@ -9849,10 +9899,22 @@ function drawItemPage(item) {
     if (field.value.trim()) {
       state.prior = field.value
       state.draft = ''
+      delete state.from
       state.day = today()
       db.examWork[key] = state
       save()
     }
+    showMethod()
+  }
+  // Returning from a lesson may redisplay an already opened solution.
+  // Never resubmit it or overwrite a more recent draft from another tab.
+  readingOriginal.reopen = () => {
+    if (state.draft || flowOrigin()) return
+    field.value = state.prior
+    showMethod()
+    if (field.value) $('moveCount').textContent = '上次作答'
+  }
+  function showMethod() {
     $('moveCount').textContent = field.value.trim() ? '本次作答' : '纸上或口头作答'
     $('moveCheck').hidden = true
     $('seePrompt').hidden = true
@@ -9920,6 +9982,7 @@ pages.item = (sub, key = '') => {
     )
     return
   }
+  resumePaperDraft(item)
   drawItemPage(item)
 }
 ;
@@ -10753,7 +10816,10 @@ pages.lesson = (id) => {
   if (!s || !n) return jump('course', true)
   const a = topicStats[id]
   const origin = flowOrigin()
-  const back = origin && origin.kind !== 'lesson' ? flowReturn(origin) : null
+  const source = lessonMaterial(id)
+  const back = origin && origin.kind !== 'lesson'
+    ? flowReturn(origin)
+    : source && { label: source.label, act: 'backToMaterial' }
   $('app').innerHTML = `
     <div class="lessontrail">
       ${btn(icon('back', 16) + esc(back?.label || s.ch.book + ' · ' + s.ch.title), back?.act || 'go:course/' + s.code, 'text muted', 'id="readerBack"')}
