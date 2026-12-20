@@ -33,7 +33,7 @@ const modelCoaches = {
     boundary: '同是铜片，浸在稀硫酸和硫酸铜溶液中，能在表面得到电子的粒子相同吗？先看溶液成分。',
     clues: [
       [
-        '铜片上有气泡。是铜片本身变成了气体，还是溶液中的粒子在铜片表面反应？',
+        '稀硫酸中哪种离子能在铜片上变成氢气？写出这个过程，判断铜片处是得到电子还是失去电子。',
         String.raw`写出 $\ce{2H+ + 2e- -> H2 ^}$。导线应把电子送到发生这个反应的电极。`,
       ],
       [
@@ -228,11 +228,9 @@ function coachAction(s, n, i, row) {
   if (n !== 6 && n !== 7) return ''
   if (!row.result && !row.help && !row.hints) return ''
   if (row.result === 'grading' || (row.result === 'correct' && !row.help)) return ''
-  const method = modelCoaches[s.id]
   return `<div class="quest-revisit">
-    ${method && row.result ? `<p>${esc(method.first)}</p>` : ''}
     ${btn(icon('book', 16) + '回看推导', 'go:' + tripRoute(s, 4), 'text')}
-    ${btn(icon('pen', 16) + '跟做一步', 'go:' + tripRoute(s, 5), 'text')}${handsButton(s)}
+    ${btn(icon('pen', 16) + '换道例题跟做', 'go:' + tripRoute(s, 5), 'text')}${handsButton(s)}
     </div>`
 }
 // Standalone starting points need a way in even without a preceding lesson.

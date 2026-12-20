@@ -1,9 +1,25 @@
 'use strict'
 function hero(s, tip, tasks) {
-  const sub = ss(),
-    run = tasks.find((a) => a.within),
-    first = !db.traveler.arrived && !hasStudied() && !run
-  const scheduled = dayPlan()?.next
+  const sub = ss()
+  const plan = dayPlan()
+  const scheduled = plan?.next
+  // A real draft still comes first. A speculative "try the next stage"
+  // from a just-completed task should not replace today's remaining work.
+  const run = tasks.find(
+    (a) =>
+      a.within &&
+      !(plan && a.voyage && !a.draft && plan.rows.some((step) => step.s.id === a.voyage && step.done))
+  )
+  const first = !db.traveler.arrived && !hasStudied() && !run
+  if (plan && !run && !scheduled) {
+    return heroPanel(
+      sub,
+      studyPhases[goalPhase()][0] + ' · ' + plan.done + ' / ' + plan.rows.length + ' 项',
+      '本次安排已完成',
+      '可以收工了。下次先合上笔记，试着说出「' + plan.rows.at(-1).s.name + '」的解题依据。',
+      action('查看复习', 'go:review') + planLink()
+    )
+  }
   const chosen = scheduled && !run
   const finished = !run && !chosen && tip.tier >= 20
   const step = chosen ? { label: '开始这一步', act: scheduled.act, time: scheduled.cost } : nextStudy(tip)
@@ -44,6 +60,9 @@ function hero(s, tip, tasks) {
           : fresh
             ? btn(icon('target') + '入岛诊断', 'diag', 'text')
             : btn(icon('book') + '看讲解', 'go:lesson/' + s.id, 'text'))
+  return heroPanel(sub, overline, heading, desc, buttons + (chosen ? '' : planLink()))
+}
+function heroPanel(sub, overline, heading, desc, buttons) {
   return (
     '<section class="hero"><canvas id="coast" aria-hidden="true"></canvas><div class="story">' +
     '<div class="eyebrow"><span class="signal"></span>' +
@@ -59,7 +78,6 @@ function hero(s, tip, tasks) {
     esc(desc) +
     '</p><div class="actions">' +
     buttons +
-    (chosen ? '' : planLink()) +
     '</div></div>' +
     islandMotion.control() +
     '</section>'

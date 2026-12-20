@@ -236,13 +236,17 @@ function decisionSummary(d, key) {
     return { s, q, reason, weight }
   })
   const { s, q, reason } = ranked.sort((a, b) => b.weight - a.weight)[0]
+  const follow = key.length > 1 && !misses.length && plannedFollowup(s)
+  const offer = follow
+    ? `<p>${esc(follow.note)}</p><div class="actions">${action(follow.label, follow.act)}${planLink()}</div>`
+    : `<p>${esc(reason)}。</p>
+      <div class="decision-recommend">${pixelArt(s.code, 40)}<div><small>${esc(s.name)} · 约 ${questionMinutes(q)} 分钟</small><b>${esc(modelDecisions[s.id].labels[q.level])}</b></div>
+      ${action('独立解题', 'retry:' + q.key)}</div>`
   $('app').innerHTML = `<section class="first-set">
     <div class="decision-head">${btn(icon('back', 16) + '回到练习', 'go:exams/' + s.sub, 'text muted')}<span>解题第一步</span></div>
     <article class="surface decision-question">
       <h1>独立判断正确 ${d.ids.length - misses.length} / ${d.ids.length}</h1>
-      <p>${esc(reason)}。</p>
-      <div class="decision-recommend">${pixelArt(s.code, 40)}<div><small>${esc(s.name)} · 约 ${questionMinutes(q)} 分钟</small><b>${esc(modelDecisions[s.id].labels[q.level])}</b></div>
-      ${action('独立解题', 'retry:' + q.key)}</div>
+      ${offer}
       ${misses.length ? handsButton(s) : ''}
       ${d.ids
         .map(

@@ -29,6 +29,7 @@ function questSession(s, n, block, i) {
   const final = () => ['correct', 'shown'].includes(row.result)
   const reviewing = () => final() || row.result === 'grading'
   const editable = () => !row.result
+  const canRevise = () => editable() || row.result === 'wrong'
   const answered = () =>
     options
       ? Number.isInteger(row.value) && row.value >= 0 && row.value < options.length
@@ -100,7 +101,7 @@ function questSession(s, n, block, i) {
             'pick' + j,
             `<b>${letter}</b><span>${esc(options[a])}</span>${ok ? icon('check', 18) : err ? icon('x', 17) : ''}`,
             'quest-choice ' + tone,
-            `aria-pressed="${chosen}" aria-keyshortcuts="${letter} ${j + 1}"${!editable() ? ' disabled' : ''}`
+            `aria-pressed="${chosen}" aria-keyshortcuts="${letter} ${j + 1}"${!canRevise() ? ' disabled' : ''}`
           )
           if (!editable() || n < 5) return pick
           const excluded = !!row.excluded?.includes(a)
@@ -125,15 +126,17 @@ function questSession(s, n, block, i) {
           <small>下一步对照得分点自评，确认后再记录成绩。</small></label>`
     }
     return `<div class="quest-number"><input id="questField" aria-label="填写数值${unit ? '，单位为 ' + esc(unit) : ''}" inputmode="text" type="text" autocomplete="off" spellcheck="false" maxlength="96"
-            placeholder="输入数值或分数" value="${esc(row.value)}" ${!editable() ? 'readonly' : ''}>${unit ? `<span>${esc(unit)}</span>` : ''}</div>`
+            placeholder="输入数值或分数" value="${esc(row.value)}" ${!canRevise() ? 'readonly' : ''}>${unit ? `<span>${esc(unit)}</span>` : ''}</div>`
   }
+  const breakdown = () =>
+    q && workedScenes[q.key] ? cmd('breakdown', icon('layers', 16) + '拆解这道题', 'text question-help') : ''
   function readAhead() {
     if (!row.hints || reviewing()) return ''
     return `<div class="quest-hints" id="questHints" tabindex="-1">
        ${hints
          .slice(0, row.hints)
          .map((text, j) => `<p><b>${['提示一', '提示二', '提示三'][j] || '提示'}</b>${esc(text)}</p>`)
-         .join('')}</div>`
+         .join('')}${row.result === 'wrong' ? '' : breakdown()}</div>`
   }
   function hintButton() {
     if (!(hints.length > (row.hints || 0))) return ''
@@ -159,7 +162,9 @@ function questSession(s, n, block, i) {
     const success = reviewing() && correct
     const verdict = success
       ? row.help
-        ? '在提示下答对了'
+        ? row.hints || row.reference
+          ? '借助提示完成'
+          : '订正正确'
         : written
           ? '自评已达标'
           : '独立答对'
@@ -170,6 +175,7 @@ function questSession(s, n, block, i) {
           : row.result === 'wrong'
             ? '再检查一步'
             : '对照答案'
+    const support = row.result === 'wrong' ? breakdown() : ''
     const fixed =
       reviewing() && numeric
         ? `<div class="quest-number-key">参考值　<b>${esc(step.answer)} ${esc(unit)}</b></div>`
@@ -188,6 +194,7 @@ function questSession(s, n, block, i) {
         <b>${icon(success ? 'check' : 'bulb', 17)}${verdict}</b>${fixed}
         ${reason ? `<p>${esc(reason)}</p>` : ''}
         ${reviewing() && explanation ? `<p>${esc(explanation)}</p>` : ''}
+        ${support}
       </div>${q && reviewing() ? answerGuide(q, row) : ''}`
   }
   function footer() {
@@ -201,44 +208,48 @@ function questSession(s, n, block, i) {
       return `<div class="quest-response">${cmd('assess', '确认自评' + icon('check', 17), 'btn primary')}${cmd('show', '未作答，看解法', 'text muted')}</div>`
     if (!final())
       return `<div class="quest-response">${cmd('answer', written ? '写完了，核对得分点' : '检查答案', 'btn primary', answered() ? '' : 'disabled')}${hintButton()}${!written ? reveal : ''}</div>`
-    const tail = i === block.steps.length - 1
-    const remedial = block.steps.findIndex((_, j) => tripTally(s, n, block, j) !== 2)
-    const next =
-      tail && remedial < 0
-        ? stationAction(s, n)
-        : tail && remedial === i
-          ? cmd('retry', icon('repeat', 16) + '遮住解法重做', 'btn primary')
-          : action(
-              tail ? '补练第 ' + (remedial + 1) + ' 题' : n === 7 ? '变式迁移' : '下一题',
-              'go:' + tripRoute(s, n, tail ? remedial : i + 1, block.key)
-            )
-    if (n >= 6 && (row.help || row.result === 'shown') && !(tail && remedial === i)) {
-      const nextIndex = tail ? remedial : i + 1
-      const skip =
-        nextIndex >= 0
-          ? btn(
-              '稍后重做，先到下一题' + icon('right', 15),
-              'go:' + tripRoute(s, n, nextIndex, block.key),
-              'text'
-            )
-          : stationAction(s, n)
-      return (
-        `<div class="quest-response">${cmd('retry', icon('repeat', 16) + '遮住解法重做', 'btn primary')}${skip}</div>` +
-        (q && !won(q) ? correction(q) : '') +
-        (n === 7 && tail ? examDebrief(s, block) : '')
-      )
+    const remaining = block.steps.map((_, j) => j).filter((j) => tripTally(s, n, block, j) !== 2)
+    const ahead = remaining.find((j) => j > i)
+    const next = ahead ?? remaining.find((j) => j !== i)
+    const later =
+      n < 7
+        ? btn('先到' + tripSteps[n + 1] + icon('right', 14), tripWhere(s, n + 1), 'text')
+        : btn('返回现场', 'go:' + tripRoute(s), 'text')
+    // Do not show the marked answer when the student asks to retry a gap.
+    function destination(j) {
+      if (n === 6 && stat(block.steps[j].q).attempts && !won(block.steps[j].q))
+        return 'retry:' + block.steps[j].q.key
+      if (n === 7 && tripTask(s, 7, j, block.key)?.weak)
+        return 'tripRecover:' + s.id + ':' + tripQuestionKey(7, j, block.key)
+      return 'go:' + tripRoute(s, n, j, block.key)
     }
-    const alternative =
-      tail && remedial === i
-        ? n < 7
-          ? btn('先到' + tripSteps[n + 1] + icon('right', 14), tripWhere(s, n + 1), 'text')
-          : btn('返回现场', 'go:' + tripRoute(s), 'text')
-        : back
-    return (
-      `<div class="quest-response">${next}${alternative}${q ? journalButton(q.key) : ''}</div>` +
-      (q && !won(q) ? correction(q) : '') +
-      (n === 7 && tail ? examDebrief(s, block) : '')
-    )
+    if ((n >= 6 && row.help) || row.result === 'shown') {
+      const retry = cmd('retry', icon('repeat', 16) + '遮住解法重做', 'btn primary')
+      const skip =
+        next == null ? later : btn('稍后重做，先到下一题' + icon('right', 15), destination(next), 'text')
+      return `<div class="quest-response">${retry}${skip}</div>` + (q && !won(q) ? correction(q) : '')
+    }
+    if (n === 7 && paperDone(s, block.key)) return examDebrief(s, block.match, back)
+    if (q && won(q)) {
+      const repair = afterReportRepair(q)
+      if (repair) return repair
+      const planned = plannedFollowup(s, q)
+      if (planned)
+        return `<p class="quest-next-note">${esc(planned.note)}</p>
+        <div class="quest-response">${action(planned.label, planned.act)}${back}${journalButton(q.key)}</div>`
+      if (complete(s) && paperDone(s, v.paper?.key) && (!s.transfer || !due(s.transfer))) {
+        const match = examMatches(s, { playable: true, items: [pastItems[v.paper.key]] })[0]
+        if (match) return examDebrief(s, match, back)
+      }
+      if (mode === 'sprint' && i === 3 && sprintReady(s) && !complete(s) && !placementStatus(s)) {
+        const count = s.qs.length - done(s)
+        return `<p class="quest-next-note">深入题已独立完成。可以换个情境检验方法，另有 ${count} 道未做的分阶题可选练。</p>
+          <div class="quest-response">${stationAction(s, 6)}${btn('选练第 ' + (next + 1) + ' 题', destination(next), 'text')}${back}</div>`
+      }
+    }
+    const label = next < i ? '补练第 ' + (next + 1) + ' 题' : n === 7 ? '变式迁移' : '下一题'
+    const primary = next == null ? stationAction(s, n) : action(label, destination(next))
+    return `<div class="quest-response">${primary}${back}${q ? journalButton(q.key) : ''}</div>`
   }
   function showError(text) {
     const el = $('questError')
@@ -253,7 +264,7 @@ function questSession(s, n, block, i) {
           (row.reference ? '已查阅讲解' : row.hints ? '已用提示' : '订正中') +
           '，本次记为辅助练习。答完后可独立重做。</p>'
         : ''
-    const name = n === 7 ? step.caption : shape()
+    const name = n === 7 ? (mode === 'sprint' && !reviewing() ? '真题改编' : step.caption) : shape()
     return `<div class="quest-type"><small>${esc(name)}</small><span class="spacer"></span>
        ${mode === 'sprint' ? `<span class="quest-timer">${icon('time', 15)}<span id="questClock">${elapsed(seconds())}</span></span>` : ''}${extra}</div>
        <h3 tabindex="-1" id="questPrompt">${esc(step.prompt)}</h3>
@@ -269,8 +280,17 @@ function questSession(s, n, block, i) {
   }
   function draw(focus) {
     const art = drawing()
+    const intro =
+      n === 7 && mode === 'sprint' && !reviewing()
+        ? {
+            title: i ? '变式迁移' : '真题挑战',
+            lead: i
+              ? '这次换了条件，独立判断原来的方法还能不能用。'
+              : '两问均为教学改编。先自己选方法，原卷成绩单独记录。',
+          }
+        : block
     node.innerHTML = `
-        ${checkBanner(s, n, i) || tripStop(s, n, block)}${missionOrigin(s, block)}
+        ${checkBanner(s, n, i) || tripStop(s, n, intro)}${missionOrigin(s, block)}
         ${tripIndex(s, n, block, i)}
         <div class="quest-columns${art ? '' : ' text-only'}">
          ${art ? `<div class="quest-illustration">${art}${missionTip(s, n, i)}</div>` : ''}
@@ -288,6 +308,7 @@ function questSession(s, n, block, i) {
     const logged = row.result === 'wrong'
     const before = n >= 6 && solo && !logged ? achievementBefore() : null
     const result = ok ? 'correct' : skipped || assess ? 'shown' : 'wrong'
+    row.result = result
     if (!logged) {
       row.day = today()
       row.tries = (row.tries || 0) + 1
@@ -306,12 +327,11 @@ function questSession(s, n, block, i) {
       } else logStudy('mission', solo, 1, s.sub)
       if (n === 7) {
         v.paper.started = true
-        v.paper[i ? 'variant' : 'drill'] = row.solo
-        if (v.paper.drill && v.paper.variant) v.passedPaper = block.key
+        v.paper[i ? 'variant' : 'drill'] = solo
+        if (paperDone(s, block.key)) v.passedPaper = block.key
       }
     }
     milestone = studyAchievement(before, s)
-    row.result = result
     if (skipped) row.revealed = true
     save()
     if (!logged)
@@ -325,7 +345,11 @@ function questSession(s, n, block, i) {
       row.result = 'grading'
       row.points = []
       save()
-      draw('questPrompt')
+      draw()
+      const rubric = node.querySelector('.quest-rubric b')
+      rubric.tabIndex = -1
+      rubric.focus({ preventScroll: true })
+      rubric.scrollIntoView({ block: 'start' })
       return
     }
     if (numeric && !Number.isFinite(parseNumber(row.value, unit)))
@@ -338,13 +362,17 @@ function questSession(s, n, block, i) {
       : grade({ type: 'number', ans: step.answer, unit, decimals: step.decimals }, row.value)
     note(ok, false)
   }
-  function retry(adjust) {
+  function beginCorrection() {
     pause()
     milestone = ''
     delete row.result
+    delete row.points
     row.time = 0
-    if (adjust) row.help = true
-    else {
+    row.help = true
+  }
+  function retry(adjust) {
+    beginCorrection()
+    if (!adjust) {
       row.help = false
       row.hints = 0
       delete row.reference
@@ -355,7 +383,6 @@ function questSession(s, n, block, i) {
       arrange()
     }
     if (!adjust || options) delete row.value
-    delete row.points
     save()
     draw('questPrompt')
     if (numeric) $('questField')?.select()
@@ -368,11 +395,22 @@ function questSession(s, n, block, i) {
     draw('questHints')
   }
   function choose(j) {
-    if (!editable() || !options || row.order[j] == null) return
+    if (!canRevise() || !options || row.order[j] == null) return
     const a = row.order[j]
+    const revising = row.result === 'wrong'
+    if (revising) {
+      if (a === row.value) return
+      beginCorrection()
+    }
     if (row.excluded) row.excluded = row.excluded.filter((index) => index !== a)
     row.value = a
     save()
+    if (revising) {
+      draw()
+      node.querySelector('[data-quest="pick' + j + '"]').focus({ preventScroll: true })
+      harborSound.play('tap')
+      return
+    }
     node.querySelectorAll('.quest-choice').forEach((el, k) => {
       if (k === j && el.parentElement.classList.contains('quest-option')) {
         el.parentElement.classList.remove('ruled')
@@ -408,11 +446,31 @@ function questSession(s, n, block, i) {
     else if (name === 'assess' && row.result === 'grading') note(grade(q, row.points), false, true)
     else if (name === 'retry') retry(false)
     else if (name === 'adjust') retry(true)
-    else if (name === 'hint') hint()
+    else if (name === 'breakdown' && q && !reviewing()) {
+      row.help = row.reference = true
+      save()
+      questionSteps(q, row.result === 'wrong' ? '回到原题订正' : '继续作答', () => {
+        if (!node.isConnected) return
+        if (row.result === 'wrong') retry(true)
+        else {
+          draw('questPrompt')
+          $('questField')?.focus({ preventScroll: true })
+        }
+      })
+    } else if (name === 'hint') hint()
     else if (name === 'show') note(false, true)
   }
   function change(e) {
-    if (e.target.id === 'questField' && editable()) {
+    if (e.target.id === 'questField' && canRevise()) {
+      // Keep the actual field, caret and IME in place as the student edits.
+      if (row.result === 'wrong') {
+        beginCorrection()
+        const adjust = node.querySelector('[data-quest="adjust"]')
+        adjust.dataset.quest = 'answer'
+        adjust.textContent = '检查答案'
+        $('questFeedback').querySelector('b').textContent = '订正中 · 这次按辅助练习记录'
+        start()
+      }
       row.value = e.target.value
       node.querySelector('[data-quest="answer"]').disabled = !answered()
       $('questError').textContent = ''
@@ -437,7 +495,7 @@ function questSession(s, n, block, i) {
     if (e.key === 'Enter' && numeric && typing?.id === 'questField') {
       e.preventDefault()
       answer()
-    } else if (!typing && options && editable() && /^[1-8a-h]$/i.test(e.key)) {
+    } else if (!typing && options && canRevise() && /^[1-8a-h]$/i.test(e.key)) {
       e.preventDefault()
       const changeSelection = e.shiftKey && n >= 5 ? omit : choose
       changeSelection(
@@ -470,15 +528,40 @@ function questSession(s, n, block, i) {
   }
   draw()
 }
-function examDebrief(s, block) {
-  const v = tripState(s)
-  const match = block.match
-  const ready = v.paper?.drill && v.paper?.variant
-  const next = examMatches(s, { playable: true }).find((a) => a.item !== match.item)
+// Finishing the two adapted questions and grading the actual original
+// are separate events. Use the exact source that earned this result.
+function examDebrief(s, match, retry) {
+  const gap = exerciseGap(s)
+  const { item } = match
+  const other = examMatches(s, { playable: true }).find((a) => a.item !== item && !paperDone(s, a.item.key))
+  const part = other && paperPart(s, other.item.key)
+  const change = other && 'go:' + tripRoute(s, 7, part, other.item.key)
+  const original = itemAct(item)
+  const stretch =
+    other && ((tripMode() === 'sprint' && other.level > match.level) || db.originals[item.key]?.correct)
+  const note = gap
+    ? '独立训练第 ' + (gap.level + 1) + ' 题「' + partName(gap) + '」还需独立完成。已通过的两问会保留。'
+    : stretch
+      ? '换到' + examLabel(other.item) + (part ? '，接着完成第二问。' : '，从第一问开始。')
+      : '回到' + examLabel(item) + '，试着独立写出关键步骤。原卷成绩单独记录。'
+  const primary = gap
+    ? action('独立重做第 ' + (gap.level + 1) + ' 题', 'retry:' + gap.key)
+    : stretch
+      ? action(other.level > match.level ? '挑战进阶题' : '换一份材料', change)
+      : action('研读原题', original)
   return `<div class="quest-followup">
-      <b>${ready ? '两问都已独立通过' : '还需脱离提示再做一次'}</b>
-      <p>${ready ? '回到卷面，试着把刚才的判断写成完整的得分步骤。' : '把刚才用到的条件说给自己听，想想少了哪一句就不能这样做。'}</p>
-      ${btn('研读原题' + icon('right', 16), itemAct(match.item), 'text')}
-      ${next && ready ? btn('换一份材料' + icon('repeat', 16), 'go:' + tripRoute(s, 7, 0, next.item.key), 'text') : ''}
+      <b>两问都已独立通过</b>
+      <p>${esc(note)}</p>
+      <div class="quest-response">${primary}
+        ${
+          gap || stretch
+            ? btn('研读原题' + icon('right', 14), original, 'text')
+            : change
+              ? btn('换一份材料' + icon('repeat', 15), change, 'text')
+              : ''
+        }
+      </div>
+    </div><div class="quest-response">
+      ${btn('返回现场', 'go:' + tripRoute(s), 'text')}${retry}
     </div>`
 }

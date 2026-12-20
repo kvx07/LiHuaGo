@@ -146,11 +146,11 @@ function missionSet(s, n, request) {
   // ranking changes. Starting a new round after two independent answers
   // should offer the best remaining paper.
   if (request && Object.hasOwn(tripPapers(s), request)) key = request
-  else if (v.paper?.drill && v.paper.variant && request === undefined)
+  else if (paperDone(s, key) && request === undefined)
     key =
       examMatches(s, { playable: true }).find((m) => {
         if (m.item.key === v.paper.key) return false
-        return ![0, 1].every((j) => tripTask(s, 7, j, m.item.key)?.solo)
+        return !paperDone(s, m.item.key)
       })?.item.key || key
   const bound = key && Object.hasOwn(tripPapers(s), key)
   const match = examMatches(s, { playable: true, items: bound ? [pastItems[key]] : undefined, limit: 1 })[0]
@@ -160,8 +160,8 @@ function missionSet(s, n, request) {
     v.paper = {
       key: item.key,
       started: !!(tripTask(s, n, 0, item.key)?.tries || tripTask(s, n, 1, item.key)?.tries),
-      drill: !!tripTask(s, n, 0, item.key)?.solo,
-      variant: !!tripTask(s, n, 1, item.key)?.solo,
+      drill: paperStepDone(s, item.key, 0),
+      variant: paperStepDone(s, item.key, 1),
     }
   return {
     title: match.goal,
@@ -182,7 +182,7 @@ function missionOrigin(s, block) {
       <p>${esc(reason)}</p>
       ${needs.length ? `<div class="quest-links">${needs.map((a) => btn(icon('book', 15) + esc(a.name), 'go:lesson/' + a.id, 'text')).join('')}</div>` : ''}
       <small>当前两问 · ${['', '基础判断', '模型应用', '综合迁移'][level]}${outside.length ? '　整题另含 ' + esc(outside.map((a) => a.name).join('、')) : ''}</small>
-      ${options.map((other) => btn(`<span>${esc(examLabel(other.item))} · ${['', '基础判断', '模型应用', '综合迁移'][other.level]}<small>${esc(other.goal)}</small></span>${icon('arrow', 16)}`, 'go:' + tripRoute(s, 7, 0, other.item.key), 'quest-swap')).join('')}</details>
+      ${options.map((other) => btn(`<span>${esc(examLabel(other.item))} · ${['', '基础判断', '模型应用', '综合迁移'][other.level]}<small>${esc(other.goal)}</small></span>${icon('arrow', 16)}`, 'go:' + tripRoute(s, 7, paperPart(s, other.item.key), other.item.key), 'quest-swap')).join('')}</details>
     </div>`
 }
 function tripTally(s, n, block, i) {
@@ -190,11 +190,12 @@ function tripTally(s, n, block, i) {
   if (q) return won(q) ? 2 : stat(q).attempts ? 1 : 0
   const row = tripTask(s, n, i, block.key)
   if (!row) return 0
-  return (n === 7 ? row.solo : row.passed) ? 2 : row.tries ? 1 : 0
+  return (n === 7 ? paperStepDone(s, block.key, i) : row.passed) ? 2 : row.tries ? 1 : 0
 }
 function tripResume(s, n, block, pref) {
   const list = block.steps
   if (Number.isInteger(pref) && pref >= 0 && pref < list.length) return pref
+  if (n === 7) return paperPart(s, block.key)
   const v = tripState(s)
   const underWay = (i) => tripTally(s, n, block, i) !== 2
   const at = v.stage === n ? v.spot : v.spots?.[n]
@@ -294,6 +295,12 @@ pages.quest = (id, step, part, key) => {
   }
   const block = n !== 2 ? missionSet(s, n, preferred) : null
   const i = block ? tripResume(s, n, block, Number(part) - 1) : 0
+  if (n === 6 && !part && block) {
+    const q = block.steps[i].q
+    const last = tripTask(s, n, i)
+    if (!won(q) && (last?.result === 'shown' || last?.result === 'correct'))
+      delete v.tasks[tripQuestionKey(n, i)]
+  }
   delete v.shelved
   v.spots ??= {}
   v.spots[n] = i
@@ -361,9 +368,8 @@ handlers.tripRecover = (id, key) => {
   const [part, paper] = key.split('@'),
     [n, i] = part.split('.').map(Number)
   if (row.result && row.result !== 'grading') {
-    delete row.result
-    delete row.order
-    delete row.value
+    for (const field of ['result', 'order', 'value', 'reference', 'points', 'excluded', 'pad', 'revealed'])
+      delete row[field]
     row.hints = 0
     row.help = false
     row.time = 0

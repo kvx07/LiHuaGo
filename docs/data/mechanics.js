@@ -248,7 +248,7 @@ skill(
       String.raw`拉力向上分量为 $12\ \mathrm{N}$，支持力 $N=50-12=38\ \mathrm{N}$，滑动摩擦力为 $0.25\times38=9.5\ \mathrm{N}$。`,
     ],
     [
-      String.raw`重 $10\ \mathrm{N}$ 的木块在固定斜面上静止，$\sin\theta=0.6$，$\cos\theta=0.8$，最大静摩擦力为压力的 $0.8$ 倍。现施加沿斜面向上的拉力 $F$。求保持静止的非负 $F$ 范围，并判断摩擦力何时换向。`,
+      String.raw`重 $10\ \mathrm{N}$ 的木块静止在固定斜面上，斜面与水平面的夹角为 $\theta$，$\sin\theta=0.6$，$\cos\theta=0.8$，最大静摩擦力为压力的 $0.8$ 倍。现施加沿斜面向上的拉力 $F$。求保持静止的非负 $F$ 范围，并判断摩擦力何时换向。`,
       {
         points: [
           String.raw`支持力为 $8\ \mathrm{N}$，最大静摩擦力为 $6.4\ \mathrm{N}$`,

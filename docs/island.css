@@ -863,3 +863,57 @@ body.lite :is(#mast, .port-scene, .dock-sprite, .shelf, .week-cove) * {
   transition: none !important;
   animation: none !important;
 }
+
+/* Keep the action visible while a change of chapter reflows the preview. */
+dialog.diag {
+  padding-bottom: 0;
+  scroll-padding-block: 76px 84px;
+}
+.diag .scope-actions {
+  position: sticky;
+  bottom: 0;
+  background: var(--card);
+  padding: 12px 0 max(14px, env(safe-area-inset-bottom));
+  z-index: 1;
+}
+.diag .lastdiag {
+  margin: 0 0 14px;
+}
+@media (max-width: 520px), (max-height: 720px) {
+  .scope-config .diagintro {
+    display: none;
+  }
+  .diag .scope-actions {
+    gap: 6px 12px;
+    margin-top: 10px;
+  }
+  .diag .scope-actions .text {
+    font-size: 14px;
+  }
+  .diag .diag-sub {
+    margin-block: 12px;
+  }
+}
+
+@media (max-width: 520px), (max-height: 720px) {
+  .scope-config .study-budget {
+    margin: 8px 0;
+    min-height: 42px;
+  }
+  .scope-config #phaseInfo {
+    margin: -2px 0 8px;
+  }
+  .scope-config .diagpath {
+    padding-bottom: 5px;
+  }
+  .scope-config .scope-style {
+    margin-bottom: 10px;
+  }
+  .scope-config #rangePreview {
+    margin-top: 12px;
+  }
+  .scope-config .modalbar {
+    padding-top: 12px;
+    padding-bottom: 6px;
+  }
+}

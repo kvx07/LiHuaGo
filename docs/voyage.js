@@ -51,11 +51,35 @@ function tripRepaired(s) {
   // repair is reliable. Historical evidence survives a later revision.
   return !!tripSaved(s)?.operation && s.qs.every((q) => stat(q).best)
 }
+// A new attempt must not inherit an old pass while it still needs correction.
+function paperStepDone(s, key, i) {
+  const row = tripTask(s, 7, i, key)
+  return !!row?.solo && !row.weak && !flowHasDraft(row)
+}
+function paperDone(s, key) {
+  return !!key && paperStepDone(s, key, 0) && paperStepDone(s, key, 1)
+}
+// The two slots are independent across sources. A partially written
+// response takes precedence over an untouched slot on that same source.
+function paperPart(s, key) {
+  for (const i of [0, 1]) if (flowHasDraft(tripTask(s, 7, i, key))) return i
+  return paperStepDone(s, key, 0) && !paperStepDone(s, key, 1) ? 1 : 0
+}
+function exerciseGap(s) {
+  return s.qs.find((q) => stat(q).attempts && !won(q))
+}
+function sprintReady(s) {
+  return won(s.qs[3]) && !exerciseGap(s) && !s.qs.some(due)
+}
 function tripNext(s, mode = tripMode()) {
   const v = tripSaved(s)
   const verify = placementStatus(s)
   if (verify && !v?.passedPaper && !flowResume(s)) return verify.passed ? 7 : 6
-  if (mode === 'sprint') return (s.transfer && due(s.transfer)) || !complete(s) ? 6 : 7
+  if (mode === 'sprint') {
+    const draft = flowResume(s)
+    if (draft?.stage >= 6) return draft.stage
+    return (s.transfer && due(s.transfer)) || !(complete(s) || sprintReady(s)) ? 6 : 7
+  }
   const pending = flowResume(s)
   if (pending) return pending.stage
   if (complete(s)) return s.transfer && due(s.transfer) ? 6 : 7

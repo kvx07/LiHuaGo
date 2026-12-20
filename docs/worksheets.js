@@ -72,13 +72,17 @@ function worksheet(questions, title, includeAnswers = false, r = null) {
 handlers.printReport = (date, subset) => {
   const r = db.reports.find((x) => x.date == date && x.sub === ss())
   if (!r) return
-  const selected = r.keys.filter((k) =>
-    subset === 'marked' ? r.flags?.includes(k) : subset !== 'weak' || !r.results[k].ok || r.results[k].help
-  )
+  const selected =
+    subset === 'gaps'
+      ? reportGaps(r)
+      : r.keys.filter((k) =>
+          subset === 'marked' ? r.flags?.includes(k) : subset !== 'weak' || !reportGood(r.results[k])
+        )
   if (subset === 'duration') selected.sort((a, b) => r.results[b].time - r.results[a].time)
+  const suffix = { gaps: ' · 待补练', weak: ' · 订正练习', marked: ' · 标记题' }
   worksheet(
     selected.map((k) => questions[k]),
-    r.name + (subset === 'weak' ? ' · 订正练习' : subset === 'marked' ? ' · 标记题' : ''),
+    r.name + (suffix[subset] || ''),
     false,
     r
   )

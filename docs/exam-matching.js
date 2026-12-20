@@ -60,6 +60,9 @@ function examMatches(s, { items, scope, strict = false, playable = false, limit 
     evidence = placementReady(s)
       ? '基础判断和变式已独立通过，这次用真题检验能否自己认出模型。'
       : '前两道分阶题已独立答对，这次再多走一步。'
+  } else if (playable && tripMode() === 'sprint' && sprintReady(s)) {
+    target = 2
+    evidence = '已独立完成深入题，换一个情境试试。未作答的基础题仍保留。'
   } else if (solved) {
     target = 2
     evidence = '你已答对同一主考点的原卷题，换一份材料检验方法。'

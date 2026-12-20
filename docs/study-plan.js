@@ -90,8 +90,6 @@ function personalizePlan(tip, context) {
       }
     }
     if (tip.tier === 2) tip.detail = '上次练' + piece + '时用过提示，这次试着自己写出第一步。'
-    if (tip.tier === 3)
-      tip.detail = '诊断时' + (state.obstacle?.skip ? '跳过了' : '没答对') + piece + '，现在再试一次。'
     if (tip.review)
       tip.detail = '「' + partName(target) + '」到了回顾日，用约 ' + cost + ' 分钟试试还能否独立做对。'
     if (tip.transfer) tip.detail = '初练已满一周，换个情境独立试试「' + partName(target) + '」。'
@@ -212,9 +210,10 @@ function validSession(plan, sub) {
     }) && plan.steps.reduce((sum, e) => sum + e.cost, 0) <= plan.minutes
   )
 }
-function newSession(plan, minutes = studyBudget()) {
+function newSession(plan, minutes = studyBudget(), scope = currentScope()) {
   const lead = plan.find((x) => x.tier < 20) || plan[0]
   const { s, phase } = lead
+  const allowed = scopeTopics(s.sub, scope)
   let free = minutes
   const steps = []
   const push = (kind, lesson, cost, extra = {}) => {
@@ -231,10 +230,10 @@ function newSession(plan, minutes = studyBudget()) {
       push('practice', q.s, questionMinutes(q), { level: q.level })
   }
   const paper = (lesson, item) => {
-    const q = item || examMatches(lesson, { strict: true, limit: 1 })[0]?.item
+    const q = item || examMatches(lesson, { scope: allowed, strict: true, limit: 1 })[0]?.item
     if (
       !q ||
-      !visibleExam(q, scopeTopics()) ||
+      !visibleExam(q, allowed) ||
       (db.originals[q.key]?.day === today() && db.originals[q.key].correct)
     )
       return
@@ -307,11 +306,11 @@ function newSession(plan, minutes = studyBudget()) {
   if (!steps.length) push('peer', s, 1)
   // Save only curriculum identifiers. Learned state is always read back
   // from the original exercise, experiment or source-paper record.
-  const result = { day: today(), scope: currentScope(), minutes, steps }
+  const result = { day: today(), scope, minutes, steps }
   if (steps.length > 12) steps.length = 12
   return result
 }
-function sessionPart(step) {
+function sessionPart(step, scope = currentScope()) {
   const { id, kind, level, cost } = step,
     s = bySkill[id]
   const item = pastItems[step.key]
@@ -347,7 +346,7 @@ function sessionPart(step) {
     case 'practice':
       return task(
         partName(q),
-        'retry:' + q.key,
+        !won(q) && stat(q).mode === 'diagnostic' ? 'questionSteps:' + q.key + ':review' : 'retry:' + q.key,
         won(q) && stat(q).day === today(),
         q.level === 4 ? '隔周迁移' : s.name
       )
@@ -373,7 +372,7 @@ function sessionPart(step) {
       return task(
         '重辨易错条件',
         'targetCheck:' + id,
-        !topicEvidence(rangeSkills(), ss(), currentScope()).checks.has(id),
+        !topicEvidence(rangeSkills(s.sub, scope), s.sub, scope).checks.has(id),
         s.name
       )
     default: {
@@ -401,7 +400,10 @@ function dayPlan() {
     !validSession(plan, ss())
   )
     return null
-  const available = plan.steps.map(sessionPart)
+  return sessionProgress(plan)
+}
+function sessionProgress(plan) {
+  const available = plan.steps.map((step) => sessionPart(step, plan.scope))
   const rows = available.filter((row) => !row.optional)
   if (!rows.length) return null
   return {
@@ -456,7 +458,7 @@ function sessionCue(s) {
   const next = plan.next
   const text = next
     ? `本次安排 ${plan.done} / ${plan.rows.length}　·　${esc(next.title)}`
-    : '这次安排的练习已完成'
+    : `本次安排 ${plan.done} / ${plan.rows.length}　·　已完成`
   return `<div class="session-cue">${btn(icon('time', 16) + text + icon('right', 14), 'dayPlan', 'text')}</div>`
 }
 // The session stores identifiers, not a diagnosis. Use the latest attempt,
@@ -510,7 +512,7 @@ function sessionReason(row) {
     if (old) return '上次没答对「' + partName(old) + '」，先不计算，判断该从哪里入手。'
     const rank = topicStats[s.id]
     if (!done(s) && rank?.hits > 0)
-      return '近五年 ' + rank.total + ' 份样卷中有 ' + rank.hits + ' 份涉及本关，先看题干选第一步。'
+      return '近五年 ' + rank.total + ' 份样卷中有 ' + rank.hits + ' 份涉及本关。先找出决定解法的条件。'
     return done(s)
       ? '本关已独立完成 ' + done(s) + ' 题，换个情境再选一次方法。'
       : '读完题干先选第一步，看看哪些条件决定了解法。'
@@ -524,4 +526,44 @@ function sessionReason(row) {
       peer: '检查同伴的说法，试着指出依据或找出反例。',
     }[kind] || studyPhases[goalPhase()][1]
   )
+}
+
+// Follow a short plan only after finishing one of its own steps. Free
+// exploration in the same chapter still follows the normal quest sequence.
+function plannedFollowup(s, q) {
+  if (!studyBudget()) return null
+  const plan = dayPlan()
+  const current = plan?.rows.find(
+    (r) => r.s === s && r.done && (q ? r.kind === 'practice' && r.q === q : r.kind === 'decide')
+  )
+  if (!current) return null
+  const next = plan.next
+  if (!next)
+    return {
+      note: '本次安排已完成。可以回顾今天的记录，也可以继续本关。',
+      label: '查看本次安排',
+      act: 'dayPlan',
+    }
+  const recheck = next.kind === 'decide' && evidence(next.s)?.decision?.pick
+  return {
+    note: recheck
+      ? '刚才这道题会做了。回到选错的第一步，确认自己能辨清条件。'
+      : '本次安排 ' +
+        plan.done +
+        ' / ' +
+        plan.rows.length +
+        '　·　接下来练「' +
+        next.title +
+        '」，约 ' +
+        next.cost +
+        ' 分钟。',
+    label: recheck
+      ? '再判第一步'
+      : next.kind === 'model'
+        ? '动手验证'
+        : next.kind === 'practice'
+          ? '下一题'
+          : '继续本次安排',
+    act: next.act,
+  }
 }

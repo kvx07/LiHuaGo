@@ -24,7 +24,7 @@ const portCalls = {
       '红色的铜来自溶液中的铜离子。它需要得到电子，提供电子的是变成锌离子的锌原子。',
       '硫酸根离子在这里没有得失电子。锌原子变成锌离子时失去电子，铜离子得到电子。',
     ],
-    follow: '备用电源有了。下一步要让电子经过信号器，还得让两边溶液中的电荷保持平衡。',
+    follow: '要让电子经过信号灯，就得把锌失去电子和铜离子得到电子的过程分开。试试把两个电极放进不同的烧杯。',
   },
 }
 function arrivalHead(sub) {
@@ -92,7 +92,7 @@ pages.arrival = (act, k) => {
             ready
               ? btn(icon('pen', 15) + '修改角色', 'go:tailor/first/' + sub, 'text')
               : inspect
-                ? btn('直接登记角色' + icon('right', 15), 'go:tailor/first/' + sub, 'text')
+                ? btn('直接登记角色' + icon('right', 15), 'go:tailor/first/' + sub, 'text', 'id="pierBypass"')
                 : btn('直接做入岛诊断' + icon('right', 15), 'diag', 'text')
           }</div>`
   closeHarbor = mountPort({ arrival: true, call: !inspect, look: tripLook(), flags: [0, 0, 0, 0] })
@@ -109,6 +109,7 @@ handlers.pierReply = (sub, key, el) => {
     if (b === el) b.classList.add('chosen')
     if (b.dataset.act.endsWith(':0')) b.classList.add('right')
   }
+  $('pierBypass').hidden = true
   $('pierFeedback').innerHTML =
     `<p>${icon(ok ? 'check' : 'bulb', 18)}<span>${esc(item.words[key])}</span></p>${action('登记角色', 'go:tailor/first/' + sub)}`
   harborSound.play(ok ? 'good' : 'tap')

@@ -283,8 +283,20 @@
   background: #183143;
   border-color: #274154;
 }
-[data-season='night'] #mast .top :is(.logo, .ico, nav a, .subtle) {
+[data-season='night']
+  #mast
+  .top
+  :is(.logo, .ico, nav a, .subtle, .quiet, .trip-back, .trip-loc, .trip-sound) {
   color: #d9e6ec;
+}
+[data-season='night'] #mast .top :is(.quiet, .trip-sound) {
+  border-color: #8ba4b3;
+}
+[data-season='night'] #mast .top :is(.ico, .quiet, .trip-back, .trip-sound):is(:hover, :focus-visible),
+[data-season='night'] #mast .top .trip-sound[aria-pressed='true'] {
+  color: #183143;
+  background: #ffe9be;
+  border-color: #ffe9be;
 }
 [data-season='night'] #mast .top nav a:is([aria-current], :hover) {
   color: #ffe9be;
@@ -367,4 +379,139 @@
     gap: 6px;
     font-size: 13px;
   }
+}
+
+.reader-head .exercise-lead {
+  color: var(--ink);
+  line-height: 1.7;
+}
+.exercise-lead b {
+  color: var(--accent);
+  margin-right: 0.6em;
+}
+.exercise-lead .text {
+  padding-inline: 6px;
+  min-height: 40px;
+  vertical-align: middle;
+  white-space: nowrap;
+}
+
+/* One local sketch and one decision. The diagram can be enlarged in place
+   so neither the question nor an unfinished attempt has to be closed. */
+.step-dialog {
+  width: min(510px, 96%);
+  max-height: 94dvh;
+}
+.step-dialog .modalbar {
+  padding-block: 12px 8px;
+}
+.step-heading,
+.step-actions,
+.step-stem summary,
+.step-picks button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.step-heading {
+  color: var(--accent);
+}
+.step-heading small,
+.step-stem summary {
+  color: var(--muted);
+  font-size: 14px;
+}
+.step-stem summary {
+  min-height: 40px;
+  cursor: pointer;
+}
+.step-art {
+  overflow: auto;
+  position: relative;
+  border-radius: 9px;
+  border: 1px solid var(--line);
+  background: var(--paper);
+  color: var(--muted);
+}
+.step-art > svg {
+  position: absolute;
+  top: 7px;
+  right: 7px;
+  pointer-events: none;
+}
+.step-picture {
+  display: block;
+  width: 100%;
+  padding: 0;
+  cursor: zoom-in;
+}
+.step-picture > svg {
+  width: 100%;
+  height: auto;
+  max-height: 30dvh;
+  display: block;
+}
+.step-art.magnified .step-picture {
+  width: max(100%, 660px);
+  cursor: zoom-out;
+}
+.step-art.magnified .step-picture > svg {
+  max-height: none;
+}
+.step-dialog p {
+  color: var(--ink);
+  line-height: 1.72;
+  overflow-wrap: anywhere;
+  margin: 12px 0;
+}
+.step-check {
+  font-weight: 600;
+}
+.step-picks {
+  display: grid;
+  gap: 8px;
+}
+.step-picks button {
+  min-height: 44px;
+  text-align: left;
+  padding: 8px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  font-size: 15px;
+  opacity: 1;
+}
+.step-picks .right {
+  color: var(--accent);
+  border-color: currentColor;
+  background: var(--light);
+}
+.step-picks .wrong {
+  color: var(--warm);
+  border-color: currentColor;
+}
+.step-reason {
+  padding-left: 12px;
+  border-left: 3px solid var(--accent);
+  margin-top: 14px;
+}
+.step-reason b {
+  color: var(--accent);
+  font-size: 14px;
+}
+.step-reason p {
+  margin-top: 4px;
+}
+.step-actions {
+  flex-wrap: wrap;
+  padding-top: 12px;
+  margin-top: 14px;
+  border-top: 1px solid var(--line);
+}
+.step-actions button {
+  font-size: 14px;
+  min-height: 44px;
+}
+.step-actions .btn {
+  padding-inline: 12px;
 }

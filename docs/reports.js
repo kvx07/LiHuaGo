@@ -18,21 +18,87 @@ function reviewSummary(report) {
       (a, b) =>
         Number(results[a].ok) - Number(results[b].ok) || examScore(questions[b].s) - examScore(questions[a].s)
     )[0]
-  return { weak, assisted, skipped, flags, done, total, timed, first }
+  const gaps = weak.length && supportsReportRepair(report) ? reportGaps(report, weak) : weak
+  return { weak, gaps, assisted, skipped, flags, done, total, timed, first }
 }
 function reportNumbers(report, summary) {
   const { duration, keys, delayed, limit } = report
-  const { weak, total, done, assisted, skipped } = summary
+  const { weak, total, done, assisted, skipped, gaps } = summary
+  const revised = gaps.length < weak.length
   const wall = limit || delayed
   return `<div class="resultstats">
-    <div><strong>${done} / ${keys.length}</strong><small>独立完成</small></div>
+    <div><strong>${done} / ${keys.length}</strong><small>${revised ? '交卷时独立完成' : '独立完成'}</small></div>
     <div><strong>${elapsed(wall ? duration : total)}</strong><small>${wall ? '交卷用时' : '答题用时'}</small></div>
-    <div><strong>${weak.length}</strong><small>待巩固</small></div></div>
+    <div><strong>${gaps.length}</strong><small>${revised ? '仍需补练' : '待巩固'}</small></div></div>
     ${limit ? `<div class="time-cap"><progress max="${limit}" value="${Math.min(duration, limit)}" aria-label="使用的建议时间"></progress><span>建议 ${elapsed(limit)} · ${duration > limit ? '超时 ' : '剩余 '}${elapsed(Math.abs(duration - limit))}</span></div>` : ''}
-    ${weak.length && report.mode !== 'diagnostic' ? `<div class="review-captions">${[weak.length - skipped - assisted > 0 && '未答对 ' + (weak.length - skipped - assisted), skipped && '跳过 ' + skipped, assisted && '提示后完成 ' + assisted].filter(Boolean).join('　·　')}</div>` : ''}`
+    ${weak.length && report.mode !== 'diagnostic' ? `<div class="review-captions">${revised ? '交卷时　' : ''}${[weak.length - skipped - assisted > 0 && '未答对 ' + (weak.length - skipped - assisted), skipped && '跳过 ' + skipped, assisted && '提示后完成 ' + assisted].filter(Boolean).join('　·　')}</div>` : ''}`
 }
-function reportTarget(r, { weak, first, timed }) {
+// A report is historical. Recompute only the next action, using the latest
+// independent attempts. Preserve the original order for group retries.
+function reportGaps(r, keys = r.keys) {
+  return keys.filter((k) => questions[k] && !reportGood(r.results[k]) && !won(questions[k]))
+}
+function reportFocus(r, gaps) {
+  if (!gaps.length) return
+  if (r.mode === 'diagnostic') {
+    const plan = lessonPlan(r.sub, r.scope || currentScope())
+    const s = plan.find((topic) => gaps.some((k) => questions[k].s === topic.s))?.s
+    return gaps.find((k) => questions[k].s === s) || gaps[0]
+  }
+  // Attempted errors before omissions and aided successes. Start with
+  // simpler conditions before asking for a derivation in the same group.
+  const priority = (k) => (r.results[k].ok ? 2 : r.results[k].skip ? 1 : 0)
+  return gaps
+    .slice()
+    .sort(
+      (a, b) =>
+        priority(a) - priority(b) ||
+        questions[a].level - questions[b].level ||
+        examScore(questions[b].s) - examScore(questions[a].s)
+    )[0]
+}
+function repairAction(r, key) {
+  return action('拆解第 ' + (r.keys.indexOf(key) + 1) + ' 题', 'questionSteps:' + key + ':' + r.date)
+}
+function supportsReportRepair(r) {
+  return r.mode !== 'chain' && r.mode !== 'custom' && r.keys.every((k) => workedScenes[k])
+}
+// Store the report link in this history entry only. Other tabs, in-progress
+// tests and the saved syllabus must not change when revisiting an old report.
+handlers.reportRetry = (key, date) => {
+  const q = questions[key]
+  if (!q) return
+  const report = db.reports.find((r) => r.date === +date && r.sub === ss() && r.keys.includes(key))
+  repeatQuestion(q)
+  if (report && route === 'quest' && args[0] === q.s.id && +args[1] === 6 && +args[2] === q.level + 1)
+    history.replaceState({ ...history.state, repair: report.date }, '')
+}
+function afterReportRepair(q) {
+  const date = history.state?.repair
+  if (!date || !won(q)) return ''
+  const r = db.reports.find((item) => item.date === date && item.sub === ss())
+  if (!r?.keys.includes(q.key) || reportGood(r.results[q.key])) return ''
+  const left = reportGaps(r)
+  const key = reportFocus(r, left)
+  const diag = r.mode === 'diagnostic'
+  const offer = key ? repairAction(r, key) : action('回到学习台', 'go:home')
+  const note = key
+    ? '还有 ' +
+      left.length +
+      (diag ? ' 道诊断题' : ' 道题') +
+      '待补。接着看「' +
+      partName(questions[key]) +
+      '」。'
+    : '这组题中卡住的地方都已独立做对。原报告保留首次作答记录。'
+  return `<p class="quest-next-note">${esc(note)}</p><div class="quest-response">${offer}${btn(diag ? '回看诊断' : '回看报告', 'go:result/' + date, 'text')}</div>`
+}
+function reportTarget(r, { weak, first, gaps }) {
   if (r.mode === 'diagnostic') return diagnosticBrief(r)
+  const repair = weak.length && supportsReportRepair(r)
+  if (repair) {
+    weak = gaps
+    first = reportFocus(r, gaps)
+  }
   const s = first ? questions[first].s : recommended().find((s) => !complete(s))
   const firstQ = questions[first]
   let head,
@@ -41,14 +107,18 @@ function reportTarget(r, { weak, first, timed }) {
     act
   if (first) {
     const n = r.keys.indexOf(first) + 1
-    head = `第 ${n} 题　·　${s.name}`
+    head = `第 ${n} 题　·　${repair ? partName(firstQ) : s.name}`
     advice = firstQ.hint
     guide = r.mode === 'one' && firstQ.level >= 2 ? '再看这个方法能否迁移' : '订正时先看'
-    act = s.custom ? action('重新作答', 'retry:' + first) : action('重看图解', 'go:lesson/' + s.id)
+    act = repair
+      ? repairAction(r, first)
+      : s.custom
+        ? action('重新作答', 'retry:' + first)
+        : action('重看图解', 'go:lesson/' + s.id)
   } else if (s) {
     head = s.name
     advice = s.lead
-    guide = '下一关建议'
+    guide = repair ? '已独立补完本组错题' : '下一关建议'
     act = action('进入下一关', 'go:lesson/' + s.id)
   } else {
     head = '当前范围已全部过关'
@@ -83,7 +153,7 @@ function questionPace(r, summary) {
   return `<div class="surface result-pace">
    <div class="rowhead"><h2>${pixelArt('P02', 26)}每题用时</h2><small>点题号回看</small></div>
    <div class="time-bars" role="group" aria-label="按用时高低对照各题">${keys.map((key, i) => reportBar(r, key, i, max)).join('')}</div>
-   <div class="time-legend"><span>独立</span><span>待巩固</span><span>跳过</span>${summary.flags.length ? `<span>标记 ${summary.flags.length}</span>` : ''}</div>
+   <div class="time-legend"><span>独立</span><span>${summary.weak.length > summary.gaps.length ? '当时未独立完成' : '待巩固'}</span><span>跳过</span>${summary.flags.length ? `<span>标记 ${summary.flags.length}</span>` : ''}</div>
    ${q ? `<div class="pace-task"><b>第 ${keys.indexOf(k) + 1} 题用时最长　${elapsed(results[k].time)}</b><p>${esc(q.hint)}</p></div>` : '<small>还没有计入用时的已答题目。</small>'}
    ${r.limit || r.delayed ? '<small>分题用时只计答题页。交卷用时包含退出时间，不含交卷后的自评。</small>' : ''}
  </div>`
@@ -147,15 +217,17 @@ function reportQuestion(r, key) {
    ${weak ? reportReason(r, q) : ''}
    <div class="answer-links">
     <div class="actions">${star(q)}${journalButton(q.key)}${s.custom ? '' : btn('看讲解' + icon('right', 15), 'go:lesson/' + s.id, 'text')}</div>
-    ${btn('重做本题' + icon('arrow', 16), 'retry:' + q.key, 'btn')}
+    ${btn('重做本题' + icon('arrow', 16), weak && supportsReportRepair(r) ? 'reportRetry:' + q.key + ':' + r.date : 'retry:' + q.key, 'btn')}
    </div>`
 }
 function reportList(r, summary) {
+  const revised = summary.weak.length > summary.gaps.length
   return `<section class="report-section by-item">
    <div class="rowhead"><h2>分题回看</h2><div class="actions">
     <select id="resultFilter" aria-label="筛选作答结果">
      <option value="all">全部 ${r.keys.length} 题</option>
-     ${summary.weak.length ? `<option value="weak">待巩固 ${summary.weak.length} 题</option>` : ''}
+     ${revised && summary.gaps.length ? `<option value="gaps">仍需补练 ${summary.gaps.length} 题</option>` : ''}
+     ${summary.weak.length ? `<option value="weak">${revised ? '原需巩固' : '待巩固'} ${summary.weak.length} 题</option>` : ''}
      ${summary.flags.length ? `<option value="marked">已标记 ${summary.flags.length} 题</option>` : ''}
      <option value="duration">按用时排序</option>
     </select>
@@ -165,14 +237,15 @@ function reportList(r, summary) {
      .map((k, i) => {
        const q = questions[k],
          res = r.results[k],
-         ok = reportGood(res)
+         ok = reportGood(res),
+         fixed = revised && !ok && !summary.gaps.includes(k)
        const name = r.mode === 'lesson' ? stages[q.level] : q.s.name
        return `<details data-result-key="${esc(k)}">
         <summary>
           <span class="result-ordinal">${i + 1}</span>
           <span class="result-topic">${esc(name)}${r.flags?.includes(k) ? icon('flag', 14) : ''}</span>
           <small>${elapsed(res.time)}</small>
-          <span class="result-mark ${ok ? 'ok' : 'retry'}">${reportStatus(res)}</span>${icon('down', 16)}
+          <span class="result-mark ${ok || fixed ? 'ok' : 'retry'}">${fixed ? '已补完' : reportStatus(res)}</span>${icon('down', 16)}
         </summary>
         <div class="answer-content"></div></details>`
      })
@@ -198,7 +271,9 @@ function mountReport(r, summary) {
     for (const k of order) {
       const node = entries.get(k)
       node.hidden =
-        (mode === 'weak' && !summary.weak.includes(k)) || (mode === 'marked' && !summary.flags.includes(k))
+        (mode === 'gaps' && !summary.gaps.includes(k)) ||
+        (mode === 'weak' && !summary.weak.includes(k)) ||
+        (mode === 'marked' && !summary.flags.includes(k))
       container.append(node)
     }
     $('printReportSet').dataset.act = 'printReport:' + r.date + ':' + mode
@@ -219,18 +294,26 @@ handlers.resultItem = (k) => {
 pages.result = (id) => {
   const r = db.reports.find((v) => v.date == id && v.sub === ss())
   if (!r || !r.keys.length || r.keys.some((k) => !questions[k])) return jump('review', true)
-  const summary = reviewSummary(r),
-    weak = summary.weak.length
+  const summary = reviewSummary(r)
+  const weak = summary.weak.length
+  const remaining = summary.gaps.length
+  const progress = !weak
+    ? '本组全部独立完成'
+    : remaining === weak
+      ? '本次有 ' + weak + ' 题需巩固'
+      : remaining
+        ? '已补完 ' + (weak - remaining) + ' / ' + weak + ' 题'
+        : weak + ' 题已全部补完'
   const header =
     r.mode === 'lesson'
       ? pixelArt(questions[r.keys[0]].s.code, 49)
-      : pixelArt(r.mode === 'diagnostic' ? 'compass' : weak ? 'pencil' : 'badge', 49)
+      : pixelArt(r.mode === 'diagnostic' ? 'compass' : remaining ? 'pencil' : 'badge', 49)
   document.title = plainMath(r.name) + ' · 训练结果 · 理化岛'
   $('app').innerHTML = `<div class="lessontrail report-trail">
    ${btn(icon('back', 16) + '复习计划', 'go:review', 'text muted')}
    ${btn(icon('time', 16) + '训练记录', 'report', 'text')}</div>
    <div class="reader-head">${header}<div><h1>${esc(r.name)}</h1>
-    <p>${new Date(r.date).toLocaleDateString('zh-CN')}　·　${subjects[ss()]}　·　${weak ? '本次有 ' + weak + ' 题需巩固' : '本组全部独立完成'}</p></div></div>
+    <p>${new Date(r.date).toLocaleDateString('zh-CN')}　·　${subjects[ss()]}　·　${progress}</p></div></div>
    <div class="result-summary${r.keys.length < 2 ? ' single' : ''}">
     <section class="surface result-key">${reportNumbers(r, summary)}${reportTarget(r, summary)}</section>
     ${questionPace(r, summary)}
@@ -240,7 +323,7 @@ pages.result = (id) => {
    ${reportList(r, summary)}
    <div class="report-end">
     <small>纸笔题由你对照得分点自评。练习结果不折算成高考分数。</small>
-    ${weak ? btn('去错题本' + icon('right', 15), 'go:errors', 'text') : btn('看学习路线' + icon('right', 15), 'go:home', 'text')}
+    ${remaining ? btn('去错题本' + icon('right', 15), 'go:errors', 'text') : btn('看学习路线' + icon('right', 15), 'go:home', 'text')}
    </div>`
   mountReport(r, summary)
 }

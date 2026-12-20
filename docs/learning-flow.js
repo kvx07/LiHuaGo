@@ -87,7 +87,13 @@ function flowHistory(destination) {
   const [page, id, step] = destination.split('/')
   const reading = ['lesson', 'item', 'lab', 'handbook', 'pairs'].includes(page)
   const coaching = page === 'quest' && /^[1-5]$/.test(step)
-  if (!reading && !coaching) return null
+  // Return to the same report only when a reference leads back to the
+  // exact exercise being repaired. Ordinary navigation drops the link.
+  const repair = history.state?.repair
+  if (!reading && !coaching) {
+    const previous = repair && page === 'quest' && step === '6' && flowOrigin()
+    return previous?.kind === 'quest' && flowTaskPath(previous) === destination ? { repair } : null
+  }
   let from = flowOrigin()
   if (route === 'quest' && !from) from = flowFromURL(...args)
   if (route === 'run') {
@@ -115,7 +121,8 @@ function flowHistory(destination) {
     const material = materialSource()
     if (material && lessonMaterial(id, material)) return { material }
   }
-  return from ? { learning: from } : null
+  if (!from) return null
+  return repair && from.stage === 6 ? { learning: from, repair } : { learning: from }
 }
 // Reading the exam stem is allowed. Opening an explanation, hint or
 // derivation counts as help only on the still ungraded attempt.
@@ -231,6 +238,12 @@ function nextStudy(tip, minutes = studyBudget()) {
   const s = tip.s
   if (tip.rebuild && handsModule(s)) return { label: '动手补这一步', act: 'hands:' + s.id, time: 3 }
   if (tip.target) {
+    if (tip.tier === 3 && stat(tip.target).mode === 'diagnostic' && !won(tip.target))
+      return {
+        label: '拆解诊断题',
+        act: 'questionSteps:' + tip.target.key + ':review',
+        time: 1 + questionMinutes(tip.target),
+      }
     const label = tip.transfer
       ? '做迁移题'
       : tip.review

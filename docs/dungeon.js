@@ -47,7 +47,7 @@ function roomMark(s, n) {
   if (n === 6) return `${done(s)} / ${s.qs.length} 题`
   if (n === 7) {
     const v = tripSaved(s)
-    return v?.passedPaper
+    return paperDone(s, v?.paper?.key)
       ? '已独立通过'
       : v?.paper?.started
         ? `${Number(!!v.paper.drill) + Number(!!v.paper.variant)} / 2 题`
@@ -68,9 +68,11 @@ function roomText(s, n, mission, issues) {
   const standard = level?.lead || s.lead
   const target = n === 7 && (tripPapers(s)[v?.paper?.key] || examMatches(s, { playable: true, limit: 1 })[0])
   const actions =
-    n === 7 && target
-      ? btn(esc(examLabel(target.item)) + icon('right', 14), itemAct(target.item), 'text muted')
-      : ''
+    n === 1 && !complete(s) && !issue
+      ? checkEntrance(s)
+      : n === 7 && target
+        ? btn(esc(examLabel(target.item)) + icon('right', 14), itemAct(target.item), 'text muted')
+        : ''
   let voice = reminder
     ? special ||
       (n === 1
@@ -90,24 +92,39 @@ function roomText(s, n, mission, issues) {
   if (reminder) {
     if (issue)
       voice = `上次这一步的第 ${issue.spot + 1} 问还需要独立重做。${special || '合上解法，先抓住一个能用的条件。'}`
+    else if (n === 1 && s.id === 'P03-2' && stat(s.qs[0]).mode === 'diagnostic' && !won(s.qs[0]))
+      voice = '传送带上的箱子已经在滑，要看相对滑动方向。墙上的打磨头静止，先想想没有摩擦时它会往哪里滑。'
     else if (n === 2 && v?.operation)
       voice = v.operation.note || '这套设备已经恢复工作了。想换一组参数再对照一次吗？'
     else if (n === 6 && s.transfer && due(s.transfer) && !stat(s.transfer).attempts)
       voice = '距离初次练习已过一周。我把新情境放在了第 5 题。先不翻笔记，看看能否把学过的方法用到这里。'
-    else if (n === 7 && v?.passedPaper) voice = portMemory(s)
+    else if (n === 7 && paperDone(s, v?.paper?.key))
+      voice = '你已经独立完成「' + examLabel(target.item) + '」的两道改编题。可以回看这两问，或对照原卷。'
     else if (n === 1 && portCalls[s.sub]?.id === s.id && db.traveler.introSub === s.sub && !v?.stage)
       voice = portMemory(s)
   }
+  const reviewPaper = n === 7 && target && paperDone(s, target.item.key)
+  const gap = n === 6 && !flowResume(s) && !placementStatus(s) && exerciseGap(s)
+  if (gap)
+    voice = '第 ' + (gap.level + 1) + ' 题「' + partName(gap) + '」还没独立完成。合上解法，从原题再试一次。'
+  const enter = gap
+    ? '重做第 ' + (gap.level + 1) + ' 题'
+    : issue
+      ? `重做第 ${issue.spot + 1} 问`
+      : (n === 7 ? reviewPaper : tripDone(s, n))
+        ? n === 2
+          ? '再次操作'
+          : '回看' + tripSteps[n]
+        : ['', '观察现场', '动手试验', '找出规律', '开始推导', '跟着做题', '独立训练', '真题挑战'][n]
   const lead = reminder ? tripSpeak(tripNPC(s), voice) : `<p>${esc(voice)}</p>`
-  const enter = issue
-    ? `重做第 ${issue.spot + 1} 问`
-    : tripDone(s, n)
-      ? n === 2
-        ? '再次操作'
-        : '回看' + tripSteps[n]
-      : ['', '观察现场', '动手试验', '找出规律', '开始推导', '跟着做题', '独立训练', '真题挑战'][n]
   const subjectLine = title || roomNames[n]
-  const linked = issue ? issue.act : 'go:' + tripRoute(s, n)
+  const linked = gap
+    ? 'retry:' + gap.key
+    : issue
+      ? issue.act
+      : reviewPaper
+        ? 'go:' + tripRoute(s, 7, 0, target.item.key)
+        : 'go:' + tripRoute(s, n)
   return `<div class="room-prompt">
       <div class="room-label"><span>第 ${n} 步　${roomNames[n]}</span><span>${status}</span></div>
       <h2>${esc(subjectLine)}</h2>

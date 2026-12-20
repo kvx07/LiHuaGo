@@ -15,6 +15,7 @@ if (boundary < 0) throw Error('dev.html: balance.js boundary missing')
 
 const context = {
   console,
+  handlers: {},
   setTimeout,
   clearTimeout,
   URLSearchParams,
@@ -96,10 +97,10 @@ function walk(value, where, depth = 0) {
   for (const [key, item] of Object.entries(value)) walk(item, `${where}.${key}`, depth + 1)
 }
 
-for (const file of ['coaching.js', 'model-coaches.js', 'model-decisions.js']) {
+for (const file of ['coaching.js', 'model-coaches.js', 'model-decisions.js', 'question-steps.js']) {
   new vm.Script(read(file), { filename: file }).runInContext(context)
 }
-for (const name of ['entryFoundations', 'modelDecisions', 'modelCoaches', 'skills', 'handbook', 'grounds', 'repairs', 'changes', 'caseFiles', 'notes', 'papers']) {
+for (const name of ['questionChecks', 'lessonContrasts', 'entryFoundations', 'modelDecisions', 'modelCoaches', 'skills', 'handbook', 'grounds', 'repairs', 'changes', 'caseFiles', 'notes', 'papers']) {
   walk(vm.runInContext(name, context), name)
 }
 

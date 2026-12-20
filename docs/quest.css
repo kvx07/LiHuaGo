@@ -793,3 +793,26 @@
     gap: 2px;
   }
 }
+
+.quest-hints .question-help,
+.quest-feedback .question-help {
+  color: var(--accent);
+  min-height: 42px;
+  font-size: 15px;
+}
+.quest-rubric > b {
+  scroll-margin-top: 24px;
+}
+
+.quest-next-note {
+  margin: 16px 0 0;
+  font-size: 15px;
+  line-height: 1.7;
+  color: var(--ink);
+}
+.quest-followup .quest-response {
+  margin-top: 12px;
+}
+.quest-followup .quest-response .text {
+  margin: 0;
+}

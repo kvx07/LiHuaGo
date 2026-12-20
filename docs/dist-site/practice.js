@@ -9096,7 +9096,7 @@ document.addEventListener('keydown', (e) => {
   }
   if (e.key === 'Enter' && (!e.target.closest('button') || e.target.closest('.option.selected'))) {
     e.preventDefault()
-    document.querySelector('.answerbar .primary')?.click()
+    document.querySelector('#feedback .primary, .answerbar .primary')?.click()
   }
 })
 ;
@@ -9780,9 +9780,33 @@ function readyToSubmit(run, q, blind) {
         : '')
   )
 }
+// Keep the action and a single, relevant observation together on a small
+// screen. The full solution and error breakdown stay in the same question.
+function diagnosticFeedback(run, q, out, isEnd) {
+  const clue = !out.ok && !out.skip && repairView(q, out)?.rows.find((r) => r.focus)?.text
+  const note = out.ok ? q.solution : clue || learningHints(q)[0]
+  const next = action(isEnd ? '查看结果' : '下一题', isEnd ? 'finish' : 'next')
+  const guide = workedScenes[q.key]
+    ? btn(icon('layers', 16) + '分步看图', 'questionSteps:' + q.key + ':run', 'text')
+    : ''
+  return `<section id="feedback" class="feedback diagnostic-answer${out.ok ? '' : ' retry'}" tabindex="-1" role="status">
+    <h3>${pixelArt(out.ok ? 'badge' : 'idea', 25)}${out.ok ? '独立完成' : out.skip ? '已跳过' : '再想一步'}<small>${esc(partName(q))}</small></h3>
+    ${!out.ok ? '<p><b>参考答案</b>　' + answerText(q) + '</p>' : ''}
+    <p>${esc(note)}</p>
+    <div class="actions feedback-actions">${next}${guide}</div>
+  </section>
+  <details class="memo diagnostic-review"><summary>查看解法与易错点${icon('down', 16)}</summary>
+    ${!out.ok ? '<p>' + esc(q.solution) + '</p>' : ''}
+    ${correctionGuide(q, out)}${!out.ok ? correction(q) : ''}
+    <details class="solution"><summary>原理与适用条件${icon('down', 16)}</summary>${principle(q.s)}${hintLesson(q.s)}</details>
+    <div class="actions">${journalButton(q.key)}${btn(icon('book', 16) + '讲解与真题', 'go:lesson/' + q.s.id, 'text')}</div>
+  </details>`
+}
 function afterAnswer(run, q, out) {
   const s = q.s
   const isEnd = Object.keys(run.results).length === run.keys.length
+  if (run.mode === 'diagnostic') return diagnosticFeedback(run, q, out, isEnd)
+  const [why, alternatives] = correctionParts(q, out)
   const feedback = out.ok
     ? out.help
       ? '在提示下完成'
@@ -9793,7 +9817,7 @@ function afterAnswer(run, q, out) {
   return (
     '<section class="feedback ' +
     (!out.ok ? 'retry' : out.help ? 'assisted' : '') +
-    '" id="feedback" role="status"><h3>' +
+    '" id="feedback" tabindex="-1" role="status"><h3>' +
     pixelArt(out.ok && !out.help ? 'badge' : 'idea', 29) +
     feedback +
     '<small>' +
@@ -9803,13 +9827,14 @@ function afterAnswer(run, q, out) {
     '<p>' +
     esc(q.solution) +
     '</p>' +
+    why +
+    '<div class="actions feedback-actions">' +
+    action(isEnd ? '查看结果' : '下一题', isEnd ? 'finish' : 'next') +
     (workedScenes[q.key] ? btn(icon('layers', 16) + '分步看图', 'showWork', 'text see-work') : '') +
-    '</section>' +
-    correctionGuide(q, out) +
+    '</div></section>' +
+    alternatives +
     (!out.ok ? correction(q) : '') +
-    '<details class="memo" ' +
-    (!out.ok || q.level === 0 ? 'open' : '') +
-    '><summary>原理与适用条件' +
+    '<details class="memo"><summary>原理与适用条件' +
     icon('down') +
     '</summary>' +
     principle(s) +
@@ -9826,9 +9851,7 @@ function afterAnswer(run, q, out) {
     journalButton(q.key) +
     (s.custom ? '' : btn(icon('book', 16) + '讲解与真题', 'go:lesson/' + s.id, 'text')) +
     (labFor(s) ? btn(icon('flask') + '去实验室', 'go:lab/' + labFor(s), 'text') : '') +
-    '</div>' +
-    action(isEnd ? '查看结果' : '下一题', isEnd ? 'finish' : 'next') +
-    '</div>'
+    '</div></div>'
   )
 }
 pages.run = () => {
@@ -9922,7 +9945,12 @@ function submit(skipped) {
   storeAnswer(run, q, skipped, a)
   save()
   render(false)
-  $('feedback').scrollIntoView({ block: 'nearest' })
+  const panel = $('feedback')
+  islandMath.typeset(panel)
+  panel.focus({ preventScroll: true })
+  panel.scrollIntoView({ block: 'center' })
+  const actions = panel.querySelector('.feedback-actions')
+  if (actions.getBoundingClientRect().bottom > innerHeight) actions.scrollIntoView({ block: 'end' })
 }
 function storeAnswer(run, q, skipped, a) {
   const key = q.key
@@ -9975,30 +10003,29 @@ handlers.finish = () => {
 }
 handlers.redo = (id) => {
   const r = db.reports.find((v) => v.date == id)
-  start(
-    r.keys
-      .filter((k) => !r.results[k].ok || r.results[k].help)
-      .map((k) => questions[k])
-      .filter(Boolean),
-    'wrong'
-  )
+  if (!r) return
+  const keys = supportsReportRepair(r) ? reportGaps(r) : r.keys.filter((k) => !reportGood(r.results[k]))
+  start(keys.map((k) => questions[k]).filter(Boolean), 'wrong')
 }
 function correctionGuide(q, out) {
+  return correctionParts(q, out).join('')
+}
+function correctionParts(q, out) {
   const guide = repairView(q, out)
-  if (!guide) return ''
+  if (!guide) return ['', '']
   const [first, ...rest] = guide.rows.filter((row) => row.focus)
   const other = [...rest, ...guide.rows.filter((row) => !row.focus)]
   const header = first
     ? `<div class="answer-guidance"><b>${esc(guide.match)}${q.type === 'written' ? ' · ' + esc(first.label) : ''}</b><p>${esc(first.text)}</p></div>`
     : ''
-  if (!other.length) return header
+  if (!other.length) return [header, '']
   const title = q.type === 'pick' && first ? '看看其他干扰项' : guide.title
-  return (
-    header +
+  return [
+    header,
     `<details class="other-errors"><summary>${icon('search', 15)}${esc(title)}${icon('down', 14)}</summary>
      <dl>${other.map((row) => `<div class="${row.focus ? 'missed' : ''}"><dt>${esc(row.label)}${row.focus ? ' · 需补充' : ''}</dt><dd>${esc(row.text)}</dd></div>`).join('')}</dl>
-   </details>`
-  )
+   </details>`,
+  ]
 }
 ;
 // timed.js
@@ -11899,13 +11926,17 @@ function worksheet(questions, title, includeAnswers = false, r = null) {
 handlers.printReport = (date, subset) => {
   const r = db.reports.find((x) => x.date == date && x.sub === ss())
   if (!r) return
-  const selected = r.keys.filter((k) =>
-    subset === 'marked' ? r.flags?.includes(k) : subset !== 'weak' || !r.results[k].ok || r.results[k].help
-  )
+  const selected =
+    subset === 'gaps'
+      ? reportGaps(r)
+      : r.keys.filter((k) =>
+          subset === 'marked' ? r.flags?.includes(k) : subset !== 'weak' || !reportGood(r.results[k])
+        )
   if (subset === 'duration') selected.sort((a, b) => r.results[b].time - r.results[a].time)
+  const suffix = { gaps: ' · 待补练', weak: ' · 订正练习', marked: ' · 标记题' }
   worksheet(
     selected.map((k) => questions[k]),
-    r.name + (subset === 'weak' ? ' · 订正练习' : subset === 'marked' ? ' · 标记题' : ''),
+    r.name + (suffix[subset] || ''),
     false,
     r
   )

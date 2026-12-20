@@ -816,3 +816,33 @@ dialog.paper-dialog {
     white-space: nowrap;
   }
 }
+
+.run .feedback-actions {
+  gap: 8px 18px;
+  margin-top: 14px;
+}
+.run .feedback-actions .text {
+  min-height: 44px;
+  font-size: 14px;
+}
+.run .diagnostic-answer h3 small {
+  white-space: normal;
+  text-align: right;
+}
+.run .diagnostic-review > :is(.reason, .answer-guidance, .other-errors, p, .actions) {
+  margin: 12px 0 0;
+}
+.run .diagnostic-review > summary {
+  font-size: 15px;
+  min-height: 44px;
+  color: var(--accent);
+}
+
+.run .feedback .answer-guidance {
+  background: transparent;
+  margin: 12px 0 0;
+  padding: 0 0 0 12px;
+}
+.run .feedback-actions {
+  scroll-margin-bottom: 24px;
+}

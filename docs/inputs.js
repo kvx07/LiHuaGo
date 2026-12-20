@@ -259,6 +259,6 @@ document.addEventListener('keydown', (e) => {
   }
   if (e.key === 'Enter' && (!e.target.closest('button') || e.target.closest('.option.selected'))) {
     e.preventDefault()
-    document.querySelector('.answerbar .primary')?.click()
+    document.querySelector('#feedback .primary, .answerbar .primary')?.click()
   }
 })

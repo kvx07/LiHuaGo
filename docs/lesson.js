@@ -249,7 +249,7 @@ pages.lesson = (id) => {
     <div id="preview">
       <div class="reader-head">
         ${pixelArt(s.code, 52)}
-        <div><h1>${esc(s.name)}</h1><p>${esc(s.lead)}</p></div><span class="lesson-tools">${abilityButton(s)}${journalButton(s.id)}</span>
+        <div><h1>${esc(s.name)}</h1>${exerciseLead(s, origin)}</div><span class="lesson-tools">${abilityButton(s)}${journalButton(s.id)}</span>
       </div>
       <div id="noteSlot">${journalText(id)}</div>
       ${readingBar(s)}

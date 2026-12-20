@@ -140,8 +140,7 @@ function scopeSelect(sub, scope) {
       <div class="scope-style" id="scopeStyle" hidden role="group" aria-label="选题范围">
        <label><input type="radio" name="scopeMode" value="through" ${!oneChapter(scope) ? 'checked' : ''}>从第一章到这里</label>
        <label><input type="radio" name="scopeMode" value="only" ${oneChapter(scope) ? 'checked' : ''}>只练本章</label>
-      </div>
-      <div id="rangePreview" aria-live="polite"></div>`
+      </div>`
 }
 function chosenScope() {
   const selected = $('diagScope').value
@@ -163,18 +162,19 @@ function scopeDialog(isTest, sub, draft = {}) {
        ${
          isTest
            ? ''
-           : `${phaseSelect(sub)}<label class="study-budget">${icon('time', 16)}本次可用时间
+           : `${phaseSelect(sub)}<label class="study-budget">${icon('time', 16)}本次时间上限
          <select id="studyMinutes">${studyBudgets.map((m) => `<option value="${m}" ${m === studyBudget() ? 'selected' : ''}>${m ? m + ' 分钟' : '不限'}</option>`).join('')}</select></label>`
        }
-       <div class="actions">${
+       <div id="rangePreview" aria-live="polite"></div>
+       ${last && sub === ss() ? `<div class="lastdiag">${btn('上次诊断 · 独立完成 ' + last.keys.filter((k) => last.results[k].ok).length + ' / ' + last.keys.length + icon('right', 15), 'go:result/' + last.date, 'text')}</div>` : ''}
+       <div class="actions scope-actions">${
          isTest
            ? action('开始诊断', 'diagnose') + btn('直接选关', 'skipDiag', 'text')
            : action('保存范围', 'saveScope') + btn('按此范围诊断', 'openDiag', 'text')
        }
-       </div>
-       ${last && sub === ss() ? `<div class="lastdiag">${btn('上次诊断 · 独立完成 ' + last.keys.filter((k) => last.results[k].ok).length + ' / ' + last.keys.length + icon('right', 15), 'go:result/' + last.date, 'text')}</div>` : ''}`
+       </div>`
   )
-  $('modal').classList.add('diag')
+  $('modal').classList.add('diag', isTest ? 'diagnosis-config' : 'scope-config')
   $('diagScope').scopeDraft = draft
   function update() {
     const chosen = chosenScope()
@@ -196,14 +196,27 @@ function scopeDialog(isTest, sub, draft = {}) {
           .filter(Boolean)
           .join('，')
       : `共 ${list.length} 关，已通过 ${n} 关`
-    const target = isTest
-      ? null
-      : lessonPlan(sub, chosen, { phase: $('studyPhase').value, minutes: Number($('studyMinutes').value) })[0]
-    if (!isTest) $('phaseInfo').textContent = studyPhases[$('studyPhase').value][1]
-    const intro =
-      target && target.tier < 20
-        ? `<div class="scope-start"><small>第一关建议</small><b>${esc(target.s.name)}</b><span>${esc(target.badge)}</span></div><p class="range-reason">${esc(target.detail)} ${esc(studyOffer(target, Number($('studyMinutes').value)))}。</p>`
-        : ''
+    let intro = ''
+    if (!isTest) {
+      const phase = $('studyPhase').value
+      const minutes = Number($('studyMinutes').value)
+      $('phaseInfo').textContent = studyPhases[phase][1]
+      const plan = lessonPlan(sub, chosen, { phase, minutes })
+      const session = minutes && sessionProgress(newSession(plan, minutes, chosen))
+      const next = session?.next
+      const target = next ? plan.find((t) => t.s === next.s) : plan[0]
+      if (target && target.tier < 20) {
+        const guide = next
+          ? '先做「' + next.title + '」，约 ' + next.cost + ' 分钟。'
+          : studyOffer(target, minutes) + '。'
+        const detail = next ? sessionReason(next) : target.detail
+        const total = session
+          ? '本次 ' + session.rows.length + ' 项 · 约 ' + session.total + ' 分钟'
+          : '第一关建议'
+        intro = `<div class="scope-start"><small>${total}</small><b>${esc(target.s.name)}</b><span>${esc(next ? studyPhases[phase][0] : target.badge)}</span></div>
+          <p class="range-reason">${esc(guide)}${esc(detail)}</p>`
+      }
+    }
     $('rangePreview').innerHTML = `<div class="diagpath">${pixelArt(end.code, 40)}
          <div><b>${esc(exact ? end.title : subjects[sub] + ' · ' + rangeName(sub, chosen))}</b>
          <small>${esc(info)}</small></div></div>
@@ -264,10 +277,12 @@ function hasStudied(sub = ss()) {
 function diagnosticBrief(r) {
   const bad = r.keys.filter((k) => !r.results[k].ok)
   const skipped = bad.filter((k) => r.results[k].skip).length
-  const focus = new Set(bad.map((k) => questions[k].s))
+  const remaining = reportGaps(r).map((k) => questions[k])
+  const focus = new Set(remaining.map((q) => q.s))
   const plan = lessonPlan(r.sub || ss(), r.scope || currentScope())
   const first =
     plan.find((entry) => focus.has(entry.s) && !entry.finished)?.s || plan.find((entry) => !entry.finished)?.s
+  const target = remaining.find((q) => q.s === first)
   const bits = ['pick', 'number']
     .map((type) => {
       const qs = r.keys.filter((k) => questions[k].type === type)
@@ -290,32 +305,36 @@ function diagnosticBrief(r) {
       )
     })
     .join('')
-  return (
-    '<section class="placement"><div class="breakdown">' +
-    bits +
-    '</div><p class="muted">' +
-    (skipped ? '跳过 ' + skipped + ' 题。' : '') +
-    '仅反映这组题的表现，' +
-    (r.scope ? '推荐范围为' + esc(rangeName(ss(), r.scope)) + '。' : '不换算成考试分数。') +
-    '</p>' +
-    (first
-      ? '<div class="first-stop">' +
-        pixelArt(first.code, 48) +
-        '<div><small>' +
-        (focus.has(first) ? '先补这一关' : '下一关建议') +
-        '</small><h2>' +
-        esc(first.name) +
-        '</h2><p>' +
-        esc(first.lead) +
-        '</p></div></div><div class="actions">' +
-        (islandMissions[first.id]
-          ? action(tripLabel(first), 'go:' + tripEntry(first)) +
-            btn('看图学这一关', 'go:lesson/' + first.id, 'btn')
-          : action('看图学这一关', 'go:lesson/' + first.id)) +
-        btn('直接练习', 'learn:' + first.id, 'btn') +
-        btn('看路线', 'go:home', 'text') +
-        '</div>'
-      : action('去复习', 'go:review')) +
-    '</section>'
-  )
+  const heading = target
+    ? '第 ' +
+      (r.keys.indexOf(target.key) + 1) +
+      ' 题' +
+      (r.results[target.key].skip ? '跳过了' : '未答对') +
+      ' · 先补「' +
+      partName(target) +
+      '」'
+    : bad.length
+      ? '已补完诊断中的难点'
+      : '下一关建议'
+  const primary = target
+    ? repairAction(r, target.key) +
+      btn('独立重做', 'reportRetry:' + target.key + ':' + r.date, 'text') +
+      btn('探索这一关', 'go:' + tripRoute(first), 'text')
+    : first
+      ? action(tripLabel(first), 'go:' + tripEntry(first)) +
+        btn('看图学这一关', 'go:lesson/' + first.id, 'text')
+      : action('去复习', 'go:review')
+  return `<section class="placement">
+    ${
+      first
+        ? `<div class="first-stop">${pixelArt(first.code, 44)}
+      <div><small>${esc(heading)}</small><h2>${esc(first.name)}</h2>
+      <p>${esc(target ? learningHints(target)[0] : first.lead)}</p></div></div>`
+        : ''
+    }
+    <div class="actions">${primary}</div>
+    <div class="breakdown">${bits}</div>
+    <p class="muted">${skipped ? '跳过 ' + skipped + ' 题。' : ''}${r.scope ? '范围为' + esc(rangeName(r.sub || ss(), r.scope)) + '。' : ''}这组题只用来选起点。</p>
+    ${btn('看学习路线' + icon('right', 14), 'go:home', 'text')}
+    </section>`
 }

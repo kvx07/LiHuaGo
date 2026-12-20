@@ -95,8 +95,11 @@ function repaintHands(s) {
   const mod = handsModule(s)
   if (!mod) return
   const restore = document.activeElement?.dataset?.act
-  lab.innerHTML = mod.html() + (handsComplete(s) ? sessionCue(s) : '')
+  const cue = handsComplete(s) ? sessionCue(s) : ''
+  const completed = !!cue && !lab.querySelector('.session-cue') && !!lab.childElementCount
+  lab.innerHTML = mod.html() + cue
   islandMath.typeset(lab)
+  if (completed) lab.querySelector('.session-cue').scrollIntoView({ block: 'nearest' })
   if (restore)
     Array.from(lab.querySelectorAll('[data-act]'))
       .find((b) => b.dataset.act === restore)
@@ -112,19 +115,18 @@ handlers.hands = (id) => {
   pop(mod.title, `<div id="handsLab" data-id="${esc(id)}"></div>`)
   $('modal').classList.add('hands-panel')
   repaintHands(s)
-  if (route === 'home') {
+  const tracked =
+    route === 'home' ||
+    (studyBudget() &&
+      ((route === 'quest' && ['shown', 'correct'].includes(flowRow()?.result)) ||
+        (route === 'exams' && args[1] === 'first')))
+  if (tracked) {
     const token = viewToken,
       start = JSON.stringify(db.hands[id])
     $('modal').addEventListener(
       'close',
       () => {
-        if (
-          route === 'home' &&
-          token === viewToken &&
-          !$('modal').open &&
-          JSON.stringify(db.hands[id]) !== start
-        )
-          render(false)
+        if (token === viewToken && !$('modal').open && JSON.stringify(db.hands[id]) !== start) render(false)
       },
       { once: true }
     )

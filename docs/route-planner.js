@@ -181,7 +181,7 @@ function lessonPlan(
       return model(
         3,
         '诊断建议补练',
-        `入岛诊断中，你${stat(target).obstacle?.skip ? '跳过了' : '没有答对'}这道题。${needs ? '可以先看「' + related.name + '」。' : '从题图找出题目给的条件，再试一次。'}`,
+        `入岛诊断中，你${stat(target).obstacle?.skip ? '跳过了' : '没有答对'}「${partName(target)}」。${learningHints(target)[0]}`,
         { target }
       )
     }

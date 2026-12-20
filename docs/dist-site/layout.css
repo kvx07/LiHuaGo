@@ -3253,6 +3253,60 @@ body.lite :is(#mast, .port-scene, .dock-sprite, .shelf, .week-cove) * {
   transition: none !important;
   animation: none !important;
 }
+
+/* Keep the action visible while a change of chapter reflows the preview. */
+dialog.diag {
+  padding-bottom: 0;
+  scroll-padding-block: 76px 84px;
+}
+.diag .scope-actions {
+  position: sticky;
+  bottom: 0;
+  background: var(--card);
+  padding: 12px 0 max(14px, env(safe-area-inset-bottom));
+  z-index: 1;
+}
+.diag .lastdiag {
+  margin: 0 0 14px;
+}
+@media (max-width: 520px), (max-height: 720px) {
+  .scope-config .diagintro {
+    display: none;
+  }
+  .diag .scope-actions {
+    gap: 6px 12px;
+    margin-top: 10px;
+  }
+  .diag .scope-actions .text {
+    font-size: 14px;
+  }
+  .diag .diag-sub {
+    margin-block: 12px;
+  }
+}
+
+@media (max-width: 520px), (max-height: 720px) {
+  .scope-config .study-budget {
+    margin: 8px 0;
+    min-height: 42px;
+  }
+  .scope-config #phaseInfo {
+    margin: -2px 0 8px;
+  }
+  .scope-config .diagpath {
+    padding-bottom: 5px;
+  }
+  .scope-config .scope-style {
+    margin-bottom: 10px;
+  }
+  .scope-config #rangePreview {
+    margin-top: 12px;
+  }
+  .scope-config .modalbar {
+    padding-top: 12px;
+    padding-bottom: 6px;
+  }
+}
 /* workshop.css */
 /* Workbench. The problem and a student’s answer stay visible together. */
 .run .work {
@@ -4071,6 +4125,36 @@ dialog.paper-dialog {
   .run .feedback h3 small {
     white-space: nowrap;
   }
+}
+
+.run .feedback-actions {
+  gap: 8px 18px;
+  margin-top: 14px;
+}
+.run .feedback-actions .text {
+  min-height: 44px;
+  font-size: 14px;
+}
+.run .diagnostic-answer h3 small {
+  white-space: normal;
+  text-align: right;
+}
+.run .diagnostic-review > :is(.reason, .answer-guidance, .other-errors, p, .actions) {
+  margin: 12px 0 0;
+}
+.run .diagnostic-review > summary {
+  font-size: 15px;
+  min-height: 44px;
+  color: var(--accent);
+}
+
+.run .feedback .answer-guidance {
+  background: transparent;
+  margin: 12px 0 0;
+  padding: 0 0 0 12px;
+}
+.run .feedback-actions {
+  scroll-margin-bottom: 24px;
 }
 /* reader.css */
 /* A full-width visual proof, followed by a prediction, a worked example and an exam reference. */
@@ -17466,6 +17550,29 @@ dialog.district-dialog {
     gap: 2px;
   }
 }
+
+.quest-hints .question-help,
+.quest-feedback .question-help {
+  color: var(--accent);
+  min-height: 42px;
+  font-size: 15px;
+}
+.quest-rubric > b {
+  scroll-margin-top: 24px;
+}
+
+.quest-next-note {
+  margin: 16px 0 0;
+  font-size: 15px;
+  line-height: 1.7;
+  color: var(--ink);
+}
+.quest-followup .quest-response {
+  margin-top: 12px;
+}
+.quest-followup .quest-response .text {
+  margin: 0;
+}
 /* dungeon.css */
 /* Geometry matches the seven 80-pixel stops in the scene above the tabs. */
 .room-book {
@@ -20103,8 +20210,20 @@ dialog.district-dialog {
   background: #183143;
   border-color: #274154;
 }
-[data-season='night'] #mast .top :is(.logo, .ico, nav a, .subtle) {
+[data-season='night']
+  #mast
+  .top
+  :is(.logo, .ico, nav a, .subtle, .quiet, .trip-back, .trip-loc, .trip-sound) {
   color: #d9e6ec;
+}
+[data-season='night'] #mast .top :is(.quiet, .trip-sound) {
+  border-color: #8ba4b3;
+}
+[data-season='night'] #mast .top :is(.ico, .quiet, .trip-back, .trip-sound):is(:hover, :focus-visible),
+[data-season='night'] #mast .top .trip-sound[aria-pressed='true'] {
+  color: #183143;
+  background: #ffe9be;
+  border-color: #ffe9be;
 }
 [data-season='night'] #mast .top nav a:is([aria-current], :hover) {
   color: #ffe9be;
@@ -20187,6 +20306,141 @@ dialog.district-dialog {
     gap: 6px;
     font-size: 13px;
   }
+}
+
+.reader-head .exercise-lead {
+  color: var(--ink);
+  line-height: 1.7;
+}
+.exercise-lead b {
+  color: var(--accent);
+  margin-right: 0.6em;
+}
+.exercise-lead .text {
+  padding-inline: 6px;
+  min-height: 40px;
+  vertical-align: middle;
+  white-space: nowrap;
+}
+
+/* One local sketch and one decision. The diagram can be enlarged in place
+   so neither the question nor an unfinished attempt has to be closed. */
+.step-dialog {
+  width: min(510px, 96%);
+  max-height: 94dvh;
+}
+.step-dialog .modalbar {
+  padding-block: 12px 8px;
+}
+.step-heading,
+.step-actions,
+.step-stem summary,
+.step-picks button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.step-heading {
+  color: var(--accent);
+}
+.step-heading small,
+.step-stem summary {
+  color: var(--muted);
+  font-size: 14px;
+}
+.step-stem summary {
+  min-height: 40px;
+  cursor: pointer;
+}
+.step-art {
+  overflow: auto;
+  position: relative;
+  border-radius: 9px;
+  border: 1px solid var(--line);
+  background: var(--paper);
+  color: var(--muted);
+}
+.step-art > svg {
+  position: absolute;
+  top: 7px;
+  right: 7px;
+  pointer-events: none;
+}
+.step-picture {
+  display: block;
+  width: 100%;
+  padding: 0;
+  cursor: zoom-in;
+}
+.step-picture > svg {
+  width: 100%;
+  height: auto;
+  max-height: 30dvh;
+  display: block;
+}
+.step-art.magnified .step-picture {
+  width: max(100%, 660px);
+  cursor: zoom-out;
+}
+.step-art.magnified .step-picture > svg {
+  max-height: none;
+}
+.step-dialog p {
+  color: var(--ink);
+  line-height: 1.72;
+  overflow-wrap: anywhere;
+  margin: 12px 0;
+}
+.step-check {
+  font-weight: 600;
+}
+.step-picks {
+  display: grid;
+  gap: 8px;
+}
+.step-picks button {
+  min-height: 44px;
+  text-align: left;
+  padding: 8px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  font-size: 15px;
+  opacity: 1;
+}
+.step-picks .right {
+  color: var(--accent);
+  border-color: currentColor;
+  background: var(--light);
+}
+.step-picks .wrong {
+  color: var(--warm);
+  border-color: currentColor;
+}
+.step-reason {
+  padding-left: 12px;
+  border-left: 3px solid var(--accent);
+  margin-top: 14px;
+}
+.step-reason b {
+  color: var(--accent);
+  font-size: 14px;
+}
+.step-reason p {
+  margin-top: 4px;
+}
+.step-actions {
+  flex-wrap: wrap;
+  padding-top: 12px;
+  margin-top: 14px;
+  border-top: 1px solid var(--line);
+}
+.step-actions button {
+  font-size: 14px;
+  min-height: 44px;
+}
+.step-actions .btn {
+  padding-inline: 12px;
 }
 /* pathways.css */
 .peer-dialogue {

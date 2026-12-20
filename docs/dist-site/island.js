@@ -1022,8 +1022,7 @@ function scopeSelect(sub, scope) {
       <div class="scope-style" id="scopeStyle" hidden role="group" aria-label="选题范围">
        <label><input type="radio" name="scopeMode" value="through" ${!oneChapter(scope) ? 'checked' : ''}>从第一章到这里</label>
        <label><input type="radio" name="scopeMode" value="only" ${oneChapter(scope) ? 'checked' : ''}>只练本章</label>
-      </div>
-      <div id="rangePreview" aria-live="polite"></div>`
+      </div>`
 }
 function chosenScope() {
   const selected = $('diagScope').value
@@ -1045,18 +1044,19 @@ function scopeDialog(isTest, sub, draft = {}) {
        ${
          isTest
            ? ''
-           : `${phaseSelect(sub)}<label class="study-budget">${icon('time', 16)}本次可用时间
+           : `${phaseSelect(sub)}<label class="study-budget">${icon('time', 16)}本次时间上限
          <select id="studyMinutes">${studyBudgets.map((m) => `<option value="${m}" ${m === studyBudget() ? 'selected' : ''}>${m ? m + ' 分钟' : '不限'}</option>`).join('')}</select></label>`
        }
-       <div class="actions">${
+       <div id="rangePreview" aria-live="polite"></div>
+       ${last && sub === ss() ? `<div class="lastdiag">${btn('上次诊断 · 独立完成 ' + last.keys.filter((k) => last.results[k].ok).length + ' / ' + last.keys.length + icon('right', 15), 'go:result/' + last.date, 'text')}</div>` : ''}
+       <div class="actions scope-actions">${
          isTest
            ? action('开始诊断', 'diagnose') + btn('直接选关', 'skipDiag', 'text')
            : action('保存范围', 'saveScope') + btn('按此范围诊断', 'openDiag', 'text')
        }
-       </div>
-       ${last && sub === ss() ? `<div class="lastdiag">${btn('上次诊断 · 独立完成 ' + last.keys.filter((k) => last.results[k].ok).length + ' / ' + last.keys.length + icon('right', 15), 'go:result/' + last.date, 'text')}</div>` : ''}`
+       </div>`
   )
-  $('modal').classList.add('diag')
+  $('modal').classList.add('diag', isTest ? 'diagnosis-config' : 'scope-config')
   $('diagScope').scopeDraft = draft
   function update() {
     const chosen = chosenScope()
@@ -1078,14 +1078,27 @@ function scopeDialog(isTest, sub, draft = {}) {
           .filter(Boolean)
           .join('，')
       : `共 ${list.length} 关，已通过 ${n} 关`
-    const target = isTest
-      ? null
-      : lessonPlan(sub, chosen, { phase: $('studyPhase').value, minutes: Number($('studyMinutes').value) })[0]
-    if (!isTest) $('phaseInfo').textContent = studyPhases[$('studyPhase').value][1]
-    const intro =
-      target && target.tier < 20
-        ? `<div class="scope-start"><small>第一关建议</small><b>${esc(target.s.name)}</b><span>${esc(target.badge)}</span></div><p class="range-reason">${esc(target.detail)} ${esc(studyOffer(target, Number($('studyMinutes').value)))}。</p>`
-        : ''
+    let intro = ''
+    if (!isTest) {
+      const phase = $('studyPhase').value
+      const minutes = Number($('studyMinutes').value)
+      $('phaseInfo').textContent = studyPhases[phase][1]
+      const plan = lessonPlan(sub, chosen, { phase, minutes })
+      const session = minutes && sessionProgress(newSession(plan, minutes, chosen))
+      const next = session?.next
+      const target = next ? plan.find((t) => t.s === next.s) : plan[0]
+      if (target && target.tier < 20) {
+        const guide = next
+          ? '先做「' + next.title + '」，约 ' + next.cost + ' 分钟。'
+          : studyOffer(target, minutes) + '。'
+        const detail = next ? sessionReason(next) : target.detail
+        const total = session
+          ? '本次 ' + session.rows.length + ' 项 · 约 ' + session.total + ' 分钟'
+          : '第一关建议'
+        intro = `<div class="scope-start"><small>${total}</small><b>${esc(target.s.name)}</b><span>${esc(next ? studyPhases[phase][0] : target.badge)}</span></div>
+          <p class="range-reason">${esc(guide)}${esc(detail)}</p>`
+      }
+    }
     $('rangePreview').innerHTML = `<div class="diagpath">${pixelArt(end.code, 40)}
          <div><b>${esc(exact ? end.title : subjects[sub] + ' · ' + rangeName(sub, chosen))}</b>
          <small>${esc(info)}</small></div></div>
@@ -1146,10 +1159,12 @@ function hasStudied(sub = ss()) {
 function diagnosticBrief(r) {
   const bad = r.keys.filter((k) => !r.results[k].ok)
   const skipped = bad.filter((k) => r.results[k].skip).length
-  const focus = new Set(bad.map((k) => questions[k].s))
+  const remaining = reportGaps(r).map((k) => questions[k])
+  const focus = new Set(remaining.map((q) => q.s))
   const plan = lessonPlan(r.sub || ss(), r.scope || currentScope())
   const first =
     plan.find((entry) => focus.has(entry.s) && !entry.finished)?.s || plan.find((entry) => !entry.finished)?.s
+  const target = remaining.find((q) => q.s === first)
   const bits = ['pick', 'number']
     .map((type) => {
       const qs = r.keys.filter((k) => questions[k].type === type)
@@ -1172,34 +1187,38 @@ function diagnosticBrief(r) {
       )
     })
     .join('')
-  return (
-    '<section class="placement"><div class="breakdown">' +
-    bits +
-    '</div><p class="muted">' +
-    (skipped ? '跳过 ' + skipped + ' 题。' : '') +
-    '仅反映这组题的表现，' +
-    (r.scope ? '推荐范围为' + esc(rangeName(ss(), r.scope)) + '。' : '不换算成考试分数。') +
-    '</p>' +
-    (first
-      ? '<div class="first-stop">' +
-        pixelArt(first.code, 48) +
-        '<div><small>' +
-        (focus.has(first) ? '先补这一关' : '下一关建议') +
-        '</small><h2>' +
-        esc(first.name) +
-        '</h2><p>' +
-        esc(first.lead) +
-        '</p></div></div><div class="actions">' +
-        (islandMissions[first.id]
-          ? action(tripLabel(first), 'go:' + tripEntry(first)) +
-            btn('看图学这一关', 'go:lesson/' + first.id, 'btn')
-          : action('看图学这一关', 'go:lesson/' + first.id)) +
-        btn('直接练习', 'learn:' + first.id, 'btn') +
-        btn('看路线', 'go:home', 'text') +
-        '</div>'
-      : action('去复习', 'go:review')) +
-    '</section>'
-  )
+  const heading = target
+    ? '第 ' +
+      (r.keys.indexOf(target.key) + 1) +
+      ' 题' +
+      (r.results[target.key].skip ? '跳过了' : '未答对') +
+      ' · 先补「' +
+      partName(target) +
+      '」'
+    : bad.length
+      ? '已补完诊断中的难点'
+      : '下一关建议'
+  const primary = target
+    ? repairAction(r, target.key) +
+      btn('独立重做', 'reportRetry:' + target.key + ':' + r.date, 'text') +
+      btn('探索这一关', 'go:' + tripRoute(first), 'text')
+    : first
+      ? action(tripLabel(first), 'go:' + tripEntry(first)) +
+        btn('看图学这一关', 'go:lesson/' + first.id, 'text')
+      : action('去复习', 'go:review')
+  return `<section class="placement">
+    ${
+      first
+        ? `<div class="first-stop">${pixelArt(first.code, 44)}
+      <div><small>${esc(heading)}</small><h2>${esc(first.name)}</h2>
+      <p>${esc(target ? learningHints(target)[0] : first.lead)}</p></div></div>`
+        : ''
+    }
+    <div class="actions">${primary}</div>
+    <div class="breakdown">${bits}</div>
+    <p class="muted">${skipped ? '跳过 ' + skipped + ' 题。' : ''}${r.scope ? '范围为' + esc(rangeName(r.sub || ss(), r.scope)) + '。' : ''}这组题只用来选起点。</p>
+    ${btn('看学习路线' + icon('right', 14), 'go:home', 'text')}
+    </section>`
 }
 ;
 // route-planner.js
@@ -1386,7 +1405,7 @@ function lessonPlan(
       return model(
         3,
         '诊断建议补练',
-        `入岛诊断中，你${stat(target).obstacle?.skip ? '跳过了' : '没有答对'}这道题。${needs ? '可以先看「' + related.name + '」。' : '从题图找出题目给的条件，再试一次。'}`,
+        `入岛诊断中，你${stat(target).obstacle?.skip ? '跳过了' : '没有答对'}「${partName(target)}」。${learningHints(target)[0]}`,
         { target }
       )
     }
@@ -1631,6 +1650,9 @@ function examMatches(s, { items, scope, strict = false, playable = false, limit 
     evidence = placementReady(s)
       ? '基础判断和变式已独立通过，这次用真题检验能否自己认出模型。'
       : '前两道分阶题已独立答对，这次再多走一步。'
+  } else if (playable && tripMode() === 'sprint' && sprintReady(s)) {
+    target = 2
+    evidence = '已独立完成深入题，换一个情境试试。未作答的基础题仍保留。'
   } else if (solved) {
     target = 2
     evidence = '你已答对同一主考点的原卷题，换一份材料检验方法。'
@@ -2724,10 +2746,26 @@ pages.log = (s, d) => {
 // home.js
 'use strict'
 function hero(s, tip, tasks) {
-  const sub = ss(),
-    run = tasks.find((a) => a.within),
-    first = !db.traveler.arrived && !hasStudied() && !run
-  const scheduled = dayPlan()?.next
+  const sub = ss()
+  const plan = dayPlan()
+  const scheduled = plan?.next
+  // A real draft still comes first. A speculative "try the next stage"
+  // from a just-completed task should not replace today's remaining work.
+  const run = tasks.find(
+    (a) =>
+      a.within &&
+      !(plan && a.voyage && !a.draft && plan.rows.some((step) => step.s.id === a.voyage && step.done))
+  )
+  const first = !db.traveler.arrived && !hasStudied() && !run
+  if (plan && !run && !scheduled) {
+    return heroPanel(
+      sub,
+      studyPhases[goalPhase()][0] + ' · ' + plan.done + ' / ' + plan.rows.length + ' 项',
+      '本次安排已完成',
+      '可以收工了。下次先合上笔记，试着说出「' + plan.rows.at(-1).s.name + '」的解题依据。',
+      action('查看复习', 'go:review') + planLink()
+    )
+  }
   const chosen = scheduled && !run
   const finished = !run && !chosen && tip.tier >= 20
   const step = chosen ? { label: '开始这一步', act: scheduled.act, time: scheduled.cost } : nextStudy(tip)
@@ -2768,6 +2806,9 @@ function hero(s, tip, tasks) {
           : fresh
             ? btn(icon('target') + '入岛诊断', 'diag', 'text')
             : btn(icon('book') + '看讲解', 'go:lesson/' + s.id, 'text'))
+  return heroPanel(sub, overline, heading, desc, buttons + (chosen ? '' : planLink()))
+}
+function heroPanel(sub, overline, heading, desc, buttons) {
   return (
     '<section class="hero"><canvas id="coast" aria-hidden="true"></canvas><div class="story">' +
     '<div class="eyebrow"><span class="signal"></span>' +
@@ -2783,7 +2824,6 @@ function hero(s, tip, tasks) {
     esc(desc) +
     '</p><div class="actions">' +
     buttons +
-    (chosen ? '' : planLink()) +
     '</div></div>' +
     islandMotion.control() +
     '</section>'
@@ -11045,7 +11085,7 @@ pages.lesson = (id) => {
     <div id="preview">
       <div class="reader-head">
         ${pixelArt(s.code, 52)}
-        <div><h1>${esc(s.name)}</h1><p>${esc(s.lead)}</p></div><span class="lesson-tools">${abilityButton(s)}${journalButton(s.id)}</span>
+        <div><h1>${esc(s.name)}</h1>${exerciseLead(s, origin)}</div><span class="lesson-tools">${abilityButton(s)}${journalButton(s.id)}</span>
       </div>
       <div id="noteSlot">${journalText(id)}</div>
       ${readingBar(s)}

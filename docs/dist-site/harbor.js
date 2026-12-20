@@ -54,11 +54,35 @@ function tripRepaired(s) {
   // repair is reliable. Historical evidence survives a later revision.
   return !!tripSaved(s)?.operation && s.qs.every((q) => stat(q).best)
 }
+// A new attempt must not inherit an old pass while it still needs correction.
+function paperStepDone(s, key, i) {
+  const row = tripTask(s, 7, i, key)
+  return !!row?.solo && !row.weak && !flowHasDraft(row)
+}
+function paperDone(s, key) {
+  return !!key && paperStepDone(s, key, 0) && paperStepDone(s, key, 1)
+}
+// The two slots are independent across sources. A partially written
+// response takes precedence over an untouched slot on that same source.
+function paperPart(s, key) {
+  for (const i of [0, 1]) if (flowHasDraft(tripTask(s, 7, i, key))) return i
+  return paperStepDone(s, key, 0) && !paperStepDone(s, key, 1) ? 1 : 0
+}
+function exerciseGap(s) {
+  return s.qs.find((q) => stat(q).attempts && !won(q))
+}
+function sprintReady(s) {
+  return won(s.qs[3]) && !exerciseGap(s) && !s.qs.some(due)
+}
 function tripNext(s, mode = tripMode()) {
   const v = tripSaved(s)
   const verify = placementStatus(s)
   if (verify && !v?.passedPaper && !flowResume(s)) return verify.passed ? 7 : 6
-  if (mode === 'sprint') return (s.transfer && due(s.transfer)) || !complete(s) ? 6 : 7
+  if (mode === 'sprint') {
+    const draft = flowResume(s)
+    if (draft?.stage >= 6) return draft.stage
+    return (s.transfer && due(s.transfer)) || !(complete(s) || sprintReady(s)) ? 6 : 7
+  }
   const pending = flowResume(s)
   if (pending) return pending.stage
   if (complete(s)) return s.transfer && due(s.transfer) ? 6 : 7
@@ -2779,7 +2803,7 @@ const portCalls = {
       '红色的铜来自溶液中的铜离子。它需要得到电子，提供电子的是变成锌离子的锌原子。',
       '硫酸根离子在这里没有得失电子。锌原子变成锌离子时失去电子，铜离子得到电子。',
     ],
-    follow: '备用电源有了。下一步要让电子经过信号器，还得让两边溶液中的电荷保持平衡。',
+    follow: '要让电子经过信号灯，就得把锌失去电子和铜离子得到电子的过程分开。试试把两个电极放进不同的烧杯。',
   },
 }
 function arrivalHead(sub) {
@@ -2847,7 +2871,7 @@ pages.arrival = (act, k) => {
             ready
               ? btn(icon('pen', 15) + '修改角色', 'go:tailor/first/' + sub, 'text')
               : inspect
-                ? btn('直接登记角色' + icon('right', 15), 'go:tailor/first/' + sub, 'text')
+                ? btn('直接登记角色' + icon('right', 15), 'go:tailor/first/' + sub, 'text', 'id="pierBypass"')
                 : btn('直接做入岛诊断' + icon('right', 15), 'diag', 'text')
           }</div>`
   closeHarbor = mountPort({ arrival: true, call: !inspect, look: tripLook(), flags: [0, 0, 0, 0] })
@@ -2864,6 +2888,7 @@ handlers.pierReply = (sub, key, el) => {
     if (b === el) b.classList.add('chosen')
     if (b.dataset.act.endsWith(':0')) b.classList.add('right')
   }
+  $('pierBypass').hidden = true
   $('pierFeedback').innerHTML =
     `<p>${icon(ok ? 'check' : 'bulb', 18)}<span>${esc(item.words[key])}</span></p>${action('登记角色', 'go:tailor/first/' + sub)}`
   harborSound.play(ok ? 'good' : 'tap')
@@ -5960,7 +5985,7 @@ function roomMark(s, n) {
   if (n === 6) return `${done(s)} / ${s.qs.length} 题`
   if (n === 7) {
     const v = tripSaved(s)
-    return v?.passedPaper
+    return paperDone(s, v?.paper?.key)
       ? '已独立通过'
       : v?.paper?.started
         ? `${Number(!!v.paper.drill) + Number(!!v.paper.variant)} / 2 题`
@@ -5981,9 +6006,11 @@ function roomText(s, n, mission, issues) {
   const standard = level?.lead || s.lead
   const target = n === 7 && (tripPapers(s)[v?.paper?.key] || examMatches(s, { playable: true, limit: 1 })[0])
   const actions =
-    n === 7 && target
-      ? btn(esc(examLabel(target.item)) + icon('right', 14), itemAct(target.item), 'text muted')
-      : ''
+    n === 1 && !complete(s) && !issue
+      ? checkEntrance(s)
+      : n === 7 && target
+        ? btn(esc(examLabel(target.item)) + icon('right', 14), itemAct(target.item), 'text muted')
+        : ''
   let voice = reminder
     ? special ||
       (n === 1
@@ -6003,24 +6030,39 @@ function roomText(s, n, mission, issues) {
   if (reminder) {
     if (issue)
       voice = `上次这一步的第 ${issue.spot + 1} 问还需要独立重做。${special || '合上解法，先抓住一个能用的条件。'}`
+    else if (n === 1 && s.id === 'P03-2' && stat(s.qs[0]).mode === 'diagnostic' && !won(s.qs[0]))
+      voice = '传送带上的箱子已经在滑，要看相对滑动方向。墙上的打磨头静止，先想想没有摩擦时它会往哪里滑。'
     else if (n === 2 && v?.operation)
       voice = v.operation.note || '这套设备已经恢复工作了。想换一组参数再对照一次吗？'
     else if (n === 6 && s.transfer && due(s.transfer) && !stat(s.transfer).attempts)
       voice = '距离初次练习已过一周。我把新情境放在了第 5 题。先不翻笔记，看看能否把学过的方法用到这里。'
-    else if (n === 7 && v?.passedPaper) voice = portMemory(s)
+    else if (n === 7 && paperDone(s, v?.paper?.key))
+      voice = '你已经独立完成「' + examLabel(target.item) + '」的两道改编题。可以回看这两问，或对照原卷。'
     else if (n === 1 && portCalls[s.sub]?.id === s.id && db.traveler.introSub === s.sub && !v?.stage)
       voice = portMemory(s)
   }
+  const reviewPaper = n === 7 && target && paperDone(s, target.item.key)
+  const gap = n === 6 && !flowResume(s) && !placementStatus(s) && exerciseGap(s)
+  if (gap)
+    voice = '第 ' + (gap.level + 1) + ' 题「' + partName(gap) + '」还没独立完成。合上解法，从原题再试一次。'
+  const enter = gap
+    ? '重做第 ' + (gap.level + 1) + ' 题'
+    : issue
+      ? `重做第 ${issue.spot + 1} 问`
+      : (n === 7 ? reviewPaper : tripDone(s, n))
+        ? n === 2
+          ? '再次操作'
+          : '回看' + tripSteps[n]
+        : ['', '观察现场', '动手试验', '找出规律', '开始推导', '跟着做题', '独立训练', '真题挑战'][n]
   const lead = reminder ? tripSpeak(tripNPC(s), voice) : `<p>${esc(voice)}</p>`
-  const enter = issue
-    ? `重做第 ${issue.spot + 1} 问`
-    : tripDone(s, n)
-      ? n === 2
-        ? '再次操作'
-        : '回看' + tripSteps[n]
-      : ['', '观察现场', '动手试验', '找出规律', '开始推导', '跟着做题', '独立训练', '真题挑战'][n]
   const subjectLine = title || roomNames[n]
-  const linked = issue ? issue.act : 'go:' + tripRoute(s, n)
+  const linked = gap
+    ? 'retry:' + gap.key
+    : issue
+      ? issue.act
+      : reviewPaper
+        ? 'go:' + tripRoute(s, 7, 0, target.item.key)
+        : 'go:' + tripRoute(s, n)
   return `<div class="room-prompt">
       <div class="room-label"><span>第 ${n} 步　${roomNames[n]}</span><span>${status}</span></div>
       <h2>${esc(subjectLine)}</h2>
@@ -6868,11 +6910,11 @@ function missionSet(s, n, request) {
   // ranking changes. Starting a new round after two independent answers
   // should offer the best remaining paper.
   if (request && Object.hasOwn(tripPapers(s), request)) key = request
-  else if (v.paper?.drill && v.paper.variant && request === undefined)
+  else if (paperDone(s, key) && request === undefined)
     key =
       examMatches(s, { playable: true }).find((m) => {
         if (m.item.key === v.paper.key) return false
-        return ![0, 1].every((j) => tripTask(s, 7, j, m.item.key)?.solo)
+        return !paperDone(s, m.item.key)
       })?.item.key || key
   const bound = key && Object.hasOwn(tripPapers(s), key)
   const match = examMatches(s, { playable: true, items: bound ? [pastItems[key]] : undefined, limit: 1 })[0]
@@ -6882,8 +6924,8 @@ function missionSet(s, n, request) {
     v.paper = {
       key: item.key,
       started: !!(tripTask(s, n, 0, item.key)?.tries || tripTask(s, n, 1, item.key)?.tries),
-      drill: !!tripTask(s, n, 0, item.key)?.solo,
-      variant: !!tripTask(s, n, 1, item.key)?.solo,
+      drill: paperStepDone(s, item.key, 0),
+      variant: paperStepDone(s, item.key, 1),
     }
   return {
     title: match.goal,
@@ -6904,7 +6946,7 @@ function missionOrigin(s, block) {
       <p>${esc(reason)}</p>
       ${needs.length ? `<div class="quest-links">${needs.map((a) => btn(icon('book', 15) + esc(a.name), 'go:lesson/' + a.id, 'text')).join('')}</div>` : ''}
       <small>当前两问 · ${['', '基础判断', '模型应用', '综合迁移'][level]}${outside.length ? '　整题另含 ' + esc(outside.map((a) => a.name).join('、')) : ''}</small>
-      ${options.map((other) => btn(`<span>${esc(examLabel(other.item))} · ${['', '基础判断', '模型应用', '综合迁移'][other.level]}<small>${esc(other.goal)}</small></span>${icon('arrow', 16)}`, 'go:' + tripRoute(s, 7, 0, other.item.key), 'quest-swap')).join('')}</details>
+      ${options.map((other) => btn(`<span>${esc(examLabel(other.item))} · ${['', '基础判断', '模型应用', '综合迁移'][other.level]}<small>${esc(other.goal)}</small></span>${icon('arrow', 16)}`, 'go:' + tripRoute(s, 7, paperPart(s, other.item.key), other.item.key), 'quest-swap')).join('')}</details>
     </div>`
 }
 function tripTally(s, n, block, i) {
@@ -6912,11 +6954,12 @@ function tripTally(s, n, block, i) {
   if (q) return won(q) ? 2 : stat(q).attempts ? 1 : 0
   const row = tripTask(s, n, i, block.key)
   if (!row) return 0
-  return (n === 7 ? row.solo : row.passed) ? 2 : row.tries ? 1 : 0
+  return (n === 7 ? paperStepDone(s, block.key, i) : row.passed) ? 2 : row.tries ? 1 : 0
 }
 function tripResume(s, n, block, pref) {
   const list = block.steps
   if (Number.isInteger(pref) && pref >= 0 && pref < list.length) return pref
+  if (n === 7) return paperPart(s, block.key)
   const v = tripState(s)
   const underWay = (i) => tripTally(s, n, block, i) !== 2
   const at = v.stage === n ? v.spot : v.spots?.[n]
@@ -7016,6 +7059,12 @@ pages.quest = (id, step, part, key) => {
   }
   const block = n !== 2 ? missionSet(s, n, preferred) : null
   const i = block ? tripResume(s, n, block, Number(part) - 1) : 0
+  if (n === 6 && !part && block) {
+    const q = block.steps[i].q
+    const last = tripTask(s, n, i)
+    if (!won(q) && (last?.result === 'shown' || last?.result === 'correct'))
+      delete v.tasks[tripQuestionKey(n, i)]
+  }
   delete v.shelved
   v.spots ??= {}
   v.spots[n] = i
@@ -7083,9 +7132,8 @@ handlers.tripRecover = (id, key) => {
   const [part, paper] = key.split('@'),
     [n, i] = part.split('.').map(Number)
   if (row.result && row.result !== 'grading') {
-    delete row.result
-    delete row.order
-    delete row.value
+    for (const field of ['result', 'order', 'value', 'reference', 'points', 'excluded', 'pad', 'revealed'])
+      delete row[field]
     row.hints = 0
     row.help = false
     row.time = 0
@@ -7135,6 +7183,7 @@ function questSession(s, n, block, i) {
   const final = () => ['correct', 'shown'].includes(row.result)
   const reviewing = () => final() || row.result === 'grading'
   const editable = () => !row.result
+  const canRevise = () => editable() || row.result === 'wrong'
   const answered = () =>
     options
       ? Number.isInteger(row.value) && row.value >= 0 && row.value < options.length
@@ -7206,7 +7255,7 @@ function questSession(s, n, block, i) {
             'pick' + j,
             `<b>${letter}</b><span>${esc(options[a])}</span>${ok ? icon('check', 18) : err ? icon('x', 17) : ''}`,
             'quest-choice ' + tone,
-            `aria-pressed="${chosen}" aria-keyshortcuts="${letter} ${j + 1}"${!editable() ? ' disabled' : ''}`
+            `aria-pressed="${chosen}" aria-keyshortcuts="${letter} ${j + 1}"${!canRevise() ? ' disabled' : ''}`
           )
           if (!editable() || n < 5) return pick
           const excluded = !!row.excluded?.includes(a)
@@ -7231,15 +7280,17 @@ function questSession(s, n, block, i) {
           <small>下一步对照得分点自评，确认后再记录成绩。</small></label>`
     }
     return `<div class="quest-number"><input id="questField" aria-label="填写数值${unit ? '，单位为 ' + esc(unit) : ''}" inputmode="text" type="text" autocomplete="off" spellcheck="false" maxlength="96"
-            placeholder="输入数值或分数" value="${esc(row.value)}" ${!editable() ? 'readonly' : ''}>${unit ? `<span>${esc(unit)}</span>` : ''}</div>`
+            placeholder="输入数值或分数" value="${esc(row.value)}" ${!canRevise() ? 'readonly' : ''}>${unit ? `<span>${esc(unit)}</span>` : ''}</div>`
   }
+  const breakdown = () =>
+    q && workedScenes[q.key] ? cmd('breakdown', icon('layers', 16) + '拆解这道题', 'text question-help') : ''
   function readAhead() {
     if (!row.hints || reviewing()) return ''
     return `<div class="quest-hints" id="questHints" tabindex="-1">
        ${hints
          .slice(0, row.hints)
          .map((text, j) => `<p><b>${['提示一', '提示二', '提示三'][j] || '提示'}</b>${esc(text)}</p>`)
-         .join('')}</div>`
+         .join('')}${row.result === 'wrong' ? '' : breakdown()}</div>`
   }
   function hintButton() {
     if (!(hints.length > (row.hints || 0))) return ''
@@ -7265,7 +7316,9 @@ function questSession(s, n, block, i) {
     const success = reviewing() && correct
     const verdict = success
       ? row.help
-        ? '在提示下答对了'
+        ? row.hints || row.reference
+          ? '借助提示完成'
+          : '订正正确'
         : written
           ? '自评已达标'
           : '独立答对'
@@ -7276,6 +7329,7 @@ function questSession(s, n, block, i) {
           : row.result === 'wrong'
             ? '再检查一步'
             : '对照答案'
+    const support = row.result === 'wrong' ? breakdown() : ''
     const fixed =
       reviewing() && numeric
         ? `<div class="quest-number-key">参考值　<b>${esc(step.answer)} ${esc(unit)}</b></div>`
@@ -7294,6 +7348,7 @@ function questSession(s, n, block, i) {
         <b>${icon(success ? 'check' : 'bulb', 17)}${verdict}</b>${fixed}
         ${reason ? `<p>${esc(reason)}</p>` : ''}
         ${reviewing() && explanation ? `<p>${esc(explanation)}</p>` : ''}
+        ${support}
       </div>${q && reviewing() ? answerGuide(q, row) : ''}`
   }
   function footer() {
@@ -7307,44 +7362,48 @@ function questSession(s, n, block, i) {
       return `<div class="quest-response">${cmd('assess', '确认自评' + icon('check', 17), 'btn primary')}${cmd('show', '未作答，看解法', 'text muted')}</div>`
     if (!final())
       return `<div class="quest-response">${cmd('answer', written ? '写完了，核对得分点' : '检查答案', 'btn primary', answered() ? '' : 'disabled')}${hintButton()}${!written ? reveal : ''}</div>`
-    const tail = i === block.steps.length - 1
-    const remedial = block.steps.findIndex((_, j) => tripTally(s, n, block, j) !== 2)
-    const next =
-      tail && remedial < 0
-        ? stationAction(s, n)
-        : tail && remedial === i
-          ? cmd('retry', icon('repeat', 16) + '遮住解法重做', 'btn primary')
-          : action(
-              tail ? '补练第 ' + (remedial + 1) + ' 题' : n === 7 ? '变式迁移' : '下一题',
-              'go:' + tripRoute(s, n, tail ? remedial : i + 1, block.key)
-            )
-    if (n >= 6 && (row.help || row.result === 'shown') && !(tail && remedial === i)) {
-      const nextIndex = tail ? remedial : i + 1
-      const skip =
-        nextIndex >= 0
-          ? btn(
-              '稍后重做，先到下一题' + icon('right', 15),
-              'go:' + tripRoute(s, n, nextIndex, block.key),
-              'text'
-            )
-          : stationAction(s, n)
-      return (
-        `<div class="quest-response">${cmd('retry', icon('repeat', 16) + '遮住解法重做', 'btn primary')}${skip}</div>` +
-        (q && !won(q) ? correction(q) : '') +
-        (n === 7 && tail ? examDebrief(s, block) : '')
-      )
+    const remaining = block.steps.map((_, j) => j).filter((j) => tripTally(s, n, block, j) !== 2)
+    const ahead = remaining.find((j) => j > i)
+    const next = ahead ?? remaining.find((j) => j !== i)
+    const later =
+      n < 7
+        ? btn('先到' + tripSteps[n + 1] + icon('right', 14), tripWhere(s, n + 1), 'text')
+        : btn('返回现场', 'go:' + tripRoute(s), 'text')
+    // Do not show the marked answer when the student asks to retry a gap.
+    function destination(j) {
+      if (n === 6 && stat(block.steps[j].q).attempts && !won(block.steps[j].q))
+        return 'retry:' + block.steps[j].q.key
+      if (n === 7 && tripTask(s, 7, j, block.key)?.weak)
+        return 'tripRecover:' + s.id + ':' + tripQuestionKey(7, j, block.key)
+      return 'go:' + tripRoute(s, n, j, block.key)
     }
-    const alternative =
-      tail && remedial === i
-        ? n < 7
-          ? btn('先到' + tripSteps[n + 1] + icon('right', 14), tripWhere(s, n + 1), 'text')
-          : btn('返回现场', 'go:' + tripRoute(s), 'text')
-        : back
-    return (
-      `<div class="quest-response">${next}${alternative}${q ? journalButton(q.key) : ''}</div>` +
-      (q && !won(q) ? correction(q) : '') +
-      (n === 7 && tail ? examDebrief(s, block) : '')
-    )
+    if ((n >= 6 && row.help) || row.result === 'shown') {
+      const retry = cmd('retry', icon('repeat', 16) + '遮住解法重做', 'btn primary')
+      const skip =
+        next == null ? later : btn('稍后重做，先到下一题' + icon('right', 15), destination(next), 'text')
+      return `<div class="quest-response">${retry}${skip}</div>` + (q && !won(q) ? correction(q) : '')
+    }
+    if (n === 7 && paperDone(s, block.key)) return examDebrief(s, block.match, back)
+    if (q && won(q)) {
+      const repair = afterReportRepair(q)
+      if (repair) return repair
+      const planned = plannedFollowup(s, q)
+      if (planned)
+        return `<p class="quest-next-note">${esc(planned.note)}</p>
+        <div class="quest-response">${action(planned.label, planned.act)}${back}${journalButton(q.key)}</div>`
+      if (complete(s) && paperDone(s, v.paper?.key) && (!s.transfer || !due(s.transfer))) {
+        const match = examMatches(s, { playable: true, items: [pastItems[v.paper.key]] })[0]
+        if (match) return examDebrief(s, match, back)
+      }
+      if (mode === 'sprint' && i === 3 && sprintReady(s) && !complete(s) && !placementStatus(s)) {
+        const count = s.qs.length - done(s)
+        return `<p class="quest-next-note">深入题已独立完成。可以换个情境检验方法，另有 ${count} 道未做的分阶题可选练。</p>
+          <div class="quest-response">${stationAction(s, 6)}${btn('选练第 ' + (next + 1) + ' 题', destination(next), 'text')}${back}</div>`
+      }
+    }
+    const label = next < i ? '补练第 ' + (next + 1) + ' 题' : n === 7 ? '变式迁移' : '下一题'
+    const primary = next == null ? stationAction(s, n) : action(label, destination(next))
+    return `<div class="quest-response">${primary}${back}${q ? journalButton(q.key) : ''}</div>`
   }
   function showError(text) {
     const el = $('questError')
@@ -7359,7 +7418,7 @@ function questSession(s, n, block, i) {
           (row.reference ? '已查阅讲解' : row.hints ? '已用提示' : '订正中') +
           '，本次记为辅助练习。答完后可独立重做。</p>'
         : ''
-    const name = n === 7 ? step.caption : shape()
+    const name = n === 7 ? (mode === 'sprint' && !reviewing() ? '真题改编' : step.caption) : shape()
     return `<div class="quest-type"><small>${esc(name)}</small><span class="spacer"></span>
        ${mode === 'sprint' ? `<span class="quest-timer">${icon('time', 15)}<span id="questClock">${elapsed(seconds())}</span></span>` : ''}${extra}</div>
        <h3 tabindex="-1" id="questPrompt">${esc(step.prompt)}</h3>
@@ -7375,8 +7434,17 @@ function questSession(s, n, block, i) {
   }
   function draw(focus) {
     const art = drawing()
+    const intro =
+      n === 7 && mode === 'sprint' && !reviewing()
+        ? {
+            title: i ? '变式迁移' : '真题挑战',
+            lead: i
+              ? '这次换了条件，独立判断原来的方法还能不能用。'
+              : '两问均为教学改编。先自己选方法，原卷成绩单独记录。',
+          }
+        : block
     node.innerHTML = `
-        ${checkBanner(s, n, i) || tripStop(s, n, block)}${missionOrigin(s, block)}
+        ${checkBanner(s, n, i) || tripStop(s, n, intro)}${missionOrigin(s, block)}
         ${tripIndex(s, n, block, i)}
         <div class="quest-columns${art ? '' : ' text-only'}">
          ${art ? `<div class="quest-illustration">${art}${missionTip(s, n, i)}</div>` : ''}
@@ -7394,6 +7462,7 @@ function questSession(s, n, block, i) {
     const logged = row.result === 'wrong'
     const before = n >= 6 && solo && !logged ? achievementBefore() : null
     const result = ok ? 'correct' : skipped || assess ? 'shown' : 'wrong'
+    row.result = result
     if (!logged) {
       row.day = today()
       row.tries = (row.tries || 0) + 1
@@ -7412,12 +7481,11 @@ function questSession(s, n, block, i) {
       } else logStudy('mission', solo, 1, s.sub)
       if (n === 7) {
         v.paper.started = true
-        v.paper[i ? 'variant' : 'drill'] = row.solo
-        if (v.paper.drill && v.paper.variant) v.passedPaper = block.key
+        v.paper[i ? 'variant' : 'drill'] = solo
+        if (paperDone(s, block.key)) v.passedPaper = block.key
       }
     }
     milestone = studyAchievement(before, s)
-    row.result = result
     if (skipped) row.revealed = true
     save()
     if (!logged)
@@ -7431,7 +7499,11 @@ function questSession(s, n, block, i) {
       row.result = 'grading'
       row.points = []
       save()
-      draw('questPrompt')
+      draw()
+      const rubric = node.querySelector('.quest-rubric b')
+      rubric.tabIndex = -1
+      rubric.focus({ preventScroll: true })
+      rubric.scrollIntoView({ block: 'start' })
       return
     }
     if (numeric && !Number.isFinite(parseNumber(row.value, unit)))
@@ -7444,13 +7516,17 @@ function questSession(s, n, block, i) {
       : grade({ type: 'number', ans: step.answer, unit, decimals: step.decimals }, row.value)
     note(ok, false)
   }
-  function retry(adjust) {
+  function beginCorrection() {
     pause()
     milestone = ''
     delete row.result
+    delete row.points
     row.time = 0
-    if (adjust) row.help = true
-    else {
+    row.help = true
+  }
+  function retry(adjust) {
+    beginCorrection()
+    if (!adjust) {
       row.help = false
       row.hints = 0
       delete row.reference
@@ -7461,7 +7537,6 @@ function questSession(s, n, block, i) {
       arrange()
     }
     if (!adjust || options) delete row.value
-    delete row.points
     save()
     draw('questPrompt')
     if (numeric) $('questField')?.select()
@@ -7474,11 +7549,22 @@ function questSession(s, n, block, i) {
     draw('questHints')
   }
   function choose(j) {
-    if (!editable() || !options || row.order[j] == null) return
+    if (!canRevise() || !options || row.order[j] == null) return
     const a = row.order[j]
+    const revising = row.result === 'wrong'
+    if (revising) {
+      if (a === row.value) return
+      beginCorrection()
+    }
     if (row.excluded) row.excluded = row.excluded.filter((index) => index !== a)
     row.value = a
     save()
+    if (revising) {
+      draw()
+      node.querySelector('[data-quest="pick' + j + '"]').focus({ preventScroll: true })
+      harborSound.play('tap')
+      return
+    }
     node.querySelectorAll('.quest-choice').forEach((el, k) => {
       if (k === j && el.parentElement.classList.contains('quest-option')) {
         el.parentElement.classList.remove('ruled')
@@ -7514,11 +7600,31 @@ function questSession(s, n, block, i) {
     else if (name === 'assess' && row.result === 'grading') note(grade(q, row.points), false, true)
     else if (name === 'retry') retry(false)
     else if (name === 'adjust') retry(true)
-    else if (name === 'hint') hint()
+    else if (name === 'breakdown' && q && !reviewing()) {
+      row.help = row.reference = true
+      save()
+      questionSteps(q, row.result === 'wrong' ? '回到原题订正' : '继续作答', () => {
+        if (!node.isConnected) return
+        if (row.result === 'wrong') retry(true)
+        else {
+          draw('questPrompt')
+          $('questField')?.focus({ preventScroll: true })
+        }
+      })
+    } else if (name === 'hint') hint()
     else if (name === 'show') note(false, true)
   }
   function change(e) {
-    if (e.target.id === 'questField' && editable()) {
+    if (e.target.id === 'questField' && canRevise()) {
+      // Keep the actual field, caret and IME in place as the student edits.
+      if (row.result === 'wrong') {
+        beginCorrection()
+        const adjust = node.querySelector('[data-quest="adjust"]')
+        adjust.dataset.quest = 'answer'
+        adjust.textContent = '检查答案'
+        $('questFeedback').querySelector('b').textContent = '订正中 · 这次按辅助练习记录'
+        start()
+      }
       row.value = e.target.value
       node.querySelector('[data-quest="answer"]').disabled = !answered()
       $('questError').textContent = ''
@@ -7543,7 +7649,7 @@ function questSession(s, n, block, i) {
     if (e.key === 'Enter' && numeric && typing?.id === 'questField') {
       e.preventDefault()
       answer()
-    } else if (!typing && options && editable() && /^[1-8a-h]$/i.test(e.key)) {
+    } else if (!typing && options && canRevise() && /^[1-8a-h]$/i.test(e.key)) {
       e.preventDefault()
       const changeSelection = e.shiftKey && n >= 5 ? omit : choose
       changeSelection(
@@ -7576,16 +7682,41 @@ function questSession(s, n, block, i) {
   }
   draw()
 }
-function examDebrief(s, block) {
-  const v = tripState(s)
-  const match = block.match
-  const ready = v.paper?.drill && v.paper?.variant
-  const next = examMatches(s, { playable: true }).find((a) => a.item !== match.item)
+// Finishing the two adapted questions and grading the actual original
+// are separate events. Use the exact source that earned this result.
+function examDebrief(s, match, retry) {
+  const gap = exerciseGap(s)
+  const { item } = match
+  const other = examMatches(s, { playable: true }).find((a) => a.item !== item && !paperDone(s, a.item.key))
+  const part = other && paperPart(s, other.item.key)
+  const change = other && 'go:' + tripRoute(s, 7, part, other.item.key)
+  const original = itemAct(item)
+  const stretch =
+    other && ((tripMode() === 'sprint' && other.level > match.level) || db.originals[item.key]?.correct)
+  const note = gap
+    ? '独立训练第 ' + (gap.level + 1) + ' 题「' + partName(gap) + '」还需独立完成。已通过的两问会保留。'
+    : stretch
+      ? '换到' + examLabel(other.item) + (part ? '，接着完成第二问。' : '，从第一问开始。')
+      : '回到' + examLabel(item) + '，试着独立写出关键步骤。原卷成绩单独记录。'
+  const primary = gap
+    ? action('独立重做第 ' + (gap.level + 1) + ' 题', 'retry:' + gap.key)
+    : stretch
+      ? action(other.level > match.level ? '挑战进阶题' : '换一份材料', change)
+      : action('研读原题', original)
   return `<div class="quest-followup">
-      <b>${ready ? '两问都已独立通过' : '还需脱离提示再做一次'}</b>
-      <p>${ready ? '回到卷面，试着把刚才的判断写成完整的得分步骤。' : '把刚才用到的条件说给自己听，想想少了哪一句就不能这样做。'}</p>
-      ${btn('研读原题' + icon('right', 16), itemAct(match.item), 'text')}
-      ${next && ready ? btn('换一份材料' + icon('repeat', 16), 'go:' + tripRoute(s, 7, 0, next.item.key), 'text') : ''}
+      <b>两问都已独立通过</b>
+      <p>${esc(note)}</p>
+      <div class="quest-response">${primary}
+        ${
+          gap || stretch
+            ? btn('研读原题' + icon('right', 14), original, 'text')
+            : change
+              ? btn('换一份材料' + icon('repeat', 15), change, 'text')
+              : ''
+        }
+      </div>
+    </div><div class="quest-response">
+      ${btn('返回现场', 'go:' + tripRoute(s), 'text')}${retry}
     </div>`
 }
 ;
@@ -7679,7 +7810,13 @@ function flowHistory(destination) {
   const [page, id, step] = destination.split('/')
   const reading = ['lesson', 'item', 'lab', 'handbook', 'pairs'].includes(page)
   const coaching = page === 'quest' && /^[1-5]$/.test(step)
-  if (!reading && !coaching) return null
+  // Return to the same report only when a reference leads back to the
+  // exact exercise being repaired. Ordinary navigation drops the link.
+  const repair = history.state?.repair
+  if (!reading && !coaching) {
+    const previous = repair && page === 'quest' && step === '6' && flowOrigin()
+    return previous?.kind === 'quest' && flowTaskPath(previous) === destination ? { repair } : null
+  }
   let from = flowOrigin()
   if (route === 'quest' && !from) from = flowFromURL(...args)
   if (route === 'run') {
@@ -7707,7 +7844,8 @@ function flowHistory(destination) {
     const material = materialSource()
     if (material && lessonMaterial(id, material)) return { material }
   }
-  return from ? { learning: from } : null
+  if (!from) return null
+  return repair && from.stage === 6 ? { learning: from, repair } : { learning: from }
 }
 // Reading the exam stem is allowed. Opening an explanation, hint or
 // derivation counts as help only on the still ungraded attempt.
@@ -7823,6 +7961,12 @@ function nextStudy(tip, minutes = studyBudget()) {
   const s = tip.s
   if (tip.rebuild && handsModule(s)) return { label: '动手补这一步', act: 'hands:' + s.id, time: 3 }
   if (tip.target) {
+    if (tip.tier === 3 && stat(tip.target).mode === 'diagnostic' && !won(tip.target))
+      return {
+        label: '拆解诊断题',
+        act: 'questionSteps:' + tip.target.key + ':review',
+        time: 1 + questionMinutes(tip.target),
+      }
     const label = tip.transfer
       ? '做迁移题'
       : tip.review
@@ -7923,7 +8067,7 @@ const modelCoaches = {
     boundary: '同是铜片，浸在稀硫酸和硫酸铜溶液中，能在表面得到电子的粒子相同吗？先看溶液成分。',
     clues: [
       [
-        '铜片上有气泡。是铜片本身变成了气体，还是溶液中的粒子在铜片表面反应？',
+        '稀硫酸中哪种离子能在铜片上变成氢气？写出这个过程，判断铜片处是得到电子还是失去电子。',
         String.raw`写出 $\ce{2H+ + 2e- -> H2 ^}$。导线应把电子送到发生这个反应的电极。`,
       ],
       [
@@ -8118,11 +8262,9 @@ function coachAction(s, n, i, row) {
   if (n !== 6 && n !== 7) return ''
   if (!row.result && !row.help && !row.hints) return ''
   if (row.result === 'grading' || (row.result === 'correct' && !row.help)) return ''
-  const method = modelCoaches[s.id]
   return `<div class="quest-revisit">
-    ${method && row.result ? `<p>${esc(method.first)}</p>` : ''}
     ${btn(icon('book', 16) + '回看推导', 'go:' + tripRoute(s, 4), 'text')}
-    ${btn(icon('pen', 16) + '跟做一步', 'go:' + tripRoute(s, 5), 'text')}${handsButton(s)}
+    ${btn(icon('pen', 16) + '换道例题跟做', 'go:' + tripRoute(s, 5), 'text')}${handsButton(s)}
     </div>`
 }
 // Standalone starting points need a way in even without a preceding lesson.
@@ -8206,6 +8348,646 @@ const entryFoundations = {
     '3H₂O 表示几个水分子？其中有几个氢原子、几个氧原子？',
     '3 个水分子。每个含 2 个氢原子和 1 个氧原子，合计 6 个氢原子和 3 个氧原子。换用摩尔计数时比例仍相同。',
   ],
+}
+;
+// question-steps.js
+'use strict'
+// One small decision *inside* the current exercise, never a second grade.
+// The correct choice precedes its distractor here only. Shuffle on display.
+const questionChecks = {
+  'P01-2_0': [
+    '向右为正，速度从 $-6$ 变为 $-4\\,\\mathrm{m/s}$。哪一支速度箭头更长？',
+    '初始的箭头',
+    '后来的箭头',
+    '负号表示箭头向左，长度看绝对值。速度增加了 $2\\,\\mathrm{m/s}$，箭头却从 6 格缩到 4 格。再看原题的两个符号。',
+  ],
+  'P02-2_0': [
+    '车每秒减速 $2\\,\\mathrm{m/s}$。从 $8\\,\\mathrm{m/s}$ 减到零，速度图线在哪一秒碰到时间轴？',
+    '第 4 秒末',
+    '第 6 秒末',
+    '速度依次为 8、6、4、2、0。车已经停稳，最后两秒不再前进。只需算图线与时间轴围成的三角形面积。',
+  ],
+  'P03-2_0': [
+    '在箱底和带面各点一个记号。起初它们重合。带面向右走了 3 格，箱底向右走了 1 格。箱底记号现在在哪边？',
+    '在带面记号左边',
+    '在带面记号右边',
+    '以带面为参照，箱底位移为 $1-3=-2$ 格，向左滑。再判断带对箱子的摩擦力要阻碍哪个方向的相对滑动。',
+  ],
+  'P03-2_1': [
+    '箱子一直静止。若摩擦力取到上限 $18\\,\\mathrm N$，与向右的 $12\\,\\mathrm N$ 拉力合成后，水平合力会怎样？',
+    '向左，不满足静止条件',
+    '恰好是零',
+    '静止时两力必须平衡。上限只用来检查所需的静摩擦力能否提供。',
+  ],
+  'P03-2_2': [
+    '斜向上的拉力分担了多少重力？',
+    '$20\\sin\\theta$',
+    '$20\\cos\\theta$',
+    '角是从水平线量起的，竖直分量是对边。支持力与这个分量之和等于重力，求出支持力后再乘动摩擦因数。',
+  ],
+  'P03-2_3': [
+    '取沿斜面向上为正。重力沿斜面向下的分量为 $6\\,\\mathrm N$。维持平衡时，摩擦力的代数值怎么写？',
+    '$6-F$',
+    '总是 $+6.4\\,\\mathrm N$',
+    '由 $F+f-6=0$ 写出所需摩擦力。正负决定方向，绝对值才是大小。用上限约束大小，还要满足拉力非负。',
+  ],
+  'P03-2_4': [
+    '书恰好要下滑，左板给书的摩擦力向上。右板给书的摩擦力朝哪里？',
+    '也向上',
+    '向下，与左侧相反',
+    '书相对两块板都有向下滑的趋势。两侧的压力水平方向相反，两侧的摩擦力竖直向上相加。求最小压力时两面同时达到上限。',
+  ],
+  'P03-3_1': [
+    '两根绳对称。每根绳的哪一个量等于重力的一半？',
+    '拉力的竖直分量',
+    '拉力本身',
+    '左右的水平分量相消。每根绳向上分担 $30\\,\\mathrm N$，把角标在拉力与竖直分量之间，再找邻边。',
+  ],
+  'P04-1_1': [
+    '规定向右为正。车向右运动，向左的拉力在合力算式里带什么符号？',
+    '负号',
+    '正号',
+    '力的符号由力的方向决定。先给两个力分别加上正负号，代数和再除以质量。',
+  ],
+  'P04-2_0': [
+    '取向上为正。下降的电梯速度从 $-3\\,\\mathrm{m/s}$ 变为 0，速度变化量朝哪边？',
+    '向上',
+    '向下',
+    '末速度减初速度为正，加速度向上。对人画受力图，向上的支持力和向下的重力要合成向上的力。',
+  ],
+  'P04-3_0': [
+    '刚达到相同速度时，假设带不再施加摩擦力。接下来物块会相对带滑动吗？',
+    '不会，两者都匀速',
+    '会，物块会自己慢下来',
+    '重力和支持力平衡，物块可凭惯性保持水平速度。只有出现相对滑动的趋势，才需要静摩擦力。',
+  ],
+  'P04-3_1': [
+    '从静止加速到与带共速，应该用哪个速度求物块对地的位移？',
+    '物块的平均速度',
+    '传送带的恒定速度',
+    '带始终以 $4\\,\\mathrm{m/s}$ 运动，物块的速度则从 0 均匀增加到 4。先由摩擦力求加速度，再算这段时间。',
+  ],
+  'P04-3_2': [
+    '离开前能否共速，要比较哪两个长度？',
+    '物块追到带速的对地位移与带长',
+    '物块相对带的滑动距离与带长',
+    '出口固定在地面上。先算物块从 2 加速到 6 所走的距离，剩下的路程再用共速后的速度处理。',
+  ],
+  'P04-3_3': [
+    '取向右为正。物块减速到零时，它和向右的带已经共速了吗？',
+    '没有，还会继续向右加速',
+    '已经共速，摩擦力消失',
+    '速度从 $-6$ 经过 0 再到 $+4\\,\\mathrm{m/s}$，摩擦力始终向右。先检查最左位置，再从共速位置计算到出口的距离。',
+  ],
+  'P04-3_4': [
+    '物流箱从 8 减速到 5，带速是 4，单位都是米每秒。它在离开前经历了共速吗？',
+    '没有，箱子始终比带快',
+    '经历了，速度减小就会共速',
+    '离开时仍在相对带向前滑。全程可以用同一个加速度。把带速再降低后，重新检查这个条件，摩擦力的大小会变吗？',
+  ],
+  'P05-2_0': [
+    '只看竖直方向。甲离手的瞬间，有竖直初速度吗？',
+    '没有，甲乙都从零开始下落',
+    '有，等于水平抛出的速度',
+    '两球竖直初速度、下落高度和重力加速度都相同。比落地速率时再把甲的水平速度考虑进去。',
+  ],
+  'P05-2_1': [
+    '要求在空中飞了多久，先用哪个已知量就够了？',
+    '落差和重力加速度',
+    '水平初速度和重力加速度',
+    '下落从竖直速度为零开始。用 $h=\\frac12gt^2$ 求时间，水平方向也运动了这么久。',
+  ],
+  'P05-2_2': [
+    '照片没有拍到抛出点。求帧间隔 $T$ 时，哪个量等于 $gT^2$？',
+    '相邻两段竖直位移之差',
+    '第一段竖直位移的两倍',
+    '第一帧的竖直速度未知。等时段的位移相减，初速度项正好抵消。帧间隔求出后再看水平位移。',
+  ],
+  'P05-2_3': [
+    '斜面的倾角描述哪条线与水平线的夹角？',
+    '从抛出点连到落点的线',
+    '碰前速度的切线',
+    '两点都在斜面上，因此用竖直位移除以水平位移。速度角要另外用两方向的分速度来算。',
+  ],
+  'P05-2_4': [
+    '从释放到落在小车上，补给包与小车相比，谁的水平位移更大？',
+    '补给包多走 12 米',
+    '一样大，因为落在同一位置',
+    '终点相同，起点相差 12 米。先用落差确定飞行时间，再把小车在这段时间走的距离加到初始间距上。',
+  ],
+  'P08-2_0': [
+    '合力做功为负，负号约束哪个量？',
+    '末动能减初动能',
+    '末速度的方向',
+    '功和动能都是标量。先写 $W=E_{k2}-E_{k1}$，再看能否由动能推断速度方向。',
+  ],
+  'P08-2_1': [
+    '从初、末速率算动能变化，哪种运算顺序正确？',
+    '分别平方，再相减',
+    '先相减，再平方',
+    '先把两个状态分别代入 $E_k=\\frac12mv^2$。合力做功对应末态动能减初态动能。',
+  ],
+  'P10-1_0': [
+    '沿电场线前进，换成正电荷后，沿途各点电势的高低顺序会变吗？',
+    '不变，由电场决定',
+    '会，正负号对调',
+    '沿电场线电势降低。电势能还取决于电荷本身，代入 $E_p=q\\varphi$ 时要保留电荷的负号。',
+  ],
+  'P12-2_1': [
+    '要先求电流，电动势应该除以哪一段电阻？',
+    '外电阻和内阻之和',
+    '两只外电阻之和',
+    '同一电流依次通过内阻和两只外电阻。求路端电压时只算外电路的电压，也可从电动势中扣去内阻分压。',
+  ],
+  'P14-2_0': [
+    '把两车一起作为系统，碰撞时的相互作用力会改变系统总动量吗？',
+    '不会，两力的冲量相互抵消',
+    '会，因为碰撞力很大',
+    '碰撞力是一对内力。水平方向的总动量看外力冲量。粘合时一部分机械能可转化为内能，要把两个守恒条件分开。',
+  ],
+  'P18-1_0': [
+    '用左手定则判断导线受力。磁感线垂直纸面向里，应该怎样放手掌？',
+    '手心朝自己，让磁感线穿入手心',
+    '手背朝自己，让磁感线从手背穿入',
+    '伸开左手，让四指沿电流方向指向右方。拇指与四指垂直，并和手掌在同一平面内。看看拇指指向哪边。',
+  ],
+  'P18-1_1': [
+    '把导线转到与磁场平行时，安培力降到零。哪个长度在夹角为零时也变成零？',
+    '$L\\sin\\theta$',
+    '$L\\cos\\theta$',
+    '夹角从磁场方向量起。只有垂直于磁场的长度分量起作用。用平行和垂直两个极端情况检查选的式子。',
+  ],
+  'P18-1_2': [
+    '把半圆弧导线切成许多小直段，沿电流方向把这些小段的位移首尾相接，合位移的长度是多少？',
+    '半圆的直径',
+    '半圆的弧长',
+    '各小段处在同一匀强磁场中，电流也相同。安培力要按方向相加，可用从起点指向终点的直导线求合力。',
+  ],
+  'P18-1_3': [
+    '磁场反向的瞬间，电流不变。安培力和重力沿斜面的分力，哪个会反向？',
+    '只有安培力',
+    '两者都反向',
+    '反向前棒静止，两力沿斜面恰好抵消。反向后重新画出这两个箭头，再求合力。重力沿斜面的分力始终向下。',
+  ],
+  'P18-1_4': [
+    '导线由外部支架固定。电子秤示数变大，直接反映哪个物体受到额外向下的作用力？',
+    '秤上的磁铁',
+    '支架上的导线',
+    '先隔离磁铁，把增加的示数从克换成千克再乘以重力加速度。磁铁对导线的力与导线对磁铁的力大小相等、方向相反。',
+  ],
+  'P18-2_0': [
+    '先假想飞进磁场的是正电荷，再换成同速度的电子。受力箭头要怎么改？',
+    '反向，仍垂直于速度',
+    '保持原方向',
+    '将电荷的符号反过来，磁场力也反向。再看这个力沿运动方向有没有分量，由此判断速率能否变化。',
+  ],
+  'P18-2_1': [
+    '令比荷大小为 $k=|q|/m$。磁场力提供向心力，约去质量和一项速率后得到哪条关系？',
+    '$kB=v/r$',
+    '$kB=vr$',
+    '把 $|q|vB=mv^2/r$ 两边都除以 $mv$。利用给出的比荷直接求半径，最后注意从米换成厘米。',
+  ],
+  'P18-2_2': [
+    '入射速度沿水平向右，初始磁场力向上。圆心在入射点的哪一侧？',
+    '正上方一个半径处',
+    '正右方一个半径处',
+    '半径方向与切向速度垂直，磁场力指向圆心。边界经过圆心，找出圆与边界的另一个交点，再读纵坐标。',
+  ],
+  'P18-2_3': [
+    '圆心在入射点正上方。半径转过锐角 $\\alpha$ 时，轨迹点到左边界的水平距离是多少？',
+    '$r\\sin\\alpha$',
+    '$r\\cos\\alpha$',
+    '转角从向下的竖直半径量起，所以水平距离是对边。令它等于磁场宽度，取第一次到达的角度。速度也转过相同的角度。',
+  ],
+  'P18-2_4': [
+    '已知入口和出口的直线距离。算运动时间时，应把哪个长度除以速率？',
+    '轨迹的弧长',
+    '两点之间的弦长',
+    '由圆心角和弦长先求半径。把圆心角占整周的比例乘以圆周长，才得到粒子实际经过的路程。',
+  ],
+  'P18-3_0': [
+    '在选速器中保持速度不变，把正电荷换成负电荷。哪几个力会反向？',
+    '电场力和洛伦兹力都反向',
+    '只有电场力反向',
+    '两种力都与电荷量的大小成正比，方向都随电性改变。用同一把尺子把两个力的箭头重新画出来，再判断合力。',
+  ],
+  'P18-3_1': [
+    '粒子匀速直线通过选速器。电场力的大小应与哪一项相等？',
+    '$|q|vB$',
+    '$mv^2/r$，其中 $r$ 取极板间距',
+    '通过选速器时轨迹是直线，电场力和磁场力方向相反，大小相等。约去电荷量，最后把米每秒换成千米每秒。',
+  ],
+  'P18-3_2': [
+    '两种一价正离子从静止经过相同电压加速。进入磁场时，相同的是哪一个量？',
+    '动能',
+    '速率',
+    '电场力做的功都是 $qU$。由 $2mqU=(mv)^2$ 和 $mv=qBr$ 消去动量，再看半径比要不要平方。每个落点到入射点的距离都是相应轨道的直径。',
+  ],
+  'P18-3_3': [
+    '回旋加速器中，粒子刚穿过狭缝。下次到狭缝时，交变电压应处在什么状态？',
+    '极性反转，经过半个周期',
+    '极性不变，经过一个周期',
+    '粒子每走半圈就反向穿过一次狭缝。把磁场中半圈的时间与电压的半周期对应。另用最大轨道半径判断速率上限。',
+  ],
+  'P18-3_4': [
+    '离子先直线通过选速器，再在分析磁场中走半圆。求入射速率时应代入哪个磁感应强度？',
+    '选速器内的 $0.20\\,\\mathrm T$',
+    '分析区的 $0.50\\,\\mathrm T$',
+    '分区列式。直线段用两力平衡，圆弧段用洛伦兹力提供向心力。到探测器的直线距离是圆的直径。',
+  ],
+  'P19-1_0': [
+    '原来向里的磁通量正在减小。为了阻碍这种变化，需要补上哪个方向的磁场？',
+    '向纸内',
+    '向纸外',
+    '减弱时要补足，增强时才要抵消。把右手拇指指向要补的磁场，四指弯曲方向给出感应电流方向。',
+  ],
+  'P24-1_1': [
+    '定容时用 $p/T$ 比较两个状态，起始压强应代入多少？',
+    '$150\\,\\mathrm{kPa}$',
+    '$50\\,\\mathrm{kPa}$',
+    '表压是相对大气压的差。先加大气压还原绝对压强，按热力学温度的比值换算后，再减去大气压。',
+  ],
+
+  'C01-2_1': [
+    '要把酸碱反应简写成氢离子和氢氧根离子生成水，能直接把醋酸写成大量自由的氢离子吗？',
+    '不能，醋酸是弱酸',
+    '能，只要有酸性就可以',
+    '先保留弱电解质的化学式，再检查其他离子有没有生成沉淀。只有反应前后形式和数量都不变的离子才能约去。',
+  ],
+  'C01-4_0': [
+    '锌由单质变成带两个单位正电荷的离子，电子怎样转移？',
+    '锌失去电子',
+    '锌得到电子',
+    '化合价由 0 升高到 $+2$。失电子的物质被氧化，同时使另一方得到电子。再判断它在反应中充当哪种试剂。',
+  ],
+  'C01-4_1': [
+    '在酸性条件下，1 个高锰酸根离子变成 1 个锰离子，得到几个电子？',
+    '5 个',
+    '3 个',
+    '锰的化合价从 $+7$ 降到 $+2$。每个亚铁离子变成铁离子只给出 1 个电子，用得失电子总数相等来配对。',
+  ],
+  'C02-3_0': [
+    '只看一个 $\\ce{Al2(SO4)3}$ 化学式，括号外的 3 作用在哪一部分？',
+    '整个硫酸根',
+    '只有硫原子',
+    '每个硫酸根含 4 个氧原子，共有 3 个硫酸根。先算一个化学式含几个氧原子，再乘硫酸铝的物质的量。',
+  ],
+  'C02-5_0': [
+    '转移烧杯里的溶液后，杯壁还沾着液滴。把它们留在烧杯里会影响什么？',
+    '进入容量瓶的溶质的量',
+    '定容后刻度线的位置',
+    '即使最终液面到达刻度线，少了溶质，浓度还是会偏低。因此洗液也要转入容量瓶，并在室温下定容。',
+  ],
+  'C03-1_1': [
+    '除杂时，若用铜把铁离子还原成亚铁离子，铜会去哪里？',
+    '变成铜离子进入溶液',
+    '反应后仍全部是铜单质',
+    '铜失电子后产生的新离子也成了杂质。找一种还原剂，使它失电子后恰好变成溶液里需要的离子。',
+  ],
+  'C04-2_1': [
+    '几个离子的电子层结构相同，核电荷数越大，对电子的吸引如何变化？',
+    '吸引增强，电子云收缩',
+    '吸引减弱，电子云扩张',
+    '保持电子层结构相同，再找质子数最多的离子。这里给的核电荷数可以直接用于比较。',
+  ],
+  'C05-3_0': [
+    '为什么检验氨气常把试纸先润湿？',
+    '氨溶于水后溶液显碱性',
+    '水能把氨氧化成有色气体',
+    '湿润的试纸上有水，氨溶解后使氢氧根离子浓度增大。要选能显示碱性的变色现象。',
+  ],
+  'C05-3_1': [
+    '浓硫酸虽然能吸水，能用来干燥氨气吗？',
+    '不能，它还会与氨反应',
+    '能，能吸水就可以',
+    '干燥剂还要能保留目标气体。收集时再考虑氨极易溶于水，且密度比空气小。',
+  ],
+  'C06-1_0': [
+    '把反应看成越过一道山口。判断反应放热还是吸热，应该比较什么？',
+    '起点与终点的能量',
+    '起点与山顶的能量',
+    '点燃帮助反应物越过能垒。越过能垒后，体系的能量是升高还是降低，要看生成物和反应物的总能量之差。',
+  ],
+  'C06-1_1': [
+    '按键能估算生成 $2\\,\\mathrm{mol}$ 氨的反应热，成键一侧要计入多少摩尔氮氢键？',
+    '$6\\,\\mathrm{mol}$',
+    '$2\\,\\mathrm{mol}$',
+    '每个氨分子含三条氮氢键。按方程式的系数分别数键，断键吸热，成键放热。题目问放出的热量，填正值。',
+  ],
+  'C06-1_2': [
+    '用混合液质量、比热容和温升算出的热量，对应多少摩尔酸完全反应？',
+    '$0.050\\,\\mathrm{mol}$',
+    '$1.00\\,\\mathrm{mol}$',
+    '温升只反映这次实验中溶液吸收的热量。先把焦耳换成千焦，再除以这次消耗的酸的物质的量。',
+  ],
+  'C06-1_3': [
+    '已知混合液的总热容和温升，两者相乘直接得到哪一项？',
+    '混合液升温所对应的能量变化',
+    '包括散热在内的中和反应总放热量',
+    '把反应放热和向环境散热分开。乙敞口又测得迟，温升偏小。提出改进时，也要分别针对这两个原因。',
+  ],
+  'C06-1_4': [
+    '各消耗 $1\\,\\mathrm{mol}$ 氢气和溴蒸气，成键放热这一项应如何写？设氢溴键键能为 $D$。',
+    '$2\\,\\mathrm{mol}\\times D$',
+    '$1\\,\\mathrm{mol}\\times D$',
+    '配平后会形成两摩尔氢溴键。成键时放出的热量比断键吸收的多 $103\\,\\mathrm{kJ}$。先求成键放热总量，再求每摩尔键的键能。',
+  ],
+  'C06-2_0': [
+    '铜片上冒出氢气。铜片附近的氢离子变成氢气，需要得到电子还是放出电子？',
+    '得到电子',
+    '放出电子',
+    '由 $\\ce{2H+ + 2e- -> H2}$ 可知，电子要从导线送到铜片。再找出失电子的一极，连接起点和终点。',
+  ],
+  'C06-2_1': [
+    '锌失去电子后，锌盐溶液中哪种电荷有增加的趋势？',
+    '正电荷',
+    '负电荷',
+    '锌离子进入溶液，电子由导线离开。要维持电中性，需要有带相反电荷的离子向这边迁移。',
+  ],
+  'C06-2_2': [
+    '每析出 $1\\,\\mathrm{mol}$ 铜，外电路要提供多少摩尔电子？',
+    '2',
+    '1',
+    '写成 $\\ce{Cu^2+ + 2e- -> Cu}$，电子的物质的量是铜的两倍。先由电子反求铜，再乘摩尔质量。',
+  ],
+  'C06-2_3': [
+    '锌有两条消耗途径。哪条测量结果能单独反映经过外电路的电子？',
+    '铜片增重',
+    '锌片总共减轻的质量',
+    '只有经过外电路的电子才用于析铜。由铜求出这部分消耗的锌，再从锌总损失中扣除。',
+  ],
+  'C06-2_4': [
+    '石墨室里每个铁离子变成亚铁离子，溶液的正电荷数怎样变化？',
+    '减少一个单位',
+    '增加一个单位',
+    '正电荷减少时，负电荷也要相应减少。隔膜只允许氯离子通过，判断哪一室需要移出氯离子，再按电荷数配平。',
+  ],
+  'C06-3_0': [
+    '若每秒生成 5 份某物质，又恰好消耗 5 份，它的浓度会怎样？设体积不变。',
+    '浓度不变',
+    '浓度降到零',
+    '净变化量是零，两个方向仍有反应。这里比较的是同一种物质的生成和消耗速率，不能据此推出不同物质的浓度相等。',
+  ],
+  'C06-3_1': [
+    '每消耗 3 份氢气，生成 2 份氨。氢气浓度降低 $0.60\\,\\mathrm{mol/L}$，氨的浓度变化量该怎么算？',
+    '$0.60\\div3\\times2$',
+    '$0.60\\div2\\times3$',
+    '先把三份氢气均分，每份是 $0.20\\,\\mathrm{mol/L}$。取两份才是氨的增加量。最后再除以这段时间，检查单位里有没有秒。',
+  ],
+  'C06-3_2': [
+    '盐酸足量，碳酸钙都反应完全。磨成粉末改变了什么？',
+    '固液接触面积',
+    '投入的碳酸钙的物质的量',
+    '同质量、同纯度，能生成的二氧化碳总量相同。接触面积影响快慢。把初始斜率和平台高度分开判断。',
+  ],
+  'C06-3_3': [
+    '按方程式，1 份氮气和 3 份氢气生成 2 份氨。气体总量减少 2 份时，氢气消耗几份？',
+    '3 份',
+    '2 份',
+    '总量差要先扣除生成的氨。由总量减少值乘 $3/2$ 得氢气消耗量，再依次除以容器体积和时间。',
+  ],
+  'C06-3_4': [
+    '假设反应仍在净正向进行。恒容密闭容器中，气体总质量和颜色，哪个量会随净转化而改变？',
+    '颜色',
+    '气体总质量',
+    '两边都是气体，总质量始终守恒。只有二氧化氮显色，它的浓度会随净转化而变。先排除从反应开始就恒定的量。',
+  ],
+  'C07-2_1': [
+    '乙醇氧化成乙醛时，每个乙醇分子少了两个氢原子。生成一个水分子需要几个氧原子？',
+    '1 个',
+    '2 个',
+    '乙醇与乙醛各含一个氧原子。一个氧分子补给两个氧原子，可生成两分子水。按配平后的系数比换算。',
+  ],
+  'C10-2_0': [
+    '温度不变，纯固体仍有剩余。额外加入一些同种纯固体，它在平衡常数表达式中的对应因子会变吗？',
+    '不会',
+    '会随质量成比例增加',
+    '纯固体的活度按常数处理，不写进高中常用的浓度平衡常数表达式。圈出反应式中的气态物质。',
+  ],
+  'C10-2_1': [
+    '反应式是 $\\ce{A + B <=> 2C}$。生成 $1\\,\\mathrm{mol}$ 的 C，净消耗多少 A？',
+    '$0.5\\,\\mathrm{mol}$',
+    '$1\\,\\mathrm{mol}$',
+    '变化量之比等于计量数之比。C 从零开始，先把它的增加量折算为 A 的消耗量，再除以 A 的起始量。',
+  ],
+  'C10-2_2': [
+    '四氧化二氮反应了 1 mol，容器为 2 L。求平衡常数前，二氧化氮的平衡浓度该怎么取？',
+    '先乘 2，再除以 2 L',
+    '只除以 2 L',
+    '每消耗 1 份四氧化二氮，生成 2 份二氧化氮。先换成浓度，再按方程式给产物浓度加上相应的指数。',
+  ],
+  'C10-2_3': [
+    '若消耗 $x$ 摩尔氢气，生成 $2x$ 摩尔碘化氢，气体的总物质的量变了吗？',
+    '没有变化',
+    '增加了 $x$ 摩尔',
+    '同时还消耗了 $x$ 摩尔碘蒸气，总量仍为 3 摩尔。用平衡常数求出满足物质的量非负的根，再分别找转化率和摩尔分数的分母。',
+  ],
+  'C10-2_4': [
+    '初始时生成物也存在。代入浓度商，体积因子相消后，分子应该是哪两个量相乘？',
+    '二氧化碳和氢气的物质的量',
+    '一氧化碳和水的物质的量',
+    '按题给方程式方向，产物放在分子。先比较 $Q$ 与 $K$，判明净反应方向，再给每一列的变化量定正负。',
+  ],
+  'C12-1_0': [
+    '把总反应拆成两半。$\\ce{Zn -> Zn^2+}$ 这半边缺少的电子应该写在哪边？',
+    '箭头右边',
+    '箭头左边',
+    '右边的锌离子带两个单位正电荷，再加两个电子才能与左边电荷相等。放出电子的一端就是外电路电子的起点。',
+  ],
+  'C15-2_0': [
+    '在立方晶胞中，同一个面心原子由几个相邻晶胞共有？',
+    '2 个',
+    '4 个',
+    '一个面分隔两个晶胞，所以每个面心只计一半。顶点则由八个晶胞共有。把两处的贡献分别加起来。',
+  ],
+  'C18-4_0': [
+    '单酯在碱性条件下水解，生成哪种物质还能继续消耗氢氧化钠？',
+    '苯酚',
+    '乙醇',
+    '酯基本身消耗一份碱，生成的酚羟基还能与碱反应。沿酯基的单键氧往外看，检查它是否直接接在苯环上。',
+  ],
+  'C18-5_0': [
+    '从酰胺倒推原料，沿羰基碳和氮之间断开。羰基碳应归到哪一端？',
+    '羧酸一端',
+    '胺一端',
+    '羧酸提供酰基，羰基碳也要计入。给羰基碳补羟基、氮补氢，再分别数两边的碳原子。',
+  ],
+  'C18-5_1': [
+    '从溴乙烷换成腈时，引入的基团里有几个碳原子？',
+    '1 个',
+    '0 个',
+    '溴离开，腈基带来一个碳。按题给信息，水解时这个碳留下变成羧基碳，别把它重复计算。',
+  ],
+  'C18-5_2': [
+    '读到“只将侧链的双键和醛基完全加氢”，需要把苯环的耗氢量计入吗？',
+    '不需要',
+    '需要',
+    '只写出苯环以外的结构。侧链含碳碳双键，醛基里还有碳氧双键。分别判断各自完全加氢需要几份氢气。',
+  ],
+  'C18-5_3': [
+    '从目标酯倒推到相应的酸。由不饱和醛得到这种酸时，除了氧化醛基，还要保留哪个结构？',
+    '碳碳双键',
+    '醛基',
+    '目标酯中仍有碳碳双键，氧化剂必须能保留它。核对题目给出的选择性，再考虑与乙醇反应的条件。',
+  ],
+  'C18-5_4': [
+    '某醇催化氧化得到丙酮，原先连着羟基的碳在三碳链的哪里？',
+    '中间',
+    '末端',
+    '醇氧化为酮时，原来带羟基的碳变成羰基碳。先还原出醇的骨架，再把与氧相连的部分接回酰基。',
+  ],
+}
+
+// A lesson may illustrate the same rule with different equipment or
+// conditions. Point out the change where copying its diagram would mislead.
+const lessonContrasts = {
+  'P03-2_0':
+    '看下图，找出滑块开始相对台面滑动的时刻。回到传送带，台面也在运动，判断相对滑动方向要比较两个速度。',
+  'P03-2_3': '把图中的水平面换成斜面，重力也会沿斜面拉动物块。比较这个分力和拉力，再用静摩擦力的上限检验。',
+  'P04-3_0':
+    '本题中物块起初比带快。下面的例子从比带慢开始。两种情况下，达到共速后都要重新判断是否还会相对滑动。',
+  'P05-2_2':
+    '看频闪照片时，第一帧可能已经离开抛出点。下面竖直初速度为零的时刻是抛出瞬间，先分清两个计时起点。',
+  'P05-2_3': '图中两球落在水平地面。本题的落点在斜面上，落差随水平位移改变。把两个位移画成直角三角形。',
+  'P18-2_0': '本题是带负电的电子。先按正电荷判断受力，再想电性反过来时，受力方向和力做的功分别怎样变化。',
+  'P18-2_2': '题目给的是半径，问的是另一次过边界时的坐标。先按入射点的磁场力方向标出圆心，再找第二个交点。',
+  'P18-3_2': '下图用选速器让粒子以相同速率通过。本题给的是相同的加速电压，先判断一价离子获得的哪种能量相同。',
+  'C06-2_0':
+    '本题的铜片浸在稀硫酸中，表面冒气泡。下图的铜片浸在硫酸铜溶液中，表面析出铜。两次得到电子的是同一种离子吗？',
+  'C06-2_4': '把图中铜极的反应换成铁离子变为亚铁离子。先看电极附近的电荷怎样变化，再看隔膜允许哪种离子通过。',
+  'C06-3_1':
+    '图中斜率反映纵轴所标物质的浓度变化快慢。本题给的是氢气，问的是氨。先用反应式把两种物质的变化量联系起来。',
+  'C10-2_0': '下面的例子中各物质都是气体。本题还含有纯固体。写平衡常数前，先给每种物质标出状态。',
+  'C18-5_0': '本题已经给出酰胺产物。读下方的反应信息时，先在产物中圈出羰基，再找与它直接相连的氮原子。',
+}
+function readingExercise(s, source) {
+  if (!source || source.id !== s.id) return
+  if (source.kind === 'quest' && source.stage === 6) return source.spot === 4 ? s.transfer : s.qs[source.spot]
+  if (source.kind === 'run') {
+    const run = currentRun()
+    if (run?.deferred || (run?.mode === 'diagnostic' && !run.results[source.key])) return
+    return questions[source.key]
+  }
+}
+function exerciseLead(s, source) {
+  const q = readingExercise(s, source)
+  if (!q || !workedScenes[q.key]) return '<p>' + esc(s.lead) + '</p>'
+  const cue = lessonContrasts[q.key] || learningHints(q)[0]
+  return `<p class="exercise-lead"><b>${esc(partName(q))}</b>${esc(cue)}
+    ${btn(icon('layers', 16) + '看本题图解', 'readExercise', 'text')}</p>`
+}
+handlers.readExercise = () => {
+  if (route !== 'lesson') return
+  const from = flowOrigin()
+  const q = readingExercise(bySkill[args[0]], from)
+  const back = flowReturn(from)
+  if (q && back) questionSteps(q, '返回本题', () => dispatch(back.act), true)
+}
+
+// This is a read-only aid. Only the calling exercise can mark an attempt.
+// Render one diagram at a time: later captions often contain the final value.
+function questionSteps(q, label, resume, readFirst = false) {
+  const scene = workedScenes[q.key]
+  if (!scene) return
+  const check = questionChecks[q.key]
+  const order = check ? shuffle([1, 2]) : []
+  const last = scene.steps.length - 1
+  let part = 0,
+    pick = 0,
+    zoom = false
+  pop(partName(q), '<div id="stepBody"></div>')
+  const host = $('stepBody')
+  const dialog = $('modal')
+  dialog.classList.add('step-dialog')
+  const control = (k, title, cls = 'text', attr = '') =>
+    `<button type="button" class="${cls}" data-step-action="${k}" ${attr}>${title}</button>`
+  function checkpoint() {
+    if (!check) return `<p class="step-hint">${esc(learningHints(q)[0])}</p>`
+    return `<p class="step-check">${esc(check[0])}</p>
+      <div class="step-picks">${order
+        .map((i) =>
+          control(
+            'pick' + i,
+            esc(check[i]) + (!pick ? '' : i === 1 ? icon('check', 16) : i === pick ? icon('x', 16) : ''),
+            pick && i === 1 ? 'right' : pick === i ? 'wrong' : '',
+            pick ? 'disabled' : ''
+          )
+        )
+        .join('')}</div>
+      ${pick ? `<div class="step-reason" role="status" tabindex="-1"><b>${pick === 1 ? '这一步对了' : '对照条件再想想'}</b><p>${esc(check[3])}</p></div>` : ''}`
+  }
+  function draw(why = '') {
+    const [name, caption] = scene.steps[part]
+    const needPick = check && !part && !pick
+    const next = part ? '下一步' : '看图解第 1 步'
+    const more =
+      part < last ? control('more', next + icon('right', 14), needPick || part ? 'btn' : 'text') : ''
+    host.innerHTML = `<div class="step-heading"><b tabindex="-1">${part ? esc(name) : check ? '先判断一个条件' : '先看这个条件'}</b>
+      <small>${part ? part + ' / ' + last : '不计分'}</small></div>
+      <details class="step-stem"${readFirst && !check && !part ? ' open' : ''}><summary>回看题干${icon('down', 14)}</summary><p>${esc(q.text)}</p></details>
+      <div class="step-art${zoom ? ' magnified' : ''}">${control('zoom', pixelFigures.transform(scene.plate(part)), 'step-picture', 'aria-label="' + (zoom ? '缩回题图' : '放大题图，可左右滑动') + '" aria-pressed="' + zoom + '"')}${icon('expand', 14)}</div>
+      ${part ? '<p class="step-hint">' + esc(caption) + '</p>' : checkpoint()}
+      <div class="step-actions">
+       ${part ? control('back', icon('back', 15) + (part === 1 ? '回题图' : '上一步')) : ''}
+       ${more}
+       ${control('resume', esc(label), needPick || (part && part < last) ? 'text' : 'btn primary')}
+      </div>`
+    islandMath.typeset(host)
+    if (why === 'choice') {
+      host.querySelector('.step-reason').focus({ preventScroll: true })
+      dialog.scrollTop = dialog.scrollHeight
+    } else {
+      dialog.scrollTop = 0
+      host.querySelector('.step-heading b').focus({ preventScroll: true })
+    }
+  }
+  host.onclick = (e) => {
+    const btn = e.target.closest('[data-step-action]')
+    if (!btn || btn.disabled) return
+    const key = btn.dataset.stepAction
+    if (key === 'resume') {
+      closePop()
+      resume?.()
+      return
+    }
+    if (key === 'zoom') {
+      zoom = !zoom
+      btn.parentElement.classList.toggle('magnified', zoom)
+      btn.setAttribute('aria-label', zoom ? '缩回题图' : '放大题图，可左右滑动')
+      btn.setAttribute('aria-pressed', String(zoom))
+      return
+    }
+    if (key.startsWith('pick') && !pick) {
+      pick = +key.slice(-1)
+      return draw('choice')
+    }
+    if (key === 'more' && part < last) part++
+    else if (key === 'back' && part) part--
+    else return
+    zoom = false
+    draw()
+  }
+  draw()
+}
+handlers.questionSteps = (key, mode) => {
+  const q = questions[key]
+  if (!q || !workedScenes[key]) return
+  if (mode === 'run') {
+    const r = currentRun()
+    if (route !== 'run' || !r?.results[key] || r.deferred || currentQ() !== q) return
+    return questionSteps(q, '回到诊断')
+  }
+  if (q.s.sub !== ss() || (!stat(q).attempts && !db.reports.some((r) => r.sub === ss() && r.results[key])))
+    return
+  questionSteps(
+    q,
+    '合上图解重做',
+    () => {
+      if (mode === 'review') repeatQuestion(q)
+      else handlers.reportRetry(key, mode)
+    },
+    true
+  )
 }
 ;
 // model-coaches.js
@@ -12793,13 +13575,17 @@ function decisionSummary(d, key) {
     return { s, q, reason, weight }
   })
   const { s, q, reason } = ranked.sort((a, b) => b.weight - a.weight)[0]
+  const follow = key.length > 1 && !misses.length && plannedFollowup(s)
+  const offer = follow
+    ? `<p>${esc(follow.note)}</p><div class="actions">${action(follow.label, follow.act)}${planLink()}</div>`
+    : `<p>${esc(reason)}。</p>
+      <div class="decision-recommend">${pixelArt(s.code, 40)}<div><small>${esc(s.name)} · 约 ${questionMinutes(q)} 分钟</small><b>${esc(modelDecisions[s.id].labels[q.level])}</b></div>
+      ${action('独立解题', 'retry:' + q.key)}</div>`
   $('app').innerHTML = `<section class="first-set">
     <div class="decision-head">${btn(icon('back', 16) + '回到练习', 'go:exams/' + s.sub, 'text muted')}<span>解题第一步</span></div>
     <article class="surface decision-question">
       <h1>独立判断正确 ${d.ids.length - misses.length} / ${d.ids.length}</h1>
-      <p>${esc(reason)}。</p>
-      <div class="decision-recommend">${pixelArt(s.code, 40)}<div><small>${esc(s.name)} · 约 ${questionMinutes(q)} 分钟</small><b>${esc(modelDecisions[s.id].labels[q.level])}</b></div>
-      ${action('独立解题', 'retry:' + q.key)}</div>
+      ${offer}
       ${misses.length ? handsButton(s) : ''}
       ${d.ids
         .map(
@@ -15891,8 +16677,11 @@ function repaintHands(s) {
   const mod = handsModule(s)
   if (!mod) return
   const restore = document.activeElement?.dataset?.act
-  lab.innerHTML = mod.html() + (handsComplete(s) ? sessionCue(s) : '')
+  const cue = handsComplete(s) ? sessionCue(s) : ''
+  const completed = !!cue && !lab.querySelector('.session-cue') && !!lab.childElementCount
+  lab.innerHTML = mod.html() + cue
   islandMath.typeset(lab)
+  if (completed) lab.querySelector('.session-cue').scrollIntoView({ block: 'nearest' })
   if (restore)
     Array.from(lab.querySelectorAll('[data-act]'))
       .find((b) => b.dataset.act === restore)
@@ -15908,19 +16697,18 @@ handlers.hands = (id) => {
   pop(mod.title, `<div id="handsLab" data-id="${esc(id)}"></div>`)
   $('modal').classList.add('hands-panel')
   repaintHands(s)
-  if (route === 'home') {
+  const tracked =
+    route === 'home' ||
+    (studyBudget() &&
+      ((route === 'quest' && ['shown', 'correct'].includes(flowRow()?.result)) ||
+        (route === 'exams' && args[1] === 'first')))
+  if (tracked) {
     const token = viewToken,
       start = JSON.stringify(db.hands[id])
     $('modal').addEventListener(
       'close',
       () => {
-        if (
-          route === 'home' &&
-          token === viewToken &&
-          !$('modal').open &&
-          JSON.stringify(db.hands[id]) !== start
-        )
-          render(false)
+        if (token === viewToken && !$('modal').open && JSON.stringify(db.hands[id]) !== start) render(false)
       },
       { once: true }
     )
@@ -24733,8 +25521,6 @@ function personalizePlan(tip, context) {
       }
     }
     if (tip.tier === 2) tip.detail = '上次练' + piece + '时用过提示，这次试着自己写出第一步。'
-    if (tip.tier === 3)
-      tip.detail = '诊断时' + (state.obstacle?.skip ? '跳过了' : '没答对') + piece + '，现在再试一次。'
     if (tip.review)
       tip.detail = '「' + partName(target) + '」到了回顾日，用约 ' + cost + ' 分钟试试还能否独立做对。'
     if (tip.transfer) tip.detail = '初练已满一周，换个情境独立试试「' + partName(target) + '」。'
@@ -24855,9 +25641,10 @@ function validSession(plan, sub) {
     }) && plan.steps.reduce((sum, e) => sum + e.cost, 0) <= plan.minutes
   )
 }
-function newSession(plan, minutes = studyBudget()) {
+function newSession(plan, minutes = studyBudget(), scope = currentScope()) {
   const lead = plan.find((x) => x.tier < 20) || plan[0]
   const { s, phase } = lead
+  const allowed = scopeTopics(s.sub, scope)
   let free = minutes
   const steps = []
   const push = (kind, lesson, cost, extra = {}) => {
@@ -24874,10 +25661,10 @@ function newSession(plan, minutes = studyBudget()) {
       push('practice', q.s, questionMinutes(q), { level: q.level })
   }
   const paper = (lesson, item) => {
-    const q = item || examMatches(lesson, { strict: true, limit: 1 })[0]?.item
+    const q = item || examMatches(lesson, { scope: allowed, strict: true, limit: 1 })[0]?.item
     if (
       !q ||
-      !visibleExam(q, scopeTopics()) ||
+      !visibleExam(q, allowed) ||
       (db.originals[q.key]?.day === today() && db.originals[q.key].correct)
     )
       return
@@ -24950,11 +25737,11 @@ function newSession(plan, minutes = studyBudget()) {
   if (!steps.length) push('peer', s, 1)
   // Save only curriculum identifiers. Learned state is always read back
   // from the original exercise, experiment or source-paper record.
-  const result = { day: today(), scope: currentScope(), minutes, steps }
+  const result = { day: today(), scope, minutes, steps }
   if (steps.length > 12) steps.length = 12
   return result
 }
-function sessionPart(step) {
+function sessionPart(step, scope = currentScope()) {
   const { id, kind, level, cost } = step,
     s = bySkill[id]
   const item = pastItems[step.key]
@@ -24990,7 +25777,7 @@ function sessionPart(step) {
     case 'practice':
       return task(
         partName(q),
-        'retry:' + q.key,
+        !won(q) && stat(q).mode === 'diagnostic' ? 'questionSteps:' + q.key + ':review' : 'retry:' + q.key,
         won(q) && stat(q).day === today(),
         q.level === 4 ? '隔周迁移' : s.name
       )
@@ -25016,7 +25803,7 @@ function sessionPart(step) {
       return task(
         '重辨易错条件',
         'targetCheck:' + id,
-        !topicEvidence(rangeSkills(), ss(), currentScope()).checks.has(id),
+        !topicEvidence(rangeSkills(s.sub, scope), s.sub, scope).checks.has(id),
         s.name
       )
     default: {
@@ -25044,7 +25831,10 @@ function dayPlan() {
     !validSession(plan, ss())
   )
     return null
-  const available = plan.steps.map(sessionPart)
+  return sessionProgress(plan)
+}
+function sessionProgress(plan) {
+  const available = plan.steps.map((step) => sessionPart(step, plan.scope))
   const rows = available.filter((row) => !row.optional)
   if (!rows.length) return null
   return {
@@ -25099,7 +25889,7 @@ function sessionCue(s) {
   const next = plan.next
   const text = next
     ? `本次安排 ${plan.done} / ${plan.rows.length}　·　${esc(next.title)}`
-    : '这次安排的练习已完成'
+    : `本次安排 ${plan.done} / ${plan.rows.length}　·　已完成`
   return `<div class="session-cue">${btn(icon('time', 16) + text + icon('right', 14), 'dayPlan', 'text')}</div>`
 }
 // The session stores identifiers, not a diagnosis. Use the latest attempt,
@@ -25153,7 +25943,7 @@ function sessionReason(row) {
     if (old) return '上次没答对「' + partName(old) + '」，先不计算，判断该从哪里入手。'
     const rank = topicStats[s.id]
     if (!done(s) && rank?.hits > 0)
-      return '近五年 ' + rank.total + ' 份样卷中有 ' + rank.hits + ' 份涉及本关，先看题干选第一步。'
+      return '近五年 ' + rank.total + ' 份样卷中有 ' + rank.hits + ' 份涉及本关。先找出决定解法的条件。'
     return done(s)
       ? '本关已独立完成 ' + done(s) + ' 题，换个情境再选一次方法。'
       : '读完题干先选第一步，看看哪些条件决定了解法。'
@@ -25167,6 +25957,46 @@ function sessionReason(row) {
       peer: '检查同伴的说法，试着指出依据或找出反例。',
     }[kind] || studyPhases[goalPhase()][1]
   )
+}
+
+// Follow a short plan only after finishing one of its own steps. Free
+// exploration in the same chapter still follows the normal quest sequence.
+function plannedFollowup(s, q) {
+  if (!studyBudget()) return null
+  const plan = dayPlan()
+  const current = plan?.rows.find(
+    (r) => r.s === s && r.done && (q ? r.kind === 'practice' && r.q === q : r.kind === 'decide')
+  )
+  if (!current) return null
+  const next = plan.next
+  if (!next)
+    return {
+      note: '本次安排已完成。可以回顾今天的记录，也可以继续本关。',
+      label: '查看本次安排',
+      act: 'dayPlan',
+    }
+  const recheck = next.kind === 'decide' && evidence(next.s)?.decision?.pick
+  return {
+    note: recheck
+      ? '刚才这道题会做了。回到选错的第一步，确认自己能辨清条件。'
+      : '本次安排 ' +
+        plan.done +
+        ' / ' +
+        plan.rows.length +
+        '　·　接下来练「' +
+        next.title +
+        '」，约 ' +
+        next.cost +
+        ' 分钟。',
+    label: recheck
+      ? '再判第一步'
+      : next.kind === 'model'
+        ? '动手验证'
+        : next.kind === 'practice'
+          ? '下一题'
+          : '继续本次安排',
+    act: next.act,
+  }
 }
 ;
 // question-kit.js
