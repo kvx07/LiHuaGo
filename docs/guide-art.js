@@ -815,3 +815,69 @@ const guideChem = (() => {
     arrowNote(x, y, x2, word, c) + (after ? t((x + x2) / 2, y + 19, after, edge, 13) : '')
   return { node, twin, aqua, vial, balance, out, funnel, arrowNote, fraction, sign }
 })()
+// Carbon skeletons stay in the same coordinate system before and after
+// submission. Colours can change without moving the atoms being compared.
+const guideOrganic = (() => {
+  const { ink, edge, brick, teal, ice, fog, rep, l, chip, t, ball } = islandInk
+  const { species, bond, ring } = inkBonds
+  const benzene = (x, y, R = 30, start = -90, c = ink, emphasis = c) =>
+    ring(x, y, R, [0, 2, 4], c, emphasis, start)
+  // A bond stops short of a group label. The gap is measured separately
+  // at both ends so longer condensed formulas never sit on a bond.
+  const links = (x, y, parts, step = 62, colors = [], powers = [], size = 16) => {
+    const span = (s) =>
+      [...s].reduce((sum, k) => sum + size * (/[A-Z]/.test(k) ? 0.73 : /[a-z]/.test(k) ? 0.52 : 0.38), 0) /
+        2 +
+      2
+    let s = ''
+    const inc = (i) => (Array.isArray(step) ? step[i] : step)
+    for (const [i, z] of parts.entries()) {
+      const c = colors[i] || ink
+      s += species(x, y, z, c, size)
+      if (i + 1 < parts.length) {
+        s += bond(x + span(z), y, x + inc(i) - span(parts[i + 1]), y, powers[i] || 1, edge)
+        x += inc(i)
+      }
+    }
+    return s
+  }
+  const carbonyl = (
+    x,
+    y,
+    halves = ['H₃C', 'OH'],
+    show = false,
+    step = 50,
+    size = 16,
+    h = 38,
+    emphasis = brick
+  ) => {
+    const c = show ? emphasis : ink
+    return (
+      (show ? chip(x - 16, y - h - 14, 32, h + 29, ice) : '') +
+      links(
+        x - (Array.isArray(step) ? step[0] : step),
+        y,
+        [halves[0], 'C', halves[1]],
+        step,
+        [ink, c, ink],
+        [],
+        size
+      ) +
+      bond(x, y - size * 0.68, x, y - h + size * 0.68, 2, c, 5, 1.8) +
+      species(x, y - h, 'O', c, size)
+    )
+  }
+  const part = (x, y, str, c = teal, bg = fog, w = 55, size = 15) =>
+    chip(x - w / 2, y - 14, w, 28, bg) + t(x, y + 5, str, c, size)
+  const strand = (x, y, count, a = 34, c = 'slate', size = 11) => {
+    return rep(count, (j) => {
+      const u = x + j * a,
+        v = y + (j % 2 ? 1 : -1) * a * 0.23
+      return (
+        (j < count - 1 ? l(u, v, u + a, 2 * y - v, edge, 2.4) : '') +
+        ball(u, v, size, Array.isArray(c) ? c[j] : c)
+      )
+    })
+  }
+  return { benzene, links, carbonyl, part, strand }
+})()

@@ -403,7 +403,7 @@ guideLeaf(
   String.raw`$\ce{CH3CONH2}$`,
   String.raw`$\ce{CH3CH2NH2}$`,
   String.raw`$\ce{CH3OCH3}$`,
-  '第一种氮紧邻羰基碳，为乙酰胺。第二种为乙胺，第三种为二甲醚。'
+  String.raw`$\ce{CH3CONH2}$ 中的氮与羰基碳直接相连，属于酰胺。$\ce{CH3CH2NH2}$ 中的氮连着饱和碳，属于胺。$\ce{CH3OCH3}$ 含醚键，分子中没有氮。`
 )
 guideLeaf(
   'CO23a',

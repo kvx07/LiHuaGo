@@ -8063,4 +8063,1250 @@
       272
     )
   }
+
+  // A counted sample, always drawn at the stated gas depth. The
+  // drawing uses equal representative portions rather than true sizes.
+  function swarm(cx, base, w, depth, n, kind = 'azure') {
+    const cols = Math.max(1, Math.round(Math.sqrt((n * w) / depth))),
+      rows = Math.ceil(n / cols)
+    const gap = Math.min((w - 12) / cols, (depth - 8) / rows)
+    return group(
+      rep(n, (k) => {
+        const row = Math.floor(k / cols),
+          leftover = Math.min(cols, n - row * cols)
+        const u = ((k % cols) + 0.5 + 0.13 * Math.cos(23 * k + 4)) / leftover
+        const v = (row + 0.5 + 0.17 * Math.cos(43 * k - 3)) / rows
+        return ball(
+          cx + (u - 0.5) * (w - 12),
+          base - depth + 5 + v * (depth - 10),
+          Math.min(5.9, gap * 0.32),
+          kind
+        )
+      }),
+      'data-gas-count="' + n + '"'
+    )
+  }
+  function thermalBath(x, y, w, height, waterline) {
+    return crisp(
+      chip(x - 4, y + height - 1, w + 8, 9, ink) +
+        r(x, y, w, height, '#f7f9ef') +
+        r(x, waterline, w, y + height - waterline, '#bce3df') +
+        r(x, waterline, w, 2, blue) +
+        r(x, waterline + 2, w, 1.5, white) +
+        r(x + 2, waterline + 6, w - 4, 6, '#d0f2ea') +
+        rep(2, (k) => {
+          const x0 = x - 4 + k * (w + 1)
+          return (
+            r(x0, y, 7, height + 3, ink) +
+            r(x0 + 1, y, 5, height + 2, '#70a8b3') +
+            r(x0 + 2, y, 2, height + 2, white) +
+            r(x0 - 2, y, 11, 4, ink) +
+            r(x0 - 1, y + 1, 9, 1, white)
+          )
+        }) +
+        r(x + 3, y + height, w - 6, 3, '#5694a9')
+    )
+  }
+
+  {
+    function comparison(cx, base, depth, temp, press, moving, title, n = 12) {
+      const w = 95,
+        hot = temp > 300
+      return (
+        txt(cx, 22, title) +
+        tank(
+          cx,
+          base,
+          w,
+          depth,
+          moving ? 116 : depth,
+          n ? swarm(cx, base, w, depth, n, hot ? 'clay' : 'azure') : '',
+          moving,
+          hot ? '#fee8d3' : ice
+        ) +
+        txt(cx, base + 36, temp + ' K', edge, 15) +
+        txt(cx, base + 62, press, pine, 15)
+      )
+    }
+    function field(i) {
+      if (i === 3)
+        return (
+          txt(180, 25, '先查质量有没有改变') +
+          strip(
+            13,
+            42,
+            334,
+            [
+              ['记录', 'p/kPa', 'V/L', 'T/K', 'pV/T'],
+              ['初态', '90', '2.0', '300', '0.60'],
+              ['密闭升温', '120', '2.0', '400', '0.60'],
+              ['放气后', '60', '2.0', '400', '0.30'],
+            ],
+            [88, 64, 52, 55, 75],
+            (r, c) => r > 0 && c === 4,
+            35
+          ) +
+          txt(180, 211, 'p 取绝对压强　末列单位 kPa·L/K', edge, 14) +
+          txt(180, 245, '同一刚性罐，放气后分子数减半', brick, 15)
+        )
+      const moving = i === 2,
+        depth = moving ? 112 : 84
+      return (
+        comparison(90, 167, 84, 300, '90 kPa', moving, '升温前') +
+        comparison(
+          270,
+          167,
+          depth,
+          400,
+          moving ? '90 kPa' : i ? '120 kPa' : '？ kPa',
+          moving,
+          moving ? '等压膨胀' : '刚性罐升温'
+        ) +
+        arrow(150, 126, 210, 126, teal, 2.6) +
+        (moving ? dash(215, 83, 326, 83, plum, 1.7) : '') +
+        txt(
+          180,
+          261,
+          ['27 ℃ 升至 127 ℃，保持密闭', '体积不变，绝对压强变为原来的 4/3', '外载不变，体积变为原来的 4/3'][
+            i
+          ],
+          pine,
+          15
+        )
+      )
+    }
+    fieldFigure(
+      'P24-1',
+      '升温时，气体压强和体积如何变化',
+      tex`同一份理想气体。每个小球代表同样多的分子，颜色区分温度。图中用绝对压强。取 $T/\mathrm K\approx t/{}^\circ\mathrm C+273$，先把温度换成开尔文。`,
+      field,
+      [
+        ['刚性罐'],
+        [
+          '等容升温',
+          tex`容积不变，分子数密度不变，升温使分子的平均平动动能增大，气压升高。由 $p/T$ 不变，得 $p_2=90\times\dfrac{400}{300}\ \mathrm{kPa}=120\ \mathrm{kPa}$。`,
+        ],
+        [
+          '换成自由活塞',
+          tex`紫虚线表示初始高度。若活塞缓慢上升，无摩擦且外载不变，气体压强不变。此时 $V/T$ 不变，气柱高度随温度由 3 份变为 4 份。`,
+        ],
+        [
+          '放掉部分气体',
+          tex`$pV=nRT$，所以 $pV/T$ 直接反映气体的物质的量。最后一行与上一行比较，体积与温度相同，绝对压强只有一半，气体的物质的量也只有一半。`,
+        ],
+      ],
+      279
+    )
+
+    workFigure(
+      'P24-1_0',
+      '同一份理想气体在温度保持不变时被缓慢压缩。',
+      (i) => {
+        return (
+          rep(2, (j) => {
+            const x = 90 + 180 * j,
+              d = j ? 58 : 116
+            return (
+              txt(x, 24, j ? '压缩后' : '压缩前') +
+              tank(x, 194, 107, d, 124, swarm(x, 194, 107, d, 12)) +
+              (i === 2
+                ? l(x - 22, 231, x + 22, 231, brick, 3.5) +
+                  rep(j ? 4 : 2, (k) => {
+                    const u = x + (k - (j ? 1.5 : 0.5)) * 12
+                    return arrow(u, 210, u, 229, brick, 1.85, 6)
+                  })
+                : '') +
+              txt(x, i === 2 ? 255 : 231, '温度相同', edge)
+            )
+          }) +
+          arrow(151, 136, 209, 136, teal, 2.6) +
+          txt(
+            180,
+            i === 2 ? 287 : 263,
+            [
+              '图中小球只表示分子数的相对多少',
+              '相同体积内，压缩后含有更多分子',
+              '红色箭头示意等时内相同面积上的撞击',
+            ][i],
+            i === 2 ? brick : pine,
+            14
+          )
+        )
+      },
+      [
+        [
+          '比较数密度',
+          '封闭压缩时分子总数没变。温度相同，平均平动动能相同。体积缩小后，单位体积内含有更多分子。',
+        ],
+        [
+          '比较器壁受力',
+          '只比较两条红线所标的同样大小的壁面。压缩后相同时间内该处受到的碰撞更多，壁面单位面积所受的平均压力增大。箭头只示意撞击频率的高低。',
+        ],
+      ],
+      304
+    )
+
+    workFigure(
+      'P24-1_1',
+      '两只压力表都以大气压为零。容器内气温从 300 K 升至 360 K，初始表压为 50 kPa。',
+      (i) => {
+        return (
+          txt(180, 23, '大气压 100 kPa　压力表量程 0 至 100 kPa', ink, 14) +
+          rep(2, (j) => {
+            const x = 90 + j * 180,
+              unknown = j && i < 2
+            return (
+              (unknown
+                ? o(x, 87, 40, ivory, edge, 2.1) + txt(x, 95, '？', edge, 22)
+                : gauge(x, 87, 40, j ? 0.8 : 0.5, j)) +
+              txt(x, 153, j ? '360 K' : '300 K', edge, 16) +
+              txt(x, 184, i ? (j ? '绝对压强 180 kPa' : '绝对压强 150 kPa') : '绝对压强 ？', pine, 15) +
+              txt(
+                x,
+                216,
+                j ? (i === 2 ? '表压 80 kPa' : '表压 ？') : '表压 50 kPa',
+                j && i === 2 ? brick : ink,
+                16
+              )
+            )
+          }) +
+          split(180, 49, 220) +
+          txt(
+            180,
+            253,
+            ['刚性密闭容器　体积保持不变', '绝对压强与开尔文温度成正比', '从末态绝对压强中减去大气压'][i],
+            edge,
+            15
+          )
+        )
+      },
+      [
+        [
+          '加上大气压',
+          tex`初态绝对压强 $p_1=100+50=150\ \mathrm{kPa}$。等容升温得 $p_2=150\times\dfrac{360}{300}\ \mathrm{kPa}=180\ \mathrm{kPa}$。`,
+        ],
+        [
+          '还原压力表示数',
+          tex`压力表读数是内外压强之差，末表压为 $180-100=80\ \mathrm{kPa}$。将表压直接按温度倍数放大，会遗漏大气压部分。`,
+        ],
+      ],
+      272
+    )
+
+    function bubble(x, y, V) {
+      const R = 12 * Math.cbrt(V)
+      return group(
+        o(x, y, R, '#e4fcf1', blue, 1.95) +
+          arc(x, y, R - 4, 180, 258, white, 3) +
+          arc(x, y, R - 3, 6, 105, '#87ccd1', 3) +
+          dot(x + R / 4, y + R / 5, 2.2, white),
+        'data-bubble="' + V + '"'
+      )
+    }
+    workFigure(
+      'P24-1_2',
+      '气泡从水下 10 m 缓慢上升至水面下方。忽略表面张力和气体交换。',
+      (i) => {
+        return (
+          txt(180, 25, '水面大气压 1.0 × 10⁵ Pa') +
+          thermalBath(17, 51, 128, 162, 67) +
+          dim(36, 67, 36, 182, blue) +
+          label(38, 131, '10 m', blue, 14) +
+          bubble(79, 182, 3) +
+          (i === 2 ? bubble(103, 101, 6.3) : txt(103, 103, '？', blue, 21)) +
+          arrow(82, 153, 90, 132, blue, 2.1) +
+          txt(250, 65, '接近水面　294 K', edge, 15) +
+          txt(250, 96, i ? '1.0 × 10⁵ Pa' : '压强 ？', ink, 16) +
+          txt(250, 123, i === 2 ? '6.3 cm³' : '体积 ？', i === 2 ? brick : ink, 16) +
+          txt(250, 162, '深处　280 K', edge, 15) +
+          txt(250, 190, i ? '2.0 × 10⁵ Pa' : '压强 ？', ink, 16) +
+          txt(250, 216, '3.0 cm³', ink, 16) +
+          txt(
+            180,
+            250,
+            i === 2 ? '气泡半径按体积的立方根缩放，水深另计' : '水深从自由液面算起，气泡已放大',
+            pine,
+            14
+          )
+        )
+      },
+      [
+        [
+          '分别列两处压强',
+          tex`深处气压为 $p_0+\rho gh=2.0\times10^5\ \mathrm{Pa}$。接近水面时，水柱高度趋近零，气压接近大气压。两处都用绝对压强。`,
+        ],
+        [
+          '同时换算温度与压强',
+          tex`气体的量不变。$V_2=3.0\times\dfrac{2.0}{1.0}\times\dfrac{294}{280}\ \mathrm{cm^3}=6.3\ \mathrm{cm^3}$。升温和降压都使气泡体积增大。`,
+        ],
+      ],
+      267
+    )
+
+    function vent(i) {
+      if (i === 3)
+        return (
+          txt(180, 24, '单独跟踪放出的那一半气体') +
+          rep(2, (j) => {
+            const x = 93 + j * 174,
+              w = 97,
+              h = j ? 108 : 72
+            return (
+              tank(x, 169, w, h, h, swarm(x, 169, w, h, 6, j ? 'azure' : 'clay'), false, j ? ice : warm) +
+              txt(x, 206, j ? '100 kPa　300 K' : '180 kPa　360 K', edge, 15) +
+              txt(x, 232, j ? '3.0 L' : '2.0 L', j ? brick : ink, 17)
+            )
+          }) +
+          arrow(151, 115, 203, 115, teal, 2.4) +
+          txt(180, 265, '左图用与余气同量、同状态的气体作参照', pine, 14)
+        )
+      return (
+        txt(180, 23, '同一只刚性瓶　容积 2.0 L') +
+        rep(2, (j) => {
+          const x = 91 + 178 * j
+          return (
+            tank(
+              x,
+              139,
+              107,
+              76,
+              76,
+              !i ? txt(x, 108, '气体', edge, 15) : swarm(x, 139, 107, 76, j ? 6 : 12, j ? 'clay' : 'azure'),
+              false,
+              j ? warm : ice
+            ) +
+            txt(x, 179, j ? '180 kPa　360 K' : '300 kPa　300 K', ink, 15) +
+            txt(x, 211, i ? (j ? 'p/T ＝ 0.50' : 'p/T ＝ 1.00') : j ? '放气后关阀' : '放气前', edge, 15)
+          )
+        }) +
+        arrow(151, 96, 209, 96, teal, 2.6) +
+        txt(
+          180,
+          256,
+          !i
+            ? '气体的物质的量如何比较？'
+            : i === 1
+              ? 'p/T 的单位为 kPa/K，数值减半'
+              : '瓶内剩下一半，另有 50% 已放出',
+          i === 2 ? brick : pine,
+          15
+        )
+      )
+    }
+    workFigure(
+      'P24-1_3',
+      '同一刚性瓶放气前后的温度、压强和容积。',
+      vent,
+      [
+        [
+          '定容比较',
+          tex`两次气体的量不同，都有 $n=pV/(RT)$。同一刚性瓶的容积不变，所以物质的量之比等于两次 $p/T$ 的比。`,
+        ],
+        [
+          '分清剩余与放出',
+          tex`小球代表等量气体。剩余比例为 $(180/360)/(300/300)=0.50$，放出的比例也为 $50\%$。`,
+        ],
+        [
+          '换算放出部分',
+          tex`放出量恰好等于剩余量。把同量气体从瓶内末态换算到目标状态，体积为 $2.0\times\dfrac{180}{100}\times\dfrac{300}{360}\ \mathrm L=3.0\ \mathrm L$。左侧是作为计算起点的等效状态。`,
+        ],
+      ],
+      283
+    )
+
+    workFigure(
+      'P24-1_4',
+      '两个刚性罐的容积分别为 3 L 与 1 L。开始时右罐已抽成真空，随后打开连接阀。',
+      (i) => {
+        return (
+          txt(180, 22, i ? '打开阀门，两罐达到共同末态' : '打开阀门之前') +
+          panel(176, 104, 108, 14, 'slate', 3) +
+          r(181, 109, 98, 4, i ? '#ffdb98' : '#d7e4de') +
+          panel(217, 94, 22, 31, i ? 'jade' : 'clay') +
+          (i
+            ? r(210, 108, 36, 6, ink) + r(211, 109, 34, 3, mint)
+            : r(225, 90, 6, 37, ink) + r(226, 91, 3, 35, orange)) +
+          tank(
+            98,
+            167,
+            153,
+            112,
+            112,
+            swarm(98, 167, 153, 112, i ? 9 : 12, i ? 'clay' : 'azure'),
+            false,
+            i ? warm : ice
+          ) +
+          tank(
+            309,
+            167,
+            51,
+            112,
+            112,
+            i ? swarm(309, 167, 51, 112, 3, 'clay') : txt(309, 117, '真空', edge, 15),
+            false,
+            i ? warm : ivory
+          ) +
+          txt(98, 206, '3 L') +
+          txt(309, 206, '1 L') +
+          txt(229, 76, i ? '连通' : '关闭', i ? pine : brick, 14) +
+          txt(
+            180,
+            238,
+            i ? (i === 1 ? '360 K　总体积 4 L' : '360 K　共同压强 180 kPa') : '左罐　200 kPa　300 K',
+            i === 2 ? brick : ink,
+            16
+          ) +
+          txt(180, 269, '忽略连接管容积　小球表示等量气体', edge, 14)
+        )
+      },
+      [
+        [
+          '圈出整个系统',
+          '右罐原来没有气体。开阀后，两罐合起来封闭了原有的全部气体。末态温度均匀、压强相同，气体可用空间变为 4 L。',
+        ],
+        [
+          '同时考虑两个变化',
+          tex`初末气体的量相同。$p_2=200\times\dfrac34\times\dfrac{360}{300}\ \mathrm{kPa}=180\ \mathrm{kPa}$。虽然温度升高，可用体积的增大比例更大。`,
+        ],
+      ],
+      286
+    )
+  }
+
+  {
+    // Gas occupies the region below the dark lower edge. Stops can
+    // act on either face. Their reaction vanishes at first contact.
+    function lift(x, b, w, k, h, max, amount = 0, lower = false, hot = false, marked = false) {
+      const depth = h * k,
+        top = b - depth,
+        a = x - w / 2,
+        rail = b - Math.max((lower ? 5 : max) * k, depth) - 35
+      const high = b - max * k,
+        available = high - (lower ? 0 : 12)
+      const stop = high + (lower ? 0 : -25)
+      return group(
+        panel(a - 9, b, w + 18, 11, 'slate', 3) +
+          crisp(
+            r(a - 4, rail, w + 8, b - rail, ink) +
+              r(a, rail, w, b - rail, ivory) +
+              r(a - 3, rail, 2, b - rail, '#73a1ad') +
+              r(a + w + 1, rail, 2, b - rail, '#699aa4') +
+              r(a, top, w, depth, hot ? '#ffe3cd' : ice) +
+              r(a + 1, top, 2, depth, '#88a7b1') +
+              r(a + 5, top, 2, depth - 3, white) +
+              r(a + w - 4, top, 3, depth, '#92aab955')
+          ) +
+          rep(6, (k) => r(a + w - 3, b - 17 - k * 10, 5, 1.4, edge)) +
+          swarm(x, b, w, depth, 10, hot ? 'clay' : 'azure') +
+          panel(a, top - 12, w, 12, 'ochre', 3) +
+          crisp(r(a, top - 2, w, 2, ink)) +
+          (amount ? panel(x - 19, top - 33, 38, 21, 'slate', 3) + txt(x, top - 18, 'm', ivory, 14) : '') +
+          (max
+            ? rep(2, (j) => {
+                const left = j ? a + w - 10 : a - 9
+                return (
+                  panel(left, stop, 19, 13, marked ? 'clay' : 'sand', 3) +
+                  screw(left + 7, stop + 5) +
+                  r(left, lower ? available : available - 2, 19, 2, ink)
+                )
+              })
+            : ''),
+        'data-depth="' +
+          depth +
+          '" data-stop="' +
+          max * k +
+          '" data-side="' +
+          (lower ? 'bottom' : 'top') +
+          '"'
+      )
+    }
+    function field(i) {
+      if (i === 3)
+        return (
+          txt(180, 24, '压强与初压之比随温度的变化') +
+          (() => {
+            const x = (T) => 45 + 1.43 * (T - 220),
+              y = (p) => 192 - 115 * (p - 0.7)
+            return (
+              arrow(45, 192, 45, 49, ink, 1.5, 7) +
+              arrow(45, 192, 339, 192, ink, 1.5, 7) +
+              l(x(250), y(1), x(350), y(1), teal, 3.4) +
+              l(x(350), y(1), x(420), y(1.2), brick, 3.4) +
+              [250, 320, 350, 420]
+                .map((T) => {
+                  const u = x(T),
+                    v = y(T <= 350 ? 1 : T / 350)
+                  return (
+                    dash(u, v, u, 192, gray, 1.3) +
+                    o(u, v, 4, ivory, T > 350 ? brick : pine, 1.7) +
+                    txt(u, 215, T, ink, 14)
+                  )
+                })
+                .join('') +
+              label(27, y(1) + 5, '1.0', edge, 14) +
+              label(27, y(1.2) + 5, '1.2', edge, 14) +
+              dash(45, y(1.2), x(420), y(1.2), gray, 1.2) +
+              label(78, 54, 'p/p₁', edge, 15) +
+              label(121, 128, '等压上移', pine, 15) +
+              label(264, 94, '限位后等容', brick, 15) +
+              txt(180, 250, '温度 / K　　320 K 尚在第一段', edge, 14)
+            )
+          })()
+        )
+      const h = [1, 1.28, 1.4][i]
+      return (
+        txt(180, 24, ['阀门关闭，缓慢加热', '未触及挡板，外载恒定', '恰好触及，挡板压力仍为零'][i]) +
+        lift(85, 193, 97, 83, h, 1.4, 0, false, i > 0) +
+        label(85, 230, '活塞下方是气体', edge, 14) +
+        strip(
+          163,
+          65,
+          184,
+          [
+            ['位置', '体积', '温度'],
+            ['初态', '1.0 L', '250 K'],
+            ['途中', i ? '1.28 L' : '？', '320 K'],
+            ['上限', '1.4 L', i === 2 ? '350 K' : '？'],
+          ],
+          [47, 69, 68],
+          (r) => r === 1 + i,
+          32
+        ) +
+        txt(
+          180,
+          267,
+          [
+            '上限固定，气柱高度正比于体积',
+            '温度变为原来的 1.28 倍，体积也一样',
+            '继续加热时体积固定为 1.4 L',
+          ][i],
+          pine,
+          14
+        )
+      )
+    }
+    fieldFigure(
+      'P24-2',
+      '自由移动与限位后的两段气体变化',
+      tex`气体的量固定，活塞上方的大气压与外载不变。忽略摩擦。初态 $1.0\ \mathrm L$、$250\ \mathrm K$，上限对应体积为 $1.4\ \mathrm L$。`,
+      field,
+      [
+        ['标出初态'],
+        [
+          '检查 320 K',
+          tex`自由缓移时气体等压变化。若尚未触及，体积为 $1.0\times\dfrac{320}{250}\ \mathrm L=1.28\ \mathrm L$，确实小于上限。`,
+        ],
+        [
+          '找出临界态',
+          tex`由 $V/T$ 不变，刚触及时 $T=250\times 1.4\ \mathrm K=350\ \mathrm K$。这是等压段的终点，也是继续加热时等容段的起点。`,
+        ],
+        [
+          '延长加热',
+          tex`横轴只画加热附近的温区。若继续加热到 $420\ \mathrm K$，体积固定，压强升至原来的 $420/350=1.20$ 倍。挡板的作用力随压强增大。`,
+        ],
+      ],
+      284
+    )
+
+    workFigure(
+      'P24-2_0',
+      '气体被无摩擦活塞封在下方。上方大气压恒定，活塞未触及挡板。',
+      (i) => {
+        return (
+          txt(180, 23, '只考察碰到挡板以前的过程') +
+          lift(78, 185, 85, 1, i === 2 ? 93 : 67, 115, 0, false, i === 2) +
+          panel(194, 115, 138, 15, 'ochre') +
+          rep(2, (k) => arrow(209 + k * 108, 69, 209 + k * 108, 114, blue, 2.7, 8)) +
+          txt(263, 59, '大气压力', blue, 15) +
+          arrow(264, 123, 264, 179, brick, 2.7, 8) +
+          txt(299, 166, '重力', brick, 15) +
+          (i ? arrow(211, 179, 211, 132, teal, 2.7, 8) + txt(221, 203, '气体推力', pine, 14) : '') +
+          txt(
+            180,
+            239,
+            !i
+              ? '右侧先标两个向下的力，长度仅示意'
+              : i === 1
+                ? '缓慢滑动时，向上推力与向下的力平衡'
+                : '向下的力与活塞面积不变，压强近似不变',
+            i === 2 ? pine : edge,
+            14
+          )
+        )
+      },
+      [
+        [
+          '只看活塞',
+          tex`活塞上方的压力为 $p_0S$，还受自身重力 $mg$。未碰到挡板，两力之和由下方气体压力 $pS$ 平衡。箭头只表示方向。`,
+        ],
+        ['再看气体', tex`$p=p_0+mg/S$。外载不变，活塞能自由缓慢上移，气体近似等压。温度升高时体积增大。`],
+      ],
+      255
+    )
+
+    workFigure(
+      'P24-2_1',
+      '活塞静止。质量 4 kg，面积 20 cm²，上方大气压 100 kPa。',
+      (i) => {
+        if (!i)
+          return (
+            txt(180, 23, '下方气体密闭　活塞没有接触挡板') +
+            panel(26, 126, 308, 17, 'ochre') +
+            panel(145, 97, 70, 29, 'slate', 3) +
+            txt(180, 117, '4 kg', ivory, 15) +
+            txt(94, 55, '上方大气', blue, 15) +
+            txt(262, 55, 'g ＝ 10 m/s²', edge, 15) +
+            txt(85, 89, '100 kPa', blue, 16) +
+            txt(180, 184, '活塞面积 20 cm²', edge, 16) +
+            txt(180, 241, '取活塞为研究对象，标出已知量', pine, 14)
+          )
+        return (
+          txt(180, 24, '三个力沿竖直方向，平移到三列比较') +
+          dash(18, 126, 342, 126, gray, 1.4) +
+          rep(3, (j) => {
+            const x = 65 + 115 * j,
+              v = [200, 40, -240][j],
+              c = [blue, brick, pine][j]
+            return (
+              (i === 2 || j < 2
+                ? arrow(x, 126, x, 126 + 0.315 * v, c, 3.2, j === 1 ? 6 : 10)
+                : txt(x, 98, '？', pine, 22)) +
+              o(x, 126, 3.2, ivory, c, 1.8) +
+              (j < 2 ? txt(x, 89, j ? '重力' : '大气压力', c, 15) : '') +
+              (j === 2 ? txt(x, 157, '气体推力', c, 15) : '') +
+              txt(x, 215, i === 1 && j === 2 ? '？' : Math.abs(v) + ' N', c, 16)
+            )
+          }) +
+          txt(
+            180,
+            247,
+            i === 2 ? '下方气压 ＝ 240 N ÷ 0.002 m² ＝ 120 kPa' : '向下合力为大气压力与重力之和',
+            i === 2 ? brick : pine,
+            14
+          )
+        )
+      },
+      [
+        [
+          '压强换成压力',
+          tex`$S=20\times10^{-4}\ \mathrm{m^2}=0.002\ \mathrm{m^2}$。大气压力 $p_0S=200\ \mathrm N$，重力 $mg=40\ \mathrm N$。`,
+        ],
+        [
+          '还原气体压强',
+          tex`向上推力为 $200+40=240\ \mathrm N$。用推力除以面积得 $p=1.2\times10^5\ \mathrm{Pa}=120\ \mathrm{kPa}$。箭长按力的大小绘制。`,
+        ],
+      ],
+      263
+    )
+
+    function chart(i) {
+      const x = (T) => 48 + (T - 250) * 0.94,
+        y = (V) => 197 - (V - 1.5) * 77
+      return (
+        txt(180, 22, '体积随加热温度的变化') +
+        arrow(48, 196, 48, 36, ink, 1.6, 7) +
+        arrow(48, 197, 338, 197, ink, 1.6, 7) +
+        txt(75, 47, 'V / L', ink, 14) +
+        txt(265, 243, 'T / K', ink, 14) +
+        rep(
+          2,
+          (j) =>
+            dash(48, y(j + 2), 333, y(j + 2), j ? brick : gray, 1.4) + txt(31, y(j + 2) + 5, j + 2, edge, 15)
+        ) +
+        [300, 450, 540]
+          .map((T, j) =>
+            j === 1 && !i
+              ? ''
+              : l(x(T), 192, x(T), 201, ink, 1.4) + txt(x(T), 220, T, j === 1 ? brick : edge, 14)
+          )
+          .join('') +
+        (i
+          ? l(x(300), y(2), x(450), y(3), teal, 3) +
+            dash(x(450), y(3), x(450), 193, brick, 1.4) +
+            l(x(450), y(3), x(540), y(3), brick, 3.1) +
+            o(x(450), y(3), 4, ivory, brick, 2) +
+            txt(242, 62, '等容', brick, 15) +
+            label(128, 99, '等压', pine, 15)
+          : txt(228, 68, '限位体积 3 L', brick, 15)) +
+        o(x(300), y(2), 4, ivory, ink, 2.3) +
+        txt(
+          180,
+          271,
+          i === 2
+            ? '末压 ＝ 100 kPa × 540 ÷ 450 ＝ 120 kPa'
+            : i === 1
+              ? '临界温度 450 K，末温更高'
+              : '初压 100 kPa　加热到 540 K',
+          i === 2 ? brick : pine,
+          14
+        )
+      )
+    }
+    workFigure(
+      'P24-2_2',
+      '从 300 K 加热到 540 K，初始体积 2 L，活塞在 3 L 处被挡住。',
+      chart,
+      [
+        [
+          '连接两个阶段',
+          tex`等压段 $V/T$ 一定。体积增至 $3\ \mathrm L$ 时，温度为 $300\times 3/2=450\ \mathrm K$。横轴只画出所需温区。`,
+        ],
+        [
+          '沿等容段计算',
+          tex`到限位时气压仍为 $100\ \mathrm{kPa}$。用 $p/T$ 不变，取 $450\ \mathrm K$ 为这一段的初温，得末压 $120\ \mathrm{kPa}$。`,
+        ],
+      ],
+      288
+    )
+
+    function stopper(i) {
+      if (i === 3) {
+        const x = (V) => 51 + 204 * V,
+          y = (P) => 200 - P * 0.94
+        return (
+          txt(180, 22, '气体做功等于过程线下的面积') +
+          r(x(1), y(120), x(1.2) - x(1), y(0) - y(120), '#ffdc86') +
+          arrow(51, 200, 51, 32, ink, 1.55, 7) +
+          arrow(51, 200, 341, 200, ink, 1.55, 7) +
+          txt(95, 46, 'p / kPa', ink, 14) +
+          [120, 150]
+            .map((z) => dash(51, y(z), x(1.2), y(z), gray, 1.4) + txt(28, y(z) + 5, z, edge, 14))
+            .join('') +
+          [0, 1, 1.2].map((v) => l(x(v), 196, x(v), 204, ink, 1.45) + txt(x(v), 223, v, edge, 14)).join('') +
+          txt(218, 245, 'V / L', ink, 14) +
+          l(x(1), y(120), x(1.2), y(120), teal, 3.1) +
+          l(x(1.2), y(120), x(1.2), y(150), brick, 3.1) +
+          txt(153, 138, '等压膨胀', pine, 15) +
+          txt(153, 170, '体积增加 0.20 L', ink, 15) +
+          txt(180, 273, '做功　120 kPa × 0.20 L ＝ 24 J', brick, 15)
+        )
+      }
+      return (
+        txt(180, 23, 'S ＝ 50 cm²　m ＝ 10 kg　大气压 100 kPa') +
+        lift(82, 191, 88, 4.75, i ? 24 : 20, 24, 10, false, i > 0, i === 2) +
+        dim(23, 191, 23, 191 - (i ? 24 : 20) * 4.75, ink) +
+        txt(81, 230, i ? '24 cm' : '20 cm', edge, 15) +
+        badge(
+          253,
+          85,
+          ['300 K', '360 K', '450 K'][i],
+          ['初态', '刚触及', '压紧后'][i],
+          i ? 'clay' : 'slate',
+          128,
+          71
+        ) +
+        txt(253, 161, i === 2 ? '气压 150 kPa' : i ? '气压 120 kPa' : '上限 24 cm', edge, 15) +
+        txt(253, 202, i === 2 ? '气压增加 30 kPa' : i ? '挡板压力为零' : '末温 450 K', ink, 15) +
+        txt(
+          180,
+          270,
+          i === 2
+            ? '挡板向下施力 150 N'
+            : i === 1
+              ? '临界态是等压段终点，也是等容段起点'
+              : '缓慢加热　重力加速度取 10 m/s²',
+          i === 2 ? brick : pine,
+          15
+        )
+      )
+    }
+    workFigure(
+      'P24-2_3',
+      '气柱初高 20 cm，上限 24 cm。活塞质量 10 kg，气体从 300 K 加热到 450 K。',
+      stopper,
+      [
+        [
+          '确定临界态',
+          tex`$S=0.005\ \mathrm{m^2}$。自由移动时 $p=p_0+mg/S=120\ \mathrm{kPa}$。上限与初始高度之比为 $24/20$，故临界温度为 $360\ \mathrm K$。`,
+        ],
+        [
+          '比较两态的推力',
+          tex`气体继续等容升温，末压 $p'=120\times450/360=150\ \mathrm{kPa}$。挡板向下压住活塞，$N=(p'-p)S=150\ \mathrm N$。`,
+        ],
+        [
+          '只在移动时做功',
+          tex`$V_1=Sh_1=1.0\ \mathrm L$，$V_2=1.2\ \mathrm L$。等压段气体做功 $p(V_2-V_1)=24\ \mathrm J$。等容段图线竖直，气体没有体积功。`,
+        ],
+      ],
+      289
+    )
+
+    workFigure(
+      'P24-2_4',
+      '从初态开始冷却，活塞下方支架对应 4 L。继续冷却到 240 K。',
+      (i) => {
+        return (
+          txt(180, 23, '下方限位　活塞横截面积 100 cm²') +
+          lift(83, 196, 94, 21, i ? 4 : 5, 4, 0, true, false, i === 2) +
+          txt(83, 233, i ? '4 L' : '5 L', edge, 16) +
+          strip(
+            166,
+            60,
+            185,
+            [
+              ['阶段', '温度', '压强'],
+              ['初态', '400 K', '120 kPa'],
+              ['刚接触', i ? '320 K' : '？', i ? '120 kPa' : '？'],
+              ['末态', '240 K', i === 2 ? '90 kPa' : '？'],
+            ],
+            [54, 59, 72],
+            (r) => r === i + 1,
+            33
+          ) +
+          (i === 2 ? rep(2, (j) => arrow(37 + 92 * j, 152, 37 + 92 * j, 94, brick, 2.7, 9)) : '') +
+          txt(
+            180,
+            269,
+            i === 2
+              ? '支架向上托，支持力合计 300 N'
+              : i === 1
+                ? '从这一刻起，活塞不能再下移'
+                : '支架只在下方，活塞先自由下移',
+            i === 2 ? brick : pine,
+            15
+          )
+        )
+      },
+      [
+        [
+          '先恒压冷却',
+          tex`外载不变，活塞先自由下移。刚接触支架时 $T=400\times 4/5=320\ \mathrm K$，气压仍为 $120\ \mathrm{kPa}$。`,
+        ],
+        [
+          '补足减少的推力',
+          tex`等容冷却到 $240\ \mathrm K$ 后，$p=120\times240/320=90\ \mathrm{kPa}$。气体推力减少，支架向上补足 $N=(120-90)\times10^3\times0.010\ \mathrm N=300\ \mathrm N$。`,
+        ],
+      ],
+      286
+    )
+  }
+
+  {
+    function grains(cx, cy, poly) {
+      const piece = (x, y, j) => {
+        const angle = poly ? [25, -16, 5, -27, 16, 36, -9, 38, -31][j] : 0
+        return group(
+          g(
+            x,
+            y,
+            rep(3, (u) => rep(3, (v) => ball((u - 1) * 11, (v - 1) * 8, 3.3, 'azure'))),
+            angle
+          ),
+          'data-orientation="' + angle + '"'
+        )
+      }
+      return (
+        lightTable(cx - 77, cy - 76, 154, 151) +
+        (poly
+          ? rep(
+              2,
+              (j) =>
+                l(cx - 68, cy - 21 + 43 * j, cx + 68, cy - 21 + 43 * j, '#7dada8', 1.4) +
+                l(cx - 22 + 44 * j, cy - 64, cx - 22 + 44 * j, cy + 64, '#7dada8', 1.4)
+            )
+          : '') +
+        (poly
+          ? rep(9, (j) => piece(cx + ((j % 3) - 1) * 44, cy + (Math.floor(j / 3) - 1) * 43, j))
+          : group(
+              rep(11, (u) => rep(15, (v) => ball(cx + (u - 5) * 11, cy + (v - 7) * 8, 3.3, 'azure'))),
+              'data-orientation="0"'
+            ))
+      )
+    }
+    function capillary(cx, base, radius, height, wet = true, blind = false) {
+      const y = base - height,
+        a = cx - radius,
+        b = cx + radius,
+        d = wet ? 1 : -1
+      const edgeY = y - d * radius
+      const line = `M${a} ${edgeY}A${radius} ${radius} 0 0 ${wet ? 0 : 1} ${b} ${edgeY}`
+      return group(
+        thermalBath(cx - 72, 37, 144, 163, base) +
+          r(a, 39, 2 * radius, 145, '#f4fbf5') +
+          (!blind
+            ? f(line + `L${b} 186H${a}Z`, '#9ad3dc') + p(line, blue, 2.4)
+            : r(a, 40, 2 * radius, 145, '#e9ece7') + txt(cx, 115, '？', edge, 19)) +
+          rep(2, (j) => {
+            const x = j ? b : a - 6
+            return crisp(
+              r(x, 35, 6, 151, ink) +
+                r(x + 1, 35, 4, 150, '#88adb7') +
+                r(x + 2, 35, 2, 150, white) +
+                r(x - 1, 34, 8, 3, ink)
+            )
+          }) +
+          (blind
+            ? ''
+            : dash(cx - 61, base, cx + 61, base, edge, 1.5) +
+              arrow(cx + radius + 21, base, cx + radius + 21, y, brick, 2.3, 7, '', true)),
+        'data-bore="' + radius + '"' + (blind ? '' : ' data-rise="' + height + '"')
+      )
+    }
+    function sheet(cx, top, w, h, dy = 0) {
+      const left = cx - w / 2,
+        bottom = top + h
+      return group(
+        crisp(
+          r(left, top, w, h, '#cdeae4') +
+            rep(10, (k) =>
+              r(
+                left + 1,
+                top + 2 + (k * (h - 5)) / 10,
+                w - 2,
+                h / 16,
+                ['#e4d7e3', '#f5e9b5', '#a2d7d4', '#b5d9e7', '#f9f2d5'][k % 5]
+              )
+            )
+        ) +
+          rep(2, (j) => panel(left - 6 + j * (w + 1), top, 6, h + dy + 12, 'slate', 2)) +
+          panel(left - 9, top - 7, w + 18, 10, 'slate') +
+          panel(left - 10, bottom - 5, w + 20, 11, 'ochre', 3) +
+          screw(left - 4, bottom) +
+          screw(left + w + 4, bottom),
+        'data-span="' + w + '" data-film-height="' + h + '"'
+      )
+    }
+    function cut(x, y, force, show) {
+      return (
+        crisp(r(x - 14, y, 28, 75, '#b7e4e1') + r(x - 14, y, 3, 75, teal) + r(x + 11, y, 3, 75, teal)) +
+        o(x, y + 81, 19, '#efbc72', ink, 2) +
+        o(x - 5, y + 76, 6, '#ffe6a2', 'none', 0) +
+        rep(2, (k) => {
+          const a = x + (k ? 13 : -13)
+          return show
+            ? arrow(a, y + 65, a, y + 14, brick, 2.6, 8) + txt(x + (k ? 50 : -50), y + 33, force, brick, 14)
+            : ''
+        })
+      )
+    }
+    function field(i) {
+      if (i === 0)
+        return (
+          rep(2, (j) => {
+            const x = 90 + j * 180
+            return (
+              txt(x, 23, j ? '多晶体局部' : '单晶体局部') +
+              grains(x, 113, j) +
+              txt(x, 218, j ? '晶粒取向不同' : '排列取向一致', edge, 14)
+            )
+          }) + txt(180, 250, '不同方向的性质能否相互平均？', pine, 15)
+        )
+      if (i === 1) {
+        const r0 = 43,
+          d = r0 * 2 ** (-1 / 3)
+        const droplet = (x, y, radius) =>
+          group(
+            o(x, y, radius, '#92cfd4', blue, 2.1) +
+              arc(x, y, radius - 4, 182, 268, white, 4) +
+              arc(x, y, radius - 4, 25, 100, '#62acae', 4) +
+              dot(x - radius * 0.31, y - radius * 0.42, 4, ivory),
+            'data-droplet="' + radius + '"'
+          )
+        return (
+          txt(180, 24, '自由液滴　重力对形状的影响很小') +
+          droplet(94, 81, d) +
+          droplet(94, 159, d) +
+          arrow(145, 121, 192, 121, teal, 2.5, 9) +
+          droplet(261, 121, r0) +
+          txt(94, 221, '原来两滴', edge) +
+          txt(261, 221, '合成一滴', edge) +
+          txt(180, 253, '总体积相同，合并后总表面积减小', pine, 15)
+        )
+      }
+      if (i === 2)
+        return rep(2, (j) => {
+          const x = 90 + 180 * j
+          return (
+            txt(x, 22, j ? '不浸润' : '浸润') +
+            capillary(x, 117, 14, j ? -40 : 40, !j) +
+            txt(x, 239, j ? '凸液面　下降' : '凹液面　升高', edge, 15)
+          )
+        })
+      return (
+        txt(180, 23, '肥皂膜的活动边　L ＝ 0.10 m') +
+        sheet(94, 57, 119, 93) +
+        dim(34.5, 180, 153.5, 180, edge) +
+        txt(94, 200, 'L', edge, 16) +
+        cut(264, 62, '2 mN', true) +
+        txt(264, 198, '侧面放大', edge, 14) +
+        txt(180, 240, 'γ ＝ 0.02 N/m　合力 4 mN', brick, 16)
+      )
+    }
+    fieldFigure(
+      'P24-3',
+      '晶粒取向、液面形状与表面张力',
+      '两幅都是局部排列的平面示意。单晶体沿不同方向的某些性质可能不同。若晶粒取向杂乱，多晶体在宏观上也可表现出各向同性。',
+      field,
+      [
+        ['比较晶粒'],
+        [
+          '自由液滴',
+          '给定总体积时，两个球的总表面积大于一个球的表面积。液体的表面张力使表面有收缩趋势。自由小液滴在重力影响很小时接近球形。',
+        ],
+        [
+          '接触管壁',
+          '同一液体换用不同管壁。浸润时，管内液面边缘高、中间低，管内液面上升。不浸润时，接触处拉力的竖直分量向下，液面下降。管径与高度分别放大。',
+        ],
+        [
+          '薄膜两面',
+          tex`右图沿活动边看去，圆形是杆的横截面。膜的厚度已放大。两个表面都沿膜面垂直于活动边向内拉，总拉力为 $F=2\gamma L=0.004\ \mathrm N$。`,
+        ],
+      ],
+      271
+    )
+
+    function thermal(i) {
+      if (!i)
+        return (
+          txt(180, 23, '同一块样品　从中心沿不同方向测量') +
+          lightTable(14, 45, 172, 157) +
+          rep(3, (j) => o(100, 122, 56 - 13 * j, ['#b2dcc8', '#f2d481', '#f5a578'][j], ivory, 1.3)) +
+          ball(100, 122, 10, 'clay') +
+          rep(8, (j) => o(...xy(100, 122, 57, 45 * j), 4.5, white, ink, 1.7)) +
+          txt(268, 92, '等距测点') +
+          txt(268, 128, '导热性能') +
+          txt(268, 159, '各向相同') +
+          txt(180, 236, '测点用空心圆标记　仅示意方向', edge, 14)
+        )
+      return (
+        txt(180, 22, i === 1 ? '放大看一种可能的结构' : '分开判断晶粒内部和整块样品') +
+        grains(97, 118, true) +
+        (i === 1
+          ? txt(263, 81, '各小块内部') + txt(263, 117, '规则排列') + txt(263, 154, '取向不同', pine, 15)
+          : rep(6, (k) => arrow(264, 119, ...xy(264, 119, 52, 60 * k), teal, 2.15, 8)) +
+            txt(264, 202, '宏观平均', pine, 15)) +
+        txt(
+          180,
+          240,
+          i === 1 ? '多晶体也可能有这样的导热表现' : '仅有宏观各向同性，不能排除多晶体',
+          i === 2 ? brick : pine,
+          15
+        )
+      )
+    }
+    workFigure(
+      'P24-3_0',
+      '沿不同方向测量同一块固态样品的导热性能，结果相同。',
+      thermal,
+      [
+        ['寻找反例', '画出一种内部结构。每一个小晶粒里都有规则排列，但各晶粒的排列方向并不一致。'],
+        [
+          '区分尺度',
+          '若大量晶粒取向杂乱，各晶粒沿不同方向的导热差异可能相互平均。多晶体也可表现出宏观各向同性，仅凭这一现象不能确定样品为非晶体。',
+        ],
+      ],
+      257
+    )
+
+    workFigure(
+      'P24-3_1',
+      '玻璃毛细管下端浸入水中，已知水能润湿管壁。',
+      (i) => {
+        if (i !== 1)
+          return (
+            txt(180, 22, '竖直玻璃细管与水') +
+            capillary(100, 144, 20, 58, true, !i) +
+            txt(269, 68, i ? '边缘高' : '水润湿玻璃', edge, 15) +
+            txt(269, 110, i ? '中间低' : '边缘与中间', i ? blue : edge, 15) +
+            txt(269, 143, i ? '形成凹液面' : '哪边高？', i ? blue : edge, 15) +
+            txt(269, 186, i ? '管内液面升高' : '管内外？', i ? brick : edge, 15) +
+            txt(180, 240, i ? '虚线标记外液面，水平和竖直分别放大' : '问号遮住管内的水面', pine, 14)
+          )
+        return (
+          txt(180, 22, '放大玻璃管内的接触区域') +
+          crisp(
+            r(98, 50, 13, 137, ink) +
+              r(101, 50, 7, 137, '#8abdc8') +
+              r(249, 50, 13, 137, ink) +
+              r(251, 50, 7, 137, '#8abdc8')
+          ) +
+          f('M111 84 Q180 159 249 84V187H111Z', '#9bd8e0') +
+          p('M111 84 Q180 159 249 84', blue, 2.7) +
+          rep(2, (k) => {
+            const sign = 2 * k - 1,
+              x = 180 + sign * 69
+            return (
+              arrow(x, 84, x + sign * 35, 46, brick, 2.8, 9) +
+              dash(x, 84, x, 45, teal, 1.6) +
+              dot(x, 84, 4, ink)
+            )
+          }) +
+          txt(180, 165, '水', ink, 16) +
+          txt(180, 229, '接触处的拉力有向上的分量', pine, 15)
+        )
+      },
+      [
+        [
+          '沿液面作切线',
+          '玻璃能被水润湿，接触管壁处液面较高，中间较低。红箭头表示切向拉力，绿色虚线标出竖直方向。接触角只作示意。',
+        ],
+        [
+          '判断高度差',
+          '一圈拉力的水平分量相互抵消，竖直分量合起来向上，能托起一段液柱。因此管内凹液面高于外液面。',
+        ],
+      ],
+      255
+    )
+
+    workFigure(
+      'P24-3_2',
+      '肥皂膜有一条长 8 cm 的活动边，表面张力系数为 0.025 N/m。',
+      (i) => {
+        return (
+          txt(180, 24, '肥皂膜　γ ＝ 0.025 N/m') +
+          sheet(91, 64, 113, 100) +
+          dim(34.5, 193, 147.5, 193, edge) +
+          txt(91, 215, i ? '0.08 m' : '8 cm', edge, 15) +
+          (i
+            ? cut(262, 71, '2 mN', i === 2) + txt(262, 207, '活动边横截面', edge, 14)
+            : txt(260, 92, '下方金色细杆') +
+              txt(260, 132, '能沿框滑动') +
+              txt(260, 175, '拉力多大？', brick, 15)) +
+          txt(
+            180,
+            252,
+            i === 2
+              ? '两个表面拉力同向，合力为 4 mN'
+              : i === 1
+                ? '每个表面拉力 0.025 × 0.08 N ＝ 2 mN'
+                : '忽略边缘效应',
+            i === 2 ? brick : pine,
+            15
+          )
+        )
+      },
+      [
+        [
+          '每个表面',
+          tex`沿杆看横截面，膜的厚度已放大。每个表面与杆相接的边长均为 $0.08\ \mathrm m$，一个表面的拉力 $\gamma L=0.002\ \mathrm N$。`,
+        ],
+        ['两面相加', tex`薄膜两边都有液面，两个拉力同向相加，$2\gamma L=0.004\ \mathrm N=4\ \mathrm{mN}$。`],
+      ],
+      269
+    )
+
+    function rod(i) {
+      const y = i === 3 ? 172 : 106
+      return (
+        txt(180, 23, '竖直框　杆长 10 cm　质量 0.40 g') +
+        sheet(91, 54, 132, y - 54, i === 3 ? 0 : 66) +
+        (i === 3
+          ? dash(21, 106, 161, 106, brick, 2.1) +
+            dim(179, 106, 179, 172, brick) +
+            txt(209, 145, '5 cm', brick, 15)
+          : '') +
+        (i === 0
+          ? txt(261, 75, 'γ ＝ 0.030 N/m') +
+            txt(261, 119, 'g ＝ 10 m/s²') +
+            txt(261, 162, '下杆可移动', edge, 15)
+          : i === 3
+            ? arrow(270, 91, 270, 157, teal, 2.9, 10) + txt(300, 186, '2 mN', pine, 16)
+            : rep(i === 1 ? 2 : 3, (k) => {
+                const x = [213, 261, 315][k],
+                  force = [-6, 4, 2][k],
+                  c = [blue, brick, pine][k]
+                return group(
+                  arrow(x, 125, x, 125 + 12 * force, c, 2.6, 8) +
+                    o(x, 125, 3.2, ivory, c, 1.6) +
+                    txt(x, 202, ['膜力', '重力', '外力'][k], c, 14) +
+                    txt(x, 227, Math.abs(force) + '', c, 16),
+                  'data-down-mn="' + force + '"'
+                )
+              })) +
+        (i < 3 ? txt(91, 220, i ? '力的单位 mN' : '无摩擦', edge, 14) : txt(91, 220, '向下匀速', edge, 14)) +
+        txt(
+          180,
+          259,
+          !i
+            ? '求保持静止的外力'
+            : i === 1
+              ? '薄膜向上拉，大小超过了重力'
+              : i === 2
+                ? '外力应向下，三个力合力为零'
+                : '外力做正功 2 mN × 0.05 m ＝ 1.0 × 10⁻⁴ J',
+          i > 1 ? brick : pine,
+          14
+        )
+      )
+    }
+    workFigure(
+      'P24-3_3',
+      '竖直线框中水平杆可沿两侧移动，杆的上方有肥皂膜。',
+      rod,
+      [
+        [
+          '分列两个已知力',
+          tex`$F_{\text{膜}}=2\gamma L=6.0\ \mathrm{mN}$，方向向上。重力 $mg=0.40\times10^{-3}\times10\ \mathrm N=4.0\ \mathrm{mN}$，方向向下。各力箭头平移分开画。`,
+        ],
+        [
+          '补足平衡力',
+          '已知两个力的合力向上，大小为 2 mN。要使细杆静止或竖直向下匀速移动，需要向下施加 2 mN 的外力。',
+        ],
+        [
+          '单独算外力的功',
+          tex`外力和位移同向，$W=2.0\times10^{-3}\times0.05\ \mathrm J=1.0\times10^{-4}\ \mathrm J$。重力也做正功。合力为零，合力的功才是零。`,
+        ],
+      ],
+      276
+    )
+
+    function cap(i) {
+      if (i === 3)
+        return (
+          txt(180, 24, '只把管子内径减半') +
+          rep(2, (j) => {
+            const x = 90 + 180 * j
+            return (
+              capillary(x, 160, j ? 10 : 20, j ? 50 : 25, true) +
+              txt(x, 231, j ? '半径 r/2　高度 2h' : '半径 r　高度 h', j ? brick : pine, 14)
+            )
+          }) +
+          txt(180, 268, '同一种液体，两个管壁都被完全浸润', edge, 14)
+        )
+      return (
+        txt(180, 24, '完全浸润　忽略弯月面体积') +
+        capillary(95, 159, 19, 68, true) +
+        txt(147, 130, 'h', brick, 17) +
+        (i === 0
+          ? txt(265, 75, '管内半径 r') +
+            txt(265, 117, '单位长度拉力 γ') +
+            txt(265, 160, '液体密度 ρ', edge, 15)
+          : o(262, 108, 44, '#caebe9', brick, 2.9) +
+            dot(262, 108, 3, ink) +
+            dim(262, 108, 306, 108, ink) +
+            txt(283, 99, 'r', ink, 16) +
+            txt(262, 179, '俯视管口', edge, 14) +
+            txt(262, 207, i === 1 ? '周长 2πr' : '面积 πr²', brick, 16)) +
+        txt(
+          180,
+          244,
+          i === 2
+            ? '液柱重力 ρgπr²h 与向上合力平衡'
+            : i === 1
+              ? '拉力沿一圈接触线，向上合力 2πrγ'
+              : '接触线处的拉力竖直向上',
+          pine,
+          15
+        ) +
+        (i === 2 ? txt(180, 273, 'h ＝ 2γ / (ρgr)', brick, 17) : '')
+      )
+    }
+    workFigure(
+      'P24-3_4',
+      '竖直毛细管被液体完全浸润。从外液面向上量高度，管径另行放大。',
+      cap,
+      [
+        ['沿圆周累计', tex`按题设，一圈接触线长为 $2\pi r$，各处拉力都竖直向上，总拉力为 $2\pi r\gamma$。`],
+        [
+          '与液柱重力平衡',
+          tex`取外液面以上的液柱，大气压影响抵消。液柱重力为 $\rho g\pi r^2h$。令它等于 $2\pi r\gamma$，约去 $\pi r$，得 $h=\dfrac{2\gamma}{\rho gr}$。`,
+        ],
+        [
+          '改变管径',
+          tex`本图中两根管均完全浸润，管径和高度分别用相同的比例绘制。当密度、表面张力系数和重力加速度都不变时，$h$ 与 $r$ 成反比。内径减半，半径也减半，高度变为原来的两倍。`,
+        ],
+      ],
+      291
+    )
+  }
 })()

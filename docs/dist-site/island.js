@@ -18960,6 +18960,4716 @@ handlers.showWork = (el) => {
   )
 })()
 ;
+// paper-organic.js
+'use strict'
+// Diagrams for named chemistry papers. Each source is drawn from its
+// own conditions. A preview (step zero) has no solution layer.
+;(() => {
+  const {
+    ink,
+    edge,
+    gray,
+    light,
+    line,
+    ivory,
+    white,
+    pine,
+    teal,
+    mint,
+    fog,
+    ice,
+    blue,
+    sea,
+    brick,
+    orange,
+    rust,
+    peach,
+    warm,
+    honey,
+    sun,
+    plum,
+    rep,
+    p,
+    l,
+    o,
+    g,
+    f,
+    crisp,
+    r,
+    dot,
+    t,
+    label,
+    tag,
+    chip,
+    dash,
+    arrow,
+    xy,
+    arc,
+    tile,
+    ball,
+    panel,
+    shelf,
+    split,
+  } = islandInk
+  const {} = inkMachines
+  const { vessel, tube, conical, volumetric, bubbles, sediment, burette, droplet, glass, rim, clear, shade } =
+    inkLab
+  const { polygon, skeleton, ring, bond, species } = inkBonds
+  const paper = '#f5faf7',
+    night = '#143741'
+  const badge = (x, y, msg, w = 0, c = pine, b = fog, n = 14) => tag(x, y, msg, c, n, w, b)
+  const head = (msg, w = 0) => badge(180, 24, msg, w)
+  const foot = (y, msg, c = pine, n = 14) => t(180, y, msg, c, n)
+  const left = (x, y, msg, c = ink, n = 14) => t(x, y, msg, c, n, 'start')
+  const right = (x, y, msg, c = ink, n = 14) => t(x, y, msg, c, n, 'end')
+  const pin = (x, y) =>
+    crisp(r(x - 2, y - 2, 5, 5, ink) + r(x - 1, y - 1, 3, 3, light) + r(x - 1, y - 1, 1, 1, white))
+  function screen(x, y, w, h, hue = 'slate', bg = night) {
+    return (
+      panel(x, y, w, h, hue) +
+      crisp(
+        chip(x + 4, y + 4, w - 8, h - 8, ink) +
+          r(x + 6, y + 6, w - 12, h - 12, bg) +
+          r(x + 7, y + 6, w - 14, 1.5, bg === night ? '#355e62' : light)
+      )
+    )
+  }
+  function dots(x, y, n, hue = 'jade', radius = 7, step = 16) {
+    return rep(n, (j) => ball(x + step * (j - (n - 1) / 2), y, radius, hue))
+  }
+  function frac(x, y, top, base, width, c = ink, n = 15) {
+    return t(x, y - 9, top, c, n) + l(x - width / 2, y, x + width / 2, y, c, 1.55) + t(x, y + 21, base, c, n)
+  }
+  const benz = (x, y, s, start = -90, c = ink) => ring(x, y, s, [0, 2, 4], c, c, start)
+  const chain = (pts, double = [], c = ink, accent = c) =>
+    rep(pts.length - 1, (j) =>
+      bond(...pts[j], ...pts[j + 1], double.includes(j) ? 2 : 1, double.includes(j) ? accent : c)
+    )
+
+  // Trim a bond to the ends of its two printed atom labels.
+  function link(x, y, u, v, n = 1, c = ink, a = 8, b = 8, gap = 4) {
+    const len = Math.hypot(u - x, v - y),
+      dx = (u - x) / len,
+      dy = (v - y) / len
+    return bond(x + a * dx, y + a * dy, u - b * dx, v - b * dy, n, c, gap)
+  }
+
+  // The empirical formula fixes a ratio. No molecular multiplier or
+  // sample amount is supplied by the question.
+  {
+    function packet(x, y, name, hue) {
+      return g(
+        x,
+        y,
+        panel(-40, -22, 80, 54, hue) +
+          panel(-16, -30, 32, 11, hue) +
+          r(-9, -27, 18, 5, night) +
+          pin(-33, -15) +
+          pin(32, -15) +
+          chip(-23, -9, 46, 29, ivory) +
+          t(0, 12, name, ink, 17)
+      )
+    }
+    examFigure(
+      'C2023-上海-8',
+      '甲、乙两种有机物有相同的最简式',
+      (i) => {
+        if (!i)
+          return (
+            head('已知两种有机物的最简式相同') +
+            packet(80, 90, '甲', 'jade') +
+            packet(280, 90, '乙', 'ochre') +
+            arrow(126, 94, 234, 94, teal, 2, 8, '', true) +
+            t(180, 77, '比较', edge, 14) +
+            foot(158, '分子组成　　元素含量　　燃烧耗氧') +
+            foot(197, '什么量一定相同？', edge)
+          )
+        if (i === 1)
+          return (
+            head('从最简式到分子式，倍数可以不同') +
+            t(180, 65, '最简式中碳的相对质量为 a，式量为 b', ink, 14) +
+            rep(2, (j) => {
+              const y = 110 + j * 48
+              return (
+                t(30, y, j ? '乙' : '甲', ink, 15) +
+                t(87, y, j ? 'm 倍' : 'n 倍', edge, 15) +
+                arrow(123, y - 5, 163, y - 5, teal, 2) +
+                t(208, y, j ? '碳 ma' : '碳 na', blue, 15) +
+                t(295, y, j ? '总 mb' : '总 nb', ink, 15)
+              )
+            }) +
+            foot(199, '两项都随同一个倍数变化')
+          )
+        return (
+          head('比较碳的质量分数') +
+          rep(2, (j) => {
+            const x = 95 + 170 * j
+            return (
+              t(x, 65, j ? '乙' : '甲', ink, 15) +
+              frac(x, 106, j ? 'ma' : 'na', j ? 'mb' : 'nb', 59, ink, 16) +
+              arrow(j ? 239 : 121, 128, j ? 207 : 153, 154, teal, 1.9)
+            )
+          }) +
+          badge(180, 170, 'a / b', 79) +
+          foot(206, '分子式可不同，碳的质量分数一定相同')
+        )
+      },
+      [
+        [
+          '写出两种倍数',
+          '最简式表示原子个数的最简整数比。由最简式变到分子式，其中碳的相对质量和整个式量都乘同一个正整数。',
+        ],
+        [
+          '约去共同因子',
+          String.raw`甲、乙的碳质量分数分别为 $\dfrac{na}{nb}$ 和 $\dfrac{ma}{mb}$，都等于 $a/b$。题目没有限定取样量，不能直接比较燃烧耗氧总量。`,
+        ],
+      ],
+      225
+    )
+  }
+
+  {
+    function isomerList() {
+      const structures = [
+        'OHC—C*H(CH₃)—CH＝CH—CH₃',
+        'OHC—C*H(CH₃)—CH₂—CH＝CH₂',
+        'OHC—C*H(CH₃)—C(CH₃)＝CH₂',
+        'OHC—C*H(CH₂CH₃)—CH＝CH₂',
+        'OHC—CH₂—C*H(CH₃)—CH＝CH₂',
+      ]
+      return (
+        head('按手性碳与醛基的相对位置分类') +
+        rep(5, (j) => {
+          const y = 61 + 32 * j
+          return (
+            panel(19, y - 16, 25, 22, j === 4 ? 'ochre' : 'jade') +
+            label(31, y, j + 1, ink, 14) +
+            left(57, y, structures[j], j === 4 ? brick : ink, 15)
+          )
+        }) +
+        foot(228, '前四种相邻，最后一种隔一个亚甲基')
+      )
+    }
+    examFigure(
+      'C2023-山东-12',
+      '重排产物 Y 的碳骨架及异构体筛选条件',
+      (i) => {
+        if (!i)
+          return (
+            head('重排产物 Y') +
+            chain(
+              [
+                [57, 121],
+                [107, 92],
+                [157, 121],
+                [207, 92],
+                [257, 121],
+                [307, 92],
+              ],
+              [4]
+            ) +
+            bond(107, 92, 107, 52, 2) +
+            species(107, 52, 'O', brick, 17) +
+            t(180, 158, '筛选 Y 的同分异构体', ink, 15) +
+            foot(193, '同时含醛基、碳碳双键和手性碳') +
+            foot(229, '不计立体异构', edge)
+          )
+        if (i === 1)
+          return (
+            head('Y 为 C₆H₁₀O，不饱和度为 2') +
+            t(180, 65, '一个给醛基，一个给碳碳双键', ink, 14) +
+            bond(131, 139, 231, 139) +
+            bond(180, 96, 180, 181) +
+            species(180, 139, 'C*', teal, 17) +
+            species(114, 139, 'OHC', brick, 15) +
+            species(240, 139, 'R₁', ink, 15) +
+            species(180, 93, 'H', ink, 15) +
+            species(180, 184, 'R₂', ink, 15) +
+            foot(227, '先看相邻的情形，R₁ 和 R₂ 必须不同')
+          )
+        return isomerList()
+      },
+      [
+        [
+          '给手性碳分配支链',
+          String.raw`若手性碳紧挨醛基，其余四个碳分给两个不同的烃基，可按 $1+3$ 或 $2+2$ 分配。其中一个烃基含碳碳双键。图中星号标记手性碳，只表示连接关系。`,
+        ],
+        [
+          '再检查不相邻的情形',
+          String.raw`$1+3$ 有三种，$2+2$ 有乙基和乙烯基相配的一种。手性碳与醛基之间插入一个亚甲基时，还有图中第 5 种。合计五种，不能漏掉支链位置的变化。`,
+        ],
+      ],
+      248
+    )
+  }
+
+  // The optical switch. Both views use the same fused indole drawing.
+  // The spiro C—O edge opens while the nitrogen gains a π bond to carbon.
+  {
+    function spiro(open, i) {
+      const c = i ? brick : ink,
+        z = i ? teal : ink
+      const frame =
+        benz(0, 0, 24) +
+        chain([
+          [20.78, -12],
+          [45, -20],
+          [60, 0],
+        ]) +
+        chain([
+          [33, -42],
+          [45, -20],
+          [63, -37],
+        ]) +
+        chain([
+          [20.78, 12],
+          [45, 20],
+          [45, 43],
+        ]) +
+        bond(45, 20, 60, 0, open ? 2 : 1, open ? z : ink, 4.2) +
+        species(45, 20, 'N', plum, 15) +
+        (open ? species(58, 21, '+', plum, 14) : '')
+      return (
+        frame +
+        (open
+          ? chain(
+              [
+                [60, 0],
+                [86, 0],
+                [108, -13],
+                [130.22, 0],
+              ],
+              [1]
+            ) +
+            benz(151, 12, 24) +
+            bond(130.22, 24, 108, 36) +
+            species(107, 36, 'O⁻', brick, 15)
+          : chain(
+              [
+                [60, 0],
+                [73, -22.52],
+                [99, -22.52],
+                [112, -0.52],
+              ],
+              [1]
+            ) +
+            benz(125, 22, 26, -120) +
+            bond(99, 22, 73, 22) +
+            bond(73, 22, 60, 0, 1, c) +
+            species(73, 22, 'O', brick, 15)) +
+        (i ? o(60, 0, 5, 'none', open ? z : c, 1.5) : '')
+      )
+    }
+    examFigure(
+      'C2023-辽宁-6',
+      '光照下螺吡喃的闭环和开环结构',
+      (i) => {
+        if (i === 2)
+          return (
+            head('两式逐项核对原子数') +
+            rep(2, (j) => {
+              const y = 79 + 73 * j
+              return (
+                t(44, y, j ? '开环' : '闭环', ink, 14) +
+                rep(4, (k) => {
+                  const x = 121 + 57 * k
+                  return (
+                    panel(x - 22, y - 25, 44, 39, ['slate', 'azure', 'iris', 'clay'][k]) +
+                    label(x, y, ['C₁₉', 'H₁₉', 'N', 'O'][k], ink, 15)
+                  )
+                })
+              )
+            }) +
+            foot(205, '分子式均为 C₁₉H₁₉NO') +
+            foot(238, '成键方式不同，互为同分异构体')
+          )
+        return (
+          g(95, 53, spiro(false, i)) +
+          g(95, 157, spiro(true, i)) +
+          t(36, 58, '闭环', ink, 15) +
+          t(36, 162, '开环', ink, 15) +
+          (i
+            ? t(298, 59, 'C—O', brick, 15) + t(298, 162, 'C＝N⁺', teal, 15)
+            : arrow(293, 72, 293, 134, teal, 2) +
+              arrow(311, 134, 311, 72, teal, 2) +
+              t(273, 107, 'hν₁', edge, 14) +
+              t(332, 107, 'hν₂', edge, 14)) +
+          foot(239, i ? '圈出同一个碳，追踪它与 O、N 的连接' : '改变光照，两种结构可以互相转化')
+        )
+      },
+      [
+        [
+          '追踪开环位置',
+          String.raw`闭环时，圈出的碳分别与氧、氮形成单键。开环后它与氧之间的键断开，与氮之间变为双键，氧、氮分别带负电荷和正电荷。`,
+        ],
+        [
+          '比较组成与结构',
+          String.raw`开闭环没有引入或脱去原子，分子式都是 $\ce{C19H19NO}$。两者的原子连接关系不同，符合构造异构的判据。`,
+        ],
+      ],
+      259
+    )
+  }
+
+  // Symmetry in dibenzo-18-crown-6. Hydrogen sites are marked only after
+  // the solution opens. The structure is the free ligand in the paper.
+  {
+    function crownBridge(s, i) {
+      const y = (a) => 110 + s * a
+      const row = [
+        [85.98, y(15)],
+        [120, y(31)],
+        [120, y(62)],
+        [150, y(79)],
+        [180, y(62)],
+        [210, y(79)],
+        [240, y(62)],
+        [240, y(31)],
+        [274.02, y(15)],
+      ]
+      return (
+        chain(row) +
+        [1, 4, 7].map((j) => species(...row[j], 'O', brick, 15)).join('') +
+        (i === 2
+          ? [2, 3, 5, 6]
+              .map((j, k) => {
+                const [x, b] = row[j],
+                  outer = k === 0 || k === 3,
+                  c = outer ? plum : teal
+                return (
+                  dot(x, b, 3.8, c) +
+                  t(
+                    x + (k < 2 ? -1 : 1) * (outer ? 20 : 3),
+                    b + s * (outer ? 3 : 16) + 5,
+                    outer ? 'u' : 'v',
+                    c,
+                    14
+                  )
+                )
+              })
+              .join('')
+          : '')
+      )
+    }
+    function arylPair(i) {
+      return rep(2, (j) => {
+        const x = 60 + j * 240
+        return (
+          benz(x, 110, 30) +
+          (i
+            ? [0, 3, ...(j ? [1, 2] : [4, 5])]
+                .map((n) => {
+                  const theta = -90 + 60 * n
+                  const c = n % 3 ? blue : brick
+                  const [a, b] = xy(x, 110, 48, theta)
+                  return dot(...xy(x, 110, 30, theta), 3.8, c) + t(a, b + 5, n % 3 ? 'b' : 'a', c, 14)
+                })
+                .join('')
+            : '')
+        )
+      })
+    }
+    examFigure(
+      'C2023-辽宁-8',
+      '冠醚 c 的两个芳环和两段醚链',
+      (i) =>
+        (i ? dash(180, 16, 180, 202, light, 1.4) + dash(15, 110, 345, 110, light, 1.4) : '') +
+        arylPair(i) +
+        crownBridge(-1, i) +
+        crownBridge(1, i) +
+        chip(131, 97, 98, 24, paper) +
+        (i === 0
+          ? t(180, 115, '冠醚 c', pine, 15)
+          : i === 1
+            ? t(180, 115, '芳环上的氢', ink, 14)
+            : t(180, 115, '再看亚甲基', ink, 14)) +
+        foot(
+          234,
+          ['观察未与 K⁺ 结合时的分子结构', 'a、b 两类位置各有 4 个芳香氢', 'u、v 两类位置各有 8 个亚甲基氢'][
+            i
+          ]
+        ) +
+        foot(262, ['比较不同位置的氢所处的化学环境', '虚线用于比较结构的对称性', '共有 4 组等效氢'][i], edge),
+      [
+        [
+          '先在芳环上配对',
+          '把图左右、上下分别对照。每个苯环上靠近醚氧取代位置的一对氢记为 a，较远的一对记为 b，两个苯环彼此等效。',
+        ],
+        [
+          '从两端向醚链中部数',
+          String.raw`每段醚链有两类 $\ce{CH2}$。一类紧邻接在苯环上的氧，另一类紧邻中间的氧。按题中的结构对称性，氢谱应有 $2+2=4$ 组峰。`,
+        ],
+      ],
+      282
+    )
+  }
+
+  {
+    function sweetWormwood(x, y) {
+      const twig = g(
+        0,
+        0,
+        crisp(
+          f('M0 0h3v-9h-2v-9h-3v-6h-3v-7h-3v-8h-3v-5h-3v11h3v8h3v7h4v8h2Z', pine) +
+            f('M-4 -22h-7v-4h-6v-4h-5v-3h-5v6h5v5h7v-2h3v5h8Z', teal) +
+            f('M-10 -34v-5h-4v-4h-3v-4h-3v4h1v5h3v4Z', '#4c9f5e') +
+            f('M-5 -25h5v-5h5v-5h2v-4H2v4h-5v5h-4Z', '#428b53') +
+            r(-12, -42, 3, 6, honey) +
+            r(-17, -40, 2, 4, sun) +
+            r(-24, -30, 4, 2, mint)
+        )
+      )
+      return g(
+        x,
+        y,
+        crisp(r(-2, -79, 4, 79, pine) + r(0, -76, 1, 74, '#83bf67')) +
+          rep(5, (j) => g(0, -j * 12, twig, j % 2 ? 51 : -18, 1 - j * 0.06)) +
+          rep(5, (j) => ball(j % 2 ? 3 : -4, -75 - j * 5, 3.2, 'ochre'))
+      )
+    }
+    examFigure(
+      'C2024-山东-7',
+      '青蒿素研究中的分离与结构分析',
+      (i) => {
+        if (!i)
+          return (
+            head('从植物到样品，再到结构信息') +
+            sweetWormwood(65, 144) +
+            conical(182, 145, '#c3d98c', 1.16) +
+            arrow(108, 109, 137, 109, teal, 2) +
+            arrow(226, 109, 253, 109, teal, 2) +
+            screen(260, 73, 72, 66, 'slate') +
+            t(296, 116, '？', ivory, 23) +
+            shelf(21, 145, 340, 8, 'sand') +
+            t(65, 181, '青蒿', ink, 14) +
+            t(182, 181, '提取液', ink, 14) +
+            t(296, 181, '样品分析', ink, 14) +
+            foot(222, '各项研究需要哪些证据？')
+          )
+        if (i === 1)
+          return (
+            head('核磁共振氢谱能说明什么') +
+            screen(21, 52, 152, 109, 'slate') +
+            l(38, 140, 156, 140, '#6ea9ad', 1.4) +
+            p('M40 140H55L56 119L57 140H61L62 98L63 140H68L69 119L70 140H115L116 86L117 140H150', mint, 1.8) +
+            t(61, 84, 'a', ivory, 14) +
+            t(116, 75, 'b', ivory, 14) +
+            left(192, 84, '信号组数', pine, 15) +
+            left(192, 110, '氢的环境种类', edge, 14) +
+            left(192, 144, '积分面积比', pine, 15) +
+            left(192, 170, '对应氢的个数比', edge, 14) +
+            foot(215, '原理示意，未绘制青蒿素实测谱', edge)
+          )
+        return (
+          head('把检测对象与方法配对') +
+          rep(3, (j) => {
+            const y = 68 + j * 49
+            return (
+              t(77, y, ['晶体结构', '官能团', '相对分子质量'][j], ink, 14) +
+              arrow(145, y - 5, 201, y - 5, j === 2 ? brick : teal, 2.1) +
+              t(271, y, ['X 射线衍射', '红外光谱', '质谱信息'][j], j === 2 ? brick : teal, 15)
+            )
+          }) +
+          foot(217, '仅凭氢谱不能直接测出相对分子质量')
+        )
+      },
+      [
+        [
+          '区分峰组与积分',
+          '同一组氢的信号可以裂分为多条细线。判断氢的化学环境要数信号组，确定不同环境下氢的个数比要比较积分面积。',
+        ],
+        [
+          '选择合适的证据',
+          '提取液可经萃取得到。晶体结构和官能团各有相应的分析方法。相对分子质量通常借助质谱中的分子离子信息确定，不能从氢谱直接读出。',
+        ],
+      ],
+      240
+    )
+  }
+
+  // The exam excludes an ether linkage. Heights are omitted: this
+  // schematic marks only the peak positions needed for the argument.
+  {
+    function bandAxis(x, y, name, places, labels, values) {
+      const at = (q) => x + q * 126
+      return (
+        t(x + 63, y - 82, name, ink, 14) +
+        l(x, y, x + 126, y, edge, 1.55) +
+        labels
+          .map((n, j) => {
+            const u = at(j / (labels.length - 1))
+            return l(u, y, u, y + 5, edge, 1.2) + t(u, y + 23, n, edge, 13)
+          })
+          .join('') +
+        places
+          .map((q, j) => {
+            const u = at(q)
+            return (
+              l(u, y - 1, u, y - 44, j === values ? brick : teal, 2.2) +
+              (j === values ? dot(u, y - 48, 3.1, brick) : '')
+            )
+          })
+          .join('')
+      )
+    }
+    examFigure(
+      'C2024-浙江（6月）-9',
+      '含碳氢氧且无醚键的有机物 A 的谱图位置示意',
+      (i) => {
+        if (!i)
+          return (
+            head('A 只含 C、H、O，红外显示无醚键') +
+            bandAxis(29, 144, '质谱　m/z', [60 / 80], ['0', '20', '40', '60', '80'], -1) +
+            bandAxis(204, 144, '氢谱　δ', [0.1, 0.445, 0.585, 0.752], ['4', '3', '2', '1', '0'], -1) +
+            foot(204, '标出一个质谱峰位和氢谱各组位置，不示强度', edge)
+          )
+        if (i === 1)
+          return (
+            head('质荷比 60 的分子离子峰与四组氢信号') +
+            t(180, 67, '先考虑分子式 C₃H₈O', ink, 15) +
+            ['CH₃', 'CH₂', 'CH₂', 'OH']
+              .map((s, j) => {
+                const x = 63 + 78 * j
+                return (
+                  species(x, 110, s, [blue, pine, plum, brick][j], 17) +
+                  (j < 3 ? bond(x + 19, 110, x + 59, 110) : '') +
+                  dots(x, 152, [3, 2, 2, 1][j], ['azure', 'jade', 'iris', 'clay'][j], 6, 14)
+                )
+              })
+              .join('') +
+            foot(204, '1-丙醇有四类氢，每个圆点代表一个氢')
+          )
+        return (
+          head('检查羟基所连碳的位置') +
+          t(86, 76, 'CH₃CH₂CH₂OH', ink, 15) +
+          t(273, 76, 'CH₃CH₂CHO', ink, 15) +
+          arrow(152, 71, 210, 71, teal, 1.9) +
+          t(180, 57, '氧化', teal, 13) +
+          t(180, 116, '伯醇可氧化为丙醛', edge, 14) +
+          badge(99, 159, '醇羟基与钠', 125) +
+          arrow(173, 154, 230, 154, teal, 2) +
+          t(275, 159, 'H₂↑', blue, 17) +
+          foot(205, '羟基上的氢可被钠置换')
+        )
+      },
+      [
+        [
+          '用峰组复核结构',
+          String.raw`题中说明没有醚键。结合质荷比 $60$ 及氢谱四组信号的位置，可判断为 $\ce{CH3CH2CH2OH}$。若为 2-丙醇，两个甲基等效，只有三种氢。`,
+        ],
+        [
+          '由结构判断性质',
+          String.raw`羟基在链端，这种伯醇催化氧化可生成丙醛，无法直接得到丙酮。它的醇羟基能与钠反应放出 $\ce{H2}$。`,
+        ],
+      ],
+      226
+    )
+  }
+
+  // The local task is to connect the two hydrolysis products of isomer I.
+  {
+    function amino(x, y) {
+      return g(
+        x,
+        y,
+        bond(-18, 0, 21, 0) +
+          bond(46, 0, 83, 0) +
+          bond(34, 10, 34, 41) +
+          species(-37, 0, 'H₃C', ink, 16) +
+          species(34, 0, 'CH', ink, 16) +
+          species(104, 0, 'COOH', brick, 15) +
+          species(34, 47, 'NH₂', teal, 15)
+      )
+    }
+    examFigure(
+      'C2025-上海-25',
+      'F 的同分异构体 I 水解得到 J 和 K 的条件',
+      (i) => {
+        if (!i)
+          return (
+            head('第（7）小题　从水解产物寻找 I') +
+            t(28, 81, 'F', ink, 16) +
+            p('M60 103L97 91L119 121L97 151L60 139Z', ink, 2) +
+            bond(96, 99, 112, 121, 1, ink, 4, 1.7) +
+            species(55, 139, 'HN', plum, 15) +
+            bond(97, 151, 111, 170) +
+            left(113, 178, 'COOH', brick, 14) +
+            bond(97, 91, 119, 69.5) +
+            benz(138.92, 58, 23) +
+            t(276, 75, 'I 与 F 同分异构', edge, 14) +
+            arrow(276, 90, 276, 135, teal, 2) +
+            left(292, 118, '水解', edge, 14) +
+            t(276, 160, 'J ＋ K', ink, 16) +
+            foot(205, 'J 为含三个碳的 α-氨基酸') +
+            foot(229, 'K 遇 FeCl₃ 显色，环氢个数比为 2∶2')
+          )
+        if (i === 1)
+          return (
+            head('先确定两个片段的组成') +
+            t(92, 65, 'J　丙氨酸', ink, 14) +
+            g(36, 107, amino(20, 0)) +
+            t(265, 65, 'K　取代酚', ink, 14) +
+            benz(263, 120, 29, 0) +
+            bond(234, 120, 209, 120) +
+            species(201, 120, 'HO', brick, 14) +
+            bond(292, 120, 315, 120) +
+            species(329, 120, 'R', ink, 15) +
+            t(268, 163, '对位取代', edge, 14) +
+            foot(200, 'I 为 C₁₁H₁₁NO₂，水解多出一分子水') +
+            foot(231, '扣去 J，得 K 为 C₈H₆O', edge)
+          )
+        return (
+          head('选用乙炔基，接回酯键') +
+          chain([
+            [22, 131],
+            [61, 107],
+            [104, 131],
+          ]) +
+          bond(61, 107, 61, 72) +
+          species(61, 68, 'NH₂', teal, 15) +
+          bond(104, 131, 104, 168, 2, brick) +
+          species(104, 178, 'O', brick, 16) +
+          bond(104, 131, 141, 109, 1, brick) +
+          species(150, 104, 'O', brick, 16) +
+          bond(159, 104, 181, 104) +
+          benz(215, 104, 34, 0) +
+          bond(249, 104, 276, 104) +
+          bond(286, 104, 306, 104, 3, teal) +
+          species(279, 104, 'C', teal, 15) +
+          species(319, 104, 'CH', teal, 15) +
+          foot(205, '单键氧与对乙炔基苯基相连') +
+          foot(235, '酰基来自丙氨酸的羧基', edge)
+        )
+      },
+      [
+        [
+          '由水解倒推分子式',
+          String.raw`三个碳的 α-氨基酸 J 是丙氨酸。用 I 的分子式加一分子水再减去 $\ce{C3H7NO2}$，得到 K 的分子式 $\ce{C8H6O}$。两组各两个环氢提示可试对位二取代。`,
+        ],
+        [
+          '核对酯键两端',
+          String.raw`K 需保留酚羟基。除苯环和羟基外还剩两个碳和一个氢，可接 $\ce{\bond{-}C#CH}$。将丙氨酸的羧基与 K 的酚羟基连成酯，即得一种符合条件的 I。`,
+        ],
+      ],
+      254
+    )
+  }
+
+  {
+    function conjugate(y, product, i) {
+      const units = product ? ['CH', 'CH', 'CH', 'CH'] : ['C', 'C', 'CH₂', 'CH₂']
+      const centers = [113, 166, 219, 272]
+      const depth = product ? [2, 1, 2] : [3, 1, 1]
+      return (
+        species(22, y, 'R₁', edge, 15) +
+        bond(36, y, 58, y) +
+        species(66, y, 'C', ink, 16) +
+        bond(66, y + 9, 66, y + 28, 2) +
+        species(66, y + 37, 'O', brick, 15) +
+        bond(74, y, 99, y) +
+        rep(4, (j) => {
+          const x = centers[j],
+            c = i && depth[j] > 1 ? (product ? teal : brick) : ink
+          const size = (s) => (s === 'C' ? 8 : s === 'CH' ? 14 : 17)
+          return (
+            species(x, y, units[j], ink, 15) +
+            bond(
+              x + size(units[j]),
+              y,
+              j === 3 ? 322 : centers[j + 1] - size(units[j + 1]),
+              y,
+              depth[j] || 1,
+              c
+            ) +
+            (i === 1 ? dots(x, y + 30, product ? 1 : j < 2 ? 0 : 2, 'ochre', 5.5, 13) : '')
+          )
+        }) +
+        species(336, y, 'R₂', edge, 15)
+      )
+    }
+    examFigure(
+      'C2025-天津-10',
+      '同一羰基两侧的取代基及反应前后的碳链',
+      (i) => {
+        if (i === 2)
+          return (
+            head('原子种类和个数不变，化学键改变') +
+            rep(2, (j) => {
+              const y = 86 + j * 73,
+                c = j ? teal : brick
+              return (
+                t(44, y + 5, j ? '产物' : '原料', edge, 14) +
+                rep(j ? 2 : 1, (k) => {
+                  const x = 124 + 87 * k + (j ? 0 : 44)
+                  return (
+                    species(x - 23, y, 'C', ink, 15) +
+                    species(x + 23, y, 'C', ink, 15) +
+                    bond(x - 15, y, x + 15, y, j ? 2 : 3, c)
+                  )
+                }) +
+                t(294, y + 5, j ? '两处双键' : '一处三键', c, 14)
+              )
+            }) +
+            foot(216, '摩尔质量相同，红外特征吸收不同')
+          )
+        return (
+          head(i ? '圆点表示中间四个碳所带的氢' : '比较钌催化反应前后的结构') +
+          conjugate(59, false, i) +
+          arrow(176, 101, 176, 129, teal, 1.9) +
+          conjugate(150, true, i) +
+          foot(223, i ? '氢的分布改变，中间四个碳仍共带四个氢' : '两式横排表示连接次序，不表示键角')
+        )
+      },
+      [
+        [
+          '核对原子数',
+          String.raw`两式中的取代基分别相同。只看羰基与 $\mathrm{R}_2$ 之间的四个碳。原来所连氢的个数依次为 $0,0,2,2$，反应后变为 $1,1,1,1$。两端基团没变，摩尔质量相同。`,
+        ],
+        [
+          '再看化学键',
+          '中间一根碳碳三键变成两根碳碳双键，键的振动特征改变。即使摩尔质量相同，也不能说两份红外光谱相同。',
+        ],
+      ],
+      244
+    )
+  }
+
+  {
+    function relic(x, y, j) {
+      if (!j)
+        return g(
+          x,
+          y,
+          crisp(
+            rep(
+              5,
+              (n) =>
+                panel(-26 + n * 11, -27 + (n % 2) * 2, 10, 53, 'sand') +
+                rep(3, (k) => r(-23 + n * 11, -13 + k * 11, 4, 2, '#624935'))
+            ) +
+              r(-29, -20, 60, 3, edge) +
+              r(-29, 14, 60, 3, edge)
+          )
+        )
+      if (j === 1)
+        return g(
+          x,
+          y,
+          o(0, 0, 28, '#88cead', edge, 2) +
+            o(0, 0, 24, '#a6d8bc', teal, 1) +
+            rep(12, (k) => dot(...xy(0, 0, 18, 30 * k), 1.9, teal)) +
+            o(0, 0, 10, paper, pine, 2) +
+            arc(0, 0, 26, -155, -55, white, 1.7)
+        )
+      if (j === 2)
+        return g(
+          x,
+          y,
+          crisp(
+            f('M-31 -14H31V-5H27V8H22V14H12V21H-12V14H-22V8H-27V-5H-31Z', '#4d2927') +
+              r(-29, -12, 58, 6, '#d35231') +
+              r(-25, -6, 50, 10, '#8b3f35') +
+              rep(5, (k) => r(-22 + 10 * k, -2, 4, 3, honey)) +
+              r(-20, 5, 40, 4, '#bf4d35') +
+              r(-9, 15, 18, 3, honey)
+          )
+        )
+      return g(
+        x,
+        y,
+        tile(
+          -27,
+          -31,
+          [
+            '....00000....',
+            '...0122210...',
+            '....01210....',
+            '....01210....',
+            '...0112110...',
+            '..014222210..',
+            '.01432222210.',
+            '0143222222110',
+            '0142222222110',
+            '0130000000310',
+            '0132111112310',
+            '0112222222110',
+            '.01122221110.',
+            '..011111110..',
+            '...0000000...',
+          ],
+          ['#4e342a', '#8f5335', '#bd7d44', '#eeb957', '#fff0c2'],
+          4
+        )
+      )
+    }
+    examFigure(
+      'C2025-安徽-2',
+      '竹简、玉器、漆器和古酒的检测目标',
+      (i) => {
+        if (i < 2)
+          return (
+            head(i ? '对照研究对象和可测的信息' : '四种文物研究，需要四类信息') +
+            rep(4, (j) => {
+              const x = 51 + 86 * j
+              return (
+                relic(x, 89, j) +
+                t(x, 149, ['竹简', '玉器', '漆器', '古酒'][j], ink, 14) +
+                t(x, 180, ['年代', '晶体结构', '表层元素', '分子质量'][j], edge, 14) +
+                (i
+                  ? t(x, 214, ['¹⁴C 断代', 'X 射线衍射', '原子光谱', '？'][j], j === 3 ? brick : teal, 14)
+                  : '')
+              )
+            }) +
+            shelf(13, 123, 347, 7, 'sand') +
+            (!i ? foot(218, '哪一个检测方法与目标不符？') : '')
+          )
+        return (
+          head('古酒中有机分子的质量怎样测') +
+          split(180, 47, 126) +
+          ball(46, 90, 11, 'slate') +
+          ball(129, 90, 11, 'clay') +
+          p('M58 90h7l4-8 8 16 8-16 8 16 8-16 8 16 4-8h6', teal, 1.9) +
+          screen(209, 52, 116, 76, 'slate') +
+          t(267, 98, 'm / z', ivory, 20) +
+          t(87, 155, '键的振动', ink, 15) +
+          t(267, 155, '离子的质荷比', ink, 15) +
+          t(87, 190, '红外光谱', edge, 14) +
+          t(267, 190, '质谱', teal, 14) +
+          foot(226, '推断相对分子质量应寻找分子离子信息')
+        )
+      },
+      [
+        [
+          '区分材料和检测目的',
+          String.raw`竹简断代可用 $\ce{^{14}C}$，晶体结构可用 X 射线衍射分析。不同元素的原子光谱有特征谱线，可用于元素鉴别。`,
+        ],
+        [
+          '分清振动与质量',
+          '红外光谱主要用于分析化学键和官能团。它不能直接给出古酒中有机物的相对分子质量，后者可借助质谱中的分子离子信息判断。',
+        ],
+      ],
+      246
+    )
+  }
+
+  {
+    function phosphorusRing(x, y, extra, focus) {
+      const strong = extra && focus ? brick : ink
+      const side = focus ? teal : ink
+      return g(
+        x,
+        y,
+        link(0, -23, extra ? -35 : 0, -54, 1, ink, 9, 12) +
+          species(extra ? -35 : 0, -54, 'Ph', edge, 14) +
+          (extra ? link(0, -23, 35, -54, 2, strong, 8, 12) + species(35, -54, 'Se', strong, 14) : '') +
+          species(0, -23, 'P', strong, 15) +
+          rep(2, (j) => {
+            const k = j ? 1 : -1
+            return (
+              link(0, -23, 38 * k, 1, 1, side, 8, 11) +
+              species(38 * k, 1, 'Se', side, 14) +
+              link(38 * k, 1, 24 * k, 37, 1, side, 9, 8) +
+              species(24 * k, 37, 'P', ink, 15) +
+              link(24 * k, 37, 50 * k, 61, 1, ink, 8, 11) +
+              species(50 * k, 61, 'Ph', edge, 14)
+            )
+          }) +
+          bond(-16, 37, 16, 37)
+      )
+    }
+    examFigure(
+      'C2025-海南-11',
+      '含硒产物 Ⅱ 和 Ⅳ 的成键位置，Ph 表示苯基',
+      (i) => {
+        if (i === 2)
+          return (
+            head('检查归属于 P＝Se 的吸收') +
+            phosphorusRing(82, 111, false, true) +
+            t(82, 213, '纯 Ⅳ', ink, 15) +
+            t(256, 79, '待检样品', ink, 14) +
+            t(256, 112, '出现 P＝Se 吸收峰', brick, 14) +
+            arrow(256, 130, 256, 157, brick, 2) +
+            t(256, 187, '另含有这种键的物质', ink, 14) +
+            t(256, 217, '样品不纯', pine, 15)
+          )
+        return (
+          head(i ? '分别检查桥连硒和端位硒' : '比较含硒产物　Ph 表示苯基') +
+          phosphorusRing(87, 111, true, i) +
+          phosphorusRing(273, 111, false, i) +
+          t(87, 211, i ? 'Ⅱ 有 P＝Se' : 'Ⅱ', i ? brick : ink, 15) +
+          t(273, 211, i ? 'Ⅳ 无 P＝Se' : 'Ⅳ', i ? teal : ink, 15)
+        )
+      },
+      [
+        ['逐键核对', 'Ⅱ 顶部的磷与末端的硒形成双键。Ⅳ 中两个硒原子都位于环内，各用两根单键连接相邻的磷。'],
+        [
+          '由特征吸收判断纯度',
+          String.raw`若标为 Ⅳ 的样品出现能明确归属于 $\ce{P=Se}$ 的吸收峰，就有其他含该键的物质混入。仅凭这一条峰不能确定混入的具体物质。`,
+        ],
+      ],
+      237
+    )
+  }
+
+  // Shared starting compound for the Shanghai spectroscopy questions.
+  // Methoxy and carboxymethyl groups occupy meta positions.
+  function methoxyAcid(x, y, s, focus = 0) {
+    const h = 0.8660254 * s,
+      k = focus === 1 ? teal : ink,
+      j = focus === 1 ? brick : ink
+    return (
+      benz(x, y, s) +
+      bond(x - h, y + s / 2, x - h - 27, y + s / 2 + 16, 1, k) +
+      right(x - h - 29, y + s / 2 + 21, 'H₃CO', k, 15) +
+      bond(x + h, y + s / 2, x + h + 23, y + s / 2 + 14) +
+      bond(x + h + 23, y + s / 2 + 14, x + h + 46, y + s / 2) +
+      left(x + h + 48, y + s / 2 + 5, 'COOH', j, 15)
+    )
+  }
+  {
+    function aromatic(i) {
+      const complete = i === 2
+      return (
+        benz(176, 112, 46, 0) +
+        bond(130, 112, 96, 112, 1, brick) +
+        species(79, 112, 'HO', brick, 16) +
+        bond(222, 112, 252, 112, 1, brick) +
+        species(280, 112, 'COOH', brick, 16) +
+        dash(135, 112, 217, 112, light, 1.2) +
+        rep(2, (j) => {
+          const d = j ? 1 : -1
+          return (
+            bond(153, 112 + d * 39.84, 141, 112 + d * 60, 1, complete ? teal : gray) +
+            species(134, 112 + d * 69, complete ? 'H₃C' : '？', complete ? teal : gray, 15) +
+            (complete
+              ? bond(199, 112 + d * 39.84, 211, 112 + d * 60, 1, blue) +
+                species(218, 112 + d * 69, 'H', blue, 15)
+              : '')
+          )
+        })
+      )
+    }
+    examFigure(
+      'C2026-上海-14',
+      '化合物 A 的结构及其芳香族异构体的三条线索',
+      (i) => {
+        if (!i)
+          return (
+            head('A 的同分异构体满足哪些条件') +
+            methoxyAcid(147, 77, 32) +
+            t(147, 139, 'A', ink, 15) +
+            badge(90, 176, '遇 FeCl₃ 显色', 147, blue, ice) +
+            badge(270, 176, '遇 NaHCO₃ 放出 CO₂', 167, brick, warm, 13.5) +
+            foot(215, '氢谱有四组峰，氢原子数之比 1∶1∶2∶6')
+          )
+        return (
+          (i === 1 ? foot(20, '酚羟基与羧基先按对位尝试') : foot(20, '一种可行的对称结构')) +
+          aromatic(i) +
+          foot(218, i === 1 ? '苯环和羧基共用去 7 个碳，还剩 2 个' : '两个甲基共 6 个氢，两处环氢彼此等效')
+        )
+      },
+      [
+        [
+          '由反应找官能团',
+          String.raw`由 A 数出分子式 $\ce{C9H10O3}$。显色提示酚羟基，遇碳酸氢钠放气提示羧基。把两者放在苯环对位，再为两侧留出对称的取代位置。`,
+        ],
+        [
+          '对照四组氢',
+          '在羟基邻位各接一个甲基，得到 4-羟基-3,5-二甲基苯甲酸。酚羟基氢、羧基氢各一个，环氢两个，两个等效甲基共六个氢。',
+        ],
+      ],
+      237
+    )
+  }
+
+  {
+    examFigure(
+      'C2026-上海-9',
+      '检测有机物 A 所含官能团的仪器分析方法',
+      (i) => {
+        if (!i)
+          return (
+            head('从 A 的结构出发选择分析方法') +
+            methoxyAcid(152, 92, 45) +
+            t(152, 165, 'A', ink, 15) +
+            foot(205, '检测目标是分子中含有哪些官能团')
+          )
+        if (i === 1)
+          return (
+            head('分清同一分子中的两类含氧结构') +
+            methoxyAcid(150, 87, 40, 1) +
+            arrow(69, 140, 69, 164, teal, 2) +
+            arrow(254, 123, 254, 164, brick, 2) +
+            t(69, 189, '醚键', teal, 15) +
+            t(254, 189, '羧基', brick, 15) +
+            t(69, 218, 'C—O—C', edge, 14) +
+            t(254, 218, '含 C＝O 和 O—H', edge, 14)
+          )
+        return (
+          head('利用不同化学键的特征振动') +
+          ball(83, 91, 19, 'slate') +
+          ball(185, 91, 19, 'clay') +
+          p('M102 85h8l6-9 11 18 11-18 11 18 11-18 6 9', teal, 2) +
+          p('M102 98h8l6-9 11 18 11-18 11 18 11-18 6 9', teal, 2) +
+          label(83, 96, 'C', ink, 15) +
+          label(185, 96, 'O', ink, 15) +
+          arrow(57, 91, 26, 91, brick, 2) +
+          arrow(210, 91, 241, 91, brick, 2) +
+          t(296, 97, '伸缩振动', edge, 14) +
+          foot(153, '以羰基的伸缩振动为例', edge) +
+          foot(197, '红外光谱可提供官能团的特征吸收信息')
+        )
+      },
+      [
+        [
+          '明确要辨别的结构',
+          'A 中的甲氧基含醚键，羧基中有羰基和羟基。仅知道元素种类，无法判断这些氧原子以什么方式与其他原子相连。',
+        ],
+        [
+          '从所需信息选方法',
+          '不同化学键的特征振动对应不同的红外吸收范围，适合用红外光谱初步识别官能团。图中弹簧仅用于说明伸缩振动。',
+        ],
+      ],
+      239
+    )
+  }
+
+  // A rigid aryl–ethynyl–pyridyl axis. The sulfur drawn on this same
+  // line must not be counted among the seven carbon sites.
+  {
+    function tazarotene(i) {
+      const axis = [66, 124, 149, 175, 200, 258, 282],
+        s = i === 2 ? brick : ink
+      return (
+        benz(95, 114, 29, 0) +
+        chain([
+          [66, 114],
+          [37, 114],
+          [22.5, 88.89],
+          [37, 63.77],
+          [66, 63.77],
+          [80.5, 88.89],
+        ]) +
+        species(37, 114, 'S', plum, 15) +
+        bond(66, 63.77, 51, 39) +
+        right(54, 37, 'H₃C', ink, 14) +
+        bond(66, 63.77, 91, 50) +
+        left(93, 53, 'CH₃', ink, 14) +
+        bond(124, 114, 149, 114) +
+        bond(149, 114, 175, 114, 3, s) +
+        bond(175, 114, 200, 114) +
+        benz(229, 114, 29, 0) +
+        species(214.5, 139.11, 'N', plum, 15) +
+        bond(258, 114, 274, 114) +
+        species(282, 114, 'C', s, 15) +
+        bond(282, 104, 282, 81, 2, s) +
+        species(282, 73, 'O', s, 15) +
+        bond(290, 114, 307, 114, 1, s) +
+        left(309, 119, 'OC₂H₅', s, 14) +
+        (i === 1
+          ? axis
+              .map(
+                (x, k) =>
+                  dash(x, 123, x, 174, teal, 1.2, '3 3') +
+                  o(x, 114, 6, 'none', teal, 1.6) +
+                  t(x, 191, k + 1, teal, 14)
+              )
+              .join('') + t(37, 191, 'S', plum, 14)
+          : i === 2
+            ? arrow(162, 75, 162, 99, brick, 1.8) +
+              t(162, 61, '碳碳三键', brick, 14) +
+              arrow(302, 160, 302, 130, brick, 1.8) +
+              t(302, 184, '酯基', brick, 14)
+            : '')
+      )
+    }
+    examFigure(
+      'C2026-山东-8',
+      '他扎罗汀中连接两个芳环的碳链和含氧片段',
+      (i) =>
+        tazarotene(i) +
+        (i
+          ? foot(227, i === 1 ? '沿三键方向有 7 个 C，左端的 S 不计入' : '可辨认 C≡C、C＝O 和 C—O 的吸收')
+          : foot(178, '他扎罗汀 T', ink, 15) + foot(218, '比较键的类型、碳的位置和红外特征')),
+      [
+        [
+          '沿三键延长线数碳',
+          '碳碳三键两侧的原子呈直线排列。顺着这条线追到两个芳环的对位，再看右侧羰基碳，共有七个碳。图中硫虽然也画在这条线上，却不是碳。',
+        ],
+        [
+          '核对三类化学键',
+          String.raw`三键连接的两端不同，能出现 $\ce{C#C}$ 的特征吸收。右端酯基又有 $\ce{C=O}$ 和 $\ce{C-O}$。三键本身没有顺反异构。`,
+        ],
+      ],
+      247
+    )
+  }
+
+  // Liquid-level positions are schematic. Warm and cool tints distinguish
+  // colourless phases. Use explicit colours for iodine, copper etc.
+  const oil = '#ffdf9f',
+    aqua = '#bde8f1'
+  function pear(x, y, k = 1, upper = '', lower = '', plug = true, open = false) {
+    const bulb = 'M-9 10V20L-17 23Q-39 35 -31 58L-11 89L-4 96V105H4V96L11 89L31 58Q39 35 17 23L9 20V10Z'
+    return g(
+      x,
+      y,
+      crisp(
+        p(bulb, glass, 2.2, clear) +
+          (upper
+            ? f('M-31 40H31Q34 47 30 58H-30Q-34 47 -31 40Z', upper) +
+              r(-29, 40, 58, 1.5, gray) +
+              r(-16, 41, 36, 1.4, white)
+            : '') +
+          (lower ? f('M-30 58H30L10 88L3 96V104H-3V96L-10 88Z', lower) + r(-30, 57, 60, 1.5, edge) : '') +
+          p(bulb, glass, 2) +
+          p('M6 15V22L18 27Q34 37 29 54L10 85', shade, 2.45) +
+          p('M-7 21L-18 28L-25 36M-27 43V50M-21 65L-14 76', white, 3.4) +
+          chip(-13, 9, 26, 5, glass, 1) +
+          r(-10, 10, 20, 1.7, rim) +
+          (plug ? panel(-8, 0, 16, 10, 'slate') + r(-5, 2, 4, 2, white) : '') +
+          p('M-3 105V138L3 133V105', glass, 2, clear) +
+          r(0, 108, 1, 23, shade) +
+          panel(-13, 101, 26, 10, 'slate') +
+          r(-17, 100, 7, 12, ink) +
+          r(-15, 102, 3, 7, peach) +
+          r(-5, 103, 10, 6, ivory) +
+          (open ? r(-1, 102, 2, 8, teal) : r(-4, 105, 8, 2, brick))
+      ),
+      0,
+      k
+    )
+  }
+  function ledge(x, y, w = 100, hue = 'sand') {
+    return shelf(x - w / 2, y, x + w / 2, 9, hue) + pin(x - w / 2 + 7, y + 4) + pin(x + w / 2 - 7, y + 4)
+  }
+  function grains(x, y, n = 5, c = '#d5edee', d = shade) {
+    return g(
+      x,
+      y,
+      crisp(
+        rep(n, (k) => {
+          const v = (k - (n - 1) / 2) * 10,
+            h = 8 + ((k * 7) % 8)
+          return (
+            chip(v - 5, -h, 10, h, glass, 2) +
+            chip(v - 4, 1 - h, 8, h - 2, d, 1) +
+            r(v - 4, 2 - h, 6, h - 5, c) +
+            r(v - 3, 2 - h, 2, h - 5, white) +
+            r(v - 2, 1 - h, 4, 1, white)
+          )
+        })
+      )
+    )
+  }
+  {
+    const tert = (x, y, end) =>
+      g(
+        x,
+        y,
+        link(0, 0, 0, -34, 1, ink, 9, 10) +
+          link(0, 0, 0, 34, 1, ink, 9, 10) +
+          link(0, 0, -48, 0, 1, ink, 8, 18) +
+          link(0, 0, 39, 0, 1, brick, 8, 14) +
+          species(0, 0, 'C', ink, 15) +
+          species(-48, 0, 'H₃C', ink, 15) +
+          species(0, -34, 'CH₃', ink, 15) +
+          species(0, 34, 'CH₃', ink, 15) +
+          species(39, 0, end, brick, 15)
+      )
+    examFigure(
+      'C2022-上海-17',
+      '叔丁醇和叔丁基氯的物性与提纯条件',
+      (i) => {
+        if (!i)
+          return (
+            head('比较原料和目标产物') +
+            rep(2, (j) => {
+              const x = j ? 264 : 96
+              return (
+                t(x, 57, j ? '叔丁基氯' : '叔丁醇', ink, 15) +
+                conical(x, 123, 'water', 0.8) +
+                ledge(x, 123, 122) +
+                t(x, 157, j ? '微溶于水' : '易溶于水', edge, 14) +
+                t(x, 184, (j ? '0.851' : '0.775') + ' g·cm⁻³', blue, 15) +
+                t(x, 210, j ? '沸点 51～52 ℃' : '沸点 83 ℃', edge, 14)
+              )
+            }) +
+            split(180, 46, 169)
+          )
+        if (i === 1)
+          return (
+            head('能否分层先看溶解性，再比较密度') +
+            pear(84, 46, 1, oil, aqua) +
+            p('M99 95H127L143 76H158', brick, 1.45) +
+            left(166, 81, '上层　叔丁基氯', brick, 15) +
+            p('M91 114H131L147 134H158', blue, 1.45) +
+            left(166, 139, '下层　水溶液', blue, 15) +
+            t(240, 172, '0.851 g·cm⁻³ 小于水的密度', edge, 13) +
+            foot(211, '色块仅用于区分两个液层')
+          )
+        return (
+          head('洗去残酸时，产物也可能反应') +
+          tert(82, 105, 'Cl') +
+          arrow(145, 105, 194, 105, teal, 2) +
+          t(169, 87, '碱液', teal, 14) +
+          tert(269, 105, 'OH') +
+          t(82, 171, '目标产物', ink, 14) +
+          t(269, 171, '水解生成醇', brick, 14) +
+          foot(211, '强碱虽能中和酸，却会造成产物损失')
+        )
+      },
+      [
+        [
+          '判断液层',
+          '叔丁基氯微溶于水，密度比水小，静置后主要在上层。两种有机物的沸点相差较大，可利用蒸馏进一步分离。',
+        ],
+        [
+          '排除会损失产物的洗液',
+          String.raw`$\ce{NaOH}$ 溶液能中和酸，也能使卤代烃水解。题目问错误说法，应选 B。无水 $\ce{CaCl2}$ 则可除去有机相中的少量水。`,
+        ],
+      ],
+      230
+    )
+  }
+
+  function cylinder(x, y, k = 1) {
+    return g(
+      x,
+      y,
+      crisp(
+        p('M-17 -99H11V-8H-11V-93Z', glass, 2, clear) +
+          r(-9, -92, 2, 81, rim) +
+          r(-6, -89, 2, 70, white) +
+          r(8, -96, 2, 87, shade) +
+          rep(26, (j) => r(j % 5 ? 4 : -3, -86 + 3 * j, j % 5 ? 6 : 13, 1.1, ink)) +
+          panel(-19, -8, 38, 8, 'slate') +
+          r(-13, -6, 19, 2, white)
+      ),
+      0,
+      k
+    )
+  }
+  function porcelain(x, y, k = 1) {
+    return g(
+      x,
+      y,
+      crisp(
+        p('M-28 -49L-17 -5L-13 -1H13L17 -5L28 -49Z', edge, 2.5, ivory) +
+          p('M22 -47L13 -7H-9', light, 4) +
+          p('M-21 -44L-16 -24', white, 4) +
+          p('M-31 -48L-29 -55L-18 -59H18L29 -55L31 -48Z', edge, 2.1, ivory) +
+          r(-29, -52, 58, 3, rim) +
+          p('M-7 -59L-4 -66H4L7 -59', edge, 3)
+      ),
+      0,
+      k
+    )
+  }
+  function thermometer(x, y, k = 1) {
+    return g(
+      x,
+      y,
+      crisp(
+        chip(-5, -104, 10, 102, glass) +
+          r(-3, -102, 6, 98, clear) +
+          rep(16, (j) => r(-2, -96 + 4 * j, j % 5 ? 2 : 5, 1.25, edge)) +
+          chip(-6, -14, 12, 14, ink) +
+          chip(-4, -12, 8, 10, rust) +
+          r(0, -65, 2, 56, rust) +
+          r(-3, -11, 2, 4, peach)
+      ),
+      0,
+      k
+    )
+  }
+  examFigure(
+    'C2022-天津-9',
+    '量筒、瓷坩埚、分液漏斗和温度计的使用情境',
+    (i) => {
+      if (!i)
+        return (
+          head('核对四组仪器与用途') +
+          cylinder(54, 156) +
+          porcelain(138, 156) +
+          pear(222, 49, 0.77) +
+          thermometer(306, 156) +
+          ledge(180, 156, 334) +
+          rep(4, (j) => {
+            const x = 54 + 84 * j
+            return (
+              t(x, 188, 'ABCD'[j], pine, 15) +
+              t(x, 214, ['量盐酸', '熔融碱', '酯和水', '测温搅拌'][j], ink, 14)
+            )
+          })
+        )
+      if (i === 1)
+        return (
+          head('先看精度、材质和使用范围') +
+          cylinder(64, 153, 0.92) +
+          porcelain(180, 153, 0.91) +
+          thermometer(294, 153, 0.92) +
+          ledge(180, 153, 331) +
+          rep(3, (j) => {
+            const x = 64 + 115 * j
+            return (
+              t(x, 187, ['10.00 mL', '熔融 NaOH', '温度计'][j], ink, 14) +
+              t(x, 214, ['精度不够', '会腐蚀瓷质', '不能搅拌'][j], brick, 14)
+            )
+          })
+        )
+      return (
+        head('观察两种液体的界面') +
+        pear(95, 43, 1.05, oil, aqua) +
+        p('M112 94H144L164 77H182', brick, 1.6) +
+        p('M111 104H175', edge, 2) +
+        p('M101 118H146L164 153H182', blue, 1.6) +
+        left(190, 82, '乙酸异戊酯', brick, 15) +
+        left(190, 110, '分界面', edge, 14) +
+        left(190, 158, '水层', blue, 15) +
+        foot(214, '两液体分层，选用分液漏斗')
+      )
+    },
+    [
+      [
+        '逐项核对',
+        String.raw`量取 $10.00\,\mathrm{mL}$ 要读到百分位，常用量筒达不到这个精度。熔融的氢氧化钠会腐蚀瓷坩埚。温度计不能当玻璃棒使用。`,
+      ],
+      [
+        '由分层决定仪器',
+        '乙酸异戊酯难溶于水，两层液体之间有清晰的界面，可以用分液漏斗分开，选 C。图中用两种色块区分液层。',
+      ],
+    ],
+    232
+  )
+
+  {
+    function aryl(x, y, end, c = ink) {
+      return benz(x, y, 22, 0) + bond(x + 22, y, x + 37, y, 1, c) + left(x + 39, y + 5, end, c, 15)
+    }
+    examFigure(
+      'C2022-山东-9',
+      '苯胺、甲苯、苯甲酸的混合溶液和两次分离',
+      (i) => {
+        if (!i)
+          return (
+            head('混合液中的三种物质') +
+            aryl(48, 82, 'NH₂') +
+            aryl(161, 82, 'CH₃') +
+            aryl(270, 82, 'COOH') +
+            rep(3, (j) => t(68 + j * 112, 128, ['苯胺', '甲苯', '苯甲酸'][j], ink, 14)) +
+            foot(166, '第一次加盐酸　→　分出水相 Ⅰ') +
+            foot(201, '有机相洗涤后加 Na₂CO₃ 溶液　→　水相 Ⅱ')
+          )
+        if (i === 1)
+          return (
+            head('成盐后，哪一部分进入水相？') +
+            aryl(44, 77, 'NH₂', brick) +
+            t(148, 59, '盐酸', edge, 14) +
+            arrow(124, 77, 179, 77, teal, 2) +
+            aryl(209, 77, 'NH₃⁺', brick) +
+            badge(320, 99, '水相 Ⅰ', 62, blue, ice) +
+            dash(24, 111, 336, 111, light) +
+            aryl(44, 160, 'COOH', teal) +
+            t(148, 141, 'Na₂CO₃', edge, 14) +
+            arrow(135, 160, 179, 160, teal, 2) +
+            aryl(209, 160, 'COO⁻', teal) +
+            badge(320, 191, '水相 Ⅱ', 63, blue, ice) +
+            foot(219, '甲苯没有参与这两步成盐反应')
+          )
+        return (
+          head('按出口编号追踪粗产品') +
+          rep(3, (j) => {
+            const x = 68 + 112 * j
+            return (
+              t(x, 57, ['水相 Ⅰ', '有机相 Ⅱ', '水相 Ⅱ'][j], j === 1 ? brick : blue, 14) +
+              arrow(x, 71, x, 108, teal, 2) +
+              (j ? (j === 2 ? left(x + 8, 95, '酸化') : left(x + 8, 95, '保留')) : left(x + 8, 95, '加碱')) +
+              (!j
+                ? vessel(x - 21, 171, 30, 49, 0.58, oil, '', false) +
+                  vessel(x + 21, 171, 30, 49, 0.73, 'water', '', false)
+                : vessel(
+                    x,
+                    171,
+                    69,
+                    51,
+                    0.78,
+                    j === 1 ? oil : 'water',
+                    j === 1 ? '' : grains(35, 47, 5),
+                    false
+                  )) +
+              ledge(x, 171, 86) +
+              t(x, 203, ['① 苯胺', '② 甲苯', '③ 苯甲酸'][j], pine, 15) +
+              t(x, 227, ['两液相分开', '有机液体', '析出固体'][j], edge, 13)
+            )
+          })
+        )
+      },
+      [
+        [
+          '分别写出水相中的离子',
+          String.raw`苯胺接受质子成为 $\ce{C6H5NH3+}$，进入水相 Ⅰ。苯甲酸与碳酸钠反应生成 $\ce{C6H5COO-}$，进入水相 Ⅱ。甲苯留在有机相。`,
+        ],
+        [
+          '对应三个出口',
+          '水相 Ⅰ 加碱后释放苯胺，按液体分层处理。水相 Ⅱ 酸化后析出固体苯甲酸，需过滤。两次回收方式不同，依次得到苯胺、甲苯、苯甲酸，选 C。',
+        ],
+      ],
+      245
+    )
+  }
+
+  {
+    const mnAc = '(CH₃COO)₂Mn'
+    const acetate = (x, y, wet) =>
+      g(
+        x,
+        y,
+        grains(0, 0, 6, '#f9d6d8', '#c48ca3') +
+          (wet ? rep(4, (j) => droplet(-24 + 16 * j, -29, 'water', 0.94)) : '')
+      )
+    examFigure(
+      'C2022-浙江（1月）-30',
+      '四水合醋酸锰转化为无水氯化锰的两个反应阶段',
+      (i) => {
+        if (!i)
+          return (
+            head('两个反应阶段都用到乙酰氯') +
+            acetate(74, 104, true) +
+            ledge(74, 104, 103) +
+            t(82, 138, mnAc + '·4H₂O', ink, 15) +
+            arrow(133, 89, 222, 89, teal, 2) +
+            t(177, 72, 'Ⅰ　室温', edge, 14) +
+            grains(278, 104, 5) +
+            ledge(278, 104, 91) +
+            t(278, 138, '固体 ？', ink, 15) +
+            t(82, 188, '无水 MnCl₂', pine, 15) +
+            p('M278 149V183H200', teal, 2) +
+            arrow(200, 183, 143, 183, teal, 2) +
+            t(213, 213, 'Ⅱ　加热回流，再分离提纯', edge, 14)
+          )
+        if (i === 1)
+          return (
+            head('区分结晶水和锰盐本身') +
+            acetate(71, 107, true) +
+            ledge(71, 107, 100) +
+            arrow(127, 92, 221, 92, teal, 2) +
+            t(174, 71, '失去结晶水', teal, 14) +
+            acetate(285, 107, false) +
+            ledge(285, 107, 100) +
+            t(79, 148, mnAc + '·4H₂O', ink, 15) +
+            t(279, 148, mnAc, ink, 15) +
+            foot(185, 'Ⅰ　乙酰氯先消耗结晶水') +
+            foot(214, 'Ⅱ　醋酸锰再转化为氯化锰', brick)
+          )
+        return (
+          head('由无水氯化锰的性质判断') +
+          grains(180, 107, 7, '#fff0e7', '#d2b9af') +
+          ledge(180, 107, 99) +
+          droplet(53, 88, 'water', 1.85) +
+          arrow(74, 88, 116, 88, blue, 2) +
+          l(121, 70, 121, 106, brick, 3) +
+          p('M284 66q-18 10 0 20t0 19M304 66q-18 10 0 20t0 19', sea, 2) +
+          arrow(268, 88, 244, 88, blue, 2) +
+          l(239, 70, 239, 106, brick, 3) +
+          t(60, 143, '水洗会溶失', blue, 14) +
+          t(180, 143, 'MnCl₂', ink, 16) +
+          t(296, 143, '水汽会侵入', blue, 14) +
+          foot(181, '过滤后应避免水洗，转移要快') +
+          foot(212, '干燥管还要防止外界水汽进入')
+        )
+      },
+      [
+        [
+          '辨认第一次过滤的固体',
+          String.raw`乙酰氯能与水反应。室温下先除去四个结晶水，第一次过滤所得固体主要是 $\ce{(CH3COO)2Mn}$。加热回流才主要促进醋酸锰转化为 $\ce{MnCl2}$。`,
+        ],
+        [
+          '从性质推断分离要求',
+          String.raw`$\ce{MnCl2}$ 易溶于水，又极易吸水潮解。用水润湿滤纸会造成损失，固体要迅速转移。装有固体 $\ce{NaOH}$ 的 U 形管还能阻挡水汽并吸收酸性气体。`,
+        ],
+      ],
+      232
+    )
+  }
+
+  function sideFlask(x, y, round = false, k = 1, mark = false) {
+    const side = round ? 'M9 -81L54 -73' : 'M10 -61H43'
+    const base = round
+      ? 'M-11 -98H11V-56A29 29 0 1 1 -11 -56Z'
+      : 'M-11 -89H11V-63L33 -8L30 -1H-30L-33 -8L-11 -63Z'
+    return g(
+      x,
+      y,
+      crisp(
+        p(base, mark ? teal : glass, 2.4, clear) +
+          p(round ? 'M6 -92V-53A25 25 0 0 1 4 -5' : 'M6 -84V-62L27 -7H-20', shade, 3.1) +
+          p(round ? 'M-6 -93V-54M-18 -43L-23 -33V-27' : 'M-6 -83V-65M-12 -49L-22 -21', white, 4) +
+          chip(-15, round ? -99 : -91, 30, 6, glass, 1) +
+          r(-13, round ? -97 : -89, 26, 1.65, rim) +
+          p(side, mark ? brick : glass, 9) +
+          p(side, clear, 4.6) +
+          (round
+            ? p('M53 -78L51 -69', glass, 2)
+            : rep(2, (j) => r(34 + 5 * j, -67, 2, 12, mark ? brick : glass)))
+      ),
+      0,
+      k
+    )
+  }
+  examFigure(
+    'C2022-浙江（6月）-3',
+    '四件玻璃仪器的瓶身与接口轮廓',
+    (i) => {
+      if (!i)
+        return (
+          head('从外形辨认吸滤瓶') +
+          sideFlask(48, 159, true, 0.88) +
+          pear(139, 52, 0.78) +
+          volumetric(219, 159, 'water', 0.93) +
+          sideFlask(298, 159, false, 0.9) +
+          ledge(180, 159, 336) +
+          rep(4, (j) => t([48, 139, 219, 298][j], 198, 'ABCD'[j], ink, 16))
+        )
+      return (
+        head(i === 1 ? '先找能连接管路的颈侧接口' : '再比较瓶身下部') +
+        rep(2, (j) => {
+          const x = 77 + j * 172
+          return (
+            sideFlask(x, 149, !j, 1.04, i === 1 || !!j) +
+            ledge(x, 149, 123) +
+            (i === 1
+              ? arrow(x + 68, j ? 54 : 43, x + 29, j ? 79 : 64, brick, 1.9)
+              : p(j ? 'M229 104L212 144H286L270 104' : 'M47 118A30 30 0 0 0 107 118', j ? teal : edge, 2.4)) +
+            t(
+              x,
+              183,
+              i === 1 ? (j ? 'D　颈侧短管' : 'A　颈侧支管') : j ? '锥形　吸滤瓶' : '球形　蒸馏烧瓶',
+              ink,
+              14
+            )
+          )
+        }) +
+        foot(215, i === 1 ? 'A、D 均有侧管，还需继续比较' : 'D 的短管用于连接抽气装置')
+      )
+    },
+    [
+      [
+        '看颈侧有没有管口',
+        '吸滤时要从瓶内抽气，瓶颈侧面应有接口。A 和 D 都有侧管，仅凭这一点还不能确定答案。',
+      ],
+      [
+        '看瓶底轮廓',
+        'A 的下部呈圆球形，支管用于引出蒸气。D 的下部呈锥形、底平，颈侧有抽气短管，符合吸滤瓶的特征。',
+      ],
+    ],
+    234
+  )
+
+  // An enlarged interval around the central marked point in Fig. 3.
+  // Read the axes in the declared units. Do not extrapolate to zero.
+  examFigure(
+    'C2022-重庆-16',
+    '图 3 中气体压强和平均半径倒数的局部关系',
+    (i) => {
+      const X = (v) => 53 + (v - 6) * 44,
+        Y = (v) => 183 - (v - 6) * 16.5
+      const x = X(8),
+        y = Y(10)
+      return (
+        left(21, 25, 'p / (10³ kPa)', ink, 14) +
+        right(338, 25, '图 3　局部示意', edge, 13) +
+        rep(5, (j) => {
+          const v = 6 + j * 2,
+            u = 6 + j
+          return (
+            l(53, Y(v), 229, Y(v), light, 1) +
+            l(X(u), 51, X(u), 183, line, 1.25) +
+            right(42, Y(v) + 5, v, i === 2 && v === 10 ? brick : edge, 14) +
+            t(X(u), 204, u, i && u === 8 ? brick : edge, 14)
+          )
+        }) +
+        p('M53 51H229V183H53Z', gray, 1.6) +
+        l(X(6), Y(7.8), X(10), Y(12.2), blue, 2.3) +
+        [6, 8, 10].map((v) => dot(X(v), Y(10 + 1.1 * (v - 8)), 3.4, ink)).join('') +
+        (i ? arrow(x, 182, x, y + 7, brick, 2, 7, '4 3') + o(x, y, 5, white, brick, 2.6) : '') +
+        (i === 2 ? arrow(x - 7, y, 54, y, brick, 2, 7, '4 3') : '') +
+        t(145, 231, '(1/R) / (10⁻³ nm⁻¹)', ink, 15) +
+        (i === 2
+          ? t(292, 78, '纵坐标 10', brick, 14) +
+            t(292, 113, '× 10³ kPa', edge, 14) +
+            arrow(292, 125, 292, 151, teal, 2) +
+            t(292, 176, '10⁴ kPa', pine, 16)
+          : t(293, 77, 'R = 125 nm', ink, 14) +
+            frac(293, 119, '1', '125', 48, blue, 15) +
+            t(293, 177, i ? '= 8 × 10⁻³' : '= ？', i ? brick : edge, 15) +
+            t(293, 209, '单位 nm⁻¹', edge, 13))
+      )
+    },
+    [
+      [
+        '先换算横坐标',
+        String.raw`横轴表示半径的倒数。$R=125\,\mathrm{nm}$ 时，$1/R=0.008\,\mathrm{nm^{-1}}$，所以应从横轴的 $8$ 向上找交点。`,
+      ],
+      [
+        '再读压强的标度',
+        String.raw`从交点向左读到 $10$，纵轴以 $10^3\,\mathrm{kPa}$ 为单位，故 $p=1.0\times10^4\,\mathrm{kPa}$。题中的 $p=an$ 描述气态产物的物质的量。`,
+      ],
+    ],
+    251
+  )
+
+  function dish(x, y, k = 1, inside = '') {
+    return g(
+      x,
+      y,
+      crisp(
+        p('M-41 -23L-34 -12L-24 -5L-10 -1H10L24 -5L34 -12L39 -23H-41Z', edge, 2.3, ivory) +
+          p('M-32 -13L-23 -9H22L32 -13', rim, 2) +
+          inside +
+          p('M-43 -23H-39Q-22 -32 0 -30Q31 -30 39 -23', edge, 2) +
+          p('M-36 -22Q0 -14 38 -22', shade, 1.7)
+      ),
+      0,
+      k
+    )
+  }
+  function gravity(x, y, k = 1, paper = false, cake = '') {
+    return g(
+      x,
+      y,
+      crisp(
+        p('M-37 -89H37L3 -40V-6L-3 -1V-40Z', glass, 2, clear) +
+          p('M32 -86L0 -41V-9', rim, 2.2) +
+          (paper ? p('M-28 -83L0 -43L28 -83Z', shade, 1.6, ivory) : '') +
+          cake +
+          p('M-29 -83L-16 -65', white, 2.3) +
+          r(-39, -91, 78, 3, glass) +
+          r(-34, -89, 68, 1.25, rim)
+      ),
+      0,
+      k
+    )
+  }
+  examFigure(
+    'C2023-上海-12',
+    '从海带取碘所用四件仪器与题设操作',
+    (i) => {
+      if (!i)
+        return (
+          head('对应各选项的器皿与操作') +
+          porcelain(53, 137, 0.87) +
+          dish(138, 137, 0.85) +
+          gravity(221, 143, 0.84) +
+          pear(303, 44, 0.72) +
+          ledge(180, 153, 334) +
+          rep(4, (j) => {
+            const x = 54 + 83 * j
+            return t(x, 188, 'ABCD'[j], edge, 14) + t(x, 213, ['灼烧', '浸泡', '过滤', '萃取'][j], ink, 14)
+          })
+        )
+      if (i === 1)
+        return (
+          head('观察 B 的形状') +
+          dish(88, 123, 1.42) +
+          ledge(88, 123, 137) +
+          vessel(270, 123, 84, 74, 0.56, 'water', sediment(5, 70, 73, 11, '#8d9890'), false) +
+          ledge(270, 123, 134) +
+          arrow(88, 52, 88, 76, brick, 2) +
+          t(88, 164, '蒸发皿　浅而宽', brick, 14) +
+          t(270, 164, '烧杯　杯壁较高', teal, 14) +
+          foot(204, '加水浸泡、搅拌时，烧杯更合适')
+        )
+      return (
+        head('区分浸取、过滤与萃取') +
+        vessel(62, 142, 65, 65, 0.77, 'water', sediment(4, 61, 57, 9, '#8d9890'), false) +
+        gravity(183, 145, 1, true, f('M-15 -67H15L0 -46Z', '#858e86')) +
+        pear(297, 45, 0.78) +
+        arrow(103, 116, 143, 116, teal, 2) +
+        arrow(219, 116, 258, 116, teal, 2) +
+        t(238, 101, '氧化', teal, 13) +
+        rep(3, (j) => {
+          const x = [62, 183, 297][j]
+          return (
+            t(x, 174, ['水浸取', '过滤', '萃取'][j], ink, 15) +
+            t(x, 201, ['溶出碘离子', '除去不溶物', '转移碘单质'][j], pine, 14)
+          )
+        }) +
+        foot(230, '滤液中的碘离子需先氧化为碘单质', edge, 13)
+      )
+    },
+    [
+      [
+        '辨认浅口器皿',
+        'B 中的是蒸发皿，开口大、较浅，便于蒸发。海带灰加水浸泡时还要搅拌，宜用烧杯，所以 B 的搭配不合理。',
+      ],
+      [
+        '区分三步操作',
+        String.raw`水浸取使可溶的碘化物进入溶液，普通过滤可去掉不溶物。将滤液中的 $\ce{I-}$ 氧化为 $\ce{I2}$ 后，可再用分液漏斗萃取碘单质。`,
+      ],
+    ],
+    247
+  )
+
+  {
+    const wok = (x, y, cool) =>
+      g(
+        x,
+        y,
+        crisp(
+          p('M-56 -45L-41 -19L-19 -1H19L41 -19L56 -45Z', ink, 3, edge) +
+            f('M-47 -38H47L38 -21L18 -5H-18L-38 -21Z', cool ? '#deb35a' : '#e7a439') +
+            (cool
+              ? f('M-34 -18H34L17 -5H-17Z', sun) +
+                rep(7, (j) => r(-23 + j * 7, -19 + (j % 3), 5, 3, '#fdee94'))
+              : '') +
+            r(-42, -37, 50, 2, '#ffe0a2') +
+            r(15, -37, 13, 2, ivory) +
+            rep(2, (j) => panel(j ? 45 : -69, -50, 24, 9, 'slate')) +
+            r(-51, -44, 102, 2, light) +
+            r(-19, -2, 38, 2, ink)
+        )
+      )
+    examFigure(
+      'C2023-天津-12',
+      '《武备志》所载麻油提硫过程中锅内物质的去向',
+      (i) => {
+        if (!i)
+          return (
+            head('读古籍，追踪硫的去向') +
+            wok(91, 130, false) +
+            wok(270, 130, true) +
+            arrow(156, 105, 203, 105, teal, 2) +
+            t(180, 81, '冷却', teal, 14) +
+            rep(2, (j) => {
+              const x = 91 + j * 179
+              return ledge(x, 130, 136) + t(x, 174, j ? '倒去上层黄油' : '碎硫与麻油', ink, 14)
+            }) +
+            foot(209, '冷却后，硫留在锅底', edge)
+          )
+        if (i === 1)
+          return (
+            head('辨认分离时的两相') +
+            g(132, 157, wok(0, 0, true), 0, 1.36) +
+            ledge(132, 157, 201) +
+            p('M150 117L217 68H237', brick, 1.75) +
+            left(242, 73, '油　液体', brick, 15) +
+            p('M138 142H237', teal, 1.75) +
+            left(242, 148, '硫　固体', teal, 15) +
+            foot(208, '倒出上层油，留下底部固体')
+          )
+        return (
+          head('蒸馏还需要哪一步？') +
+          vessel(66, 137, 66, 52, 0.55, 'water', bubbles(35, 46, 4), false) +
+          rep(3, (j) => p(`M${47 + 19 * j} 93q-8 -8 0 -16t0 -16`, sea, 1.85)) +
+          arrow(100, 67, 224, 67, teal, 2) +
+          t(162, 96, '引出蒸气', teal, 14) +
+          rep(3, (j) => droplet(241 + j * 19, 70 + (j % 2) * 19, 'water', 1.16)) +
+          vessel(260, 137, 60, 33, 0.44, 'water', '', false) +
+          t(66, 169, '液体汽化', ink, 14) +
+          t(261, 169, '冷凝并收集', ink, 14) +
+          foot(207, '原文只写了倾去油层，没有收集馏出液', brick)
+        )
+      },
+      [
+        [
+          '看清留下的物质',
+          '硫在冷却后凝结于锅底，上层仍是液态麻油。小心倒去上层液体，把固体留在容器中，这种分离方法称为倾析。',
+        ],
+        [
+          '与蒸馏原理比较',
+          '图中仅示意蒸馏的物态变化。蒸馏要将蒸气引出，冷凝后另行收集。古籍所述过程没有这一步，故 D 的说法错误。',
+        ],
+      ],
+      228
+    )
+  }
+
+  const mud = '#a88866'
+  const sandCake =
+    f('M-14 -65H14L0 -46Z', mud) + crisp(r(-8, -64, 4, 3, '#745642') + r(1, -61, 6, 2, '#825835'))
+  function saline(x, y, h = 74, w = 96, crystals = false) {
+    return vessel(
+      x,
+      y,
+      w,
+      h,
+      0.82,
+      'water',
+      t(w * 0.31, h * 0.51, 'Na⁺', blue, 14) +
+        t(w * 0.71, h * 0.51, 'Cl⁻', teal, 14) +
+        (crystals ? grains(w * 0.5, h - 4, Math.floor(w / 14)) : ''),
+      false
+    )
+  }
+  examFigure(
+    'C2023-浙江（6月）-12',
+    '含少量氯化钠和泥沙的粗苯甲酸提纯流程',
+    (i) => {
+      if (!i)
+        return (
+          head('粗苯甲酸中混有 NaCl 和泥沙') +
+          dish(78, 120, 1.32, grains(0, -19, 4) + r(-22, -20, 6, 5, mud) + r(16, -19, 10, 4, mud)) +
+          ledge(78, 120, 123) +
+          arrow(142, 97, 173, 97, teal, 2) +
+          rep(4, (j) => {
+            const y = 62 + 36 * j
+            return left(184, y, ['Ⅰ　加水热溶', 'Ⅱ　趁热过滤', 'Ⅲ　冷却结晶', 'Ⅳ　过滤、洗涤'][j], ink, 15)
+          }) +
+          foot(214, '分别在哪个阶段除去两种杂质？')
+        )
+      if (i === 1)
+        return (
+          head('步骤 Ⅱ　趁热过滤') +
+          gravity(89, 141, 1, true, sandCake) +
+          droplet(89, 145, 'water', 0.77) +
+          vessel(89, 192, 71, 37, 0.53, 'water', '', false) +
+          ledge(89, 192, 100) +
+          p('M91 82H140L156 67H167', brick, 1.6) +
+          left(176, 72, '滤渣　泥沙', brick, 15) +
+          p('M106 182H145L162 165H174', blue, 1.6) +
+          left(182, 170, '滤液中仍有 NaCl', blue, 14) +
+          left(181, 195, '苯甲酸也溶在其中', edge, 14) +
+          foot(226, '过滤只能拦截不溶的固体')
+        )
+      return (
+        head('步骤 Ⅲ、Ⅳ　冷却后再分离') +
+        saline(79, 142, 87, 106, true) +
+        ledge(79, 142, 124) +
+        arrow(142, 97, 207, 97, teal, 2) +
+        t(174, 80, '过滤', teal, 14) +
+        gravity(270, 151, 1.03, true, f('M-16 -68H16L0 -46Z', rim) + grains(0, -62, 2)) +
+        rep(3, (j) => droplet(254 + 16 * j, 41, 'water', 0.8)) +
+        t(79, 178, '苯甲酸析出', ink, 14) +
+        t(270, 178, '冷水洗去母液', ink, 14) +
+        foot(218, '少量 NaCl 主要留在母液中', pine)
+      )
+    },
+    [
+      [
+        '找出热过滤的滤渣',
+        String.raw`泥沙不溶于水，被滤纸截留。$\ce{NaCl}$ 溶于水，连同苯甲酸一起进入热滤液。因此 B 把去除两种杂质都归给热过滤，判断错误。`,
+      ],
+      [
+        '追踪氯化钠的去向',
+        '冷却时苯甲酸的溶解度明显减小，逐渐析出晶体。少量氯化钠仍在母液中。再次过滤后用少量冷水洗涤，可洗掉附着的母液并减少苯甲酸损失。',
+      ],
+    ],
+    245
+  )
+
+  // The bar starts at zero. The tick positions and numeric labels share
+  // a single scale; unfinished reactions are not assumed quantitative.
+  function meter(x, y, w, h, v, total, c = teal, lighten = mint) {
+    const s = (w * v) / total
+    return crisp(
+      chip(x, y, w, h, edge) +
+        r(x + 1.5, y + 1.5, w - 3, h - 3, line) +
+        r(x + 1.5, y + 1.5, s - 3, h - 3, c) +
+        r(x + 2, y + 2, s - 5, 2, lighten) +
+        rep(9, (j) => r(x + (w * (j + 1)) / 10 - 0.5, y + h - 4, 1, 3, edge))
+    )
+  }
+  examFigure(
+    'C2023-湖北-8',
+    '酯化反应中水与环己烷的共沸体系',
+    (i) => {
+      if (!i)
+        return (
+          head('三组沸点　单位 ℃') +
+          rep(3, (j) => {
+            const h = [69, 81, 142][j],
+              y = 67 + 49 * j
+            return (
+              right(132, y + 4, ['水与环己烷共沸物', '环己烷', '乙酸异戊酯'][j], ink, 13) +
+              meter(143, y - 10, 149, 19, h, 150, blue, aqua) +
+              left(301, y + 5, h, blue, 15)
+            )
+          }) +
+          foot(221, '乙酸 ＋ 异戊醇 ⇌ 乙酸异戊酯 ＋ 水')
+        )
+      if (i === 1)
+        return (
+          head('分清共沸物沸点和水浴温度') +
+          vessel(102, 179, 146, 99, 0.83, 'water', '', false) +
+          p('M92 49V87A36 36 0 1 0 112 87V49', glass, 2.6, clear) +
+          f('M69 122A33 33 0 0 0 135 122Z', oil) +
+          l(69, 122, 135, 122, edge, 1.4) +
+          bubbles(100, 143, 4, brick) +
+          arrow(44, 136, 63, 136, orange, 2.6) +
+          arrow(160, 136, 141, 136, orange, 2.6) +
+          p('M111 147L178 167H198', brick, 1.6) +
+          left(205, 172, '内　反应液', brick, 15) +
+          p('M153 111L183 74H198', blue, 1.6) +
+          left(205, 79, '外　水浴', blue, 15) +
+          left(205, 105, '需要持续传热', edge, 14) +
+          left(205, 195, '共沸点 69 ℃', edge, 14) +
+          foot(225, '水浴与体系间需要有温差')
+        )
+      return (
+        head('共沸物冷凝后分层') +
+        conical(86, 155, 'water', 1.6, f('M-17 -27H17L22 -17H-22Z', oil) + l(-22, -17, 22, -17, edge, 1.1)) +
+        p('M105 120H149L169 75H181', brick, 1.7) +
+        left(189, 80, '环己烷层', brick, 15) +
+        p('M94 138H152L169 136H181', blue, 1.7) +
+        left(189, 141, '水层', blue, 15) +
+        left(189, 171, '水量反映反应进度', edge, 14) +
+        foot(222, '移出生成的水，平衡向生成酯的方向移动')
+      )
+    },
+    [
+      [
+        '传热需要温差',
+        String.raw`$69\,^\circ\mathrm C$ 是题给共沸物的沸点。维持沸腾还要持续吸热，因此不能把水浴温度严格限定在这个数值。错误的是 B。`,
+      ],
+      [
+        '由水量估计进度',
+        '水与环己烷冷凝后分层，图中用颜色区分。酯化反应每生成一分子酯，就生成一分子水。忽略原料带入的水和收集损失时，可由带出的水量估算反应进度。',
+      ],
+    ],
+    246
+  )
+
+  // Separate water jacket and vapour passage. On the upright version,
+  // the connector at bottom left is the lower of the two jacket ports.
+  function condenser(x, y, k = 1, highlight = false) {
+    const tube =
+      'M-5 -128V-110' + 'q-13 9 0 18'.repeat(5) + 'V0L5 -6V-20' + 'q13 -9 0 -18'.repeat(5) + 'V-128'
+    return g(
+      x,
+      y,
+      crisp(
+        p('M-19 -14V-115H19V-14Z', glass, 2, highlight ? aqua : ice) +
+          p('M-17 -24H-34M17 -104H34', glass, 10) +
+          p('M-14 -24H-33M14 -104H33', highlight ? aqua : ice, 6) +
+          p(tube, highlight ? brick : glass, 1.85, clear) +
+          r(-17, -110, 2, 75, white) +
+          r(14, -94, 2, 73, shade) +
+          (highlight ? '' : r(-5, -128, 10, 1, glass)) +
+          rep(5, (j) => p(`M-5 ${-107 + 18 * j}l-3 5`, white, 2))
+      ),
+      0,
+      k
+    )
+  }
+  examFigure(
+    'C2023-湖南-3',
+    '六种玻璃仪器与重结晶等实验的搭配',
+    (i) => {
+      if (!i)
+        return (
+          head('按原图编号比较外形') +
+          gravity(39, 162, 0.65) +
+          condenser(93, 162, 0.88) +
+          thermometer(146, 162, 1.08) +
+          burette(198, 50, 112) +
+          sideFlask(247, 162, true, 0.64) +
+          conical(318, 162, 'water', 0.8) +
+          ledge(180, 162, 332) +
+          rep(6, (j) => t([39, 93, 146, 198, 247, 318][j], 194, '①②③④⑤⑥'[j], ink, 16)) +
+          foot(227, '哪一组与题给实验不相符？')
+        )
+      if (i === 1)
+        return (
+          head('重结晶看的是固体怎么溶、怎么析出') +
+          vessel(62, 144, 78, 70, 0.65, 'water', '', false) +
+          gravity(180, 145, 0.98, true) +
+          vessel(297, 144, 78, 70, 0.65, 'water', grains(39, 66, 5), false) +
+          arrow(108, 118, 146, 118, teal, 2) +
+          arrow(214, 118, 251, 118, teal, 2) +
+          rep(3, (j) => {
+            const x = [62, 180, 297][j]
+            return ledge(x, 149, 93) + t(x, 187, ['加热溶解', '① 趁热过滤', '冷却析晶'][j], ink, 14)
+          }) +
+          foot(224, '过滤可将不溶物留在滤纸上')
+        )
+      return (
+        head('②　球形冷凝管') +
+        condenser(91, 189, 1.1, true) +
+        p('M97 98H155L175 72H191', brick, 1.7) +
+        left(196, 77, '内管连续球泡', brick, 15) +
+        p('M108 140H168L184 157H196', blue, 1.7) +
+        left(204, 162, '外层是水套', blue, 15) +
+        left(196, 105, '增大冷凝面积', edge, 14) +
+        foot(224, '重结晶的上述基本操作用不到它')
+      )
+    },
+    [
+      ['按操作列器具', '热溶解可用烧杯，趁热过滤用漏斗和滤纸。滤液冷却时苯甲酸析出，随后再过滤。'],
+      [
+        '排除不需要的仪器',
+        '② 的内管有连续球泡，外层有水套，常用于冷凝回流。苯甲酸重结晶的基本操作不需要它，故 A 的搭配不合理。',
+      ],
+    ],
+    245
+  )
+
+  function weigh(x, y, value, load = '') {
+    return g(
+      x,
+      y,
+      panel(-69, -43, 138, 43, 'slate') +
+        panel(-52, -51, 104, 8, 'slate') +
+        shelf(-59, -57, 59, 6, 'slate') +
+        load +
+        chip(-59, -38, 118, 31, night) +
+        pin(-64, -23) +
+        pin(63, -23) +
+        t(0, -16, value, '#efffe9', 17)
+    )
+  }
+  examFigure(
+    'C2023-福建-12',
+    '含钛固体在反应前后的称量记录',
+    (i) => {
+      if (!i)
+        return (
+          head('由 TiO₂ 制 TiN　瓷舟质量已扣除') +
+          rep(2, (j) => {
+            const x = 93 + 174 * j
+            return (
+              weigh(x, 156, j ? '0.656 g' : '0.800 g', dish(0, -57, 1)) +
+              ledge(x, 156, 152) +
+              t(x, 60, j ? '反应后固体' : '反应前 TiO₂', ink, 15)
+            )
+          }) +
+          foot(205, '反应后固体的质量就是产品质量吗？')
+        )
+      if (i === 1)
+        return (
+          head('判断沉淀是否洗净') +
+          tube(77, 198, 'water', 120, 55, 0.74, sediment(-17, -8, 34, 9, '#eff3ea')) +
+          p('M87 129L115 96H142', blue, 1.6) +
+          t(142, 84, '上清液', blue, 14) +
+          arrow(120, 175, 171, 175, teal, 2) +
+          tube(202, 198, 'water', 79, 33, 0.6) +
+          droplet(202, 92, 'water', 1.23) +
+          left(222, 90, '硝酸银溶液', edge, 14) +
+          left(227, 155, '若仍有 Cl⁻', blue, 14) +
+          left(227, 184, '会生成 AgCl', blue, 14) +
+          t(77, 222, '最后一次洗液', ink, 14) +
+          t(264, 222, '观察有无白色沉淀', ink, 14)
+        )
+      if (i === 2)
+        return (
+          head('假设 TiO₂ 全部转化') +
+          rep(2, (j) => {
+            const x = 88 + 184 * j
+            return (
+              t(x, 60, j ? 'TiN' : 'TiO₂', ink, 16) +
+              ball(x - 15, 90, 12, 'slate') +
+              (j ? ball(x + 15, 90, 10, 'azure') : dots(x + 18, 90, 2, 'clay', 9, 21)) +
+              t(x, 127, '0.0100 mol', edge, 15) +
+              t(x, 158, j ? '× 62 g·mol⁻¹' : '× 80 g·mol⁻¹', edge, 14) +
+              t(x, 188, j ? '0.620 g' : '0.800 g', j ? teal : ink, 16)
+            )
+          }) +
+          arrow(142, 90, 219, 90, teal, 2) +
+          t(180, 78, 'Ti 守恒', teal, 14) +
+          foot(225, '完全转化时固体减轻 0.180 g')
+        )
+      return (
+        head('比较实际减重与理论减重') +
+        rep(2, (j) => {
+          const y = j ? 126 : 62
+          return (
+            left(30, y, j ? '实际　0.800 − 0.656' : '理论　0.800 − 0.620', ink, 14) +
+            right(330, y, j ? '0.144 g' : '0.180 g', j ? teal : blue, 15) +
+            meter(30, y + 10, 300, 18, j ? 0.144 : 0.18, 0.18, j ? teal : blue, j ? mint : aqua)
+          )
+        }) +
+        frac(141, 199, '0.144', '0.180', 58, ink, 15) +
+        right(101, 204, '产率 =', pine, 15) +
+        left(183, 204, '× 100% = 80.0%', pine, 15)
+      )
+    },
+    [
+      [
+        '检验洗液',
+        String.raw`取最后一次离心分离的洗液检验 $\ce{Cl-}$。若加硝酸银溶液后仍出现白色 $\ce{AgCl}$ 沉淀，说明沉淀尚未洗净。`,
+      ],
+      [
+        '先算完全转化时的减重',
+        String.raw`由钛原子守恒，$0.800\,\mathrm g$ 二氧化钛最多对应 $0.0100\,\mathrm{mol}$ 氮化钛，即 $0.620\,\mathrm g$。理论减重为 $0.180\,\mathrm g$。`,
+      ],
+      [
+        '用质量差求产率',
+        String.raw`反应后剩余固体可能含有未转化的 $\ce{TiO2}$。每转化等量 $\ce{TiO2}$，固体的减重相同。用实际减重除以理论减重，得 $\dfrac{0.800-0.656}{0.800-0.620}\times100\%=80.0\%$。`,
+      ],
+    ],
+    244
+  )
+
+  examFigure(
+    'C2023-福建-8',
+    '水层和有机层中苯甲醇及苯甲酸的分离',
+    (i) => {
+      if (!i)
+        return (
+          head('混合物与甲基叔丁基醚萃取剂') +
+          vessel(
+            77,
+            164,
+            99,
+            95,
+            0.88,
+            'water',
+            t(50, 35, '苯甲醇', ink, 14) + t(50, 58, '苯甲酸钾', ink, 14) + t(50, 80, 'KOH', ink, 14),
+            false
+          ) +
+          ledge(77, 164, 132) +
+          pear(263, 40, 0.96) +
+          arrow(138, 111, 213, 111, teal, 2) +
+          t(176, 94, '萃取', teal, 14) +
+          foot(209, '甲基叔丁基醚的密度为 0.74 g·cm⁻³')
+        )
+      if (i === 1)
+        return (
+          head('由密度判断上下层，按溶解性找产物') +
+          pear(82, 45, 1.05, oil, aqua) +
+          p('M103 96H141L153 69H168', brick, 1.6) +
+          p('M89 119H136L155 160H168', blue, 1.6) +
+          left(174, 74, '上层　有机相', brick, 15) +
+          left(174, 102, '主要含醚和苯甲醇', ink, 14) +
+          left(174, 165, '下层　水相', blue, 15) +
+          left(174, 192, '含 C₆H₅COO⁻', ink, 14) +
+          foot(225, '有机相从漏斗上口倒出')
+        )
+      return (
+        head('从水相析出苯甲酸后怎样洗涤？') +
+        t(89, 65, 'C₆H₅COO⁻', blue, 16) +
+        arrow(149, 60, 212, 60, teal, 2) +
+        t(180, 49, 'H⁺', teal, 14) +
+        t(272, 65, 'C₆H₅COOH', ink, 16) +
+        rep(2, (j) => {
+          const x = 86 + 187 * j
+          return (
+            droplet(x, 102, 'water', 1.2) +
+            t(x + 40, 107, j ? '乙醇' : '冷水', edge, 14) +
+            dish(x, 165, 1.23, grains(0, -19, j ? 2 : 5)) +
+            ledge(x, 165, 103) +
+            t(x, 202, j ? '产品损失较大' : '产品损失较小', j ? brick : teal, 14)
+          )
+        }) +
+        foot(231, '晶体只示意损失趋势', edge, 13)
+      )
+    },
+    [
+      [
+        '先区分两层',
+        '甲基叔丁基醚的密度小于水，萃取后的有机层在上，主要带走苯甲醇。苯甲酸钾留在水层。图中颜色仅用于区分两相。',
+      ],
+      [
+        '比较洗涤剂',
+        String.raw`水层酸化后，$\ce{C6H5COO-}$ 转化为苯甲酸并析出。苯甲酸在乙醇中的溶解度较大，用乙醇洗涤会损失更多产品，因此 D 错。`,
+      ],
+    ],
+    249
+  )
+
+  function thienyl(x, y, R = 26, end = '') {
+    const pts = polygon(x, y, R, 5, 90)
+    const [u, v] = pts[4]
+    return (
+      skeleton(pts, [1, 3], ink, 3.6) +
+      species(x, y + R, 'S', ink, 15) +
+      (end ? bond(u, v, u + 22, v + 13) + left(u + 24, v + 19, end, teal, 15) : '')
+    )
+  }
+  examFigure(
+    'C2023-辽宁-17',
+    '2-噻吩乙醇的结构、实得质量及收率基准',
+    (i) => {
+      if (!i)
+        return (
+          head('目标产物　2-噻吩乙醇') +
+          thienyl(94, 76, 31, 'CH₂CH₂OH') +
+          t(279, 80, 'Mᵣ = 128', ink, 16) +
+          weigh(95, 194, '4.60 g') +
+          weigh(266, 194, '17.92 g') +
+          t(95, 222, '投入的钠', ink, 14) +
+          t(266, 222, '实得产品', ink, 14)
+        )
+      if (i === 1)
+        return (
+          head('看分离步骤中水分的去向') +
+          vessel(
+            74,
+            154,
+            87,
+            78,
+            0.73,
+            oil,
+            rep(3, (j) => droplet(19 + 23 * j, 39 + 14 * (j % 2), 'water', 0.87)),
+            false
+          ) +
+          arrow(126, 126, 213, 126, teal, 2) +
+          t(170, 102, '无水 MgSO₄', teal, 14) +
+          vessel(267, 154, 97, 78, 0.73, oil, grains(49, 74, 6), false) +
+          ledge(74, 154, 114) +
+          ledge(267, 154, 119) +
+          t(74, 190, '有机层夹带水', ink, 14) +
+          t(267, 190, '干燥剂吸水', ink, 14) +
+          foot(222, '过滤除去固体，保留含产品的有机相')
+        )
+      return (
+        head('以投入的钠为基准') +
+        t(87, 59, '4.60 g Na', ink, 15) +
+        arrow(151, 54, 210, 54, teal, 2) +
+        t(270, 59, '0.200 mol', teal, 15) +
+        t(180, 87, '1 mol Na 对应 1 mol 产品', edge, 14) +
+        rep(2, (j) => {
+          const y = j ? 160 : 119
+          return (
+            left(20, y + 4, j ? '实得' : '理论', ink, 14) +
+            meter(62, y - 10, 193, 18, j ? 17.92 : 25.6, 25.6, j ? teal : blue, j ? mint : aqua) +
+            left(266, y + 4, j ? '17.92 g' : '25.6 g', ink, 15)
+          )
+        }) +
+        foot(213, '17.92 ÷ 25.6 × 100% = 70.0%', pine, 16)
+      )
+    },
+    [
+      [
+        '辨认干燥剂的作用',
+        String.raw`有机相与水层分开后仍会夹带少量水。无水 $\ce{MgSO4}$ 吸收水分，过滤除去固体后再分离有机组分。色块和水滴只示意组成。`,
+      ],
+      [
+        '核对计量关系',
+        String.raw`由题给转化关系，钠与产品按 $1:1$ 计。产品的理论质量为 $(4.60/23)\times128\,\mathrm g=25.6\,\mathrm g$。实得 $17.92\,\mathrm g$，故产率为 $70.0\%$。`,
+      ],
+    ],
+    246
+  )
+
+  {
+    function shellChip(x, y, k = 1, tilt = 0) {
+      return g(
+        x,
+        y,
+        crisp(
+          p(
+            'M-31 -19L-17 -13L-13 -2L-6 -7L6 1L16 -12L25 -9L32 -22V-6L26 8L13 16H-9L-21 11L-30 -3Z',
+            edge,
+            2,
+            '#f0ba87'
+          ) +
+            p('M-23 -6L-18 4L-8 11H8', ivory, 3.6) +
+            r(13, 5, 6, 4, '#b5845b') +
+            r(-12, 0, 3, 3, '#c49770')
+        ),
+        tilt,
+        k
+      )
+    }
+    examFigure(
+      'C2024-天津-15',
+      '以洁净蛋壳为原料浸取得到醋酸钙溶液',
+      (i) => {
+        if (!i)
+          return (
+            head('制备柠檬酸钙的浸取阶段') +
+            shellChip(58, 111, 1.13) +
+            arrow(106, 108, 166, 108, teal, 2) +
+            t(136, 92, '研磨', teal, 14) +
+            dish(219, 131, 1.05, sediment(-21, -22, 42, 10, '#ebbc88')) +
+            droplet(221, 73, 'water', 1.16) +
+            left(244, 80, '醋酸', edge, 14) +
+            t(58, 166, '蛋壳', ink, 15) +
+            t(219, 166, '浸取、过滤', ink, 15) +
+            foot(210, '滤液中含有醋酸钙')
+          )
+        if (i === 1)
+          return (
+            head('质量相同，比较与液体接触的表面') +
+            rep(2, (j) => {
+              const x = 86 + 187 * j
+              return (
+                vessel(
+                  x,
+                  158,
+                  122,
+                  95,
+                  0.79,
+                  aqua,
+                  j
+                    ? rep(8, (k) => shellChip(18 + 28 * (k % 4), 61 + 21 * Math.floor(k / 4), 0.36, k * 97))
+                    : shellChip(61, 64, 1.03),
+                  false
+                ) +
+                ledge(x, 158, 145) +
+                t(x, 197, j ? '碎片暴露更多表面' : '大块蛋壳', j ? teal : ink, 14)
+              )
+            }) +
+            foot(226, '研磨后总接触面积增大，浸取加快')
+          )
+        return (
+          head('弱酸保留分子式，碳酸钙保留化学式') +
+          vessel(
+            70,
+            165,
+            89,
+            87,
+            0.74,
+            'water',
+            grains(45, 83, 5, '#ecc8aa', '#c19474') + bubbles(28, 64, 6) + bubbles(52, 62, 8),
+            false
+          ) +
+          ledge(70, 165, 111) +
+          t(70, 62, 'CO₂ ↑', teal, 15) +
+          left(131, 84, 'CaCO₃ ＋ 2CH₃COOH', ink, 15) +
+          arrow(222, 98, 222, 125, teal, 2) +
+          t(227, 150, 'Ca²⁺ ＋ 2CH₃COO⁻', blue, 15) +
+          t(227, 177, '＋ CO₂ ↑ ＋ H₂O', blue, 15) +
+          foot(221, '观察到气泡，固体逐渐减少')
+        )
+      },
+      [
+        [
+          '比较接触面积',
+          '把同样质量的蛋壳磨碎，原先包在内部的部分也能接触醋酸，固体与溶液的接触面积增大，反应加快。',
+        ],
+        [
+          '写离子方程式',
+          String.raw`醋酸是弱酸，碳酸钙难溶，二者都不拆写。反应为 $\ce{CaCO3 + 2CH3COOH -> Ca^2+ + 2CH3COO- + CO2 ^ + H2O}$。气泡来自二氧化碳。`,
+        ],
+      ],
+      246
+    )
+  }
+
+  examFigure(
+    'C2024-广东-6',
+    '苯甲酸热滤液的后续操作 X 及其前后条件',
+    (i) => {
+      if (!i)
+        return (
+          head('找出操作 X 的作用') +
+          gravity(64, 131, 0.8, true, sandCake) +
+          vessel(64, 182, 65, 41, 0.66, 'water', '', false) +
+          arrow(105, 121, 143, 121, teal, 2) +
+          screen(151, 90, 57, 62, 'jade') +
+          t(180, 129, 'X', white, 22) +
+          arrow(217, 121, 254, 121, teal, 2) +
+          gravity(296, 159, 1, true) +
+          t(64, 207, '热滤液', ink, 14) +
+          t(180, 207, '待判断', ink, 14) +
+          t(296, 207, '过滤、洗涤', ink, 14) +
+          foot(237, '粗品中有少量 NaCl 和泥沙', edge)
+        )
+      if (i === 1)
+        return (
+          head('倒看下一步，过滤时要留下什么？') +
+          gravity(92, 153, 1.18, true, f('M-15 -67H15L0 -46Z', rim) + grains(0, -62, 2)) +
+          p('M101 76H152L168 59H195', teal, 1.8) +
+          left(202, 64, '苯甲酸晶体', teal, 15) +
+          droplet(92, 159, 'water', 0.87) +
+          vessel(92, 212, 76, 41, 0.76, 'water', '', false) +
+          p('M104 196H155L171 179H194', blue, 1.8) +
+          left(200, 184, '含盐母液', blue, 15) +
+          t(242, 113, 'X 后必须出现固体', edge, 14) +
+          foot(239, '泥沙在前一次趁热过滤时已经除去')
+        )
+      return (
+        head('在水量基本不变时降温') +
+        rep(2, (j) => {
+          const x = 82 + 195 * j
+          return (
+            saline(x, 165, 90, 116, !!j) +
+            ledge(x, 165, 133) +
+            t(x, 57, j ? '冷却后' : '热滤液', ink, 15) +
+            t(x, 200, j ? '苯甲酸析出' : '苯甲酸溶在水中', j ? teal : edge, 14)
+          )
+        }) +
+        arrow(147, 121, 212, 121, teal, 2) +
+        t(180, 104, '降温', teal, 14) +
+        foot(234, '氯化钠含量少，仍能溶在母液里')
+      )
+    },
+    [
+      [
+        '由后一步反推',
+        'X 后紧接过滤、洗涤，说明这一步要得到能够留在滤纸上的苯甲酸晶体。泥沙已被滤去，食盐仍溶在热滤液中。',
+      ],
+      ['选择结晶方式', '水温降低时，苯甲酸的溶解度明显减小，适合冷却结晶。少量氯化钠仍溶于水，故选 C。'],
+    ],
+    256
+  )
+
+  examFigure(
+    'C2024-广西-16',
+    '高岭土中氧化铁的含量和脱色后清液的检测数据',
+    (i) => {
+      if (!i)
+        return (
+          head('由清液中的铁计算 Fe₂O₃ 去除率') +
+          weigh(91, 144, 'm g', dish(0, -57, 1, sediment(-21, -21, 42, 10, '#dac4ab'))) +
+          ledge(91, 144, 152) +
+          vessel(267, 144, 94, 81, 0.69, 'ferrous', '', false) +
+          ledge(267, 144, 128) +
+          t(91, 182, '高岭土原矿', ink, 15) +
+          t(267, 182, '清液 V mL', ink, 15) +
+          t(91, 214, 'Fe₂O₃ 占 0.68%', edge, 14) +
+          t(267, 214, 'Fe²⁺　b mg·L⁻¹', edge, 14)
+        )
+      if (i === 1)
+        return (
+          head('清液中的 Fe²⁺ 有多重？') +
+          t(77, 64, '质量浓度', ink, 14) +
+          t(268, 64, '体积换成升', ink, 14) +
+          badge(77, 103, 'b mg·L⁻¹', 114, blue, ice, 16) +
+          badge(268, 103, 'V × 10⁻³ L', 133, blue, ice, 16) +
+          t(171, 104, '×', ink, 18) +
+          arrow(171, 117, 171, 146, teal, 2) +
+          t(171, 171, 'bV × 10⁻³ mg', ink, 16) +
+          foot(214, '再将毫克换成克　bV × 10⁻⁶ g')
+        )
+      if (i === 2)
+        return (
+          head('铁原子数相同，质量不同') +
+          t(80, 60, '清液中的铁', ink, 14) +
+          t(267, 60, '被除去的氧化铁', ink, 14) +
+          dots(80, 96, 2, 'clay', 13, 31) +
+          dots(267, 96, 2, 'clay', 13, 31) +
+          dots(267, 124, 3, 'azure', 10, 25) +
+          arrow(131, 97, 214, 97, teal, 2) +
+          t(173, 85, '折算', teal, 14) +
+          t(80, 162, '2Fe²⁺', ink, 16) +
+          t(267, 162, 'Fe₂O₃', ink, 16) +
+          t(80, 188, '2 × 56 = 112', blue, 14) +
+          t(267, 188, '112 + 48 = 160', blue, 14) +
+          foot(225, '氧化铁质量是铁质量的 160 / 112 倍')
+        )
+      return (
+        head('去除率的分母是原有氧化铁的质量') +
+        left(35, 65, '原矿', edge, 14) +
+        right(321, 65, 'm g', ink, 16) +
+        arrow(180, 51, 180, 88, teal, 2) +
+        left(195, 76, '× 0.68%', teal, 14) +
+        t(180, 111, '原有 Fe₂O₃　0.0068m g', ink, 15) +
+        t(144, 151, '除去的 Fe₂O₃', edge, 14) +
+        frac(144, 191, 'bV × 10⁻⁶ × (160 / 112)', '0.0068m', 225, ink, 15) +
+        left(264, 197, '× 100%', pine, 15)
+      )
+    },
+    [
+      [
+        '先把体积和质量的单位配好',
+        String.raw`$V\,\mathrm{mL}=V\times10^{-3}\,\mathrm L$。乘以 $b\,\mathrm{mg\,L^{-1}}$，再将毫克换成克，得到铁的质量 $bV\times10^{-6}\,\mathrm g$。`,
+      ],
+      [
+        '从铁折算回氧化铁',
+        String.raw`每 $1\,\mathrm{mol}$ 氧化铁含 $2\,\mathrm{mol}$ 铁原子。按铁元素守恒，除去的 $\ce{Fe2O3}$ 质量等于铁的质量乘 $\dfrac{160}{2\times56}$。`,
+      ],
+      [
+        '用原有量作分母',
+        String.raw`原矿含 $\ce{Fe2O3}$ 的质量为 $0.0068m\,\mathrm g$。因此去除率为 $\dfrac{bV\times10^{-6}\times(160/112)}{0.0068m}\times100\%$。`,
+      ],
+    ],
+    244
+  )
+
+  {
+    function chelate(x, y, k = 1) {
+      return g(
+        x,
+        y,
+        ball(0, 0, 7, 'iris') +
+          p('M-8 -10L-12 -5V5L-7 10H8L12 6V-6L8 -10', teal, 2.6) +
+          r(-10, -12, 5, 5, honey) +
+          r(6, -12, 5, 5, honey),
+        0,
+        k
+      )
+    }
+    examFigure(
+      'C2024-江西-3',
+      '稀土离子从水相转入有机相的示意',
+      (i) => {
+        if (!i)
+          return (
+            head('有机络合剂使稀土从水相转入有机相') +
+            rep(2, (j) => {
+              const x = 82 + 196 * j
+              return (
+                vessel(
+                  x,
+                  157,
+                  103,
+                  96,
+                  0.77,
+                  j ? oil : aqua,
+                  j ? chelate(35, 43) + chelate(70, 68) : ball(35, 43, 7, 'iris') + ball(70, 68, 7, 'iris'),
+                  false
+                ) +
+                ledge(x, 157, 128) +
+                t(x, 194, j ? '有机相' : '水相', j ? brick : blue, 15)
+              )
+            }) +
+            arrow(143, 111, 217, 111, teal, 2) +
+            t(180, 95, '转移', teal, 14) +
+            foot(229, '小球表示稀土粒子，图形只表示转移方向', edge, 13)
+          )
+        if (i === 1)
+          return (
+            head('静置后有两个液层') +
+            pear(88, 45, 1.1, oil, aqua) +
+            p('M113 109H151L170 84H183', teal, 1.8) +
+            left(189, 89, '界面清晰', teal, 15) +
+            p('M100 162H179', brick, 1.7) +
+            left(188, 167, '活塞可控制放液', brick, 14) +
+            foot(225, '两相的上下位置要由密度判断')
+          )
+        return (
+          head('分液时两层液体走不同出口') +
+          pear(83, 44, 0.9, oil, aqua, false, true) +
+          droplet(82, 175, aqua, 0.9) +
+          vessel(83, 215, 59, 33, 0.48, aqua, '', false) +
+          p('M103 88H161L183 62H207', brick, 1.6) +
+          left(214, 67, '上层', brick, 15) +
+          left(212, 94, '从上口倒出', ink, 14) +
+          p('M95 113H163L184 162H206', blue, 1.6) +
+          left(214, 167, '下层', blue, 15) +
+          left(212, 194, '先从下口放出', ink, 14)
+        )
+      },
+      [
+        [
+          '锁定有活塞的仪器',
+          '萃取改变稀土在两相中的分配。静置后需要把两个液层分开，分液漏斗能用活塞控制放液，符合 C。',
+        ],
+        [
+          '按界面分开两层',
+          '连通大气后先从下口放出下层液体，界面到达活塞附近时关闭活塞，再从上口倒出上层液体。颜色只用来区别上下层，题目没有给出两相的密度关系。',
+        ],
+      ],
+      246
+    )
+  }
+
+  examFigure(
+    'C2024-浙江（1月）-6',
+    '含碘四氯化碳废液的两步回收方案',
+    (i) => {
+      if (!i)
+        return (
+          head('追踪碘元素和溶剂') +
+          conical(58, 140, '#b774c9', 0.98) +
+          ledge(58, 140, 88) +
+          t(58, 180, '含 I₂ 的', ink, 14) +
+          t(58, 204, 'CCl₄ 废液', ink, 14) +
+          arrow(101, 105, 178, 105, teal, 2) +
+          t(139, 87, 'Na₂CO₃', teal, 14) +
+          p('M180 63V156', teal, 1.7) +
+          arrow(180, 63, 197, 63, teal, 1.7) +
+          arrow(180, 156, 197, 156, teal, 1.7) +
+          left(205, 68, '溶液 A', ink, 15) +
+          left(205, 161, 'CCl₄', ink, 15) +
+          arrow(261, 64, 303, 64, teal, 1.8) +
+          t(282, 49, 'X', teal, 14) +
+          arrow(303, 64, 303, 98, teal, 1.8) +
+          t(303, 121, '溶液 B', ink, 14) +
+          p('M303 63H340V158', teal, 1.65) +
+          arrow(340, 158, 297, 158, teal, 1.7) +
+          t(275, 163, '粗 I₂', ink, 14)
+        )
+      if (i === 1)
+        return (
+          head('步骤 Ⅰ　充分反应后两层均无色') +
+          pear(85, 44, 1.08, clear, clear) +
+          p('M104 96H144L167 66H182', blue, 1.7) +
+          p('M94 121H146L167 160H182', edge, 1.7) +
+          left(190, 71, '上层　溶液 A', blue, 15) +
+          left(190, 100, '含 I⁻、IO₃⁻', blue, 15) +
+          left(190, 165, '下层　CCl₄', ink, 15) +
+          left(190, 194, '密度比水大', edge, 14) +
+          foot(226, '用密度辨认液层，不能只看颜色')
+        )
+      return (
+        head('分开溶液 A 与四氯化碳') +
+        pear(81, 42, 0.88, clear, clear, false, true) +
+        droplet(80, 169, clear, 0.93) +
+        vessel(81, 214, 71, 37, 0.48, clear, '', false) +
+        p('M104 84H134L160 65H178', blue, 1.65) +
+        left(187, 70, '② 从上口倒出 A', blue, 15) +
+        p('M96 197H139L160 176H178', edge, 1.65) +
+        left(187, 181, '① 下口放出 CCl₄', ink, 15) +
+        t(249, 117, 'A 中仍有碘元素', teal, 14)
+      )
+    },
+    [
+      [
+        '无色后仍须找清液层',
+        String.raw`充分反应后碘主要以 $\ce{I-}$ 和 $\ce{IO3-}$ 存在于水相 A 中。$\ce{CCl4}$ 比水密度大，处于下层。两层均无色不能说明二者互溶。`,
+      ],
+      [
+        '按上下层判断出口',
+        '先从下口放出四氯化碳，再从漏斗上口倒出水相 A。选项 B 把上层溶液 A 的出口说反了。',
+      ],
+    ],
+    245
+  )
+
+  examFigure(
+    'C2024-湖北-3',
+    '四组物质与候选分离方法的对应关系',
+    (i) => {
+      if (!i)
+        return (
+          head('核对题给的分离方法') +
+          rep(4, (j) => {
+            const y = 63 + 45 * j
+            return (
+              badge(34, y, 'ABCD'[j], 33) +
+              left(
+                62,
+                y,
+                ['CH₂Cl₂、CCl₄', '苯酚与 NaHCO₃ 溶液', '青蒿中的青蒿素', '含盐和泥沙的苯甲酸'][j],
+                ink,
+                14
+              ) +
+              right(340, y, ['蒸馏', '过滤', '萃取和柱色谱', '重结晶'][j], blue, 14) +
+              (j === 3 ? '' : dash(25, y + 17, 335, y + 17, light))
+            )
+          })
+        )
+      if (i === 1)
+        return (
+          head('普通过滤能拦住哪些物质？') +
+          gravity(66, 159, 1.05, true, sandCake) +
+          droplet(66, 166, 'water', 0.84) +
+          vessel(66, 210, 65, 35, 0.6, 'water', '', false) +
+          dash(85, 91, 148, 59, gray) +
+          dash(89, 108, 148, 179, gray) +
+          screen(147, 42, 188, 151, 'slate', ice) +
+          rep(5, (j) => panel(161 + 34 * j, 112, 24, 10, 'slate')) +
+          grains(189, 111, 4, '#debc94', '#c59268') +
+          rep(3, (j) => ball(190 + j * 34, [151, 87, 156][j], 4, 'iris')) +
+          arrow(224, 94, 224, 145, plum, 1.8) +
+          t(240, 73, '未溶固体被截留', ink, 14) +
+          t(240, 177, '已溶粒子通过', plum, 14) +
+          foot(233, '滤纸局部示意，粒子大小不按比例', edge, 13)
+        )
+      return (
+        head('苯酚在水中有一定的溶解度') +
+        benz(72, 98, 30, 0) +
+        bond(102, 98, 123, 98) +
+        left(127, 103, 'OH', brick, 16) +
+        arrow(164, 98, 218, 98, teal, 2) +
+        t(191, 82, '已溶', teal, 14) +
+        vessel(
+          275,
+          154,
+          98,
+          99,
+          0.79,
+          'water',
+          rep(4, (j) => ball(29 + (j % 2) * 42, 41 + 30 * Math.floor(j / 2), 5, 'iris')),
+          false
+        ) +
+        ledge(275, 154, 124) +
+        t(88, 157, '苯酚', ink, 15) +
+        t(275, 192, '滤液中仍有苯酚', plum, 14) +
+        foot(229, '过滤不能除去溶液中的苯酚')
+      )
+    },
+    [
+      [
+        '按存在形态判断能否过滤',
+        '滤纸可以截留未溶解的固体颗粒。溶解在液体里的分子或离子通常能随液体通过滤纸，图中紫色小球示意已溶粒子。',
+      ],
+      [
+        '将条件用于苯酚',
+        '苯酚能部分溶于水。即使滤去未溶的部分，滤液中也仍有苯酚，所以不能靠普通过滤实现 B 所说的分离。',
+      ],
+    ],
+    252
+  )
+})()
+;
+// paper-reactions.js
+'use strict'
+// Island study diagrams for the chemistry paper archive. Each item starts
+// with a neutral rendering of its particular observations. The following
+// views are independently accessible via the answer-locked walkthrough.
+// All artwork is inline SVG. No paper images, external URLs or fonts.
+;(() => {
+  const {
+    ink,
+    edge,
+    gray,
+    light,
+    line,
+    ivory,
+    white,
+    pine,
+    teal,
+    mint,
+    fog,
+    ice,
+    blue,
+    sea,
+    brick,
+    orange,
+    rust,
+    peach,
+    warm,
+    honey,
+    sun,
+    plum,
+    lilac,
+    rep,
+    p,
+    l,
+    o,
+    g,
+    f,
+    crisp,
+    group,
+    tint,
+    r,
+    dot,
+    t,
+    label,
+    tag,
+    chip,
+    dash,
+    arrow,
+    dim,
+    grid,
+    curve,
+    xy,
+    arc,
+    pixels,
+    tile,
+    ball,
+    panel,
+    shelf,
+  } = islandInk
+  const { vessel, tube, bubbles, sediment, volumetric, conical, burette, colors, glass, rim, clear, shade } =
+    inkLab
+  const raw = String.raw
+  const steel = ['#14313c', '#2f5367', '#4e7b89', '#88b8bd', '#c3e4de', '#f3fffc']
+  const copper = ['#562c26', '#914734', '#bf6944', '#ea8d5b', '#ffc88b', '#ffeecc']
+  const ore = ['#4b2a25', '#7c3927', '#a4502c', '#c77544', '#f4ac69', '#f9d5a3']
+  const zinc = ['#29384e', '#4a647b', '#798b9f', '#9fbdc8', '#dde2e5', '#fff']
+  const pearl = ['#3f5b6a', '#89aabe', '#bacfd8', '#dfeff4', '#effffe', '#ffffff']
+  const graphite = ['#192736', '#2a4148', '#445862', '#6f8690', '#9eb0b1', '#d7e5e2']
+  const orchard = ['#1a453e', '#26704f', '#398954', '#85b852', '#c3e061', '#f5ffd6']
+  const each = (items, fn) => items.map(fn).join('')
+  const cell = (x, y, w, s, c = ink, base = white, n = 14) => tag(x, y, s, c, n, w, base)
+  const mid = (y, s, c = edge, n = 14) => t(180, y, s, c, n)
+  const band = (y, s, c = pine, base = fog, n = 14) => cell(180, y, 334, s, c, base, n)
+  const note = (y, s, c = edge) => mid(y, s, c, 13)
+  const pad = (x, y, s, w, c = ink) =>
+    cell(x, y, w, s, c, c === brick ? warm : c === blue ? ice : c === pine ? fog : white)
+  const scene = (x, y, w, h, body, base = '#eaf4ef') => chip(x, y, w, h, base, 5) + body
+  const desk = (y, x = 15, u = 345) =>
+    shelf(x, y, u, 7, 'sand') + rep(2, (j) => panel(j ? u - 20 : x + 6, y + 6, 14, 6, steel))
+  const meter = (x, y, w, h, s, c = mint) =>
+    panel(x, y, w, h, steel) +
+    chip(x + 5, y + 5, w - 10, h - 10, ink, 3) +
+    t(x + w / 2, y + h / 2 + 5, s, c, 15)
+  function parts(x, y, w, items, h = 25) {
+    const total = items.reduce((s, [n]) => s + n, 0)
+    let u = x
+    return each(items, ([n, col, text, c]) => {
+      const width = (n * w) / total
+      u += width
+      return r(u - width, y, width, h, col) + (text ? t(u - width / 2, y + h / 2 + 5, text, c || ink) : '')
+    })
+  }
+  function table(x, y, w, rows, active = -1) {
+    return each(rows, ([name, value], j) => {
+      const z = y + 28 * j
+      return (
+        chip(x, z, w, 25, j === active ? fog : j % 2 ? white : ice) +
+        t(x + 8, z + 18, name, edge, 14, 'start') +
+        t(x + w - 8, z + 18, value, j === active ? pine : ink, 14, 'end', 650)
+      )
+    })
+  }
+  // A four-object still life. Icons use a local origin at the object's
+  // centre with a nominal bounding box of 62 by 66. No answer highlight.
+  function cases(items, top = 14, h = 87) {
+    return each(items, ([art, name, sub], j) => {
+      const x = 10 + 173 * (j % 2),
+        y = top + (h + 7) * Math.floor(j / 2),
+        cy = y + h / 2
+      return scene(
+        x,
+        y,
+        167,
+        h,
+        g(x + 39, cy, art) +
+          t(x + 116, cy + (sub ? -6 : 5), name, ink) +
+          (sub ? t(x + 116, cy + 18, sub, edge, 13) : ''),
+        j === 0 || j === 3 ? '#e7f3ee' : '#edf2f2'
+      )
+    })
+  }
+  function atom(x, y, s, c, n = 16) {
+    return ball(x, y, n, c) + label(x, y + 5, s, ink, 14)
+  }
+  function electron(x, y, R = 9) {
+    return ball(x, y, R, 'ochre') + r(x - R * 0.5, y - 1.2, R, 2.4, ink)
+  }
+  const eRow = (x, y, n, step = 23, R = 8) => rep(n, (j) => electron(x + step * j, y, R))
+  function bottle(c = 'water', cap = 'slate', k = 1, mark = '') {
+    return g(
+      0,
+      0,
+      p('M-9-23V-14L-19-8V26L-16 29H16L19 26V-8L9-14V-23Z', glass, 2, clear) +
+        r(-17, -3, 34, 29, colors[c] || c) +
+        r(-16, -4, 32, 1.5, shade) +
+        r(-14, -8, 3, 29, white) +
+        r(13, -7, 3, 31, rim) +
+        panel(-13, -30, 26, 10, cap) +
+        rep(3, (j) => r(-8 + j * 6, -28, 2, 5, ivory)) +
+        (mark ? label(0, 17, mark, ink) : ''),
+      0,
+      k
+    )
+  }
+  function mineral(x, y, h = 42, col = pearl) {
+    const w = h * 0.29
+    return g(
+      x,
+      y,
+      p(
+        `M${-w} -3v${-h * 0.64}L${-w * 0.26} ${-h}L${w * 0.86} ${-h * 0.81}L${w} -8L0 0Z`,
+        col[0],
+        1.5,
+        col[2]
+      ) +
+        f(`M${-w + 2} -4V${-h * 0.66}L${-w * 0.25} ${-h * 0.94}L${-w * 0.12} -2Z`, col[4]) +
+        f(`M${w * 0.15} ${-h * 0.65}L${w * 0.77} ${-h * 0.78}L${w * 0.89} -9L${w * 0.26} -4Z`, col[1]) +
+        l(-w * 0.48, -h * 0.65, -w * 0.33, -h * 0.25, col[5], 2)
+    )
+  }
+  function crystalGroup(col = pearl) {
+    return (
+      g(0, 0, mineral(-13, 21, 33, col), -22) +
+      g(0, 0, mineral(10, 21, 40, col), 25) +
+      mineral(-1, 28, 55, col)
+    )
+  }
+  function h2o(x, y, R = 12) {
+    // Bent geometry in projection. Radius is a marker, not a measurement.
+    return (
+      each([-52.25, 52.25], (a) => ball(...xy(x, y, R * 1.5, a + 90), R * 0.62, pearl)) +
+      ball(x, y, R, 'rose')
+    )
+  }
+  function co2(x, y, R = 11) {
+    return ball(x - R * 1.72, y, R, 'rose') + ball(x + R * 1.72, y, R, 'rose') + ball(x, y, R, graphite)
+  }
+  function flower(x = 0, y = 0, c = 'rose', k = 1) {
+    return g(x, y, rep(6, (j) => ball(...xy(0, 0, 15, 60 * j), 11, c)) + ball(0, 0, 9, 'ochre'), 0, k)
+  }
+  function leaf(x = 0, y = 0, k = 1, angle = 0) {
+    return g(
+      x,
+      y,
+      tile(
+        -28,
+        -21,
+        [
+          '...........ooo',
+          '........oooggo',
+          '......oohhllgo',
+          '....oohhlldgg.',
+          '..oohhlldgggo.',
+          '.ohllldggggo..',
+          '.olldgggggo...',
+          '..odgggggo....',
+          '.dooooooo.....',
+          'd.............',
+        ],
+        { o: orchard[0], g: orchard[2], l: orchard[3], h: orchard[4], d: orchard[1] },
+        4
+      ),
+      angle,
+      k
+    )
+  }
+
+  // C01 · Classification. The observable change and the microscopic
+  // evidence occupy different frames, especially in appearance-only cases.
+  function gasCylinder(k = 1, col = 'azure') {
+    return g(
+      0,
+      0,
+      panel(-14, 24, 28, 6, steel) +
+        panel(-18, -16, 36, 42, col, 5) +
+        panel(-9, -21, 18, 8, steel) +
+        panel(-4, -28, 8, 9, 'ochre') +
+        panel(-11, -30, 22, 5, 'clay') +
+        r(-13, -10, 4, 29, ivory) +
+        r(10, -11, 4, 30, steel[1]) +
+        r(-18, 3, 36, 6, ivory) +
+        r(-18, 4, 36, 2, '#ed9f53'),
+      0,
+      k
+    )
+  }
+  function cube(x = 0, y = 0, k = 1, col = pearl) {
+    return g(
+      x,
+      y,
+      p('M-20-12L-4-21L20-15V12L4 21L-20 15Z', col[0], 1.8, col[2]) +
+        f('M-18-11L3-5V19L-18 13Z', col[4]) +
+        f('M-17-12L-4-19L17-14L4-7Z', col[5]) +
+        f('M5-5L18-13V11L5 18Z', col[3]) +
+        r(-14, -5, 3, 15, col[5]) +
+        p('M-2 4L4 0L11-1', col[5], 1.4),
+      0,
+      k
+    )
+  }
+  function dryFog(x = 0, y = 0, k = 1) {
+    return g(
+      x,
+      y,
+      chip(-31, -29, 62, 59, '#42607a', 4) +
+        cube(2, 0, 0.85) +
+        rep(11, (j) => dot(-23 + 5 * j, 13 + Math.sin(j) * 4, 6 + (j % 3), j % 3 ? '#d6eaf3' : '#adcfdf')) +
+        rep(6, (j) => dot(-18 + 7 * j, 17, 6, white)),
+      0,
+      k
+    )
+  }
+  function factory() {
+    return (
+      panel(-24, -27, 14, 49, steel) +
+      panel(5, -18, 12, 36, 'clay') +
+      rep(2, (j) => r(-23, -23 + 10 * j, 12, 4, ivory)) +
+      panel(-29, 1, 58, 24, 'sand') +
+      rep(4, (j) => panel(-24 + 13 * j, 7, 9, 10, 'azure')) +
+      p('M-4-22H22V3', steel[1], 4) +
+      p('M-4-22H22V3', steel[4], 1.4)
+    )
+  }
+  function fogRay(k = 1, glow = false) {
+    return g(
+      0,
+      0,
+      chip(-32, -28, 64, 57, '#254c5b', 4) +
+        rep(3, (j) => f(`M${-28 + 19 * j} 20l11 -18l12 18Z`, '#356e70')) +
+        tint(0.64, f('M-27 -25L-11 -25L28 19H-9Z', sun)) +
+        rep(15, (j) => dot(-27 + ((j * 13) % 52), -20 + ((j * 7) % 40), 1.1 + (j % 2), glow ? sun : ivory)) +
+        r(-29, 20, 57, 4, steel[3]),
+      0,
+      k
+    )
+  }
+  {
+    function carbons(x, y, n) {
+      return (
+        rep(n - 1, (j) =>
+          l(x + 26 * j, y + (j % 2 ? 7 : -7), x + 26 * (j + 1), y + (j % 2 ? -7 : 7), edge, 3)
+        ) + rep(n, (j) => ball(x + 26 * j, y + (j % 2 ? 7 : -7), 10, graphite))
+      )
+    }
+    examFigure(
+      'C2022-浙江（1月）-6',
+      '液化石油气、工业酒精、福尔马林和部分花果中的物质',
+      (i) => {
+        if (!i)
+          return (
+            cases([
+              [gasCylinder(), '液化石油气'],
+              [bottle(), '工业酒精'],
+              [bottle('water', 'jade'), '福尔马林'],
+              [flower(3, 4, 'rose', 0.86) + leaf(-13, -13, 0.49, -65), '花果香气'],
+            ]) + note(218, '观察名称描述的是物态、用途，还是组成')
+          )
+        if (i === 1)
+          return (
+            mid(23, '放大看液化石油气中的两种常见组分') +
+            g(58, 114, gasCylinder(1.83)) +
+            p('M92 96L128 52M92 132L128 170', gray, 1.4) +
+            scene(
+              130,
+              43,
+              215,
+              136,
+              carbons(152, 84, 3) +
+                carbons(152, 140, 4) +
+                t(285, 88, '丙烷 C₃H₈', ink) +
+                t(289, 144, '丁烷 C₄H₁₀', ink),
+              ice
+            ) +
+            note(204, '黑球只表示碳原子，省略氢，不表示组分比例')
+          )
+        return (
+          mid(23, '液化后，仍可含不同种类的烃') +
+          table(
+            19,
+            44,
+            322,
+            [
+              ['液化石油气', '多种烃的混合物'],
+              ['工业酒精', '以乙醇为主，可含甲醇'],
+              ['福尔马林', '甲醛的水溶液'],
+              ['部分花果的香气', '与酯类有关'],
+            ],
+            0
+          ) +
+          band(201, '名称里的“液化”不能证明物质纯净')
+        )
+      },
+      [
+        [
+          '找不同的分子',
+          raw`液化描述物态变化。液化石油气常含丙烷 $\ce{C3H8}$、丁烷 $\ce{C4H10}$ 等。它们的分子组成不同。`,
+        ],
+        [
+          '区分物态与纯度',
+          '纯净物只含一种物质。密闭容器中把混合气体液化，没有由此除去其他组分。工业酒精也不能仅凭名字当成纯乙醇。',
+        ],
+      ],
+      236
+    )
+    examFigure(
+      'C2022-浙江（6月）-1',
+      '比较四种消毒剂中的有效成分，按组成找盐',
+      (i) => {
+        const names = ['高锰酸钾', '过氧乙酸', '双氧水', '医用酒精']
+        if (!i)
+          return (
+            mid(23, '比较的是有效成分') +
+            each(names, (name, j) => {
+              const x = 48 + 88 * j
+              return (
+                g(x, 96, bottle(j ? 'water' : 'perm', 'slate', 1.41)) +
+                t(x, 178, name, ink) +
+                (j < 2 ? t(x, 201, '溶液', edge) : '')
+              )
+            }) +
+            desk(142)
+          )
+        if (i === 1)
+          return (
+            mid(23, '先把制剂名称换成主要有效成分') +
+            each(['KMnO₄', 'CH₃COOOH', 'H₂O₂', 'C₂H₅OH'], (s, j) => {
+              const y = 64 + 39 * j
+              return (
+                t(77, y, names[j] + (j < 2 ? '溶液' : ''), ink) +
+                arrow(139, y - 5, 201, y - 5, edge) +
+                pad(275, y, s, 123)
+              )
+            })
+          )
+        return (
+          mid(24, '高锰酸钾中的两种离子') +
+          atom(76, 88, 'K⁺', 'iris', 25) +
+          t(143, 93, '+', edge, 19) +
+          scene(183, 57, 126, 62, t(246, 95, 'MnO₄⁻', plum, 17), lilac) +
+          t(76, 149, '钾离子', edge) +
+          t(246, 149, '高锰酸根离子', edge) +
+          band(200, '钾离子与高锰酸根离子组成的 KMnO₄ 是盐')
+        )
+      },
+      [
+        [
+          '只取有效成分',
+          raw`不能按整瓶溶液是混合物就停止判断。双氧水的有效成分是过氧化氢，医用酒精中起消毒作用的是乙醇。`,
+        ],
+        [
+          '检查组成',
+          raw`高锰酸钾由 $\ce{K+}$ 和 $\ce{MnO4-}$ 组成，属于盐。过氧乙酸是酸，过氧化氢和乙醇也不属于盐。`,
+        ],
+      ],
+      225
+    )
+    function eggplant() {
+      return tile(
+        -30,
+        -30,
+        [
+          '....ggg.......',
+          '.....gg.......',
+          '....gggg......',
+          '...gppppgg....',
+          '..gpplllppg...',
+          '.gppiiiiilpg..',
+          '.ppiiisiillp..',
+          'ppiiisiisillp.',
+          'ppiiisisiillp.',
+          'ppiiiiiisiillp',
+          '.ppiisiiiillp.',
+          '.pppliiiillpp.',
+          '..ppplllpppp..',
+          '....pppppp....',
+        ],
+        { g: orchard[1], p: '#593661', i: '#f8f5d5', l: '#cedabc', s: '#987350' },
+        4.2
+      )
+    }
+    function soup() {
+      return (
+        panel(-30, -2, 60, 8, steel) +
+        panel(-24, -9, 48, 33, 'clay') +
+        r(-20, -7, 40, 7, honey) +
+        r(-14, -6, 9, 4, white) +
+        r(4, -7, 8, 3, orchard[1]) +
+        rep(3, (j) => p(`M${-12 + j * 12} -11q6 -6 0 -10q-4 -4 1 -9`, steel[2], 1.7))
+      )
+    }
+    examFigure(
+      'C2022-湖北-1',
+      '明矾净水、快速制冰、炖汤加醋与茄子切面变色',
+      (i) => {
+        if (!i)
+          return (
+            cases([
+              [vessel(0, 29, 51, 52, 0.72, '#d8bd87', '', false), '明矾净水'],
+              [cube(), '快速制冰'],
+              [soup(), '炖汤加醋'],
+              [eggplant(), '茄子变色'],
+            ]) + note(217, '观察物质改变前后的组成')
+          )
+        if (i === 1)
+          return (
+            mid(23, '比较结冰前后，水分子本身变了吗？') +
+            scene(
+              14,
+              43,
+              133,
+              108,
+              each(
+                [
+                  [38, 74],
+                  [83, 69],
+                  [124, 76],
+                  [35, 118],
+                  [76, 126],
+                  [120, 113],
+                ],
+                ([x, y], j) => g(x, y, h2o(0, 0, 10), j * 57)
+              ),
+              ice
+            ) +
+            arrow(153, 98, 205, 98, teal, 2.5, 8) +
+            scene(
+              212,
+              43,
+              133,
+              108,
+              rep(6, (j) => h2o(...xy(278, 96, 37, 60 * j), 10)),
+              '#dfecf3'
+            ) +
+            t(81, 175, '水', edge) +
+            t(279, 175, '冰', edge) +
+            note(208, '只比较分子种类，不表示冰的完整晶格')
+          )
+        return (
+          mid(23, '再看“变清”和“变色”') +
+          vessel(
+            77,
+            143,
+            100,
+            85,
+            0.8,
+            'water',
+            rep(6, (j) => ball(23 + 11 * j, 64 + 5 * (j % 2), 7, pearl) + dot(26 + 11 * j, 65, 3, '#aa7942')),
+            false
+          ) +
+          g(258, 97, eggplant(), 0, 1.24) +
+          rep(6, (j) => dot(245 + ((j * 9) % 31), 81 + 9 * (j % 4), 3 + (j % 3), '#aa774a')) +
+          t(78, 171, '明矾水解', edge) +
+          t(263, 171, '切面物质氧化', edge) +
+          band(213, '结冰时，H₂O 分子的组成不变')
+        )
+      },
+      [
+        [
+          '比较分子种类',
+          raw`结冰时水分子的排列和运动状态改变，水分子本身仍是 $\ce{H2O}$。只改变聚集状态，属于物理变化。`,
+        ],
+        [
+          '用变化原因复核',
+          '明矾净水涉及铝离子水解，形成的氢氧化铝胶体能吸附悬浮杂质。切开的茄子放置后褐变与氧化有关。判断时要追问现象背后的反应。',
+        ],
+      ],
+      235
+    )
+
+    examFigure(
+      'C2022-湖南-1',
+      '湿法炼铜、联合制碱、二氧化碳合成糖类和场馆制冰',
+      (i) => {
+        if (!i)
+          return (
+            mid(23, '哪些过程产生了新物质？') +
+            cases(
+              [
+                [
+                  vessel(0, 27, 49, 45, 0.75, 'cu', '', false) + g(-8, -7, panel(-6, -20, 12, 43, zinc), 16),
+                  '湿法炼铜',
+                ],
+                [factory(), '联合制碱'],
+                [co2(0, -11, 9) + leaf(5, 11, 0.6), '合成糖类', '原料含 CO₂'],
+                [cube(), '场馆制冰', '使用 CO₂'],
+              ],
+              35,
+              83
+            )
+          )
+        if (i === 1)
+          return (
+            mid(24, '从原料到产物，看物质身份有没有改变') +
+            cell(180, 68, 310, 'Fe + Cu²⁺ → Fe²⁺ + Cu', ink, ice, 16) +
+            pad(87, 127, '碳酸氢钠', 124) +
+            arrow(151, 122, 206, 122, teal) +
+            pad(271, 127, '碳酸钠等', 118, pine) +
+            pad(87, 183, '二氧化碳等', 124) +
+            arrow(151, 178, 206, 178, teal) +
+            pad(271, 183, '淀粉或葡萄糖', 118, pine)
+          )
+        return (
+          mid(22, '同样出现 CO₂，这次它是制冷剂') +
+          scene(20, 45, 320, 40, r(31, 43, 296, 3, white) + mid(70, '水 → 冰', blue, 16), '#cbe8f3') +
+          rep(4, (j) => arrow(67 + 73 * j, 83, 67 + 73 * j, 116, brick, 2.4, 8)) +
+          panel(20, 122, 320, 38, steel) +
+          chip(26, 128, 308, 26, '#dbebf1') +
+          arrow(36, 141, 102, 141, blue, 2.6, 9) +
+          arrow(251, 141, 323, 141, blue, 2.6, 9) +
+          t(180, 146, 'CO₂ 流动', ink, 15) +
+          note(184, '向下箭头表示热量由水传给管内的制冷剂') +
+          band(214, '制冷剂带走热量，制冰过程只改变物态')
+        )
+      },
+      [
+        [
+          '辨认发生反应的过程',
+          raw`铁把铜离子还原为铜，联合制碱有生成碳酸钠的步骤。从 $\ce{CO2}$ 合成淀粉或葡萄糖时，$\ce{CO2}$ 是参加反应的原料。`,
+        ],
+        [
+          '区分原料与制冷剂',
+          raw`场馆中的 $\ce{CO2}$ 在制冷系统里循环传热。水向低温管道放热后结冰，没有生成新物质。`,
+        ],
+      ],
+      236
+    )
+    examFigure(
+      'C2023-广东-5',
+      '舞台干冰、硫酸铜结晶、苯环与晨雾中可见的光束',
+      (i) => {
+        if (!i)
+          return (
+            cases([
+              [dryFog(), '干冰升华'],
+              [vessel(0, 28, 51, 53, 0.71, 'cu', '', false), '硫酸铜结晶'],
+              [t(0, 5, 'C₆H₆', ink, 16), '苯的结构'],
+              [fogRay(), '晨雾光束'],
+            ]) + note(218, '分清分子、晶体与光学现象')
+          )
+        if (i === 1) {
+          const blueCrystal = ['#173957', '#185d9a', '#249bd1', '#61c9e8', '#aee9fc', '#eefeff']
+          return (
+            mid(23, '升华看分子，结晶看组成') +
+            cube(44, 77, 1.15) +
+            arrow(81, 77, 148, 77, teal) +
+            co2(196, 77, 11) +
+            t(287, 82, '仍为 CO₂', ink) +
+            g(58, 155, crystalGroup(blueCrystal)) +
+            t(216, 146, '常见蓝色晶体', edge) +
+            t(216, 174, 'CuSO₄·5H₂O', blue, 16) +
+            note(216, '干冰升华时分子未变，结晶时要看有无结晶水')
+          )
+        }
+        return (
+          mid(24, '苯环中的键与雾中的光') +
+          rep(6, (j) => l(...xy(80, 99, 42, 60 * j), ...xy(80, 99, 42, 60 * (j + 1)), ink, 2.4)) +
+          o(80, 99, 23, 'none', ink, 2) +
+          scene(
+            159,
+            51,
+            183,
+            98,
+            rep(17, (j) => dot(173 + ((j * 31) % 153), 63 + ((j * 19) % 75), 2 + (j % 3), '#c2d4d3')) +
+              tint(0.75, f('M167 97L332 93V103L167 100Z', sun)) +
+              each(
+                [
+                  [198, 71],
+                  [257, 125],
+                  [307, 64],
+                ],
+                ([x, y]) => arrow(x - 13, 98, x, y, sun, 1.7, 6)
+              ),
+            steel[1]
+          ) +
+          t(80, 176, '六个碳碳键等同', edge) +
+          t(251, 176, '雾滴向各方向散射光', edge) +
+          band(216, '从侧面看见雾中的光路，属于丁达尔效应')
+        )
+      },
+      [
+        [
+          '分子是否改变',
+          raw`干冰升华时 $\ce{CO2}$ 分子相互分开，共价键没有断裂。硫酸铜溶液通常析出蓝色五水硫酸铜晶体，无水硫酸铜为白色。`,
+        ],
+        [
+          '看成键与散射',
+          '苯环中六个碳碳键等同，不能当作普通单、双键交替排列。晨雾中的微小液滴能散射光，部分光进入侧面观察者眼中。',
+        ],
+      ],
+      238
+    )
+  }
+
+  function copperBoard(k = 1) {
+    return g(
+      0,
+      0,
+      panel(-27, -25, 54, 50, 'jade') +
+        p('M-16 -15H3V13H20M-15 12H-7V-6M13 -15V-4H20', copper[4], 3) +
+        each(
+          [
+            [-16, -15],
+            [20, 13],
+            [-15, 12],
+            [-7, -6],
+            [13, -15],
+            [20, -4],
+          ],
+          ([x, y]) => dot(x, y, 4, copper[4]) + dot(x, y, 1.5, ink)
+        ),
+      0,
+      k
+    )
+  }
+  function teacaddy(open = false) {
+    return (
+      panel(-22, -14, 44, 41, 'sand', 4) +
+      panel(-18, -18, 36, 9, 'ochre') +
+      r(-21, 14, 41, 3, ink) +
+      r(-21, 18, 41, 2, sun) +
+      g(1, 1, leaf(0, 0, 0.45)) +
+      (open
+        ? r(-14, -16, 28, 6, orchard[1])
+        : panel(-25, -24, 50, 11, 'clay') + panel(-7, -29, 14, 8, 'sand'))
+    )
+  }
+  {
+    const steam = () =>
+      panel(-26, -2, 52, 27, 'sand') +
+      rep(3, (j) => r(-25, j * 9, 50, 3, honey)) +
+      rep(3, (j) => p(`M${-13 + j * 13} -9q8 -7 0 -11q-6 -5 0 -10`, steel[2], 2)) +
+      panel(-29, -8, 58, 10, 'sand')
+    const pound = () =>
+      g(0, 0, panel(-5, -31, 11, 42, 'sand'), 31) +
+      g(-11, 2, leaf(0, 0, 0.48, 49)) +
+      p('M-28 1L-21 20L-14 27H13L22 20L28 1Z', steel[0], 2, steel[3]) +
+      p('M-24 5H24M-10 18H17', white, 2)
+    const roast = () =>
+      panel(-24, 7, 48, 21, graphite) +
+      rep(4, (j) => ball(-15 + 10 * j, 13, 5, 'clay')) +
+      rep(2, (j) => r(-28 + 53 * j, -11, 4, 27, steel[1])) +
+      g(-3, -15, leaf(0, 0, 0.52, 13)) +
+      panel(-30, -9, 60, 8, 'sand')
+    examFigure(
+      'C2023-福建-1',
+      '《茶经》中的蒸、捣、焙、封四种操作',
+      (i) => {
+        if (!i)
+          return (
+            mid(24, '古法制茶的四个环节') +
+            each(
+              [
+                [steam(), '蒸'],
+                [pound(), '捣'],
+                [roast(), '焙'],
+                [teacaddy(), '封'],
+              ],
+              ([art, n], j) => {
+                const x = 48 + 88 * j
+                return g(x, 92, art) + t(x, 161, n, ink, 16)
+              }
+            ) +
+            desk(124) +
+            note(201, '哪一步最不可能改变茶叶的化学组成？')
+          )
+        if (i === 1)
+          return (
+            mid(24, '“最不可能”需要比较各步的影响') +
+            g(50, 75, steam()) +
+            g(131, 75, roast()) +
+            t(248, 82, '受热，成分可能转化', edge) +
+            g(89, 159, pound()) +
+            t(248, 151, '组织破碎，部分物质', edge) +
+            t(248, 177, '更容易接触空气', edge)
+          )
+        return (
+          mid(24, '封存的直接作用') +
+          g(69, 108, teacaddy(true), 0, 1.49) +
+          g(282, 108, teacaddy(), 0, 1.49) +
+          arrow(139, 108, 216, 108, edge) +
+          t(178, 91, '封口', pine) +
+          t(70, 170, '敞开', edge) +
+          t(281, 170, '减少与外界接触', pine) +
+          band(206, '封存主要抑制后续变化，最符合题意')
+        )
+      },
+      [
+        [
+          '比较潜在变化',
+          '蒸、焙都会加热，茶叶中的成分可能发生转化。捣碎直接改变形状，还会破坏组织，可能使某些成分更易接触空气而氧化。',
+        ],
+        [
+          '注意题目限定',
+          '封存主要是隔绝外界，减少空气和湿气的影响。在题给几种操作中，它最不可能引起化学变化。这个比较不要求证明存放时永远不变。',
+        ],
+      ],
+      229
+    )
+    function tofu(curds = false, k = 1) {
+      return g(
+        0,
+        0,
+        vessel(
+          0,
+          28,
+          55,
+          50,
+          0.75,
+          '#f6f1d8',
+          curds ? rep(8, (j) => chip(7 + ((j * 11) % 36), 20 + 8 * (j % 3), 7 + (j % 4), 6, '#e0c58d')) : '',
+          false
+        ),
+        0,
+        k
+      )
+    }
+    examFigure(
+      'C2024-山东-5',
+      '烟气脱硫、蚀刻铜板、石膏点豆腐与配制银氨溶液的依据',
+      (i) => {
+        if (!i)
+          return (
+            mid(22, '哪组用途与所给性质之间缺少因果联系？', edge, 13) +
+            each(
+              [
+                [factory(), '石灰乳脱硫', '碱性'],
+                [copperBoard(), '氯化铁蚀铜', '氧化性'],
+                [tofu(), '石膏点豆腐', '难溶性'],
+                [tube(0, 27, 'water', 56, 20, 0.55), '配银氨溶液', '配位性'],
+              ],
+              ([art, u, c], j) => {
+                const y = 55 + 46 * j
+                return (
+                  g(40, y, art, 0, 0.69) +
+                  t(139, y + 5, u, ink) +
+                  dash(201, y, 249, y, gray) +
+                  t(295, y + 5, c, edge)
+                )
+              }
+            )
+          )
+        if (i === 1)
+          return (
+            mid(23, '先给三种用途各找一条微观证据') +
+            each(
+              [
+                ['脱硫', 'SO₂ 可与 Ca(OH)₂ 反应'],
+                ['蚀铜', '2Fe³⁺ + Cu → 2Fe²⁺ + Cu²⁺'],
+                ['配位', 'Ag⁺ 与 NH₃ 形成 [Ag(NH₃)₂]⁺'],
+              ],
+              ([a, b], j) => {
+                const y = 70 + 46 * j
+                return pad(47, y, a, 65, pine) + cell(217, y, 257, b, ink, ice)
+              }
+            ) +
+            note(211, '能发生相应过程，才说明性质支持这一用途')
+          )
+        return (
+          mid(23, '石膏点豆腐时，观察豆浆中的蛋白质') +
+          each([false, true], (curd, j) => {
+            const x = 86 + 188 * j
+            return (
+              vessel(
+                x,
+                148,
+                122,
+                90,
+                0.83,
+                '#f9f1d8',
+                rep(12, (k) => {
+                  const a = curd
+                    ? 21 + Math.floor(k / 6) * 62 + (k % 2) * 12
+                    : 18 + 26 * (k % 4) + 5 * (Math.floor(k / 4) % 2)
+                  const b = curd ? 37 + 12 * (Math.floor(k / 2) % 3) : 27 + 20 * Math.floor(k / 4)
+                  return ball(a, b, curd ? 7 : 6, 'ochre')
+                }),
+                false
+              ) + t(x, 178, curd ? '粒子聚集' : '粒子分散', edge)
+            )
+          }) +
+          arrow(148, 107, 211, 107, teal) +
+          t(180, 93, '加石膏', edge, 13) +
+          band(216, '关键在溶出的电解质能引起胶体聚沉')
+        )
+      },
+      [
+        [
+          '逐项对应性质',
+          raw`石灰乳中的碱能吸收酸性氧化物 $\ce{SO2}$。蚀铜时 $\ce{Fe^3+}$ 氧化铜，自身变为 $\ce{Fe^2+}$。氨分子能与银离子配位。`,
+        ],
+        [
+          '找点豆腐的依据',
+          raw`石膏中微溶的硫酸钙有少量溶解，产生的离子能使豆浆中的蛋白质胶粒聚集。用“难溶性”解释这一用途，缺少关键的因果联系。`,
+        ],
+      ],
+      239
+    )
+    examFigure(
+      'C2024-浙江（1月）-1',
+      '比较二氧化碳、氯化氢、氢氧化钠、硫酸钡的电解质类别',
+      (i) => {
+        if (!i)
+          return (
+            mid(23, '判断化合物自身的电离情况') +
+            each(
+              [
+                ['CO₂', ['C', 'O', 'O']],
+                ['HCl', ['H', 'Cl']],
+                ['NaOH', ['Na', 'O', 'H']],
+                ['BaSO₄', ['Ba', 'S', 'O', 'O', 'O', 'O']],
+              ],
+              ([s, symbols], j) => {
+                const y = 55 + 42 * j
+                return (
+                  pad(60, y + 5, s, 86) +
+                  each(symbols, (k, m) =>
+                    atom(
+                      131 + 39 * m,
+                      y,
+                      k,
+                      { C: graphite, O: 'rose', H: pearl, Cl: 'jade', Na: 'iris', Ba: 'slate', S: 'ochre' }[
+                        k
+                      ],
+                      14
+                    )
+                  )
+                )
+              }
+            ) +
+            note(221, '球只表示化学式中的元素与数目，不表示连接')
+          )
+        if (i === 1)
+          return (
+            mid(24, '溶解得少，不等于溶解部分不能电离') +
+            table(22, 44, 316, [
+              ['HCl 溶于水', 'H⁺、Cl⁻'],
+              ['NaOH 溶于水', 'Na⁺、OH⁻'],
+            ]) +
+            vessel(83, 195, 115, 75, 0.87, 'water', sediment(4, 72, 107, 16, white, gray), false) +
+            label(83, 157, 'Ba²⁺　SO₄²⁻', ink, 14) +
+            t(237, 144, 'BaSO₄ 难溶', edge) +
+            t(237, 174, '溶解的少量能电离', pine)
+          )
+        return (
+          mid(24, 'CO₂ 溶于水后，离子来自哪种物质？', edge, 14) +
+          pad(83, 75, 'CO₂ + H₂O', 122) +
+          t(180, 75, '⇌', edge, 20) +
+          pad(275, 75, 'H₂CO₃', 105, pine) +
+          p('M276 92V112H86V124', teal, 1.6) +
+          pad(83, 151, 'H₂CO₃', 122, pine) +
+          t(180, 151, '⇌', edge, 20) +
+          pad(275, 151, 'H⁺ + HCO₃⁻', 128) +
+          band(211, '碳酸能电离，CO₂ 本身是非电解质')
+        )
+      },
+      [
+        [
+          '排除溶解度干扰',
+          raw`氯化氢、氢氧化钠溶于水能电离。硫酸钡虽难溶，溶解的微量硫酸钡也以离子形式存在。三者都属于电解质。`,
+        ],
+        [
+          '追踪离子来源',
+          raw`部分二氧化碳与水反应生成碳酸，碳酸再电离产生离子。不能把碳酸的电离当成二氧化碳本身的电离。`,
+        ],
+      ],
+      233
+    )
+
+    examFigure(
+      'C2024-浙江（6月）-1',
+      '按组成给 KAl(SO₄)₂·12H₂O 分类',
+      (i) => {
+        if (!i)
+          return (
+            mid(23, '十二水硫酸铝钾') +
+            g(175, 101, crystalGroup(), 0, 1.75) +
+            mid(177, 'KAl(SO₄)₂·12H₂O', ink, 18) +
+            note(216, '从化学式读出各部分的组成')
+          )
+        if (i === 1)
+          return (
+            mid(23, '先核对 KAl(SO₄)₂ 各离子的电荷') +
+            each(
+              [
+                ['K⁺', '+1'],
+                ['Al³⁺', '+3'],
+                ['SO₄²⁻', '−2'],
+                ['SO₄²⁻', '−2'],
+              ],
+              ([a, b], j) => {
+                const x = 51 + 86 * j
+                return (
+                  cell(x, 75, 77, a, ink, j < 2 ? ice : lilac, 15) + t(x, 117, b, j < 2 ? blue : plum, 15)
+                )
+              }
+            ) +
+            dim(15, 135, 173, 135, blue) +
+            dim(187, 135, 345, 135, plum) +
+            t(94, 163, '金属阳离子', edge) +
+            t(266, 163, '酸根离子', edge) +
+            band(212, '电荷数相加　(+1) + (+3) + 2 × (−2) = 0')
+          )
+        return (
+          mid(23, '再核对结晶水的数目') +
+          cell(80, 98, 133, 'KAl(SO₄)₂', ink, ice, 17) +
+          t(164, 100, '·', ink, 23) +
+          rep(12, (j) => h2o(200 + (j % 4) * 38, 54 + 37 * Math.floor(j / 4), 9)) +
+          t(257, 163, '12H₂O', edge, 15) +
+          note(191, '只表示化学式中的数目关系') +
+          band(224, '含结晶水的复盐，属于纯净物')
+        )
+      },
+      [
+        [
+          '辨认盐的组成',
+          raw`按化学式，$\ce{K+}$、$\ce{Al^3+}$ 与 $\ce{SO4^2-}$ 的个数比为 $1:1:2$。两种金属阳离子和同一种酸根离子组成复盐。`,
+        ],
+        [
+          '辨认结晶水',
+          raw`化学式中的 $\ce{12H2O}$ 表明水以固定比例参与晶体的组成。十二水硫酸铝钾是一种化合物，不能因化学式中有水就判为混合物。`,
+        ],
+      ],
+      246
+    )
+
+    // Idealized symmetry for the two cages. Au marks an icosahedron,
+    // Sb its dual. Truncate the 30 icosahedral edges at both thirds to
+    // get all 60 carbon sites. Only the carbon and Sb shells are wired.
+    function cageData() {
+      const phi = (1 + Math.sqrt(5)) / 2
+      const au = []
+      for (const a of [1, -1]) for (const b of [phi, -phi]) au.push([0, a, b], [a, b, 0], [b, 0, a])
+      const dist = (a, b) => Math.hypot(...a.map((n, j) => n - b[j]))
+      const carbon = [],
+        sb = []
+      for (const [u, a] of au.entries())
+        for (const [v, b] of au.entries()) {
+          if (u === v || dist(a, b) > 2.001) continue
+          carbon.push(a.map((n, j) => (2 * n + b[j]) / 3))
+          if (v <= u) continue
+          for (const c of au.slice(v + 1)) {
+            if (dist(c, a) < 2.001 && dist(c, b) < 2.001) sb.push(c.map((n, j) => (n + a[j] + b[j]) / 3))
+          }
+        }
+      function project(points, size, yaw = 0.4537856, tilt = Math.PI / 6) {
+        const vecs = points.map(([x, y, z]) => {
+          const k = size / Math.hypot(x, y, z)
+          const u = x * Math.cos(yaw) - z * Math.sin(yaw),
+            w = x * Math.sin(yaw) + z * Math.cos(yaw)
+          return [
+            k * u,
+            k * (y * Math.cos(tilt) - w * Math.sin(tilt)),
+            k * (y * Math.sin(tilt) + w * Math.cos(tilt)),
+          ]
+        })
+        return vecs.sort((a, b) => a[2] - b[2])
+      }
+      function edges(points, col) {
+        const pairs = []
+        for (const [j, a] of points.entries())
+          for (const b of points.slice(j + 1)) pairs.push([a, b, dist(a, b)])
+        const bond = Math.min(...pairs.map((v) => v[2]))
+        return each(
+          pairs.filter((v) => v[2] < bond + 0.001),
+          ([a, b]) => l(a[0], a[1], b[0], b[1], a[2] + b[2] < 0 ? light : col, 1.35)
+        )
+      }
+      function beads(points, col, R) {
+        return each(points, ([x, y, z]) => tint(z < 0 ? 0.74 : 1, ball(x, y, R, col)))
+      }
+      const c = project(carbon, 61, 0.663225, 0),
+        m = project(au, 42),
+        s = project(sb, 60)
+      return {
+        carbon: edges(c, steel[1]) + beads(c, graphite, 3.7),
+        au: beads(m, 'ochre', 4.8),
+        sb: edges(s, steel[2]) + beads(s, 'slate', 4.7),
+        k: ball(0, 0, 6.5, 'iris'),
+      }
+    }
+    let cages
+    examFigure(
+      'C2024-贵州-8',
+      '全金属富勒烯阴离子与 C₆₀ 的笼形对照',
+      (i) => {
+        if (!cages) cages = cageData()
+        const v = cages
+        if (!i)
+          return (
+            mid(23, '两种笼形结构的理想化投影') +
+            g(90, 105, v.sb + v.au + v.k) +
+            g(270, 105, v.carbon) +
+            t(90, 197, '[K@Au₁₂Sb₂₀]⁵⁻', ink, 15) +
+            t(270, 197, 'C₆₀', ink, 15) +
+            note(231, '只示意几何外形，不按实际半径或键长绘制')
+          )
+        if (i === 1)
+          return (
+            mid(23, '把阴离子按元素拆开观察') +
+            g(53, 109, v.k, 0, 1.38) +
+            g(158, 109, v.au, 0, 1.1) +
+            g(282, 109, v.sb, 0, 0.96) +
+            t(53, 195, 'K', plum, 16) +
+            t(158, 195, '12 个 Au', brick) +
+            t(282, 195, '20 个 Sb', edge) +
+            note(231, 'K 位于 Au 构成的二十面体笼内')
+          )
+        return (
+          mid(23, '判断同素异形体，先检查元素与物质类别') +
+          each(
+            [
+              [v.sb + v.au + v.k, 'K、Au、Sb', '含三种元素的阴离子'],
+              [v.carbon, 'C', '由碳元素形成的单质'],
+            ],
+            ([body, name, kind], j) => {
+              const x = 90 + 180 * j
+              return g(x, 86, body, 0, 0.69) + t(x, 155, name, ink, 16) + t(x, 184, kind, edge, 13)
+            }
+          ) +
+          band(227, '笼形相似，仍不符合同素异形体的条件')
+        )
+      },
+      [
+        [
+          '拆开看元素',
+          raw`阴离子由 $\ce{K}$、$\ce{Au}$ 和 $\ce{Sb}$ 三种元素组成。中心的钾离子位于十二个金原子围出的二十面体内。看元素组成时，不能只看外层的笼。`,
+        ],
+        [
+          '检查必要条件',
+          raw`同素异形体是同种元素形成的不同单质。$\ce{C60}$ 是碳单质，全金属富勒烯在这里指多元素组成的阴离子，不满足这一前提。`,
+        ],
+      ],
+      251
+    )
+  }
+
+  function grains(n = 10, col = pearl) {
+    return rep(n, (j) => ball(((j * 11) % 39) - 19, 7 - 6 * Math.floor(j / 4), 5 + (j % 3), col))
+  }
+  function saltSample(col = pearl) {
+    return panel(-29, 13, 58, 9, steel) + grains(12, col)
+  }
+  function cloth(x = 0, y = 0, k = 1) {
+    return g(
+      x,
+      y,
+      tile(
+        -28,
+        -28,
+        [
+          '...oo....oo...',
+          '..occ.oo.cco..',
+          '.ocwcooooocco.',
+          'ocwwcccccwccco',
+          'occwcccwiiccwo',
+          '.oowccwwficwo.',
+          '...occwffico..',
+          '...occcffcco..',
+          '...ocwccwcco..',
+          '...ocwwwwcco..',
+          '...occccccco..',
+          '...oooooooo...',
+        ],
+        { o: steel[0], c: '#9fcad9', w: '#dbffff', f: '#985846', i: '#cd9669' },
+        4
+      ),
+      0,
+      k
+    )
+  }
+  function ship(x = 0, y = 0, k = 1) {
+    return g(
+      x,
+      y,
+      panel(-14, -20, 23, 22, steel) +
+        r(-10, -17, 16, 6, ivory) +
+        r(-6, -17, 2, 6, steel[0]) +
+        panel(11, -13, 15, 15, 'clay') +
+        panel(-24, -11, 10, 12, 'ochre') +
+        r(-3, -31, 3, 12, ink) +
+        r(-3, -29, 14, 6, orange) +
+        p('M-29 0H30L20 17H-23Z', ink, 2, steel[2]) +
+        p('M-27 4H26', orange, 4) +
+        rep(3, (j) => r(-29 + 21 * j, 17 + (j % 2) * 5, 19, 4, sea)),
+      0,
+      k
+    )
+  }
+  function chipDevice() {
+    return (
+      rep(5, (j) => r(-27, -17 + j * 8, 55, 4, honey) + r(-17 + j * 8, -27, 4, 55, honey)) +
+      panel(-21, -21, 42, 42, graphite) +
+      panel(-13, -13, 26, 26, 'azure') +
+      r(-6, -6, 12, 12, '#67c7db') +
+      r(-5, -5, 7, 3, white)
+    )
+  }
+  function drill() {
+    return (
+      panel(-12, -29, 24, 16, steel) +
+      panel(-8, -16, 16, 33, zinc) +
+      rep(4, (j) => p(`M-8 ${-9 + 8 * j}l17 -6`, steel[0], 3)) +
+      p('M-9 17H9L0 29Z', ink, 1.8, steel[2])
+    )
+  }
+  function structure(x, y, atoms, bonds) {
+    // Draw each bond under both endpoint labels. A label may be an atom
+    // or an intact group, with explicit width when its name is longer.
+    const colors = { C: graphite, O: 'rose', H: pearl, Cl: 'jade', Br: 'clay', N: 'azure', S: 'ochre' }
+    return g(
+      x,
+      y,
+      each(bonds, ([a, b, n = 1, col = edge]) =>
+        inkBonds.bond(atoms[a][0], atoms[a][1], atoms[b][0], atoms[b][1], n, col, 4, 2.2)
+      ) +
+        each(atoms, ([u, v, name, c, w]) =>
+          colors[name]
+            ? atom(u, v, name, c || colors[name], name === 'H' ? 12 : 16)
+            : cell(u, v + 5, w || 47, name, c || ink, white, 15)
+        )
+    )
+  }
+  function alcohol(x, y, name = 'CH₃') {
+    return structure(
+      x,
+      y,
+      [
+        [-84, 0, name, ink, 60],
+        [-17, 0, 'O'],
+        [27, -33, 'H'],
+      ],
+      [
+        [0, 1],
+        [1, 2],
+      ]
+    )
+  }
+  {
+    const sample = (x, y, name) => vessel(x, y, 89, 69, 0.77, 'water', '', false) + t(x, y - 18, name, edge)
+    examFigure(
+      'C2025-上海-29',
+      '锗提取过程中 GeO 对强酸和强碱的反应',
+      (i) => {
+        if (!i)
+          return (
+            mid(23, '锗提取流程中的一个中间产物') +
+            pad(51, 70, 'GeO₂', 71) +
+            arrow(91, 65, 134, 65, edge) +
+            pad(179, 70, 'GeO', 76) +
+            arrow(224, 65, 267, 65, edge) +
+            pad(305, 70, 'Ge', 60) +
+            arrow(163, 85, 98, 133, edge) +
+            arrow(196, 85, 258, 133, edge) +
+            t(83, 157, '能与强酸反应', ink) +
+            t(278, 157, '能与强碱反应', ink) +
+            note(206, '结合这两条信息推测氧化物的类别')
+          )
+        if (i === 1)
+          return (
+            mid(24, '两条证据分别说明什么？') +
+            each(
+              [
+                ['强酸', '表现出碱性'],
+                ['强碱', '表现出酸性'],
+              ],
+              ([name, out], j) => {
+                const x = j ? 268 : 92
+                return (
+                  sample(x, 131, name) +
+                  pad(x, 51, 'GeO', 75) +
+                  arrow(x, 68, x, 89, edge) +
+                  t(x, 166, out, j ? blue : brick)
+                )
+              }
+            ) +
+            note(211, '按题意讨论酸碱反应，图中未指定生成物')
+          )
+        return (
+          mid(24, '两条证据指向同一种氧化物') +
+          pad(81, 74, '表现出碱性', 135, brick) +
+          pad(279, 74, '表现出酸性', 135, blue) +
+          arrow(82, 91, 140, 138, teal) +
+          arrow(278, 91, 220, 138, teal) +
+          pad(180, 165, 'GeO　两性氧化物', 193, pine) +
+          note(211, '分类针对 GeO，不能直接推到流程中的 GeO₂')
+        )
+      },
+      [
+        [
+          '把反应对象分开',
+          '题意按酸碱反应判断。与强酸反应时，氧化物表现出碱性。与强碱反应时，氧化物表现出酸性。',
+        ],
+        [
+          '合并两条证据',
+          raw`同一种 $\ce{GeO}$ 同时表现出这两种性质，据此推测它是两性氧化物。不要用锗元素在周期表中的位置代替反应证据。`,
+        ],
+      ],
+      232
+    )
+    examFigure(
+      'C2025-浙江（6月）-1',
+      '从 NaCl、K₂CO₃、H₂SO₄ 和 CH₃OH 中找含氧酸盐',
+      (i) => {
+        if (!i)
+          return (
+            mid(23, '给四种化合物分类') +
+            each(
+              [
+                ['NaCl', '氯化钠'],
+                ['K₂CO₃', '碳酸钾'],
+                ['H₂SO₄', '硫酸'],
+                ['CH₃OH', '甲醇'],
+              ],
+              ([s, n], j) => {
+                const x = 48 + j * 88,
+                  y = 138
+                return (
+                  panel(x - 29, y - 66, 58, 66, steel, 6) +
+                  panel(x - 21, y - 78, 42, 14, 'slate') +
+                  rep(5, (k) => r(x - 16 + k * 7, y - 76, 3, 8, rim)) +
+                  chip(x - 31, y - 49, 62, 30, ivory) +
+                  t(x, y - 29, s, ink, 14) +
+                  t(x, 174, n, edge)
+                )
+              }
+            ) +
+            desk(138) +
+            note(210, '按化学式判断，哪种属于含氧酸盐？')
+          )
+        if (i === 1)
+          return (
+            mid(23, '先判断是否为盐') +
+            each(
+              [
+                ['NaCl', 'K₂CO₃', '盐'],
+                ['H₂SO₄', 'CH₃OH', '酸与醇'],
+              ],
+              ([a, b, c], j) => {
+                const y = 76 + 68 * j
+                return (
+                  pad(61, y, a, 97) +
+                  pad(173, y, b, 97) +
+                  p(`M21 ${y + 17}H214l16 -20h18`, j ? gray : teal, 1.7) +
+                  t(297, y, c, j ? edge : pine, 15)
+                )
+              }
+            ) +
+            note(205, '硫酸和甲醇都含氧，但不属于盐')
+          )
+        return (
+          mid(23, '再看两种盐的酸根中有无氧') +
+          each(
+            [
+              ['NaCl', 'Na⁺', 'Cl⁻'],
+              ['K₂CO₃', '2K⁺', 'CO₃²⁻'],
+            ],
+            ([a, b, c], j) => {
+              const y = 79 + 66 * j
+              return (
+                pad(57, y, a, 86) +
+                arrow(108, y - 5, 148, y - 5, edge) +
+                cell(192, y, 77, b, edge, ice) +
+                t(239, y, '+', ink) +
+                cell(296, y, 90, c, j ? pine : edge, j ? fog : white, 15)
+              )
+            }
+          ) +
+          band(205, '碳酸根中含氧，K₂CO₃ 是含氧酸盐')
+        )
+      },
+      [
+        [
+          '从“盐”开始判断',
+          raw`含氧酸盐先得是盐。$\ce{H2SO4}$ 是酸，$\ce{CH3OH}$ 是醇。即使它们的化学式里有氧，也不能归到盐中。`,
+        ],
+        [
+          '把酸根单独拿出来',
+          raw`氯化钠含 $\ce{Cl-}$，氯离子里没有氧。碳酸钾含 $\ce{CO3^2-}$，碳酸根是含氧酸根。`,
+        ],
+      ],
+      227
+    )
+    examFigure(
+      'C2025-湖北-1',
+      '干冰造雾、珍珠失光、酶洗蛋白污渍与植物油变质',
+      (i) => {
+        if (!i)
+          return (
+            cases([
+              [dryFog(), '干冰造雾'],
+              [ball(0, 0, 22, pearl), '珍珠遇酸', '失去光泽'],
+              [cloth(), '加酶洗衣粉', '去蛋白污渍'],
+              [bottle('#f7cf57', 'jade'), '植物油久置', '氧化变质'],
+            ]) + note(218, '辨别是否有新物质生成')
+          )
+        if (i === 1)
+          return (
+            mid(23, '造雾时，同时跟踪 CO₂ 和 H₂O') +
+            cube(48, 76) +
+            arrow(86, 76, 140, 76, teal) +
+            co2(191, 76, 10) +
+            t(289, 81, '升华吸热', blue) +
+            rep(4, (j) => h2o(28 + 43 * (j % 2) + (j > 1 ? 10 : 0), 137 + 36 * Math.floor(j / 2), 7)) +
+            arrow(101, 159, 144, 159, teal) +
+            rep(4, (j) => h2o(181 + (j % 2) * 21, 145 + 19 * Math.floor(j / 2), 6.5)) +
+            t(289, 164, '遇冷凝结', blue) +
+            note(222, '白雾是细小水滴，气态 CO₂ 无色')
+          )
+        return (
+          mid(23, '再检查另外三种现象') +
+          each(
+            [
+              ['珍珠遇酸', 'CaCO₃ 与酸反应'],
+              ['酶洗污渍', '蛋白质水解'],
+              ['油脂变质', '与氧气反应'],
+            ],
+            ([a, b], j) => {
+              const y = 68 + 48 * j
+              return (
+                pad(75, y, a, 116) + arrow(139, y - 5, 181, y - 5, edge) + cell(264, y, 158, b, ink, warm)
+              )
+            }
+          ) +
+          band(221, '干冰造雾涉及两种物态变化')
+        )
+      },
+      [
+        [
+          '白雾不是二氧化碳气体',
+          raw`固态 $\ce{CO2}$ 升华吸热，使周围空气降温，水蒸气凝结成细小液滴。二氧化碳和水分别改变物态。图中水分子只示意疏密。`,
+        ],
+        [
+          '逐项确认是否反应',
+          '珍珠中的碳酸钙与酸反应，蛋白酶催化蛋白质水解，植物油氧化变质都有新物质生成。造雾过程无需用化学反应解释。',
+        ],
+      ],
+      242
+    )
+
+    examFigure(
+      'C2025-贵州-1',
+      '核电池原料、船用甲醇、芯片中的铌酸锂与钻机套管材料',
+      (i) => {
+        if (!i)
+          return (
+            cases([
+              [
+                panel(-26, -21, 52, 45, steel) + panel(-9, -25, 18, 6, 'ochre') + t(0, 8, '¹⁴C', white, 16),
+                '核电池',
+                '碳原料',
+              ],
+              [ship(), '船舶主机', '甲醇'],
+              [chipDevice(), '芯片', '铌酸锂'],
+              [drill(), '钻机套管', '超高强度钢'],
+            ]) + note(215, '按组成与结构判断各自的物质类别')
+          )
+        if (i === 1)
+          return (
+            mid(23, '甲醇分子由哪些原子构成？') +
+            structure(
+              128,
+              112,
+              [
+                [0, 0, 'C'],
+                [-48, 0, 'H'],
+                [0, -48, 'H'],
+                [0, 48, 'H'],
+                [53, 0, 'O'],
+                [99, -33, 'H'],
+              ],
+              [
+                [0, 1],
+                [0, 2],
+                [0, 3],
+                [0, 4],
+                [4, 5],
+              ]
+            ) +
+            t(281, 107, 'CH₃OH', ink, 16) +
+            t(281, 136, '1 C　4 H　1 O', edge, 13) +
+            note(211, '图中只表示原子连接，不表示空间构型')
+          )
+        return (
+          mid(23, '由原子数估算相对分子质量') +
+          parts(
+            20,
+            51,
+            320,
+            [
+              [12, ice, 'C　12'],
+              [4, warm, '4 H'],
+              [16, fog, 'O　16'],
+            ],
+            33
+          ) +
+          mid(125, '12 + 4 × 1 + 16 = 32', ink, 16) +
+          mid(167, '一个甲醇分子里没有长链重复单元', edge) +
+          band(213, '甲醇是有机小分子')
+        )
+      },
+      [
+        [
+          '先辨认船用燃料',
+          raw`甲醇分子含有一个碳原子。甲基 $\ce{-CH3}$ 和羟基 $\ce{-OH}$ 中的氢都要计入，共四个。`,
+        ],
+        [
+          '从分子大小核对分类',
+          raw`甲醇的相对分子质量为 $32$，和高分子化合物的分子大小明显不同。其他材料中，碳十四是一种核素，铌酸锂是无机盐，钢是合金。`,
+        ],
+      ],
+      234
+    )
+    function still() {
+      return (
+        panel(120, 40, 75, 136, steel, 7) +
+        r(128, 48, 59, 120, ivory) +
+        rep(6, (j) =>
+          r(
+            128 + 8 * (j % 2),
+            53 + j * 21,
+            51,
+            6,
+            ['#f4f1b8', '#edce75', '#e5ac69', '#c28051', '#91533e', '#63392f'][j]
+          )
+        ) +
+        p('M57 146H123', steel[0], 6) +
+        arrow(58, 146, 118, 146, peach, 3.7, 9) +
+        rep(
+          3,
+          (j) =>
+            p(`M192 ${55 + 42 * j}H247`, steel[0], 6) + arrow(194, 55 + 42 * j, 251, 55 + 42 * j, sun, 3, 9)
+        ) +
+        t(79, 130, '原油', edge) +
+        t(295, 60, '低沸点', blue) +
+        t(295, 101, '各馏分', edge) +
+        t(295, 145, '高沸点', rust) +
+        t(65, 61, '较冷', blue) +
+        arrow(92, 55, 92, 111, edge, 1.7, 7) +
+        t(65, 104, '较热', brick)
+      )
+    }
+    examFigure(
+      'C2025-黑吉辽蒙-1',
+      '比较石灰石煅烧、磁铁矿炼铁、煤液化与石油分馏',
+      (i) => {
+        if (!i)
+          return (
+            mid(23, '资源的主要转化过程') +
+            each(
+              [
+                [saltSample(), '石灰石', '煅烧'],
+                [crystalGroup(graphite), '磁铁矿', '炼铁'],
+                [g(0, 12, grains(13, graphite)), '煤', '液化'],
+                [bottle('#534139'), '石油', '分馏'],
+              ],
+              ([art, name, act], j) => {
+                const x = 48 + 88 * j
+                return g(x, 94, art) + t(x, 162, name, edge) + t(x, 197, act, ink)
+              }
+            ) +
+            desk(126)
+          )
+        if (i === 1)
+          return (
+            mid(23, '查清产物是否仍是原物质') +
+            each(
+              [
+                ['石灰石', 'CaO 和 CO₂'],
+                ['磁铁矿', '铁'],
+                ['煤', '液体燃料等'],
+              ],
+              ([a, b], j) => {
+                const y = 66 + 49 * j
+                return (
+                  pad(66, y, a, 106) + arrow(126, y - 5, 219, y - 5, teal) + cell(286, y, 122, b, ink, ice)
+                )
+              }
+            ) +
+            note(217, '煤的液化要改变物质的结构，不能只看“液”字')
+          )
+        return (
+          mid(23, '石油分馏塔原理示意') +
+          still() +
+          note(193, '各馏分是沸点相近的一组物质') +
+          band(226, '分馏利用沸点差异，主要是物理变化')
+        )
+      },
+      [
+        [
+          '比较原料与产物',
+          '石灰石煅烧有碳酸钙分解。炼铁要把铁从化合态还原成单质。煤的液化要把煤转化为液体燃料等，都要生成新物质。',
+        ],
+        [
+          '辨认分离操作',
+          '原油中的组分沸点不同。分馏使不同沸点范围的组分分别富集，主要利用汽化和冷凝。各馏分通常仍是混合物。',
+        ],
+      ],
+      247
+    )
+  }
+
+  function orbital(x, y, count = 2, w = 34) {
+    return (
+      r(x, y, w, w, white) +
+      p(`M${x} ${y}h${w}v${w}h${-w}Z`, ink, 1.5) +
+      (count ? arrow(x + w * 0.33, y + w - 5, x + w * 0.33, y + 5, teal, 2, 7) : '') +
+      (count > 1 ? arrow(x + w * 0.67, y + 5, x + w * 0.67, y + w - 5, brick, 2, 7) : '')
+    )
+  }
+  function snowflake(x, y, R = 25, c = white) {
+    return rep(6, (j) =>
+      g(
+        x,
+        y,
+        l(0, 0, 0, -R, c, 2.7) +
+          rep(2, (m) => {
+            const y = -R * (0.4 + 0.3 * m)
+            return p(`M${-R * 0.19} ${y - R * 0.16}L0 ${y}L${R * 0.19} ${y - R * 0.16}`, c, 2)
+          }),
+        60 * j
+      )
+    )
+  }
+  function bamboo(x, y, n = 3, k = 1, slant = 0) {
+    return g(
+      x,
+      y,
+      rep(n, (j) => {
+        const a = -34 * (j + 1)
+        return (
+          panel(-8, a, 16, 35, orchard) + r(-5, a + 2, 3, 28, '#b3d36a') + panel(-9, a - 1, 18, 6, orchard)
+        )
+      }) +
+        leaf(17, -45, 0.6, 12) +
+        leaf(-17, -69, 0.64, -105),
+      slant,
+      k
+    )
+  }
+  function laserJar(k = 1) {
+    return g(
+      0,
+      0,
+      panel(-30, -27, 60, 54, steel) +
+        r(-25, -22, 50, 44, '#32576c') +
+        rep(12, (j) => dot(-19 + ((j * 13) % 37), -15 + ((j * 17) % 32), 1.3, light)) +
+        r(-29, -1.5, 57, 3, '#ed6262') +
+        r(-25, -0.5, 50, 1, '#ffe7b9'),
+      0,
+      k
+    )
+  }
+  function benzene(x, y, R = 32) {
+    return (
+      rep(6, (j) => l(...xy(x, y, R, 60 * j), ...xy(x, y, R, 60 * j + 60), ink, 2.4)) +
+      o(x, y, R * 0.56, 'none', ink, 2)
+    )
+  }
+  {
+    examFigure(
+      'C2026-上海-35',
+      '硫化镉量子点的直径范围 2～10 nm，判断分散系特征',
+      (i) => {
+        if (!i)
+          return (
+            mid(24, '在同一放大倍数下比较两个端点') +
+            each(
+              [
+                [78, 9, 2],
+                [245, 45, 10],
+              ],
+              ([x, R, d]) => {
+                return (
+                  ball(x, 101, R, 'ochre') + dim(x - R, 166, x + R, 166, edge) + t(x, 190, d + ' nm', edge)
+                )
+              }
+            ) +
+            note(221, '只比较直径，球的颜色不表示实物颜色')
+          )
+        if (i === 1) {
+          const X = (v) => 45 + 130 * Math.log10(v)
+          return (
+            mid(24, '把题给范围放在胶体粒径范围里') +
+            r(X(1), 53, X(100) - X(1), 27, ice) +
+            t(175, 72, '胶体通常约 1～100 nm', edge) +
+            r(X(2), 99, X(10) - X(2), 25, honey) +
+            t((X(2) + X(10)) / 2, 117, '量子点', ink, 14) +
+            arrow(25, 156, 341, 156, edge, 1.8, 7) +
+            each(
+              [1, 2, 10, 100],
+              (n) =>
+                dash(X(n), n === 1 || n === 100 ? 81 : 125, X(n), 155) +
+                l(X(n), 151, X(n), 161, edge, 1.6) +
+                t(X(n), 184, n, edge)
+            ) +
+            note(221, '直径用 nm 表示，横轴采用对数刻度')
+          )
+        }
+        return (
+          mid(24, '若量子点稳定分散在液体中') +
+          scene(
+            36,
+            51,
+            288,
+            100,
+            rep(32, (j) => dot(43 + ((j * 53) % 271), 60 + ((j * 71) % 83), 2 + (j % 2), '#b7cdce')) +
+              l(39, 99, 320, 99, '#f5d659', 3) +
+              rep(4, (j) => arrow(81 + 60 * j, 99, 60 + 60 * j, 69 + 61 * (j % 2), sun, 2.1, 7)),
+            steel[1]
+          ) +
+          t(180, 181, '从侧面可观察散射光', edge) +
+          band(221, '按胶体模型判断，可有丁达尔现象')
+        )
+      },
+      [
+        [
+          '按粒径分类',
+          raw`中学常把分散质粒子直径约为 $1$ 到 $100$ nm 的分散系归为胶体。$2$ 到 $10$ nm 落在这个范围内。`,
+        ],
+        [
+          '区分散射与发光',
+          '按题设把量子点视作稳定分散的胶粒。丁达尔现象来自光的散射，与量子点受激发光的机制不同。实际可见程度还受浓度与光源影响。',
+        ],
+      ],
+      245
+    )
+    function p4(x, y) {
+      const pts = [
+        [0, -36],
+        [0, 10],
+        [-40, 25],
+        [40, 25],
+      ]
+      return g(
+        x,
+        y,
+        dash(-40, 25, 40, 25, gray, 2.2, '4 4') +
+          each(
+            [
+              [0, 1],
+              [0, 2],
+              [0, 3],
+              [1, 2],
+              [1, 3],
+            ],
+            ([j, k]) => l(...pts[j], ...pts[k], edge, 2.4)
+          ) +
+          each(pts, ([u, v]) => ball(u, v, 12, pearl))
+      )
+    }
+    examFigure(
+      'C2026-云南-2',
+      '红磷与白磷、氯甲烷的极性、水的构型、硫离子的价层电子',
+      (i) => {
+        if (!i)
+          return (
+            mid(23, '从元素、结构、电子排布三方面核对') +
+            each(
+              [
+                ['红磷与白磷', '两种物质的关系'],
+                ['CH₃Cl', '分子极性'],
+                ['H₂O', '空间结构'],
+                ['S²⁻', '价层电子轨道表示式'],
+              ],
+              ([s, n], j) => {
+                const y = 68 + 44 * j
+                return pad(76, y, s, 121) + dash(142, y - 4, 184, y - 4) + t(266, y, n, edge)
+              }
+            )
+          )
+        if (i === 1)
+          return (
+            mid(23, '两种单质都只含磷元素') +
+            g(85, 99, saltSample(ore), 0, 1.57) +
+            p4(267, 99) +
+            t(85, 166, '红磷样品', edge) +
+            t(267, 166, '白磷中的 P₄', edge) +
+            band(211, '同一种元素形成的不同单质互为同素异形体')
+          )
+        if (i === 2)
+          return (
+            mid(23, '还要核对两个分子的空间结构') +
+            structure(
+              94,
+              98,
+              [
+                [0, 0, 'C'],
+                [0, -48, 'Cl'],
+                [-51, 19, 'H'],
+                [48, 17, 'H'],
+                [-4, 42, 'H'],
+              ],
+              [
+                [0, 1],
+                [0, 2],
+                [0, 3],
+                [0, 4],
+              ]
+            ) +
+            each([-52.25, 52.25], (a) => {
+              const pt = xy(269, 77, 57, a + 90)
+              return l(269, 77, ...pt, edge, 2.7) + atom(...pt, 'H', pearl, 13)
+            }) +
+            atom(269, 77, 'O', 'rose') +
+            t(89, 182, 'CH₃Cl 有极性', edge) +
+            t(269, 182, 'H₂O 呈 V 形', edge) +
+            note(219, '左图仅表示氯甲烷中原子的连接关系')
+          )
+        return (
+          mid(24, '先确定 S²⁻ 的电子总数') +
+          mid(66, '16 + 2 = 18', ink, 17) +
+          orbital(65, 95, 2, 43) +
+          rep(3, (j) => orbital(163 + 43 * j, 95, 2, 43)) +
+          t(86, 166, '3s²', edge, 16) +
+          t(227, 166, '3p⁶', edge, 16) +
+          band(214, '价层四个轨道都填满，共 8 个电子')
+        )
+      },
+      [
+        [
+          '核对同素异形体',
+          raw`白磷由 $\ce{P4}$ 分子构成，红磷的结构与它不同。它们都只由磷元素组成，是同种元素形成的不同单质。`,
+        ],
+        [
+          '检查空间结构',
+          '氯甲烷的碳周围有三个氢和一个氯，四个键的偶极不能完全抵消。水分子呈 V 形，氧原子不与两个氢原子共线。',
+        ],
+        [
+          '区分原子和离子',
+          raw`中性硫原子的价层为 $3s^2 3p^4$。硫离子多两个电子，基态价层为 $3s^2 3p^6$，三个 $3p$ 轨道中各有两个自旋相反的电子。`,
+        ],
+      ],
+      243
+    )
+
+    function slips() {
+      return (
+        rep(
+          6,
+          (j) =>
+            panel(-47 + 16 * j, -42, 13, 83, 'sand') +
+            rep(3, (k) => r(-44 + 16 * j, -35 + k * 21, 4 + ((k + j) % 4), 10, '#6f4a31'))
+        ) +
+        r(-50, -27, 99, 4, ink) +
+        r(-50, 23, 99, 4, ink)
+      )
+    }
+    examFigure(
+      'C2026-广东-3',
+      '比较竹材制简、纸浆漂白、制活性炭与热解',
+      (i) => {
+        if (!i)
+          return (
+            mid(23, '同一种竹材的四种利用方式') +
+            scene(17, 45, 128, 147, bamboo(59, 180, 3, 1.13, -7) + bamboo(102, 181, 3, 1.14, 8), '#e6eee0') +
+            each(
+              ['破竹制简', '纸浆漂白', '制活性炭', '竹材热解'],
+              (name, j) => l(138, 120, 198, 67 + j * 36, gray, 1.6) + pad(265, 72 + j * 36, name, 120)
+            ) +
+            note(219, '把过程、物质性质和用途一一对应')
+          )
+        if (i === 1)
+          return (
+            mid(24, '直接观察刀破竹这一步') +
+            bamboo(77, 163, 3) +
+            arrow(127, 116, 201, 116, edge) +
+            g(264, 114, slips()) +
+            t(74, 190, '一段竹材', edge) +
+            t(264, 190, '制成竹简', edge) +
+            band(228, '竹材被分成细片，改变的是形状')
+          )
+        return (
+          mid(23, '再辨认活性炭的用途和热解产物') +
+          panel(21, 60, 137, 91, graphite) +
+          each(
+            [
+              [44, 73],
+              [99, 130],
+              [130, 83],
+            ],
+            ([x, y]) => r(x - 8, y - 8, 16, 17, ink)
+          ) +
+          p('M44 57V95H74V70H103V130H75V114H55V143', ivory, 9) +
+          rep(3, (j) => dot(44 + 30 * j, 82 + 5 * (j % 2), 3, brick)) +
+          t(90, 180, '孔隙表面可吸附', edge) +
+          pad(262, 76, '竹材热解', 120) +
+          arrow(262, 90, 262, 115, teal) +
+          pad(262, 140, 'CH₄、CO 等', 127, pine) +
+          t(263, 180, '可用作燃料', edge) +
+          note(223, '热解有新物质生成，与单纯破竹不同')
+        )
+      },
+      [
+        [
+          '只看题目指定的动作',
+          '刀把竹子劈成竹片，大小和形状发生变化，没有因此生成新物质。这一步属于物理变化。',
+        ],
+        [
+          '区分加工和用途',
+          raw`二氧化硫具有漂白性。竹制活性炭的多孔结构有利于吸附。竹材热解则是化学变化，可产生 $\ce{CH4}$、$\ce{CO}$ 等可燃气体。`,
+        ],
+      ],
+      247
+    )
+    examFigure(
+      'C2026-河南-1',
+      '雪花、胶体中的光束、干冰白雾、花朵在双氧水中变色',
+      (i) => {
+        if (!i)
+          return (
+            mid(23, '比较四个可见现象') +
+            each(
+              [
+                [chip(-31, -30, 62, 60, steel[1], 4) + snowflake(0, 0, 26), '雪花晶体'],
+                [laserJar(), '胶体光束'],
+                [dryFog(), '白色雾气'],
+                [flower(), '花朵变色'],
+              ],
+              ([art, s], j) => {
+                const x = 48 + 88 * j
+                return g(x, 98, art, 0, 1.15) + t(x, 165, s, edge)
+              }
+            ) +
+            note(212, '哪种现象是化学反应产生的？')
+          )
+        if (i === 1)
+          return (
+            mid(23, '这三种现象不需要产生新物质') +
+            each(
+              [
+                [snowflake(0, 0, 22, blue), '水蒸气形成冰晶', '凝华'],
+                [laserJar(0.8), '看见光路', '光的散射'],
+                [dryFog(0, 0, 0.8), '干冰升华使水汽凝结', '物态变化'],
+              ],
+              ([art, s, n], j) => {
+                const y = 64 + j * 61
+                return g(41, y, art) + t(158, y + 5, s, ink, 13) + pad(292, y + 5, n, 98, blue)
+              }
+            )
+          )
+        return (
+          mid(23, '着色物质接触过氧化氢') +
+          flower(68, 107, 'rose', 1.37) +
+          arrow(118, 107, 208, 107, teal, 2.5, 8) +
+          t(163, 88, 'H₂O₂', edge, 15) +
+          vessel(276, 166, 116, 120, 0.8, 'water', flower(58, 68, pearl, 1.4), false) +
+          band(216, '色素被氧化，结构发生变化')
+        )
+      },
+      [
+        [
+          '先排除物态变化和散射',
+          '雪花是水形成的冰晶。干冰升华吸热，水蒸气遇冷凝结成白雾。光束通过胶体出现明亮的光路，是微粒散射光的结果。',
+        ],
+        [
+          '解释花朵变色',
+          raw`双氧水中的 $\ce{H2O2}$ 具有氧化性，能使花中的有色物质发生反应，破坏与颜色有关的结构。图中浅色花只示意褪色。`,
+        ],
+      ],
+      237
+    )
+    function catalystBed(x, y, name) {
+      return g(
+        x,
+        y,
+        panel(-65, -13, 130, 38, zinc) +
+          rep(5, (j) => ball(-53 + j * 26, -19 + (j % 2), 8, graphite)) +
+          label(0, 12, name, ink, 15) +
+          t(0, -39, 'Pd', edge, 14)
+      )
+    }
+    examFigure(
+      'C2026-福建-1',
+      '苯乙炔选择性加氢涉及的两种催化剂与相关元素',
+      (i) => {
+        if (!i)
+          return (
+            mid(23, '两种催化剂的组分示意') +
+            catalystBed(91, 93, 'ZnO') +
+            catalystBed(269, 93, 'SrTiO₃') +
+            pad(73, 170, '苯乙炔', 113) +
+            arrow(138, 165, 222, 165, teal) +
+            t(180, 153, '加氢', edge) +
+            pad(287, 170, '苯乙烯', 113) +
+            note(219, '上图只表示负载关系，不表示实际结构和比例')
+          )
+        if (i === 1)
+          return (
+            mid(24, '从化学式读出元素种类') +
+            each(
+              [
+                ['ZnO', ['Zn', 'O']],
+                ['SrTiO₃', ['Sr', 'Ti', 'O']],
+              ],
+              ([s, els], j) => {
+                const y = 76 + 66 * j
+                return (
+                  pad(67, y + 5, s, 105) +
+                  dash(124, y, 171, y, edge) +
+                  each(els, (e, k) => atom(201 + 58 * k, y, e, e === 'O' ? 'rose' : 'slate', 18))
+                )
+              }
+            ) +
+            note(181, '只列元素种类。Sr 和 Ti 均不属于稀土元素') +
+            band(218, 'ZnO 是由锌、氧组成的无机氧化物')
+          )
+        return (
+          mid(23, '再检查元素分区与分子大小') +
+          each(
+            [
+              ['Co', 'Ni', 'Cu'],
+              ['Rh', 'Pd', 'Ag'],
+            ],
+            (row, j) =>
+              each(row, (s, k) =>
+                cell(36 + 46 * k, 78 + j * 33, 42, s, k === 1 ? pine : edge, k === 1 ? fog : white)
+              )
+          ) +
+          benzene(230, 88, 28) +
+          l(258, 88, 275, 88, ink, 2.2) +
+          inkBonds.bond(275, 88, 312, 88, 3, ink, 4, 1.7) +
+          l(312, 88, 328, 88, ink, 2.2) +
+          t(338, 93, 'H', ink) +
+          t(82, 155, 'Ni、Pd 是过渡元素', edge, 13) +
+          t(269, 155, '苯乙炔 C₈H₆', edge) +
+          note(210, '过渡元素不属于主族。苯乙炔是有机小分子')
+        )
+      },
+      [
+        [
+          '先核对材料组成',
+          raw`锌和氧组成的 $\ce{ZnO}$ 是无机物。$\ce{SrTiO3}$ 含锶、钛和氧，锶和钛均不属于稀土元素。`,
+        ],
+        [
+          '区分同族与同主族',
+          raw`镍和钯位于元素周期表的同一列，但它们是过渡元素。苯乙炔的结构为 $\ce{C6H5-C#CH}$，含八个碳原子，不是高分子。`,
+        ],
+      ],
+      239
+    )
+  }
+})()
+;
 // exam-c-process.js
 'use strict'
 ;(() => {
@@ -22196,6 +26906,1612 @@ handlers.showWork = (el) => {
       ],
     ],
     200
+  )
+})()
+;
+// paper-modern.js
+'use strict'
+;(() => {
+  // Each call represents one paper question. All geometry is drawn locally.
+  // Only the first view is available before requesting an explanation.
+  const {
+    ink,
+    edge,
+    gray,
+    light,
+    line,
+    ivory,
+    white,
+    pine,
+    teal,
+    mint,
+    fog,
+    ice,
+    blue,
+    sea,
+    brick,
+    orange,
+    rust,
+    peach,
+    warm,
+    honey,
+    sun,
+    plum,
+    lilac,
+    pal,
+    num,
+    rep,
+    p,
+    l,
+    o,
+    ellipse,
+    g,
+    f,
+    crisp,
+    group,
+    tint,
+    layer,
+    r,
+    dot,
+    bulb,
+    t,
+    label,
+    tag,
+    chip,
+    dash,
+    arrow,
+    vec,
+    dim,
+    brace,
+    grid,
+    axis,
+    path,
+    curve,
+    xy,
+    arc,
+    arcArrow,
+    hatch,
+    pixels,
+    tile,
+    ball,
+    panel,
+    shelf,
+    split,
+  } = islandInk
+  const { rail, cart, crate, pulley, spring, auto, belt, coast } = inkMachines
+  const { sky, globe, orbiter } = inkSky
+  const pi = Math.PI,
+    rad = pi / 180,
+    { cos, sin, sqrt } = Math
+  const poly = (pts, c = teal, w = 2.4, fill = 'none', d = 'none') =>
+    p('M' + pts.map(([x, y]) => num(x) + ' ' + num(y)).join('L'), c, w, fill, d)
+  const area = (pts, c = fog) => poly(pts, 'none', 0, c)
+  const note = (text, i, y = 180) => tag(180, y, text, i ? pine : edge, 13.5, 0, i ? fog : ice)
+  const pointer = (x, y, length, deg, c = teal, w = 2.4) => arrow(x, y, ...xy(x, y, length, deg), c, w, 8)
+  const pin = (x, y, color = teal, z = 3.5) => o(x, y, z, color, white, 1)
+  const endWall = (x, y, h = 40) => panel(x - 4, y - h / 2, 8, h, 'slate')
+  const pivot = (x, y, w = 45) => rail(x - w / 2, y - 8, x + w / 2, 8) + o(x, y, 4.5, honey, ink, 1.8)
+  function handset(x, y, w = 28, h = 48, angle = 0) {
+    return g(
+      x,
+      y,
+      panel(-w / 2, -h / 2, w, h, 'slate') +
+        r(4 - w / 2, 6 - h / 2, w - 8, h - 15, ink) +
+        r(5 - w / 2, 7 - h / 2, w - 10, h - 17, ice) +
+        r(-4, h / 2 - 6, 8, 2, light) +
+        r(-4, -h / 2 + 3, 8, 1, ink),
+      angle
+    )
+  }
+  // Shared graph coordinates. Ticks and traces are in the same data units.
+  function chart({
+    x = 46,
+    y = 91,
+    w = 252,
+    h = 116,
+    lo = 0,
+    hi = 1,
+    top = 1,
+    bottom = -1,
+    base = 0,
+    hLabel = 't',
+    vLabel = 'x',
+    cap = '',
+    xt = [],
+    yt = [],
+    below = false,
+    vertical = lo,
+  } = {}) {
+    const X = (u) => x + (w * (u - lo)) / (hi - lo),
+      Y = (v) => y + h / 2 - (h * (v - bottom)) / (top - bottom),
+      z = Y(base),
+      up = y - h / 2,
+      low = y + h / 2
+    const pos = (u, v) => [X(u), Y(v)]
+    const trace = (fn, a = lo, b = hi, c = teal, width = 2.4, n = 140, d = 'none') =>
+      curve((u) => pos(u, fn(u)), a, b, c, width, n, d)
+    const stroke = (ps, ...style) =>
+      poly(
+        ps.map((t) => pos(...t)),
+        ...style
+      )
+    const lineAt = (u, v, m, n, c = gray) => dash(X(u), Y(v), X(m), Y(n), c)
+    const mark = (u, v, c = teal, size = 3.5) => pin(X(u), Y(v), c, size)
+    const axes =
+      arrow(x - 6, z, x + w + 13, z, ink, 1.65, 7) +
+      arrow(X(vertical), low + 6, X(vertical), up - 12, ink, 1.65, 7) +
+      (vLabel ? t(X(vertical), up - 16, vLabel, ink, 13.5) : '') +
+      (hLabel ? t(x + w + 18, z + 5, hLabel, ink, 13.5, 'start') : '') +
+      (cap ? t(346, up - 16, cap, blue, 13, 'end') : '') +
+      xt
+        .map((tick) => {
+          const [v, name = v, dir = 1] = Array.isArray(tick) ? tick : [tick]
+          return (
+            l(X(v), z - 3, X(v), z + 3, ink, 1.15) +
+            label(X(v), (below ? low : z) + (dir > 0 ? 18 : -8), String(name), ink, 13)
+          )
+        })
+        .join('') +
+      yt
+        .map((tick) => {
+          const [v, name = v] = Array.isArray(tick) ? tick : [tick]
+          return (
+            l(X(vertical) - 3, Y(v), X(vertical) + 3, Y(v), ink, 1.15) +
+            t(X(vertical) - 9, Y(v) + 4, String(name).replace('-', '−'), ink, 13, 'end')
+          )
+        })
+        .join('')
+    return { X, Y, pos, trace, stroke, lineAt, mark, axes }
+  }
+
+  // 简谐振动、单摆与周期测量
+  examFigure(
+    'P2022-浙江（1月）-6',
+    '把水平弹簧振子和单摆带入空间站',
+    (i) => {
+      const [x, y] = xy(249, 58, 82, 61)
+      return (
+        sky(360, 36) +
+        orbiter(38, 17, 0.82, -12) +
+        t(201, 23, ['将两套装置带到空间站', '先看地面上的回复力', '空间站与装置共同自由下落'][i], ivory, 14) +
+        split(180, 49, 106) +
+        endWall(20, 96) +
+        endWall(160, 96) +
+        l(20, 96, 160, 96, gray, 2) +
+        spring(24, 96, 142) +
+        dash(101, 68, 101, 111) +
+        ball(142, 96, 10, 'azure') +
+        label(101, 127, 'O') +
+        label(142, 127, 'A') +
+        dash(249, 58, 249, 141) +
+        l(249, 58, x, y, ink, 2) +
+        pivot(249, 58) +
+        ball(x, y, 10) +
+        (i ? vec(142, 96, 102, 96, '弹力', 122, 78, blue) : brace(101, 70, 142, '拉开', blue, -8)) +
+        (i === 1
+          ? vec(x, y, x, y + 40, 'mg', 309, 156, gray) +
+            vec(x, y, ...xy(x, y, 40 * cos(61 * rad), 151), '沿切线', 240, 145, brick)
+          : i === 2
+            ? arrow(60, 142, 142, 142, teal, 2, 8, '', true) +
+              label(216, 90, '相对舱体', edge) +
+              label(258, 164, '静止', brick)
+            : label(216, 94, '静止释放', edge)) +
+        note(
+          ['弹簧被拉长，摆球偏离竖直方向', '两者回复力的来源不同', '弹簧仍有弹力，单摆失去重力回复作用'][i],
+          i,
+          196
+        )
+      )
+    },
+    [
+      ['地面上', '弹簧拉长后产生指向平衡位置的弹力。摆球所受重力沿圆弧切线的分量把它拉回最低点。'],
+      [
+        '进空间站',
+        '装置与舱体共同自由下落，相对舱体处于完全失重状态。弹簧形变仍能让小球往复运动，单摆从静止释放后不会自行起摆。',
+      ],
+    ],
+    209
+  )
+  examFigure(
+    'P2022-浙江（6月）-11',
+    '光滑杆上小球在两根相同的弹簧之间运动',
+    (i) => {
+      function rod(y, x, u) {
+        return (
+          endWall(21, y, 36) +
+          endWall(339, y, 36) +
+          l(25, y, 335, y, gray, 2) +
+          spring(25, y, Math.min(105, x - 11), 6, 7) +
+          spring(335, y, Math.max(255, x + 11), 6, 7) +
+          ball(x, y, 11, 'clay') +
+          (u ? arrow(x, y, x + u, y, blue) : '')
+        )
+      }
+      if (i === 2) {
+        const { X, Y, axes, trace, lineAt } = chart({
+          x: 46,
+          y: 90,
+          w: 252,
+          h: 88,
+          top: 1,
+          bottom: 0,
+          vLabel: '动能',
+          xt: [
+            [0, '0'],
+            [0.5, 'T/2'],
+            [1, 'T'],
+          ],
+        })
+        // Only the symmetry is prescribed; choose an illustrative contact time.
+        const E = (u) => {
+          const q = u % 0.5
+          return q < 0.1 || q > 0.4 ? 1 : cos((pi * (q - 0.1)) / 0.3) ** 2
+        }
+        return (
+          r(X(0.5), Y(1), 126, 88, ice) +
+          axes +
+          lineAt(0.5, 0, 0.5, 1) +
+          trace(E, 0, 0.5, teal) +
+          trace(E, 0.5, 1, blue) +
+          label(108, 31, '右半程', teal) +
+          label(235, 31, '左半程', blue) +
+          note('动能变化示意，两段曲线相同', i)
+        )
+      }
+      if (i)
+        return (
+          rod(52, 288, 0) +
+          rod(128, 72, 0) +
+          dash(180, 20, 180, 153) +
+          arrow(181, 27, 280, 27, teal) +
+          arrow(179, 103, 80, 103, teal) +
+          label(134, 80, '右端折返', blue) +
+          label(230, 150, '左端折返', teal) +
+          note('两次折返时速率都为零', i)
+        )
+      return (
+        rod(98, 180, 42) +
+        label(213, 78, 'v', blue) +
+        dash(105, 50, 105, 82) +
+        dash(255, 50, 255, 82) +
+        brace(105, 50, 255, 'x', ink, -10) +
+        label(180, 132, '中点') +
+        note('自由端之间留有空隙', i)
+      )
+    },
+    [
+      ['找对称点', '在空隙中小球做匀速运动，接触弹簧后才受弹力。两端的弹簧相同，两次折返时压缩量相等。'],
+      [
+        '看动能',
+        '相隔 $T/2$，小球位置关于中点对称，速度反向而大小相等。动能只与速率有关，一个往复中重复了两次。',
+      ],
+    ],
+    193
+  )
+  examFigure(
+    'P2023-上海-8',
+    '光镊中偏离悬浮点的纳米颗粒',
+    (i) => {
+      const beams = g(
+        0,
+        0,
+        area(
+          [
+            [121, 33],
+            [239, 33],
+            [180, 94],
+          ],
+          warm
+        ) +
+          area(
+            [
+              [180, 94],
+              [239, 155],
+              [121, 155],
+            ],
+            warm
+          ) +
+          ellipse(180, 32, 61, 9, ice, edge, 1.8) +
+          [-1, 1].map((s) => l(180 + 55 * s, 33, 180 - 55 * s, 155, peach, 1.5)).join('')
+      )
+      if (i === 2) {
+        const move = (y, q) => {
+          const x = 90 + 219 * q
+          return (
+            dash(67, y, 330, y) +
+            ball(x, y, 10, 'iris') +
+            label(90, y + 20, 'P', edge) +
+            arrow(x, y - 14, x - 100 * sqrt(1 - q * q), y - 14, blue) +
+            arrow(x, y + 14, x - 110 * q, y + 14, brick)
+          )
+        }
+        return (
+          dash(90, 28, 90, 151) +
+          move(53, 0.88) +
+          move(130, 0.42) +
+          label(83, 19, '蓝箭头表示速度', blue) +
+          label(265, 19, '红箭头表示加速度', brick) +
+          note('回到 P 的途中，速率增大，加速度减小', i)
+        )
+      }
+      return (
+        beams +
+        dash(34, 94, 326, 94) +
+        dot(180, 94, 3.5, ink) +
+        label(180, 119, 'P') +
+        (i
+          ? ball(272, 94, 10, 'iris') +
+            vec(272, 94, 198, 94, '回复力', 243, 75, brick) +
+            brace(180, 134, 272, 'x', ink)
+          : ball(180, 94, 10, 'iris') + vec(180, 94, 237, 94, '初速度', 248, 73, blue)) +
+        note(i ? '在小范围内，离 P 越远，回复力越大' : '从悬浮点出发，偏移量放大示意', i)
+      )
+    },
+    [
+      ['看合力', '取悬浮点为原点。由 $F=-kx$ 得 $|a|=k|x|/m$，加速度大小只取决于离原点多远。'],
+      [
+        '看返回',
+        '颗粒向悬浮点运动时，回复力与速度同向，颗粒越走越快。与此同时，位移的大小逐渐减小，加速度的大小也减小。',
+      ],
+    ],
+    193
+  )
+
+  examFigure(
+    'P2023-山东-10',
+    '振子向右依次经过 A、B，再次通过 B 时停止计时',
+    (i) => {
+      if (!i)
+        return (
+          rail(27, 95, 333, 7) +
+          ball(99, 92, 9, 'clay') +
+          ball(260, 92, 9, 'azure') +
+          label(99, 74, 'A') +
+          label(260, 74, 'B') +
+          brace(99, 123, 260, 'L', ink) +
+          vec(132, 47, 228, 47, '运动方向', 180, 32, teal) +
+          note('只知道位移大小，还要判断平衡点的位置', i)
+        )
+      const start = i === 1 ? 30 : -30
+      const { axes, trace, mark, lineAt, X, Y } = chart({
+        x: 44,
+        y: 102,
+        w: 265,
+        h: 116,
+        lo: -60,
+        hi: 175,
+        vLabel: 'x',
+        hLabel: 'φ',
+        below: true,
+        vertical: 0,
+        xt: [
+          [start, start + '°'],
+          [60, '60°'],
+          [120, '120°'],
+        ],
+      })
+      const fn = (deg) => sin(deg * rad)
+      return (
+        r(X(start), 43, X(120) - X(start), 118, fog) +
+        axes +
+        trace(fn, -60, 175, edge, 1.6) +
+        trace(fn, start, 120, teal, 3.1) +
+        [start, 60, 120]
+          .map(
+            (d, j) =>
+              lineAt(d, fn(d), d, -1) +
+              mark(d, fn(d), j ? blue : brick) +
+              label(X(d), Y(fn(d)) - 11, ['A', '首次到 B', '再到 B'][j], j ? blue : brick, 13)
+          )
+          .join('') +
+        label(39, 22, i === 1 ? '同侧' : '异侧', ink) +
+        label(233, 22, i === 1 ? '相位走过 90°，用时 T/4' : '相位走过 150°，用时 5T/12', teal) +
+        note(i === 1 ? '两位移相减得 L' : '两位移的大小相加得 L', i, 204)
+      )
+    },
+    [
+      [
+        '同侧',
+        String.raw`取向右为正，写成 $x=A_0\sin\varphi$。同侧时从相位 $30^\circ$ 到第二次过 B 的 $120^\circ$，故 $T=4t$。此时 $L=(\sqrt3-1)A_0/2$。`,
+      ],
+      [
+        '异侧',
+        String.raw`异侧时从 $-30^\circ$ 开始，第二次到 B 仍对应 $120^\circ$。历时 $5T/12$，即 $T=12t/5$。此时 $L=(\sqrt3+1)A_0/2$。`,
+      ],
+    ],
+    217
+  )
+  examFigure(
+    'P2023-湖南-11',
+    '弹簧下悬挂钩码和小磁铁，手机记录磁感应强度',
+    (i) => {
+      if (i === 2) {
+        const { axes, trace, mark, lineAt } = chart({
+          x: 55,
+          y: 89,
+          w: 236,
+          h: 108,
+          hi: 60,
+          top: 0.24,
+          bottom: 0,
+          hLabel: 'm/g',
+          vLabel: 'T²/s²',
+          xt: [0, 15, 25, 35, 45, 55],
+          yt: [0.1, 0.2],
+        })
+        const values = [0.059, 0.099, 0.138, 0.178, 0.217]
+        return (
+          axes +
+          trace((m) => 0.00395 * m, 0, 59, blue, 1.9) +
+          values.map((v, j) => mark(15 + j * 10, v, brick, 4.1)).join('') +
+          lineAt(0, 0.138, 35, 0.138) +
+          lineAt(35, 0.138, 35, 0) +
+          label(224, 27, '由五次记录作图', ink) +
+          note('横轴用克，换成千克后 T²/m 约为 3.95 s²/kg', i, 192)
+        )
+      }
+      const { axes, trace, X } = chart({
+        x: 147,
+        y: 98,
+        w: 158,
+        h: 86,
+        hi: 11,
+        top: 2,
+        bottom: 0,
+        vLabel: 'B',
+        xt: [
+          [0, '0'],
+          [10, 't₀'],
+        ],
+      })
+      return (
+        pivot(56, 29, 55) +
+        g(56, 29, spring(0, 0, 53, 6, 7), 90) +
+        panel(42, 82, 28, 24, 'slate') +
+        panel(47, 106, 18, 7, 'clay') +
+        r(47, 113, 18, 6, blue) +
+        label(91, 99, '钩码', edge, 13) +
+        label(96, 119, '小磁铁', edge, 13) +
+        handset(56, 150, 22, 58, 90) +
+        label(104, 154, '手机', edge, 13) +
+        axes +
+        trace((q) => 1.13 + 0.69 * cos(2 * pi * q), 0, 11, blue, 1.8, 330) +
+        dash(X(10), 58, X(10), 141, gray) +
+        (i
+          ? rep(11, (j) => pin(X(j), 63, brick, 2.6)) + brace(X(0), 49, X(10), '10 个间隔', teal, -10)
+          : '') +
+        note(i ? '从第一座波峰数到第十一座波峰' : '钩码与磁铁一起振动，图示截取部分记录', i, 192)
+      )
+    },
+    [
+      [
+        '数完整周期',
+        '磁铁每次到达最低点时离传感器最近。取相邻波峰间隔为一个周期，$t_0$ 中共有十个间隔，所以 $T=t_0/10$。',
+      ],
+      [
+        '换轴看关系',
+        String.raw`把钩码与磁铁的总质量作为横轴，$T^2$ 作为纵轴。图线近似过原点，$T^2$ 与 $m$ 成正比。又有 $m/k$ 的单位是秒的平方，结合选项可选 $T=2\pi\sqrt{m/k}$。`,
+      ],
+    ],
+    205
+  )
+  examFigure(
+    'P2024-北京-9',
+    '向上为正，传感器记录手机竖直振动的加速度',
+    (i) => {
+      const { X, Y, axes, lineAt, trace, mark } = chart({
+        x: 90,
+        y: 100,
+        w: 207,
+        h: 104,
+        hi: 1.2,
+        top: 4,
+        bottom: -4,
+        hLabel: 't/s',
+        vLabel: 'a/(m·s⁻²)',
+        below: true,
+        xt: [0.4, 0.8, 1.2],
+        yt: [-4, 0, 4],
+      })
+      const y = i === 2 ? 116 : 89
+      return (
+        pivot(31, 29, 43) +
+        g(31, 29, spring(0, 0, y - 52, 6, 8), 90) +
+        dash(8, 89, 60, 89, gray) +
+        handset(31, y) +
+        (i === 2 ? vec(31, y, 31, 66, 'a', 49, 69, brick) : arrow(55, 105, 55, 70, teal)) +
+        (i === 1 ? r(X(0.2), 48, X(1) - X(0.2), 104, ice) : '') +
+        axes +
+        lineAt(0.2, 0, 0.2, 4) +
+        lineAt(0.2, 4, 0, 4) +
+        lineAt(0.6, 0, 0.6, -4) +
+        lineAt(0.6, -4, 0, -4) +
+        trace((t) => 4 * sin(2.5 * pi * t), 0, 1.2, blue, 2.5) +
+        (i === 1
+          ? mark(0.2, 4) + mark(1, 4) + brace(X(0.2), 37, X(1), '0.8 s', teal, -12)
+          : i === 2
+            ? mark(0.2, 4, brick, 4.8) +
+              label(X(0.2), 170, '0.2', brick) +
+              label(218, 29, '正加速度，向上', brick)
+            : label(221, 29, '向上为正', edge)) +
+        note(['以平衡位置为位移的零点', '相邻峰值间隔就是周期', '加速度向上，手机在平衡位置下方'][i], i, 190)
+      )
+    },
+    [
+      [
+        '读周期',
+        String.raw`相邻波峰间隔 $0.8\ \mathrm s$，故 $\omega=2\pi/T=2.5\pi\ \mathrm{rad/s}$。加速度从零开始增大，峰值为 $4\ \mathrm{m/s^2}$。`,
+      ],
+      [
+        '看方向',
+        String.raw`加速度可写作 $a=4\sin(2.5\pi t)$，各量用国际单位制。由 $a=-\omega^2x$，在 $0.2\ \mathrm s$ 时手机到达最低点，此时速度为零。`,
+      ],
+    ],
+    203
+  )
+
+  examFigure(
+    'P2024-河北-6',
+    '转动轻杆末端的光笔竖直照射感光纸',
+    (i) => {
+      if (i === 2) {
+        const { X, Y, axes, trace, mark, lineAt } = chart({
+          x: 54,
+          y: 95,
+          w: 232,
+          h: 88,
+          hi: 12.5,
+          top: 0.1,
+          bottom: -0.1,
+          vLabel: 'x/m',
+          hLabel: 't/s',
+          below: true,
+          yt: [-0.1, 0, 0.1],
+          xt: [0, 2.5, 5, 7.5, 10, 12.5],
+        })
+        return (
+          rep(5, (j) => r(X(j * 2.5), Y(0.1), 46.4, 88, j % 2 ? ice : fog)) +
+          axes +
+          rep(
+            5,
+            (j) =>
+              lineAt(2.5 * j, -0.1, 2.5 * j, 0.1) +
+              trace((s) => -0.1 * cos((2 * pi * s) / 5), 2.5 * j, 2.5 * (j + 1), j % 2 ? blue : teal, 2.5, 36)
+          ) +
+          rep(6, (j) => mark(2.5 * j, j % 2 ? 0.1 : -0.1, brick)) +
+          label(220, 25, '从端点起算，示意五个半周期', teal, 13) +
+          note('每半周期走两个振幅，共走 1.0 m', i, 190)
+        )
+      }
+      const a = i ? 0 : 52,
+        [x, y] = xy(112, 84, 52, a)
+      return (
+        panel(18, 20, 9, 138, 'slate') +
+        rail(19, 18, 193, 8) +
+        rail(11, 157, 204, 9) +
+        r(42, 151, 141, 6, white) +
+        arc(112, 84, 52, 0, 360, gray, 1.6, '4 4') +
+        (i
+          ? arcArrow(112, 84, 58, 204, 330, blue) +
+            dash(60, 84, 60, 151) +
+            dash(164, 84, 164, 151) +
+            dim(60, 176, 164, 176, blue) +
+            label(112, 193, '2A', blue)
+          : '') +
+        l(112, 84, x, y, ink, 4) +
+        l(112, 84, x, y, light, 1.7) +
+        ball(112, 84, 8, 'slate') +
+        l(x, y, x, 151, plum, 2.5) +
+        panel(x - 5, y - 3, 10, 18, 'iris') +
+        dot(x, 151, 3.6, plum) +
+        label(275, 53, '每分钟 12 转', ink) +
+        (i
+          ? label(275, 87, '每秒 0.2 转', blue) +
+            label(275, 121, 'T = 5 s', teal) +
+            label(275, 155, 'A = 0.10 m', teal)
+          : label(275, 89, '杆长 0.1 m', edge) +
+            label(275, 126, '光线竖直', plum) +
+            note('从框架正面看，光点沿水平方向移动', i, 190))
+      )
+    },
+    [
+      [
+        '转动与投影',
+        String.raw`轻杆转一周，光点完成一次全振动。频率为 $12/60=0.2\ \mathrm{Hz}$，故 $\omega=2\pi f\approx1.26\ \mathrm{rad/s}$。振幅等于杆长。`,
+      ],
+      [
+        '按半周期计程',
+        String.raw`相隔半周期，光点处在关于中点对称的位置。中途恰好经过一个端点，路程总是 $2A$。$12.5\ \mathrm s$ 共五个半周期，走过 $10A=1.0\ \mathrm m$。`,
+      ],
+    ],
+    207
+  )
+  examFigure(
+    'P2024-浙江（1月）-10',
+    '小球和点光源等幅振动，右方竖立着观测屏',
+    (i) => {
+      if (!i) {
+        const { X, trace, axes, lineAt } = chart({
+          x: 47,
+          y: 105,
+          w: 240,
+          h: 82,
+          hi: 4.4,
+          vLabel: 'y',
+          yt: [[-1, '−A'], 0, [1, 'A']],
+          xt: [
+            [1, 't₁'],
+            [2, 't₂'],
+            [4, 't₃'],
+          ],
+          below: true,
+        })
+        return (
+          axes +
+          lineAt(2, 1, 2, -1) +
+          lineAt(4, 1, 4, -1) +
+          trace((q) => cos((q * pi) / 2), 0, 4.25, blue) +
+          trace((q) => -cos((q * pi) / 2), 0, 4.25, brick, 2.4, 140, '5 4') +
+          l(75, 24, 105, 24, blue, 2.5) +
+          t(127, 29, '小球', blue) +
+          l(198, 24, 226, 24, brick, 2.5, '5 4') +
+          t(257, 29, '光源', brick) +
+          note('竖直向上为正，先找 t₃ 时刻的两个位置', i, 194)
+        )
+      }
+      return (
+        rail(21, 15, 274, 8) +
+        g(42, 23, spring(0, 0, 125, 6, 12), 90) +
+        g(117, 23, spring(0, 0, 89, 6, 12), 90) +
+        panel(267, 18, 9, 154, 'slate') +
+        dash(25, 130, 267, 130, gray) +
+        brace(42, 177, 117, 'l', ink, 19) +
+        brace(117, 177, 267, '2l', ink, 19) +
+        (i === 1
+          ? dim(21, 130, 21, 148, brick) +
+            label(20, 167, '−A', brick) +
+            dim(140, 112, 140, 130, blue) +
+            label(164, 126, '+A', blue) +
+            label(209, 80, '平衡位置', edge) +
+            arrow(213, 91, 213, 126, edge, 1.6, 7)
+          : dash(42, 148, 267, 148, brick) +
+            area(
+              [
+                [42, 148],
+                [267, 40],
+                [267, 148],
+              ],
+              warm
+            ) +
+            area(
+              [
+                [42, 148],
+                [117, 112],
+                [117, 148],
+              ],
+              fog
+            ) +
+            dash(42, 130, 267, 130, gray) +
+            l(42, 148, 267, 40, brick, 2.3) +
+            l(117, 112, 117, 148, teal, 2) +
+            dim(287, 40, 287, 148, brick) +
+            label(311, 97, '6A', brick) +
+            label(134, 134, '2A', teal) +
+            label(240, 37, '影心', brick) +
+            pin(267, 40, brick, 4)) +
+        ball(42, 148, 8, 'ochre') +
+        ball(117, 112, 8, 'azure') +
+        label(318, 168, '观测屏', ink, 13) +
+        label(319, 23, 't₃ 时刻', ink)
+      )
+    },
+    [
+      [
+        '先定位置',
+        '从曲线看，$t_3$ 时小球位于最高点，光源位于最低点。以平衡位置为零，两者的位移分别为 $+A$ 与 $-A$，相差 $2A$。',
+      ],
+      [
+        '连线到屏',
+        '从光源经过球心的直线与屏相交于影心。水平距离由 $l$ 变为 $3l$，竖直距离由 $2A$ 变为 $6A$。从光源所在的 $-A$ 算起，影心的位移为 $-A+6A=5A$。',
+      ],
+    ],
+    209
+  )
+  examFigure(
+    'P2024-湖北-12',
+    '改变托盘内砝码数量，测量静止长度和全振动时间',
+    (i) => {
+      if (i === 2) {
+        const { axes, lineAt, trace, mark, X, Y } = chart({
+          x: 58,
+          y: 92,
+          w: 216,
+          h: 108,
+          lo: 0.3,
+          hi: 0.6,
+          top: 0.55,
+          bottom: 0.47,
+          base: 0.47,
+          vLabel: 'l/m',
+          hLabel: 'T²/s²',
+          xt: [
+            [0.3, '0.30'],
+            [0.58, '0.58'],
+          ],
+          yt: [0.474, 0.542],
+        })
+        return (
+          axes +
+          trace((u) => 0.474 + ((u - 0.3) * 0.068) / 0.28, 0.3, 0.6, blue) +
+          lineAt(0.3, 0.542, 0.58, 0.542) +
+          l(X(0.3), Y(0.474), X(0.58), Y(0.474), teal, 2) +
+          l(X(0.58), Y(0.474), X(0.58), Y(0.542), teal, 2) +
+          mark(0.3, 0.474, brick, 4) +
+          mark(0.58, 0.542, brick, 4) +
+          label(199, 131, '0.28 s²', teal) +
+          label(307, 101, '0.068 m', teal) +
+          label(223, 21, '按参考读数放大示意', edge, 13) +
+          note('斜率是 g/(4π²)，取 π² = 9.87', i, 193)
+        )
+      }
+      const y = i ? 112 : 96
+      return (
+        panel(34, 20, 8, 145, 'slate') +
+        rail(27, 16, 167, 9) +
+        shelf(18, 160, 163, 9, 'slate') +
+        g(102, 25, spring(0, 0, y - 25, 6, 11), 90) +
+        l(73, y + 34, 102, y, edge, 2) +
+        l(131, y + 34, 102, y, edge, 2) +
+        panel(71, y + 32, 62, 7, 'jade') +
+        panel(91, y + 15, 22, 17, 'ochre') +
+        dim(146, 25, 146, y, blue) +
+        label(160, (25 + y) / 2 + 5, 'l', blue) +
+        (i
+          ? dash(61, 73, 140, 73, gray) +
+            dim(55, 25, 55, 73, gray) +
+            label(69, 54, 'l₀', edge) +
+            label(253, 61, '静止时', ink) +
+            label(253, 88, 'k(l − l₀) = Mg', blue, 16) +
+            label(253, 122, '振动时', ink) +
+            label(253, 149, 'T² = 4π² M/k', teal, 16)
+          : label(253, 53, '平衡时量弹簧长度', edge) +
+            label(253, 98, '30 次全振动', blue) +
+            label(253, 126, '用时 t', blue)) +
+        note(i ? '两式中都有 M/k，可用周期表示伸长量' : '改变砝码数量，重复测量', i, 193)
+      )
+    },
+    [
+      [
+        '消去质量',
+        String.raw`先由 $T=t/30$ 算出周期。平衡时伸长量为 $Mg/k$，而周期公式给出 $M/k=T^2/(4\pi^2)$，所以 $l=l_0+gT^2/(4\pi^2)$。`,
+      ],
+      [
+        '从斜率求 g',
+        String.raw`在拟合直线上取相距较远的两点，按图中示意取值，$g\approx4\pi^2\times0.068/0.28$，得 $9.59\ \mathrm{m/s^2}$。空气阻力和弹簧自身质量会引起误差。`,
+      ],
+    ],
+    206
+  )
+  examFigure(
+    'P2024-湖南-12',
+    '把砝码固定在气垫导轨的滑块上，测量弹簧振子的周期',
+    (i) => {
+      if (!i)
+        return (
+          rail(20, 115, 340, 14) +
+          endWall(24, 98, 58) +
+          panel(45, 129, 30, 9, 'slate') +
+          panel(283, 129, 30, 9, 'slate') +
+          spring(28, 94, 190, 10, 14) +
+          panel(190, 77, 67, 35, 'jade') +
+          panel(211, 55, 25, 22, 'ochre') +
+          dash(133, 43, 133, 115, gray) +
+          label(133, 32, '平衡位置', edge) +
+          brace(133, 148, 223, '20 cm', ink) +
+          label(261, 70, 'm', ink, 16) +
+          note('在右侧释放，记录第 1 次与第 21 次过平衡点', i, 192)
+        )
+      const { axes, lineAt, trace, mark, X, Y } = chart({
+        x: 50,
+        y: 95,
+        w: 237,
+        h: 104,
+        hi: 0.285,
+        top: 1.55,
+        bottom: 0,
+        hLabel: 'm/kg',
+        vLabel: 'T²/s²',
+        xt: [0, 0.05, 0.1, 0.15, 0.2, 0.25],
+        yt: [0.4, 0.8, 1.2],
+      })
+      return (
+        axes +
+        trace((u) => 0.4 + 4 * u, 0, 0.275, blue) +
+        (i === 1
+          ? [0.399, 0.601, 0.797, 1.002, 1.221, 1.381].map((v, j) => mark(j * 0.05, v, brick, 3.8)).join('') +
+            lineAt(0, 0.88, 0.12, 0.88, teal) +
+            lineAt(0.12, 0, 0.12, 0.88, teal) +
+            mark(0.12, 0.88, teal, 4.5) +
+            label(105, 76, '0.880', teal) +
+            label(X(0.12), 136, '0.120', teal)
+          : trace((u) => 0.19 + 4 * u, 0, 0.275, teal, 2.5, 60, '5 3') +
+            [0.06, 0.16, 0.26]
+              .map((u) => arrow(X(u), Y(0.4 + 4 * u), X(u), Y(0.19 + 4 * u), brick, 1.6, 6))
+              .join('') +
+            label(103, 50, '原滑块', blue) +
+            label(230, 120, '轻滑块示意', teal)) +
+        note(i === 1 ? '从纵轴读到直线，再向下读待测质量' : '弹簧不变，换轻滑块只改变纵截距', i, 192)
+      )
+    },
+    [
+      [
+        '标定后读数',
+        String.raw`连续两次过平衡点相隔半个周期，第 1 次到第 21 次共十个周期。用砝码数据描点并作直线，$T^2=0.880\ \mathrm{s^2}$ 时读得 $m\approx0.120\ \mathrm{kg}$。`,
+      ],
+      [
+        '换轻滑块',
+        String.raw`设滑块质量为 $m_0$。由 $T^2=4\pi^2(m+m_0)/k$，图线斜率只取决于劲度系数，换轻滑块后纵截距减小。`,
+      ],
+    ],
+    205
+  )
+
+  examFigure(
+    'P2024-福建-2',
+    '装砂试管的竖直振动和位移随时间的变化',
+    (i) => {
+      const u = i === 2 ? 0.2 : 0,
+        y = 114 - 16 * cos(5 * pi * u)
+      const { X, axes, trace, lineAt, mark } = chart({
+        x: 122,
+        y: 101,
+        h: 100,
+        w: 187,
+        hi: 0.5,
+        hLabel: 't/s',
+        vLabel: 'y/cm',
+        xt: [0.1, 0.2, 0.3, 0.4],
+        yt: [-1, 0, 1],
+        below: true,
+      })
+      return (
+        r(13, 71, 58, 100, ice) +
+        l(13, 71, 71, 71, sea, 2) +
+        p('M32 ' + (y - 83) + 'V' + (y - 7) + 'q10 19 20 0 V' + (y - 83), ink, 2, white) +
+        p('M34 ' + (y - 21) + 'v13 q8 15 16 0 v-13z', 'none', 0, honey) +
+        rep(5, (j) => dot(37 + ((j * 4) % 12), y - 17 + 2 * j, 1.7, brick)) +
+        dash(12, 114, 72, 114, gray) +
+        arrow(21, 60, 21, 26, teal) +
+        (i === 1 ? r(122, 51, X(0.4) - 122, 100, fog) : '') +
+        axes +
+        lineAt(0, 1, 0.4, 1) +
+        lineAt(0.4, 0, 0.4, 1) +
+        lineAt(0.2, 0, 0.2, -1) +
+        trace((q) => cos(5 * pi * q), 0, 0.5, blue) +
+        (i === 1
+          ? mark(0, 1, brick) + mark(0.4, 1, brick) + brace(X(0), 41, X(0.4), 'T = 0.40 s', teal, -15)
+          : i === 2
+            ? mark(0.2, -1, brick) +
+              arrow(X(0.2), 149, X(0.2), 108, brick) +
+              arrow(42, y, 42, y - 39, brick) +
+              label(227, 27, '最低点加速度向上', brick, 13)
+            : label(239, 28, '向上为正', edge)) +
+        note(
+          [
+            '虚线标出试管底部的平衡位置',
+            '一次最高点到下一次最高点是一个周期',
+            '从最高点到最低点只用半个周期',
+          ][i],
+          i,
+          195
+        )
+      )
+    },
+    [
+      [
+        '认周期',
+        String.raw`从 $t=0$ 到 $t=0.4\ \mathrm s$，试管连续两次到达最高点。因此 $T=0.40\ \mathrm s$，频率 $f=1/T=2.5\ \mathrm{Hz}$。`,
+      ],
+      [
+        '核对端点',
+        String.raw`纵坐标最大值为 $1.0\ \mathrm{cm}$，这就是振幅。$0.1\ \mathrm s$ 时试管通过平衡位置，速率最大。$0.2\ \mathrm s$ 时它在最低点，加速度向上。`,
+      ],
+    ],
+    209
+  )
+  function trappedBall(x, level, force = false) {
+    return g(
+      x,
+      0,
+      p('M-10 25 V100 Q-10 116 -34 120 V153 H34 V120 Q10 116 10 100V25', edge, 2, ice) +
+        r(-9, 25, 18, level - 25, white) +
+        panel(-23, 93, 13, 17, 'sand') +
+        panel(10, 93, 13, 17, 'sand') +
+        dash(-38, 61, 38, 61, gray) +
+        ball(0, level, 10, 'clay') +
+        (force ? vec(0, level, 0, level + 43, 'a', 24, level + 31, brick) : '')
+    )
+  }
+  examFigure(
+    'P2024-贵州-9',
+    '密封瓶口的光滑小球向下压后由静止释放',
+    (i) => {
+      if (!i)
+        return (
+          trappedBall(98, 61) +
+          trappedBall(254, 82) +
+          label(98, 21, '静止平衡') +
+          label(254, 21, '下压后释放') +
+          arrow(154, 95, 154, 43, teal) +
+          label(170, 48, '正', teal) +
+          note('两条虚线表示同一平衡高度', i)
+        )
+      if (i === 1) {
+        const { axes, lineAt, trace, mark } = chart({
+          x: 47,
+          y: 91,
+          w: 241,
+          h: 86,
+          hi: 1.55,
+          hLabel: 't',
+          vLabel: 'x',
+          xt: [
+            [0, '0'],
+            [0.5, 'T/2'],
+            [1, 'T'],
+            [1.5, '1.5T'],
+          ],
+          yt: [[-1, '−A'], 0, [1, 'A']],
+          below: true,
+        })
+        return (
+          axes +
+          trace((q) => -cos(2 * pi * q), 0, 1, teal) +
+          trace((q) => -cos(2 * pi * q), 1, 1.5, brick) +
+          rep(
+            4,
+            (j) =>
+              lineAt(j * 0.5, 0, j * 0.5, j % 2 ? 1 : -1) +
+              mark(j * 0.5, j % 2 ? 1 : -1, j === 3 ? brick : teal)
+          ) +
+          label(225, 23, '一个周期后再走半周期', edge) +
+          note('从下端点出发，整周期后回到下端点', i)
+        )
+      }
+      return (
+        trappedBall(93, 40, true) +
+        label(93, 20, 't = 1.5T', ink) +
+        label(239, 62, '位移为正，达到最大', blue) +
+        label(239, 100, '瞬时速度为零', edge) +
+        label(239, 138, '加速度方向向下', brick) +
+        note('加速度大小与离平衡点的距离成正比', i)
+      )
+    },
+    [
+      [
+        '看位置',
+        '向上为正。小球从下端点出发，位移为 $-A$。一个周期后回到下端点，再过半个周期到上端点，位移为 $+A$。',
+      ],
+      [
+        '看加速度',
+        String.raw`最高点的瞬时速度为零。由 $a=-\omega^2x$ 可得加速度为负，大小达到最大值。回复力也指向下方。`,
+      ],
+    ],
+    194
+  )
+
+  examFigure(
+    'P2025-上海-6',
+    '沿坡减速的汽车和气囊减震装置的活塞模型',
+    (i) => {
+      const car =
+        g(
+          25,
+          70,
+          rail(0, 0, 308, 9) +
+            auto(74, -1, 'jade', 0.93) +
+            auto(257, -1, 'azure', 0.82) +
+            arrow(112, -13, 175, -13, teal) +
+            arrow(287, -13, 303, -13, teal),
+          4.8
+        ) +
+        label(90, 31, i ? '20 m/s' : '72 km/h', teal) +
+        label(277, 47, i ? '5 m/s' : '18 km/h', blue) +
+        label(186, 44, '5 s', edge)
+      function gas(y, w) {
+        const x = 189 + w
+        return g(
+          0,
+          y,
+          r(50, -23, 139, 46, ice) +
+            (w ? r(189, -23, w, 46, fog) : '') +
+            p('M307 -23 H50 V23 H307', edge, 3.2) +
+            panel(x - 4, -22, 9, 44, 'slate') +
+            rep(18, (j) => dot(58 + ((37 * j) % (120 + w)), -16 + ((59 * j) % 33), 2, sea)) +
+            label(112, 6, w ? 'p，V₀ + Sx' : 'p₀，V₀', ink) +
+            label(281, 6, 'p₀', ink) +
+            label(x, 42, w ? '' : 'O', edge)
+        )
+      }
+      if (!i)
+        return (
+          car +
+          gas(134, 0) +
+          label(99, 101, '气缸', edge) +
+          label(232, 176, '活塞 M', edge) +
+          note('下坡制动与气囊减震分别建模', i, 199)
+        )
+      if (i === 1) {
+        return (
+          rep(5, (j) => arrow(37 + 32 * j, 28, 37 + 32 * j, 163, gray, 1.45, 7)) +
+          o(101, 96, 52, 'none', edge, 4) +
+          rep(8, (j) => ball(...xy(101, 96, 52, j * 45), 5, j % 4 === 2 ? 'clay' : 'jade')) +
+          arrow(101, 44, 153, 44, brick) +
+          arrow(101, 148, 49, 148, brick) +
+          pin(101, 96, ink) +
+          label(61, 26, 'B', gray) +
+          label(82, 55, 'a₁', brick) +
+          label(125, 143, 'a₂', brick) +
+          label(113, 89, 'O') +
+          label(267, 57, '从轴端观察', ink) +
+          label(267, 93, '各条速率相同', edge) +
+          label(267, 128, '上、下两处', brick) +
+          label(267, 152, '速度垂直于 B', brick) +
+          note('比较速度垂直磁场的分量', i, 199)
+        )
+      }
+      if (i === 2)
+        return (
+          car +
+          arrow(177, 123, 50, 123, brick) +
+          label(63, 112, '制动力 F', brick) +
+          arrow(177, 141, 148, 141, blue) +
+          label(119, 146, '阻力 f', blue) +
+          vec(177, 123, 232, 123, 'mg sin θ', 263, 128, teal) +
+          pin(177, 123, ink) +
+          label(180, 171, '沿坡向上为正，a = 3 m/s²', ink) +
+          note('制动力与其他阻力都沿坡向上', i, 199)
+        )
+      if (i === 3)
+        return (
+          gas(81, 47) +
+          dash(189, 44, 189, 123) +
+          brace(189, 42, 236, 'x', teal, -11) +
+          label(189, 138, 'O', ink) +
+          arrow(241, 97, 274, 97, teal) +
+          arrow(231, 97, 179, 97, brick) +
+          label(109, 127, '外压更大', brick) +
+          label(180, 166, 'p (V₀ + Sx) = p₀V₀', blue, 17) +
+          note('体积增大 Sx，内压随之降低', i, 199)
+        )
+      const { axes, trace } = chart({
+        x: 42,
+        w: 251,
+        h: 115,
+        y: 89,
+        lo: -1,
+        hi: 1,
+        vertical: 0,
+        vLabel: '回复力',
+        hLabel: 'x',
+      })
+      return (
+        axes +
+        trace((q) => -0.66 * q, -1, 1, blue) +
+        trace((q) => -0.94 * q, -1, 1, brick) +
+        label(64, 68, '等温', blue) +
+        label(110, 23, '绝热', brick) +
+        label(152, 110, 'O', edge) +
+        label(258, 46, '在平衡点附近', edge) +
+        label(258, 68, '近似直线', edge) +
+        note('相同微小位移，绝热时回复力更大', i, 199)
+      )
+    },
+    [
+      [
+        '看导体条',
+        '各导体条长相同，速率也相同。转到最高、最低处时速度都沿水平方向，与竖直磁场垂直，$a_1$、$a_2$ 中感应电动势最大。',
+      ],
+      [
+        '沿坡列式',
+        String.raw`取沿坡向上为正，$a=(20-5)/5=3\ \mathrm{m/s^2}$。位移大小为 $62.5\ \mathrm m$。用 $F+f-mg\sin\theta=ma$，得 $F\approx5230\ \mathrm N$。`,
+      ],
+      [
+        '算内外压差',
+        String.raw`取向右为正。等温膨胀后，内侧气体向右推活塞，外侧气体向左推。合力 $F_x=(p-p_0)S=-\dfrac{p_0S^2x}{V_0+Sx}$，负号表示指向左。`,
+      ],
+      [
+        '小振动',
+        String.raw`当 $|Sx|\ll V_0$，有 $F_x\approx-kx$，其中 $k=p_0S^2/V_0$，$f_1=\sqrt{k/M}/(2\pi)$。绝热膨胀时气体还会降温，内压下降更多，故 $f_2>f_1$。`,
+      ],
+    ],
+    212
+  )
+  examFigure(
+    'P2025-安徽-6',
+    '逆时针转动的质点 M 和沿竖直轨道运动的质点 N',
+    (i) => {
+      if (i === 2) {
+        const { axes, trace, mark, lineAt } = chart({
+          x: 49,
+          y: 92,
+          h: 97,
+          w: 249,
+          hi: 1,
+          hLabel: 't',
+          vLabel: 'v',
+          xt: [0, [0.25, 'T/4'], [0.5, 'T/2'], [0.75, '3T/4'], [1, 'T']],
+          yt: [
+            [-1, '−ωr'],
+            [1, 'ωr'],
+          ],
+          below: true,
+        })
+        return (
+          axes +
+          trace((q) => cos(2 * pi * q), 0, 1, teal) +
+          lineAt(0.5, 0, 0.5, -1) +
+          rep(5, (j) => mark(j / 4, cos((j * pi) / 2), j % 2 ? brick : blue, 4.5)) +
+          label(199, 24, 'v = ωr cos ωt', edge, 16) +
+          note('两次过中点，速率都最大，速度反向', i, 189)
+        )
+      }
+      const theta = i ? -36 : 0,
+        [x, y] = xy(115, 103, 58, theta)
+      return (
+        o(115, 103, 58, 'none', edge, 2.1) +
+        l(115, 103, x, y, ink, 1.8) +
+        dash(115, 103, 252, 103) +
+        dash(x, y, 252, y) +
+        l(252, 36, 252, 164, edge, 3) +
+        ball(x, y, 8, 'jade') +
+        ball(252, y, 8, 'clay') +
+        pin(115, 103, ink) +
+        label(99, 123, 'O') +
+        label(x + 13, y + 20, 'M', teal) +
+        label(275, y + 5, 'N', brick) +
+        (i
+          ? arrow(x, y, ...xy(x, y, 52, theta - 90), teal) +
+            arrow(252, y, 252, y - 52 * cos(theta * rad), brick) +
+            label(283, 35, 'v', brick) +
+            dash(
+              x - 52 * sin(-theta * rad),
+              y - 52 * cos(theta * rad),
+              252,
+              y - 52 * cos(theta * rad),
+              gray
+            ) +
+            arc(115, 103, 24, -36, 0, teal, 2) +
+            label(156, 100, 'ωt', blue) +
+            label(204, 147, 'y = r sin ωt', edge)
+          : arcArrow(115, 103, 78, -6, -54, teal) +
+            label(75, 28, 't = 0', ink) +
+            label(272, 29, '竖直轨道', edge)) +
+        note(i ? 'M 的切向速度在竖直方向的分量就是 N 的速度' : 'M、N 始终在同一条水平线上', i, 189)
+      )
+    },
+    [
+      [
+        '竖直投影',
+        String.raw`取向上为正。初始时 M 在 O 的正右方，速度竖直向上。经过时间 $t$，M 转过 $\omega t$，其竖直分速度为 $\omega r\cos\omega t$。`,
+      ],
+      [
+        '描出关键点',
+        'N 从正向最大速度起步。经 $T/4$ 到最高点，速度为零。再过 $T/4$，速度达到负向最大。连成光滑的余弦曲线。',
+      ],
+    ],
+    202
+  )
+
+  examFigure(
+    'P2025-河北-9',
+    '两物块分别用相同弹簧连接到对称斜面的底端',
+    (i) => {
+      if (i === 2) {
+        const { axes, trace, mark, lineAt } = chart({
+          x: 46,
+          y: 92,
+          w: 261,
+          h: 99,
+          lo: -1.1,
+          hi: 1.1,
+          vertical: 0,
+          vLabel: '沿绳的合力',
+          xt: [
+            [-1, '−A'],
+            [1, 'A'],
+          ],
+          hLabel: 'x',
+        })
+        return (
+          axes +
+          trace((q) => -q, -1, 1, teal) +
+          [-1, 1].map((q) => lineAt(q, 0, q, -q) + lineAt(q, -q, 0, -q) + mark(q, -q, brick, 4.5)).join('') +
+          label(260, 62, 'F = −2kx', teal, 16) +
+          label(98, 136, '质量为 2m', ink) +
+          note('两端的回复力大小相等，加速度大小也相等', i, 182)
+        )
+      }
+      function side(s) {
+        const a = s > 0 ? 25 : 155,
+          x = 86 - s * 27 * i,
+          y = -s * 10
+        return g(
+          180,
+          55,
+          rail(2, 0, 163, 5) +
+            spring(163, y, x + 14, 5, 7) +
+            l(163, 0, 163, y - s * 8, ink, 3) +
+            l(0, y, x - 13, y, ink, 2) +
+            panel(x - 14, y - 10, 28, 20, s > 0 ? 'azure' : 'jade') +
+            (i
+              ? dash(86, y - s * 17, 86, y + s * 12, gray) +
+                arrow(x, y - 19 * s, x + 41 * s, y - 19 * s, brick, 2.7)
+              : ''),
+          a
+        )
+      }
+      return (
+        area(
+          [
+            [180, 55],
+            [32, 124],
+            [328, 124],
+          ],
+          ice
+        ) +
+        side(-1) +
+        side(1) +
+        pulley(180, 55, 10) +
+        l(22, 130, 338, 130, ink, 2.1) +
+        label(180, 111, '光滑', edge) +
+        (i
+          ? label(66, 45, '压缩 x', brick) +
+            label(290, 45, '伸长 x', brick) +
+            label(180, 154, '红箭头表示两个弹簧的弹力', edge)
+          : label(102, 43, 'm', teal) +
+            label(258, 43, 'm', blue) +
+            label(179, 153, '起初两弹簧均为原长', edge)) +
+        note(i ? '两弹力都促使左块沿斜面上升' : '左块沿斜面向下移动一小段后释放', i, 182)
+      )
+    },
+    [
+      [
+        '看弹力',
+        '以左块下滑为正。左块下移 $x$，右块就上移 $x$。左弹簧压缩向上推，右弹簧伸长向下拉。两弹力沿绳同向，合计 $-2kx$。',
+      ],
+      [
+        '相加消张力',
+        String.raw`把两块沿绳同一转向的运动方程相加，张力、重力沿坡分量分别抵消，得 $2ma=-2kx$。故做简谐运动，$T=2\pi\sqrt{m/k}$。代回单块方程，绳张力恒为 $mg\sin\theta$。`,
+      ],
+    ],
+    195
+  )
+  examFigure(
+    'P2025-海南-12',
+    '沿斜面向下的匀强电场和用细绳、弹簧连接的两物块',
+    (i) => {
+      if (i === 2) {
+        const { axes, trace, lineAt, mark, X, Y } = chart({
+          x: 58,
+          y: 95,
+          w: 236,
+          h: 110,
+          hi: 1,
+          bottom: 0,
+          top: 4,
+          vLabel: '下滑距离',
+          hLabel: '时间',
+          xt: [0, [1 / 3, 't/3'], [0.5, 't/2'], [1, 't']],
+          yt: [
+            [1, 'mg/k'],
+            [2, '2mg/k'],
+            [4, '4mg/k'],
+          ],
+        })
+        return (
+          axes +
+          lineAt(0, 2, 1, 2) +
+          lineAt(0.5, 0, 0.5, 2) +
+          lineAt(1, 0, 1, 4) +
+          lineAt(0, 1, 1 / 3, 1, brick) +
+          lineAt(1 / 3, 0, 1 / 3, 1, brick) +
+          trace((q) => 2 * (1 - cos(pi * q)), 0, 1, teal) +
+          mark(1 / 3, 1, brick, 5) +
+          mark(0.5, 2, blue, 4) +
+          label(235, 121, '平衡位置', blue) +
+          label(205, 22, '振幅 A = 2mg/k', edge) +
+          note('下滑 mg/k 时，离平衡位置还差半个振幅', i, 201)
+        )
+      }
+      const x = 104 + i * 36,
+        y = 118 - i * 36
+      return (
+        area(
+          [
+            [63, 164],
+            [255, 53],
+            [255, 164],
+          ],
+          ice
+        ) +
+        rail(44, 164, 317, 7) +
+        g(
+          255,
+          53,
+          rail(0, -3, 216, 5) +
+            l(0, 10, x - 17, 10, ink, 2) +
+            crate(x, 22, 34, 24, 'jade') +
+            arrow(67, 48, 151, 48, teal, 2.5) +
+            (i ? arrow(109, 27, 143, 27, blue) : ''),
+          150
+        ) +
+        l(265, 53, 265, y - 12, ink, 2) +
+        pulley(255, 53, 10) +
+        panel(252, y - 12, 26, 24, 'ochre') +
+        g(265, y + 12, spring(0, 0, 152 - y, 6, 7), 90) +
+        label(...xy(250, 49, x, 150), 'M', ink) +
+        label(265, y + 5, 'N') +
+        label(136, 48, 'E', teal) +
+        label(134, 158, '30°') +
+        (i
+          ? arrow(288, 118, 288, 82, blue) +
+            label(317, 105, '上移', blue) +
+            label(204, 130, '伸长 mg/k', brick) +
+            label(72, 75, '速率最大', brick)
+          : label(294, 149, 'k', edge) + label(73, 77, '带正电', edge) + label(266, 22, '绳刚好伸直', edge)) +
+        note(i ? 'M 从释放到平衡位置共下滑 2mg/k' : '两物块质量均为 m，N 不带电', i, 201)
+      )
+    },
+    [
+      [
+        '换平衡点',
+        String.raw`释放前弹簧承受 N 的重力，压缩 $mg/k$。共同平衡时，M 沿坡向下受 $qE+mg\sin30^\circ=2mg$，比 N 的重力大 $mg$，弹簧要伸长 $mg/k$。`,
+      ],
+      [
+        '从端点计时',
+        String.raw`系统等效质量为 $2m$，最大速率为 $A\sqrt{k/(2m)}=\sqrt{2mg^2/k}$。首次下滑到底用时 $t$，时间 $\tau$ 内下滑距离为 $A[1-\cos(\pi\tau/t)]$。令其等于 $A/2$，得 $\tau=t/3$。`,
+      ],
+    ],
+    214
+  )
+  examFigure(
+    'P2025-湖北-9',
+    '细线悬挂上球，两球之间用弹簧相连',
+    (i) => {
+      const upper = (x, top) =>
+        pivot(x, 23, 58) +
+        l(x, 23, x, 57, edge, 2) +
+        ball(x, 61, 10, 'azure') +
+        label(x + 20, 67, 'a') +
+        label(x - 21, top + 5, 'b', brick)
+      function chain(x, y) {
+        return upper(x, y) + g(x, 71, spring(0, 0, y - 81, 6, 8), 90) + ball(x, y, 10, 'clay')
+      }
+      if (i === 2)
+        return (
+          ball(78, 61, 12, 'azure') +
+          label(109, 66, 'a') +
+          label(78, 137, '临界时刻', ink) +
+          vec(78, 61, 78, 101, 'mg', 44, 95, brick) +
+          vec(78, 61, 78, 21, '弹力', 42, 44, teal) +
+          label(237, 42, '绳刚好不受拉力', ink) +
+          label(237, 75, '弹簧向上推 a', teal) +
+          label(237, 110, '压缩量为 mg/k', blue) +
+          label(237, 152, '最低张力不能为负', brick) +
+          note('在临界状态，上球受力平衡', i, 213)
+        )
+      return (
+        chain(96, 144) +
+        chain(253, i ? 114 : 174) +
+        dash(109, 144, 292, 144) +
+        dim(287, 144, 287, i ? 114 : 174, blue) +
+        label(306, i ? 133 : 163, 'l', blue, 16) +
+        label(96, 191, '平衡', edge) +
+        label(188, 94, i ? '上端点' : '下拉释放', edge) +
+        (i
+          ? label(189, 45, '假设 a 静止', blue) + label(177, 136, 'b 的平衡高度', gray, 13)
+          : label(186, 45, '两球质量相同', edge)) +
+        note(i ? 'b 运动到最高处时，绳的张力最小' : '竖直下拉 b，离开平衡位置 l', i, 213)
+      )
+    },
+    [
+      [
+        '先假设上球不动',
+        '下球 b 的平衡位置对应弹簧伸长 $mg/k$，从下端点静止释放时振幅为 $l$。到上端点时，弹簧伸长量为 $mg/k-l$，负值表示压缩。',
+      ],
+      [
+        '判断绳是否松弛',
+        String.raw`上球 a 受重力和弹簧作用，绳张力最小值为 $mg+k(mg/k-l)=2mg-kl$。只有 $l\leqslant2mg/k$，绳才能保持绷直。若超过临界值，上球会被推起。`,
+      ],
+    ],
+    226
+  )
+
+  examFigure(
+    'P2026-浙江（1月）-17',
+    '长平板两边连接圆弧面，两物块从不同方向进入槽内',
+    (i) => {
+      if (!i)
+        return (
+          r(43, 23, 263, 146, ice) +
+          r(43, 60, 263, 71, white) +
+          l(43, 60, 306, 60, edge, 2.3) +
+          l(43, 131, 306, 131, edge, 2.3) +
+          l(43, 60, 43, 131, edge, 1.6) +
+          l(306, 60, 306, 131, brick, 3.2) +
+          label(28, 65, 'M') +
+          label(28, 136, 'P') +
+          label(323, 65, 'N') +
+          label(323, 136, 'Q') +
+          label(189, 46, '圆弧面', blue) +
+          label(188, 101, '平板', edge) +
+          ball(181, 157, 8, 'clay') +
+          label(202, 162, 'A') +
+          dash(181, 151, 181, 131) +
+          pin(181, 131, edge) +
+          label(181, 122, 'B') +
+          ball(69, 103, 6, 'jade') +
+          label(57, 88, 'b') +
+          arrow(72, 100, 112, 60, teal) +
+          pin(112, 60, teal) +
+          arc(112, 60, 24, 135, 180, teal) +
+          label(117, 48, 'O') +
+          label(76, 79, '45°', blue) +
+          brace(181, 177, 306, 'L', ink) +
+          dim(274, 60, 274, 131, edge) +
+          label(260, 100, 'd', ink) +
+          note('俯视示意，B 在 A 所在的横截面内', i, 220)
+        )
+      if (i === 1)
+        return (
+          p('M16 60 A112 112 0 0 0 122 136 H238 A112 112 0 0 0 344 60', edge, 4) +
+          ball(54, 102, 9, 'clay') +
+          label(39, 87, 'A') +
+          label(140, 157, 'B') +
+          dash(54, 111, 122, 111, gray) +
+          dim(77, 111, 77, 136, blue) +
+          label(59, 133, 'h', blue) +
+          pin(122, 136, brick, 5) +
+          vec(122, 136, 177, 136, 'v₀', 168, 162, teal) +
+          vec(122, 136, 122, 66, 'Fₙ', 104, 68, blue) +
+          vec(122, 136, 122, 192, 'mg', 95, 192, brick) +
+          arrow(270, 64, 270, 105, gray, 1.7, 7) +
+          label(270, 46, 'h 远小于 r', ink) +
+          label(222, 189, '平板宽 d', edge) +
+          note('横截面示意，放大圆弧两端的高度', i, 220)
+        )
+      if (i === 2) {
+        const pair = (y, after) =>
+          ball(120, y, 8, 'jade') +
+          ball(216, y, 13, 'clay') +
+          label(120, y + 25, 'b · m/3') +
+          label(216, y + 27, 'a · m') +
+          (after
+            ? vec(120, y, 80, y, 'v₀/2', 94, y - 13, teal) + vec(216, y, 256, y, 'v₀/2', 246, y - 17, brick)
+            : vec(120, y, 200, y, 'v₀', 155, y - 13, teal) + label(257, y + 6, '静止', brick))
+        return (
+          label(53, 57, '碰前', ink) +
+          label(53, 152, '碰后', ink) +
+          pair(52, false) +
+          pair(147, true) +
+          dash(25, 100, 331, 100, gray) +
+          note('最高点处只需研究沿槽方向的一维弹碰', i, 220)
+        )
+      }
+      // Unroll the two shallow arcs. Each dark line is one trip over the flat.
+      const u = 0.2 * pi,
+        q = 2 * u + 0.2,
+        X = (x) => 48 + 81 * x,
+        Y = (y) => 103 + 81 * y
+      return (
+        r(18, Y(-0.2), 322, 32.4, ice) +
+        [0, 1]
+          .map(
+            (k) =>
+              r(X(k * q + u), 18, 16.2, 170, '#cbeed9') +
+              curve((t) => [X(k * q + t), Y((-0.2 - 0.8 * cos(t / 0.4)) * (k ? -1 : 1))], 0, u, blue, 2.5) +
+              l(X(k * q + u), Y(k ? 0.2 : -0.2), X(k * q + u + 0.2), Y(k ? -0.2 : 0.2), teal, 4) +
+              curve(
+                (t) => [X(k * q + u + 0.2 + t), Y((0.2 + 0.8 * sin(t / 0.4)) * (k ? -1 : 1))],
+                0,
+                u,
+                blue,
+                2.5
+              ) +
+              pin(X(k * q + u), Y(k ? 0.2 : -0.2), teal) +
+              pin(X(k * q + u + 0.2), Y(k ? -0.2 : 0.2), teal)
+          )
+          .join('') +
+        ball(48, Y(-1), 7, 'clay') +
+        label(46, 48, '碰后', edge) +
+        brace(X(u), 58, X(q + u), '相隔 0.4π + 0.2 m', ink, -13) +
+        label(57, 108, '平板', blue) +
+        label(287, 109, '沿槽方向', teal) +
+        arrow(250, 126, 327, 126, teal) +
+        label(62, 167, '第 1 次', teal) +
+        label(266, 167, '第 2 次', teal) +
+        note('出口落在绿色区间内，物块就从平板离开', i, 220)
+      )
+    },
+    [
+      [
+        '分解运动',
+        String.raw`由机械能守恒得 $v_0=\sqrt{2gh}$，在 B 点 $F_N=mg+mv_0^2/r$。沿圆弧的回复力近似为 $-mgx/r$，从最高点回到平板用时 $\pi\sqrt{r/g}/2$。`,
+      ],
+      [
+        '处理弹碰',
+        String.raw`b 从 O 以 $45^\circ$ 进入弧面，沿槽和横向分速度大小均为 $v_0$，故 $v_b=\sqrt2v_0$。到最高点时横向分速度为零。沿槽由动量守恒和机械能守恒得 $v_a=v_0/2$。`,
+      ],
+      [
+        '逐段累加',
+        String.raw`把圆弧展开。a 每段下滑沿槽前进 $0.2\pi\ \mathrm m$，横穿平板时再前进 $0.2\ \mathrm m$。所以 $L$ 以米计，满足 $0.2\pi<L-n(0.4\pi+0.2)<0.2\pi+0.2$，其中 $n=0,1,2,\ldots$。`,
+      ],
+    ],
+    233
+  )
+  examFigure(
+    'P2026-海南-9',
+    '简谐运动的位移随时间变化图线',
+    (i) => {
+      const { axes, trace, mark, lineAt, X, Y, pos } = chart({
+        x: 48,
+        y: 91,
+        h: 98,
+        w: 238,
+        hi: 8,
+        vLabel: 'y',
+        hLabel: 't/s',
+        xt: [0, 2, 4, 6, 8],
+        below: true,
+      })
+      return (
+        (i === 1 ? r(X(0), Y(1), 238, 98, ice) : '') +
+        axes +
+        trace((q) => sin((pi * q) / 4), 0, 8, blue) +
+        lineAt(0, 1, 2, 1) +
+        lineAt(2, 0, 2, 1) +
+        lineAt(0, -1, 6, -1) +
+        lineAt(6, 0, 6, -1) +
+        (i === 1
+          ? mark(0, 0, teal, 5) +
+            mark(8, 0, teal, 5) +
+            arrow(48, 91, 73, 59, teal) +
+            arrow(261, 123, 286, 91, teal) +
+            brace(X(0), 37, X(8), 'T = 8 s', ink, -15)
+          : i === 2
+            ? lineAt(3, 0, 3, sqrt(0.5), teal) +
+              mark(3, sqrt(0.5), brick, 5) +
+              arrow(
+                ...pos(2.07, sqrt(0.5) * (1 + (0.93 * pi) / 4)),
+                ...pos(4.54, sqrt(0.5) * (1 - (1.54 * pi) / 4)),
+                brick
+              ) +
+              label(X(3), 113, '3', brick) +
+              label(230, 39, '切线向右下倾斜', brick)
+            : label(235, 25, '纵轴表示位移', edge)) +
+        note(
+          [
+            '观察 2 s、3 s 和 4 s 时的运动状态',
+            '连续两次以相同方向经过平衡位置',
+            '3 s 时位移为正，速度为负，正返回平衡位置',
+          ][i],
+          i,
+          188
+        )
+      )
+    },
+    [
+      [
+        '找完整周期',
+        String.raw`从零时刻起，到第 $4\ \mathrm s$ 末虽然位移再次为零，但此时运动方向相反。到第 $8\ \mathrm s$ 末位移和速度才第一次同时恢复初值。`,
+      ],
+      [
+        '读切线斜率',
+        String.raw`第 $3\ \mathrm s$ 末图线在横轴上方且斜率为负，质点正向平衡位置运动。第 $2\ \mathrm s$ 末回复力最大，第 $4\ \mathrm s$ 末过平衡位置时速率最大。`,
+      ],
+    ],
+    201
   )
 })()
 ;
@@ -31473,6 +37789,1252 @@ handlers.showWork = (el) => {
         ],
       ],
       272
+    )
+  }
+
+  // A counted sample, always drawn at the stated gas depth. The
+  // drawing uses equal representative portions rather than true sizes.
+  function swarm(cx, base, w, depth, n, kind = 'azure') {
+    const cols = Math.max(1, Math.round(Math.sqrt((n * w) / depth))),
+      rows = Math.ceil(n / cols)
+    const gap = Math.min((w - 12) / cols, (depth - 8) / rows)
+    return group(
+      rep(n, (k) => {
+        const row = Math.floor(k / cols),
+          leftover = Math.min(cols, n - row * cols)
+        const u = ((k % cols) + 0.5 + 0.13 * Math.cos(23 * k + 4)) / leftover
+        const v = (row + 0.5 + 0.17 * Math.cos(43 * k - 3)) / rows
+        return ball(
+          cx + (u - 0.5) * (w - 12),
+          base - depth + 5 + v * (depth - 10),
+          Math.min(5.9, gap * 0.32),
+          kind
+        )
+      }),
+      'data-gas-count="' + n + '"'
+    )
+  }
+  function thermalBath(x, y, w, height, waterline) {
+    return crisp(
+      chip(x - 4, y + height - 1, w + 8, 9, ink) +
+        r(x, y, w, height, '#f7f9ef') +
+        r(x, waterline, w, y + height - waterline, '#bce3df') +
+        r(x, waterline, w, 2, blue) +
+        r(x, waterline + 2, w, 1.5, white) +
+        r(x + 2, waterline + 6, w - 4, 6, '#d0f2ea') +
+        rep(2, (k) => {
+          const x0 = x - 4 + k * (w + 1)
+          return (
+            r(x0, y, 7, height + 3, ink) +
+            r(x0 + 1, y, 5, height + 2, '#70a8b3') +
+            r(x0 + 2, y, 2, height + 2, white) +
+            r(x0 - 2, y, 11, 4, ink) +
+            r(x0 - 1, y + 1, 9, 1, white)
+          )
+        }) +
+        r(x + 3, y + height, w - 6, 3, '#5694a9')
+    )
+  }
+
+  {
+    function comparison(cx, base, depth, temp, press, moving, title, n = 12) {
+      const w = 95,
+        hot = temp > 300
+      return (
+        txt(cx, 22, title) +
+        tank(
+          cx,
+          base,
+          w,
+          depth,
+          moving ? 116 : depth,
+          n ? swarm(cx, base, w, depth, n, hot ? 'clay' : 'azure') : '',
+          moving,
+          hot ? '#fee8d3' : ice
+        ) +
+        txt(cx, base + 36, temp + ' K', edge, 15) +
+        txt(cx, base + 62, press, pine, 15)
+      )
+    }
+    function field(i) {
+      if (i === 3)
+        return (
+          txt(180, 25, '先查质量有没有改变') +
+          strip(
+            13,
+            42,
+            334,
+            [
+              ['记录', 'p/kPa', 'V/L', 'T/K', 'pV/T'],
+              ['初态', '90', '2.0', '300', '0.60'],
+              ['密闭升温', '120', '2.0', '400', '0.60'],
+              ['放气后', '60', '2.0', '400', '0.30'],
+            ],
+            [88, 64, 52, 55, 75],
+            (r, c) => r > 0 && c === 4,
+            35
+          ) +
+          txt(180, 211, 'p 取绝对压强　末列单位 kPa·L/K', edge, 14) +
+          txt(180, 245, '同一刚性罐，放气后分子数减半', brick, 15)
+        )
+      const moving = i === 2,
+        depth = moving ? 112 : 84
+      return (
+        comparison(90, 167, 84, 300, '90 kPa', moving, '升温前') +
+        comparison(
+          270,
+          167,
+          depth,
+          400,
+          moving ? '90 kPa' : i ? '120 kPa' : '？ kPa',
+          moving,
+          moving ? '等压膨胀' : '刚性罐升温'
+        ) +
+        arrow(150, 126, 210, 126, teal, 2.6) +
+        (moving ? dash(215, 83, 326, 83, plum, 1.7) : '') +
+        txt(
+          180,
+          261,
+          ['27 ℃ 升至 127 ℃，保持密闭', '体积不变，绝对压强变为原来的 4/3', '外载不变，体积变为原来的 4/3'][
+            i
+          ],
+          pine,
+          15
+        )
+      )
+    }
+    fieldFigure(
+      'P24-1',
+      '升温时，气体压强和体积如何变化',
+      tex`同一份理想气体。每个小球代表同样多的分子，颜色区分温度。图中用绝对压强。取 $T/\mathrm K\approx t/{}^\circ\mathrm C+273$，先把温度换成开尔文。`,
+      field,
+      [
+        ['刚性罐'],
+        [
+          '等容升温',
+          tex`容积不变，分子数密度不变，升温使分子的平均平动动能增大，气压升高。由 $p/T$ 不变，得 $p_2=90\times\dfrac{400}{300}\ \mathrm{kPa}=120\ \mathrm{kPa}$。`,
+        ],
+        [
+          '换成自由活塞',
+          tex`紫虚线表示初始高度。若活塞缓慢上升，无摩擦且外载不变，气体压强不变。此时 $V/T$ 不变，气柱高度随温度由 3 份变为 4 份。`,
+        ],
+        [
+          '放掉部分气体',
+          tex`$pV=nRT$，所以 $pV/T$ 直接反映气体的物质的量。最后一行与上一行比较，体积与温度相同，绝对压强只有一半，气体的物质的量也只有一半。`,
+        ],
+      ],
+      279
+    )
+
+    workFigure(
+      'P24-1_0',
+      '同一份理想气体在温度保持不变时被缓慢压缩。',
+      (i) => {
+        return (
+          rep(2, (j) => {
+            const x = 90 + 180 * j,
+              d = j ? 58 : 116
+            return (
+              txt(x, 24, j ? '压缩后' : '压缩前') +
+              tank(x, 194, 107, d, 124, swarm(x, 194, 107, d, 12)) +
+              (i === 2
+                ? l(x - 22, 231, x + 22, 231, brick, 3.5) +
+                  rep(j ? 4 : 2, (k) => {
+                    const u = x + (k - (j ? 1.5 : 0.5)) * 12
+                    return arrow(u, 210, u, 229, brick, 1.85, 6)
+                  })
+                : '') +
+              txt(x, i === 2 ? 255 : 231, '温度相同', edge)
+            )
+          }) +
+          arrow(151, 136, 209, 136, teal, 2.6) +
+          txt(
+            180,
+            i === 2 ? 287 : 263,
+            [
+              '图中小球只表示分子数的相对多少',
+              '相同体积内，压缩后含有更多分子',
+              '红色箭头示意等时内相同面积上的撞击',
+            ][i],
+            i === 2 ? brick : pine,
+            14
+          )
+        )
+      },
+      [
+        [
+          '比较数密度',
+          '封闭压缩时分子总数没变。温度相同，平均平动动能相同。体积缩小后，单位体积内含有更多分子。',
+        ],
+        [
+          '比较器壁受力',
+          '只比较两条红线所标的同样大小的壁面。压缩后相同时间内该处受到的碰撞更多，壁面单位面积所受的平均压力增大。箭头只示意撞击频率的高低。',
+        ],
+      ],
+      304
+    )
+
+    workFigure(
+      'P24-1_1',
+      '两只压力表都以大气压为零。容器内气温从 300 K 升至 360 K，初始表压为 50 kPa。',
+      (i) => {
+        return (
+          txt(180, 23, '大气压 100 kPa　压力表量程 0 至 100 kPa', ink, 14) +
+          rep(2, (j) => {
+            const x = 90 + j * 180,
+              unknown = j && i < 2
+            return (
+              (unknown
+                ? o(x, 87, 40, ivory, edge, 2.1) + txt(x, 95, '？', edge, 22)
+                : gauge(x, 87, 40, j ? 0.8 : 0.5, j)) +
+              txt(x, 153, j ? '360 K' : '300 K', edge, 16) +
+              txt(x, 184, i ? (j ? '绝对压强 180 kPa' : '绝对压强 150 kPa') : '绝对压强 ？', pine, 15) +
+              txt(
+                x,
+                216,
+                j ? (i === 2 ? '表压 80 kPa' : '表压 ？') : '表压 50 kPa',
+                j && i === 2 ? brick : ink,
+                16
+              )
+            )
+          }) +
+          split(180, 49, 220) +
+          txt(
+            180,
+            253,
+            ['刚性密闭容器　体积保持不变', '绝对压强与开尔文温度成正比', '从末态绝对压强中减去大气压'][i],
+            edge,
+            15
+          )
+        )
+      },
+      [
+        [
+          '加上大气压',
+          tex`初态绝对压强 $p_1=100+50=150\ \mathrm{kPa}$。等容升温得 $p_2=150\times\dfrac{360}{300}\ \mathrm{kPa}=180\ \mathrm{kPa}$。`,
+        ],
+        [
+          '还原压力表示数',
+          tex`压力表读数是内外压强之差，末表压为 $180-100=80\ \mathrm{kPa}$。将表压直接按温度倍数放大，会遗漏大气压部分。`,
+        ],
+      ],
+      272
+    )
+
+    function bubble(x, y, V) {
+      const R = 12 * Math.cbrt(V)
+      return group(
+        o(x, y, R, '#e4fcf1', blue, 1.95) +
+          arc(x, y, R - 4, 180, 258, white, 3) +
+          arc(x, y, R - 3, 6, 105, '#87ccd1', 3) +
+          dot(x + R / 4, y + R / 5, 2.2, white),
+        'data-bubble="' + V + '"'
+      )
+    }
+    workFigure(
+      'P24-1_2',
+      '气泡从水下 10 m 缓慢上升至水面下方。忽略表面张力和气体交换。',
+      (i) => {
+        return (
+          txt(180, 25, '水面大气压 1.0 × 10⁵ Pa') +
+          thermalBath(17, 51, 128, 162, 67) +
+          dim(36, 67, 36, 182, blue) +
+          label(38, 131, '10 m', blue, 14) +
+          bubble(79, 182, 3) +
+          (i === 2 ? bubble(103, 101, 6.3) : txt(103, 103, '？', blue, 21)) +
+          arrow(82, 153, 90, 132, blue, 2.1) +
+          txt(250, 65, '接近水面　294 K', edge, 15) +
+          txt(250, 96, i ? '1.0 × 10⁵ Pa' : '压强 ？', ink, 16) +
+          txt(250, 123, i === 2 ? '6.3 cm³' : '体积 ？', i === 2 ? brick : ink, 16) +
+          txt(250, 162, '深处　280 K', edge, 15) +
+          txt(250, 190, i ? '2.0 × 10⁵ Pa' : '压强 ？', ink, 16) +
+          txt(250, 216, '3.0 cm³', ink, 16) +
+          txt(
+            180,
+            250,
+            i === 2 ? '气泡半径按体积的立方根缩放，水深另计' : '水深从自由液面算起，气泡已放大',
+            pine,
+            14
+          )
+        )
+      },
+      [
+        [
+          '分别列两处压强',
+          tex`深处气压为 $p_0+\rho gh=2.0\times10^5\ \mathrm{Pa}$。接近水面时，水柱高度趋近零，气压接近大气压。两处都用绝对压强。`,
+        ],
+        [
+          '同时换算温度与压强',
+          tex`气体的量不变。$V_2=3.0\times\dfrac{2.0}{1.0}\times\dfrac{294}{280}\ \mathrm{cm^3}=6.3\ \mathrm{cm^3}$。升温和降压都使气泡体积增大。`,
+        ],
+      ],
+      267
+    )
+
+    function vent(i) {
+      if (i === 3)
+        return (
+          txt(180, 24, '单独跟踪放出的那一半气体') +
+          rep(2, (j) => {
+            const x = 93 + j * 174,
+              w = 97,
+              h = j ? 108 : 72
+            return (
+              tank(x, 169, w, h, h, swarm(x, 169, w, h, 6, j ? 'azure' : 'clay'), false, j ? ice : warm) +
+              txt(x, 206, j ? '100 kPa　300 K' : '180 kPa　360 K', edge, 15) +
+              txt(x, 232, j ? '3.0 L' : '2.0 L', j ? brick : ink, 17)
+            )
+          }) +
+          arrow(151, 115, 203, 115, teal, 2.4) +
+          txt(180, 265, '左图用与余气同量、同状态的气体作参照', pine, 14)
+        )
+      return (
+        txt(180, 23, '同一只刚性瓶　容积 2.0 L') +
+        rep(2, (j) => {
+          const x = 91 + 178 * j
+          return (
+            tank(
+              x,
+              139,
+              107,
+              76,
+              76,
+              !i ? txt(x, 108, '气体', edge, 15) : swarm(x, 139, 107, 76, j ? 6 : 12, j ? 'clay' : 'azure'),
+              false,
+              j ? warm : ice
+            ) +
+            txt(x, 179, j ? '180 kPa　360 K' : '300 kPa　300 K', ink, 15) +
+            txt(x, 211, i ? (j ? 'p/T ＝ 0.50' : 'p/T ＝ 1.00') : j ? '放气后关阀' : '放气前', edge, 15)
+          )
+        }) +
+        arrow(151, 96, 209, 96, teal, 2.6) +
+        txt(
+          180,
+          256,
+          !i
+            ? '气体的物质的量如何比较？'
+            : i === 1
+              ? 'p/T 的单位为 kPa/K，数值减半'
+              : '瓶内剩下一半，另有 50% 已放出',
+          i === 2 ? brick : pine,
+          15
+        )
+      )
+    }
+    workFigure(
+      'P24-1_3',
+      '同一刚性瓶放气前后的温度、压强和容积。',
+      vent,
+      [
+        [
+          '定容比较',
+          tex`两次气体的量不同，都有 $n=pV/(RT)$。同一刚性瓶的容积不变，所以物质的量之比等于两次 $p/T$ 的比。`,
+        ],
+        [
+          '分清剩余与放出',
+          tex`小球代表等量气体。剩余比例为 $(180/360)/(300/300)=0.50$，放出的比例也为 $50\%$。`,
+        ],
+        [
+          '换算放出部分',
+          tex`放出量恰好等于剩余量。把同量气体从瓶内末态换算到目标状态，体积为 $2.0\times\dfrac{180}{100}\times\dfrac{300}{360}\ \mathrm L=3.0\ \mathrm L$。左侧是作为计算起点的等效状态。`,
+        ],
+      ],
+      283
+    )
+
+    workFigure(
+      'P24-1_4',
+      '两个刚性罐的容积分别为 3 L 与 1 L。开始时右罐已抽成真空，随后打开连接阀。',
+      (i) => {
+        return (
+          txt(180, 22, i ? '打开阀门，两罐达到共同末态' : '打开阀门之前') +
+          panel(176, 104, 108, 14, 'slate', 3) +
+          r(181, 109, 98, 4, i ? '#ffdb98' : '#d7e4de') +
+          panel(217, 94, 22, 31, i ? 'jade' : 'clay') +
+          (i
+            ? r(210, 108, 36, 6, ink) + r(211, 109, 34, 3, mint)
+            : r(225, 90, 6, 37, ink) + r(226, 91, 3, 35, orange)) +
+          tank(
+            98,
+            167,
+            153,
+            112,
+            112,
+            swarm(98, 167, 153, 112, i ? 9 : 12, i ? 'clay' : 'azure'),
+            false,
+            i ? warm : ice
+          ) +
+          tank(
+            309,
+            167,
+            51,
+            112,
+            112,
+            i ? swarm(309, 167, 51, 112, 3, 'clay') : txt(309, 117, '真空', edge, 15),
+            false,
+            i ? warm : ivory
+          ) +
+          txt(98, 206, '3 L') +
+          txt(309, 206, '1 L') +
+          txt(229, 76, i ? '连通' : '关闭', i ? pine : brick, 14) +
+          txt(
+            180,
+            238,
+            i ? (i === 1 ? '360 K　总体积 4 L' : '360 K　共同压强 180 kPa') : '左罐　200 kPa　300 K',
+            i === 2 ? brick : ink,
+            16
+          ) +
+          txt(180, 269, '忽略连接管容积　小球表示等量气体', edge, 14)
+        )
+      },
+      [
+        [
+          '圈出整个系统',
+          '右罐原来没有气体。开阀后，两罐合起来封闭了原有的全部气体。末态温度均匀、压强相同，气体可用空间变为 4 L。',
+        ],
+        [
+          '同时考虑两个变化',
+          tex`初末气体的量相同。$p_2=200\times\dfrac34\times\dfrac{360}{300}\ \mathrm{kPa}=180\ \mathrm{kPa}$。虽然温度升高，可用体积的增大比例更大。`,
+        ],
+      ],
+      286
+    )
+  }
+
+  {
+    // Gas occupies the region below the dark lower edge. Stops can
+    // act on either face. Their reaction vanishes at first contact.
+    function lift(x, b, w, k, h, max, amount = 0, lower = false, hot = false, marked = false) {
+      const depth = h * k,
+        top = b - depth,
+        a = x - w / 2,
+        rail = b - Math.max((lower ? 5 : max) * k, depth) - 35
+      const high = b - max * k,
+        available = high - (lower ? 0 : 12)
+      const stop = high + (lower ? 0 : -25)
+      return group(
+        panel(a - 9, b, w + 18, 11, 'slate', 3) +
+          crisp(
+            r(a - 4, rail, w + 8, b - rail, ink) +
+              r(a, rail, w, b - rail, ivory) +
+              r(a - 3, rail, 2, b - rail, '#73a1ad') +
+              r(a + w + 1, rail, 2, b - rail, '#699aa4') +
+              r(a, top, w, depth, hot ? '#ffe3cd' : ice) +
+              r(a + 1, top, 2, depth, '#88a7b1') +
+              r(a + 5, top, 2, depth - 3, white) +
+              r(a + w - 4, top, 3, depth, '#92aab955')
+          ) +
+          rep(6, (k) => r(a + w - 3, b - 17 - k * 10, 5, 1.4, edge)) +
+          swarm(x, b, w, depth, 10, hot ? 'clay' : 'azure') +
+          panel(a, top - 12, w, 12, 'ochre', 3) +
+          crisp(r(a, top - 2, w, 2, ink)) +
+          (amount ? panel(x - 19, top - 33, 38, 21, 'slate', 3) + txt(x, top - 18, 'm', ivory, 14) : '') +
+          (max
+            ? rep(2, (j) => {
+                const left = j ? a + w - 10 : a - 9
+                return (
+                  panel(left, stop, 19, 13, marked ? 'clay' : 'sand', 3) +
+                  screw(left + 7, stop + 5) +
+                  r(left, lower ? available : available - 2, 19, 2, ink)
+                )
+              })
+            : ''),
+        'data-depth="' +
+          depth +
+          '" data-stop="' +
+          max * k +
+          '" data-side="' +
+          (lower ? 'bottom' : 'top') +
+          '"'
+      )
+    }
+    function field(i) {
+      if (i === 3)
+        return (
+          txt(180, 24, '压强与初压之比随温度的变化') +
+          (() => {
+            const x = (T) => 45 + 1.43 * (T - 220),
+              y = (p) => 192 - 115 * (p - 0.7)
+            return (
+              arrow(45, 192, 45, 49, ink, 1.5, 7) +
+              arrow(45, 192, 339, 192, ink, 1.5, 7) +
+              l(x(250), y(1), x(350), y(1), teal, 3.4) +
+              l(x(350), y(1), x(420), y(1.2), brick, 3.4) +
+              [250, 320, 350, 420]
+                .map((T) => {
+                  const u = x(T),
+                    v = y(T <= 350 ? 1 : T / 350)
+                  return (
+                    dash(u, v, u, 192, gray, 1.3) +
+                    o(u, v, 4, ivory, T > 350 ? brick : pine, 1.7) +
+                    txt(u, 215, T, ink, 14)
+                  )
+                })
+                .join('') +
+              label(27, y(1) + 5, '1.0', edge, 14) +
+              label(27, y(1.2) + 5, '1.2', edge, 14) +
+              dash(45, y(1.2), x(420), y(1.2), gray, 1.2) +
+              label(78, 54, 'p/p₁', edge, 15) +
+              label(121, 128, '等压上移', pine, 15) +
+              label(264, 94, '限位后等容', brick, 15) +
+              txt(180, 250, '温度 / K　　320 K 尚在第一段', edge, 14)
+            )
+          })()
+        )
+      const h = [1, 1.28, 1.4][i]
+      return (
+        txt(180, 24, ['阀门关闭，缓慢加热', '未触及挡板，外载恒定', '恰好触及，挡板压力仍为零'][i]) +
+        lift(85, 193, 97, 83, h, 1.4, 0, false, i > 0) +
+        label(85, 230, '活塞下方是气体', edge, 14) +
+        strip(
+          163,
+          65,
+          184,
+          [
+            ['位置', '体积', '温度'],
+            ['初态', '1.0 L', '250 K'],
+            ['途中', i ? '1.28 L' : '？', '320 K'],
+            ['上限', '1.4 L', i === 2 ? '350 K' : '？'],
+          ],
+          [47, 69, 68],
+          (r) => r === 1 + i,
+          32
+        ) +
+        txt(
+          180,
+          267,
+          [
+            '上限固定，气柱高度正比于体积',
+            '温度变为原来的 1.28 倍，体积也一样',
+            '继续加热时体积固定为 1.4 L',
+          ][i],
+          pine,
+          14
+        )
+      )
+    }
+    fieldFigure(
+      'P24-2',
+      '自由移动与限位后的两段气体变化',
+      tex`气体的量固定，活塞上方的大气压与外载不变。忽略摩擦。初态 $1.0\ \mathrm L$、$250\ \mathrm K$，上限对应体积为 $1.4\ \mathrm L$。`,
+      field,
+      [
+        ['标出初态'],
+        [
+          '检查 320 K',
+          tex`自由缓移时气体等压变化。若尚未触及，体积为 $1.0\times\dfrac{320}{250}\ \mathrm L=1.28\ \mathrm L$，确实小于上限。`,
+        ],
+        [
+          '找出临界态',
+          tex`由 $V/T$ 不变，刚触及时 $T=250\times 1.4\ \mathrm K=350\ \mathrm K$。这是等压段的终点，也是继续加热时等容段的起点。`,
+        ],
+        [
+          '延长加热',
+          tex`横轴只画加热附近的温区。若继续加热到 $420\ \mathrm K$，体积固定，压强升至原来的 $420/350=1.20$ 倍。挡板的作用力随压强增大。`,
+        ],
+      ],
+      284
+    )
+
+    workFigure(
+      'P24-2_0',
+      '气体被无摩擦活塞封在下方。上方大气压恒定，活塞未触及挡板。',
+      (i) => {
+        return (
+          txt(180, 23, '只考察碰到挡板以前的过程') +
+          lift(78, 185, 85, 1, i === 2 ? 93 : 67, 115, 0, false, i === 2) +
+          panel(194, 115, 138, 15, 'ochre') +
+          rep(2, (k) => arrow(209 + k * 108, 69, 209 + k * 108, 114, blue, 2.7, 8)) +
+          txt(263, 59, '大气压力', blue, 15) +
+          arrow(264, 123, 264, 179, brick, 2.7, 8) +
+          txt(299, 166, '重力', brick, 15) +
+          (i ? arrow(211, 179, 211, 132, teal, 2.7, 8) + txt(221, 203, '气体推力', pine, 14) : '') +
+          txt(
+            180,
+            239,
+            !i
+              ? '右侧先标两个向下的力，长度仅示意'
+              : i === 1
+                ? '缓慢滑动时，向上推力与向下的力平衡'
+                : '向下的力与活塞面积不变，压强近似不变',
+            i === 2 ? pine : edge,
+            14
+          )
+        )
+      },
+      [
+        [
+          '只看活塞',
+          tex`活塞上方的压力为 $p_0S$，还受自身重力 $mg$。未碰到挡板，两力之和由下方气体压力 $pS$ 平衡。箭头只表示方向。`,
+        ],
+        ['再看气体', tex`$p=p_0+mg/S$。外载不变，活塞能自由缓慢上移，气体近似等压。温度升高时体积增大。`],
+      ],
+      255
+    )
+
+    workFigure(
+      'P24-2_1',
+      '活塞静止。质量 4 kg，面积 20 cm²，上方大气压 100 kPa。',
+      (i) => {
+        if (!i)
+          return (
+            txt(180, 23, '下方气体密闭　活塞没有接触挡板') +
+            panel(26, 126, 308, 17, 'ochre') +
+            panel(145, 97, 70, 29, 'slate', 3) +
+            txt(180, 117, '4 kg', ivory, 15) +
+            txt(94, 55, '上方大气', blue, 15) +
+            txt(262, 55, 'g ＝ 10 m/s²', edge, 15) +
+            txt(85, 89, '100 kPa', blue, 16) +
+            txt(180, 184, '活塞面积 20 cm²', edge, 16) +
+            txt(180, 241, '取活塞为研究对象，标出已知量', pine, 14)
+          )
+        return (
+          txt(180, 24, '三个力沿竖直方向，平移到三列比较') +
+          dash(18, 126, 342, 126, gray, 1.4) +
+          rep(3, (j) => {
+            const x = 65 + 115 * j,
+              v = [200, 40, -240][j],
+              c = [blue, brick, pine][j]
+            return (
+              (i === 2 || j < 2
+                ? arrow(x, 126, x, 126 + 0.315 * v, c, 3.2, j === 1 ? 6 : 10)
+                : txt(x, 98, '？', pine, 22)) +
+              o(x, 126, 3.2, ivory, c, 1.8) +
+              (j < 2 ? txt(x, 89, j ? '重力' : '大气压力', c, 15) : '') +
+              (j === 2 ? txt(x, 157, '气体推力', c, 15) : '') +
+              txt(x, 215, i === 1 && j === 2 ? '？' : Math.abs(v) + ' N', c, 16)
+            )
+          }) +
+          txt(
+            180,
+            247,
+            i === 2 ? '下方气压 ＝ 240 N ÷ 0.002 m² ＝ 120 kPa' : '向下合力为大气压力与重力之和',
+            i === 2 ? brick : pine,
+            14
+          )
+        )
+      },
+      [
+        [
+          '压强换成压力',
+          tex`$S=20\times10^{-4}\ \mathrm{m^2}=0.002\ \mathrm{m^2}$。大气压力 $p_0S=200\ \mathrm N$，重力 $mg=40\ \mathrm N$。`,
+        ],
+        [
+          '还原气体压强',
+          tex`向上推力为 $200+40=240\ \mathrm N$。用推力除以面积得 $p=1.2\times10^5\ \mathrm{Pa}=120\ \mathrm{kPa}$。箭长按力的大小绘制。`,
+        ],
+      ],
+      263
+    )
+
+    function chart(i) {
+      const x = (T) => 48 + (T - 250) * 0.94,
+        y = (V) => 197 - (V - 1.5) * 77
+      return (
+        txt(180, 22, '体积随加热温度的变化') +
+        arrow(48, 196, 48, 36, ink, 1.6, 7) +
+        arrow(48, 197, 338, 197, ink, 1.6, 7) +
+        txt(75, 47, 'V / L', ink, 14) +
+        txt(265, 243, 'T / K', ink, 14) +
+        rep(
+          2,
+          (j) =>
+            dash(48, y(j + 2), 333, y(j + 2), j ? brick : gray, 1.4) + txt(31, y(j + 2) + 5, j + 2, edge, 15)
+        ) +
+        [300, 450, 540]
+          .map((T, j) =>
+            j === 1 && !i
+              ? ''
+              : l(x(T), 192, x(T), 201, ink, 1.4) + txt(x(T), 220, T, j === 1 ? brick : edge, 14)
+          )
+          .join('') +
+        (i
+          ? l(x(300), y(2), x(450), y(3), teal, 3) +
+            dash(x(450), y(3), x(450), 193, brick, 1.4) +
+            l(x(450), y(3), x(540), y(3), brick, 3.1) +
+            o(x(450), y(3), 4, ivory, brick, 2) +
+            txt(242, 62, '等容', brick, 15) +
+            label(128, 99, '等压', pine, 15)
+          : txt(228, 68, '限位体积 3 L', brick, 15)) +
+        o(x(300), y(2), 4, ivory, ink, 2.3) +
+        txt(
+          180,
+          271,
+          i === 2
+            ? '末压 ＝ 100 kPa × 540 ÷ 450 ＝ 120 kPa'
+            : i === 1
+              ? '临界温度 450 K，末温更高'
+              : '初压 100 kPa　加热到 540 K',
+          i === 2 ? brick : pine,
+          14
+        )
+      )
+    }
+    workFigure(
+      'P24-2_2',
+      '从 300 K 加热到 540 K，初始体积 2 L，活塞在 3 L 处被挡住。',
+      chart,
+      [
+        [
+          '连接两个阶段',
+          tex`等压段 $V/T$ 一定。体积增至 $3\ \mathrm L$ 时，温度为 $300\times 3/2=450\ \mathrm K$。横轴只画出所需温区。`,
+        ],
+        [
+          '沿等容段计算',
+          tex`到限位时气压仍为 $100\ \mathrm{kPa}$。用 $p/T$ 不变，取 $450\ \mathrm K$ 为这一段的初温，得末压 $120\ \mathrm{kPa}$。`,
+        ],
+      ],
+      288
+    )
+
+    function stopper(i) {
+      if (i === 3) {
+        const x = (V) => 51 + 204 * V,
+          y = (P) => 200 - P * 0.94
+        return (
+          txt(180, 22, '气体做功等于过程线下的面积') +
+          r(x(1), y(120), x(1.2) - x(1), y(0) - y(120), '#ffdc86') +
+          arrow(51, 200, 51, 32, ink, 1.55, 7) +
+          arrow(51, 200, 341, 200, ink, 1.55, 7) +
+          txt(95, 46, 'p / kPa', ink, 14) +
+          [120, 150]
+            .map((z) => dash(51, y(z), x(1.2), y(z), gray, 1.4) + txt(28, y(z) + 5, z, edge, 14))
+            .join('') +
+          [0, 1, 1.2].map((v) => l(x(v), 196, x(v), 204, ink, 1.45) + txt(x(v), 223, v, edge, 14)).join('') +
+          txt(218, 245, 'V / L', ink, 14) +
+          l(x(1), y(120), x(1.2), y(120), teal, 3.1) +
+          l(x(1.2), y(120), x(1.2), y(150), brick, 3.1) +
+          txt(153, 138, '等压膨胀', pine, 15) +
+          txt(153, 170, '体积增加 0.20 L', ink, 15) +
+          txt(180, 273, '做功　120 kPa × 0.20 L ＝ 24 J', brick, 15)
+        )
+      }
+      return (
+        txt(180, 23, 'S ＝ 50 cm²　m ＝ 10 kg　大气压 100 kPa') +
+        lift(82, 191, 88, 4.75, i ? 24 : 20, 24, 10, false, i > 0, i === 2) +
+        dim(23, 191, 23, 191 - (i ? 24 : 20) * 4.75, ink) +
+        txt(81, 230, i ? '24 cm' : '20 cm', edge, 15) +
+        badge(
+          253,
+          85,
+          ['300 K', '360 K', '450 K'][i],
+          ['初态', '刚触及', '压紧后'][i],
+          i ? 'clay' : 'slate',
+          128,
+          71
+        ) +
+        txt(253, 161, i === 2 ? '气压 150 kPa' : i ? '气压 120 kPa' : '上限 24 cm', edge, 15) +
+        txt(253, 202, i === 2 ? '气压增加 30 kPa' : i ? '挡板压力为零' : '末温 450 K', ink, 15) +
+        txt(
+          180,
+          270,
+          i === 2
+            ? '挡板向下施力 150 N'
+            : i === 1
+              ? '临界态是等压段终点，也是等容段起点'
+              : '缓慢加热　重力加速度取 10 m/s²',
+          i === 2 ? brick : pine,
+          15
+        )
+      )
+    }
+    workFigure(
+      'P24-2_3',
+      '气柱初高 20 cm，上限 24 cm。活塞质量 10 kg，气体从 300 K 加热到 450 K。',
+      stopper,
+      [
+        [
+          '确定临界态',
+          tex`$S=0.005\ \mathrm{m^2}$。自由移动时 $p=p_0+mg/S=120\ \mathrm{kPa}$。上限与初始高度之比为 $24/20$，故临界温度为 $360\ \mathrm K$。`,
+        ],
+        [
+          '比较两态的推力',
+          tex`气体继续等容升温，末压 $p'=120\times450/360=150\ \mathrm{kPa}$。挡板向下压住活塞，$N=(p'-p)S=150\ \mathrm N$。`,
+        ],
+        [
+          '只在移动时做功',
+          tex`$V_1=Sh_1=1.0\ \mathrm L$，$V_2=1.2\ \mathrm L$。等压段气体做功 $p(V_2-V_1)=24\ \mathrm J$。等容段图线竖直，气体没有体积功。`,
+        ],
+      ],
+      289
+    )
+
+    workFigure(
+      'P24-2_4',
+      '从初态开始冷却，活塞下方支架对应 4 L。继续冷却到 240 K。',
+      (i) => {
+        return (
+          txt(180, 23, '下方限位　活塞横截面积 100 cm²') +
+          lift(83, 196, 94, 21, i ? 4 : 5, 4, 0, true, false, i === 2) +
+          txt(83, 233, i ? '4 L' : '5 L', edge, 16) +
+          strip(
+            166,
+            60,
+            185,
+            [
+              ['阶段', '温度', '压强'],
+              ['初态', '400 K', '120 kPa'],
+              ['刚接触', i ? '320 K' : '？', i ? '120 kPa' : '？'],
+              ['末态', '240 K', i === 2 ? '90 kPa' : '？'],
+            ],
+            [54, 59, 72],
+            (r) => r === i + 1,
+            33
+          ) +
+          (i === 2 ? rep(2, (j) => arrow(37 + 92 * j, 152, 37 + 92 * j, 94, brick, 2.7, 9)) : '') +
+          txt(
+            180,
+            269,
+            i === 2
+              ? '支架向上托，支持力合计 300 N'
+              : i === 1
+                ? '从这一刻起，活塞不能再下移'
+                : '支架只在下方，活塞先自由下移',
+            i === 2 ? brick : pine,
+            15
+          )
+        )
+      },
+      [
+        [
+          '先恒压冷却',
+          tex`外载不变，活塞先自由下移。刚接触支架时 $T=400\times 4/5=320\ \mathrm K$，气压仍为 $120\ \mathrm{kPa}$。`,
+        ],
+        [
+          '补足减少的推力',
+          tex`等容冷却到 $240\ \mathrm K$ 后，$p=120\times240/320=90\ \mathrm{kPa}$。气体推力减少，支架向上补足 $N=(120-90)\times10^3\times0.010\ \mathrm N=300\ \mathrm N$。`,
+        ],
+      ],
+      286
+    )
+  }
+
+  {
+    function grains(cx, cy, poly) {
+      const piece = (x, y, j) => {
+        const angle = poly ? [25, -16, 5, -27, 16, 36, -9, 38, -31][j] : 0
+        return group(
+          g(
+            x,
+            y,
+            rep(3, (u) => rep(3, (v) => ball((u - 1) * 11, (v - 1) * 8, 3.3, 'azure'))),
+            angle
+          ),
+          'data-orientation="' + angle + '"'
+        )
+      }
+      return (
+        lightTable(cx - 77, cy - 76, 154, 151) +
+        (poly
+          ? rep(
+              2,
+              (j) =>
+                l(cx - 68, cy - 21 + 43 * j, cx + 68, cy - 21 + 43 * j, '#7dada8', 1.4) +
+                l(cx - 22 + 44 * j, cy - 64, cx - 22 + 44 * j, cy + 64, '#7dada8', 1.4)
+            )
+          : '') +
+        (poly
+          ? rep(9, (j) => piece(cx + ((j % 3) - 1) * 44, cy + (Math.floor(j / 3) - 1) * 43, j))
+          : group(
+              rep(11, (u) => rep(15, (v) => ball(cx + (u - 5) * 11, cy + (v - 7) * 8, 3.3, 'azure'))),
+              'data-orientation="0"'
+            ))
+      )
+    }
+    function capillary(cx, base, radius, height, wet = true, blind = false) {
+      const y = base - height,
+        a = cx - radius,
+        b = cx + radius,
+        d = wet ? 1 : -1
+      const edgeY = y - d * radius
+      const line = `M${a} ${edgeY}A${radius} ${radius} 0 0 ${wet ? 0 : 1} ${b} ${edgeY}`
+      return group(
+        thermalBath(cx - 72, 37, 144, 163, base) +
+          r(a, 39, 2 * radius, 145, '#f4fbf5') +
+          (!blind
+            ? f(line + `L${b} 186H${a}Z`, '#9ad3dc') + p(line, blue, 2.4)
+            : r(a, 40, 2 * radius, 145, '#e9ece7') + txt(cx, 115, '？', edge, 19)) +
+          rep(2, (j) => {
+            const x = j ? b : a - 6
+            return crisp(
+              r(x, 35, 6, 151, ink) +
+                r(x + 1, 35, 4, 150, '#88adb7') +
+                r(x + 2, 35, 2, 150, white) +
+                r(x - 1, 34, 8, 3, ink)
+            )
+          }) +
+          (blind
+            ? ''
+            : dash(cx - 61, base, cx + 61, base, edge, 1.5) +
+              arrow(cx + radius + 21, base, cx + radius + 21, y, brick, 2.3, 7, '', true)),
+        'data-bore="' + radius + '"' + (blind ? '' : ' data-rise="' + height + '"')
+      )
+    }
+    function sheet(cx, top, w, h, dy = 0) {
+      const left = cx - w / 2,
+        bottom = top + h
+      return group(
+        crisp(
+          r(left, top, w, h, '#cdeae4') +
+            rep(10, (k) =>
+              r(
+                left + 1,
+                top + 2 + (k * (h - 5)) / 10,
+                w - 2,
+                h / 16,
+                ['#e4d7e3', '#f5e9b5', '#a2d7d4', '#b5d9e7', '#f9f2d5'][k % 5]
+              )
+            )
+        ) +
+          rep(2, (j) => panel(left - 6 + j * (w + 1), top, 6, h + dy + 12, 'slate', 2)) +
+          panel(left - 9, top - 7, w + 18, 10, 'slate') +
+          panel(left - 10, bottom - 5, w + 20, 11, 'ochre', 3) +
+          screw(left - 4, bottom) +
+          screw(left + w + 4, bottom),
+        'data-span="' + w + '" data-film-height="' + h + '"'
+      )
+    }
+    function cut(x, y, force, show) {
+      return (
+        crisp(r(x - 14, y, 28, 75, '#b7e4e1') + r(x - 14, y, 3, 75, teal) + r(x + 11, y, 3, 75, teal)) +
+        o(x, y + 81, 19, '#efbc72', ink, 2) +
+        o(x - 5, y + 76, 6, '#ffe6a2', 'none', 0) +
+        rep(2, (k) => {
+          const a = x + (k ? 13 : -13)
+          return show
+            ? arrow(a, y + 65, a, y + 14, brick, 2.6, 8) + txt(x + (k ? 50 : -50), y + 33, force, brick, 14)
+            : ''
+        })
+      )
+    }
+    function field(i) {
+      if (i === 0)
+        return (
+          rep(2, (j) => {
+            const x = 90 + j * 180
+            return (
+              txt(x, 23, j ? '多晶体局部' : '单晶体局部') +
+              grains(x, 113, j) +
+              txt(x, 218, j ? '晶粒取向不同' : '排列取向一致', edge, 14)
+            )
+          }) + txt(180, 250, '不同方向的性质能否相互平均？', pine, 15)
+        )
+      if (i === 1) {
+        const r0 = 43,
+          d = r0 * 2 ** (-1 / 3)
+        const droplet = (x, y, radius) =>
+          group(
+            o(x, y, radius, '#92cfd4', blue, 2.1) +
+              arc(x, y, radius - 4, 182, 268, white, 4) +
+              arc(x, y, radius - 4, 25, 100, '#62acae', 4) +
+              dot(x - radius * 0.31, y - radius * 0.42, 4, ivory),
+            'data-droplet="' + radius + '"'
+          )
+        return (
+          txt(180, 24, '自由液滴　重力对形状的影响很小') +
+          droplet(94, 81, d) +
+          droplet(94, 159, d) +
+          arrow(145, 121, 192, 121, teal, 2.5, 9) +
+          droplet(261, 121, r0) +
+          txt(94, 221, '原来两滴', edge) +
+          txt(261, 221, '合成一滴', edge) +
+          txt(180, 253, '总体积相同，合并后总表面积减小', pine, 15)
+        )
+      }
+      if (i === 2)
+        return rep(2, (j) => {
+          const x = 90 + 180 * j
+          return (
+            txt(x, 22, j ? '不浸润' : '浸润') +
+            capillary(x, 117, 14, j ? -40 : 40, !j) +
+            txt(x, 239, j ? '凸液面　下降' : '凹液面　升高', edge, 15)
+          )
+        })
+      return (
+        txt(180, 23, '肥皂膜的活动边　L ＝ 0.10 m') +
+        sheet(94, 57, 119, 93) +
+        dim(34.5, 180, 153.5, 180, edge) +
+        txt(94, 200, 'L', edge, 16) +
+        cut(264, 62, '2 mN', true) +
+        txt(264, 198, '侧面放大', edge, 14) +
+        txt(180, 240, 'γ ＝ 0.02 N/m　合力 4 mN', brick, 16)
+      )
+    }
+    fieldFigure(
+      'P24-3',
+      '晶粒取向、液面形状与表面张力',
+      '两幅都是局部排列的平面示意。单晶体沿不同方向的某些性质可能不同。若晶粒取向杂乱，多晶体在宏观上也可表现出各向同性。',
+      field,
+      [
+        ['比较晶粒'],
+        [
+          '自由液滴',
+          '给定总体积时，两个球的总表面积大于一个球的表面积。液体的表面张力使表面有收缩趋势。自由小液滴在重力影响很小时接近球形。',
+        ],
+        [
+          '接触管壁',
+          '同一液体换用不同管壁。浸润时，管内液面边缘高、中间低，管内液面上升。不浸润时，接触处拉力的竖直分量向下，液面下降。管径与高度分别放大。',
+        ],
+        [
+          '薄膜两面',
+          tex`右图沿活动边看去，圆形是杆的横截面。膜的厚度已放大。两个表面都沿膜面垂直于活动边向内拉，总拉力为 $F=2\gamma L=0.004\ \mathrm N$。`,
+        ],
+      ],
+      271
+    )
+
+    function thermal(i) {
+      if (!i)
+        return (
+          txt(180, 23, '同一块样品　从中心沿不同方向测量') +
+          lightTable(14, 45, 172, 157) +
+          rep(3, (j) => o(100, 122, 56 - 13 * j, ['#b2dcc8', '#f2d481', '#f5a578'][j], ivory, 1.3)) +
+          ball(100, 122, 10, 'clay') +
+          rep(8, (j) => o(...xy(100, 122, 57, 45 * j), 4.5, white, ink, 1.7)) +
+          txt(268, 92, '等距测点') +
+          txt(268, 128, '导热性能') +
+          txt(268, 159, '各向相同') +
+          txt(180, 236, '测点用空心圆标记　仅示意方向', edge, 14)
+        )
+      return (
+        txt(180, 22, i === 1 ? '放大看一种可能的结构' : '分开判断晶粒内部和整块样品') +
+        grains(97, 118, true) +
+        (i === 1
+          ? txt(263, 81, '各小块内部') + txt(263, 117, '规则排列') + txt(263, 154, '取向不同', pine, 15)
+          : rep(6, (k) => arrow(264, 119, ...xy(264, 119, 52, 60 * k), teal, 2.15, 8)) +
+            txt(264, 202, '宏观平均', pine, 15)) +
+        txt(
+          180,
+          240,
+          i === 1 ? '多晶体也可能有这样的导热表现' : '仅有宏观各向同性，不能排除多晶体',
+          i === 2 ? brick : pine,
+          15
+        )
+      )
+    }
+    workFigure(
+      'P24-3_0',
+      '沿不同方向测量同一块固态样品的导热性能，结果相同。',
+      thermal,
+      [
+        ['寻找反例', '画出一种内部结构。每一个小晶粒里都有规则排列，但各晶粒的排列方向并不一致。'],
+        [
+          '区分尺度',
+          '若大量晶粒取向杂乱，各晶粒沿不同方向的导热差异可能相互平均。多晶体也可表现出宏观各向同性，仅凭这一现象不能确定样品为非晶体。',
+        ],
+      ],
+      257
+    )
+
+    workFigure(
+      'P24-3_1',
+      '玻璃毛细管下端浸入水中，已知水能润湿管壁。',
+      (i) => {
+        if (i !== 1)
+          return (
+            txt(180, 22, '竖直玻璃细管与水') +
+            capillary(100, 144, 20, 58, true, !i) +
+            txt(269, 68, i ? '边缘高' : '水润湿玻璃', edge, 15) +
+            txt(269, 110, i ? '中间低' : '边缘与中间', i ? blue : edge, 15) +
+            txt(269, 143, i ? '形成凹液面' : '哪边高？', i ? blue : edge, 15) +
+            txt(269, 186, i ? '管内液面升高' : '管内外？', i ? brick : edge, 15) +
+            txt(180, 240, i ? '虚线标记外液面，水平和竖直分别放大' : '问号遮住管内的水面', pine, 14)
+          )
+        return (
+          txt(180, 22, '放大玻璃管内的接触区域') +
+          crisp(
+            r(98, 50, 13, 137, ink) +
+              r(101, 50, 7, 137, '#8abdc8') +
+              r(249, 50, 13, 137, ink) +
+              r(251, 50, 7, 137, '#8abdc8')
+          ) +
+          f('M111 84 Q180 159 249 84V187H111Z', '#9bd8e0') +
+          p('M111 84 Q180 159 249 84', blue, 2.7) +
+          rep(2, (k) => {
+            const sign = 2 * k - 1,
+              x = 180 + sign * 69
+            return (
+              arrow(x, 84, x + sign * 35, 46, brick, 2.8, 9) +
+              dash(x, 84, x, 45, teal, 1.6) +
+              dot(x, 84, 4, ink)
+            )
+          }) +
+          txt(180, 165, '水', ink, 16) +
+          txt(180, 229, '接触处的拉力有向上的分量', pine, 15)
+        )
+      },
+      [
+        [
+          '沿液面作切线',
+          '玻璃能被水润湿，接触管壁处液面较高，中间较低。红箭头表示切向拉力，绿色虚线标出竖直方向。接触角只作示意。',
+        ],
+        [
+          '判断高度差',
+          '一圈拉力的水平分量相互抵消，竖直分量合起来向上，能托起一段液柱。因此管内凹液面高于外液面。',
+        ],
+      ],
+      255
+    )
+
+    workFigure(
+      'P24-3_2',
+      '肥皂膜有一条长 8 cm 的活动边，表面张力系数为 0.025 N/m。',
+      (i) => {
+        return (
+          txt(180, 24, '肥皂膜　γ ＝ 0.025 N/m') +
+          sheet(91, 64, 113, 100) +
+          dim(34.5, 193, 147.5, 193, edge) +
+          txt(91, 215, i ? '0.08 m' : '8 cm', edge, 15) +
+          (i
+            ? cut(262, 71, '2 mN', i === 2) + txt(262, 207, '活动边横截面', edge, 14)
+            : txt(260, 92, '下方金色细杆') +
+              txt(260, 132, '能沿框滑动') +
+              txt(260, 175, '拉力多大？', brick, 15)) +
+          txt(
+            180,
+            252,
+            i === 2
+              ? '两个表面拉力同向，合力为 4 mN'
+              : i === 1
+                ? '每个表面拉力 0.025 × 0.08 N ＝ 2 mN'
+                : '忽略边缘效应',
+            i === 2 ? brick : pine,
+            15
+          )
+        )
+      },
+      [
+        [
+          '每个表面',
+          tex`沿杆看横截面，膜的厚度已放大。每个表面与杆相接的边长均为 $0.08\ \mathrm m$，一个表面的拉力 $\gamma L=0.002\ \mathrm N$。`,
+        ],
+        ['两面相加', tex`薄膜两边都有液面，两个拉力同向相加，$2\gamma L=0.004\ \mathrm N=4\ \mathrm{mN}$。`],
+      ],
+      269
+    )
+
+    function rod(i) {
+      const y = i === 3 ? 172 : 106
+      return (
+        txt(180, 23, '竖直框　杆长 10 cm　质量 0.40 g') +
+        sheet(91, 54, 132, y - 54, i === 3 ? 0 : 66) +
+        (i === 3
+          ? dash(21, 106, 161, 106, brick, 2.1) +
+            dim(179, 106, 179, 172, brick) +
+            txt(209, 145, '5 cm', brick, 15)
+          : '') +
+        (i === 0
+          ? txt(261, 75, 'γ ＝ 0.030 N/m') +
+            txt(261, 119, 'g ＝ 10 m/s²') +
+            txt(261, 162, '下杆可移动', edge, 15)
+          : i === 3
+            ? arrow(270, 91, 270, 157, teal, 2.9, 10) + txt(300, 186, '2 mN', pine, 16)
+            : rep(i === 1 ? 2 : 3, (k) => {
+                const x = [213, 261, 315][k],
+                  force = [-6, 4, 2][k],
+                  c = [blue, brick, pine][k]
+                return group(
+                  arrow(x, 125, x, 125 + 12 * force, c, 2.6, 8) +
+                    o(x, 125, 3.2, ivory, c, 1.6) +
+                    txt(x, 202, ['膜力', '重力', '外力'][k], c, 14) +
+                    txt(x, 227, Math.abs(force) + '', c, 16),
+                  'data-down-mn="' + force + '"'
+                )
+              })) +
+        (i < 3 ? txt(91, 220, i ? '力的单位 mN' : '无摩擦', edge, 14) : txt(91, 220, '向下匀速', edge, 14)) +
+        txt(
+          180,
+          259,
+          !i
+            ? '求保持静止的外力'
+            : i === 1
+              ? '薄膜向上拉，大小超过了重力'
+              : i === 2
+                ? '外力应向下，三个力合力为零'
+                : '外力做正功 2 mN × 0.05 m ＝ 1.0 × 10⁻⁴ J',
+          i > 1 ? brick : pine,
+          14
+        )
+      )
+    }
+    workFigure(
+      'P24-3_3',
+      '竖直线框中水平杆可沿两侧移动，杆的上方有肥皂膜。',
+      rod,
+      [
+        [
+          '分列两个已知力',
+          tex`$F_{\text{膜}}=2\gamma L=6.0\ \mathrm{mN}$，方向向上。重力 $mg=0.40\times10^{-3}\times10\ \mathrm N=4.0\ \mathrm{mN}$，方向向下。各力箭头平移分开画。`,
+        ],
+        [
+          '补足平衡力',
+          '已知两个力的合力向上，大小为 2 mN。要使细杆静止或竖直向下匀速移动，需要向下施加 2 mN 的外力。',
+        ],
+        [
+          '单独算外力的功',
+          tex`外力和位移同向，$W=2.0\times10^{-3}\times0.05\ \mathrm J=1.0\times10^{-4}\ \mathrm J$。重力也做正功。合力为零，合力的功才是零。`,
+        ],
+      ],
+      276
+    )
+
+    function cap(i) {
+      if (i === 3)
+        return (
+          txt(180, 24, '只把管子内径减半') +
+          rep(2, (j) => {
+            const x = 90 + 180 * j
+            return (
+              capillary(x, 160, j ? 10 : 20, j ? 50 : 25, true) +
+              txt(x, 231, j ? '半径 r/2　高度 2h' : '半径 r　高度 h', j ? brick : pine, 14)
+            )
+          }) +
+          txt(180, 268, '同一种液体，两个管壁都被完全浸润', edge, 14)
+        )
+      return (
+        txt(180, 24, '完全浸润　忽略弯月面体积') +
+        capillary(95, 159, 19, 68, true) +
+        txt(147, 130, 'h', brick, 17) +
+        (i === 0
+          ? txt(265, 75, '管内半径 r') +
+            txt(265, 117, '单位长度拉力 γ') +
+            txt(265, 160, '液体密度 ρ', edge, 15)
+          : o(262, 108, 44, '#caebe9', brick, 2.9) +
+            dot(262, 108, 3, ink) +
+            dim(262, 108, 306, 108, ink) +
+            txt(283, 99, 'r', ink, 16) +
+            txt(262, 179, '俯视管口', edge, 14) +
+            txt(262, 207, i === 1 ? '周长 2πr' : '面积 πr²', brick, 16)) +
+        txt(
+          180,
+          244,
+          i === 2
+            ? '液柱重力 ρgπr²h 与向上合力平衡'
+            : i === 1
+              ? '拉力沿一圈接触线，向上合力 2πrγ'
+              : '接触线处的拉力竖直向上',
+          pine,
+          15
+        ) +
+        (i === 2 ? txt(180, 273, 'h ＝ 2γ / (ρgr)', brick, 17) : '')
+      )
+    }
+    workFigure(
+      'P24-3_4',
+      '竖直毛细管被液体完全浸润。从外液面向上量高度，管径另行放大。',
+      cap,
+      [
+        ['沿圆周累计', tex`按题设，一圈接触线长为 $2\pi r$，各处拉力都竖直向上，总拉力为 $2\pi r\gamma$。`],
+        [
+          '与液柱重力平衡',
+          tex`取外液面以上的液柱，大气压影响抵消。液柱重力为 $\rho g\pi r^2h$。令它等于 $2\pi r\gamma$，约去 $\pi r$，得 $h=\dfrac{2\gamma}{\rho gr}$。`,
+        ],
+        [
+          '改变管径',
+          tex`本图中两根管均完全浸润，管径和高度分别用相同的比例绘制。当密度、表面张力系数和重力加速度都不变时，$h$ 与 $r$ 成反比。内径减半，半径也减半，高度变为原来的两倍。`,
+        ],
+      ],
+      291
     )
   }
 })()
@@ -53492,6 +61054,103 @@ handlers.showWork = (el) => {
     )
   }
 
+  function signalWire(x0, x1, period, fn, color = teal, weight = 2.8, dashPattern = 'none') {
+    const steps = Math.max(42, Math.ceil(((x1 - x0) / period) * 52))
+    return curve(fn, x0, x1, color, weight, steps, dashPattern)
+  }
+  function emitter(x, y, z, lit = true) {
+    return crisp(
+      panel(x - 18, y - 40, 29, 80, 'slate') +
+        panel(x - 14, y - 36, 19, 72, 'azure') +
+        r(x - 9, y - 34, 9, 68, ink) +
+        r(x - 6, y - 32, 2, 64, line) +
+        r(x - 1, y - 26, 2, 52, gray) +
+        panel(x - 13, z - 8, 26, 16, lit ? 'ochre' : 'slate') +
+        r(x - 7, z - 4, 9, 8, ink) +
+        r(x - 5, z - 3, 5, 6, lit ? mint : gray) +
+        r(x + 4, z - 2, 11, 4, ink) +
+        r(x + 7, z - 1, 8, 2, light)
+    )
+  }
+  function transducer(x, y, name, color, success = false) {
+    return (
+      crisp(
+        r(x - 7, y - 9, 14, 18, ink) +
+          r(x - 10, y - 6, 20, 12, ink) +
+          r(x - 7, y - 6, 14, 12, color) +
+          r(x - 5, y - 4, 10, 8, ink) +
+          r(x - 2, y - 2, 4, 4, success ? mint : honey)
+      ) + label(x, y - 16, name, color, 15)
+    )
+  }
+
+  const cyclePosition = (s, L) => ((s % L) + L) % L
+  // A source marker at x0 after each translation traces a *pattern*.
+  // At a fixed probe, time dependence can have the opposite sign.
+  function frameWave(
+    y,
+    L,
+    shift,
+    c = teal,
+    { x0 = 0, base = 0, left = 41, right = 334, cycles = 2, amplitude = 23, head = 'none', w = 2.7 } = {}
+  ) {
+    const x = (u) => left + ((right - left) * (u - x0)) / (L * cycles)
+    const ordinate = (u) => y - amplitude * Math.sin((2 * Math.PI * (u - base - shift)) / L)
+    return signalWire(x0, x0 + L * cycles, L, (u) => [x(u), ordinate(u)], c, w, head)
+  }
+  function phaseAxis(y, L, n = 2, c = edge) {
+    return (
+      arrow(35, y, 344, y, c, 1.35) +
+      rep(2 * n + 1, (j) => l(41 + (293 * j) / (2 * n), y - 3, 41 + (293 * j) / (2 * n), y + 3, c, 1.2))
+    )
+  }
+
+  // Sample the analytic steady-state amplitude at pixel centres. Each
+  // horizontal run produces one path segment. Labels and readings use the
+  // precise sensor coordinates, independent of this finite colour scale.
+  const loudness = [
+    '#112a47',
+    '#174967',
+    '#1e6883',
+    '#258b98',
+    '#42b8ae',
+    '#8ad9b2',
+    '#d5e294',
+    '#ffd17b',
+    '#ffac67',
+  ]
+  function intensityMap(x, y, nx, ny, k, response) {
+    return pixels((q) => {
+      for (let i = 0; i < ny; i++) {
+        let last = -1,
+          start = 0
+        for (let j = 0; j <= nx; j++) {
+          const b =
+            j === nx
+              ? -1
+              : Math.round(8 * Math.max(0, Math.min(1, response(x + k * (j + 0.5), y + k * (i + 0.5)))))
+          if (b !== last) {
+            if (last >= 0) q(loudness[last], x + k * start, y + k * i, k * (j - start), k)
+            last = b
+            start = j
+          }
+        }
+      }
+    })
+  }
+  function sourceDisk(x, y, hue = sun) {
+    return crisp(
+      r(x - 9, y - 5, 18, 10, ink) +
+        r(x - 5, y - 9, 10, 18, ink) +
+        wheel(x, y, 8, 'slate') +
+        r(x - 4, y - 4, 8, 8, ink) +
+        r(x - 2, y - 2, 4, 4, hue)
+    )
+  }
+  function gridKey(x, y, k = 10) {
+    return rep(loudness.length, (i) => r(x + i * k, y, k, 10, loudness[i]))
+  }
+
   // Contact, deformation and restoring force.
   {
     const hanging = (x, a, b, c = teal, n = 8) => g(x, a, spring(0, 0, b - a, 7, n, c), 90)
@@ -60894,6 +68553,870 @@ handlers.showWork = (el) => {
         ],
       ],
       222
+    )
+  }
+
+  {
+    fieldFigure(
+      'P16-1',
+      '从起振开始，对照同一时刻的波形和固定点的振动',
+      String.raw`振源从平衡位置向上起振，周期 $1\,\mathrm s$，振幅 $2\,\mathrm{cm}$，波速 $3\,\mathrm{m/s}$。P 距振源 $2.25\,\mathrm m$。上图是快照，下图只记录 P。`,
+      (i) => {
+        const now = [0.5, 0.75, 1, 1.5][i],
+          front = 3 * now,
+          delay = 0.75
+        const X = (x) => 48 + 60 * x,
+          Y = (y) => 74 - 15 * y,
+          y = (t) => (t < 0 ? 0 : 2 * Math.sin(2 * Math.PI * t))
+        const U = (t) => 48 + 180 * t,
+          V = (d) => 181 - 11 * d
+        return (
+          coast(119) +
+          arrow(48, 74, 336, 74, edge, 1.3) +
+          emitter(33, 74, Y(y(now))) +
+          signalWire(0, front, 3, (x) => [X(x), Y(y(now - x / 3))], teal) +
+          l(X(front), 74, X(4.5), 74, teal, 2.6) +
+          dash(X(2.25), 34, X(2.25), 112, brick) +
+          o(X(2.25), Y(y(now - delay)), 4.4, sun, ink, 1.3) +
+          label(82, 25, 't = ' + fmt(now) + ' s', ink, 14) +
+          label(186, 26, 'P', brick, 15) +
+          t(X(0), 131, '0', ink, 14) +
+          t(X(2.25), 131, '2.25', ink, 14) +
+          t(X(4.5), 131, '4.5', ink, 14) +
+          label(326, 103, 'x (m)', ink, 14) +
+          arrow(48, 181, 334, 181, ink, 1.4) +
+          arrow(48, 213, 48, 147, ink, 1.4) +
+          l(U(0), 181, U(Math.min(delay, now)), 181, blue, 2.9) +
+          (now > delay ? signalWire(delay, now, 1, (t) => [U(t), V(y(t - delay))], blue) : '') +
+          o(U(now), V(y(now - delay)), 4.4, sun, ink, 1.3) +
+          t(85, 159, 'P 记录', blue, 14) +
+          t(330, 161, 't (s)', ink, 14) +
+          t(48, 224, '0', ink, 14) +
+          t(U(0.75), 224, '0.75', ink, 14) +
+          t(U(1.5), 224, '1.5', ink, 14) +
+          t(
+            180,
+            252,
+            [
+              '传播方向向右，P 处尚未起振',
+              '波传到 P，P 即将向上运动',
+              'P 到达第一个波峰',
+              'P 已经振动四分之三个周期，处于波谷',
+            ][i],
+            ink,
+            14
+          )
+        )
+      },
+      [
+        ['传播中'],
+        [
+          '到达 P',
+          String.raw`传播到 P 要 $2.25/3=0.75\,\mathrm s$。质点 P 跟随振源开始向上运动，水平位置保持不变。`,
+        ],
+        [
+          '到达波峰',
+          String.raw`此刻振源已振动一个周期。P 晚开始 $0.75\,\mathrm s$，实际只振了四分之一周期，位移是 $+2\,\mathrm{cm}$。`,
+        ],
+        [
+          '到达波谷',
+          String.raw`此刻 P 已振动 $0.75\,\mathrm s$，位移为 $-2\,\mathrm{cm}$。波传播一个周期就前进 $3\,\mathrm m$，这也是波长。`,
+        ],
+      ],
+      267
+    )
+    workFigure(
+      'P16-1_0',
+      '一列横波向右传播，P 点位于从左到右上升的波形斜坡中间',
+      (i) => {
+        const at = (x, shift) => [x, 105 - 44 * Math.sin(((x - shift - 180) * Math.PI) / 90)]
+        return (
+          coast(158) +
+          arrow(30, 105, 334, 105, gray, 1.4) +
+          arrow(43, 159, 43, 32, gray, 1.4) +
+          label(45, 20, 'y', ink, 15) +
+          label(344, 111, 'x', ink, 15) +
+          signalWire(24, 324, 180, (x) => at(x, 0), teal) +
+          (i
+            ? signalWire(24, 324, 180, (x) => at(x, 21), blue, 2.2, '5 3') +
+              dash(180, 68, 180, 156, edge) +
+              o(...at(180, 21), 4, blue, ivory, 1)
+            : '') +
+          o(180, 105, 5, sun, ink, 1.4) +
+          label(161, 92, 'P', ink, 16) +
+          arrow(211, 33, 289, 33, blue, 2.8) +
+          label(167, 38, '传播方向', blue, 14) +
+          (i === 2 ? arrow(196, 105, 196, 144, brick, 3.2) + label(245, 145, '向下', brick, 15) : '') +
+          t(
+            180,
+            192,
+            ['盯住 P 的横坐标', '虚线是稍后时刻的波形', '原坐标处的位移减小，P 向下运动'][i],
+            ink,
+            14
+          )
+        )
+      },
+      [
+        ['平移波形', '把整条波形沿传播方向向右挪一点。锁住 P 的横坐标看，左边稍低的一段移到了 P。'],
+        [
+          '看纵坐标',
+          String.raw`P 的下一瞬间位移比现在小，速度沿 $y$ 轴负向。质点的振动方向与波的传播方向垂直。`,
+        ],
+      ],
+      209
+    )
+    workFigure(
+      'P16-1_1',
+      '两波峰相距三点六米，浮标八秒内完成十次全振动',
+      (i) => {
+        return (
+          horizon(87) +
+          water(87, 41) +
+          signalWire(15, 345, 166, (x) => [x, 86 - 24 * Math.cos((2 * Math.PI * (x - 92)) / 166)], teal, 3) +
+          dim(92, 39, 258, 39, edge) +
+          dash(92, 39, 92, 62, edge) +
+          dash(258, 39, 258, 62, edge) +
+          label(175, 27, '3.6 m', ink, 15) +
+          transducer(175, 110, 'P', ink) +
+          (i
+            ? signalWire(
+                0,
+                8,
+                0.8,
+                (t) => [32 + 36 * t, 170 + 14 * Math.cos((2 * Math.PI * t) / 0.8)],
+                blue,
+                2.1
+              ) +
+              dim(32, 196, 60.8, 196, brick) +
+              label(96, 201, '0.8 s', brick, 14)
+            : t(180, 177, 'P 在 8 s 内完成 10 次全振动', ink, 15)) +
+          t(
+            180,
+            229,
+            ['上图沿传播方向量距离', '下图是浮标 P 的时间记录，共 8 s', '一个周期前进 3.6 m，波速为 4.5 m/s'][
+              i
+            ],
+            ink,
+            14
+          )
+        )
+      },
+      [
+        [
+          '先求周期',
+          String.raw`相邻波峰的距离是波长 $\lambda=3.6\,\mathrm m$。浮标完成十周期用时 $8\,\mathrm s$，所以 $T=8/10=0.8\,\mathrm s$。`,
+        ],
+        [
+          '把两次测量合起来',
+          String.raw`波在一个周期内传播一个波长。$v=\lambda/T=3.6/0.8=4.5\,\mathrm{m/s}$。`,
+        ],
+      ],
+      245
+    )
+    workFigure(
+      'P16-1_2',
+      '横波向右传播，波速每秒四米，周期一秒，原点有波峰，观察三米处状态',
+      (i) => {
+        const X = (x) => 45 + 55 * x,
+          Y = (z) => 104 - 42 * Math.cos((Math.PI * z) / 2)
+        return (
+          coast(158) +
+          arrow(27, 104, 334, 104, edge, 1.5) +
+          t(326, 139, 'x (m)', ink, 14) +
+          label(73, 26, '4 m/s', blue, 15) +
+          arrow(109, 22, 179, 22, blue, 2.8) +
+          label(261, 28, 'T = 1 s', ink, 14) +
+          o(X(0), Y(0), 5, sun, ink, 1.5) +
+          dash(X(3), 45, X(3), 153, brick) +
+          rep(5, (j) => t(X(j), 179, j + '', ink, 14)) +
+          (i
+            ? signalWire(0, 5, 4, (x) => [X(x), Y(x)], teal) +
+              dim(X(0), 48, X(4), 48, edge) +
+              o(X(3), Y(3), 5, sun, ink, 1.5)
+            : label(210, 89, '?', brick, 16)) +
+          (i === 2
+            ? signalWire(0, 5, 4, (x) => [X(x), Y(x - 0.35)], blue, 2.1, '4 3') +
+              arrow(X(3), 113, X(3), 151, brick, 2.8)
+            : '') +
+          t(
+            180,
+            209,
+            [
+              '从波速与周期还原水平方向的尺度',
+              '波长 4 m，目标点在第二个过零位置',
+              '向右平移一点，目标点处位移随时间减小',
+            ][i],
+            ink,
+            14
+          )
+        )
+      },
+      [
+        [
+          '数四分之一波长',
+          String.raw`$\lambda=vT=4\,\mathrm m$。从波峰向右，$1\,\mathrm m$ 处第一次过零，$2\,\mathrm m$ 到波谷，$3\,\mathrm m$ 又回到平衡位置。`,
+        ],
+        [
+          '判断运动方向',
+          '原来 3 m 左侧的波形较低。波向右传播，这一段随即移过来，3 m 处质点正经过平衡位置向下运动。',
+        ],
+      ],
+      225
+    )
+    workFigure(
+      'P16-1_3',
+      '振源向上起振，振幅四厘米，周期零点八秒，问六米处在二点二秒的运动',
+      (i) => {
+        const X = (t) => 42 + 125 * t,
+          Y = (y) => 137 - 10 * y
+        if (!i)
+          return (
+            coast(136) +
+            emitter(33, 104, 104) +
+            l(48, 104, 337, 104, edge, 2.8) +
+            arrow(64, 104, 64, 60, teal, 2.7) +
+            label(51, 45, 'O', ink, 15) +
+            arrow(145, 48, 204, 48, blue, 2.7) +
+            label(264, 52, '5 m/s', blue, 15) +
+            transducer(300, 104, 'P', ink) +
+            dim(48, 128, 300, 128, edge) +
+            t(174, 155, '6 m', ink, 15) +
+            t(180, 190, '振幅 4 cm · 周期 0.80 s', ink, 14) +
+            t(180, 217, '从 O 起振计时，记录至 2.20 s', ink, 14)
+          )
+        return (
+          arrow(33, 137, 331, 137, edge, 1.5) +
+          arrow(42, 184, 42, 69, edge, 1.5) +
+          t(42, 49, 'y (cm)', ink, 14) +
+          t(334, 166, 't (s)', ink, 14) +
+          t(27, Y(4) + 4, '4', ink, 14) +
+          t(23, Y(-4) + 4, '−4', ink, 14) +
+          t(42, 206, '0', ink, 14) +
+          t(X(1.2), 206, '1.2', ink, 14) +
+          t(X(2.2), 206, '2.2', ink, 14) +
+          l(42, 137, X(1.2), 137, blue, 3) +
+          dash(X(1.2), 78, X(1.2), 181, edge) +
+          dim(X(1.2), 55, X(2.2), 55, teal) +
+          t(255, 33, '振动 1.0 s', teal, 15) +
+          label(110, 123, '等待 1.2 s', blue, 14) +
+          (i === 2
+            ? rep(5, (j) =>
+                signalWire(
+                  0.2 * j,
+                  0.2 * (j + 1),
+                  0.8,
+                  (t) => [X(1.2 + t), Y(4 * Math.sin((2 * Math.PI * t) / 0.8))],
+                  j % 2 ? teal : brick
+                )
+              ) + dot(X(2.2), Y(4), 4, brick)
+            : '') +
+          t(180, 239, i === 1 ? '先从总历时里扣掉等待时间' : '五段各走 4 cm，末位移为 +4 cm', ink, 14)
+        )
+      },
+      [
+        [
+          '分开计时',
+          String.raw`传播需 $6/5=1.20\,\mathrm s$。P 点实际振动时间是 $2.20-1.20=1.00\,\mathrm s$，为 $1.25T$。`,
+        ],
+        [
+          '逐段累加',
+          String.raw`P 从平衡位置向上起振，每四分之一周期走一个振幅。五段共走 $5\times4=20\,\mathrm{cm}$。末位置在波峰，位移 $+4\,\mathrm{cm}$。`,
+        ],
+      ],
+      255
+    )
+    workFigure(
+      'P16-1_4',
+      '两处相距六米，A 向下起振，首次到达波谷需零点二秒。B 在一点三秒时首次到波峰',
+      (i) => {
+        const X = (t) => 49 + 205 * t,
+          Y = (t, j) => 60 + 107 * j + 26 * Math.sin(((t - 0.7 * j) * Math.PI) / 0.4)
+        return (
+          rep(2, (j) => {
+            const base = 60 + 107 * j
+            return (
+              arrow(43, base, 332, base, edge, 1.3) +
+              l(49, base - 5, 49, base + 5, ink, 1.3) +
+              t(23, base + 5, j ? 'B' : 'A', ink, 15) +
+              t(337, base + 20, 't', ink, 14) +
+              (j === 0
+                ? signalWire(0, i ? 0.75 : 0.2, 0.8, (t) => [X(t), Y(t, 0)], teal) +
+                  t(X(0.2), 107, '0.20 s', teal, 14)
+                : dot(X(1.3), base - 26, 4, blue) + t(310, 127, '1.30 s', blue, 14)) +
+              (i === 2 && j
+                ? l(X(0), base, X(0.7), base, blue, 2.5) +
+                  signalWire(0.7, 1.35, 0.8, (t) => [X(t), Y(t, 1)], blue)
+                : '')
+            )
+          }) +
+          (i
+            ? dot(X(0.6), 34, 4, teal) + t(X(0.6), 22, '0.60 s', teal, 14)
+            : t(231, 27, 'AB = 6 m', ink, 14)) +
+          (i === 2
+            ? dash(X(0.6), 40, X(0.6), 128, edge) +
+              dim(X(0.6), 107, X(1.3), 107, brick) +
+              t(240, 96, '0.70 s', brick, 14)
+            : '') +
+          t(
+            180,
+            223,
+            [
+              '两点起振方向相同，横轴共用同一秒表',
+              'A 先到谷底，再到第一个峰顶',
+              '同一个波峰从 A 到 B 用时 0.70 s',
+            ][i],
+            ink,
+            14
+          )
+        )
+      },
+      [
+        [
+          '先定位首峰',
+          String.raw`从平衡位置向下到谷底用 $T/4=0.20\,\mathrm s$。第一次到波峰共需 $3T/4=0.60\,\mathrm s$。`,
+        ],
+        [
+          '同状态作差',
+          String.raw`A 和 B 首次出现波峰的时差为 $1.30-0.60=0.70\,\mathrm s$。所以 $v=6/0.70\approx8.57\,\mathrm{m/s}$。`,
+        ],
+      ],
+      239
+    )
+  }
+
+  {
+    function films(L, d, i, choice, explanation) {
+      const x = 77.625,
+        w = 146.5,
+        stop = x + (w * d) / L
+      const start = choice < 0 ? x + w : x
+      const end = stop + (choice > 1 ? w : 0)
+      return (
+        panel(8, 8, 344, 185, 'slate') +
+        r(15, 15, 330, 171, '#153543') +
+        rep(9, (j) => l(41 + (j * w) / 4, 39, 41 + (j * w) / 4, 176, '#295460', 1.2)) +
+        rep(
+          2,
+          (j) =>
+            phaseAxis(j ? 154 : 63, L, 2, light) +
+            frameWave(j ? 154 : 63, L, j ? d : 0, j ? peach : mint) +
+            star(29, j ? 158 : 67, j ? '后' : '先', ivory, 14)
+        ) +
+        dim(x, 28, x + w, 28, light) +
+        star(277, 32, 'λ = ' + fmt(L) + ' m', ivory, 14) +
+        dash(start, 40, start, 107, ivory) +
+        dash(end, 107, end, 131, ivory) +
+        arrow(start, 107, end, 107, i ? sun : ivory, 2.7) +
+        (i ? o(start, 40, 4, sun, ink, 1) + o(end, 131, 4, sun, ink, 1) : '') +
+        star((start + end) / 2, 99, fmt(Math.abs(((end - start) * L) / w)) + ' m', i ? sun : ivory, 14) +
+        t(180, 220, explanation, ink, 14)
+      )
+    }
+    fieldFigure(
+      'P16-2',
+      '同一对波形，换一种波峰配对就会改变传播距离',
+      String.raw`两次拍照相隔 $0.50\,\mathrm s$，波长 $4\,\mathrm m$。后一帧比前一帧向右平移 $1.50\,\mathrm m$。箭头跟踪波峰，绳上的质点只在原处上下振动。`,
+      (i) =>
+        films(
+          4,
+          1.5,
+          i,
+          [1, 2, -1][i],
+          ['右移最短距离 1.50 m', '右移 5.50 m，波形仍然相同', '也可向左移动 2.50 m'][i]
+        ),
+      [
+        ['短距离右移'],
+        [
+          '再走一波长',
+          String.raw`同一波峰可以移动到相邻的下一个峰。传播距离多 $4\,\mathrm m$，右行速度由 $3\,\mathrm{m/s}$ 变成 $11\,\mathrm{m/s}$。只凭两帧无法分辨。`,
+        ],
+        [
+          '向左也可能',
+          String.raw`若传播方向不明，还要沿左侧找最小距离 $4-1.50=2.50\,\mathrm m$。用速度计的范围或某点的瞬时振动方向，可以排除一部分候选值。`,
+        ],
+      ],
+      236
+    )
+    workFigure(
+      'P16-2_0',
+      '波长六米，波向右传，后一帧比前一帧等效右移两米',
+      (i) =>
+        films(
+          6,
+          2,
+          i,
+          i === 2 ? 2 : 1,
+          ['沿实际传播方向寻找对应波峰', '最近的对应峰向右隔 2 m', '换到下一个峰，向右共走 8 m'][i]
+        ) + (i === 1 ? dim(126.46, 181, 272.96, 181, sun) + star(200, 166, '再走 6 m', sun, 14) : ''),
+      [
+        [
+          '先找最小距离',
+          String.raw`向右移动 $2\,\mathrm m$ 可重合。每多走 $6\,\mathrm m$，波形又会重复一次。`,
+        ],
+        [
+          '再加整波长',
+          String.raw`可能的距离为 $2+6n$ 米，其中 $n=0,1,2,\ldots$。给出的选项中，只有 $8\,\mathrm m$ 满足。`,
+        ],
+      ],
+      236
+    )
+    workFigure(
+      'P16-2_1',
+      '波长五米，传播方向向左，零点二秒后照片等效向右平移两米',
+      (i) =>
+        films(
+          5,
+          2,
+          i,
+          i ? -1 : 1,
+          ['照片的变化等效于向右平移 2 m', '实际向左，最近的对应波峰相距 3 m', '最小速度 3 / 0.2 = 15 m/s'][i]
+        ) + (i === 2 ? star(286, 117, '0.20 s', peach, 14) : ''),
+      [
+        [
+          '沿实际方向量',
+          String.raw`后帧波峰在前帧相邻波峰之间。从右边一个峰向左量，到它的距离为 $5-2=3\,\mathrm m$。`,
+        ],
+        ['取最小值', String.raw`左移距离为 $3+5n$ 米。取 $n=0$ 得最小波速 $3/0.2=15\,\mathrm{m/s}$。`],
+      ],
+      236
+    )
+    workFigure(
+      'P16-2_2',
+      '向右传播的波长四米，零点三秒内等效右移一米，波速介于每秒二十米与四十米之间',
+      (i) => {
+        if (!i) return films(4, 1, 0, 1, '两帧间隔 0.30 s，波向右传播')
+        const X = (x) => 36 + x * 21
+        return (
+          t(180, 26, '0.30 s 内可能前进的距离 (m)', ink, 14) +
+          l(X(0), 80, X(14), 80, edge, 1.4) +
+          signalWire(0, 14, 4, (x) => [X(x), 80 - 23 * Math.cos(((x - 1) * Math.PI) / 2)], teal) +
+          rep(4, (j) => dash(X(1 + 4 * j), 57, X(1 + 4 * j), 139, edge, 1.35)) +
+          r(X(6), 127, 126, 31, fog) +
+          l(30, 143, 334, 143, ink, 1.5) +
+          rep(
+            2,
+            (j) =>
+              o(X(j ? 12 : 6), 143, 4.2, ivory, edge, 1.6) + t(X(j ? 12 : 6), 119, j ? '12' : '6', edge, 14)
+          ) +
+          rep(
+            4,
+            (j) =>
+              dot(X(1 + 4 * j), 143, 4.5, j === 2 && i === 2 ? teal : brick) +
+              t(X(1 + 4 * j), 173, 1 + 4 * j + '', ink, 14)
+          ) +
+          (i === 2 ? dim(X(9) - 12, 188, X(9) + 12, 188, teal) + label(X(9), 209, '9 m', teal, 14) : '') +
+          t(180, 235, i === 1 ? '阴影内才允许，空心端点不取' : '波速 30 m/s，频率 7.5 Hz', ink, 14)
+        )
+      },
+      [
+        [
+          '筛选传播距离',
+          String.raw`$d=1+4n$ 米。由 $20<v<40$ 得 $6<d=0.3v<12$，允许的传播距离只有 $9\,\mathrm m$。`,
+        ],
+        [
+          '再求频率',
+          String.raw`波速为 $9/0.30=30\,\mathrm{m/s}$。用 $f=v/\lambda$，得频率 $30/4=7.5\,\mathrm{Hz}$。`,
+        ],
+      ],
+      250
+    )
+    workFigure(
+      'P16-2_3',
+      '一处质点在下降的过零点向下运动，半秒后波形等效右移两米，波长八米',
+      (i) => {
+        const x = 41 + 293 / 4
+        return (
+          phaseAxis(75, 8) +
+          frameWave(75, 8, 0, teal) +
+          t(74, 29, '初始', ink, 14) +
+          t(257, 29, 'λ = 8 m', ink, 15) +
+          o(x, 75, 5, sun, ink, 1.5) +
+          arrow(x, 81, x, 121, brick, 2.8) +
+          label(155, 109, '向下', brick, 14) +
+          (i
+            ? frameWave(75, 8, -0.55, blue, { head: '4 3', w: 2 }) +
+              arrow(295, 118, 240, 118, blue, 2.8) +
+              label(291, 143, '波向左', blue, 14)
+            : '') +
+          phaseAxis(177, 8) +
+          frameWave(177, 8, 2, blue) +
+          t(60, 146, '0.50 s', ink, 14) +
+          (i === 2 ? arrow(224.125, 132, 114.25, 132, teal, 2.5) + t(173, 155, '6 m', teal, 14) : '') +
+          t(
+            180,
+            230,
+            ['向下表示质点速度，传播方向另判', '向左挪一点，原质点处位移就减小', '允许左移 6 m 或 14 m'][i],
+            ink,
+            14
+          )
+        )
+      },
+      [
+        [
+          '从局部判波向',
+          '初始过零点右边的波形较低。质点下一刻向下，右边较低的部分正在移过来，所以波向左传。',
+        ],
+        [
+          '保留全部解',
+          String.raw`最小左移量为 $8-2=6\,\mathrm m$。$v=(6+8n)/0.50<35$，故 $n=0$ 或 $1$，波速为 $12$ 或 $28\,\mathrm{m/s}$。`,
+        ],
+      ],
+      246
+    )
+    workFigure(
+      'P16-2_4',
+      '两个水位计相距九米，波周期为零点四秒。甲到峰后零点三秒，乙迎来下一个峰',
+      (i) => {
+        const X = (x) => 37 + 206 * x
+        return (
+          horizon(78) +
+          water(78, 38) +
+          dim(59, 44, 301, 44, ink) +
+          label(178, 30, '9 m', ink, 15) +
+          transducer(59, 91, '甲', teal) +
+          transducer(301, 91, '乙', blue) +
+          arrow(143, 72, 212, 72, ink, 2.6) +
+          (i ? r(X(0.9), 149, X(9 / 7) - X(0.9), 50, fog) : '') +
+          t(180, 140, '从甲到峰时计时 · 乙的峰值时刻 (s)', ink, 14) +
+          l(37, 176, 331, 176, edge, 1.6) +
+          rep(3, (j) => {
+            const t0 = 0.3 + 0.4 * j
+            return dot(X(t0), 176, 4.5, i === 2 && j === 2 ? teal : blue) + t(X(t0), 200, fmt(t0), ink, 14)
+          }) +
+          t(37, 200, '0', ink, 14) +
+          (i === 2 ? arrow(37, 160, X(1.1), 160, teal, 2.8) : '') +
+          t(
+            180,
+            232,
+            [
+              '图中只列前三次峰值 · 周期 0.40 s',
+              '同一波峰传播 9 m，用时约 0.90 至 1.29 s',
+              '对应第 3 次峰值，传播用时 1.10 s',
+            ][i],
+            ink,
+            14
+          )
+        )
+      },
+      [
+        [
+          '区分记录和传播',
+          String.raw`乙最近一次到峰，只给出余下的 $0.30\,\mathrm s$。同一波峰实际用时可为 $0.30+0.40n$ 秒。由 $t=9/v$，用时在 $0.90$ 到约 $1.29\,\mathrm s$ 之间。`,
+        ],
+        [
+          '找出同一个峰',
+          String.raw`取 $n=2$ 得传播用时 $1.10\,\mathrm s$。用 $\lambda=vT=(9/1.10)\times0.40\approx3.27\,\mathrm m$。`,
+        ],
+      ],
+      247
+    )
+  }
+
+  {
+    function loudspeaker(x, y) {
+      return crisp(
+        panel(x - 15, y - 22, 30, 44, 'slate') +
+          r(x - 11, y - 17, 22, 34, ink) +
+          r(x - 6, y - 14, 12, 4, orange) +
+          wheel(x, y + 4, 10, 'azure') +
+          r(x + 15, y - 11, 4, 22, edge) +
+          r(x + 19, y - 14, 5, 28, ink)
+      )
+    }
+    function intensity(x, y, d, s, L, phase) {
+      return (u, v) => {
+        const a = Math.hypot(u - x, v - y),
+          b = Math.hypot(u - x - d * s, v - y)
+        return Math.abs(Math.cos(Math.PI * ((a - b) / (L * s) + phase)))
+      }
+    }
+    fieldFigure(
+      'P16-3',
+      '沿两振源连线，看路程差如何决定振动强弱',
+      String.raw`两源相距 $2.4\,\mathrm m$，同频同相，波长 $0.80\,\mathrm m$，两列波单独引起的振幅均为 $1\,\mathrm{mm}$。图上颜色表示稳定后的合振幅。取理想线性模型，忽略衰减。`,
+      (i) => {
+        const x = i === 2 ? 198 : 180
+        return (
+          panel(12, 13, 336, 154, 'slate') +
+          intensityMap(20, 21, 80, 34, 4, intensity(72, 89, 2.4, 90, 0.8, i === 3 ? 0.5 : 0)) +
+          sourceDisk(72, 89) +
+          sourceDisk(288, 89, i === 3 ? peach : sun) +
+          label(72, 130, '甲', ink, 14) +
+          label(288, 130, '乙', ink, 14) +
+          l(80, 89, 280, 89, ink, 1.5) +
+          rep(
+            2,
+            (j) => o(180 + 18 * j, 89, 4.4, ivory, ink, 1.5) + label(172 + 33 * j, 67, j ? 'Q' : 'P', ink, 14)
+          ) +
+          (i ? o(x, 89, 7.5, 'none', ivory, 2) + o(x, 89, 9.5, 'none', ink, 1.6) : '') +
+          gridKey(104, 181, 16) +
+          t(75, 192, '0', ink, 14) +
+          t(286, 192, '2 mm', ink, 14) +
+          t(
+            180,
+            223,
+            [
+              '深蓝振幅小，橙黄振幅大',
+              'P 在中点，两列波到这里同相',
+              'Q 向右偏 0.20 m，路程相差 0.40 m',
+              '改为反相振源，P 与 Q 的强弱交换',
+            ][i],
+            ink,
+            14
+          )
+        )
+      },
+      [
+        ['同相双源'],
+        [
+          '观察中点 P',
+          String.raw`两源到 P 的路程相同，振动节拍相同。合振幅为 $1+1=2\,\mathrm{mm}$。P 每周期仍有两次经过平衡位置。`,
+        ],
+        [
+          '观察 Q',
+          String.raw`Q 到两源的距离分别为 $1.4\,\mathrm m$ 和 $1.0\,\mathrm m$。路程差等于半个波长，两个位移反号。由于振幅恰好相同，Q 保持静止。`,
+        ],
+        [
+          '把乙反相',
+          '保持间距和波长不变，改成两源反相。此时中点两列波恰好抵消，而相差半波长的 Q 变成加强点。',
+        ],
+      ],
+      238
+    )
+    workFigure(
+      'P16-3_0',
+      '固定声源持续发声，静止空气中听者开始迎着声源行走',
+      (i) => {
+        return (
+          coast(131) +
+          pier(0, 131, 360, 13) +
+          loudspeaker(37, 101) +
+          rep(5, (j) => arc(37, 101, 47 + 41 * j, -15, 9, teal, 2.2)) +
+          walker(i ? 267 : 304, 131, 1.7, -1) +
+          arrow(i ? 260 : 302, 55, i ? 216 : 258, 55, brick, 2.9) +
+          label(254, 35, '迎着声源', brick, 15) +
+          label(71, 31, '固定声源', ink, 15) +
+          (i
+            ? dim(84, 62, 125, 62, edge) + label(143, 53, 'λ', edge, 16) + arrow(97, 97, 170, 97, blue, 2.7)
+            : '') +
+          (i === 2 ? arrow(190, 173, 307, 173, teal, 2.8) + label(109, 177, '相对速率增大', teal, 15) : '') +
+          t(
+            180,
+            210,
+            [
+              '弧线代表等相位面 · 间距均匀',
+              '波源和介质未变，波长和声速不变',
+              '每秒遇到的波面数增多，接收频率上升',
+            ][i],
+            ink,
+            14
+          )
+        )
+      },
+      [
+        ['看空气', '固定声源发射频率不变，空气静止且均匀，声速和波长不因听者运动而改变。'],
+        [
+          '看听者',
+          String.raw`听者迎着波面，以速率 $u$ 向声源接近。若空气中声速为 $v$，接收频率为 $(v+u)/\lambda$，比静止时的 $v/\lambda$ 大。`,
+        ],
+      ],
+      224
+    )
+    workFigure(
+      'P16-3_1',
+      '五赫兹水波由深水向浅水传播，速度减半，随后通过零点二五米宽的缝',
+      (i) => {
+        return (
+          r(12, 50, 120, 115, '#b7dce7') +
+          r(132, 50, 217, 115, '#cfeae3') +
+          l(132, 50, 132, 165, edge, 1.6) +
+          rep(3, (j) => l(27 + j * 44, 53, 27 + j * 44, 161, blue, 2.5)) +
+          panel(277, 50, 15, 43.75, 'slate') +
+          panel(277, 121.25, 15, 43.75, 'slate') +
+          dim(309, 93.75, 309, 121.25, edge) +
+          label(321, 82, '0.25 m', ink, 14) +
+          label(72, 32, '深水 2 m/s', blue, 14) +
+          label(202, 32, '浅水 1 m/s', teal, 14) +
+          arrow(53, 105, 112, 105, ink, 2.5) +
+          (i
+            ? label(81, 186, '5 Hz', blue, 15) + label(212, 186, '5 Hz', teal, 15)
+            : label(81, 186, '5 Hz', blue, 15)) +
+          (i === 2
+            ? rep(6, (j) => l(145.5 + j * 22, 53, 145.5 + j * 22, 161, teal, 2.5)) +
+              dim(167.5, 94, 189.5, 94, edge) +
+              label(209, 126, '0.20 m', teal, 14)
+            : '') +
+          t(
+            180,
+            221,
+            ['直线表示波峰 · 近似垂直入射示意', '边界固定，波的频率不变', '波速减半，浅水波长也减半'][i],
+            ink,
+            14
+          )
+        )
+      },
+      [
+        ['区分两个位置', '先看深浅水交界。频率由波源决定，进入浅水区后还是 5 Hz。后面的缝宽影响衍射程度。'],
+        [
+          '用当地波速',
+          String.raw`浅水区波长为 $\lambda_2=v_2/f=1/5=0.20\,\mathrm m$。不要把水波通过的缝宽当成波长。`,
+        ],
+      ],
+      236
+    )
+    workFigure(
+      'P16-3_2',
+      '同频同相两列波到达一点，路程分别为一点三米和一点九米，振幅五毫米和三毫米',
+      (i) => {
+        const X = (n) => 54 + 132 * n
+        if (i === 2)
+          return (
+            rep(3, (j) => {
+              const y = 58 + j * 62,
+                c = [teal, brick, blue][j],
+                a = [5, -3, 2][j]
+              return (
+                t(39, y + 5, ['甲', '乙', '合'][j], c, 15) +
+                l(76, y, 341, y, edge, 1.3) +
+                signalWire(0, 2, 1, (u) => [76 + 131 * u, y - 5 * a * Math.sin(2 * Math.PI * u)], c) +
+                label(294, y - 21, Math.abs(a) + ' mm', c, 14)
+              )
+            }) + t(180, 232, '在该点随时间记录 · 纵向共用同一标尺', ink, 14)
+          )
+        return (
+          t(180, 26, '从两源到同一点的路程', ink, 15) +
+          rep(2, (j) => {
+            const d = j ? 1.9 : 1.3,
+              c = j ? brick : teal,
+              y = 84 + j * 57
+            return (
+              sourceDisk(X(0), y, j ? peach : sun) +
+              l(X(0) + 9, y, X(d), y, c, 2.6) +
+              dot(X(d), y, 4.5, c) +
+              t(X(d), y - 16, fmt(d) + ' m', c, 14) +
+              t(127, y - 15, j ? '3 mm' : '5 mm', c, 14)
+            )
+          }) +
+          (i
+            ? dash(X(1.3), 85, X(1.3), 176, edge) +
+              dim(X(1.3), 174, X(1.9), 174, edge) +
+              t(264, 197, '0.60 m', ink, 15) +
+              t(112, 193, '相差 1.5 λ', ink, 15)
+            : '') +
+          t(180, 226, i ? '反相叠加，先比较两个振幅' : '长度按路程作图 · 波长 0.40 m', ink, 14)
+        )
+      },
+      [
+        [
+          '判断相位',
+          String.raw`路程差为 $1.9-1.3=0.6\,\mathrm m$，是波长 $0.4\,\mathrm m$ 的 $1.5$ 倍。同相源传来的两列波在此反相。`,
+        ],
+        [
+          '振幅作差',
+          String.raw`一列波在波峰时，另一列到波谷。两者振幅不同，合振幅为 $|5-3|=2\,\mathrm{mm}$，不能完全抵消。`,
+        ],
+      ],
+      248
+    )
+    workFigure(
+      'P16-3_3',
+      '同相点波源相距三米，频率二赫兹，波速一点六米每秒，求连线段内加强位置',
+      (i) => {
+        const X = (x) => 39 + 94 * x
+        const spots = [[], [-3, -2, -1, 0, 1, 2, 3], [-3.5, -2.5, -1.5, -0.5, 0.5, 1.5, 2.5, 3.5]][i]
+        return (
+          panel(7, 13, 346, 128, 'slate') +
+          (i
+            ? intensityMap(16, 21, 82, 28, 4, intensity(39, 77, 3, 94, 0.8, i === 2 ? 0.5 : 0))
+            : r(16, 21, 328, 112, '#c6e5e1')) +
+          l(X(0), 77, X(3), 77, ink, 1.8) +
+          sourceDisk(X(0), 77) +
+          sourceDisk(X(3), 77, i === 2 ? peach : sun) +
+          label(44, 52, '甲', ink, 14) +
+          label(318, 52, '乙', ink, 14) +
+          spots.map((n) => o(X(1.5 + n * 0.4), 77, 4.8, white, ink, 2)).join('') +
+          (i
+            ? label(180, 119, i === 1 ? '两源同相' : '两源反相', ink, 15)
+            : label(180, 119, '2 Hz · 1.6 m/s', ink, 15)) +
+          dim(X(0), 159, X(3), 159, edge) +
+          t(180, 181, '3.0 m', ink, 14) +
+          t(
+            180,
+            211,
+            [
+              '只研究两源之间，不含两个端点',
+              '圆点为加强点 · 中点和三对对称点',
+              '中点改为减弱点 · 其余有四对加强点',
+            ][i],
+            ink,
+            14
+          ) +
+          (i ? t(180, 232, '颜色示意两列等振幅波的合振幅', edge, 14) : '')
+        )
+      },
+      [
+        [
+          '先算同相',
+          String.raw`波长为 $0.8\,\mathrm m$。从甲量起的位置为 $x$，路程差 $|2x-3|$。同相时加强的路程差为 0、0.8、1.6、2.4 米，中点只算一次，共七个点。`,
+        ],
+        [
+          '交换强弱',
+          String.raw`反相时加强的路程差为波长的半整数倍。小于 $3\,\mathrm m$ 的取值为 0.4、1.2、2.0、2.8 米。每个值都对应两点，共八个。`,
+        ],
+      ],
+      247
+    )
+    workFigure(
+      'P16-3_4',
+      '同相扬声器到测点路程差零点八五米，声速三百四十米每秒，由一百赫兹起调',
+      (i) => {
+        const x = (d) => 57 + 149 * d
+        return (
+          rep(2, (j) => {
+            const u = j ? 0.8 + 0.85 : 0.8,
+              y = 65 + j * 54
+            return (
+              loudspeaker(29, y) +
+              l(x(0), y, x(u), y, j ? blue : teal, 2.8) +
+              dot(x(u), y, 4, j ? blue : teal) +
+              r(93, y - 4, 9, 8, '#f5faf7') +
+              l(91, y + 5, 97, y - 5, edge, 1.6) +
+              l(99, y + 5, 105, y - 5, edge, 1.6)
+            )
+          }) +
+          dim(x(0.8), 35, x(1.65), 35, edge) +
+          t(239, 23, '0.85 m', ink, 15) +
+          dash(x(0.8), 35, x(0.8), 126, edge) +
+          dash(x(1.65), 35, x(1.65), 116, edge) +
+          (i
+            ? dim(x(0), 159, x(1.7), 159, teal) +
+              t(180, 182, i === 1 ? '起点频率时，半波长 1.70 m' : '首次相消时，一个波长 1.70 m', teal, 14)
+            : '') +
+          (i === 2 ? l(x(0), 159, x(0.85), 159, brick, 3.1) + dot(x(0.85), 159, 3.5, brick) : '') +
+          t(
+            180,
+            213,
+            [
+              '仅标路程差 · 两段路程均省略相同长度',
+              '起始路程差只相当于四分之一波长',
+              '升到 200 Hz 时，路程差恰为半个波长',
+            ][i],
+            ink,
+            14
+          )
+        )
+      },
+      [
+        [
+          '先定位起点',
+          String.raw`频率为 $100\,\mathrm{Hz}$ 时，$\lambda=340/100=3.40\,\mathrm m$。路程差为四分之一波长。升高频率使波长减小。`,
+        ],
+        [
+          '首次相消',
+          String.raw`两源同相、声压振幅相等。随频率升高，首次相消时 $0.85=\lambda/2$，所以 $f=340/1.70=200\,\mathrm{Hz}$。`,
+        ],
+      ],
+      228
     )
   }
 })()
@@ -70602,6 +79125,970 @@ handlers.showWork = (el) => {
         ],
       ],
       239
+    )
+  }
+
+  // P32 · One length scale per panel, with external arrows only for velocity.
+  {
+    const head = (x, y) =>
+      beamGun(x - 40, y) + charge(x - 30, y, 1, 8) + arrow(x - 19, y, x, y, ink, 2.4) + point(x, y)
+    function strip(x, y, h, w) {
+      return (
+        magnetic(x, y, w, h, false, Math.max(2, Math.round(w / 30)), 5) +
+        l(x, y, x, y + h, ink, 1.7) +
+        l(x + w, y, x + w, y + h, ink, 1.7)
+      )
+    }
+    function bend(x, y, width, R, turn = true, show = true) {
+      const passes = R > width,
+        a = passes ? Math.asin(width / R) / degree : 90
+      const u = x + Math.min(width, R),
+        v = y - R * (1 - Math.cos(a * degree))
+      let layer =
+        arc(x, y - R, R, 90, 90 - a, blue, 2.8) +
+        l(x, y - R, u, v, teal, 1.9) +
+        point(x, y - R) +
+        label(x - 15, y - R + 4, 'C', ink, 15) +
+        point(u, v)
+      if (R < width && turn)
+        return layer + arc(x, y - R, R, 0, -90, blue, 2.8) + arrow(x, y - 2 * R, x - 51, y - 2 * R, blue, 2.5)
+      return layer + (show ? arrow(u, v, ...xy(u, v, 43, -a), blue, 2.5) : '')
+    }
+    fieldFigure(
+      'P32-1',
+      '把轨迹半径和条形磁场宽度先作比较',
+      tex`正离子从左侧垂直边界射入，磁场指向纸内。图取 $r=0.75d$。圆心 C 在入射点正上方，离子走过半圆回到左边界。`,
+      (i) => {
+        const x = 112,
+          y = 180,
+          w = 93,
+          R = [0.75, 1, 1.5][i] * w
+        let art =
+          strip(x, 25, 168, w) +
+          head(x, y) +
+          bend(x, y, w, R) +
+          dim(x, 204, x + w, 204, gray) +
+          label(157, 226, 'd', gray, 15) +
+          caption(275, 54, ['r < d', 'r = d', 'r > d'][i], blue) +
+          t(275, 80, ['左侧出射', '边界相切', '右侧出射'][i], teal)
+        if (i === 2)
+          art +=
+            l(x, y - R, x, y, teal, 1.8) +
+            arc(x, y - R, 47, 90 - Math.asin(w / R) / degree, 90, brick, 2.1) +
+            label(133, 100, 'θ', brick, 15)
+        return art
+      },
+      [
+        ['到不了右侧'],
+        ['恰好相切', tex`$r=d$ 时，到达右边界的速度竖直向上。沿边界法线的速度为零，这里只画到首次接触边界。`],
+        [
+          '穿过对侧',
+          tex`$r>d$ 时，入射方向到出射方向转过的角度为 $\theta$，等于圆心角。由半径的水平投影得 $d=r\sin\theta$。`,
+        ],
+      ],
+      242
+    )
+    workFigure(
+      'P32-1_0',
+      '正粒子垂直于左侧边界向右进入磁场，轨道半径小于磁场宽度。',
+      (i) => {
+        const x = 115,
+          y = 181,
+          w = 160,
+          R = 68
+        let art =
+          strip(x, 27, 167, w) + head(x, y) + dim(x, 205, x + w, 205, gray) + label(195, 224, 'd', gray, 15)
+        if (!i) return art + label(177, 98, '磁场向里') + label(177, 124, 'r < d', blue, 16)
+        art +=
+          bend(x, y, w, R, i === 2) +
+          l(x, y - R, x, y, teal, 1.8) +
+          label(x + R / 2, y - R - 10, 'r', teal, 16) +
+          label(224, 153, 'x 最大为 r', teal)
+        if (i === 2) art += label(58, 70, '反向出射', blue) + label(211, 67, '转过 180°', blue)
+        return art
+      },
+      [
+        ['找最右点', tex`左手定则判断刚入射时的磁场力向上。由圆心 C 到最右点的距离为 $r$，小于场宽 $d$。`],
+        [
+          '沿弧找到出口',
+          '离子未接触右边界便开始向左偏转。走过半圆后从左边界出射，速度沿负 x 方向，速率不变。',
+        ],
+      ],
+      240
+    )
+    workFigure(
+      'P32-1_1',
+      '比荷一亿库仑每千克的正粒子从静止经五千伏加速，随后垂直进入零点二特斯拉磁场。',
+      (i) => {
+        if (i === 2)
+          return (
+            caption(180, 23, '磁场力提供向心力') +
+            magnetic(89, 36, 186, 141, false, 6, 4) +
+            arc(182, 105, 59, 90, -165, blue, 2.4) +
+            dot(182, 105, 4, teal) +
+            l(182, 105, 241, 105, teal, 2.1) +
+            label(213, 95, '5 cm', teal) +
+            charge(241, 105, 1, 8) +
+            arrow(241, 96, 241, 54, blue, 2.6) +
+            label(258, 71, 'v', blue) +
+            caption(180, 208, '磁场方向取向里示意 · B = 0.20 T', gray)
+          )
+        return (
+          caption(180, 23, 'q / m = 1.0 × 10⁸ C/kg') +
+          panel(54, 55, 9, 111, 'clay') +
+          panel(175, 55, 8, 47, 'azure') +
+          panel(175, 119, 8, 47, 'azure') +
+          charge(85, 110, 1, 10) +
+          polarity(59, 76, 1, white, 3) +
+          polarity(179, 77, -1, white, 3) +
+          arrow(102, 110, 225, 110, teal, 2.6) +
+          magnetic(227, 48, 99, 123, false, 3, 4) +
+          dim(58, 177, 179, 177, ink) +
+          label(118, 198, '5000 V') +
+          label(276, 194, '0.20 T', blue) +
+          (i ? label(146, 89, '10⁶ m/s', teal) : label(96, 83, '静止', gray))
+        )
+      },
+      [
+        [
+          '静电力先做功',
+          tex`$qU=mv^2/2$，故 $v=\sqrt{2(q/m)U}=1.0\times10^6\ \mathrm{m/s}$。无论磁场随后怎样弯折轨迹，静磁场均不改变该速率。`,
+        ],
+        [
+          '用速率求半径',
+          tex`入射速度垂直于磁场，$qvB=mv^2/r$。于是 $r=v/[(q/m)B]=0.050\ \mathrm m=5\ \mathrm{cm}$。`,
+        ],
+      ],
+      224
+    )
+    workFigure(
+      'P32-1_2',
+      '八百伏时轨道半径八厘米，在十二厘米宽的磁场中寻找与右界相切的加速电压。',
+      (i) => {
+        const x = 103,
+          y = 178,
+          w = 102,
+          R = i ? 102 : 68
+        let art =
+          strip(x, 21, 169, w) +
+          head(x, y) +
+          bend(x, y, w, R) +
+          dim(x, 205, x + w, 205, gray) +
+          label(154, 226, '12 cm', gray)
+        art +=
+          label(x + R / 2, y - R - 12, i ? '12 cm' : '8 cm', teal) +
+          caption(276, 63, i ? (i === 1 ? '临界相切' : 'U = 1800 V') : 'U = 800 V', blue)
+        if (i)
+          art +=
+            arc(x, y - 68, 68, 90, -90, gray, 1.4, '3 4') +
+            label(275, 109, i === 1 ? 'r = d' : '半径比 1.5', teal)
+        if (i === 2) art += label(276, 139, '电压比 2.25', teal)
+        return art
+      },
+      [
+        [
+          '半径增至场宽',
+          tex`保持磁场和入射方向不变。半径从 8 cm 增至 12 cm，速度在切点平行于右边界，法向分速度为零。虚线表示原轨迹。`,
+        ],
+        ['速度平方与电压成正比', tex`$r=mv/(qB)$ 且 $v^2=2qU/m$。因而 $U=800(12/8)^2=1800\ \mathrm V$。`],
+      ],
+      243
+    )
+    workFigure(
+      'P32-1_3',
+      '离子沿正 x 轴进入八厘米宽的磁场，右边紧邻向下的电场。',
+      (i) => {
+        if (!i)
+          return (
+            caption(180, 23, '初始加速电压 5000 V') +
+            strip(92, 36, 144, 100) +
+            head(92, 157) +
+            r(193, 36, 142, 144, warm) +
+            rep(4, (j) => arrow(211 + 35 * j, 85, 211 + 35 * j, 159, brick, 1.9)) +
+            label(143, 69, 'B = 0.10 T') +
+            label(262, 63, '2 × 10⁴ V/m', brick) +
+            dim(92, 199, 192, 199, gray) +
+            label(141, 221, '0.080 m')
+          )
+        if (i === 1 || i === 2) {
+          const x = 93,
+            y = 189,
+            R = 135,
+            b = x + 0.8 * R,
+            h = y - 0.4 * R
+          let art =
+            strip(x, 32, 169, b - x) +
+            head(x, y) +
+            l(x, y - R, x, y, teal, 2) +
+            bend(x, y, b - x, R, true, i === 1) +
+            dash(x, y - R, b, y - R, gray) +
+            label(146, 39, '8 cm') +
+            (i === 1 ? label(221, 94, '6 cm') : '') +
+            dim(224, h, 224, y, teal) +
+            label(254, 179, '4 cm', teal) +
+            label(b + 12, h + 18, 'A', blue)
+          if (i === 1)
+            art += label(98, 97, '10 cm', teal) + caption(180, 227, '圆心高 10 cm，A 点高 4 cm', teal)
+          else
+            art +=
+              arrow(b, h, b + 54, h - 72, blue, 2.6) +
+              arrow(b, h, b + 54, h, brick, 2.1) +
+              arrow(b + 54, h, b + 54, h - 72, brick, 2.1) +
+              label(292, 105, 'vᵧ', brick, 16) +
+              label(b + 50, h + 19, 'vₓ', brick, 16) +
+              caption(180, 227, '速度方向为右上 · vₓ ∶ vᵧ = 3 ∶ 4', teal)
+          return art
+        }
+        const x = 54,
+          y = 197,
+          u = 8,
+          k = 7.4,
+          b = x + u * k,
+          X = x + 32 * k,
+          Y = y - 20 * k,
+          R = 10 * k
+        return (
+          strip(x, 39, 164, u * k) +
+          r(b, 39, 329 - b, 164, warm) +
+          rep(4, (j) => arrow(b + 28 + j * 54, 144, b + 28 + j * 54, 183, '#d79b68', 1.9)) +
+          arc(x, y - R, R, 90, 90 - Math.asin(0.8) / degree, blue, 2.6) +
+          curve((z) => [b + 24 * k * z, y - k * (4 + 32 * z - 16 * z * z)], 0, 1, brick, 2.6) +
+          point(x, y) +
+          label(x - 16, y + 7, 'O') +
+          point(b, y - 0.4 * R) +
+          label(b - 10, y - 0.4 * R - 14, 'A', teal) +
+          point(X, Y) +
+          arrow(X, Y, X + 51, Y, teal, 2.7) +
+          dash(X, Y, X, y, gray) +
+          dim(x, 213, X, 213, gray) +
+          label(173, 233, '0.32 m', teal) +
+          label(278, 123, '0.20 m', teal) +
+          caption(180, 23, '最高点仍向右运动', teal)
+        )
+      },
+      [
+        [
+          '定位出磁场的点',
+          tex`加速后速率 $v=10^6\ \mathrm{m/s}$，半径 $r=v/[(q/m)B]=0.10\ \mathrm m$。由直角三角形，A 比圆心低 6 cm，故 $y_A=0.040\ \mathrm m$。`,
+        ],
+        [
+          '在切线上分解速度',
+          tex`出射方向垂直于 CA，水平与竖直分量之比为 $6:8$。故 $v_x=6\times10^5\ \mathrm{m/s}$、$v_y=8\times10^5\ \mathrm{m/s}$。`,
+        ],
+        [
+          '用电场段位移补齐坐标',
+          tex`向下加速度 $a=(q/m)E=2\times10^{12}\ \mathrm{m/s^2}$。上升至最高点用时 $v_y/a=4\times10^{-7}\ \mathrm s$。向右 0.24 m，上升 0.16 m，加上 A 的坐标得 $(0.32,0.20)\ \mathrm m$。`,
+        ],
+      ],
+      250
+    )
+    workFigure(
+      'P32-1_4',
+      '正离子由原点水平射入磁场，在上方二十厘米处切换为竖直向下的电场。',
+      (i) => {
+        const x = 121,
+          y = 196,
+          R = 83,
+          b = x + R,
+          h = y - R
+        let art =
+          magnetic(x, h, 204, 101, false, 6, 3) +
+          head(x, y) +
+          r(31, 17, 294, h - 17, warm) +
+          l(31, h, 325, h, ink, 2) +
+          l(x, h, x, 214, ink, 1.7) +
+          rep(5, (j) => arrow(47 + j * 61, 40, 47 + j * 61, 91, '#d09569', 2)) +
+          (i ? label(104, 130, 'C', teal) : '') +
+          label(107, 219, 'O') +
+          label(69, h - 12, '0.20 m', teal)
+        if (!i)
+          return (
+            art +
+            label(157, 44, '2000 V/m ↓', brick) +
+            label(248, 164, 'B = 0.020 T') +
+            label(61, 174, '400 V', gray) +
+            caption(180, 239, '先经磁场，后进电场', gray)
+          )
+        art +=
+          dot(x, h, 4, teal) +
+          l(x, h, b, h, teal, 2.1) +
+          arc(x, h, R, 90, 0, blue, 2.6) +
+          dot(b, h, 4, blue) +
+          label(220, h + 14, 'A', blue) +
+          dim(x, 210, b, 210, teal) +
+          label(159, 231, '0.20 m', teal)
+        if (i === 1)
+          art +=
+            arrow(b, h, b, h - 54, blue, 2.7) +
+            label(238, 68, '向上', blue) +
+            label(277, 164, 'r = 0.20 m', teal)
+        else
+          art +=
+            l(b, h, b, h - R, brick, 2.7) +
+            dot(b, h - R, 5, brick) +
+            label(253, h - R + 4, '首次停下', brick) +
+            dim(234, h - R, 234, h, teal) +
+            label(281, 85, '0.20 m', teal) +
+            t(259, 188, 'y = 0.40 m', teal)
+        return art
+      },
+      [
+        [
+          '用半径定位边界',
+          tex`$v=\sqrt{2(q/m)U}=2.0\times10^5\ \mathrm{m/s}$，$r=0.20\ \mathrm m$。圆心 C 恰落在两场分界线上。走过四分之一圆后，到达 $(0.20,0.20)\ \mathrm m$，速度竖直向上。`,
+        ],
+        [
+          '电场力抵消先前的功',
+          tex`入电场时没有水平分速度。磁场未做功，首次停下要满足 $qE\Delta y=qU$。再上升 $400/2000=0.20\ \mathrm m$，到达 $(0.20,0.40)\ \mathrm m$。`,
+        ],
+      ],
+      257
+    )
+  }
+
+  {
+    // Equal fields at both rods. Coordinates in the schematic describe the
+    // indicated instant, not the displacement between separate snapshots.
+    function rails(a, b, I = 0) {
+      let art = magnetic(18, 50, 324, 112, false, 9, 4)
+      for (const y of [64, 138]) art += panel(15, y, 330, 10, 'slate') + r(22, y + 2, 316, 2, ice)
+      for (const [j, x] of [a, b].entries()) {
+        art +=
+          panel(x - 7, 55, 14, 102, j ? 'azure' : 'clay') +
+          panel(x - 10, 60, 20, 14, 'ochre') +
+          panel(x - 10, 138, 20, 14, 'ochre')
+        if (I) {
+          const delta = (j ? -1 : 1) * 22 * I
+          art +=
+            l(x, 83, x, 129, ivory, 6) +
+            arrow(x, 106 - delta, x, 106 + delta, ink, 2.4) +
+            label(x + I * (j ? 19 : -19), 111, 'I', ink)
+        }
+      }
+      return art
+    }
+    function drift(x, v, c, k = 18) {
+      const w = k * v
+      return (
+        (v ? arrow(x, 43, x + w, 43, c, 2.6) : dot(x, 43, 3, c)) +
+        label(x + w / 2, 27, v ? v + ' m/s' : '静止', c)
+      )
+    }
+    fieldFigure(
+      'P32-2',
+      '让两根棒的右行速度分别改变',
+      '俯视光滑导轨，磁场向下。右棒比左棒快，两棒间距增大。俯视电流逆时针，两棒受力都指向回路内侧。',
+      (i) => {
+        const a = 90,
+          b = 244,
+          I = [1, 0, -1][i],
+          u = 3 - I,
+          v = 3 + I
+        let art = rails(a, b, I) + drift(a, u, brick) + drift(b, v, blue)
+        if (I)
+          art +=
+            arrow(a + 8 * I, 106, a + 63 * I, 106, teal, 2.8) +
+            arrow(b - 8 * I, 106, b - 63 * I, 106, teal, 2.8)
+        else art += dim(a, 105, b, 105, teal) + label((a + b) / 2, 113, '间距不变', teal)
+        return (
+          art +
+          caption(
+            180,
+            189,
+            ['间距增大 · 安培力向内', '两棒同速 · 无感应电流', '间距减小 · 安培力向外'][i],
+            teal
+          ) +
+          t(180, 218, '上方箭头为速度 · 轨间横箭头为安培力', gray, 13)
+        )
+      },
+      [
+        ['右棒较快'],
+        [
+          '两棒同速',
+          '每根棒都在切割磁感线，但两棒产生的动生电动势沿回路恰好抵消。忽略自感时，回路电流为零。',
+        ],
+        [
+          '左棒较快',
+          tex`左棒靠近右棒，面积减小，电流反向。安培力分别使快棒减速、慢棒加速。电动势大小为 $BL|v_1-v_2|$。`,
+        ],
+      ],
+      237
+    )
+    workFigure(
+      'P32-2_0',
+      '两根棒同时向右匀速移动，速率均为每秒三米。俯视图把竖直磁场取为向下。',
+      (i) => {
+        const a = 76,
+          b = 215,
+          s = 42
+        let art = rails(a, b) + drift(a, 3, brick) + drift(b, 3, blue)
+        if (i === 1) {
+          for (const x of [a, b])
+            art +=
+              tint(0.7, r(x + 8, 75, s - 8, 62, x === a ? peach : mint)) +
+              dash(x + s, 55, x + s, 153, ink, 2.2)
+          art += caption(180, 196, '一边减少的面积与另一边新增的相等', teal)
+        } else if (i === 2) {
+          for (const x of [a, b]) art += polarity(x, 86, 1, white, 4) + polarity(x, 126, -1, white, 4)
+          art += caption(180, 196, '两棒上端都为正，回路电动势为零', teal)
+        } else art += caption(180, 196, '同一竖直匀强磁场 · 取向下示意', gray)
+        return art
+      },
+      [
+        [
+          '比较同一时间扫过的面积',
+          '把两棒在同一小段时间后的位置画成虚线。左侧减少的面积等于右侧增加的面积，回路磁通量保持不变。',
+        ],
+        [
+          '沿回路看电动势',
+          '两棒上端均为正端。沿一个方向绕行，两棒给出的电动势大小相同、符号相反，总电动势为零。忽略自感时回路中没有电流。',
+        ],
+      ],
+      216
+    )
+    workFigure(
+      'P32-2_1',
+      '两棒同向，速率分别为每秒二米和五米。图取快棒在右，磁场向下示意。',
+      (i) => {
+        const a = 81,
+          b = 229
+        let art = rails(a, b, i === 2 ? 1 : 0) + drift(a, 2, brick) + drift(b, 5, blue)
+        if (!i)
+          return (
+            art +
+            label(157, 97, '0.80 T') +
+            label(157, 122, '总计 0.60 Ω') +
+            dim(45, 69, 45, 143, ink) +
+            label(47, 113, '0.5 m') +
+            caption(180, 199, '示意 · 右棒较快，磁场取向下', gray)
+          )
+        if (i === 1)
+          return (
+            art +
+            dim(b + 36, 169, b + 90, 169, teal) +
+            dash(b + 36, 43, b + 36, 174, gray) +
+            dash(b + 90, 43, b + 90, 174, gray) +
+            caption(179, 203, '相对速率 3 m/s · 电动势 1.2 V', teal)
+          )
+        return art + label(156, 110, '2.0 A', teal, 16) + caption(180, 203, '1.2 V ÷ 0.60 Ω = 2.0 A', teal)
+      },
+      [
+        [
+          '先算间距变化率',
+          tex`同向时相对速率为 $5-2=3\ \mathrm{m/s}$。电动势大小为 $BL\Delta v=0.80\times0.50\times3=1.2\ \mathrm V$。`,
+        ],
+        [
+          '除以总电阻',
+          tex`两棒所在的回路只有一股电流，$I=1.2/0.60=2.0\ \mathrm A$。若换成左棒较快，电流方向会变，大小不变。`,
+        ],
+      ],
+      222
+    )
+    const bar = (x, y, w, c, s) => r(x, y - 13, w, 26, c) + t(x + w / 2, y + 5, s, white, 13)
+    workFigure(
+      'P32-2_2',
+      '两棒质量各零点五千克，左棒静止，右棒以每秒六米向右滑动。',
+      (i) => {
+        if (!i)
+          return (
+            rails(80, 207) +
+            drift(80, 0, brick) +
+            drift(207, 6, blue) +
+            t(80, 187, '0.50 kg', brick) +
+            t(207, 187, '0.50 kg', blue) +
+            t(183, 217, '俯视 · 竖直磁场取向下示意', gray, 13)
+          )
+        if (i === 1) {
+          const X = (u) => 49 + 61 * u,
+            Y = (v) => 168 - 20 * v
+          return (
+            axis(49, 168, 331, 21, '', '') +
+            t(101, 22, 'v / (m/s)', gray) +
+            t(324, 190, 't', gray) +
+            rep(3, (j) => t(29, Y(3 * j) + 5, 3 * j, gray)) +
+            dash(49, 108, 310, 108, teal) +
+            curve((u) => [X(u), Y(3 + 3 * Math.exp(-u))], 0, 4.4, blue, 2.5) +
+            curve((u) => [X(u), Y(3 - 3 * Math.exp(-u))], 0, 4.4, brick, 2.5) +
+            label(194, 61, '右棒', blue) +
+            label(194, 146, '左棒', brick) +
+            caption(180, 214, '趋近同速 3 m/s · 时间轴示意', teal)
+          )
+        }
+        return (
+          caption(180, 26, '动能与焦耳热 · J') +
+          t(45, 74, '初始') +
+          t(45, 143, '极限') +
+          bar(81, 69, 252, blue, '右棒动能 9') +
+          bar(81, 138, 126, teal, '总动能 4.5') +
+          bar(207, 138, 126, brick, '热量 4.5') +
+          caption(180, 199, '仍有平动动能，回路共发热 4.5 J', teal)
+        )
+      },
+      [
+        [
+          '先用动量守恒',
+          tex`两棒安培力大小相等、方向相反。总动量始终为 $0.50\times6=3\ \mathrm{kg\cdot m/s}$，总质量为 1 kg，共同速度趋于 3 m/s。`,
+        ],
+        [
+          '扣掉共同平动动能',
+          tex`末动能趋于 $1.0\times3^2/2=4.5\ \mathrm J$。初动能为 9 J，减少的 4.5 J 全部转化为焦耳热。`,
+        ],
+      ],
+      235
+    )
+    workFigure(
+      'P32-2_3',
+      '质量和电阻不同的两棒跨放在导轨上，右棒向右，左棒静止，磁场向下。',
+      (i) => {
+        const a = 90,
+          b = 225
+        if (i === 0)
+          return (
+            rails(a, b) +
+            drift(a, 0, brick) +
+            drift(b, 10, blue, 10) +
+            label(159, 96, '0.50 T') +
+            label(157, 122, '轨距 0.80 m', gray, 13) +
+            t(a, 193, '0.30 kg · 0.60 Ω', brick) +
+            t(b + 36, 193, '0.20 kg · 0.20 Ω', blue)
+          )
+        if (i === 1)
+          return (
+            rails(a, b) +
+            drift(a, 4, brick) +
+            drift(b, 4, blue) +
+            label(155, 97, '质量和') +
+            label(155, 122, '0.50 kg') +
+            caption(180, 202, '极限同速 · 向右 4 m/s', teal)
+          )
+        if (i === 2)
+          return (
+            caption(180, 27, '从初动能中分出热量 · J') +
+            bar(30, 67, 300, blue, '初始动能 10') +
+            bar(30, 117, 120, teal, '动能 4') +
+            bar(150, 117, 180, brick, '总热量 6') +
+            bar(150, 164, 135, brick, '左棒 4.5') +
+            bar(285, 164, 45, blue, '1.5') +
+            t(180, 209, '热量按电阻比 3 ∶ 1 分配', teal)
+          )
+        if (i === 3)
+          return (
+            rails(a, b, 1) +
+            caption(180, 23, '初始时刻 · 回路面积增大') +
+            arrow(a + 8, 106, a + 56, 106, teal, 2.7) +
+            arrow(b - 8, 106, b - 56, 106, teal, 2.7) +
+            t(180, 190, '左棒冲量 1.2 N·s = BLq', teal) +
+            caption(180, 218, '通过电荷量 3 C', teal)
+          )
+        return (
+          caption(180, 23, '把左棒位置对齐 · 比较相对位移') +
+          rails(64, 307) +
+          dash(159, 49, 159, 158, gray, 2.2) +
+          tint(0.68, r(160, 74, 140, 64, mint)) +
+          label(230, 111, '新增面积', teal) +
+          dim(159, 177, 307, 177, teal) +
+          t(234, 197, '6 m', teal) +
+          caption(180, 225, '初始间距取示意 · 增量由磁通量求', gray)
+        )
+      },
+      [
+        [
+          '求极限速度',
+          tex`图中先只标出速度。总动量守恒，极限共同速度为 $0.20\times10/(0.20+0.30)=4\ \mathrm{m/s}$。`,
+        ],
+        [
+          '热量按电阻比分配',
+          tex`总热量为 $10-0.50\times4^2/2=6\ \mathrm J$，两棒串联，右棒发热为 $6\times0.20/0.80=1.5\ \mathrm J$。`,
+        ],
+        [
+          '从任一棒的冲量反推电荷量',
+          tex`左棒动量增量为 $0.30\times4=1.2\ \mathrm{kg\cdot m/s}$。安培力冲量为 $BLq$，故 $q=1.2/(0.50\times0.80)=3\ \mathrm C$。`,
+        ],
+        [
+          '换成间距增量',
+          tex`相对左棒，右棒从虚线处向右移动。由 $q=BL\Delta x/R_{\text{总}}$ 得 $\Delta x=3\times0.80/(0.50\times0.80)=6\ \mathrm m$。`,
+        ],
+      ],
+      242
+    )
+    workFigure(
+      'P32-2_4',
+      '左棒原来静止，右棒初速向右六米每秒。指定时刻累计电荷量为零点八库仑。',
+      (i) => {
+        const a = 83,
+          b = 222
+        if (i < 2)
+          return (
+            rails(a, b, i) +
+            drift(a, 0, brick) +
+            drift(b, 6, blue, 17) +
+            (i
+              ? arrow(a + 9, 106, a + 59, 106, teal, 2.8) + arrow(b - 9, 106, b - 59, 106, teal, 2.8)
+              : label(150, 94, '0.50 T') + label(150, 121, '轨距 1.0 m', gray, 13)) +
+            t(a, 185, '0.20 kg', brick) +
+            t(b, 185, '0.40 kg', blue) +
+            caption(
+              180,
+              219,
+              i ? '两棒冲量等大反向 · 各为 0.40 N·s' : '初态 · 考察到通过 0.80 C 时',
+              i ? teal : gray
+            )
+          )
+        if (i === 2)
+          return (
+            rails(a, b, 1) +
+            drift(a, 2, brick) +
+            drift(b, 5, blue, 18) +
+            label(154, 115, '仍有电流', teal) +
+            caption(180, 199, '此时两棒尚未同速', teal)
+          )
+        return (
+          caption(180, 23, '能量分配 · 单位 J') +
+          bar(36, 67, 288, blue, '初动能 7.2') +
+          bar(36, 139, 200, blue, '右棒动能 5.0') +
+          r(236, 126, 16, 26, teal) +
+          bar(252, 139, 72, brick, '热量 1.8') +
+          p('M244 154V184H204', teal, 1.6) +
+          t(155, 189, '左棒动能 0.4', teal) +
+          caption(180, 223, '7.2 − 5.0 − 0.4 = 1.8 J', teal)
+        )
+      },
+      [
+        [
+          '把电荷量换成冲量',
+          tex`两棒所受安培力等大反向，冲量大小均为 $BLq=0.50\times1.0\times0.80=0.40\ \mathrm{N\cdot s}$。图中仍画初速，上方为速度，轨间为受力方向。`,
+        ],
+        [
+          '逐棒更新速度',
+          tex`右棒速度减至 $6-0.40/0.40=5\ \mathrm{m/s}$，左棒速度增至 $0.40/0.20=2\ \mathrm{m/s}$。不能在此刻套用极限同速条件。`,
+        ],
+        [
+          '扣掉两棒现有动能',
+          tex`初动能 $0.40\times6^2/2=7.2\ \mathrm J$。右棒仍有 5.0 J，左棒已有 0.4 J，此前发热 1.8 J。`,
+        ],
+      ],
+      239
+    )
+  }
+
+  // P33 · Distinguish the quantity on each axis, the fitted line and
+  // the region that can actually be accessed without exceeding the range.
+  {
+    function series(extra = false, zero = false) {
+      return (
+        trace('M45 65H315V161H45Z') +
+        dc(120, 65) +
+        t(120, 35, 'E') +
+        res(225, 65, 'r') +
+        gauge(99, 161, 'A', blue) +
+        res(extra ? 264 : 216, 161, zero ? '0 Ω' : 'R', 61, teal) +
+        (extra ? res(183, 161, 'R₀', 56, brick) : '') +
+        arrow(45, 85, 45, 140, blue, 2.5) +
+        label(66, 118, 'I', blue)
+      )
+    }
+    const axes = (h, k, y = 181) =>
+      axis(61, y, 337, 23, '', '') + t(106, 21, k, gray) + t(294, y + 39, h, gray)
+    fieldFigure(
+      'P33-2',
+      '同一组数据，怎样把曲线变直',
+      '示例电池电动势 3 V，全部固定串联电阻共 2 Ω，电阻箱读数为 R。先画电流随 R 的变化。只在允许电流范围内采集数据，图中只取 R 为 4 至 10 Ω 的区间。',
+      (i) => {
+        const X = (t) => 61 + 24.5 * t,
+          Y = (n) => 179 - n * (i ? 34 : 225),
+          value = (t) => (i ? (2 + t) / 3 : 3 / (2 + t))
+        let art =
+          axes('R / Ω', i ? '(1/I) / A⁻¹' : 'I / A', 179) +
+          curve((t) => [X(t), Y(value(t))], 4, 10, teal, 2.6)
+        for (const x of [4, 6, 8, 10]) {
+          art += dot(X(x), Y(value(x)), 4.1, blue) + t(X(x), 199, x)
+        }
+        for (const v of i ? [2, 4] : [0.25, 0.5]) {
+          const x = i ? 3 * v - 2 : 3 / v - 2
+          art += dash(61, Y(v), X(x), Y(v), gray) + t(32, Y(v) + 5, round(v), blue)
+        }
+        if (i === 2)
+          art +=
+            dash(61, Y(value(0)), X(4), Y(2), rust, 2.1) +
+            dot(61, Y(value(0)), 3.9, rust) +
+            label(32, Y(value(0)) + 5, '2/3', rust) +
+            label(217, 153, '斜率 1/3', teal)
+        return (
+          art +
+          caption(
+            180,
+            241,
+            ['R 增大，电流减小', '对电流取倒数，数据点共线', '虚线向左延长 · 读纵截距'][i],
+            teal
+          )
+        )
+      },
+      [
+        ['电流作纵轴'],
+        [
+          '改用电流倒数',
+          tex`原式为 $I=3/(R+2)$。对电流取倒数后，$1/I=R/3+2/3$，横坐标不动，纵坐标随 R 均匀增加。`,
+        ],
+        [
+          '读两个系数',
+          tex`斜率 $1/3\ \mathrm{V^{-1}}$ 给出电动势 3 V。截距除以斜率得 2 Ω，代表内阻和所有外接固定串联电阻之和。截距由拟合外推。`,
+        ],
+      ],
+      259
+    )
+    workFigure(
+      'P33-2_0',
+      '电源、内阻、理想电流表与电阻箱串联，多次改变电阻箱的阻值。',
+      (i) => {
+        if (!i) return series() + caption(180, 207, '记录数据对 R、I · 寻找斜率 1 / E')
+        if (i === 1)
+          return (
+            axes('R', 'I', 169) +
+            curve((t) => [61 + t, 169 - (133 * 68) / (68 + t)], 0, 253, teal, 2.6) +
+            label(232, 80, 'I = E / (R + r)', teal, 16) +
+            caption(180, 219, '直接画 I 随 R 的变化是曲线', gray)
+          )
+        return (
+          axes('R', '1 / I', 169) +
+          l(61, 137, 313, 39, teal, 2.7) +
+          dot(61, 137, 4, teal) +
+          p('M61 137H313V39', gray, 1.6, 'none', '4 4') +
+          label(34, 143, 'r / E', teal) +
+          label(217, 112, '斜率 1 / E', blue) +
+          caption(180, 219, '1 / I = R / E + r / E', teal)
+        )
+      },
+      [
+        ['先看为什么弯曲', tex`由闭合电路欧姆定律 $I=E/(R+r)$。电阻箱读数在分母，$I$ 与 $R$ 不是线性关系。`],
+        [
+          '取倒数后比较系数',
+          tex`$1/I=R/E+r/E$。把 $R$ 放在横轴，$1/I$ 放在纵轴，斜率就是 $1/E$。互换两轴，斜率就成了 $E$。`,
+        ],
+      ],
+      236
+    )
+    workFigure(
+      'P33-2_1',
+      '拟合直线以电阻箱读数为横坐标，电流倒数为纵坐标，斜率零点五零，纵截距零点三零。',
+      (i) => {
+        const X = (R) => 90 + 100 * R,
+          Y = (v) => 171 - 84 * v
+        let art =
+          axis(90, 171, 336, 18, '', '', 178, 15) +
+          t(142, 19, '(1/I) / A⁻¹', gray) +
+          t(308, 199, 'R / Ω', gray) +
+          l(90, Y(0.3), X(2.4), Y(1.5), teal, 2.6) +
+          dot(90, Y(0.3), 4, teal) +
+          t(61, Y(0.3) + 4, '0.30', teal)
+        if (!i)
+          return (
+            art +
+            label(182, 66, 'k = 0.50 V⁻¹', blue) +
+            caption(180, 221, '电流表理想 · 无其他串联电阻', gray)
+          )
+        if (i === 1)
+          return (
+            art +
+            p(`M90 ${Y(0.3)}H${X(2.4)}V${Y(1.5)}`, gray, 1.6, 'none', '4 4') +
+            label(238, 125, 'k = 1 / E', blue) +
+            caption(180, 222, 'b = r / E · k = 1 / E', teal)
+          )
+        return (
+          art +
+          dash(90, Y(0.3), 30, 171, rust, 2.1) +
+          dot(30, 171, 4, rust) +
+          t(44, 195, '−0.60', rust) +
+          label(184, 58, 'r = b / k', blue, 16) +
+          caption(180, 221, '0.30 ÷ 0.50 = 0.60 Ω', teal)
+        )
+      },
+      [
+        ['让斜率和纵截距对应同一电路', tex`$1/I=R/E+r/E$，故斜率为 $k=1/E$，纵截距为 $b=r/E$。`],
+        [
+          '用比值消去电动势',
+          tex`$r=b/k=0.60\ \Omega$。横轴负半轴的虚线只表示数学延长，横截距为 $-r$，不要求电阻箱接负电阻。`,
+        ],
+      ],
+      239
+    )
+    workFigure(
+      'P33-2_2',
+      '为三伏电池和零点三安量程电流表的串联回路选择保护电阻。',
+      (i) => {
+        if (i === 2)
+          return (
+            caption(180, 26, '电阻箱调至零 · 所需总电阻 10 Ω') +
+            r(30, 86, 30, 38, ink) +
+            r(60, 86, 15, 38, blue) +
+            r(75, 86, 255, 38, brick) +
+            t(204, 110, '保护电阻至少 8.5 Ω', white) +
+            p('M45 85V58H90', ink, 1.7) +
+            t(137, 62, '内阻 1 Ω') +
+            p('M67 126V150H109', blue, 1.7) +
+            t(175, 154, '表内阻 0.50 Ω', blue) +
+            caption(180, 204, '所有串联电阻合计 · 电流不超 0.30 A', teal)
+          )
+        return (
+          series(true, !!i) +
+          t(167, 35, '3.0 V', teal) +
+          t(224, 36, '1 Ω') +
+          t(130, 111, '表内阻 0.50 Ω', blue) +
+          caption(180, 211, i ? '最大电流对应电阻箱调至零' : '电阻箱可调至零 · 量程 0.30 A', i ? teal : gray)
+        )
+      },
+      [
+        [
+          '按最小回路电阻验算',
+          tex`电阻箱读数最小时电流最大。为不超过量程，回路总电阻至少为 $3.0/0.30=10\ \Omega$。`,
+        ],
+        [
+          '扣除已有串联电阻',
+          tex`电池内阻与表内阻也起限流作用。保护电阻至少为 $10-1.0-0.50=8.5\ \Omega$。实际接通前从电阻箱较大阻值开始。`,
+        ],
+      ],
+      229
+    )
+    workFigure(
+      'P33-2_3',
+      '横轴为电流倒数，纵轴为电阻箱读数。直线经过三与四、五与十二这两组数据。',
+      (i) => {
+        if (i === 3)
+          return (
+            caption(180, 24, '电阻箱为零时 · 固定电阻共 8 Ω') +
+            r(32, 60, 74, 32, ink) +
+            r(106, 60, 37, 32, blue) +
+            r(143, 60, 185, 32, brick) +
+            t(69, 81, '2 Ω', white) +
+            t(125, 81, '1 Ω', white, 13) +
+            t(235, 81, '保护 5 Ω', white) +
+            t(67, 116, '内阻') +
+            t(131, 116, '表内阻', blue) +
+            dial(180, 170, 1, 1) +
+            caption(180, 225, '4.0 V ÷ 8.0 Ω = 0.50 A · 恰达量程', teal)
+          )
+        const X = (n) => 61 + 48 * n,
+          Y = (v) => 133 - 7.8 * v,
+          x1 = X(3),
+          x2 = X(5),
+          y1 = Y(4),
+          y2 = Y(12)
+        let art =
+          axis(61, 133, 337, 16, '', '', 205) +
+          t(103, 18, 'R / Ω', gray) +
+          t(275, 184, '(1/I) / A⁻¹', gray) +
+          l(x1, y1, x2, y2, teal, 2.7)
+        for (const [a, b] of [
+          [3, 4],
+          [5, 12],
+        ])
+          art +=
+            dash(61, Y(b), X(a), Y(b), gray) +
+            dash(X(a), Y(b), X(a), 133, gray) +
+            t(37, Y(b) + 5, b, gray) +
+            t(X(a), 155, a, gray) +
+            dot(X(a), Y(b), 4, teal)
+        if (!i) return art + caption(180, 225, '保护电阻 5 Ω · 表内阻 1 Ω')
+        if (i === 1)
+          return (
+            art +
+            dash(x1, y1, x2, y1, blue, 2.1) +
+            l(x2, y2, x2, y1, blue, 2.1) +
+            label(255, 94, 'Δx = 2', blue) +
+            t(323, 75, '8', blue) +
+            caption(180, 225, '斜率为 8 / 2 = 4.0 V', teal)
+          )
+        return (
+          art +
+          dash(61, Y(-8), x1, y1, rust, 2.2) +
+          dot(61, Y(-8), 4, rust) +
+          t(31, Y(-8) + 4, '−8', rust) +
+          t(132, 208, '截距 −8 Ω', rust) +
+          caption(180, 234, '电池内阻 8 − 5 − 1 = 2 Ω', teal)
+        )
+      },
+      [
+        [
+          '先确认谁是纵轴',
+          tex`本题拟合 $R=E(1/I)-(r+R_0+R_a)$，斜率直接给电动势，$E=(12-4)/(5-3)=4.0\ \mathrm V$。`,
+        ],
+        [
+          '外推负截距',
+          tex`纵截距 $4-4\times3=-8\ \Omega$。故 $r=8-5-1=2\ \Omega$。若漏掉表内阻，内阻会算成 3 Ω，电动势仍由斜率给出。`,
+        ],
+        [
+          '检查最大电流',
+          tex`电阻箱调至零时，回路电流为 $4/8=0.50\ \mathrm A$，恰达量程。实际接通前仍从电阻箱较大阻值开始。`,
+        ],
+      ],
+      254
+    )
+    workFigure(
+      'P33-2_4',
+      '恒压源与六千欧定值电阻串联，电压表和电阻箱组成并联负载。',
+      (i) => {
+        if (i === 2)
+          return (
+            caption(180, 22, '以 1/R 为横坐标') +
+            axis(56, 174, 331, 53, '', '') +
+            t(105, 50, '(1/U) / V⁻¹', gray) +
+            t(286, 199, '(1/R) / Ω⁻¹', gray) +
+            l(56, 140, 309, 55, teal, 2.7) +
+            dot(56, 140, 4, teal) +
+            t(28, 144, '0.20', teal) +
+            label(208, 139, '斜率 6000 / E = 1000', blue) +
+            caption(180, 229, 'E = 6.0 V · Rᵥ = 30 kΩ', teal)
+          )
+        let art =
+          trace('M43 67H314V188H43Z M43 126H314') +
+          dc(115, 67) +
+          res(229, 67, '6 kΩ', 69, brick) +
+          gauge(177, 126, 'V', blue) +
+          res(177, 188, 'R', 63, teal) +
+          point(43, 126) +
+          point(314, 126) +
+          t(114, 33, i === 3 ? '6.0 V' : 'E')
+        if (i)
+          art +=
+            arrow(43, 73, 43, 113, ink, 2.6) +
+            arrow(78, 126, 133, 126, blue, 2.4) +
+            label(102, 115, i === 3 ? '30 kΩ' : 'U / Rᵥ', blue)
+        if (i === 1) art += arrow(43, 141, 43, 181, teal, 2.4) + t(81, 166, 'U / R', teal)
+        if (i === 3)
+          art +=
+            r(65, 180, 41, 14, '#f5faf7') +
+            terminal(65, 188) +
+            terminal(106, 188) +
+            l(66, 184, 97, 166, ink, 2.2) +
+            t(229, 111, '5.0 V', blue)
+        return (
+          art +
+          caption(
+            180,
+            230,
+            i === 3
+              ? '只断开电阻箱 · 电压表仍接通'
+              : i
+                ? '两支路电流相加后流过 6 kΩ'
+                : '1 / U = 0.20 + 1000 / R',
+            i ? teal : ink
+          )
+        )
+      },
+      [
+        [
+          '还原并联电流',
+          tex`两支路电压同为 $U$。由 $E=U+6000(U/R+U/R_v)$，两边同除以 $EU$，得到 $1/U=(1+6000/R_v)/E+(6000/E)(1/R)$。`,
+        ],
+        [
+          '逐项比较',
+          tex`先由斜率 $6000/E=1000$ 求得 $E=6.0\ \mathrm V$。再由截距 $(1+6000/R_v)/6=0.20$，得 $R_v=30\ \mathrm{k}\Omega$。`,
+        ],
+        [
+          '用断开状态验证截距',
+          tex`只断开电阻箱相当于 $1/R=0$。此时 $1/U=0.20\ \mathrm{V^{-1}}$，读数为 5.0 V，与 30 kΩ 和 6 kΩ 串联分压的结果相符。`,
+        ],
+      ],
+      248
     )
   }
 })()
@@ -93683,6 +103170,72 @@ const guideChem = (() => {
     arrowNote(x, y, x2, word, c) + (after ? t((x + x2) / 2, y + 19, after, edge, 13) : '')
   return { node, twin, aqua, vial, balance, out, funnel, arrowNote, fraction, sign }
 })()
+// Carbon skeletons stay in the same coordinate system before and after
+// submission. Colours can change without moving the atoms being compared.
+const guideOrganic = (() => {
+  const { ink, edge, brick, teal, ice, fog, rep, l, chip, t, ball } = islandInk
+  const { species, bond, ring } = inkBonds
+  const benzene = (x, y, R = 30, start = -90, c = ink, emphasis = c) =>
+    ring(x, y, R, [0, 2, 4], c, emphasis, start)
+  // A bond stops short of a group label. The gap is measured separately
+  // at both ends so longer condensed formulas never sit on a bond.
+  const links = (x, y, parts, step = 62, colors = [], powers = [], size = 16) => {
+    const span = (s) =>
+      [...s].reduce((sum, k) => sum + size * (/[A-Z]/.test(k) ? 0.73 : /[a-z]/.test(k) ? 0.52 : 0.38), 0) /
+        2 +
+      2
+    let s = ''
+    const inc = (i) => (Array.isArray(step) ? step[i] : step)
+    for (const [i, z] of parts.entries()) {
+      const c = colors[i] || ink
+      s += species(x, y, z, c, size)
+      if (i + 1 < parts.length) {
+        s += bond(x + span(z), y, x + inc(i) - span(parts[i + 1]), y, powers[i] || 1, edge)
+        x += inc(i)
+      }
+    }
+    return s
+  }
+  const carbonyl = (
+    x,
+    y,
+    halves = ['H₃C', 'OH'],
+    show = false,
+    step = 50,
+    size = 16,
+    h = 38,
+    emphasis = brick
+  ) => {
+    const c = show ? emphasis : ink
+    return (
+      (show ? chip(x - 16, y - h - 14, 32, h + 29, ice) : '') +
+      links(
+        x - (Array.isArray(step) ? step[0] : step),
+        y,
+        [halves[0], 'C', halves[1]],
+        step,
+        [ink, c, ink],
+        [],
+        size
+      ) +
+      bond(x, y - size * 0.68, x, y - h + size * 0.68, 2, c, 5, 1.8) +
+      species(x, y - h, 'O', c, size)
+    )
+  }
+  const part = (x, y, str, c = teal, bg = fog, w = 55, size = 15) =>
+    chip(x - w / 2, y - 14, w, 28, bg) + t(x, y + 5, str, c, size)
+  const strand = (x, y, count, a = 34, c = 'slate', size = 11) => {
+    return rep(count, (j) => {
+      const u = x + j * a,
+        v = y + (j % 2 ? 1 : -1) * a * 0.23
+      return (
+        (j < count - 1 ? l(u, v, u + a, 2 * y - v, edge, 2.4) : '') +
+        ball(u, v, size, Array.isArray(c) ? c[j] : c)
+      )
+    })
+  }
+  return { benzene, links, carbonyl, part, strand }
+})()
 ;
 // guide-sketch-motion.js
 'use strict'
@@ -105465,202 +115018,417 @@ const guideChem = (() => {
 'use strict'
 ;(() => {
   const {
-    t,
-    l,
-    p,
-    g,
-    rep,
-    arrow,
     ink,
-    teal,
-    rust,
-    sky,
-    pale,
+    edge,
     gray,
+    ivory,
+    teal,
+    fog,
+    ice,
     blue,
+    brick,
     warm,
-    lab,
-    draw,
+    plum,
+    lilac,
+    rep,
+    l,
+    o,
+    g,
+    t,
+    label,
+    chip,
     dash,
-    guide,
-    axis,
-    atom,
-    bond,
-    sample,
-    scale,
-    fen,
-    linePart,
-    chain,
-    branch,
-    ester,
-  } = guideKit
-  draw(
+    arrow,
+    brace,
+    curve,
+    xy,
+    ball,
+  } = islandInk
+
+  const { face } = benchInk
+
+  const { read, proof } = studyInk
+
+  const { node, aqua, balance, sign } = guideChem
+  const { bond, species } = inkBonds
+
+  const { benzene, links, carbonyl, strand } = guideOrganic
+
+  read(
     'CO11a',
-    '由仅含碳氢氧的样品质量与两种燃烧产物的质量反求组成',
-    () =>
-      scale(91, 126, '4.6 g') +
-      sample(91, 80, 'C / H / O', 88, 46) +
-      guide(157, 22, '完全燃烧') +
-      rep(2, (i) => {
-        const y = 45 + 68 * i
-        return arrow(148, 77, 212, y, gray) + lab(274, y, i ? '5.4 g H₂O' : '8.8 g CO₂', 111, !!i)
-      })
+    '样品完全燃烧后分别由二氧化碳和水的质量追溯碳氢两元素',
+    '用原样品质量减掉碳和氢的质量得到氧，三种原子的物质的量之比为二比六比一',
+    (show) => {
+      return (
+        balance(76, 99, '4.6 g', '#efa54f', 16) +
+        t(76, 125, show ? '氧 1.6 g' : '样品 C、H、O', teal, 14) +
+        rep(2, (j) => {
+          const y = 43 + 66 * j
+          return (
+            arrow(144, 74, 173, y, edge, 1.9) +
+            chip(179, y - 31, 168, 60, j ? ice : warm) +
+            (j
+              ? aqua(210, y, 1.2, 180)
+              : rep(3, (k) => ball(191 + 17 * k, y, 10, k === 1 ? 'slate' : 'clay'))) +
+            t(285, y - 6, j ? 'H₂O  5.4 g' : 'CO₂  8.8 g', edge, 14) +
+            t(
+              284,
+              y + 17,
+              show ? (j ? 'H  0.60 mol' : 'C  0.20 mol') : j ? '氢有多少？' : '碳有多少？',
+              teal,
+              14
+            )
+          )
+        }) +
+        proof(show, '燃烧时还通入了氧气，样品中的氧应怎样求？', '样品中氧为 0.10 mol，C、H、O 个数比为 2∶6∶1')
+      )
+    }
   )
-  draw(
+  read(
     'CO11b',
-    '最简式给出原子个数比，单电荷分子离子给出相对分子质量',
-    () =>
-      lab(89, 62, '(CH₂O)ₙ', 113) +
-      guide(89, 112, '最简式 CH₂O') +
-      axis(192, 93, 292, 20, '', '') +
-      l(259, 93, 259, 32, rust, 2.6) +
-      guide(260, 24, '分子离子', rust) +
-      guide(260, 114, '90') +
-      guide(312, 112, 'm/z'),
-    138
+    '有机物最简式为 CH₂O，相对分子质量为九十，确定要把各元素原子数扩大到几倍',
+    '最简式的式量为三十，乘以三得到九十，分子式为 C₃H₆O₃',
+    (show) => {
+      return (
+        face(17, 10, 126, 133, 'slate', ivory) +
+        t(80, 34, '最简式 CH₂O', edge, 14) +
+        rep(show ? 3 : 1, (k) => rep(4, (i) => node(41 + 26 * i, show ? 59 + 31 * k : 85, 'CHHO'[i], 12))) +
+        (show ? sign(155, 81, 208, '× 3') : sign(155, 81, 208, '× ?')) +
+        t(277, 41, '相对分子质量', edge, 14) +
+        t(277, 85, show ? '90 ÷ 30 = 3' : '90', teal, 18) +
+        t(277, 126, show ? 'C₃H₆O₃' : '(CH₂O)ₙ', ink, 18) +
+        proof(show, '按排计数，圆球的位置不代表原子连接方式', '每排 1 个 C、2 个 H、1 个 O，三个数都乘 3')
+      )
+    }
   )
-  draw(
+  read(
     'CO11c',
-    '拆出分子式中碳、氢和氧的原子个数',
-    () =>
-      t(175, 29, 'C₈H₈O₂', ink, 18) +
-      rep(3, (i) => {
-        const x = 66 + i * 113
-        return (
-          atom(x, 71, ['C', 'H', 'O'][i], 16, [teal, blue, rust][i], [pale, sky, warm][i]) +
-          t(x, 120, ['8', '8', '2'][i])
-        )
-      }),
-    138
+    '把 C₈H₈O₂ 与相同碳数的饱和链烷烃比较氢数，氧不影响计算',
+    '饱和参照物有十八个氢，比样品多十个氢，每少两个氢对应一个不饱和度',
+    (show) => {
+      return (
+        rep(2, (j) => {
+          const y = 56 + 58 * j
+          return (
+            t(53, y + 5, j ? 'C₈H₈O₂' : show ? 'C₈H₁₈' : '烷烃 C₈Hₙ', ink, 14) +
+            rep(18, (k) => {
+              const x = 108 + (k >> 1) * 27,
+                v = y + (k % 2 ? 11 : -11)
+              return !show && !j
+                ? k === 0
+                  ? strand(110, y, 8, 29, 'azure', 9) + t(219, 86, '氢原子数？', edge, 13)
+                  : ''
+                : j && k >= 8
+                  ? show
+                    ? o(x, v, 8, warm, brick, 1.3)
+                    : ''
+                  : ball(x, v, 8, 'slate')
+            })
+          )
+        }) +
+        t(217, 20, show ? '1 对空位表示少 2 个 H' : '按氢原子个数对照', teal, 14) +
+        proof(show, '先求相同碳数的链烷烃最多能带多少个氢', '(18 − 8) ÷ 2 = 5，氧不改变饱和氢数的计算')
+      )
+    }
   )
-  draw(
+  read(
     'CO11d',
-    '简化红外图，显示羧酸的羟基宽吸收与羰基的强吸收',
-    () =>
-      arrow(35, 107, 328, 107, ink) +
-      arrow(35, 107, 35, 15, ink) +
-      t(19, 26, 'T') +
-      p(
-        'M41 28L74 29C98 30 101 77 141 74S181 30 204 27H257Q266 27 270 87Q274 95 278 48Q280 28 285 28H318',
-        teal,
-        2.2
-      ) +
-      guide(135, 54, 'O—H') +
-      guide(236, 79, 'C＝O', rust) +
-      guide(99, 128, '3300') +
-      guide(187, 128, '2500') +
-      guide(272, 128, '1710') +
-      guide(324, 128, 'cm⁻¹') +
-      rep(3, (i) => l([99, 187, 272][i], 107, [99, 187, 272][i], 113, gray, 1)),
-    145
+    '比较乙酸和甲酸甲酯的结构，样品的红外光谱有羰基吸收及羧酸羟基宽峰',
+    '两者都有羰基，只有乙酸还含羧酸羟基，宽峰提供区分依据',
+    (show) => {
+      return (
+        face(10, 8, 340, 61, 'slate', ivory) +
+        curve(
+          (x) => [x, 24 + 29 * Math.exp(-((x - 88) ** 2 / 820)) + 33 * Math.exp(-((x - 222) ** 2 / 24))],
+          23,
+          338,
+          edge,
+          2,
+          130
+        ) +
+        label(88, 42, 'O—H', show ? brick : teal, 13) +
+        label(256, 47, 'C＝O', teal, 13) +
+        (show ? chip(121, 108, 43, 31, warm) : '') +
+        carbonyl(89, 128, ['H₃C', 'OH'], false, 51) +
+        carbonyl(247, 128, ['H', 'OCH₃'], false, [36, 58]) +
+        (show ? l(126, 141, 156, 141, brick, 2.6) + l(280, 141, 330, 141, gray, 1.5, '4 3') : '') +
+        proof(show, '红外特征峰示意，羰基吸收能否区分这两者？', '只有乙酸有羧酸羟基，与 O—H 宽峰相符')
+      )
+    }
   )
-  draw(
+  read(
     'CO11e',
-    '展开酯的结构，比较不同位置上氢原子的化学环境',
-    () => ester(180, 74) + guide(180, 120, '¹H NMR　忽略偶然重叠'),
-    139
+    '乙酸乙酯的结构中有两个甲基和一个亚甲基，忽略信号的偶然重叠',
+    '乙酰基的甲基和乙基的甲基所连基团不同，三组信号的积分比为三比二比三',
+    (show) => {
+      const shades = [blue, teal, plum]
+      return (
+        (show ? rep(3, (k) => chip([18, 208, 287][k], 45, 55, 34, [ice, fog, lilac][k])) : '') +
+        links(
+          45,
+          62,
+          ['H₃C', 'C', 'O', 'CH₂', 'CH₃'],
+          [69, 53, 68, 79],
+          show ? [blue, ink, ink, teal, plum] : [],
+          [],
+          17
+        ) +
+        bond(114, 50, 114, 31, 2, ink, 5) +
+        species(114, 20, 'O', ink, 17) +
+        (show
+          ? rep(3, (k) => {
+              const x = 73 + k * 106,
+                n = k === 1 ? 2 : 3
+              return (
+                t(x, 102, ['乙酰基 CH₃', '乙基 CH₂', '乙基 CH₃'][k], shades[k], 13) +
+                rep(n, (j) => ball(x + (j - (n - 1) / 2) * 22, 127, 9, ['azure', 'jade', 'iris'][k]))
+              )
+            })
+          : brace(21, 99, 339, '按所连基团判断氢的化学环境', teal, 26)) +
+        proof(show, '按普通非手性环境处理，忽略偶然重叠', '共 3 组，按结构从左至右的积分比为 3∶2∶3')
+      )
+    }
   )
-  draw(
+  read(
     'CO11f',
-    '比较邻、间、对三种二甲苯中环氢的位置',
-    () =>
-      rep(3, (i) => {
-        const x = 67 + 113 * i
-        return (
-          g(
-            x,
-            73,
-            fen(0, 0, 23, -90) +
-              rep(2, (j) => {
-                const angle = ((-90 + j * (i + 1) * 60) * Math.PI) / 180
-                return (
-                  l(23 * Math.cos(angle), 23 * Math.sin(angle), 40 * Math.cos(angle), 40 * Math.sin(angle)) +
-                  linePart(49 * Math.cos(angle) + 7, 49 * Math.sin(angle), 'CH₃', teal)
-                )
-              })
-          ) + guide(x, 152, ['邻位', '间位', '对位'][i])
-        )
-      }),
-    165
+    '邻、间、对二甲苯中只考虑苯环上的一氯代物，比较氢的等效性',
+    '对二甲苯的两条对称轴可以把四个环氢互换，只有一类环氢',
+    (show) => {
+      return (
+        rep(3, (j) => {
+          const x = 59 + 121 * j,
+            y = 75
+          return (
+            (j === 2 && show
+              ? dash(x - 53, y, x + 53, y, brick, 1.4) + dash(x, y - 52, x, y + 52, brick, 1.4)
+              : '') +
+            benzene(x, y, 29) +
+            rep(6, (k) => {
+              const a = k * 60 - 90,
+                d = k === 0 || k === j + 1
+              const uv = xy(x, y, d ? 54 : 46, a)
+              const groups = [
+                [0, 0, 0, 1, 1, 0],
+                [0, 0, 0, 1, 2, 1],
+                [0, 0, 0, 0, 0, 0],
+              ]
+              return (
+                l(...xy(x, y, 29, a), ...xy(x, y, 37, a), edge, 1.7) +
+                (d
+                  ? species(...uv, 'CH₃', ink, 13)
+                  : show
+                    ? ball(...uv, 8, ['jade', 'azure', 'ochre'][groups[j][k]])
+                    : species(...uv, 'H', edge, 13))
+              )
+            })
+          )
+        }) + proof(show, '只在环上取代 1 个 H，不计侧链上的氢', '同色环氢等效。邻、间、对位依次有 2、3、1 类')
+      )
+    }
   )
-  draw(
+  read(
     'CO11g',
-    '三种候选烯烃的结构简式，判断哪一项需要标顺反',
-    () =>
-      chain(180, 20, ['CH₂', 'CH', 'CH₂', 'CH₃'], [2], 52) +
-      chain(180, 63, ['CH₃', 'CH', 'CH', 'CH₃'], [1, 2], 52) +
-      chain(180, 100, ['CH₂', 'C', 'CH₃'], [2], 52) +
-      branch(180, 100, 'CH₃', 1, 31) +
-      dash(51, 42, 309, 42) +
-      dash(51, 82, 309, 82)
+    '分别检查三种丁烯分子中每个双键碳所连的两个基团',
+    '一端连相同基团时不能形成顺反异构。只有 2-丁烯两端均满足条件',
+    (show) => {
+      return (
+        rep(3, (j) => {
+          const x = 62 + 118 * j,
+            y = 64
+          return (
+            chip(x - 55, 9, 110, 134, ivory) +
+            bond(x - 16, y, x + 16, y, 2, ink, 5) +
+            rep(2, (k) => {
+              const v = k ? 1 : -1,
+                u = x + v * 20,
+                repeat = j !== 1 && (!k || j === 2)
+              return (
+                (show && repeat ? chip(u + (k ? 5 : -29), 18, 24, 93, warm) : '') +
+                rep(2, (i) => {
+                  const d = i ? 1 : -1
+                  return (
+                    bond(u, y, u + v * 14, y + d * 21) +
+                    species(
+                      x + v * 34,
+                      y + d * 33,
+                      j === 2
+                        ? k
+                          ? 'CH₃'
+                          : 'H'
+                        : j === 0
+                          ? k && i
+                            ? 'C₂H₅'
+                            : 'H'
+                          : i
+                            ? k
+                              ? 'CH₃'
+                              : 'H₃C'
+                            : 'H',
+                      show ? (repeat ? brick : teal) : ink,
+                      13
+                    )
+                  )
+                }) +
+                species(u, y, 'C', ink, 14)
+              )
+            }) +
+            t(
+              x,
+              133,
+              show ? (j === 1 ? '满足' : '有相同基团') : ['1-丁烯', '2-丁烯', '2-甲基丙烯'][j],
+              show ? (j === 1 ? teal : brick) : edge,
+              13
+            )
+          )
+        }) + proof(show, '分别看双键的两端，每一端连的基团都不同吗？', '只有 2-丁烯满足条件，图中画的是顺式')
+      )
+    }
   )
-  draw(
+
+  read(
     'CO12a',
-    '支链烷烃的结构，最长链和编号由读者确定',
-    () =>
-      chain(180, 86, ['CH₃', 'CH', 'CH₂', 'CH₂', 'CH₃'], [], 62) +
-      branch(118, 86, 'CH₃', 1, -51) +
-      guide(180, 132, '写出系统名称', teal)
+    '六个碳的烷烃。找最长连续链，比较两个编号方向',
+    '最长链有五个碳，从靠近支链的一端编号，甲基在二号碳上',
+    (show) => {
+      const X = (j) => 54 + 63 * j,
+        Y = (j) => (j % 2 ? 67 : 92)
+      return (
+        rep(4, (j) => bond(X(j), Y(j), X(j + 1), Y(j + 1), 1, show ? teal : edge, 4, show ? 5 : 2)) +
+        bond(117, 67, 117, 23, 1, show ? brick : edge) +
+        node(117, 23, 'C', 15, show ? 'clay' : 'slate') +
+        rep(
+          5,
+          (j) =>
+            node(X(j), Y(j), 'C', 16, show ? 'jade' : 'slate') +
+            (show ? t(X(j), Y(j) + 37, '' + (j + 1), teal, 15) : '')
+        ) +
+        (show
+          ? label(165, 29, '甲基', brick, 14)
+          : arrow(35, 130, 149, 130, teal, 2) + arrow(325, 130, 211, 130, teal, 2)) +
+        proof(show, '只看碳架，支链靠近哪一端？', '主链 5 个碳，甲基取较小位次，命名为 2-甲基戊烷')
+      )
+    }
   )
-  draw(
+  read(
     'CO12b',
-    '展开分子中含氧部分，观察含氧基团两端的连接',
-    () =>
-      chain(180, 76, ['CH₃', 'C', 'CH₂', 'CH₃'], [], 62) +
-      branch(149, 76, 'O', 2, -44, rust) +
-      guide(180, 123, 'CH₃COCH₂CH₃'),
-    141
+    '观察四个碳的链状有机物中，中心双键碳的两个单键分别连着什么原子',
+    '羰基的碳原子两侧连接的都是碳原子，可判断为酮羰基',
+    (show) => {
+      return (
+        (show ? chip(35, 68, 63, 37, ice) + chip(192, 68, 63, 37, ice) : '') +
+        carbonyl(145, 86, ['H₃C', 'CH₂'], show, 79, 18, 56) +
+        bond(247, 86, 290, 86) +
+        species(315, 86, 'CH₃', ink, 18) +
+        (show
+          ? rep(
+              2,
+              (j) =>
+                arrow(66 + 158 * j, 128, 66 + 158 * j, 105, teal, 1.9) +
+                label(66 + 158 * j, 143, '相邻碳', teal, 13)
+            )
+          : brace(65, 117, 224, '看 C＝O 两边', edge, 24)) +
+        proof(show, '羰基碳与哪原子直接相连？', '两边都以碳原子相接，属于酮羰基')
+      )
+    }
   )
-  draw(
+  read(
     'CO12c',
-    '苯环与含氧基团的三种不同连接方式',
-    () =>
-      rep(3, (i) => {
-        const x = 65 + 114 * i
-        return (
-          fen(x, 91, 28, -90) +
-          l(x, 63, x, 37) +
-          linePart(x + [17, 5, 13][i], 25, ['CH₂OH', 'OH', 'OCH₃'][i], teal)
-        )
-      }),
-    138
+    '三种含苯环的有机物，侧链分别是羟甲基、羟基和甲氧基。比较氧两侧所连原子',
+    '第一个羟基连在饱和碳上，第二个直接连苯环，第三个氧连着两个碳',
+    (show) => {
+      return (
+        rep(3, (j) => {
+          const x = 62 + 118 * j
+          return (
+            chip(x - 55, 7, 110, 138, ivory) +
+            benzene(x, 97, 27) +
+            bond(x, 70, x, j === 1 ? 39 : 54, 1, show && j === 1 ? brick : ink) +
+            (j === 0
+              ? species(x, 47, 'CH₂', show ? teal : ink, 14) +
+                l(x + 14, 42, x + 26, 30, edge, 1.9) +
+                species(x + 32, 23, 'OH', show ? teal : ink, 14)
+              : j === 1
+                ? species(x, 30, 'OH', show ? brick : ink, 14)
+                : species(x, 45, 'O', show ? plum : ink, 15) +
+                  l(x + 8, 40, x + 24, 29, edge, 1.9) +
+                  species(x + 33, 22, 'CH₃', ink, 13)) +
+            t(x, 141, show ? ['醇', '酚', '醚'][j] : '甲乙丙'[j], show ? [teal, brick, plum][j] : edge, 14)
+          )
+        }) +
+        proof(show, '先检查有没有 O—H，再看羟基接在哪种碳上', '苯甲醇的羟基连在饱和碳上，与苯环隔一个 CH₂')
+      )
+    }
   )
-  draw(
+  read(
     'CO12d',
-    '两步转化保持两碳骨架，追踪氧和氢的变化',
-    () =>
-      rep(3, (i) => {
-        const x = 63 + 117 * i
-        return (
-          linePart(x, 75, ['CH₃CH₂OH', 'CH₃CHO', 'CH₃COOH'][i]) +
-          guide(x, 111, ['乙醇', '乙醛', '乙酸'][i]) +
-          (i === 2 ? '' : arrow(x + 46, 75, x + 73, 75, gray) + guide(x + 59, 53, '？', rust))
-        )
-      }),
-    136
+    '保留两个碳原子，一端由醇转化为醛，再转化为羧酸',
+    '先去掉两个氢，后增加一个氧，每一步都属于氧化',
+    (show) => {
+      return (
+        rep(3, (j) => {
+          const x = 58 + 122 * j
+          return (
+            chip(x - 46, 13, 92, 131, ivory) +
+            species(x, 123, 'CH₃', ink, 16) +
+            l(x, 108, x, 85, edge, 1.9) +
+            species(x, 75, j ? 'C' : 'CH₂', ink, 16) +
+            (j
+              ? bond(x, 62, x, 36, 2, show ? brick : ink, 4.5) +
+                species(x, 26, 'O', show ? brick : ink, 16) +
+                l(x + 8, 75, x + 17, 75, edge, 1.75) +
+                species(x + 30, 75, j === 2 ? 'OH' : 'H', show && j === 2 ? brick : ink, 15)
+              : l(x, 62, x, 36, edge, 2) + species(x, 26, 'OH', ink, 16)) +
+            (j === 2 ? '' : sign(x + 47, 77, x + 76, show ? (j ? '增氧' : '去氢') : '?'))
+          )
+        }) + proof(show, '对齐碳骨架，逐步比较氢、氧原子数', '先少 2 个 H，再多 1 个 O，两步都是氧化反应')
+      )
+    }
   )
-  draw(
+  read(
     'CO13a',
-    '对照两种乙基化合物的键连接，氢氧化钠水溶液提供反应条件',
-    () =>
-      chain(87, 39, ['CH₃', 'CH₂', ['Br', rust]], [], 54) +
-      chain(87, 111, ['CH₃', 'CH₂', ['OH', teal]], [], 54) +
-      arrow(86, 55, 86, 95, gray) +
-      guide(239, 79, 'NaOH 水溶液'),
-    142
+    '向溴乙烷引入羟基得到乙醇，用对齐的结构简式找出主要变化',
+    '两个碳之间的单键保留，原来的碳溴键断裂，同一个碳和氧形成新键',
+    (show) => {
+      return (
+        rep(2, (j) => {
+          const y = 39 + j * 75,
+            c = show ? (j ? teal : brick) : ink
+          return (
+            t(49, y + 5, j ? '乙醇' : '溴乙烷', edge, 14) +
+            links(116, y, ['H₃C', 'CH₂'], 81, [], [], 17) +
+            (show && !j ? dash(219, y, 288, y, brick, 2.3, '7 4') : l(219, y, 288, y, c, show ? 3 : 1.9)) +
+            species(308, y, j ? 'OH' : 'Br', c, 17) +
+            (show ? label(253, y - 11, j ? '形成' : '断开', c, 14) : '')
+          )
+        }) +
+        arrow(197, 57, 197, 96, teal, 2) +
+        t(121, 81, 'NaOH 水溶液', edge, 13) +
+        proof(show, '对齐两个乙基，观察同一位置的变化', 'C—C 保留，原来的 C—Br 断裂，形成新的 C—O')
+      )
+    }
   )
-  draw(
+  read(
     'CO13b',
-    '比较羟基连接苯环和连接乙基的两种物质',
-    () =>
-      fen(66, 79, 31) +
-      bond(97, 79, 137, 79) +
-      linePart(140, 79, 'OH', rust) +
-      chain(263, 79, ['CH₃', 'CH₂', ['OH', rust]], [], 50) +
-      dash(180, 40, 180, 139) +
-      guide(89, 136, '苯酚') +
-      guide(266, 136, '乙醇') +
-      t(180, 23, '同浓度', gray, 13)
+    '同浓度的苯酚与乙醇分别接触氢氧化钠水溶液，比较羟基上氢的反应性',
+    '苯环与羟基相连，使苯酚酸性显著强于乙醇，可被氢氧化钠转化为苯酚钠',
+    (show) => {
+      return (
+        rep(2, (j) => {
+          const y = 39 + j * 76
+          return (
+            (!j ? benzene(53, y, 29, 0) : links(30, y, ['H₃C', 'CH₂'], 43, [], [], 14)) +
+            l(j ? 90 : 82, y, 112, y, edge, 2) +
+            species(130, y, 'OH', teal, 16) +
+            sign(158, y, 231, 'NaOH') +
+            (!show
+              ? label(292, y + 5, '?', edge, 18)
+              : !j
+                ? t(291, y + 5, 'C₆H₅ONa', teal, 14) + t(291, y + 26, '+ H₂O', teal, 13)
+                : t(289, y + 5, '无明显转化', gray, 14))
+          )
+        }) + proof(show, '普通水溶液中，比较羟基直接连接的基团', '苯酚酸性更强，能与 NaOH 反应生成苯酚钠')
+      )
+    }
   )
 })()
 ;
@@ -105668,323 +115436,726 @@ const guideChem = (() => {
 'use strict'
 ;(() => {
   const {
-    t,
-    l,
-    b,
-    g,
-    rep,
-    o,
-    drop,
-    arrow,
     ink,
-    teal,
-    rust,
-    sky,
-    pale,
+    edge,
     gray,
-    white,
+    ivory,
+    teal,
+    mint,
+    fog,
+    ice,
+    blue,
+    brick,
     warm,
-    lab,
-    split,
-    draw,
-    table,
+    plum,
+    rep,
+    p,
+    l,
+    g,
+    r,
+    t,
+    label,
+    tag,
+    chip,
     dash,
-    guide,
-    box,
-    vector,
-    atom,
-    jar,
-    bond,
-    fen,
-    linePart,
-    chain,
-    branch,
-  } = guideKit
-  draw(
+    arrow,
+    brace,
+    xy,
+    arcArrow,
+    ball,
+  } = islandInk
+
+  const { face } = benchInk
+  const { vessel, sediment } = inkLab
+
+  const { read, proof } = studyInk
+
+  const { node, twin, aqua, vial, fraction, sign } = guideChem
+  const { bond, species } = inkBonds
+
+  const { benzene, links, carbonyl, part } = guideOrganic
+
+  read(
     'CO21a',
-    '五个碳原子和指定分子式，寻找互不相同的连接方式',
-    () =>
-      t(178, 29, 'C₅H₁₂', ink, 18) +
-      rep(5, (i) => atom(68 + i * 56, 72, 'C', 17, teal, pale)) +
-      guide(180, 125, '碳原子待连接，只计构造异构'),
-    141
+    '将五个碳组成无环的饱和碳骨架，按最长连续链的长度分类',
+    '最长链依次取五、四、三个碳，每一类各有一种，四碳主链反向编号不产生新结构',
+    (show) => {
+      if (!show)
+        return (
+          rep(5, (k) => node(60 + k * 60, 35, 'C', 15)) +
+          rep(3, (k) => part(70 + k * 110, 113, '主链 ' + (5 - k) + ' 个', teal, ice, 96, 14)) +
+          rep(3, (k) => arrow(180, 58, 70 + k * 110, 91, gray, 1.8)) +
+          proof(false, '可转动、可翻转，先分配主链，再安放支链', '')
+        )
+      return (
+        rep(3, (k) => {
+          const n = 5 - k,
+            x = 63 + 117 * k
+          return (
+            chip(x - 55, 8, 110, 136, ivory) +
+            rep(n - 1, (j) =>
+              l(x + 23 * (j - (n - 1) / 2), 75, x + 23 * (j + 1 - (n - 1) / 2), 75, teal, 2.6)
+            ) +
+            rep(k, (j) =>
+              l(x - (k === 1 ? 11.5 : 0), 75, x - (k === 1 ? 11.5 : 0), j ? 104 : 46, brick, 2.3)
+            ) +
+            rep(n, (j) => ball(x + 23 * (j - (n - 1) / 2), 75, 9, 'jade')) +
+            rep(k, (j) => ball(x - (k === 1 ? 11.5 : 0), j ? 104 : 46, 9, 'clay')) +
+            t(x, 133, '最长链 ' + n + ' 碳', teal, 13)
+          )
+        }) + proof(true, '', '四碳主链反向编号，2 位和 3 位等价，共 3 种碳架')
+      )
+    }
   )
-  draw(
+  read(
     'CO21b',
-    '中心碳连接四个甲基，考虑一氯取代位置',
-    () =>
-      chain(159, 73, ['H₃C', 'C', 'CH₃'], [], 80) +
-      branch(159, 73, 'CH₃', 1, -48) +
-      branch(159, 73, 'CH₃', 1, 48) +
-      lab(304, 74, '取代 1 H', 88, true)
+    '中心碳连接四个甲基，从甲基的等效性判断一氯代物数目',
+    '中心没有氢，四个甲基可通过转动互换，十二个氢等效',
+    (show) => {
+      return (
+        rep(4, (k) => {
+          const a = -90 + k * 90,
+            u = xy(96, 77, 54, a)
+          return (
+            l(96, 77, ...xy(96, 77, 37, a), edge, 2) +
+            part(...u, k === 3 ? 'H₃C' : 'CH₃', show ? teal : ink, show ? fog : ivory, 46, 15)
+          )
+        }) +
+        node(96, 77, 'C', 15, 'slate') +
+        (show ? rep(4, (k) => arcArrow(96, 77, 52, k * 90 + 24, k * 90 + 65, teal, 1.5)) : '') +
+        t(260, 42, '中心碳', edge, 14) +
+        t(260, 68, show ? '没有氢' : '有几个氢？', teal, 15) +
+        t(260, 105, '4 个甲基', edge, 14) +
+        t(260, 130, show ? '12 个 H 等效' : '能否互换？', teal, 15) +
+        proof(show, '只看连接关系，中心碳和外层碳分开判断', '换掉任意 1 个 H 都得到同一种构造')
+      )
+    }
   )
-  draw(
+  read(
     'CO21c',
-    '丙烷的三个碳位，选两个氢做氯取代',
-    () =>
-      chain(180, 65, ['CH₃', 'CH₂', 'CH₃'], [], 85) +
-      rep(3, (i) => guide(95 + i * 85, 33, i + 1, teal)) +
-      guide(180, 116, '共取代两个氢，只计构造异构'),
-    135
+    '给丙烷中的三个碳编号，在其中两个位置用氯代替氢，也可在同一个碳上取代两次',
+    '固定第一个氯在一号碳，第二个可在一、二、三号碳。再补上两个氯都在二号碳的情形',
+    (show) => {
+      if (!show)
+        return (
+          links(69, 83, ['H₃C', 'CH₂', 'CH₃'], 111, [], [], 18) +
+          rep(3, (j) => t(69 + 111 * j, 118, '' + (j + 1), teal, 14)) +
+          dash(180, 20, 180, 54, gray) +
+          arrow(70, 38, 154, 38, teal) +
+          arrow(290, 38, 206, 38, teal) +
+          proof(false, '先把第一个 Cl 固定在端碳，另一个能放在哪里？', '')
+        )
+      return (
+        rep(4, (k) => {
+          const x = 90 + 180 * (k % 2),
+            y = 47 + 70 * (k >> 1),
+            a = k === 3 ? 1 : 0,
+            b = k === 3 ? 1 : k
+          return (
+            chip(x - 82, y - 36, 164, 64, ivory) +
+            l(x - 42, y, x + 32, y, edge, 2.4) +
+            rep(2, (j) => {
+              const same = a === b,
+                u = x - 42 + 37 * (j ? b : a),
+                v = u + (same ? (j ? 13 : -13) : 0)
+              return l(u, y, v, y - 18, teal, 1.9) + species(v, y - 23, 'Cl', j ? blue : teal, 14)
+            }) +
+            rep(3, (j) => ball(x - 42 + 37 * j, y, 9, 'slate')) +
+            t(x + 56, y + 12, `${a + 1},${b + 1}`, edge, 13)
+          )
+        }) + proof(true, '', '将碳架翻转，2,3 与 1,2 等价，3,3 与 1,1 等价')
+      )
+    }
   )
-  draw(
+  read(
     'CO21d',
-    '同一碳链上有双键和三键，按完全加氢考虑',
-    () => chain(173, 60, ['CH₂', 'CH', 'C', 'CH'], [2, 1, 3], 68) + guide(180, 108, '1 mol　完全加氢成烷烃'),
-    134
+    '一分子乙烯基乙炔中有一个碳碳双键、一个碳碳三键，求完全加氢用量',
+    '双键降为单键需要一分子氢气，三键降为单键需要两分子，共三分子',
+    (show) => {
+      return (
+        links(55, 65, ['H₂C', 'CH', 'C', 'CH'], 85, [], [2, 1, 3], 18) +
+        (show
+          ? rep(3, (k) => twin([95, 242, 286][k], 29, 'H', 8, 0)) +
+            arrow(181, 83, 181, 109, teal) +
+            links(55, 130, ['H₃C', 'CH₂', 'CH₂', 'CH₃'], 85, [teal, teal, teal, teal], [], 17)
+          : rep(2, (k) => brace(54 + 170 * k, 91, 140 + 170 * k, '消耗几份 H₂？', teal, 28))) +
+        proof(show, '将每条碳碳多重键变成单键，碳骨架不变', '双键需 1 份，三键需 2 份，合计 3 mol H₂')
+      )
+    }
   )
-  draw(
+  read(
     'CO21e',
-    '烯烃断裂形成相同的两分子乙醛，观察两个羰基位置',
-    () =>
-      t(180, 24, '某链状单烯烃') +
-      arrow(180, 32, 180, 52) +
-      chain(90, 104, ['H₃C', 'C', 'H'], [], 45) +
-      branch(90, 104, 'O', 2, -37, rust) +
-      t(180, 108, '＋') +
-      chain(264, 104, ['H', 'C', 'CH₃'], [], 45) +
-      branch(264, 104, 'O', 2, -37, rust) +
-      guide(180, 139, '产物各 1 分子')
+    '双键断裂后得到两份乙醛，把两个原羰基碳对齐',
+    '保留每个羰基碳上连接的氢与甲基，形式上去掉氧后将两个碳用双键相连',
+    (show) => {
+      return (
+        carbonyl(92, 57, ['H₃C', 'H'], show, [46, 34], 15, 35) +
+        carbonyl(268, 57, ['H', 'CH₃'], show, [34, 46], 15, 35) +
+        t(180, 62, '+', gray, 18) +
+        (show
+          ? rep(2, (j) => arrow(92 + 176 * j, 76, 143 + 74 * j, 104, teal, 1.7)) +
+            links(64, 123, ['H₃C', 'CH', 'CH', 'CH₃'], [79, 74, 79], [ink, teal, teal, ink], [1, 2, 1], 17)
+          : t(180, 116, '原来是哪两个碳相连？', teal, 15)) +
+        proof(show, '只复原连接关系，题设没有给出顺反信息', '形式上去掉两处氧，两个羰基碳重新以双键相连')
+      )
+    }
   )
-  draw(
+  read(
     'CO21f',
-    '给共轭二烯的四个碳原子编号，按一四加成考虑',
-    () =>
-      chain(180, 69, ['CH₂', 'CH', 'CH', 'CH₂'], [2, 1, 2], 64) +
-      rep(4, (i) => guide(84 + 64 * i, 42, i + 1, teal)) +
-      guide(179, 118, 'Br₂　1,4-加成'),
-    138
+    '给一三丁二烯中的四个碳编号，一分子溴在一号和四号碳上加成',
+    '一号和四号碳分别与溴相连，二号和三号碳间变成双键',
+    (show) => {
+      return (
+        rep(4, (k) => t(69 + k * 74, 23, String(k + 1), teal, 14)) +
+        links(69, 47, ['H₂C', 'CH', 'CH', 'CH₂'], 74, [], [2, 1, 2], 17) +
+        arrow(180, 62, 180, 99, edge, 1.9) +
+        species(217, 83, 'Br₂', brick, 15) +
+        (show
+          ? links(
+              24,
+              123,
+              ['Br', 'CH₂', 'CH', 'CH', 'CH₂', 'Br'],
+              [45, 74, 74, 74, 45],
+              [brick, ink, teal, teal, ink, brick],
+              [1, 1, 2, 1, 1],
+              16
+            )
+          : rep(4, (k) => ball(69 + 74 * k, 123, 12, 'slate')) +
+            rep(3, (k) => t(106 + 74 * k, 128, '?', teal, 16))) +
+        proof(show, '按 1,4-加成连接 Br，再逐个检查碳的四个价键', '两端各接 1 个 Br，2、3 号碳之间形成双键')
+      )
+    }
   )
-  draw(
+  read(
     'CO21g',
-    '光照下甲苯发生指定位置的取代，原有环和甲基连接',
-    () =>
-      fen(110, 78, 44) +
-      l(154, 78, 188, 78) +
-      linePart(199, 78, 'CH₃') +
-      vector(222, 78, 301, 78, '光照', rust) +
-      t(324, 83, '？', teal)
+    '甲苯在光照下发生侧链一氯取代，标出被替换的氢所在位置',
+    '一氯取代发生在侧链，甲基变成氯甲基，苯环的取代位置未变',
+    (show) => {
+      const draw = (x, c, owner) => {
+        return (
+          benzene(x, 76, 30, 0) +
+          l(x + 30, 76, x + 47, 76, edge, 2) +
+          species(x + 66, 76, 'CH₂', ink, 15) +
+          bond(x + 83, 76, x + 109, 76, 1, c, 4, 2.1) +
+          species(x + 122, 76, owner ? 'Cl' : 'H', c, 15)
+        )
+      }
+      if (!show)
+        return (
+          draw(69, ink, false) +
+          sign(218, 74, 296, 'Cl₂', '光照') +
+          label(323, 80, '?', teal, 19) +
+          proof(false, '考查侧链的一次取代，先把一个氢单独画出', '')
+        )
+      return (
+        draw(39, brick, false) +
+        draw(225, teal, true) +
+        rep(2, (j) => t(96 + 171 * j, 131, j ? '氯甲基' : '甲基', j ? teal : brick, 14)) +
+        arrow(160, 37, 208, 37, teal) +
+        label(184, 25, '光照', edge, 13) +
+        proof(true, '', '侧链的一个 H 被 Cl 取代，得到 C₆H₅CH₂Cl')
+      )
+    }
   )
-  draw(
+  read(
     'CO21h',
-    '三种烷基苯的支链结构，重点观察与苯环直接相连的碳',
-    () =>
-      rep(3, (i) => {
-        const x = 61 + 115 * i
-        return (
-          fen(x, 103, 24, -90) +
-          l(x, 79, x, 54) +
-          linePart(x + (i === 1 ? 8 : 17), 42, ['CH₂CH₃', 'CH₃', 'C(CH₃)₃'][i], teal) +
-          guide(x, 153, ['乙苯', '甲苯', '叔丁基苯'][i])
-        )
-      }),
-    167
+    '三种单取代苯，检查紧靠苯环的侧链碳上还有没有氢',
+    '叔丁基苯的苄位碳与苯环和三个甲基相连，四个价键都用于连接碳',
+    (show) => {
+      return (
+        rep(3, (k) => {
+          const x = 58 + 119 * k
+          return (
+            chip(x - 55, 7, 110, 138, ivory) +
+            benzene(x, 99, 23) +
+            bond(x, 76, x, 61) +
+            (show ? chip(x - 18, 39, 36, 23, k === 2 ? warm : fog) : '') +
+            species(x, 50, ['CH₂', 'CH₃', 'C'][k], show ? (k === 2 ? brick : teal) : ink, 14) +
+            (k === 1 ? '' : l(x, 39, x, 31, edge, 1.9) + species(x, 21, 'CH₃', ink, 13)) +
+            (k === 2
+              ? rep(2, (j) => {
+                  const d = j ? 1 : -1
+                  return (
+                    l(x + d * 8, 50, x + d * 22, 50, edge, 1.9) +
+                    species(x + d * 37, 50, j ? 'CH₃' : 'H₃C', ink, 13)
+                  )
+                })
+              : '') +
+            t(x, 140, show ? [2, 3, 0][k] + ' 个苄位氢' : ['乙苯', '甲苯', '叔丁基苯'][k], edge, 13)
+          )
+        }) + proof(show, '只数与苯环直接相连的侧链碳上的氢', '叔丁基苯的苄位碳连 4 个碳，已经没有氢')
+      )
+    }
   )
-  draw(
+
+  read(
     'CO22a',
-    '观察 2-溴丁烷中连接溴的碳及其两侧相邻碳，判断一次消去的产物',
-    () =>
-      chain(180, 78, ['CH₃', 'CH', 'CH₂', 'CH₃'], [], 65) +
-      branch(143, 78, 'Br', 1, -44, rust) +
-      guide(180, 125, '一次消去，不计顺反异构'),
-    142
+    '2-溴丁烷的二号碳上连着溴，检查相邻碳能否失去氢',
+    '二号碳左右两侧都有相邻碳氢键。双键分别可在一二之间、二三之间',
+    (show) => {
+      const row = (x, i) =>
+        links(
+          x,
+          120,
+          i ? ['H₃C', 'CH', 'CH', 'CH₃'] : ['H₂C', 'CH', 'CH₂', 'CH₃'],
+          43,
+          i ? [ink, teal, teal, ink] : [teal, teal, ink, ink],
+          i ? [1, 2] : [2],
+          13
+        )
+      return (
+        links(51, 59, ['H₃C', 'CH', 'CH₂', 'CH₃'], 86, show ? [teal, ink, teal, ink] : [], [], 17) +
+        l(137, 32, 137, 46, brick, 1.9) +
+        species(137, 21, 'Br', brick, 16) +
+        (show
+          ? arrow(108, 79, 87, 99, teal) + arrow(208, 79, 262, 99, teal) + row(24, 0) + row(205, 1)
+          : rep(4, (k) => t(51 + k * 86, 98, String(k + 1), edge, 14)) +
+            t(180, 133, '从与 2 号碳相邻的位置找 H', teal, 14)) +
+        proof(show, '消去一分子 HBr，不计顺反异构', '双键可在 1、2 之间或 2、3 之间，共 2 种构造')
+      )
+    }
   )
-  draw(
+  read(
     'CO22b',
-    '水解后仍有过量碱，直接向同一溶液加硝酸银',
-    () =>
-      jar(117, 126, 129, 82, sky, 0.75) +
-      drop(117, 38) +
-      guide(117, 20, 'AgNO₃') +
-      guide(117, 86, 'Br⁻') +
-      guide(117, 110, '过量 NaOH', rust) +
-      arrow(197, 83, 241, 83, gray) +
-      guide(292, 79, '干扰物') +
-      guide(292, 104, '？', rust)
+    '溴代烃的水解液含有溴离子和过量氢氧根，比较两者对银离子的影响',
+    '溴离子可形成浅黄色溴化银，氢氧根还会导致氧化银沉淀，混在一起会干扰观察',
+    (show) => {
+      return (
+        vessel(65, 132, 86, 104, 0.68, 'water') +
+        label(65, 81, 'Br⁻', blue, 15) +
+        label(65, 110, 'OH⁻', teal, 15) +
+        t(65, 21, '水解液', edge, 14) +
+        rep(2, (k) => {
+          const y = 42 + 70 * k
+          return (
+            arrow(120, 74, 208, y, gray, 1.8) +
+            part(
+              260,
+              y,
+              show ? (k ? 'Ag₂O' : 'AgBr') : k ? 'OH⁻' : 'Br⁻',
+              k ? teal : blue,
+              k ? fog : ice,
+              79,
+              16
+            ) +
+            (show
+              ? g(324, y + 8, sediment(-17, 0, 34, 16, k ? '#734638' : '#ffe094'))
+              : label(323, y + 5, '?', edge, 15))
+          )
+        }) +
+        tag(166, 78, 'Ag⁺', ink, 15) +
+        proof(show, '分开考虑两种阴离子各自的影响', '过量 OH⁻ 还能引起棕褐色沉淀，干扰 AgBr 的判断')
+      )
+    }
   )
-  draw(
+  read(
     'CO22c',
-    '2-丙醇催化氧化，保持碳骨架不变',
-    () =>
-      chain(123, 77, ['H₃C', 'CH', 'CH₃'], [], 58) +
-      branch(118, 77, 'OH', 1, -43, teal) +
-      vector(209, 77, 295, 77, '催化氧化', rust) +
-      t(319, 82, '？') +
-      guide(125, 126, '2-丙醇'),
-    142
+    '2-丙醇中带羟基的碳还连着一个氢，在保留碳架的条件下氧化',
+    '分别从羟基和连接羟基的碳上去掉一个氢，在这两个原子间形成双键',
+    (show) => {
+      return (
+        links(28, 78, ['H₃C', 'C', 'CH₃'], 53, [], [], 15) +
+        l(81, 68, 81, 41, edge, 1.9) +
+        species(81, 30, 'O', ink, 15) +
+        l(91, 30, 111, 30, show ? brick : edge, 2) +
+        species(122, 30, 'H', show ? brick : ink, 16) +
+        l(81, 88, 81, 114, show ? brick : edge, 2) +
+        species(81, 125, 'H', show ? brick : ink, 16) +
+        sign(157, 78, 205, '氧化') +
+        (show
+          ? carbonyl(279, 78, ['H₃C', 'CH₃'], true, 52, 15, 48) + t(279, 125, '丙酮', teal, 14)
+          : label(278, 87, '?', teal, 22)) +
+        proof(show, '看羟基连在哪个碳上，再找这个碳上的氢', '羟基和相邻的 C—H 各失去 1 个 H，得到酮羰基')
+      )
+    }
   )
-  draw(
+  read(
     'CO22d',
-    '对甲基苯酚的酚羟基和甲基位于苯环的对位',
-    () =>
-      fen(138, 74, 42) +
-      l(60, 74, 96, 74) +
-      linePart(49, 74, 'H₃C') +
-      l(180, 74, 211, 74) +
-      linePart(221, 74, 'OH', teal) +
-      guide(299, 59, 'Br₂') +
-      guide(298, 86, '取代', rust) +
-      guide(137, 142, '1 mol 对甲基苯酚')
+    '苯酚对位有甲基，按题意只考虑酚羟基邻位和对位上的氢被溴取代',
+    '对位已被甲基占据，两个邻位分别还有一个氢，各消耗一分子溴',
+    (show) => {
+      return (
+        benzene(98, 78, 35) +
+        rep(6, (j) => {
+          const a = j * 60 - 90,
+            pos = xy(98, 78, 61, a),
+            adj = j === 1 || j === 5
+          return (
+            bond(...xy(98, 78, 35, a), ...xy(98, 78, 49, a), 1, show && adj ? brick : ink) +
+            species(
+              ...pos,
+              j === 0 ? 'OH' : j === 3 ? 'CH₃' : adj && show ? 'Br' : 'H',
+              show && adj ? brick : j === 0 ? teal : ink,
+              15
+            )
+          )
+        }) +
+        t(254, 40, '限邻、对位', teal, 15) +
+        (show
+          ? rep(2, (j) => twin(227 + j * 56, 77, 'Br', 11)) + t(254, 121, '2 份 Br₂', brick, 15)
+          : t(254, 84, '对位还带 H 吗？', edge, 14) + t(254, 116, '几个邻位带 H？', edge, 14)) +
+        proof(show, '对位有甲基，检查酚羟基的两个邻位', '两个邻位各取代 1 个 H，1 mol 底物消耗 2 mol Br₂')
+      )
+    }
   )
-  draw(
+  read(
     'CO22e',
-    '乙二醛两端的含氧结构，找出氧化时参与反应的部位',
-    () =>
-      chain(180, 78, ['H', 'C', 'C', 'H'], [], 56) +
-      rep(2, (i) => branch(152 + 56 * i, 78, 'O', 2, -39, rust)) +
-      guide(181, 127, '乙二醛　0.050 mol')
-  )
-  draw(
-    'CO22f',
-    '丙醛和丙酮的羰基在不同位置，比较两种候选结构',
-    () =>
-      chain(90, 78, ['H₃C', 'CH₂', 'C', 'H'], [], 40) +
-      branch(110, 78, 'O', 2, -38, rust) +
-      chain(270, 78, ['H₃C', 'C', 'CH₃'], [], 50) +
-      branch(270, 78, 'O', 2, -38, rust) +
-      split() +
-      guide(90, 128, '丙醛') +
-      guide(270, 128, '丙酮')
-  )
-  draw(
-    'CO22g',
-    '乙酸苯酯中酯氧直接连到苯环，用过量氢氧化钠处理',
-    () =>
-      fen(93, 80, 39) +
-      bond(132, 80, 168, 80) +
-      chain(214, 80, [['O', rust], 'C', 'CH₃'], [], 55) +
-      branch(214, 80, 'O', 2, -43, rust) +
-      guide(185, 142, '1 mol　足量 NaOH'),
-    155
-  )
-  draw(
-    'CO22h',
-    '乙酰水杨酸的游离羧基和酚酯基在邻位',
-    () =>
-      fen(98, 83, 46) +
-      l(121, 43.16, 133, 22.4) +
-      linePart(157, 20, 'COOH', teal) +
-      l(144, 83, 183, 83) +
-      chain(238, 83, [['O', rust], 'C', 'CH₃'], [], 55) +
-      branch(238, 83, 'O', 2, -43, rust) +
-      guide(226, 139, '足量 NaOH')
-  )
-  table(
-    'CO22i',
-    '待鉴别的同一物质分取两份，记录与碱和碳酸氢钠的不同反应',
-    ['分样', '所加试剂', '观察结果'],
-    [
-      ['甲', 'NaOH', '生成盐'],
-      ['乙', 'NaHCO₃', '未生成 CO₂'],
-    ]
-  )
-  draw(
-    'CO22j',
-    '三种候选结构中的碳、氮和氧的连接方式',
-    () =>
-      chain(92, 41, ['CH₃', 'CH₂', 'NH₂'], [], 51) +
-      chain(92, 103, ['CH₃', 'O', 'CH₃'], [], 51) +
-      split(181) +
-      chain(265, 77, ['CH₃', 'C', 'NH₂'], [], 50) +
-      branch(265, 77, 'O', 2, -42, rust)
-  )
-  draw(
-    'CO23a',
-    '展开目标酯的结构，推断直接参与酯化的酸与醇',
-    () =>
-      chain(180, 78, ['CH₃', 'CH₂', 'C', ['O', rust], 'CH₃'], [], 56) +
-      branch(180, 78, 'O', 2, -43, rust) +
-      guide(180, 124, '目标产物　CH₃CH₂COOCH₃'),
-    144
-  )
-  draw(
-    'CO23b',
-    '把给定的醛基转化规则应用到丙醛，比较 R 所代表的碳链',
-    () =>
-      chain(76, 50, [['R', teal], 'CHO'], [], 46) +
-      arrow(133, 50, 181, 50, gray) +
-      chain(263, 50, [['R', teal], 'CH', 'CH₃'], [], 51) +
-      branch(259, 50, 'OH', 1, 32, rust) +
-      dash(37, 97, 326, 97) +
-      t(180, 127, '底物　CH₃CH₂CHO')
-  )
-  table(
-    'CO23c',
-    '要求生成羧酸同时保留双键，比较两种给定试剂的作用',
-    ['位点', '试剂甲', '试剂乙'],
-    [
-      ['—CHO', '氧化', '氧化'],
-      ['C＝C', '保留', '断裂'],
-    ]
-  )
-  draw(
-    'CO23d',
-    '跟踪两步反应中碳原子的去向，分别失水和脱羧',
-    () =>
-      rep(2, (i) =>
+    '一分子乙二醛中有两个醛基，两端均被氧化为羧酸盐',
+    '每个醛基氧化为羧酸盐时失去两个电子，对应两个银离子得到电子',
+    (show) => {
+      return (
+        links(43, 77, ['H', 'C', 'C', 'H'], [38, 75, 38], [], [], 17) +
         rep(
-          3,
-          (j) => o(37 + j * 23, 40 + i * 64, 10, white, teal) + t(37 + j * 23, 45 + i * 64, 'C', teal, 12)
-        )
-      ) +
-      arrow(98, 42, 142, 69, gray) +
-      arrow(98, 102, 142, 74, gray) +
-      lab(183, 72, '中间体', 69) +
-      guide(170, 36, '失 H₂O') +
-      vector(224, 72, 291, 72, '失 CO₂', rust) +
-      t(314, 78, '？') +
-      guide(70, 139, '三碳原料 × 2')
+          2,
+          (k) =>
+            bond(81 + 75 * k, 64, 81 + 75 * k, 36, 2, show ? brick : edge, 5) +
+            species(81 + 75 * k, 24, 'O', show ? brick : ink, 16) +
+            (show ? brace(36 + k * 101, 99, 100 + k * 101, '失 2e⁻', brick, 21) : '')
+        ) +
+        t(119, 143, '0.050 mol 乙二醛', edge, 14) +
+        arrow(213, 76, 242, 76, teal, 2.1) +
+        (show
+          ? rep(
+              4,
+              (k) =>
+                ball(275 + 43 * (k % 2), 50 + 46 * (k >> 1), 17, 'slate') +
+                label(275 + 43 * (k % 2), 55 + 46 * (k >> 1), 'Ag', ink, 13)
+            ) + t(296, 139, '0.20 mol', teal, 15)
+          : t(293, 81, 'Ag 多少？', teal, 15)) +
+        proof(show, '每个醛基都被充分氧化到羧酸盐', '1 mol 乙二醛转移 4 mol 电子，可析出 4 mol 银')
+      )
+    }
   )
-  draw(
+  read(
+    'CO22f',
+    '丙醛和丙酮均可加氢。足量合格银氨溶液检验时没有出现银镜，比较两种结构',
+    '只有丙醛在羰基碳上直接连接氢，能发生银镜反应。阴性结果在本题中排除丙醛',
+    (show) => {
+      return (
+        rep(2, (j) => {
+          const x = 92 + 177 * j
+          return (
+            chip(x - 82, 9, 164, 134, ivory) +
+            t(x, 29, j ? '丙酮' : '丙醛', edge, 14) +
+            (!j && show ? chip(x + 21, 78, 38, 31, warm) : '') +
+            carbonyl(x, 93, j ? ['H₃C', 'CH₃'] : ['CH₃CH₂', 'H'], show, [51, j ? 51 : 41], j ? 15 : 13, 40) +
+            t(x, 135, show ? (j ? '无银镜' : '出现银镜') : '能加氢成醇', show && !j ? brick : teal, 14)
+          )
+        }) + proof(show, '样品没有出现银镜，这项证据能排除谁？', '丙醛有醛基，丙酮无醛基，结合检验结果选丙酮')
+      )
+    }
+  )
+  read(
+    'CO22g',
+    '乙酸苯酯中羰基碳通过氧连到苯环上，在足量氢氧化钠溶液中充分反应',
+    '乙酸苯酯先水解得到乙酸盐和苯酚，苯酚又可继续与氢氧化钠反应',
+    (show) => {
+      return (
+        links(41, 64, ['H₃C', 'C', 'O'], 61, show ? [ink, brick, teal] : [], [], 16) +
+        bond(102, 51, 102, 31, 2, ink, 5) +
+        species(102, 20, 'O', ink, 16) +
+        benzene(261, 64, 36, 0) +
+        bond(175, 64, 225, 64, 1, show ? teal : edge) +
+        (show
+          ? dash(130, 40, 130, 87, brick, 2.4) +
+            t(77, 120, '酯水解用 1 份碱', brick, 14) +
+            t(246, 120, '得到的酚再用 1 份碱', teal, 14)
+          : brace(162, 111, 262, '单键氧与苯环相连', edge, 26)) +
+        proof(show, '充分水解并中和，追踪单键氧所在的一侧', '每摩尔乙酸苯酯共消耗 2 mol NaOH')
+      )
+    }
+  )
+  read(
+    'CO22h',
+    '乙酰水杨酸的苯环上相邻位置分别有羧基和乙酰氧基',
+    '游离羧基中和、酯基水解以及水解后所得酚羟基中和各消耗一份碱',
+    (show) => {
+      const x = 62,
+        y = 99,
+        A = xy(x, y, 35, -30)
+      return (
+        benzene(x, y, 35) +
+        l(62, 64, 62, 36, show ? brick : ink, 2) +
+        part(62, 24, 'COOH', show ? brick : ink, show ? warm : ivory, 65, 15) +
+        l(...A, 116, 66, show ? teal : ink, 2.1) +
+        links(126, 63, ['O', 'C', 'CH₃'], [48, 45], show ? [teal, teal, ink] : [], [], 15) +
+        bond(174, 53, 174, 30, 2, edge, 4) +
+        species(174, 20, 'O', ink, 15) +
+        (show
+          ? dash(148, 41, 148, 79, brick, 1.8) +
+            t(281, 29, '羧基中和 1', brick, 13) +
+            t(299, 68, '酯水解 1', teal, 13) +
+            t(226, 121, '新生成的酚羟基再中和 1', teal, 14)
+          : t(229, 118, '酯水解后还会生成什么？', edge, 14)) +
+        proof(show, '用足量 NaOH，原有基团和新生基团分开数', '每摩尔底物耗碱 1 + 1 + 1 = 3 mol')
+      )
+    }
+  )
+  read(
+    'CO22i',
+    '样品能与氢氧化钠成盐，加碳酸氢钠没有气泡。比较乙醇、苯酚和乙酸',
+    '成盐条件排除乙醇，没有二氧化碳气泡排除乙酸，留下苯酚',
+    (show) => {
+      return (
+        rep(3, (k) => {
+          const x = 62 + k * 118
+          return (
+            chip(x - 55, 7, 110, 137, ivory) +
+            vial(x, 92, ['乙醇', '苯酚', '乙酸'][k], 'water', 68, 76, show && k === 1 ? 'jade' : 'slate') +
+            (show
+              ? t(x, 114, ['不能成盐', '两项均符合', '会放气'][k], k === 1 ? teal : brick, 13) +
+                t(x, 137, k === 1 ? '保留' : '排除', k === 1 ? teal : gray, 13)
+              : t(x, 126, ['C₂H₅OH', 'C₆H₅OH', 'CH₃COOH'][k], edge, 14))
+          )
+        }) + proof(show, '与 NaOH 成盐，加 NaHCO₃ 不产生气泡', '乙醇不满足成盐条件，乙酸能使碳酸氢盐放气')
+      )
+    }
+  )
+  read(
+    'CO22j',
+    '比较三种有机物的结构，查找与氮原子相邻的原子',
+    '乙酰胺的氮原子与羰基碳直接相连，乙胺的氮原子连接的是饱和碳',
+    (show) => {
+      return (
+        rep(3, (j) => {
+          const x = 62 + 118 * j
+          return (
+            chip(x - 55, 8, 110, 136, ivory) +
+            (j === 0
+              ? carbonyl(x - 2, 79, ['H₃C', 'NH₂'], show, [37, 38], 13, 43)
+              : links(
+                  x - 36,
+                  79,
+                  j === 1 ? ['H₃C', 'CH₂', 'NH₂'] : ['H₃C', 'O', 'CH₃'],
+                  36,
+                  show ? [ink, j === 1 ? ink : plum, j === 1 ? blue : ink] : [],
+                  [],
+                  13
+                )) +
+            (show && j === 0 ? l(x - 6, 99, x + 46, 99, brick, 2.5) : '') +
+            t(x, 130, show ? ['酰胺', '胺', '醚'][j] : ['C₂H₅NO', 'C₂H₇N', 'C₂H₆O'][j], edge, 14)
+          )
+        }) + proof(show, '先看是否有氮，再看氮与哪个碳相连', '酰胺要求 N 直接连在羰基碳上')
+      )
+    }
+  )
+
+  read(
+    'CO23a',
+    '含四个碳的酯，以直接酯化为目标反推原料',
+    '在酰氧键处拆开，羰基碳的一侧补上羟基，另一侧的氧补上氢',
+    (show) => {
+      return (
+        links(
+          41,
+          63,
+          ['H₃C', 'CH₂', 'C', 'O', 'CH₃'],
+          [63, 55, 81, 67],
+          show ? [brick, brick, brick, teal, teal] : [],
+          [],
+          17
+        ) +
+        bond(159, 51, 159, 29, 2, show ? brick : ink, 5) +
+        species(159, 19, 'O', show ? brick : ink, 16) +
+        (show
+          ? dash(199, 42, 199, 85, gray, 1.7) +
+            rep(2, (j) => arrow(195 + j * 8, 81, 133 + 122 * j, 106, j ? teal : brick, 1.9)) +
+            part(101, 128, 'CH₃CH₂COOH', brick, warm, 154, 16) +
+            part(265, 128, 'HOCH₃', teal, fog, 113, 16)
+          : brace(38, 100, 307, '找酯基中的两个氧，各在哪一侧？', edge, 29)) +
+        proof(show, '按酸与醇的直接酯化逆推，先定位羰基碳', '羰基这一侧有 3 个碳，原料是丙酸和甲醇')
+      )
+    }
+  )
+  read(
+    'CO23b',
+    '新规则把 R 连接的醛基变成带羟基的二碳片段，底物为丙醛',
+    '把丙醛中的乙基代入规则的 R 处，新增一个碳，产物为 2-丁醇',
+    (show) => {
+      return (
+        rep(2, (j) => {
+          const y = 52 + j * 80,
+            z = j ? 'C₂H₅' : 'R'
+          return (
+            chip(6, y - 20, 56, 40, ice) +
+            links(34, y, [z, 'CHO'], 58, [blue, ink], [], 16) +
+            arrow(129, y, 169, y, edge, 1.9) +
+            (!j || show
+              ? chip(178, y - 20, 56, 40, ice) +
+                links(206, y, [z, 'CH', 'CH₃'], 62, [blue, ink, teal], [], 16) +
+                bond(268, y - 12, 268, y - 24) +
+                species(268, y - 33, 'OH', brick, 14)
+              : label(264, y + 6, '?', teal, 18))
+          )
+        }) + proof(show, '上排为题给反应规则，下排把丙醛代进去', 'R 是乙基，生成四碳链，羟基在 2 号碳上')
+      )
+    }
+  )
+  read(
+    'CO23c',
+    '一分子中有碳碳双键和醛基，要求一步只将醛基变为羧基，双键必须保留',
+    '甲保留双键并氧化醛基，乙会破坏需要保留的双键，选甲',
+    (show) => {
+      return (
+        part(75, 43, 'C＝C', teal, ice, 83, 16) +
+        part(75, 102, '—CHO', brick, warm, 83, 16) +
+        p('M118 43h10v59h-10', edge, 1.6) +
+        rep(2, (j) => {
+          const y = 44 + j * 61
+          return (
+            arrow(128, 74, 199, y, edge, 1.8) +
+            label(169, y + (j ? 11 : -7), j ? '乙' : '甲', edge, 13) +
+            t(
+              270,
+              y + 4,
+              show ? (j ? 'C＝C 断裂' : 'C＝C 保留') : j ? '还断开 C＝C' : '只氧化醛基',
+              j ? brick : teal,
+              14
+            )
+          )
+        }) +
+        (show ? tag(270, 75, '—CHO → —COOH', ink, 13, 147) : '') +
+        proof(show, '左侧只列两个官能团，连线表示可选路线', '甲能保留双键，满足选择性氧化的要求')
+      )
+    }
+  )
+  read(
+    'CO23d',
+    '两份各含三个碳的原料缩合失去水，之后再脱去二氧化碳',
+    '水中没有碳原子，第一步仍有六个碳，二氧化碳带走了一个碳',
+    (show) => {
+      const count = (x, y, n) => rep(n, (i) => ball(x + i * 19, y, 9, 'slate'))
+      return (
+        rep(2, (k) => count(31, 49 + 53 * k, 3)) +
+        t(50, 81, '+', gray, 15) +
+        arrow(89, 76, 136, 76, edge) +
+        aqua(111, 45, 1.06) +
+        t(112, 110, '失水', edge, 13) +
+        (show ? count(157, 63, 3) + count(157, 89, 3) : label(178, 81, '?', teal, 18)) +
+        arrow(215, 76, 264, 76, edge) +
+        rep(3, (j) => ball(224 + 16 * j, 44, 9, j === 1 ? 'slate' : 'clay')) +
+        t(239, 110, '脱 CO₂', edge, 13) +
+        (show ? count(288, 63, 3) + count(298, 89, 2) : label(309, 81, '?', teal, 18)) +
+        rep(3, (k) =>
+          t([49, 176, 310][k], 140, k ? (show ? (k === 1 ? '6 个' : '5 个') : '待定') : '3 + 3', teal, 14)
+        ) +
+        proof(show, '只数碳原子，不假定碳架的连接方式', '失水不损失碳，脱去 CO₂ 后少 1 个碳，余 5 个')
+      )
+    }
+  )
+  read(
     'CO24a',
-    '每批同时计入目标物和无回收废物，质量单位相同',
-    () =>
-      box(76, 94, '每批', 79, 53) +
-      rep(2, (i) => {
-        const y = 38 + 67 * i
-        return (
-          arrow(120, 69, 191, y, gray) +
-          b(197, y - 15, 46 * (i + 2), 30, i ? warm : pale, i ? rust : teal, 2) +
-          guide(243 + 23 * i, y + 5, i ? '废物 3 kg' : '目标物 2 kg')
-        )
-      }),
-    143
+    '工艺每批生产两千克目标物和三千克不能回收的废物，图中每箱一千克',
+    '一批的废物总质量除以目标物质量，三除以二等于一点五',
+    (show) => {
+      return (
+        rep(2, (j) => {
+          const y = 39 + j * 67
+          return (
+            t(47, y + 5, j ? '目标物' : '废物', ink, 14) +
+            rep(j ? 2 : 3, (k) => {
+              const x = 90 + k * 43
+              return (
+                face(x, y - 19, 37, 38, j ? 'jade' : 'sand', j ? fog : warm) +
+                t(x + 18, y + 4, '1 kg', edge, 13)
+              )
+            })
+          )
+        }) +
+        (show
+          ? fraction(284, 71, '3 kg', '2 kg', 80, teal) + t(284, 131, '= 1.5', teal, 16)
+          : label(283, 79, '废物因子？', edge, 14)) +
+        proof(show, '每箱 1 kg，不计回收，先分清分子和分母', '每得到 1 kg 目标物，同时产生 1.5 kg 废物')
+      )
+    }
   )
-  draw(
+  read(
     'CO25a',
-    '乙酸乙酯粗品中有乙酸，考察更换洗液和延长接触时间的影响',
-    () =>
-      jar(93, 119, 151, 94, warm, 0.79) +
-      guide(93, 75, 'CH₃COOC₂H₅') +
-      guide(93, 100, 'CH₃COOH') +
-      arrow(179, 69, 222, 69, gray) +
-      lab(281, 69, '大量强碱', 97, true) +
-      guide(280, 111, '长时间接触'),
-    138
+    '粗产品含乙酸乙酯和乙酸，比较在强碱性水溶液中长时间接触的反应',
+    '强碱会中和乙酸，也能使酯水解生成乙酸盐和乙醇，损失产物',
+    (show) => {
+      return (
+        vessel(62, 132, 84, 110, 0.56, 'water') +
+        r(22, 43, 80, 27, '#ffe9ae') +
+        label(62, 61, '酯层', ink, 13) +
+        label(62, 110, '碱液', edge, 13) +
+        rep(2, (k) => {
+          const y = 45 + 70 * k,
+            c = k ? teal : brick
+          return (
+            arrow(111, 77, 140, y, c, 1.8) +
+            t(242, y - 12, k ? '乙酸乙酯' : '乙酸', c, 14) +
+            part(
+              242,
+              y + 14,
+              show ? (k ? '乙酸盐 + 乙醇' : '乙酸盐 + 水') : k ? '目标产物' : '待除杂质',
+              c,
+              k ? fog : warm,
+              184,
+              14
+            )
+          )
+        }) +
+        proof(show, '示意分层，假设长时间接触大量强碱溶液', '碱也可使乙酸乙酯水解，导致产率下降')
+      )
+    }
   )
-  draw(
+  read(
     'CO25b',
-    '比较理论质量和粗品质量，粗品中八成为目标酯',
-    () =>
-      rep(2, (i) => {
-        const y = 34 + 57 * i
-        return (
-          b(102, y - 15, i ? 196 : 224, 30, i ? white : pale, teal, 1) +
-          (i ? b(102, y - 15, 156.8, 30, warm, rust, 1) : '') +
-          guide(53, y + 5, i ? '粗品 7.70 g' : '理论 8.80 g') +
-          guide(183, y + 5, i ? '目标酯 80%' : '理论产量')
-        )
-      }) + guide(189, 135, '只按纯酯质量计算')
+    '理论质量和实得粗品质量用等比例的条带比较。粗品的质量分数是百分之八十',
+    '把粗品质量乘纯度得到纯酯的实际质量，除以理论质量得产率',
+    (show) => {
+      return (
+        rep(2, (k) => {
+          const y = 32 + 61 * k
+          return (
+            t(52, y + 8, k ? (show ? '实际纯酯' : '粗品') : '理论纯酯', edge, 14) +
+            face(100, y - 11, k ? 210 : 240, 31, 'slate', k ? warm : ice) +
+            (show && k ? r(103, y - 8, 163, 24, mint) + l(268, y - 10, 268, y + 18, teal, 2) : '') +
+            label(182, y + 9, k ? (show ? '6.16 g' : '7.70 g') : '8.80 g', ink, 14)
+          )
+        }) +
+        t(200, 141, show ? '7.70 × 80% = 6.16 g' : '粗品中纯酯占 80%', teal, 14) +
+        proof(show, '两条带使用相同的质量标尺', '纯酯产率 = 6.16 ÷ 8.80 × 100% = 70.0%')
+      )
+    }
   )
-  draw(
+  read(
     'CO25c',
-    '未知原样分开检验，第一份的溴水褪色现象不能区分两者',
-    () =>
-      lab(80, 75, '乙醛或乙烯', 123) +
-      rep(2, (i) => {
-        const y = 40 + i * 68
-        return arrow(145, 74, 211, y, gray) + lab(279, y, i ? '另一份 ？' : '溴水褪色', 123, !!i)
-      })
+    '乙醛和乙烯都能使溴水褪色，另取原样选择第二项证据',
+    '比较两种结构，乙醛所含的醛基能在规定条件下产生银镜，乙烯没有该官能团',
+    (show) => {
+      return (
+        rep(2, (j) => {
+          const x = 93 + 175 * j
+          return (
+            chip(x - 81, 8, 162, 137, ivory) +
+            (j
+              ? links(x - 34, 65, ['H₂C', 'CH₂'], 68, [], [2], 16)
+              : carbonyl(x, 65, ['H₃C', 'H'], show, 46, 16, 40)) +
+            (show
+              ? t(x - 19, 106, j ? '无醛基' : '有醛基', j ? edge : teal, 14) +
+                t(x - 19, 131, j ? '无银镜' : '出现银镜', j ? gray : teal, 14) +
+                inkLab.tube(
+                  x + 48,
+                  137,
+                  'water',
+                  51,
+                  23,
+                  0.4,
+                  j
+                    ? ''
+                    : islandInk.f('M-10 -41h20v30a10 10 0 0 1 -20 0Z', '#748793') +
+                        r(-6, -38, 5, 33, '#cbdce2') +
+                        r(4, -40, 3, 32, '#e5f3f4') +
+                        r(-1, -35, 3, 23, '#99b3bd')
+                )
+              : t(x, 124, '溴水褪色', brick, 14))
+          )
+        }) +
+        proof(show, '先排除共同现象，另取原样寻找不同的反应', '规定条件下出现银镜，在这两种候选物中支持乙醛')
+      )
+    }
   )
 })()
 ;
@@ -105992,268 +116163,496 @@ const guideChem = (() => {
 'use strict'
 ;(() => {
   const {
-    t,
-    l,
-    b,
-    p,
-    g,
-    rep,
-    o,
-    arrow,
     ink,
-    teal,
-    rust,
-    sky,
-    pale,
+    edge,
     gray,
+    ivory,
+    teal,
+    fog,
+    ice,
     blue,
-    white,
+    brick,
     warm,
-    lab,
-    wave,
-    split,
-    draw,
+    pal,
+    rep,
+    p,
+    l,
+    o,
+    g,
+    t,
+    label,
+    chip,
     dash,
-    guide,
-    vector,
-    flask,
-    tube,
-    solid,
-    gas,
-    sample,
-    linePart,
-    chain,
-    branch,
-    repeatUnit,
-  } = guideKit
-  draw(
+    arrow,
+    dim,
+    brace,
+    curve,
+    xy,
+    ball,
+  } = islandInk
+
+  const { face } = benchInk
+  const { vessel, tube } = inkLab
+
+  const { cos, sin } = Math
+  const { read, proof } = studyInk
+
+  const { twin, aqua, sign } = guideChem
+  const { polygon, skeleton, bond, species } = inkBonds
+
+  const { links, part, strand } = guideOrganic
+
+  const unit = (x, y, w, h) =>
+    p(`M${x + 8} ${y}h-8v${h}h8M${x + w - 8} ${y}h8v${h}h-8`, edge, 1.6) +
+    t(x + w + 10, y + h + 5, 'n', edge, 13)
+  read(
     'CO31a',
-    '加聚物主链和甲基支链，两个括号外的键通向相邻单元',
-    () =>
-      repeatUnit(
-        176,
-        72,
-        l(-107, -18, 107, -18) + chain(0, -18, ['CH₂', 'CH'], [], 77) + branch(34, -18, 'CH₃', 1, 42),
-        173,
-        89
-      ) + guide(180, 143, '由一种烯烃加聚得到'),
-    157
+    '某加聚物链节的主链含两个碳，第二个碳连着一个甲基，反推烯烃单体',
+    '保留甲基，主链的两个碳间恢复双键，可写出丙烯',
+    (show) => {
+      return (
+        unit(31, 22, 116, 111) +
+        links(64, 53, ['CH₂', 'CH'], 58, [ink, ink], [], 16) +
+        l(17, 53, 44, 53, edge, 1.9) +
+        l(138, 53, 162, 53, edge, 1.9) +
+        bond(122, 67, 122, 90) +
+        species(122, 104, 'CH₃', show ? brick : ink, 16) +
+        sign(175, 70, 216, '逆推') +
+        (show
+          ? links(253, 53, ['H₂C', 'CH'], 59, [teal, teal], [2], 16) +
+            l(312, 67, 312, 90, edge, 1.9) +
+            species(312, 104, 'CH₃', brick, 16)
+          : t(281, 81, '烯烃单体？', teal, 14)) +
+        proof(show, '从左侧延伸键沿主链走到右侧，经过几个碳？', '甲基保留，主链两碳间恢复双键，得到丙烯')
+      )
+    }
   )
-  draw(
+  read(
     'CO31b',
-    '聚丁二烯的重复单元，给定 n 等于一百',
-    () =>
-      repeatUnit(
-        179,
-        60,
-        l(-139, 0, 139, 0) + chain(0, 0, ['CH₂', 'CH', 'CH', 'CH₂'], [1, 2, 1], 51),
-        239,
-        53
-      ) + guide(180, 117, 'n＝100　忽略端基'),
-    140
+    '一条理想的 1,4-聚丁二烯链，共有一百个重复单元，不计端基',
+    '每个重复单元仍有一条双键，一个双键加一分子氢，所以整条链可加一百个氢分子',
+    (show) => {
+      return (
+        unit(29, 21, 296, 68) +
+        links(66, 61, ['CH₂', 'CH', 'CH', 'CH₂'], 76, show ? [ink, teal, teal, ink] : [], [1, 2, 1], 17) +
+        bond(13, 61, 46, 61) +
+        bond(315, 61, 345, 61) +
+        (show
+          ? l(165, 80, 200, 80, teal, 2.5) +
+            twin(180, 32, 'H', 8) +
+            t(179, 127, '1 个双键 × 100 个链节', teal, 16)
+          : t(180, 127, 'n = 100，忽略端基', edge, 16)) +
+        proof(show, '数聚合后每个链节仍含多少个双键', '一个链节加 1 个 H₂，整条链加 100 个 H₂')
+      )
+    }
   )
-  draw(
+  read(
     'CO31c',
-    '聚酯重复单元中的酯键与碳链连接，求单体',
-    () =>
-      repeatUnit(
-        168,
-        65,
-        l(-118, 16, 118, 16) + chain(0, 16, ['O', 'CH₂', 'C'], [], 56) + branch(56, 16, 'O', 2, -42, rust),
-        183,
-        86
-      ) + guide(179, 142, '由一种羟基酸缩聚得到'),
-    156
+    '聚酯链节左端露出单键氧，右端露出羰基碳。题设单体只含一种羟基酸',
+    '在单键氧处补氢，羰基碳处补羟基，得到羟基乙酸',
+    (show) => {
+      return (
+        unit(74, 9, 212, 77) +
+        links(109, 60, ['O', 'CH₂', 'C'], 71, [], [], 16) +
+        bond(251, 49, 251, 35, 2, edge, 5) +
+        species(251, 24, 'O', ink, 16) +
+        l(54, 60, 99, 60, ink, 1.9) +
+        l(260, 60, 306, 60, ink, 1.9) +
+        (show
+          ? rep(2, (j) => arrow(74 + 212 * j, 85, 74 + 212 * j, 108, j ? brick : teal, 1.9)) +
+            links(
+              74,
+              135,
+              ['H', 'O', 'CH₂', 'C', 'OH'],
+              [40, 59, 62, 51],
+              [teal, ink, ink, ink, brick],
+              [],
+              16
+            ) +
+            bond(235, 124, 235, 112, 2, ink, 4) +
+            species(235, 102, 'O', ink, 14)
+          : t(180, 127, '左、右两个断点分别应补什么？', teal, 14)) +
+        proof(show, '按酯键水解的方向反推一种单体', '氧端补 H，羰基端补 OH，得到 HOCH₂COOH')
+      )
+    }
   )
-  draw(
+  read(
     'CO31d',
-    '等数目的二元酸和二元醇形成一条无环链，比较单体个数与连接数',
-    () =>
-      rep(10, (i) => {
-        const x = 40 + i * 31
-        return (
-          (i ? l(x - 19, 55, x - 12, 55) : '') +
-          b(x - 12, 41, 24, 28, i % 2 ? pale : warm, i % 2 ? teal : rust, 2) +
-          guide(x, 97, i % 2 ? '醇' : '酸')
-        )
-      }) + guide(180, 128, '每形成一处酯键脱去 1 个 H₂O'),
-    145
+    '五个二元酸和五个二元醇要连成一条线性聚酯链，连接处每次脱去一分子水',
+    '十个单体连成一条无环链只用九处连接，两端各有一个未反应的官能团',
+    (show) => {
+      return (
+        rep(
+          2,
+          (j) =>
+            ball(75 + j * 145, 29, 11, j ? 'azure' : 'clay') +
+            t(126 + 145 * j, 34, j ? '二元醇' : '二元酸', edge, 14)
+        ) +
+        (show
+          ? rep(
+              9,
+              (j) =>
+                l(33 + 33 * j, 87, 66 + 33 * j, 87, teal, 3) +
+                l(49.5 + 33 * j, 91, 49.5 + 33 * j, 109, gray, 1.3) +
+                aqua(49.5 + 33 * j, 123, 0.74)
+            )
+          : '') +
+        rep(10, (j) => ball(32 + j * 33, show ? 87 : j % 2 ? 114 : 73, 12, j % 2 ? 'azure' : 'clay')) +
+        (show ? label(32, 62, '羧基', brick, 13) + label(329, 62, '羟基', blue, 13) : '') +
+        proof(show, '每球代表 1 个单体，交替连接成 1 条无环直链', '10 个单体之间有 9 处连接，脱去 9 个水分子')
+      )
+    }
   )
-  draw(
+  const sugar = (x, y, c = 'jade', n = 6, R = 23) =>
+    skeleton(polygon(x, y, R, n, 0), [], edge, 4, 2.1) +
+    rep(n, (j) => ball(...xy(x, y, R, (j * 360) / n), R * 0.27, c))
+  read(
     'CO32a',
-    '把葡萄糖水溶液中的环状和开链形式分别列出，考虑还原性',
-    () =>
-      p('M45 76L69 39H113L137 76L113 113H69Z', teal, 2) +
-      linePart(113, 39, 'O', rust) +
-      guide(89, 80, '环状') +
-      guide(90, 137, '仅画环骨架', gray) +
-      split(170) +
-      t(257, 66, '开链') +
-      guide(258, 93, '含醛基') +
-      guide(258, 132, '比例很小', gray)
+    '水溶液中葡萄糖主要呈环状，含醛基的开链结构所占比例很小',
+    '开链结构被氧化后，环链平衡继续向开链一侧移动，补充新的开链分子',
+    (show) => {
+      return (
+        t(70, 26, '环状占多数', teal, 14) +
+        rep(3, (k) => sugar([42, 100, 71][k], [69, 69, 114][k], 'jade', 6, 19)) +
+        (show
+          ? arrow(140, 78, 202, 78, teal) +
+            arrow(202, 91, 140, 91, edge, 1.6) +
+            label(168, 64, '补充', teal, 13)
+          : label(165, 86, '?', edge, 18)) +
+        t(273, 26, '开链只占少量', edge, 14) +
+        strand(220, 79, 5, 21, 'slate', 8) +
+        l(304, 74, 314, 77, edge, 2) +
+        species(331, 79, 'CHO', brick, 14) +
+        (show ? arrow(269, 98, 269, 121, brick) + t(269, 143, '醛基被氧化', brick, 14) : '') +
+        proof(
+          show,
+          '圆环示意环状分子，右图只标出碳链和醛基',
+          '开链结构被消耗，环链平衡移动，继续生成开链结构'
+        )
+      )
+    }
   )
-  draw(
+  read(
     'CO32b',
-    '各一摩尔二糖分别充分水解，比较实际生成的葡萄糖量',
-    () =>
-      rep(2, (i) => {
-        const y = 39 + i * 65
-        return (
-          lab(79, y, i ? '麦芽糖' : '蔗糖', 93, !!i) +
-          guide(152, y + 5, '1 mol') +
-          vector(180, y, 255, y, '水解') +
-          guide(303, y + 5, '葡萄糖 ？')
-        )
-      }),
-    142
+    '一摩尔蔗糖和一摩尔麦芽糖分别完全水解，比较生成的葡萄糖',
+    '一摩尔蔗糖生成一摩尔葡萄糖和一摩尔果糖，一摩尔麦芽糖生成两摩尔葡萄糖',
+    (show) => {
+      return (
+        rep(2, (j) => {
+          const y = 40 + 74 * j
+          return (
+            t(50, y + 5, j ? '麦芽糖' : '蔗糖', ink, 14) +
+            bond(109, y, 126, y) +
+            sugar(96, y, 'slate', 6, 13) +
+            sugar(139, y, 'slate', 6, 13) +
+            sign(158, y, 201, '水解') +
+            rep(2, (k) => {
+              const x = 240 + 73 * k,
+                fruit = !j && k
+              return show
+                ? part(x, y, fruit ? '果糖' : '葡萄糖', fruit ? brick : teal, fruit ? warm : fog, 57, 14)
+                : label(x, y + 5, '?', teal, 17)
+            }) +
+            t(277, y + 5, '+', edge, 13)
+          )
+        }) +
+        proof(show, '两个环仅代表两个单糖单元，不表示环的大小', '两种二糖各取 1 mol，葡萄糖产量之比为 1∶2')
+      )
+    }
   )
-  draw(
+  read(
     'CO32c',
-    '由纯淀粉水解获得葡萄糖，关注计量单元中的元素组成',
-    () =>
-      sample(75, 97, '(C₆H₁₀O₅)ₙ', 111) +
-      guide(75, 126, '32.4 g') +
-      vector(144, 68, 218, 68, '水解') +
-      gas(286, 68, 'C₆H₁₂O₆') +
-      guide(285, 125, '？ g'),
-    140
+    '纯淀粉完全水解，每份重复单元结合一份水，得到一份葡萄糖',
+    '三十二点四克淀粉含零点二摩尔重复单元，加上水的质量，生成三十六克葡萄糖',
+    (show) => {
+      return (
+        rep(3, (k) => {
+          const x = [65, 178, 293][k]
+          return (
+            chip(x - 50, 9, 100, 135, ivory) +
+            (k === 1
+              ? aqua(x, 42, 1.72)
+              : l(x - 12, 23, x - 31, 16, edge, 2) +
+                ball(x - 31, 16, 6, k ? 'jade' : 'slate') +
+                sugar(x, 43, k ? 'jade' : 'slate', 6, 23) +
+                species(x + 11.5, 23, 'O', brick, 13)) +
+            t(x, 96, ['C₆H₁₀O₅', 'H₂O', 'C₆H₁₂O₆'][k], edge, 15) +
+            t(x, 126, show ? ['32.4 g', '3.6 g', '36.0 g'][k] : ['32.4 g', '水解用水', '? g'][k], teal, 15)
+          )
+        }) +
+        label(122, 73, '+', ink, 16) +
+        arrow(228, 72, 242, 72, ink, 1.9) +
+        proof(show, '糖环简图省略氢和羟基，计量时忽略端基', '0.20 mol 重复单元结合 0.20 mol 水，产物更重')
+      )
+    }
   )
-  draw(
+  read(
     'CO32d',
-    '甘氨酸结构简式，在足量强碱中判断主要存在形态',
-    () =>
-      chain(179, 71, ['H₂N', 'CH₂', 'C', 'OH'], [], 63) +
-      branch(210.5, 71, 'O', 2, -40, rust) +
-      guide(179, 122, '置于强碱溶液，判断净电荷'),
-    143
+    '甘氨酸的两端分别是氨基和羧基，判断足量强碱水溶液中的主要形式',
+    '在强碱性水溶液中，氨基主要不带电，羧基主要为负一价羧酸根',
+    (show) => {
+      return (
+        t(180, 26, '甘氨酸 · 足量强碱水溶液', edge, 15) +
+        (show ? chip(25, 53, 102, 39, ice) + chip(232, 53, 104, 39, warm) : '') +
+        links(76, 72, ['H₂N', 'CH₂', show ? 'COO⁻' : 'COOH'], 104, [blue, ink, brick], [], 18) +
+        (show
+          ? brace(39, 103, 113, '电荷 0', blue, 24) + brace(245, 103, 324, '电荷 −1', brick, 24)
+          : t(180, 130, '上图只表示连接方式', edge, 13)) +
+        proof(show, '分别判断两端基团的电荷，再求和', '主要形式为 H₂N—CH₂—COO⁻，净电荷数 −1')
+      )
+    }
   )
-  draw(
+  read(
     'CO32e',
-    '共有三条彼此独立的开链，链段长度未按实数绘制',
-    () =>
-      rep(3, (i) => {
-        const y = 27 + i * 36
-        return (
-          t(41, y + 5, 'N', teal) +
-          t(319, y + 5, 'C', rust) +
-          rep(
-            2,
-            (j) =>
-              l(60 + 150 * j, y, 148 + 150 * j, y, ink, 1.4) +
-              rep(4, (k) => o(60 + 150 * j + k * 29.33, y, 8, pale, teal))
-          ) +
-          dash(158, y, 200, y)
+    '一百二十个氨基酸残基构成三条无环线性链，三条链的长度可以不同',
+    '每条线性链的主链肽键数比残基数少一，三条链共少三',
+    (show) => {
+      return (
+        rep(3, (k) => {
+          const y = 33 + 44 * k,
+            n = [6, 4, 5][k]
+          return (
+            t(35, y + 5, '链 ' + (k + 1), edge, 13) +
+            rep(n - 1, (j) => l(75 + 29 * j, y, 104 + 29 * j, y, show ? teal : edge, show ? 3.8 : 2)) +
+            rep(n, (j) => ball(75 + 29 * j, y, 10, ['slate', 'azure', 'jade'][k])) +
+            (show
+              ? t(292, y + 5, ['a − 1', 'b − 1', 'c − 1'][k], teal, 15)
+              : t(292, y + 5, 'abc'[k] + ' 个残基', edge, 14))
+          )
+        }) +
+        proof(
+          show,
+          '圆球示意残基，数目不按比例，a + b + c = 120',
+          '各链肽键数都比残基数少 1，共 120 − 3 = 117 个'
         )
-      }) + guide(180, 138, '总计 120 个残基　·　中间省略', gray)
+      )
+    }
   )
-  draw(
+
+  read(
     'CO32f',
-    '鸡蛋清受热前可流动，受热后出现凝固现象',
-    () =>
-      tube(88, 109, sky, 76, 42, 0.62) +
-      tube(274, 109, white, 76, 42, 0.62) +
-      rep(15, (i) => o(274 + 12 * Math.sin(i * 5), 65 + Math.floor(i / 3) * 8, 5, solid, gray, 0.8)) +
-      guide(89, 137, '蛋清') +
-      vector(132, 77, 231, 77, '受热', rust) +
-      guide(275, 137, '凝固')
+    '蛋清中的蛋白质受热后凝固，比较分子空间形状与主链是否改变',
+    '受热时原来的空间结构被破坏，蛋白质分子聚集，主链不必完全水解',
+    (show) => {
+      const fold = (x, y, k, open) => {
+        const fn = (u) =>
+          open
+            ? [x + 93 * (u - 0.5), y + 13 * sin(10 * u + k * 2)]
+            : [x + 19 * cos(7 * u), y + 19 * sin(11 * u + k)]
+        const color = ['jade', 'azure', 'sand'][k]
+        return curve(fn, 0, 1, pal(color)[1], 3) + rep(13, (j) => ball(...fn(j / 12), 4.7, color))
+      }
+      return (
+        face(12, 17, 123, 112, 'slate', ice) +
+        rep(3, (k) => fold([45, 103, 72][k], [51, 49, 99][k], k, false)) +
+        sign(149, 80, 210, '受热') +
+        face(225, 17, 123, 112, 'slate', show ? fog : ivory) +
+        (show ? rep(3, (k) => fold(286, 56 + 16 * k, k, true)) : t(286, 81, '凝固', edge, 16)) +
+        proof(show, '同色圆点连成一条主链，示意分子原有的折叠', '蛋白质变性并聚集，主链的肽键仍可保留')
+      )
+    }
   )
-  draw(
+  read(
     'CO32g',
-    '腺嘌呤与核糖相连，给定分子没有磷酸基团',
-    () =>
-      p('M42 52L112 28L152 78L103 111L43 96Z', teal, 1.8, pale) +
-      t(91, 78, '核糖') +
-      l(152, 78, 218, 78, ink, 2.4) +
-      guide(188, 62, '糖苷键') +
-      b(218, 50, 102, 56, warm, rust, 3) +
-      t(269, 83, '腺嘌呤') +
-      guide(179, 136, '不含磷酸基团')
+    '核糖和腺嘌呤通过糖苷键相连，观察构成分子的部件',
+    '核糖与腺嘌呤构成核苷。含有相应磷酸基团的衍生物才是核苷酸',
+    (show) => {
+      return (
+        sugar(113, 75, 'azure', 5, 42) +
+        t(113, 81, '核糖', blue, 14) +
+        l(155, 75, 216, 75, edge, 2.4) +
+        face(214, 46, 92, 57, 'jade', fog) +
+        t(260, 81, '腺嘌呤', teal, 15) +
+        t(185, 53, '糖苷键', gray, 13) +
+        (show ? brace(73, 123, 306, '核苷', teal, 21) : t(183, 141, '分子中只含这两部分', edge, 14)) +
+        proof(show, '只示意组成，不表示各原子的连接关系', '碱基与核糖组成腺苷，其中没有磷酸基团')
+      )
+    }
   )
-  draw(
+  read(
     'CO32h',
-    '两条互补链，给定整段碱基对总数和腺嘌呤总数',
-    () =>
-      p('M33 43H326M33 99H326', ink, 2.5) +
-      rep(7, (i) => {
-        const x = 52 + i * 43
-        return i === 3
-          ? dash(x - 9, 71, x + 16, 71)
-          : rep(2, (j) => b(x - 12, 44 + 31 * j, 24, 23, j ? pale : sky, j ? teal : blue, 2))
-      }) +
-      guide(180, 26, '共 100 对') +
-      guide(180, 133, '两条链合计 30 个 A')
+    '完全配对的双链中有一百个碱基对，腺嘌呤共三十个',
+    '一个腺嘌呤对应一对 AT，其余均为 GC。分别按两条和三条氢键计数',
+    (show) => {
+      return (
+        rep(2, (j) => {
+          const y = 46 + 62 * j
+          return (
+            rep(2, (k) => {
+              const x = 49 + 103 * k
+              return (
+                face(x - 24, y - 21, 48, 42, j ? 'azure' : 'jade', j ? ice : fog) +
+                t(
+                  x,
+                  y + 6,
+                  [
+                    ['A', 'T'],
+                    ['G', 'C'],
+                  ][j][k],
+                  j ? blue : teal,
+                  16
+                ) +
+                l(x, y - 21, x, y - 31, edge, 2.1) +
+                l(x, y + 21, x, y + 31, edge, 2.1)
+              )
+            }) +
+            (show
+              ? rep(2 + j, (k) =>
+                  dash(
+                    76,
+                    y + 10 * (k - (1 + j) / 2),
+                    125,
+                    y + 10 * (k - (1 + j) / 2),
+                    j ? blue : teal,
+                    1.9,
+                    '5 4'
+                  )
+                )
+              : label(101, y + 5, '?', edge, 17)) +
+            t(
+              265,
+              y + 6,
+              show ? (j ? '70 × 3 = 210' : '30 × 2 = 60') : j ? '共 100 对' : '全段 A 共 30 个',
+              edge,
+              15
+            )
+          )
+        }) + proof(show, '只画两种配对方式，一对 A 与 T 含几个 A？', '30 对 A—T，70 对 G—C，共 270 条氢键')
+      )
+    }
   )
-  draw(
+  read(
     'CO32i',
-    '区分二肽链的氨基端和羧基端，两个待排残基分别来自甘氨酸和丙氨酸',
-    () =>
-      lab(100, 32, '甘氨酸', 107) +
-      lab(260, 32, '丙氨酸', 107, true) +
-      t(52, 102, 'N 端') +
-      t(309, 102, 'C 端') +
-      l(92, 97, 268, 97) +
-      rep(2, (i) => b(107 + i * 83, 77, 63, 40, white, gray) + t(138 + i * 83, 103, '？', teal)),
-    141
+    '甘氨酸和丙氨酸各一个，比较二肽中氨基端与羧基端的位置',
+    '由氨基端往羧基端看，可以先甘后丙，也可先丙后甘，两种序列能水解得到相同的氨基酸',
+    (show) => {
+      const aa = (x, y, k) => part(x, y, k ? '丙' : '甘', k ? blue : teal, k ? ice : fog, 41, 15)
+      return (
+        t(48, 24, '氨基端', edge, 14) +
+        t(140, 24, '羧基端', edge, 14) +
+        rep(2, (j) => {
+          const y = 60 + j * 57
+          return (
+            l(49, y, 140, y, ink, 2.4) +
+            rep(2, (k) =>
+              show ? aa(49 + k * 91, y, (j + k) % 2) : part(49 + k * 91, y, '?', edge, ivory, 45, 14)
+            ) +
+            arrow(171, y, 231, 87, gray, 1.8)
+          )
+        }) +
+        t(202, 52, '水解', edge, 13) +
+        aa(264, 87, 0) +
+        aa(326, 87, 1) +
+        t(295, 92, '+', gray, 14) +
+        proof(show, '甘代表甘氨酸，丙代表丙氨酸', '两种连接顺序不同，完全水解的产物却相同')
+      )
+    }
   )
-  draw(
-    'CO33a',
-    '线性高分子与具有交联点的网络，线条仅表示链的连接关系',
-    () =>
+  const fibers = (x, y, cross = false, drawn = false) => {
+    const dy = (k, i) => (drawn ? 1.8 * cos(k + i) : 8 * sin(k * 9 + i))
+    const pt = (k, i) => [x - 61 + i * 15, y - 33 + k * 33 + dy(k, i)]
+    return (
+      face(x - 76, y - 56, 152, 110, 'slate', ivory) +
+      (cross
+        ? rep(6, (j) =>
+            l(
+              ...pt(j % 2, 1 + Math.floor(j / 2) * 3),
+              ...pt(1 + (j % 2), 2 + Math.floor(j / 2) * 3),
+              brick,
+              3.3
+            )
+          )
+        : '') +
       rep(
         3,
-        (i) =>
-          wave(25, 37 + 31 * i, 128, 94, 10, teal, i * 0.79) +
-          wave(206, 37 + 31 * i, 128, 94, 10, blue, i * 0.79)
-      ) +
-      rep(5, (i) => {
-        const x = 225 + i * 24,
-          k = i % 2
-        const y = (j) => 37 + 31 * j - 10 * Math.sin(((x - 206) * Math.PI * 2) / 94 + j * 0.79)
-        return l(x, y(k), x, y(k + 1), rust, 1.9) + o(x, y(k), 3, warm, rust) + o(x, y(k + 1), 3, warm, rust)
-      }) +
-      split() +
-      guide(90, 137, '线性链') +
-      guide(269, 137, '交联网络')
+        (k) =>
+          rep(8, (i) => l(...pt(k, i), ...pt(k, i + 1), edge, 2)) +
+          rep(9, (i) => ball(...pt(k, i), 4.5, ['azure', 'jade', 'slate'][k]))
+      )
+    )
+  }
+  read(
+    'CO33a',
+    '线性链彼此独立，另一种材料中的许多跨链共价键形成三维网络',
+    '跨链共价键限制分子链的相对移动，密集交联的高分子通常难以加热熔融重塑',
+    (show) => {
+      return (
+        fibers(90, 66) +
+        fibers(270, 66, true) +
+        (show
+          ? rep(2, (k) => arrow(48 + 80 * k, 51 + 30 * k, 128 - 80 * k, 51 + 30 * k, teal, 2.3)) +
+            rep(2, (k) => o(231.5 + 45 * k, 49 + 32 * k, 15, 'none', brick, 1.7))
+          : '') +
+        t(90, 142, show ? '受热可相对滑移' : '线性链', edge, 14) +
+        t(270, 142, show ? '共价连接限制滑移' : '紧密交联', edge, 14) +
+        proof(show, '右图用红线示意链间交联，比较链段能否滑移', '三维交联网络通常难以通过熔融重新成型')
+      )
+    }
   )
-  draw(
+  read(
     'CO33b',
-    '拉伸前后的链段取向变化，纤维轴沿水平方向',
-    () =>
-      rep(4, (i) => {
-        const y = 43 + 19 * i
-        return wave(28, y, 109, 60, 13, teal, i)
-      }) +
-      vector(145, 73, 206, 73, '拉伸', rust) +
-      rep(4, (i) => wave(222, 32 + 20 * i, 106, 105, 3, teal, i)) +
-      vector(222, 133, 328, 133, '轴向', ink)
+    '纤维在生产过程中被拉伸，分子链段的排列方向发生变化',
+    '链段沿轴向取向，更有利于共同承受轴向拉力',
+    (show) => {
+      return (
+        fibers(85, 74) +
+        fibers(276, 74, false, true) +
+        arrow(163, 74, 196, 74, teal, 2) +
+        label(179, 49, '拉伸', teal, 13) +
+        (show
+          ? arrow(264, 142, 203, 142, brick, 2.6) +
+            arrow(288, 142, 347, 142, brick, 2.6) +
+            t(84, 147, '取向较分散', edge, 13)
+          : dim(212, 140, 340, 140, gray) + label(276, 146, '纤维轴向', edge, 13)) +
+        proof(show, '比较链段方向与纤维轴向的关系', '链段取向增强，有利于共同分担轴向拉力')
+      )
+    }
   )
-  draw(
+  read(
     'CO34a',
-    '同一水解液分为两份，一份遇碘显蓝，另一份检出还原性糖',
-    () =>
-      flask(77, 106) +
-      guide(77, 132, '水解后') +
-      rep(2, (i) => {
-        const y = 38 + 71 * i
-        return (
-          arrow(131, 72, 194, y, gray) +
-          tube(216, y + 23, i ? sky : '#596dad', 48, 23, 0.58) +
-          guide(285, y + 4, i ? '还原糖阳性' : '遇碘显蓝')
-        )
-      })
+    '同一份淀粉水解样品分成两份。一份遇碘显蓝，一份检出还原性糖',
+    '原样本不含还原性糖，现有还原性糖说明发生过水解，遇碘仍显蓝说明还有淀粉',
+    (show) => {
+      return (
+        vessel(57, 119, 78, 84, 0.56, 'water') +
+        t(57, 22, '水解液', edge, 14) +
+        rep(2, (k) => {
+          const y = 42 + 72 * k
+          return (
+            arrow(103, 78, 156, y, teal, 1.9) +
+            tube(179, y + 29, k ? 'water' : '#413775', 56, 27, 0.6, k ? label(0, -10, '+', teal, 17) : '') +
+            t(273, y - 6, k ? '还原性糖阳性' : '遇碘显蓝', edge, 14) +
+            t(273, y + 19, show ? (k ? '出现水解产物' : '仍有淀粉') : '说明什么？', teal, 13)
+          )
+        }) +
+        proof(show, '原淀粉样品起初不含还原性糖', '水解产物和未反应的淀粉同时存在，属于部分水解')
+      )
+    }
   )
-  draw(
+  read(
     'CO34b',
-    '水解样品和葡萄糖对照进行相同检验，未观察到阳性现象',
-    () =>
-      rep(2, (i) => {
-        const x = 88 + i * 181
-        return (
-          tube(x, 108, sky, 69, 31, 0.6) +
-          guide(x, 25, i ? '已知葡萄糖' : '水解液') +
-          guide(x, 135, '未见阳性', rust)
-        )
-      }) + split()
+    '淀粉水解液与已知葡萄糖对照的还原性检验都没有出现阳性现象',
+    '阳性对照也没有出现预期现象，样品的阴性结果不能用来排除还原性糖',
+    (show) => {
+      return (
+        rep(2, (k) => {
+          const x = 90 + 180 * k
+          return (
+            chip(x - 79, 8, 158, 137, ivory) +
+            t(x, 29, k ? '葡萄糖对照' : '待测水解液', edge, 14) +
+            tube(x, 111, 'water', 68, 30, 0.6, label(0, -14, '−', gray, 17)) +
+            t(
+              x,
+              137,
+              show ? (k ? '对照未通过' : '结论待定') : '未见阳性现象',
+              show ? (k ? brick : teal) : edge,
+              13
+            )
+          )
+        }) +
+        proof(show, '两份采用同一套检验条件，先判断对照是否有效', '已知葡萄糖未检出，先查试剂、条件和操作')
+      )
+    }
   )
 })()
 ;

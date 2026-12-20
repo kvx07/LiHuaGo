@@ -161,7 +161,8 @@ for (const g of refs) {
     assert(s && chapters[s.code].list.includes(s) && s.sub === sub && l.label.includes(String(g.page)), id)
     assert(!other.has(t.prompt) && t.prompt.length >= 10 && t.explanation.length >= 20, id)
     assert(
-      !/(?:第[一二三]|[前后]两)项|选项[ABC]|[ABC]选项/.test(t.explanation),
+      !/(?:第[一二三]|[前后]两)项|选项[ABC]|[ABC]选项/.test(t.explanation) &&
+        !(t.prompt.startsWith('下列') && /第[一二三]种/.test(t.explanation)),
       id + ' refers to a shuffled position'
     )
     assert.equal(t.options.length, 3, id)
@@ -184,7 +185,7 @@ for (const g of refs) {
     assert(geometry.length > 100 && !visible.has(geometry), id + ' repeated illustration')
     visible.add(geometry)
     const solved = guideSolutions[id]?.()
-    if (l.sub === 'P' || /^C[ABS]/.test(id)) assert(solved, id + ' needs an explanation figure')
+    if (l.sub === 'P' || /^C[ABSO]/.test(id)) assert(solved, id + ' needs an explanation figure')
     if (solved) {
       assert(
         solved.includes('role="img" aria-label="') &&

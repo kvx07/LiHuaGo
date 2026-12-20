@@ -432,6 +432,103 @@
     )
   }
 
+  function signalWire(x0, x1, period, fn, color = teal, weight = 2.8, dashPattern = 'none') {
+    const steps = Math.max(42, Math.ceil(((x1 - x0) / period) * 52))
+    return curve(fn, x0, x1, color, weight, steps, dashPattern)
+  }
+  function emitter(x, y, z, lit = true) {
+    return crisp(
+      panel(x - 18, y - 40, 29, 80, 'slate') +
+        panel(x - 14, y - 36, 19, 72, 'azure') +
+        r(x - 9, y - 34, 9, 68, ink) +
+        r(x - 6, y - 32, 2, 64, line) +
+        r(x - 1, y - 26, 2, 52, gray) +
+        panel(x - 13, z - 8, 26, 16, lit ? 'ochre' : 'slate') +
+        r(x - 7, z - 4, 9, 8, ink) +
+        r(x - 5, z - 3, 5, 6, lit ? mint : gray) +
+        r(x + 4, z - 2, 11, 4, ink) +
+        r(x + 7, z - 1, 8, 2, light)
+    )
+  }
+  function transducer(x, y, name, color, success = false) {
+    return (
+      crisp(
+        r(x - 7, y - 9, 14, 18, ink) +
+          r(x - 10, y - 6, 20, 12, ink) +
+          r(x - 7, y - 6, 14, 12, color) +
+          r(x - 5, y - 4, 10, 8, ink) +
+          r(x - 2, y - 2, 4, 4, success ? mint : honey)
+      ) + label(x, y - 16, name, color, 15)
+    )
+  }
+
+  const cyclePosition = (s, L) => ((s % L) + L) % L
+  // A source marker at x0 after each translation traces a *pattern*.
+  // At a fixed probe, time dependence can have the opposite sign.
+  function frameWave(
+    y,
+    L,
+    shift,
+    c = teal,
+    { x0 = 0, base = 0, left = 41, right = 334, cycles = 2, amplitude = 23, head = 'none', w = 2.7 } = {}
+  ) {
+    const x = (u) => left + ((right - left) * (u - x0)) / (L * cycles)
+    const ordinate = (u) => y - amplitude * Math.sin((2 * Math.PI * (u - base - shift)) / L)
+    return signalWire(x0, x0 + L * cycles, L, (u) => [x(u), ordinate(u)], c, w, head)
+  }
+  function phaseAxis(y, L, n = 2, c = edge) {
+    return (
+      arrow(35, y, 344, y, c, 1.35) +
+      rep(2 * n + 1, (j) => l(41 + (293 * j) / (2 * n), y - 3, 41 + (293 * j) / (2 * n), y + 3, c, 1.2))
+    )
+  }
+
+  // Sample the analytic steady-state amplitude at pixel centres. Each
+  // horizontal run produces one path segment. Labels and readings use the
+  // precise sensor coordinates, independent of this finite colour scale.
+  const loudness = [
+    '#112a47',
+    '#174967',
+    '#1e6883',
+    '#258b98',
+    '#42b8ae',
+    '#8ad9b2',
+    '#d5e294',
+    '#ffd17b',
+    '#ffac67',
+  ]
+  function intensityMap(x, y, nx, ny, k, response) {
+    return pixels((q) => {
+      for (let i = 0; i < ny; i++) {
+        let last = -1,
+          start = 0
+        for (let j = 0; j <= nx; j++) {
+          const b =
+            j === nx
+              ? -1
+              : Math.round(8 * Math.max(0, Math.min(1, response(x + k * (j + 0.5), y + k * (i + 0.5)))))
+          if (b !== last) {
+            if (last >= 0) q(loudness[last], x + k * start, y + k * i, k * (j - start), k)
+            last = b
+            start = j
+          }
+        }
+      }
+    })
+  }
+  function sourceDisk(x, y, hue = sun) {
+    return crisp(
+      r(x - 9, y - 5, 18, 10, ink) +
+        r(x - 5, y - 9, 10, 18, ink) +
+        wheel(x, y, 8, 'slate') +
+        r(x - 4, y - 4, 8, 8, ink) +
+        r(x - 2, y - 2, 4, 4, hue)
+    )
+  }
+  function gridKey(x, y, k = 10) {
+    return rep(loudness.length, (i) => r(x + i * k, y, k, 10, loudness[i]))
+  }
+
   // Contact, deformation and restoring force.
   {
     const hanging = (x, a, b, c = teal, n = 8) => g(x, a, spring(0, 0, b - a, 7, n, c), 90)
@@ -7834,6 +7931,870 @@
         ],
       ],
       222
+    )
+  }
+
+  {
+    fieldFigure(
+      'P16-1',
+      '从起振开始，对照同一时刻的波形和固定点的振动',
+      String.raw`振源从平衡位置向上起振，周期 $1\,\mathrm s$，振幅 $2\,\mathrm{cm}$，波速 $3\,\mathrm{m/s}$。P 距振源 $2.25\,\mathrm m$。上图是快照，下图只记录 P。`,
+      (i) => {
+        const now = [0.5, 0.75, 1, 1.5][i],
+          front = 3 * now,
+          delay = 0.75
+        const X = (x) => 48 + 60 * x,
+          Y = (y) => 74 - 15 * y,
+          y = (t) => (t < 0 ? 0 : 2 * Math.sin(2 * Math.PI * t))
+        const U = (t) => 48 + 180 * t,
+          V = (d) => 181 - 11 * d
+        return (
+          coast(119) +
+          arrow(48, 74, 336, 74, edge, 1.3) +
+          emitter(33, 74, Y(y(now))) +
+          signalWire(0, front, 3, (x) => [X(x), Y(y(now - x / 3))], teal) +
+          l(X(front), 74, X(4.5), 74, teal, 2.6) +
+          dash(X(2.25), 34, X(2.25), 112, brick) +
+          o(X(2.25), Y(y(now - delay)), 4.4, sun, ink, 1.3) +
+          label(82, 25, 't = ' + fmt(now) + ' s', ink, 14) +
+          label(186, 26, 'P', brick, 15) +
+          t(X(0), 131, '0', ink, 14) +
+          t(X(2.25), 131, '2.25', ink, 14) +
+          t(X(4.5), 131, '4.5', ink, 14) +
+          label(326, 103, 'x (m)', ink, 14) +
+          arrow(48, 181, 334, 181, ink, 1.4) +
+          arrow(48, 213, 48, 147, ink, 1.4) +
+          l(U(0), 181, U(Math.min(delay, now)), 181, blue, 2.9) +
+          (now > delay ? signalWire(delay, now, 1, (t) => [U(t), V(y(t - delay))], blue) : '') +
+          o(U(now), V(y(now - delay)), 4.4, sun, ink, 1.3) +
+          t(85, 159, 'P 记录', blue, 14) +
+          t(330, 161, 't (s)', ink, 14) +
+          t(48, 224, '0', ink, 14) +
+          t(U(0.75), 224, '0.75', ink, 14) +
+          t(U(1.5), 224, '1.5', ink, 14) +
+          t(
+            180,
+            252,
+            [
+              '传播方向向右，P 处尚未起振',
+              '波传到 P，P 即将向上运动',
+              'P 到达第一个波峰',
+              'P 已经振动四分之三个周期，处于波谷',
+            ][i],
+            ink,
+            14
+          )
+        )
+      },
+      [
+        ['传播中'],
+        [
+          '到达 P',
+          String.raw`传播到 P 要 $2.25/3=0.75\,\mathrm s$。质点 P 跟随振源开始向上运动，水平位置保持不变。`,
+        ],
+        [
+          '到达波峰',
+          String.raw`此刻振源已振动一个周期。P 晚开始 $0.75\,\mathrm s$，实际只振了四分之一周期，位移是 $+2\,\mathrm{cm}$。`,
+        ],
+        [
+          '到达波谷',
+          String.raw`此刻 P 已振动 $0.75\,\mathrm s$，位移为 $-2\,\mathrm{cm}$。波传播一个周期就前进 $3\,\mathrm m$，这也是波长。`,
+        ],
+      ],
+      267
+    )
+    workFigure(
+      'P16-1_0',
+      '一列横波向右传播，P 点位于从左到右上升的波形斜坡中间',
+      (i) => {
+        const at = (x, shift) => [x, 105 - 44 * Math.sin(((x - shift - 180) * Math.PI) / 90)]
+        return (
+          coast(158) +
+          arrow(30, 105, 334, 105, gray, 1.4) +
+          arrow(43, 159, 43, 32, gray, 1.4) +
+          label(45, 20, 'y', ink, 15) +
+          label(344, 111, 'x', ink, 15) +
+          signalWire(24, 324, 180, (x) => at(x, 0), teal) +
+          (i
+            ? signalWire(24, 324, 180, (x) => at(x, 21), blue, 2.2, '5 3') +
+              dash(180, 68, 180, 156, edge) +
+              o(...at(180, 21), 4, blue, ivory, 1)
+            : '') +
+          o(180, 105, 5, sun, ink, 1.4) +
+          label(161, 92, 'P', ink, 16) +
+          arrow(211, 33, 289, 33, blue, 2.8) +
+          label(167, 38, '传播方向', blue, 14) +
+          (i === 2 ? arrow(196, 105, 196, 144, brick, 3.2) + label(245, 145, '向下', brick, 15) : '') +
+          t(
+            180,
+            192,
+            ['盯住 P 的横坐标', '虚线是稍后时刻的波形', '原坐标处的位移减小，P 向下运动'][i],
+            ink,
+            14
+          )
+        )
+      },
+      [
+        ['平移波形', '把整条波形沿传播方向向右挪一点。锁住 P 的横坐标看，左边稍低的一段移到了 P。'],
+        [
+          '看纵坐标',
+          String.raw`P 的下一瞬间位移比现在小，速度沿 $y$ 轴负向。质点的振动方向与波的传播方向垂直。`,
+        ],
+      ],
+      209
+    )
+    workFigure(
+      'P16-1_1',
+      '两波峰相距三点六米，浮标八秒内完成十次全振动',
+      (i) => {
+        return (
+          horizon(87) +
+          water(87, 41) +
+          signalWire(15, 345, 166, (x) => [x, 86 - 24 * Math.cos((2 * Math.PI * (x - 92)) / 166)], teal, 3) +
+          dim(92, 39, 258, 39, edge) +
+          dash(92, 39, 92, 62, edge) +
+          dash(258, 39, 258, 62, edge) +
+          label(175, 27, '3.6 m', ink, 15) +
+          transducer(175, 110, 'P', ink) +
+          (i
+            ? signalWire(
+                0,
+                8,
+                0.8,
+                (t) => [32 + 36 * t, 170 + 14 * Math.cos((2 * Math.PI * t) / 0.8)],
+                blue,
+                2.1
+              ) +
+              dim(32, 196, 60.8, 196, brick) +
+              label(96, 201, '0.8 s', brick, 14)
+            : t(180, 177, 'P 在 8 s 内完成 10 次全振动', ink, 15)) +
+          t(
+            180,
+            229,
+            ['上图沿传播方向量距离', '下图是浮标 P 的时间记录，共 8 s', '一个周期前进 3.6 m，波速为 4.5 m/s'][
+              i
+            ],
+            ink,
+            14
+          )
+        )
+      },
+      [
+        [
+          '先求周期',
+          String.raw`相邻波峰的距离是波长 $\lambda=3.6\,\mathrm m$。浮标完成十周期用时 $8\,\mathrm s$，所以 $T=8/10=0.8\,\mathrm s$。`,
+        ],
+        [
+          '把两次测量合起来',
+          String.raw`波在一个周期内传播一个波长。$v=\lambda/T=3.6/0.8=4.5\,\mathrm{m/s}$。`,
+        ],
+      ],
+      245
+    )
+    workFigure(
+      'P16-1_2',
+      '横波向右传播，波速每秒四米，周期一秒，原点有波峰，观察三米处状态',
+      (i) => {
+        const X = (x) => 45 + 55 * x,
+          Y = (z) => 104 - 42 * Math.cos((Math.PI * z) / 2)
+        return (
+          coast(158) +
+          arrow(27, 104, 334, 104, edge, 1.5) +
+          t(326, 139, 'x (m)', ink, 14) +
+          label(73, 26, '4 m/s', blue, 15) +
+          arrow(109, 22, 179, 22, blue, 2.8) +
+          label(261, 28, 'T = 1 s', ink, 14) +
+          o(X(0), Y(0), 5, sun, ink, 1.5) +
+          dash(X(3), 45, X(3), 153, brick) +
+          rep(5, (j) => t(X(j), 179, j + '', ink, 14)) +
+          (i
+            ? signalWire(0, 5, 4, (x) => [X(x), Y(x)], teal) +
+              dim(X(0), 48, X(4), 48, edge) +
+              o(X(3), Y(3), 5, sun, ink, 1.5)
+            : label(210, 89, '?', brick, 16)) +
+          (i === 2
+            ? signalWire(0, 5, 4, (x) => [X(x), Y(x - 0.35)], blue, 2.1, '4 3') +
+              arrow(X(3), 113, X(3), 151, brick, 2.8)
+            : '') +
+          t(
+            180,
+            209,
+            [
+              '从波速与周期还原水平方向的尺度',
+              '波长 4 m，目标点在第二个过零位置',
+              '向右平移一点，目标点处位移随时间减小',
+            ][i],
+            ink,
+            14
+          )
+        )
+      },
+      [
+        [
+          '数四分之一波长',
+          String.raw`$\lambda=vT=4\,\mathrm m$。从波峰向右，$1\,\mathrm m$ 处第一次过零，$2\,\mathrm m$ 到波谷，$3\,\mathrm m$ 又回到平衡位置。`,
+        ],
+        [
+          '判断运动方向',
+          '原来 3 m 左侧的波形较低。波向右传播，这一段随即移过来，3 m 处质点正经过平衡位置向下运动。',
+        ],
+      ],
+      225
+    )
+    workFigure(
+      'P16-1_3',
+      '振源向上起振，振幅四厘米，周期零点八秒，问六米处在二点二秒的运动',
+      (i) => {
+        const X = (t) => 42 + 125 * t,
+          Y = (y) => 137 - 10 * y
+        if (!i)
+          return (
+            coast(136) +
+            emitter(33, 104, 104) +
+            l(48, 104, 337, 104, edge, 2.8) +
+            arrow(64, 104, 64, 60, teal, 2.7) +
+            label(51, 45, 'O', ink, 15) +
+            arrow(145, 48, 204, 48, blue, 2.7) +
+            label(264, 52, '5 m/s', blue, 15) +
+            transducer(300, 104, 'P', ink) +
+            dim(48, 128, 300, 128, edge) +
+            t(174, 155, '6 m', ink, 15) +
+            t(180, 190, '振幅 4 cm · 周期 0.80 s', ink, 14) +
+            t(180, 217, '从 O 起振计时，记录至 2.20 s', ink, 14)
+          )
+        return (
+          arrow(33, 137, 331, 137, edge, 1.5) +
+          arrow(42, 184, 42, 69, edge, 1.5) +
+          t(42, 49, 'y (cm)', ink, 14) +
+          t(334, 166, 't (s)', ink, 14) +
+          t(27, Y(4) + 4, '4', ink, 14) +
+          t(23, Y(-4) + 4, '−4', ink, 14) +
+          t(42, 206, '0', ink, 14) +
+          t(X(1.2), 206, '1.2', ink, 14) +
+          t(X(2.2), 206, '2.2', ink, 14) +
+          l(42, 137, X(1.2), 137, blue, 3) +
+          dash(X(1.2), 78, X(1.2), 181, edge) +
+          dim(X(1.2), 55, X(2.2), 55, teal) +
+          t(255, 33, '振动 1.0 s', teal, 15) +
+          label(110, 123, '等待 1.2 s', blue, 14) +
+          (i === 2
+            ? rep(5, (j) =>
+                signalWire(
+                  0.2 * j,
+                  0.2 * (j + 1),
+                  0.8,
+                  (t) => [X(1.2 + t), Y(4 * Math.sin((2 * Math.PI * t) / 0.8))],
+                  j % 2 ? teal : brick
+                )
+              ) + dot(X(2.2), Y(4), 4, brick)
+            : '') +
+          t(180, 239, i === 1 ? '先从总历时里扣掉等待时间' : '五段各走 4 cm，末位移为 +4 cm', ink, 14)
+        )
+      },
+      [
+        [
+          '分开计时',
+          String.raw`传播需 $6/5=1.20\,\mathrm s$。P 点实际振动时间是 $2.20-1.20=1.00\,\mathrm s$，为 $1.25T$。`,
+        ],
+        [
+          '逐段累加',
+          String.raw`P 从平衡位置向上起振，每四分之一周期走一个振幅。五段共走 $5\times4=20\,\mathrm{cm}$。末位置在波峰，位移 $+4\,\mathrm{cm}$。`,
+        ],
+      ],
+      255
+    )
+    workFigure(
+      'P16-1_4',
+      '两处相距六米，A 向下起振，首次到达波谷需零点二秒。B 在一点三秒时首次到波峰',
+      (i) => {
+        const X = (t) => 49 + 205 * t,
+          Y = (t, j) => 60 + 107 * j + 26 * Math.sin(((t - 0.7 * j) * Math.PI) / 0.4)
+        return (
+          rep(2, (j) => {
+            const base = 60 + 107 * j
+            return (
+              arrow(43, base, 332, base, edge, 1.3) +
+              l(49, base - 5, 49, base + 5, ink, 1.3) +
+              t(23, base + 5, j ? 'B' : 'A', ink, 15) +
+              t(337, base + 20, 't', ink, 14) +
+              (j === 0
+                ? signalWire(0, i ? 0.75 : 0.2, 0.8, (t) => [X(t), Y(t, 0)], teal) +
+                  t(X(0.2), 107, '0.20 s', teal, 14)
+                : dot(X(1.3), base - 26, 4, blue) + t(310, 127, '1.30 s', blue, 14)) +
+              (i === 2 && j
+                ? l(X(0), base, X(0.7), base, blue, 2.5) +
+                  signalWire(0.7, 1.35, 0.8, (t) => [X(t), Y(t, 1)], blue)
+                : '')
+            )
+          }) +
+          (i
+            ? dot(X(0.6), 34, 4, teal) + t(X(0.6), 22, '0.60 s', teal, 14)
+            : t(231, 27, 'AB = 6 m', ink, 14)) +
+          (i === 2
+            ? dash(X(0.6), 40, X(0.6), 128, edge) +
+              dim(X(0.6), 107, X(1.3), 107, brick) +
+              t(240, 96, '0.70 s', brick, 14)
+            : '') +
+          t(
+            180,
+            223,
+            [
+              '两点起振方向相同，横轴共用同一秒表',
+              'A 先到谷底，再到第一个峰顶',
+              '同一个波峰从 A 到 B 用时 0.70 s',
+            ][i],
+            ink,
+            14
+          )
+        )
+      },
+      [
+        [
+          '先定位首峰',
+          String.raw`从平衡位置向下到谷底用 $T/4=0.20\,\mathrm s$。第一次到波峰共需 $3T/4=0.60\,\mathrm s$。`,
+        ],
+        [
+          '同状态作差',
+          String.raw`A 和 B 首次出现波峰的时差为 $1.30-0.60=0.70\,\mathrm s$。所以 $v=6/0.70\approx8.57\,\mathrm{m/s}$。`,
+        ],
+      ],
+      239
+    )
+  }
+
+  {
+    function films(L, d, i, choice, explanation) {
+      const x = 77.625,
+        w = 146.5,
+        stop = x + (w * d) / L
+      const start = choice < 0 ? x + w : x
+      const end = stop + (choice > 1 ? w : 0)
+      return (
+        panel(8, 8, 344, 185, 'slate') +
+        r(15, 15, 330, 171, '#153543') +
+        rep(9, (j) => l(41 + (j * w) / 4, 39, 41 + (j * w) / 4, 176, '#295460', 1.2)) +
+        rep(
+          2,
+          (j) =>
+            phaseAxis(j ? 154 : 63, L, 2, light) +
+            frameWave(j ? 154 : 63, L, j ? d : 0, j ? peach : mint) +
+            star(29, j ? 158 : 67, j ? '后' : '先', ivory, 14)
+        ) +
+        dim(x, 28, x + w, 28, light) +
+        star(277, 32, 'λ = ' + fmt(L) + ' m', ivory, 14) +
+        dash(start, 40, start, 107, ivory) +
+        dash(end, 107, end, 131, ivory) +
+        arrow(start, 107, end, 107, i ? sun : ivory, 2.7) +
+        (i ? o(start, 40, 4, sun, ink, 1) + o(end, 131, 4, sun, ink, 1) : '') +
+        star((start + end) / 2, 99, fmt(Math.abs(((end - start) * L) / w)) + ' m', i ? sun : ivory, 14) +
+        t(180, 220, explanation, ink, 14)
+      )
+    }
+    fieldFigure(
+      'P16-2',
+      '同一对波形，换一种波峰配对就会改变传播距离',
+      String.raw`两次拍照相隔 $0.50\,\mathrm s$，波长 $4\,\mathrm m$。后一帧比前一帧向右平移 $1.50\,\mathrm m$。箭头跟踪波峰，绳上的质点只在原处上下振动。`,
+      (i) =>
+        films(
+          4,
+          1.5,
+          i,
+          [1, 2, -1][i],
+          ['右移最短距离 1.50 m', '右移 5.50 m，波形仍然相同', '也可向左移动 2.50 m'][i]
+        ),
+      [
+        ['短距离右移'],
+        [
+          '再走一波长',
+          String.raw`同一波峰可以移动到相邻的下一个峰。传播距离多 $4\,\mathrm m$，右行速度由 $3\,\mathrm{m/s}$ 变成 $11\,\mathrm{m/s}$。只凭两帧无法分辨。`,
+        ],
+        [
+          '向左也可能',
+          String.raw`若传播方向不明，还要沿左侧找最小距离 $4-1.50=2.50\,\mathrm m$。用速度计的范围或某点的瞬时振动方向，可以排除一部分候选值。`,
+        ],
+      ],
+      236
+    )
+    workFigure(
+      'P16-2_0',
+      '波长六米，波向右传，后一帧比前一帧等效右移两米',
+      (i) =>
+        films(
+          6,
+          2,
+          i,
+          i === 2 ? 2 : 1,
+          ['沿实际传播方向寻找对应波峰', '最近的对应峰向右隔 2 m', '换到下一个峰，向右共走 8 m'][i]
+        ) + (i === 1 ? dim(126.46, 181, 272.96, 181, sun) + star(200, 166, '再走 6 m', sun, 14) : ''),
+      [
+        [
+          '先找最小距离',
+          String.raw`向右移动 $2\,\mathrm m$ 可重合。每多走 $6\,\mathrm m$，波形又会重复一次。`,
+        ],
+        [
+          '再加整波长',
+          String.raw`可能的距离为 $2+6n$ 米，其中 $n=0,1,2,\ldots$。给出的选项中，只有 $8\,\mathrm m$ 满足。`,
+        ],
+      ],
+      236
+    )
+    workFigure(
+      'P16-2_1',
+      '波长五米，传播方向向左，零点二秒后照片等效向右平移两米',
+      (i) =>
+        films(
+          5,
+          2,
+          i,
+          i ? -1 : 1,
+          ['照片的变化等效于向右平移 2 m', '实际向左，最近的对应波峰相距 3 m', '最小速度 3 / 0.2 = 15 m/s'][i]
+        ) + (i === 2 ? star(286, 117, '0.20 s', peach, 14) : ''),
+      [
+        [
+          '沿实际方向量',
+          String.raw`后帧波峰在前帧相邻波峰之间。从右边一个峰向左量，到它的距离为 $5-2=3\,\mathrm m$。`,
+        ],
+        ['取最小值', String.raw`左移距离为 $3+5n$ 米。取 $n=0$ 得最小波速 $3/0.2=15\,\mathrm{m/s}$。`],
+      ],
+      236
+    )
+    workFigure(
+      'P16-2_2',
+      '向右传播的波长四米，零点三秒内等效右移一米，波速介于每秒二十米与四十米之间',
+      (i) => {
+        if (!i) return films(4, 1, 0, 1, '两帧间隔 0.30 s，波向右传播')
+        const X = (x) => 36 + x * 21
+        return (
+          t(180, 26, '0.30 s 内可能前进的距离 (m)', ink, 14) +
+          l(X(0), 80, X(14), 80, edge, 1.4) +
+          signalWire(0, 14, 4, (x) => [X(x), 80 - 23 * Math.cos(((x - 1) * Math.PI) / 2)], teal) +
+          rep(4, (j) => dash(X(1 + 4 * j), 57, X(1 + 4 * j), 139, edge, 1.35)) +
+          r(X(6), 127, 126, 31, fog) +
+          l(30, 143, 334, 143, ink, 1.5) +
+          rep(
+            2,
+            (j) =>
+              o(X(j ? 12 : 6), 143, 4.2, ivory, edge, 1.6) + t(X(j ? 12 : 6), 119, j ? '12' : '6', edge, 14)
+          ) +
+          rep(
+            4,
+            (j) =>
+              dot(X(1 + 4 * j), 143, 4.5, j === 2 && i === 2 ? teal : brick) +
+              t(X(1 + 4 * j), 173, 1 + 4 * j + '', ink, 14)
+          ) +
+          (i === 2 ? dim(X(9) - 12, 188, X(9) + 12, 188, teal) + label(X(9), 209, '9 m', teal, 14) : '') +
+          t(180, 235, i === 1 ? '阴影内才允许，空心端点不取' : '波速 30 m/s，频率 7.5 Hz', ink, 14)
+        )
+      },
+      [
+        [
+          '筛选传播距离',
+          String.raw`$d=1+4n$ 米。由 $20<v<40$ 得 $6<d=0.3v<12$，允许的传播距离只有 $9\,\mathrm m$。`,
+        ],
+        [
+          '再求频率',
+          String.raw`波速为 $9/0.30=30\,\mathrm{m/s}$。用 $f=v/\lambda$，得频率 $30/4=7.5\,\mathrm{Hz}$。`,
+        ],
+      ],
+      250
+    )
+    workFigure(
+      'P16-2_3',
+      '一处质点在下降的过零点向下运动，半秒后波形等效右移两米，波长八米',
+      (i) => {
+        const x = 41 + 293 / 4
+        return (
+          phaseAxis(75, 8) +
+          frameWave(75, 8, 0, teal) +
+          t(74, 29, '初始', ink, 14) +
+          t(257, 29, 'λ = 8 m', ink, 15) +
+          o(x, 75, 5, sun, ink, 1.5) +
+          arrow(x, 81, x, 121, brick, 2.8) +
+          label(155, 109, '向下', brick, 14) +
+          (i
+            ? frameWave(75, 8, -0.55, blue, { head: '4 3', w: 2 }) +
+              arrow(295, 118, 240, 118, blue, 2.8) +
+              label(291, 143, '波向左', blue, 14)
+            : '') +
+          phaseAxis(177, 8) +
+          frameWave(177, 8, 2, blue) +
+          t(60, 146, '0.50 s', ink, 14) +
+          (i === 2 ? arrow(224.125, 132, 114.25, 132, teal, 2.5) + t(173, 155, '6 m', teal, 14) : '') +
+          t(
+            180,
+            230,
+            ['向下表示质点速度，传播方向另判', '向左挪一点，原质点处位移就减小', '允许左移 6 m 或 14 m'][i],
+            ink,
+            14
+          )
+        )
+      },
+      [
+        [
+          '从局部判波向',
+          '初始过零点右边的波形较低。质点下一刻向下，右边较低的部分正在移过来，所以波向左传。',
+        ],
+        [
+          '保留全部解',
+          String.raw`最小左移量为 $8-2=6\,\mathrm m$。$v=(6+8n)/0.50<35$，故 $n=0$ 或 $1$，波速为 $12$ 或 $28\,\mathrm{m/s}$。`,
+        ],
+      ],
+      246
+    )
+    workFigure(
+      'P16-2_4',
+      '两个水位计相距九米，波周期为零点四秒。甲到峰后零点三秒，乙迎来下一个峰',
+      (i) => {
+        const X = (x) => 37 + 206 * x
+        return (
+          horizon(78) +
+          water(78, 38) +
+          dim(59, 44, 301, 44, ink) +
+          label(178, 30, '9 m', ink, 15) +
+          transducer(59, 91, '甲', teal) +
+          transducer(301, 91, '乙', blue) +
+          arrow(143, 72, 212, 72, ink, 2.6) +
+          (i ? r(X(0.9), 149, X(9 / 7) - X(0.9), 50, fog) : '') +
+          t(180, 140, '从甲到峰时计时 · 乙的峰值时刻 (s)', ink, 14) +
+          l(37, 176, 331, 176, edge, 1.6) +
+          rep(3, (j) => {
+            const t0 = 0.3 + 0.4 * j
+            return dot(X(t0), 176, 4.5, i === 2 && j === 2 ? teal : blue) + t(X(t0), 200, fmt(t0), ink, 14)
+          }) +
+          t(37, 200, '0', ink, 14) +
+          (i === 2 ? arrow(37, 160, X(1.1), 160, teal, 2.8) : '') +
+          t(
+            180,
+            232,
+            [
+              '图中只列前三次峰值 · 周期 0.40 s',
+              '同一波峰传播 9 m，用时约 0.90 至 1.29 s',
+              '对应第 3 次峰值，传播用时 1.10 s',
+            ][i],
+            ink,
+            14
+          )
+        )
+      },
+      [
+        [
+          '区分记录和传播',
+          String.raw`乙最近一次到峰，只给出余下的 $0.30\,\mathrm s$。同一波峰实际用时可为 $0.30+0.40n$ 秒。由 $t=9/v$，用时在 $0.90$ 到约 $1.29\,\mathrm s$ 之间。`,
+        ],
+        [
+          '找出同一个峰',
+          String.raw`取 $n=2$ 得传播用时 $1.10\,\mathrm s$。用 $\lambda=vT=(9/1.10)\times0.40\approx3.27\,\mathrm m$。`,
+        ],
+      ],
+      247
+    )
+  }
+
+  {
+    function loudspeaker(x, y) {
+      return crisp(
+        panel(x - 15, y - 22, 30, 44, 'slate') +
+          r(x - 11, y - 17, 22, 34, ink) +
+          r(x - 6, y - 14, 12, 4, orange) +
+          wheel(x, y + 4, 10, 'azure') +
+          r(x + 15, y - 11, 4, 22, edge) +
+          r(x + 19, y - 14, 5, 28, ink)
+      )
+    }
+    function intensity(x, y, d, s, L, phase) {
+      return (u, v) => {
+        const a = Math.hypot(u - x, v - y),
+          b = Math.hypot(u - x - d * s, v - y)
+        return Math.abs(Math.cos(Math.PI * ((a - b) / (L * s) + phase)))
+      }
+    }
+    fieldFigure(
+      'P16-3',
+      '沿两振源连线，看路程差如何决定振动强弱',
+      String.raw`两源相距 $2.4\,\mathrm m$，同频同相，波长 $0.80\,\mathrm m$，两列波单独引起的振幅均为 $1\,\mathrm{mm}$。图上颜色表示稳定后的合振幅。取理想线性模型，忽略衰减。`,
+      (i) => {
+        const x = i === 2 ? 198 : 180
+        return (
+          panel(12, 13, 336, 154, 'slate') +
+          intensityMap(20, 21, 80, 34, 4, intensity(72, 89, 2.4, 90, 0.8, i === 3 ? 0.5 : 0)) +
+          sourceDisk(72, 89) +
+          sourceDisk(288, 89, i === 3 ? peach : sun) +
+          label(72, 130, '甲', ink, 14) +
+          label(288, 130, '乙', ink, 14) +
+          l(80, 89, 280, 89, ink, 1.5) +
+          rep(
+            2,
+            (j) => o(180 + 18 * j, 89, 4.4, ivory, ink, 1.5) + label(172 + 33 * j, 67, j ? 'Q' : 'P', ink, 14)
+          ) +
+          (i ? o(x, 89, 7.5, 'none', ivory, 2) + o(x, 89, 9.5, 'none', ink, 1.6) : '') +
+          gridKey(104, 181, 16) +
+          t(75, 192, '0', ink, 14) +
+          t(286, 192, '2 mm', ink, 14) +
+          t(
+            180,
+            223,
+            [
+              '深蓝振幅小，橙黄振幅大',
+              'P 在中点，两列波到这里同相',
+              'Q 向右偏 0.20 m，路程相差 0.40 m',
+              '改为反相振源，P 与 Q 的强弱交换',
+            ][i],
+            ink,
+            14
+          )
+        )
+      },
+      [
+        ['同相双源'],
+        [
+          '观察中点 P',
+          String.raw`两源到 P 的路程相同，振动节拍相同。合振幅为 $1+1=2\,\mathrm{mm}$。P 每周期仍有两次经过平衡位置。`,
+        ],
+        [
+          '观察 Q',
+          String.raw`Q 到两源的距离分别为 $1.4\,\mathrm m$ 和 $1.0\,\mathrm m$。路程差等于半个波长，两个位移反号。由于振幅恰好相同，Q 保持静止。`,
+        ],
+        [
+          '把乙反相',
+          '保持间距和波长不变，改成两源反相。此时中点两列波恰好抵消，而相差半波长的 Q 变成加强点。',
+        ],
+      ],
+      238
+    )
+    workFigure(
+      'P16-3_0',
+      '固定声源持续发声，静止空气中听者开始迎着声源行走',
+      (i) => {
+        return (
+          coast(131) +
+          pier(0, 131, 360, 13) +
+          loudspeaker(37, 101) +
+          rep(5, (j) => arc(37, 101, 47 + 41 * j, -15, 9, teal, 2.2)) +
+          walker(i ? 267 : 304, 131, 1.7, -1) +
+          arrow(i ? 260 : 302, 55, i ? 216 : 258, 55, brick, 2.9) +
+          label(254, 35, '迎着声源', brick, 15) +
+          label(71, 31, '固定声源', ink, 15) +
+          (i
+            ? dim(84, 62, 125, 62, edge) + label(143, 53, 'λ', edge, 16) + arrow(97, 97, 170, 97, blue, 2.7)
+            : '') +
+          (i === 2 ? arrow(190, 173, 307, 173, teal, 2.8) + label(109, 177, '相对速率增大', teal, 15) : '') +
+          t(
+            180,
+            210,
+            [
+              '弧线代表等相位面 · 间距均匀',
+              '波源和介质未变，波长和声速不变',
+              '每秒遇到的波面数增多，接收频率上升',
+            ][i],
+            ink,
+            14
+          )
+        )
+      },
+      [
+        ['看空气', '固定声源发射频率不变，空气静止且均匀，声速和波长不因听者运动而改变。'],
+        [
+          '看听者',
+          String.raw`听者迎着波面，以速率 $u$ 向声源接近。若空气中声速为 $v$，接收频率为 $(v+u)/\lambda$，比静止时的 $v/\lambda$ 大。`,
+        ],
+      ],
+      224
+    )
+    workFigure(
+      'P16-3_1',
+      '五赫兹水波由深水向浅水传播，速度减半，随后通过零点二五米宽的缝',
+      (i) => {
+        return (
+          r(12, 50, 120, 115, '#b7dce7') +
+          r(132, 50, 217, 115, '#cfeae3') +
+          l(132, 50, 132, 165, edge, 1.6) +
+          rep(3, (j) => l(27 + j * 44, 53, 27 + j * 44, 161, blue, 2.5)) +
+          panel(277, 50, 15, 43.75, 'slate') +
+          panel(277, 121.25, 15, 43.75, 'slate') +
+          dim(309, 93.75, 309, 121.25, edge) +
+          label(321, 82, '0.25 m', ink, 14) +
+          label(72, 32, '深水 2 m/s', blue, 14) +
+          label(202, 32, '浅水 1 m/s', teal, 14) +
+          arrow(53, 105, 112, 105, ink, 2.5) +
+          (i
+            ? label(81, 186, '5 Hz', blue, 15) + label(212, 186, '5 Hz', teal, 15)
+            : label(81, 186, '5 Hz', blue, 15)) +
+          (i === 2
+            ? rep(6, (j) => l(145.5 + j * 22, 53, 145.5 + j * 22, 161, teal, 2.5)) +
+              dim(167.5, 94, 189.5, 94, edge) +
+              label(209, 126, '0.20 m', teal, 14)
+            : '') +
+          t(
+            180,
+            221,
+            ['直线表示波峰 · 近似垂直入射示意', '边界固定，波的频率不变', '波速减半，浅水波长也减半'][i],
+            ink,
+            14
+          )
+        )
+      },
+      [
+        ['区分两个位置', '先看深浅水交界。频率由波源决定，进入浅水区后还是 5 Hz。后面的缝宽影响衍射程度。'],
+        [
+          '用当地波速',
+          String.raw`浅水区波长为 $\lambda_2=v_2/f=1/5=0.20\,\mathrm m$。不要把水波通过的缝宽当成波长。`,
+        ],
+      ],
+      236
+    )
+    workFigure(
+      'P16-3_2',
+      '同频同相两列波到达一点，路程分别为一点三米和一点九米，振幅五毫米和三毫米',
+      (i) => {
+        const X = (n) => 54 + 132 * n
+        if (i === 2)
+          return (
+            rep(3, (j) => {
+              const y = 58 + j * 62,
+                c = [teal, brick, blue][j],
+                a = [5, -3, 2][j]
+              return (
+                t(39, y + 5, ['甲', '乙', '合'][j], c, 15) +
+                l(76, y, 341, y, edge, 1.3) +
+                signalWire(0, 2, 1, (u) => [76 + 131 * u, y - 5 * a * Math.sin(2 * Math.PI * u)], c) +
+                label(294, y - 21, Math.abs(a) + ' mm', c, 14)
+              )
+            }) + t(180, 232, '在该点随时间记录 · 纵向共用同一标尺', ink, 14)
+          )
+        return (
+          t(180, 26, '从两源到同一点的路程', ink, 15) +
+          rep(2, (j) => {
+            const d = j ? 1.9 : 1.3,
+              c = j ? brick : teal,
+              y = 84 + j * 57
+            return (
+              sourceDisk(X(0), y, j ? peach : sun) +
+              l(X(0) + 9, y, X(d), y, c, 2.6) +
+              dot(X(d), y, 4.5, c) +
+              t(X(d), y - 16, fmt(d) + ' m', c, 14) +
+              t(127, y - 15, j ? '3 mm' : '5 mm', c, 14)
+            )
+          }) +
+          (i
+            ? dash(X(1.3), 85, X(1.3), 176, edge) +
+              dim(X(1.3), 174, X(1.9), 174, edge) +
+              t(264, 197, '0.60 m', ink, 15) +
+              t(112, 193, '相差 1.5 λ', ink, 15)
+            : '') +
+          t(180, 226, i ? '反相叠加，先比较两个振幅' : '长度按路程作图 · 波长 0.40 m', ink, 14)
+        )
+      },
+      [
+        [
+          '判断相位',
+          String.raw`路程差为 $1.9-1.3=0.6\,\mathrm m$，是波长 $0.4\,\mathrm m$ 的 $1.5$ 倍。同相源传来的两列波在此反相。`,
+        ],
+        [
+          '振幅作差',
+          String.raw`一列波在波峰时，另一列到波谷。两者振幅不同，合振幅为 $|5-3|=2\,\mathrm{mm}$，不能完全抵消。`,
+        ],
+      ],
+      248
+    )
+    workFigure(
+      'P16-3_3',
+      '同相点波源相距三米，频率二赫兹，波速一点六米每秒，求连线段内加强位置',
+      (i) => {
+        const X = (x) => 39 + 94 * x
+        const spots = [[], [-3, -2, -1, 0, 1, 2, 3], [-3.5, -2.5, -1.5, -0.5, 0.5, 1.5, 2.5, 3.5]][i]
+        return (
+          panel(7, 13, 346, 128, 'slate') +
+          (i
+            ? intensityMap(16, 21, 82, 28, 4, intensity(39, 77, 3, 94, 0.8, i === 2 ? 0.5 : 0))
+            : r(16, 21, 328, 112, '#c6e5e1')) +
+          l(X(0), 77, X(3), 77, ink, 1.8) +
+          sourceDisk(X(0), 77) +
+          sourceDisk(X(3), 77, i === 2 ? peach : sun) +
+          label(44, 52, '甲', ink, 14) +
+          label(318, 52, '乙', ink, 14) +
+          spots.map((n) => o(X(1.5 + n * 0.4), 77, 4.8, white, ink, 2)).join('') +
+          (i
+            ? label(180, 119, i === 1 ? '两源同相' : '两源反相', ink, 15)
+            : label(180, 119, '2 Hz · 1.6 m/s', ink, 15)) +
+          dim(X(0), 159, X(3), 159, edge) +
+          t(180, 181, '3.0 m', ink, 14) +
+          t(
+            180,
+            211,
+            [
+              '只研究两源之间，不含两个端点',
+              '圆点为加强点 · 中点和三对对称点',
+              '中点改为减弱点 · 其余有四对加强点',
+            ][i],
+            ink,
+            14
+          ) +
+          (i ? t(180, 232, '颜色示意两列等振幅波的合振幅', edge, 14) : '')
+        )
+      },
+      [
+        [
+          '先算同相',
+          String.raw`波长为 $0.8\,\mathrm m$。从甲量起的位置为 $x$，路程差 $|2x-3|$。同相时加强的路程差为 0、0.8、1.6、2.4 米，中点只算一次，共七个点。`,
+        ],
+        [
+          '交换强弱',
+          String.raw`反相时加强的路程差为波长的半整数倍。小于 $3\,\mathrm m$ 的取值为 0.4、1.2、2.0、2.8 米。每个值都对应两点，共八个。`,
+        ],
+      ],
+      247
+    )
+    workFigure(
+      'P16-3_4',
+      '同相扬声器到测点路程差零点八五米，声速三百四十米每秒，由一百赫兹起调',
+      (i) => {
+        const x = (d) => 57 + 149 * d
+        return (
+          rep(2, (j) => {
+            const u = j ? 0.8 + 0.85 : 0.8,
+              y = 65 + j * 54
+            return (
+              loudspeaker(29, y) +
+              l(x(0), y, x(u), y, j ? blue : teal, 2.8) +
+              dot(x(u), y, 4, j ? blue : teal) +
+              r(93, y - 4, 9, 8, '#f5faf7') +
+              l(91, y + 5, 97, y - 5, edge, 1.6) +
+              l(99, y + 5, 105, y - 5, edge, 1.6)
+            )
+          }) +
+          dim(x(0.8), 35, x(1.65), 35, edge) +
+          t(239, 23, '0.85 m', ink, 15) +
+          dash(x(0.8), 35, x(0.8), 126, edge) +
+          dash(x(1.65), 35, x(1.65), 116, edge) +
+          (i
+            ? dim(x(0), 159, x(1.7), 159, teal) +
+              t(180, 182, i === 1 ? '起点频率时，半波长 1.70 m' : '首次相消时，一个波长 1.70 m', teal, 14)
+            : '') +
+          (i === 2 ? l(x(0), 159, x(0.85), 159, brick, 3.1) + dot(x(0.85), 159, 3.5, brick) : '') +
+          t(
+            180,
+            213,
+            [
+              '仅标路程差 · 两段路程均省略相同长度',
+              '起始路程差只相当于四分之一波长',
+              '升到 200 Hz 时，路程差恰为半个波长',
+            ][i],
+            ink,
+            14
+          )
+        )
+      },
+      [
+        [
+          '先定位起点',
+          String.raw`频率为 $100\,\mathrm{Hz}$ 时，$\lambda=340/100=3.40\,\mathrm m$。路程差为四分之一波长。升高频率使波长减小。`,
+        ],
+        [
+          '首次相消',
+          String.raw`两源同相、声压振幅相等。随频率升高，首次相消时 $0.85=\lambda/2$，所以 $f=340/1.70=200\,\mathrm{Hz}$。`,
+        ],
+      ],
+      228
     )
   }
 })()
