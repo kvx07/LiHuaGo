@@ -194,8 +194,9 @@
     gcd: 'gcd',
   }
   const texCommands = new Set(
-    'text textrm textbf textit mathrm mathbf mathit mathsf mathtt mathcal mathbb mathfrak operatorname ce pu rm it bf boldsymbol'
-      .split(' ')
+    'text textrm textbf textit mathrm mathbf mathit mathsf mathtt mathcal mathbb mathfrak operatorname ce pu rm it bf boldsymbol'.split(
+      ' '
+    )
   )
   function expandTexArguments(input) {
     let s = String(input)
@@ -425,7 +426,11 @@
         errorColor: '#9d3c2d',
       })
       if (holder.querySelector('.katex-error')) {
-        errors.push({ tex, display, message: holder.querySelector('.katex-error')?.getAttribute('title') || '' })
+        errors.push({
+          tex,
+          display,
+          message: holder.querySelector('.katex-error')?.getAttribute('title') || '',
+        })
         holder.dataset.texError = '1'
       }
       if (!display) pendingFit.push(holder)
@@ -540,8 +545,11 @@
       try {
         for (const record of records) {
           if (record.type === 'childList') {
-            for (const added of record.addedNodes) walk(added)
-          } else if (record.type === 'characterData') processTextNode(record.target)
+            // A redraw may replace an entire card in this very same tick.
+            // Only the final, connected nodes need layout and typesetting.
+            for (const added of record.addedNodes) if (added.isConnected) walk(added)
+          } else if (record.type === 'characterData' && record.target.isConnected)
+            processTextNode(record.target)
         }
       } finally {
         scheduled = false
@@ -567,7 +575,11 @@
       // `hidden` is an attribute, not a child-list edit: reveal paths such as
       // the archived-question method card must be re-fit before the next paint.
       visibilityObserver = new MutationObserver(fitAll)
-      visibilityObserver.observe(observerRoot, { attributes: true, attributeFilter: ['hidden'], subtree: true })
+      visibilityObserver.observe(observerRoot, {
+        attributes: true,
+        attributeFilter: ['hidden'],
+        subtree: true,
+      })
     }
     window.addEventListener('resize', scheduleFitAll, { passive: true })
     window.addEventListener('load', scheduleFitAll, { once: true })

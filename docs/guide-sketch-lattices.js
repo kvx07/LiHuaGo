@@ -123,31 +123,41 @@
         return l(...proj(a), ...proj(b), key ? gray : ink, 1.45, key ? '4 4' : 'none')
       })
       .join('')
-  draw(
+  guideSteps(
     'CS24b',
-    '立方晶胞有两种位点，顶点和体心为 A，棱心为 B',
-    () =>
-      frame3() +
-      corner() +
-      site([0.5, 0.5, 0.5]) +
-      edges.map(([a, b]) => site(mid(a, b), true, 5.2)).join('') +
-      o(230, 50, 6, pale, teal) +
-      guide(285, 55, 'A · 顶点') +
-      guide(285, 76, '与体心') +
-      o(230, 103, 6, warm, rust) +
-      guide(285, 108, 'B · 棱心')
+    'A 在顶点和体心，B 在全部棱的中点',
+    '每个晶胞中 A 共有两份，B 共有三份。',
+    (done) => {
+      const { rack, atoms } = inkCrystal.layout(27, 149, 104)
+      return (
+        `<g data-crystal="cell">${rack}${atoms(['jade', 'clay', null, 'jade'])}</g>` +
+        inkCrystal.key(215, 57, done ? 'A　8 × 1/8 = 1' : 'A · 八个顶点') +
+        inkCrystal.key(215, 88, done ? 'A　1 × 1 = 1' : 'A · 一个体心') +
+        inkCrystal.key(215, 119, done ? 'B　12 × 1/4 = 3' : 'B · 十二个棱心', 'clay') +
+        (done ? islandInk.tag(270, 149, 'A ∶ B = 2 ∶ 3', ink, 14, 130, pale) : '')
+      )
+    },
+    170
   )
-  draw(
+  guideSteps(
     'CS24c',
-    '氯化铯型立方晶胞的顶点与体心是异种离子，考察近邻数',
-    () =>
-      frame3() +
-      corner() +
-      site([0.5, 0.5, 0.5], true, 8) +
-      o(240, 53, 6, pale, teal) +
-      guide(292, 58, '顶点离子') +
-      o(240, 92, 8, warm, rust) +
-      guide(292, 97, '体心离子')
+    '氯化铯型晶胞的顶点和体心由不同离子占据，标记球心位置',
+    '每个顶点到体心的距离相等，共八个异种近邻。',
+    (done) => {
+      const { rack, atoms, at } = inkCrystal.layout(23, 149, 103)
+      const bonds = done
+        ? inkCrystal.corners
+            .map((c) => l(...at(c), ...at([0.5, 0.5, 0.5]), rust, 1.5, c[2] ? '4 3' : 'none'))
+            .join('')
+        : ''
+      return (
+        `<g data-crystal="cell">${rack}${bonds}${atoms(['jade', null, null, 'clay'])}</g>` +
+        inkCrystal.key(210, 60, '顶点离子') +
+        inkCrystal.key(210, 94, '体心离子', 'clay') +
+        islandInk.sub(263, 129, done ? '8 段连线等长' : '图示为球心位置')
+      )
+    },
+    170
   )
   draw(
     'CS24d',

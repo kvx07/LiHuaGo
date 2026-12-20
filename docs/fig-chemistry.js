@@ -96,62 +96,8 @@ function chemistryFig(q) {
     path('M' + x1 + ' 51V24H' + x2 + 'V51') + dot(180, 24, 'white', 15, ink) + text(180, 29, 'A')
   const electrode = (x, c) => rect(x - 6, 47, 12, 57, c, ink, 1)
   const axes = (x, y, top, right) => arrow(x, y, x, top) + arrow(x, y, right, y)
-  function cell(type) {
-    // 沿正方形底面的两条边与后退方向做平行投影。
-    const proj = (x, y, z) => [34 + 122 * x + 62 * z, 63 + 122 * y - 42 * z]
-    const point = (x, y, z) => proj(x, y, z).join(' ')
-    let image = '',
-      atoms = []
-    for (let z = 0; z <= 1; z++) {
-      image += path(
-        'M' + point(0, 0, z) + 'h122v122H' + (34 + 62 * z) + 'Z',
-        z ? grid : ink,
-        1.5,
-        z ? '5 3' : ''
-      )
-    }
-    for (const x of [0, 1])
-      for (const y of [0, 1]) {
-        image += path('M' + point(x, y, 0) + 'l62 -42', x || !y ? ink : grid, 1.5, x || !y ? '' : '5 3')
-      }
-    if (type === 'body') image += path('M' + point(0, 1, 0) + 'L' + point(1, 0, 1), clay, 1.7, '4 3')
-    for (const z of [1, 0.5, 0])
-      for (const y of [0, 0.5, 1])
-        for (const x of [0, 0.5, 1]) {
-          const mids = [x, y, z].filter((a) => a === 0.5).length
-          let color
-          if (type === 'oxide') color = mids === 1 || mids === 3 ? clay : pine
-          else if (mids === 0) color = pine
-          else if (mids === 3) color = clay
-          else if (type === 'mixed' && mids === 2) color = ink
-          if (color)
-            atoms.push(
-              color === ink ? dot(...proj(x, y, z), 'white', 5.5, ink) : dot(...proj(x, y, z), color, 6)
-            )
-        }
-    image += atoms.join('')
-    const legend = (y, c, l) =>
-      (c === ink ? dot(244, y, 'white', 5.5, ink) : dot(244, y, c, 6)) + text(258, y + 5, l, ink, 'start')
-    if (type === 'mixed')
-      image += legend(65, pine, 'A · 顶点') + legend(102, clay, 'B · 体心') + legend(139, ink, 'O · 面心')
-    if (type === 'oxide')
-      image +=
-        legend(67, pine, 'O²⁻') + legend(102, clay, 'Fe 位点') + text(237, 143, '理想晶胞', pine, 'start')
-    if (type === 'body')
-      image +=
-        text(96, 207, 'a') +
-        text(238, 78, '体心立方', pine, 'start') +
-        text(238, 106, '只标球心', ink, 'start')
-    return frame(
-      215,
-      type === 'mixed'
-        ? 'A 位于顶点、B 位于体心、O 位于面心的立方晶胞'
-        : type === 'oxide'
-          ? '氧离子与铁位点在理想晶胞中的分布'
-          : '标出一条体对角线的体心立方晶胞，棱长为 a',
-      image
-    )
-  }
+  const crystal = inkCrystal.exercise(q.key)
+  if (crystal) return crystal
   switch (q.key) {
     case 'C01-2_2':
       return frame(
@@ -360,12 +306,7 @@ function chemistryFig(q) {
             )
             .join('')
       )
-    case 'C15-2_1':
-      return cell('mixed')
-    case 'C15-4_3':
-      return cell('body')
-    case 'C26-1_3':
-      return cell('oxide')
+
     case 'C24-1_3':
       return frame(
         164,

@@ -4178,62 +4178,8 @@ function chemistryFig(q) {
     path('M' + x1 + ' 51V24H' + x2 + 'V51') + dot(180, 24, 'white', 15, ink) + text(180, 29, 'A')
   const electrode = (x, c) => rect(x - 6, 47, 12, 57, c, ink, 1)
   const axes = (x, y, top, right) => arrow(x, y, x, top) + arrow(x, y, right, y)
-  function cell(type) {
-    // 沿正方形底面的两条边与后退方向做平行投影。
-    const proj = (x, y, z) => [34 + 122 * x + 62 * z, 63 + 122 * y - 42 * z]
-    const point = (x, y, z) => proj(x, y, z).join(' ')
-    let image = '',
-      atoms = []
-    for (let z = 0; z <= 1; z++) {
-      image += path(
-        'M' + point(0, 0, z) + 'h122v122H' + (34 + 62 * z) + 'Z',
-        z ? grid : ink,
-        1.5,
-        z ? '5 3' : ''
-      )
-    }
-    for (const x of [0, 1])
-      for (const y of [0, 1]) {
-        image += path('M' + point(x, y, 0) + 'l62 -42', x || !y ? ink : grid, 1.5, x || !y ? '' : '5 3')
-      }
-    if (type === 'body') image += path('M' + point(0, 1, 0) + 'L' + point(1, 0, 1), clay, 1.7, '4 3')
-    for (const z of [1, 0.5, 0])
-      for (const y of [0, 0.5, 1])
-        for (const x of [0, 0.5, 1]) {
-          const mids = [x, y, z].filter((a) => a === 0.5).length
-          let color
-          if (type === 'oxide') color = mids === 1 || mids === 3 ? clay : pine
-          else if (mids === 0) color = pine
-          else if (mids === 3) color = clay
-          else if (type === 'mixed' && mids === 2) color = ink
-          if (color)
-            atoms.push(
-              color === ink ? dot(...proj(x, y, z), 'white', 5.5, ink) : dot(...proj(x, y, z), color, 6)
-            )
-        }
-    image += atoms.join('')
-    const legend = (y, c, l) =>
-      (c === ink ? dot(244, y, 'white', 5.5, ink) : dot(244, y, c, 6)) + text(258, y + 5, l, ink, 'start')
-    if (type === 'mixed')
-      image += legend(65, pine, 'A · 顶点') + legend(102, clay, 'B · 体心') + legend(139, ink, 'O · 面心')
-    if (type === 'oxide')
-      image +=
-        legend(67, pine, 'O²⁻') + legend(102, clay, 'Fe 位点') + text(237, 143, '理想晶胞', pine, 'start')
-    if (type === 'body')
-      image +=
-        text(96, 207, 'a') +
-        text(238, 78, '体心立方', pine, 'start') +
-        text(238, 106, '只标球心', ink, 'start')
-    return frame(
-      215,
-      type === 'mixed'
-        ? 'A 位于顶点、B 位于体心、O 位于面心的立方晶胞'
-        : type === 'oxide'
-          ? '氧离子与铁位点在理想晶胞中的分布'
-          : '标出一条体对角线的体心立方晶胞，棱长为 a',
-      image
-    )
-  }
+  const crystal = inkCrystal.exercise(q.key)
+  if (crystal) return crystal
   switch (q.key) {
     case 'C01-2_2':
       return frame(
@@ -4442,12 +4388,7 @@ function chemistryFig(q) {
             )
             .join('')
       )
-    case 'C15-2_1':
-      return cell('mixed')
-    case 'C15-4_3':
-      return cell('body')
-    case 'C26-1_3':
-      return cell('oxide')
+
     case 'C24-1_3':
       return frame(
         164,
@@ -8220,22 +8161,8 @@ function examVisualP(item) {
           t(131, 36, '光滑', g)
       )
     case 'P2024-山东-3':
-      return fig(
-        '长度分别为 L 与 2L 的木板从同一光滑斜面静止释放，板下端到 A 的初始距离均为 L',
-        many(2, (i) =>
-          tilt(
-            23 + 152 * i,
-            34,
-            36.87,
-            l('M0 0H156V0L56.16 74.88Z', k, 1.5, b) +
-              r(i ? 10 : 53, -14, i ? 86 : 43, 14, p, o) +
-              t(i ? 53 : 74.5, -23, i ? '2L' : 'L', o) +
-              q(139, 0, 3, g) +
-              t(139, -11, 'A') +
-              dim(96, -29, 139, 'L')
-          )
-        )
-      )
+      return passageAtA()
+
     case 'P2025-广东-4':
       return fig(
         '光垂直射入顶角为 α 的玻璃棱镜，出射光相对原方向偏转 β',
@@ -8456,6 +8383,79 @@ function examVisualP(item) {
       )
   }
   return ''
+}
+
+function passageAtA() {
+  const {
+    g,
+    p,
+    f,
+    rep,
+    l,
+    dim,
+    label,
+    t,
+    dot,
+    ink,
+    edge,
+    teal,
+    rust,
+    brick,
+    gray,
+    warm,
+    mint,
+    light,
+    layer,
+  } = islandInk
+  const { rail } = inkMachines
+  // One board, two possible upper ends. The common downhill end stays
+  // exactly one L uphill from A in both cases.
+  const a = Math.atan(0.4),
+    L = 60,
+    at = 3.4 * L,
+    x = 18,
+    y = 44
+  const px = (s) => x + Math.cos(a) * s
+  const py = (s) => y + Math.sin(a) * s
+  const onTrack = (s, v, picture) =>
+    g(px(s) - Math.sin(a) * v, py(s) + Math.cos(a) * v, picture, (a * 180) / Math.PI)
+  const z = px(5.6 * L)
+  return fieldPlate(
+    '两次释放时木板下端都在 A 上方距离 L 处，虚线表示由 L 加长为 2L 的部分',
+    p('M18 44V' + py(5.6 * L) + 'H' + z + 'Z', ink, 1.6, '#deeee8') +
+      rep(6, (i) => l(34 + i * 38, 65 + i * 15.2, 34 + i * 38, py(5.6 * L) - 4, light, 1.4)) +
+      onTrack(0, 0, rail(0, 0, 5.6 * L - 11, 5)) +
+      layer('extension', onTrack(0.4 * L, -19, p('M0 19V0H60V19', teal, 1.7, '#e0f3e7', '5 3'))) +
+      layer('board', onTrack(1.4 * L, -19, shelfPart())) +
+      onTrack(0.4 * L, -29, dim(0, 0, 120, 0, teal)) +
+      label(119, 30, '长板 2L', teal, 14) +
+      onTrack(1.4 * L, -1, dim(0, 12, 60, 12, rust)) +
+      label(116, 118, '短板 L', brick) +
+      layer(
+        'gap',
+        onTrack(
+          2.4 * L,
+          -22,
+          dim(0, 0, L, 0, ink) + l(0, 1, 0, 18, gray, 1, '3 3') + l(L, 1, L, 18, gray, 1, '3 3')
+        )
+      ) +
+      label(191, 78, 'L', ink, 15) +
+      dot(px(at), py(at), 4, ink) +
+      label(px(at) + 14, py(at) - 9, 'A', ink, 16) +
+      t(54, 152, '光滑斜面', edge, 13) +
+      t(268, 29, '下端起点相同', ink, 14) +
+      t(268, 50, '比较通过 A 的时长', gray, 13),
+    184
+  )
+  function shelfPart() {
+    return (
+      p('M0 0H60V18H0Z', brick, 1.5, warm) +
+      l(2, 3, L - 2, 3, '#fffefa', 2) +
+      l(3, 14, L - 2, 14, '#ebb980', 2) +
+      l(7, 6, 22, 6, '#ebb980', 1.5) +
+      l(32, 10, 54, 10, '#ebb980', 1.5)
+    )
+  }
 }
 ;
 // exam-draw-c.js
@@ -11605,15 +11605,7 @@ const plateKit = (() => {
     rep(Math.floor(h / dy) + 1, (i) => l(x, y + i * dy, x + w, y + i * dy, pale, 1))
   const wave = (x, y, len, period, a = 12, color = teal, phase = 0) =>
     graph((i) => y - a * Math.sin(((i - x) * 2 * Math.PI) / period + phase), x, x + len, color)
-  const cup = (x, y, w = 55, h = 60, ratio = 0.65, f = sky) =>
-    g(
-      x,
-      y,
-      b(1, h * (1 - ratio), w - 2, h * ratio - 1, f, 'none', 0) +
-        p('M-4 0H0V' + (h - 3) + 'q0 3 3 3h' + (w - 6) + 'q3 0 3 -3V0h4', ink) +
-        l(2, h * (1 - ratio), w - 2, h * (1 - ratio), teal, 1.2) +
-        rep(4, (i) => l(2, (h * (i + 1)) / 5, 6 + (i % 2) * 3, (h * (i + 1)) / 5, gray, 1))
-    )
+  const cup = (x, y, w = 55, h = 60, ratio = 0.65, f = sky) => inkLab.beaker(x, y, w, h, ratio, f)
   const drop = (x, y, c = blue) =>
     g(x, y, p('M0 -8C0 -6 -5 0 -5 3a5 5 0 1 0 10 0C5 0 0 -6 0 -8Z', c, 1.4, sky))
   const split = (x = 180) => l(x, 20, x, 132, '#d2e5df', 1.2, '3 4')
@@ -11694,6 +11686,2169 @@ const plateKit = (() => {
     flow,
     compare,
   }
+})()
+;
+// illustration.js
+'use strict'
+// Art for data-bearing figures. Keep the measured geometry (rays, vectors,
+// graphs, joints) continuous even when the objects around it use a pixel grid.
+const islandInk = (() => {
+  const { rep, p, l, o, ellipse, g } = plateKit
+  const ink = '#153b42',
+    edge = '#365c60',
+    gray = '#55716f',
+    light = '#b2cfc8',
+    line = '#d7e8e2',
+    ivory = '#fffdf5',
+    white = '#ffffff',
+    pine = '#125c55',
+    teal = '#05776b',
+    mint = '#6ed0ae',
+    fog = '#d9f3e9',
+    ice = '#def4f6',
+    blue = '#206697',
+    sea = '#2892b6',
+    brick = '#a13920',
+    orange = '#d9572c',
+    rust = '#ba4821',
+    peach = '#ffb370',
+    warm = '#ffead4',
+    honey = '#edac3a',
+    sun = '#ffdc74',
+    plum = '#72469b',
+    lilac = '#efe6fc'
+  const paint = {
+    jade: [ink, '#176863', '#2ca18b', mint, '#b7efc9', '#f3ffe6'],
+    clay: ['#542f2b', '#9f4329', '#e76636', '#ffa95f', '#ffe7a1', '#fff3db'],
+    ochre: ['#534230', '#975a2a', '#d18b30', '#f7bd4a', '#ffe58a', '#fff5cf'],
+    azure: ['#18374c', '#235475', '#2889b7', '#67c7db', '#adebec', '#f1fffb'],
+    slate: ['#173b45', '#345860', '#5b7f88', '#88afb5', '#bad7d6', '#effbfa'],
+    sand: ['#52382b', '#8a5033', '#b47546', '#da9d63', '#f1c486', '#ffe1a8'],
+    iris: ['#353255', '#69498c', '#9677bb', '#c598dc', '#ebd1fc', '#fff0ff'],
+    rose: ['#721d39', '#a63c54', '#e35877', '#fb96a2', '#ffd6c2', '#fff2e7'],
+  }
+  const pal = (color = 'jade') => (Array.isArray(color) ? color : paint[color] || paint.jade)
+  const num = (n) => Math.round(n * 1000) / 1000
+  const f = (d, c) => `<path d="${d}" fill="${c}"/>`
+  const crisp = (body) => `<g data-material="1" shape-rendering="crispEdges">${body}</g>`
+  const group = (body, props) => `<g ${props}>${body}</g>`
+  const tint = (opacity, body) => group(body, `opacity="${opacity}"`)
+  const layer = (id, body) => group(body, `data-detail="${id}"`)
+  const r = (x, y, w, h, c) =>
+    w > 0 && h > 0 ? `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${c}"/>` : ''
+  const dot = (x, y, r, c) => o(x, y, r, c, 'none', 0)
+  const bulb = (x, y, rad, c = teal) => o(x, y, rad, white, c, 2.4)
+  const glyphs = (x, y, msg, c = ink, size = 14, align = 'middle', weight = 550, halo = '') =>
+    `<text x="${num(x)}" y="${num(y)}" font-weight="${weight}" fill="${c}" font-size="${size}" text-anchor="${align}"${halo ? ` stroke="${halo}" stroke-width="3" stroke-linejoin="round" paint-order="stroke"` : ''}>${esc(msg)}</text>`
+  const t = (x, y, s, c = ink, n = 14, a = 'middle', w = 550) => glyphs(x, y, s, c, n, a, w)
+  const sub = (x, y, s, c = gray, a = 'middle') => t(x, y, s, c, 12.5, a, 500)
+  const label = (x, y, s, c = ink, n = 14, a = 'middle', hue = '#fafff8') =>
+    glyphs(x, y, s, c, n, a, 650, hue)
+  const tag = (x, y, s, c = teal, n = 14, width = 0, fill = white) => {
+    const w =
+      width || Math.round(13 + [...s].reduce((m, z) => m + (z.charCodeAt(0) > 12000 ? n : 0.62 * n), 0))
+    return chip(x - w / 2, y - 15, w, 21, fill) + t(x, y, s, c, n, 'middle', 620)
+  }
+  const chip = (x, y, w, h, c = white, k = 2) =>
+    f(
+      `M${x + k} ${y}h${w - 2 * k}v${k}h${k}v${h - 2 * k}h-${k}v${k}h-${w - 2 * k}v-${k}h-${k}v${-h + 2 * k}h${k}Z`,
+      c
+    )
+  const dash = (x, y, u, v, c = '#608f8d', s = 1.25, d = '4 4') => l(x, y, u, v, c, s, d)
+  const arrow = (x, y, u, v, c = teal, w = 2.2, head = 8, d = '', twice = false) => {
+    const dist = Math.hypot(v - y, u - x)
+    if (dist < 0.01) return ''
+    const a = Math.atan2(v - y, u - x),
+      z = (a * 180) / Math.PI
+    const k = Math.min(head, dist * 0.42)
+    const dx = 0.72 * k * Math.cos(a),
+      dy = 0.72 * k * Math.sin(a)
+    const lead = f(`M0 0L${-k} ${-k * 0.48}L${-k * 0.8} 0L${-k} ${k * 0.48}Z`, c)
+    return (
+      l(x + (twice ? dx : 0), y + (twice ? dy : 0), u - dx, v - dy, c, w, d || 'none') +
+      g(u, v, lead, z) +
+      (twice ? g(x, y, lead, z + 180) : '')
+    )
+  }
+  const vec = (x, y, u, v, text, tx, ty, c = teal, w = 2.5) =>
+    arrow(x, y, u, v, c, w, 8.8) + label(tx, ty, text, c)
+  const dim = (x, y, u, v, c = gray, k = 4) => {
+    let a = Math.atan2(v - y, u - x)
+    const dx = k * Math.sin(a),
+      dy = k * Math.cos(a)
+    return (
+      l(x - dx, y + dy, x + dx, y - dy, c, 1.25) +
+      l(u - dx, v + dy, u + dx, v - dy, c, 1.25) +
+      l(x, y, u, v, c, 1.25)
+    )
+  }
+  const brace = (x, y, u, text, c = gray, dy = 18) =>
+    dim(x, y, u, y, c) + label((x + u) / 2, y + dy, text, c, 13)
+  const grid = (x, y, w, h, dx, dy = dx, c = line) =>
+    rep(Math.floor(w / dx) + 1, (i) => l(x + i * dx, y, x + i * dx, y + h, c, 1)) +
+    rep(Math.floor(h / dy) + 1, (i) => l(x, y + i * dy, x + w, y + i * dy, c, 1))
+  const axis = (x, y, u, v, tx = 't', ty = 'v', low = y + 5, from = x - 6) => {
+    return (
+      arrow(from, y, u, y, ink, 1.65, 7) +
+      arrow(x, low, x, v, ink, 1.65, 7) +
+      (ty ? t(x - 8, v + 5, ty, ink, 14, 'end') : '') +
+      (tx ? t(u + 6, y + 5, tx, ink, 14, 'start') : '')
+    )
+  }
+  const path = (fn, a, b, n = 60) =>
+    'M' +
+    rep(
+      n + 1,
+      (i) =>
+        fn(a + ((b - a) * i) / n)
+          .map(num)
+          .join(' ') + ' '
+    )
+  const curve = (fn, a, b, c = teal, w = 2.4, n = 60, d = 'none') => p(path(fn, a, b, n), c, w, 'none', d)
+  const xy = (x, y, r, deg) => [
+    x + r * Math.cos((deg * Math.PI) / 180),
+    y + r * Math.sin((deg * Math.PI) / 180),
+  ]
+  const arc = (x, y, r, a, b, c = ink, w = 1.6, d = 'none') =>
+    curve((deg) => xy(x, y, r, deg), a, b, c, w, Math.ceil(Math.abs(b - a) / 4), d)
+  const arcArrow = (x, y, r, a, b, c = teal, w = 2.1) =>
+    arc(x, y, r, a, b - 5 * Math.sign(b - a), c, w) +
+    arrow(...xy(x, y, r, b - (1000 / r) * Math.sign(b - a)), ...xy(x, y, r, b), c, w, 7)
+  const hatch = (x, y, u, c = gray) =>
+    l(x, y, u, y, ink, 1.9) +
+    rep(Math.floor((u - x) / 9), (i) => l(x + 9 * i + 6, y + 1, x + 9 * i + 1, y + 6, c, 1.05))
+  // Encode runs as paths. No image assets, filters or per-page IDs. All
+  // snapshots remain self-contained when printed or copied to the scratchpad.
+  function pixels(draw) {
+    const bands = new Map()
+    const put = (col, x, y, w = 1, h = 1) => {
+      if (!col || w <= 0 || h <= 0) return
+      if (!bands.has(col)) bands.set(col, [])
+      bands.get(col).push(`M${num(x)} ${num(y)}h${num(w)}v${num(h)}h${num(-w)}Z`)
+    }
+    draw(put)
+    return crisp([...bands].map(([c, parts]) => f(parts.join(''), c)).join(''))
+  }
+  function tile(x, y, map, colors, k = 1) {
+    return pixels((q) =>
+      map.forEach((row, i) => {
+        for (let j = 0; j < row.length; ) {
+          let end = j + 1
+          while (row[end] === row[j]) end++
+          if (row[j] !== '.') q(colors[row[j]], x + j * k, y + i * k, (end - j) * k, k)
+          j = end
+        }
+      })
+    )
+  }
+  // A small shaded sprite with no halo beyond the declared radius.
+  function ball(x, y, R = 8, color = 'clay', shine = true) {
+    const cols = pal(color)
+    const k = R >= 11 ? 2 : 1
+    const z = Math.max(3, Math.round(R / k))
+    return g(
+      x,
+      y,
+      pixels((q) => {
+        for (let j = -z; j < z; j++) {
+          for (let i = -z; i < z; i++) {
+            const u = (i + 0.5) / z,
+              v = (j + 0.5) / z,
+              rad = Math.hypot(u, v)
+            if (rad > 1) continue
+            const intensity = 0.72 * Math.sqrt(Math.max(0, 1 - rad * rad)) - 0.41 * u - 0.55 * v
+            const ix =
+              rad > 1 - 0.72 / z
+                ? 0
+                : shine && Math.hypot(u + 0.32, v + 0.42) < 0.22
+                  ? 5
+                  : intensity > 0.85
+                    ? 4
+                    : intensity > 0.55
+                      ? 3
+                      : intensity > 0.18
+                        ? 2
+                        : intensity > -0.24
+                          ? 1
+                          : 0
+            q(cols[ix], i, j)
+          }
+        }
+      }),
+      0,
+      R / z
+    )
+  }
+  const panel = (x, y, w, h, color = 'jade', notch = 2) => {
+    const [a, b, c, d, e, f] = pal(color)
+    return crisp(
+      chip(x, y, w, h, a, notch) +
+        chip(x + 1.5, y + 1.5, w - 3, h - 3, b, notch / 2) +
+        r(x + 2, y + 2, w - 5, h - 5, c) +
+        r(x + 2, y + 2, w - 5, 2, e) +
+        r(x + 2, y + 4, 2, h - 7, d) +
+        r(x + w - 5, y + 4, 2, h - 8, b) +
+        r(x + 4, y + 2, Math.min(10, w / 4), 2, f)
+    )
+  }
+  const shelf = (x, y, u, h = 9, color = 'sand') => {
+    const [a, b, c, d, e] = pal(color)
+    return crisp(
+      r(x, y, u - x, h, a) +
+        r(x, y + 1.5, u - x, h - 3, b) +
+        r(x, y + 1.5, u - x, 2, e) +
+        r(x, y + 3.5, u - x, Math.max(1, h - 6), c) +
+        rep(
+          Math.floor((u - x) / 28),
+          (i) => r(x + i * 28 + 7, y + 4, 6 + (i % 3) * 3, 1, d) + r(x + i * 28 + 15, y + 5, 3, 1, b)
+        )
+    )
+  }
+  // Separated strokes are between physical objects, never graph ticks.
+  const split = (x, y = 12, h = 148) => l(x, y, x, y + h, '#bad4ce', 1.2, '3 4')
+  const caption = (x, y, text, c = ink) => t(x, y, text, c, 14, 'middle', 650)
+  return {
+    ink,
+    edge,
+    gray,
+    light,
+    line,
+    ivory,
+    white,
+    pine,
+    teal,
+    mint,
+    fog,
+    ice,
+    blue,
+    sea,
+    brick,
+    orange,
+    rust,
+    peach,
+    warm,
+    honey,
+    sun,
+    plum,
+    lilac,
+    paint,
+    pal,
+    num,
+    rep,
+    p,
+    l,
+    o,
+    ellipse,
+    g,
+    f,
+    crisp,
+    group,
+    tint,
+    layer,
+    r,
+    dot,
+    bulb,
+    glyphs,
+    t,
+    sub,
+    label,
+    tag,
+    chip,
+    dash,
+    arrow,
+    vec,
+    dim,
+    brace,
+    grid,
+    axis,
+    path,
+    curve,
+    xy,
+    arc,
+    arcArrow,
+    hatch,
+    pixels,
+    tile,
+    ball,
+    panel,
+    shelf,
+    split,
+    caption,
+  }
+})()
+const fieldFigures = Object.create(null)
+function fieldFigure(id, name, note, draw, views = [], h = 184) {
+  if (!bySkill[id] || fieldFigures[id]) throw Error('课程图解 ' + id)
+  fieldFigures[id] = { id, name, note, draw, views, h }
+}
+function fieldSvg(title, body, h = 180, w = 360, base = '#f5faf7') {
+  return `<svg xmlns="http://www.w3.org/2000/svg" role="img" aria-label="${esc(title)}" viewBox="0 0 ${w} ${h}" data-ink="scene" style="display:block;width:100%;height:auto;font-family:system-ui,sans-serif"><title>${esc(title)}</title>${base ? islandInk.r(0, 0, w, h, base) : ''}${body}</svg>`
+}
+function fieldPlate(title, body, h = 170, base) {
+  return `<div class="island-fig">${fieldSvg(title, body, h, 360, base)}</div>`
+}
+function fieldContent(id, index = 0) {
+  const { name, note, draw, views, h } = fieldFigures[id]
+  const text = (index && views[index]?.[1]) || note
+  return (
+    fieldSvg(views.length ? name + ' · ' + views[index][0] : name, draw(index), h) +
+    `<p class="field-notice">${esc(text)}</p>`
+  )
+}
+function fieldLesson(s) {
+  const { name, views } = fieldFigures[s.id]
+  const tabs =
+    views.length > 1
+      ? `<div class="field-switch" role="group" aria-label="对照图中的条件">${views.map(([title], i) => btn(esc(title), 'field:' + s.id + ':' + i, '', 'aria-pressed="' + (i === 0) + '"')).join('')}</div>`
+      : ''
+  return `<figure class="field-lesson ${s.sub === 'P' ? 'physics-fig concept-physics' : 'chem-figure concept-chemistry'}"><figcaption>${esc(name)}</figcaption><div class="field-body" aria-live="polite">${fieldContent(s.id)}</div>${tabs}</figure>`
+}
+handlers.field = (id, n, el) => {
+  const holder = el.closest('.field-lesson')
+  if (!holder || el.getAttribute('aria-pressed') === 'true' || !fieldFigures[id]?.views[n]) return
+  holder.querySelector('.field-body').innerHTML = pixelFigures.transform(fieldContent(id, +n))
+  holder
+    .querySelectorAll('.field-switch button')
+    .forEach((a) => a.setAttribute('aria-pressed', a === el ? 'true' : 'false'))
+}
+;
+// ink-machines.js
+'use strict'
+const inkMachines = (() => {
+  const {
+    ink,
+    edge,
+    ivory,
+    white,
+    honey,
+    sun,
+    pal,
+    rep,
+    p,
+    l,
+    o,
+    g,
+    f,
+    crisp,
+    group,
+    r,
+    t,
+    chip,
+    grid,
+    pixels,
+    tile,
+    panel,
+  } = islandInk
+  function cloud(x, y, k = 1, c = '#fffef4') {
+    return g(
+      x,
+      y,
+      crisp(f('M0 0v-2h6v-3h5v-3h7v-3h10v3h4v3h8v2h4v3Z', c) + r(-7, 2, 19, 1, c) + r(32, 2, 17, 1, c)),
+      0,
+      k
+    )
+  }
+  // Small negative-space landscape. Heights and silhouettes are generated
+  // on the same two-unit grid as the island map, behind all marked data.
+  function coast(y = 155, w = 360, trees = false) {
+    let s =
+      r(0, 0, w, y, '#e2f5f4') +
+      r(0, y * 0.25, w, y * 0.75, '#eaf8f4') +
+      r(0, Math.floor(y * 0.59), w, y - Math.floor(y * 0.59), '#f1f8ef')
+    const horizon = Math.round(y * 0.82)
+    const ridge = (color, offset, phase) =>
+      pixels((q) => {
+        for (let x = 0; x < w; x += 3) {
+          const m =
+            2 *
+            Math.round(
+              4.5 * Math.sin(x * 0.034 + phase) +
+                2.3 * Math.sin(x * 0.078 + 1) +
+                1.3 * Math.cos(0.13 * x + phase) +
+                0.72 * Math.sin(0.89 * x)
+            )
+          const h = Math.max(1, Math.round(y * (offset + m / 154)))
+          q(color, x, horizon - h, Math.min(3, w - x), h)
+        }
+      })
+    s +=
+      cloud(21, Math.round(y * 0.21), 0.78) +
+      cloud(w * 0.73, Math.round(y * 0.25), 1.12) +
+      cloud(w * 0.49, Math.round(y * 0.46), 0.6) +
+      ridge('#d1e9de', 0.13, 3.7) +
+      ridge('#b4dacf', 0.07, 1.1)
+    s +=
+      r(0, horizon, w, y - horizon, '#a7dcd8') +
+      r(0, horizon + 1, w, 2, '#ccede3') +
+      pixels((q) => {
+        for (let i = 0; i < 50; i++) {
+          let x = (i * 187) % w
+          q(
+            i % 4 ? '#dcf3e6' : '#80c2be',
+            x,
+            horizon + 2 + ((i * 13) % Math.max(2, y - horizon - 4)),
+            Math.min(2 + ((i * 7) % 13), w - x),
+            i % 3 ? 1 : 2
+          )
+        }
+      })
+    if (trees)
+      s += rep(5, (i) => fir(i < 2 ? 9 + i * 15 : w - 10 - (i - 2) * 13, y, [1, 0.65, 0.74, 1.04, 0.49][i]))
+    return crisp(s)
+  }
+  function fir(x, y, k = 1) {
+    return g(
+      x,
+      y,
+      crisp(
+        r(-2, -11, 4, 11, '#805b45') +
+          f(
+            'M-10 -6v-3h3v-4h2v-2h-3v-3h3v-4h2v-2h-3v-3h3v-5h2v-4h2v4h2v5h3v3H3v2h2v4h3v3H5v2h2v4h3v3Z',
+            '#307066'
+          ) +
+          f(
+            'M-10 -7v-2h3v-4h2v-2h7v2h-4v3h-3v3ZM-8 -16v-2h3v-4h2v-2h4v3h-2v3h-3v2ZM-6 -25v-2h3v-5h2v-4h2v6h-2v4h-2v1Z',
+            '#5ea581'
+          ) +
+          r(-3, -27, 3, 2, '#b5d882') +
+          r(-7, -12, 4, 2, '#92c881')
+      ),
+      0,
+      k
+    )
+  }
+  function pier(x, y, w, h = 16) {
+    const n = Math.max(1, Math.floor(w / 28))
+    return crisp(
+      r(x, y, w, h, '#415a54') +
+        r(x, y + 2, w, h - 4, '#557568') +
+        pixels((q) => {
+          for (let i = 0; i < Math.floor(w / 5); i++) {
+            const a = 4 + ((i * 47) % Math.max(4, h - 7)),
+              b = 3 + ((i * 7) % 12)
+            q(i % 3 ? '#71907c' : '#355459', x + i * 5, y + a, Math.min(b, w - i * 5), 2)
+          }
+        }) +
+        rep(n, (i) => r(x + Math.floor((w * i) / n), y + 2, 2, h - 3, '#384f49')) +
+        r(x, y, w, 4, '#739d50') +
+        r(x, y, w, 2, '#a5cc68') +
+        rep(Math.floor(w / 6), (i) =>
+          r(x + 6 * i + 1, y + 2, 2 + (i % 3), i % 2 ? 3 : 5, i % 2 ? '#8fb951' : '#91b565')
+        )
+    )
+  }
+  function rail(x, y, u, h = 10) {
+    return crisp(
+      r(x, y, u - x, h, ink) +
+        r(x, y + 1.5, u - x, 1.5, '#d7ece7') +
+        r(x, y + 3, u - x, 1.5, '#90b6b2') +
+        r(x, y + 4.5, u - x, h - 6, '#52757a') +
+        rep(
+          Math.floor((u - x) / 22),
+          (i) => r(x + 9 + i * 22, y + 4.5, 3, 2.5, ink) + r(x + 9 + i * 22, y + 4.5, 2, 1, '#a5c6c5')
+        )
+    )
+  }
+  function wheel(x, y, z = 5, color = 'slate') {
+    const [a, b, c, d, e, f] = pal(color)
+    return g(
+      x,
+      y,
+      tile(
+        -5,
+        -5,
+        [
+          '...0000...',
+          '.00111100.',
+          '.01333310.',
+          '0134554310',
+          '0135115310',
+          '0135115310',
+          '0134554310',
+          '.01333310.',
+          '.00111100.',
+          '...0000...',
+        ],
+        [ink, edge, c, d, e, f]
+      ),
+      0,
+      z / 5
+    )
+  }
+  function cart(x, y, color = 'jade', key = '', k = 1, man = false) {
+    const [a, b, c, d, e, v] = pal(color)
+    return g(
+      x,
+      y,
+      crisp(
+        r(-29, -11, 58, 5, ink) +
+          r(-28, -10, 56, 1.5, '#679393') +
+          r(-30, -16, 3, 10, ink) +
+          r(27, -16, 3, 10, ink) +
+          (man
+            ? tile(
+                -22,
+                -30,
+                [
+                  '..00000000000.',
+                  '..04441155220.',
+                  '..04551144220.',
+                  '..04441144220.',
+                  '00000000000000',
+                  '05444444442330',
+                  '05544444442220',
+                  '00000000000000',
+                ],
+                pal(color),
+                2
+              )
+            : panel(-26, -29, 52, 20, color)) +
+          r(-22, -23, 3, 4, b) +
+          r(19, -23, 3, 4, b) +
+          wheel(-16, -5) +
+          wheel(16, -5)
+      ) + (key ? chip(-13, -26, 26, 14, ivory) + t(0, -14, key, ink, 12, 'middle', 680) : ''),
+      0,
+      k
+    )
+  }
+  function auto(x, y, color = 'jade', k = 1) {
+    return g(
+      x,
+      y,
+      tile(
+        -32,
+        -26,
+        [
+          '.......000000000000000..........',
+          '......05444444044444100.........',
+          '.....0501111110111110700........',
+          '....050111887701188807700.......',
+          '...05011188777011888007700......',
+          '..0501118888770118888007700000..',
+          '.000000000000000000000000000000.',
+          '.045555555555555555555555555550.',
+          '00233333331101333333110133334400',
+          '09220000222201222222000012229990',
+          '00011111101111111110111110111100',
+          '..00000000000000000000000000000.',
+        ],
+        [...pal(color), white, '#91c6c6', '#dffff8', sun],
+        2
+      ) +
+        wheel(-16, -4, 6) +
+        wheel(14, -4, 6),
+      0,
+      k
+    )
+  }
+  function crate(x, y, w = 50, h = 34, color = 'sand', key = '') {
+    const [a, b, c, d, e] = pal(color)
+    const tx = x - w / 2
+    return (
+      panel(tx, y - h, w, h, color) +
+      crisp(
+        r(tx + 6, y - h + 3, 3, h - 5, b) +
+          r(tx + w - 9, y - h + 3, 3, h - 5, b) +
+          r(tx + 6, y - h + 5, 2, 2, e) +
+          r(tx + w - 9, y - h + 5, 2, 2, e) +
+          r(tx + 6, y - 6, 2, 2, e) +
+          r(tx + w - 9, y - 6, 2, 2, e)
+      ) +
+      (key
+        ? chip(x - 10, y - h / 2 - 8, 20, 16, ivory) + t(x, y - h / 2 + 5, key, ink, 13, 'middle', 650)
+        : '')
+    )
+  }
+  function walker(x, y, k = 1, face = 1) {
+    return g(
+      x,
+      y,
+      group(
+        tile(
+          -8,
+          -27,
+          [
+            '....0000000.....',
+            '...055555550....',
+            '..05566666550...',
+            '..05555555550...',
+            '.00000000000000.',
+            '..01111333330...',
+            '..01133333030...',
+            '...0333333030...',
+            '....03333330....',
+            '..000044440.....',
+            '.08800000000....',
+            '.08702221230....',
+            '.08702221330....',
+            '.0870222110.....',
+            '.08802222730....',
+            '..00022222730...',
+            '....022222230...',
+            '....000000000...',
+            '....0110110.....',
+            '....01100110....',
+            '....0110.0110...',
+            '....0110..0110..',
+            '...0110....0110.',
+            '...0110....0110.',
+            '..011110..011110',
+            '..000000..000000',
+          ],
+          [ink, '#34515a', '#17806f', '#ffd497', '#d34b2b', '#e99832', '#ffe07e', '#52c796', '#bc7540']
+        ),
+        `transform="scale(${face} 1)"`
+      ),
+      0,
+      k
+    )
+  }
+  function spring(x, y, u, h = 7, n = 9, c = edge) {
+    const d = ((u - x) * 0.78) / n
+    const s =
+      `M${x} ${y}h${(u - x) * 0.11}` +
+      rep(n, () => `l${d * 0.25} ${-h} ${d * 0.5} ${h * 2} ${d * 0.25} ${-h}`) +
+      `H${u}`
+    return p(s, c, 2.8) + p(s, '#adcdca', 0.8)
+  }
+  function pulley(x, y, z = 13) {
+    return (
+      o(x, y, z, edge, ink, 1.4) +
+      o(x, y, z - 2, '#bfd5ca', ink, 1.2) +
+      rep(5, (i) => g(x, y, l(0, -z + 3, 0, 0, edge, 1.5), i * 72)) +
+      o(x, y, 2.7, honey, ink)
+    )
+  }
+  function belt(x, y, u, h = 28) {
+    return (
+      crisp(
+        r(x, y, u - x, h, '#35535c') + r(x, y + 3, u - x, h - 7, '#829b99') + r(x, y + 3, u - x, 2, '#aabab8')
+      ) +
+      rep(2, (i) => pulley(i ? u : x, y + h / 2, h / 2)) +
+      rep(Math.floor((u - x) / 16), (i) =>
+        crisp(r(x + 3 + i * 16, y, 6, 3, ink) + r(x + 3 + i * 16, y + h - 3, 6, 3, ink))
+      )
+    )
+  }
+  return { cloud, coast, fir, pier, rail, wheel, cart, auto, crate, walker, spring, pulley, belt }
+})()
+;
+// ink-lab.js
+'use strict'
+const inkLab = (() => {
+  const {
+    ink,
+    edge,
+    gray,
+    light,
+    ivory,
+    white,
+    pine,
+    teal,
+    fog,
+    ice,
+    blue,
+    sea,
+    brick,
+    orange,
+    rust,
+    warm,
+    honey,
+    pal,
+    rep,
+    p,
+    l,
+    o,
+    g,
+    f,
+    crisp,
+    group,
+    tint,
+    r,
+    t,
+    label,
+    tag,
+    chip,
+    dash,
+    arrow,
+    path,
+    pixels,
+    panel,
+    shelf,
+  } = islandInk
+  const glass = '#2c575e',
+    shade = '#82b5bb',
+    rim = '#bfdedb',
+    clear = '#f1fcfb'
+  const colors = {
+    water: '#d7f2f1',
+    cu: '#73caee',
+    ferric: '#ffd46c',
+    ferrous: '#c2e9b0',
+    litmus: '#9873bf',
+    pink: '#f7a1bb',
+    copper: '#cb7848',
+    perm: '#ae66af',
+    red: '#e97274',
+    acid: '#e1f2f2',
+    chlorine: '#d5eeb2',
+  }
+  const wash = (c) => colors[c] || c
+  const material = (s) => group(s, 'data-material="1"')
+  // A cross section. Width, height and fill fraction are measured between
+  // the walls, independent of the highlights, lip and graduation marks.
+  function beaker(x, y, w = 80, h = 62, fraction = 0.65, color = 'water', inside = '', ticks = true) {
+    const height = Math.min(h - 3, Math.max(0, h * fraction)),
+      v = h - height,
+      wide = w > 55
+    return material(
+      g(
+        x,
+        y,
+        crisp(
+          r(1, 1, w - 2, h - 3, clear) +
+            r(1.5, 1, w - 3, 1.5, rim) +
+            (height > 1
+              ? r(1.5, v, w - 3, height - 1, wash(color)) +
+                tint(0.15, r(w - 9, v, 8, height, blue) + r(2, h - 5, w - 4, 3, blue)) +
+                r(3, v, w - 6, 1.25, shade) +
+                r(w * 0.4, v + 1, w * 0.52, 1, white)
+              : '')
+        ) +
+          inside +
+          crisp(
+            f(`M-4 -1H1V${h - 4}h2v2h${w - 6}v-2h2V-1h5v2h-3v${h - 3}h-2v2H1v-2h-2V2h-3Z`, glass) +
+              r(2, 3, 1.4, h - 7, rim) +
+              r(w - 3.5, 3, 1.35, h - 7, shade) +
+              r(wide ? 6 : 4, 4, wide ? 3 : 2, Math.floor(h * 0.55), white) +
+              r(wide ? 6 : 4, h * 0.7, 2, h * 0.19, white) +
+              r(5, h - 3, w - 10, 1, rim) +
+              r(w - 8, 5, 1.7, h * 0.28, white) +
+              (ticks && w >= 38
+                ? rep(7, (i) => r(w - 4 - (i % 2 ? 5 : 9), (h * (i + 1)) / 8, i % 2 ? 5 : 9, 1, '#517681'))
+                : '')
+          )
+      )
+    )
+  }
+  function vessel(cx, bottom, w, h, frac = 0.66, col = 'water', inner = '', ticks = true) {
+    return beaker(cx - w / 2, bottom - h, w, h, frac, col, inner, ticks)
+  }
+  function tube(x, y, c = 'water', h = 66, w = 25, frac = 0.53, inside = '') {
+    const d = w / 2,
+      half = d - 1.4,
+      a = -Math.min(h - 4, Math.max(3, h * frac)),
+      z = Math.max(3, -a)
+    const outline = `M${-d} ${-h}V${-d}a${d} ${d} 0 0 0 ${w} 0V${-h}`
+    return material(
+      g(
+        x,
+        y,
+        p(outline, glass, 1.7, clear) +
+          (frac > 0
+            ? f(
+                `M${-half} ${Math.min(a, -d)}V${-d}a${half} ${half} 0 0 0 ${2 * half} 0V${Math.min(a, -d)}Z`,
+                wash(c)
+              ) +
+              p(`M${-half} ${Math.min(a, -d) - 1}q${half} 3 ${2 * half} 0`, edge, 1) +
+              tint(
+                0.18,
+                p(
+                  `M${half - 1.5} ${Math.min(a, -d)}V${-d}a${d - 3} ${d - 3} 0 0 1 ${3 - d} ${d - 3}`,
+                  blue,
+                  3
+                )
+              )
+            : '') +
+          inside +
+          crisp(
+            r(-d + 2, -h + 2, 1.5, h - d - 3, rim) +
+              r(-d + 4, -h + 5, 2, h * 0.46, white) +
+              r(-d + 4, -h * 0.35, 2, h * 0.15, white) +
+              r(d - 3, -h + 1, 1, h - d - 4, shade) +
+              chip(-d - 3, -h - 2, w + 6, 5, glass, 1.25) +
+              r(-d - 1, -h, w + 2, 1.5, rim)
+          )
+      )
+    )
+  }
+  function conical(x, y, color = 'water', k = 1, inner = '') {
+    const shape = 'M-9 -70V-48L-31 -9Q-34 -1 -26 -1H26Q34 -1 31 -9L9 -48V-70'
+    return material(
+      g(
+        x,
+        y,
+        p(shape, glass, 1.9, clear) +
+          f('M-18 -28H18L30 -8Q32 -2 25 -2H-25Q-32 -2 -30 -8Z', wash(color)) +
+          l(-18, -28, 18, -28, shade, 1.2) +
+          inner +
+          p('M6 -69V-48L28 -9Q30 -4 26 -4H-22', shade, 2.3) +
+          crisp(
+            r(-6, -68, 2.3, 19, white) +
+              r(-9, -47, 3, 5, rim) +
+              p('M-9 -43L-23 -16', white, 3.5) +
+              r(-26, -12, 3, 5, white) +
+              r(7, -20, 12, 1, gray) +
+              r(8, -14, 14, 1, gray) +
+              r(8, -8, 18, 1, gray) +
+              chip(-12, -73, 24, 6, glass, 1.5) +
+              r(-10, -71, 20, 2, rim)
+          ),
+        0,
+        k
+      )
+    )
+  }
+  function volumetric(x, y, color = 'water', k = 1, dy = 0, stop = true) {
+    const outline = 'V-54C-7 -39 -39 -30 -25 -9Q-21 -2 -13 0H13Q21 -2 25 -9C39 -30 7 -39 7 -54'
+    return material(
+      g(
+        x,
+        y,
+        p(`M-7 -105${outline}V-105`, glass, 2, clear) +
+          f(`M-7 ${-85 + dy}${outline}V${-85 + dy}q-7 6 -14 0`, wash(color)) +
+          p(`M-6 ${-85 + dy}q6 6 12 0`, teal, 1.2) +
+          p(`M-7 -105${outline}V-105`, glass, 1.8) +
+          p('M-4 -98V-55C-4 -41 -28 -31 -22 -16', white, 2.6) +
+          p('M4 -99V-53C4 -39 35 -29 21 -10Q18 -5 9 -3H-11', shade, 2) +
+          l(-12, -82, 12, -82, brick, 1.7) +
+          (stop
+            ? panel(-11, -111, 22, 10, 'slate')
+            : crisp(r(-10, -106, 20, 3, glass) + r(-8, -105, 16, 1, white))),
+        0,
+        k
+      )
+    )
+  }
+  function bubbles(x, y, n = 5, c = sea, step = 5.6) {
+    return material(
+      rep(n, (i) => {
+        let u = x + 6 * Math.sin(i * 5.13),
+          v = y - step * i,
+          z = 1.75 + ((3 * i) % 5) * 0.43
+        return o(u, v, z, clear, c, 1) + r(u - 0.95, v - 1.3, 1.45, 1.4, white)
+      })
+    )
+  }
+  function sediment(x, y, w = 70, h = 10, c = '#d7e1da', edge = '#879c94') {
+    return crisp(
+      r(x, y - h * 0.5, w, h * 0.5, c) +
+        pixels((q) => {
+          for (let i = 0; i < w; i += 3) {
+            const len = 1 + ((i * 17) % Math.max(1, h - 1))
+            q(c, x + i, y - len, Math.min(3, w - i), len)
+          }
+          for (let i = 1; i < w - 2; i += 5) {
+            q(i % 2 ? white : edge, x + i, y - Math.min(h * 0.5, 2 + ((i * 7) % h)), 2, 1.5)
+          }
+        })
+    )
+  }
+  const burette = (x, y, h = 88, level = 0.22, drop = false, color = 'water', alkaline = false) => {
+    const z = 7 + level * (h - 30)
+    return material(
+      g(
+        x,
+        y,
+        crisp(
+          r(-6, 0, 12, h - 20, glass) +
+            r(-4.5, 0, 9, h - 20, clear) +
+            r(-4.5, z, 9, h - z - 20, wash(color)) +
+            r(-3.5, 4, 1.6, h - 25, white) +
+            r(-8, 0, 16, 2, glass) +
+            r(-4, z, 8, 1, sea) +
+            rep(Math.floor((h - 30) / 3), (i) => r(i % 5 ? 1 : -2, 5 + 3 * i, i % 5 ? 4 : 7, 1, edge)) +
+            r(-3, h - 20, 6, 17, glass) +
+            r(-1.5, h - 20, 3, 17, ice) +
+            r(-2, h - 4, 4, 4, glass) +
+            r(-1, h - 5, 2, 4, wash(color)) +
+            (alkaline
+              ? group(
+                  r(-4, h - 21, 8, 14, '#7e4b34') +
+                    r(-3, h - 21, 6, 14, '#e8a960') +
+                    r(-2, h - 21, 1.6, 14, '#ffdf88') +
+                    o(0, h - 14, 4.8, '#fff1c9', '#744633', 1.5) +
+                    o(0, h - 14, 2.75, '#9bc9cb', glass, 1) +
+                    r(-1.5, h - 16, 2, 2, white),
+                  'data-burette="base"'
+                )
+              : panel(-11, h - 23, 22, 8, 'slate') + r(-4, h - 21, 8, 4, ivory) + r(-1, h - 24, 2, 10, rust))
+        ) + (drop ? droplet(0, 8 + h, color, 0.65) : '')
+      )
+    )
+  }
+  function droplet(x, y, c = 'water', k = 1) {
+    return g(
+      x,
+      y,
+      f('M0 -8Q1 -6 4 0A5 5 0 1 1 -4 0Z', blue) +
+        f('M0 -5Q1 -3 3 1A3.5 3.5 0 1 1 -3 1Z', wash(c)) +
+        r(-2, 1, 1.5, 2, white),
+      0,
+      k
+    )
+  }
+  const bench = (y, w = 360, x = 0) => shelf(x, y, x + w, 8, 'slate')
+  const strip = (x, y, w, h, c = 'slate') => {
+    const [a, b, k, d, e, f] = pal(c)
+    return crisp(
+      chip(x, y, w, h, a, 1.5) +
+        r(x + 1.5, y + 1.6, w - 3, h - 3, k) +
+        r(x + 2, y + 2, w - 6, h - 5, d) +
+        r(x + 2, y + 2, 2, h - 6, e) +
+        r(x + 3, y + 3, w - 6, 1.5, f) +
+        r(x + w - 4, y + 2, 2, h - 4, b)
+    )
+  }
+  function clamp(x, y, k = 1) {
+    return g(
+      x,
+      y,
+      crisp(
+        r(-4, -3, 9, 15, ink) +
+          r(-3, 1, 7, 9, edge) +
+          r(-3, 3, 2, 7, light) +
+          r(-6, -5, 13, 7, ink) +
+          r(-5, -4, 11, 3, honey)
+      ),
+      0,
+      k
+    )
+  }
+  const salt = (x, y, u, height = 41) => {
+    const path = `M${x} ${y}v-${height - 9}q0 -9 9 -9h${u - x - 18}q9 0 9 9v${height - 9}`
+    return (
+      p(path, glass, 13) +
+      p(path, '#b8dfd4', 10) +
+      p(path, '#f5fff6', 6) +
+      p(path, '#d2f6d1', 3) +
+      rep(2, (i) =>
+        crisp(r(i ? u - 5 : x - 5, y - 4, 10, 7, '#dbd3ac') + r(i ? u - 5 : x - 5, y + 1, 10, 2, '#a08067'))
+      )
+    )
+  }
+  function daniell(bridge = true, right = 'Cu', cation = 'Cu²⁺', mode = 'test') {
+    const silver = right === 'Ag',
+      show = mode !== 'test',
+      electron = mode === 'e',
+      ion = mode === 'ion'
+    const x1 = 60,
+      x2 = 300
+    return material(
+      bench(126, 324, 18) +
+        vessel(89, 126, 116, 64, 0.72, 'water', '', false) +
+        vessel(271, 126, 116, 64, 0.72, silver ? 'water' : 'cu', '', false) +
+        rep(2, (i) => {
+          const x = i ? x2 : x1
+          return (
+            strip(x - 15, 41, 30, 70, i && !silver ? 'clay' : 'slate') +
+            t(x, 64, i ? right : 'Zn', ink, 14, 'middle', 700) +
+            tint(0.24, r(x - 14, 80, 28, 30, i && !silver ? '#279bdf' : '#b5dbde')) +
+            clamp(x, 33, 0.95)
+          )
+        }) +
+        p('M60 31V20H300V31', ink, 3) +
+        p('M61 31V19H301V31', gray, 1) +
+        o(180, 20, 14, ivory, ink, 1.8) +
+        t(180, 25, 'A', ink, 14, 'middle', 650) +
+        (bridge
+          ? salt(121, 100, 239, 44) + t(180, ion ? 82 : 76, '盐桥', pine, 13)
+          : mode === 'cut'
+            ? tag(180, 58, '离子通路断开', brick, 13, 98, warm) +
+              dash(119, 83, 241, 83, gray, 1.4) +
+              p('M170 74l20 18m-20 0l20 -18', rust, 2.5) +
+              t(180, 116, 'I → 0', brick, 14)
+            : tag(180, 64, '已取走盐桥', brick, 13, 92, warm)) +
+        t(92, 149, show ? 'ZnSO₄ 溶液' : '溶液中有 ' + 'Zn²⁺', edge, 14) +
+        t(268, 149, show ? 'CuSO₄ 溶液' : '溶液中有 ' + cation, blue, 14) +
+        (electron
+          ? arrow(86, 20, 139, 20, orange, 3) +
+            arrow(214, 20, 267, 20, orange, 3) +
+            label(109, 41, 'e⁻', brick) +
+            label(241, 41, 'e⁻', brick)
+          : '') +
+        (ion
+          ? arrow(161, 56, 123, 56, teal, 2) +
+            arrow(199, 56, 237, 56, rust, 2) +
+            label(140, 46, '阴离子', teal, 12) +
+            label(220, 46, '阳离子', rust, 12)
+          : '') +
+        (show ? tag(25, 42, '−', teal, 16, 20, fog) + tag(335, 42, '+', brick, 16, 20, warm) : '')
+    )
+  }
+  return {
+    glass,
+    shade,
+    rim,
+    clear,
+    colors,
+    wash,
+    material,
+    beaker,
+    vessel,
+    tube,
+    conical,
+    volumetric,
+    bubbles,
+    sediment,
+    burette,
+    droplet,
+    bench,
+    strip,
+    clamp,
+    salt,
+    daniell,
+  }
+})()
+;
+// ink-crystal.js
+'use strict'
+// Parallel projection keeps opposite cell edges parallel. At z=0 we look
+// at the front face. A site is encoded once, even if several faces share it.
+const inkCrystal = (() => {
+  const {
+    ink,
+    edge,
+    gray,
+    ivory,
+    white,
+    rust,
+    num,
+    rep,
+    p,
+    l,
+    o,
+    g,
+    f,
+    group,
+    dot,
+    t,
+    sub,
+    tag,
+    brace,
+    ball,
+    split,
+  } = islandInk
+  const positions = ['顶点', '棱心', '面心', '体心']
+  const sharing = [8, 4, 2, 1]
+  const corners = Array.from({ length: 8 }, (_, i) => [i & 1, (i >> 1) & 1, (i >> 2) & 1])
+  const edges = corners.flatMap((a, i) => [1, 2, 4].filter((n) => !(i & n)).map((n) => [a, corners[i + n]]))
+  const sites = []
+  for (const z of [1, 0.5, 0])
+    for (const y of [1, 0.5, 0])
+      for (const x of [0, 0.5, 1]) {
+        const pos = [x, y, z]
+        const kind = pos.filter((k) => k === 0.5).length
+        sites.push({ pos, kind })
+      }
+  function layout(x, y, a = 102) {
+    const at = ([i, j, k]) => [x + a * (i + 0.41 * k), y - a * (j + 0.27 * k)]
+    const shape = (corners) => corners.map((key) => at(key).map(num).join(' ')).join('L')
+    const face = (keys, c) => f('M' + shape(keys.map((i) => corners[i])) + 'Z', c)
+    const rack =
+      face([0, 1, 3, 2], '#eaf5ef') +
+      face([1, 5, 7, 3], '#d0e6e1') +
+      face([2, 3, 7, 6], '#dff0e7') +
+      edges
+        .map(([a, b]) => {
+          const back = a === corners[4] || b === corners[4]
+          return l(...at(a), ...at(b), back ? '#779d9b' : edge, back ? 1.4 : 1.75, back ? '4 3' : 'none')
+        })
+        .join('')
+    function atoms(types, opts = {}) {
+      const { hide = false, radius = a * 0.079 } = opts
+      return sites
+        .map(({ pos, kind }) => {
+          const type = typeof types === 'function' ? types(kind, pos) : types[kind]
+          if (!type) return ''
+          const [u, v] = at(pos)
+          const size = Array.isArray(radius) ? radius[kind] : radius
+          const art =
+            type === 'hole'
+              ? o(u, v, size, ivory, gray, 1) +
+                p(
+                  `M${u - size * 0.45} ${v - size * 0.45}l${size * 0.9} ${size * 0.9}m0 ${-size * 0.9}l${-size * 0.9} ${size * 0.9}`,
+                  gray,
+                  1.3
+                )
+              : dot(u, v, size + 1, white) + ball(u, v, size, type)
+          return group(
+            art,
+            `data-site="${kind}" data-coord="${pos.join(' ')}" data-material="1"${hide !== false && kind !== hide ? ' opacity=".16"' : ''}`
+          )
+        })
+        .join('')
+    }
+    const diag = (body = true, c = rust) => l(...at([0, 0, 0]), ...at([1, 1, body ? 1 : 0]), c, 2.6)
+    return { at, rack, atoms, diag }
+  }
+  const key = (x, y, name, color = 'jade', size = 13.7) =>
+    ball(x, y - 5, 7.35, color) + t(x + 16, y, name, ink, size, 'start', 580)
+  const projection = (title, types, lines, options = {}) => {
+    const { h = 184, a = 106, axisName = '', diagonal, custom, style = '', subtitle = '' } = options
+    const x = 94 - 0.705 * a,
+      y = (h + (axisName ? -26 : 0) + 1.27 * a) / 2
+    const { at, rack, atoms, diag } = layout(x, y, a)
+    const start = (h - (lines.length - 1) * 30 - (subtitle ? 31 : 0)) / 2 + 5
+    return fieldPlate(
+      title,
+      (axisName ? brace(x, y + 13, x + a, axisName, edge, 17) : '') +
+        group(
+          rack + (diagonal ? diag(diagonal === 'body') : '') + (custom?.(at) || '') + atoms(types),
+          `data-crystal="${style || 'cell'}"`
+        ) +
+        lines
+          .map(([name, c], i) =>
+            c ? key(207, start + i * 30, name, c) : t(202, start + i * 30, name, edge, 13.4, 'start')
+          )
+          .join('') +
+        (subtitle ? sub(202, start + lines.length * 30, subtitle, gray, 'start') : ''),
+      h
+    )
+  }
+  const compare = () => {
+    return fieldPlate(
+      '同一种金属的甲、乙两种立方晶型。边长之比为四比五，原子球标记各原子的位置。',
+      rep(2, (i) => {
+        const a = i ? 99 : 79.2,
+          x = 90 + i * 180 - a * 0.705
+        const { rack, atoms } = layout(x, 144, a)
+        return (
+          rack +
+          atoms(i ? ['jade', null, 'jade'] : ['jade', null, null, 'jade']) +
+          tag(x + a * 0.55, 167, i ? '乙 · 每胞 4 个原子' : '甲 · 每胞 2 个原子', ink, 13, 133, '#e2f2ea')
+        )
+      }) + split(180, 14, 162),
+      186
+    )
+  }
+  function exercise(k) {
+    const face = ['jade', null, 'jade'],
+      salt = ['azure', 'clay', 'azure', 'clay'],
+      body = ['jade', null, null, 'jade']
+    switch (k) {
+      case 'C15-2_0':
+        return projection('同种原子位于全部顶点和面心', face, [
+          ['同种原子', 'jade'],
+          ['顶点与面心'],
+          ['无其他原子'],
+        ])
+      case 'C15-2_1':
+        return projection(
+          'A、B、O 的位置依次为顶点、体心、六个面心',
+          ['jade', null, 'clay', 'iris'],
+          [
+            ['A · 顶点', 'jade'],
+            ['B · 体心', 'iris'],
+            ['O · 面心', 'clay'],
+          ]
+        )
+      case 'C15-2_2':
+        return projection(
+          'X、Y 两类占满的位点，另有八个部分占据的 Z 位点未标出',
+          salt,
+          [['X · 顶点和面心', 'azure'], ['Y · 棱心和体心', 'clay'], ['内部 8 个 Z 位点'], ['占有率 25%']],
+          { subtitle: '内部位置未画出' }
+        )
+      case 'C15-2_3':
+        return projection(
+          '氧离子占满顶点和面心，体内另有八个部分占据的金属位点',
+          face,
+          [['O²⁻ · 顶点和面心', 'jade'], ['内部 8 个金属位'], ['占有率 3/8']],
+          { subtitle: '内部位置未画出' }
+        )
+      case 'C15-2_4':
+        return projection(
+          '八个 A 顶点与占据四个面心的 B 示意，另有 C 在八个内部位点部分占据',
+          (k, v) => (k === 0 ? 'jade' : k === 2 && v[1] === 0.5 ? 'clay' : null),
+          [['A · 全部顶点', 'jade'], ['B · 四个面心', 'clay'], ['内部 8 个 C 位点'], ['占有率 ？']],
+          { subtitle: '面心位置仅作举例' }
+        )
+      case 'C15-3_0':
+        return projection(
+          '立方晶胞边长 400 皮米。体积用立方厘米。',
+          [],
+          [['立方晶胞'], ['a = 400 pm'], ['V = ？ cm³']],
+          { axisName: 'a', a: 95 }
+        )
+      case 'C15-3_2':
+        return projection(
+          '立方晶胞边长半纳米，四个化学式单元',
+          [],
+          [['Z = 4'], ['M = 75 g/mol'], ['ρ = ？ g/cm³']],
+          { axisName: '0.50 nm', a: 95 }
+        )
+      case 'C15-3_4':
+        return compare()
+      case 'C15-4_0':
+        return projection('体心立方标记各原子球心', body, [
+          ['体心立方', 'jade'],
+          ['球心位置示意'],
+          ['最近邻数 ？'],
+        ])
+      case 'C15-4_1':
+        return projection(
+          '面心立方硬球沿面对角线相切，球心位置示意',
+          face,
+          [['等径原子球', 'jade'], ['面对角线相切'], ['仅标球心位置']],
+          { axisName: 'a', a: 95, diagonal: 'face' }
+        )
+      case 'C15-4_2':
+        return projection(
+          '岩盐晶胞中阴、阳离子的位置，边长 564 皮米',
+          salt,
+          [['Cl⁻ · 顶点和面心', 'azure'], ['Na⁺ · 棱心和体心', 'clay'], ['以顶点 Cl⁻ 为中心']],
+          { axisName: '564 pm', a: 100 }
+        )
+      case 'C15-4_3':
+        return projection(
+          '体心立方晶胞。原子球沿体对角线相切，连接球心',
+          body,
+          [['等径原子球', 'jade'], ['体对角线相切'], ['仅标球心位置']],
+          { axisName: 'a', a: 95, diagonal: 'body' }
+        )
+      case 'C15-4_4':
+        return projection(
+          '顶点球沿棱相切，空隙中放入体心球。图中仅标球心位置。',
+          ['jade', null, null, 'clay'],
+          [['A · 顶点球', 'jade'], ['B · 体心球', 'clay'], ['相邻 A 球相切']],
+          { subtitle: '仅标球心位置' }
+        )
+      case 'C26-1_0':
+        return projection('理想晶胞中金属离子和氧离子的位置，所有位点均占满', salt, [
+          ['O²⁻ · 顶点和面心', 'azure'],
+          ['M · 棱心和体心', 'clay'],
+          ['所有位点均占满'],
+        ])
+      case 'C26-1_3':
+        return projection(
+          '铁氧化物的理想晶胞，实际有百分之五铁位点空缺',
+          salt,
+          [['O²⁻ · 顶点和面心', 'azure'], ['Fe · 棱心和体心', 'clay'], ['实际铁位缺 5%']],
+          { subtitle: '图示为理想占位' }
+        )
+    }
+  }
+  return { layout, positions, sharing, corners, edges, sites, key, projection, exercise }
+})()
+;
+// field-solution.js
+'use strict'
+;(() => {
+  const {
+    ink,
+    edge,
+    gray,
+    white,
+    pine,
+    teal,
+    fog,
+    blue,
+    brick,
+    orange,
+    rust,
+    warm,
+    num,
+    rep,
+    p,
+    l,
+    o,
+    r,
+    t,
+    sub,
+    label,
+    tag,
+    chip,
+    dash,
+    arrow,
+    grid,
+    axis,
+    curve,
+    ball,
+  } = islandInk
+
+  const { vessel, conical, burette, strip } = inkLab
+  const { key } = inkCrystal
+  function titration(V, weak) {
+    // Ideal 25°C solutions. Solve monotone electroneutrality in log[H+].
+    const ka = 1.8e-5,
+      total = (0.1 * 20) / (20 + V),
+      na = (0.1 * V) / (20 + V)
+    let a = 0,
+      b = 14
+    for (let step = 0; step < 55; step++) {
+      const mid = (a + b) / 2,
+        h = 10 ** -mid
+      const net = na + h - 1e-14 / h - total * (weak ? ka / (ka + h) : 1)
+      if (net > 0) a = mid
+      else b = mid
+    }
+    return (a + b) / 2
+  }
+  fieldFigure(
+    'C11-4',
+    '同一计量体积，pH 可以不同',
+    String.raw`25 ℃，用等浓度强碱滴定 $20.00\ \mathrm{mL}$ 醋酸。盐的水解使计量点偏碱。两液均为 $0.100\ \mathrm{mol/L}$，取 $K_\mathrm{a}=1.8\times10^{-5}$。`,
+    (i) => {
+      const weak = i !== 1
+      const points = [
+        ...new Set(
+          Array.from({ length: 161 }, (_, i) => i / 4).concat(
+            [1, 0.5, 0.1, 0.01, 0.001, 0.0001, 0.00001].flatMap((n) => [20 - n, 20 + n])
+          )
+        ),
+      ].sort((a, b) => a - b)
+      const X = (v) => 117 + 5.35 * v,
+        Y = (h) => 151 - h * 9.3
+      const at = 20,
+        x = X(at),
+        h = titration(20, weak)
+      const curve = (w) =>
+        p(
+          'M' + points.map((v) => [num(X(v)), num(Y(titration(v, w)))].join(' ')).join('L'),
+          w ? teal : blue,
+          2.35
+        )
+      return (
+        strip(16, 17, 6, 142) +
+        strip(10, 154, 77, 7) +
+        burette(56, 21, 62, 0.45, true, 'water', true) +
+        strip(14, 43, 48, 6) +
+        conical(56, 153, weak ? '#e3f5f3' : '#dff5f6', 0.75) +
+        t(56, 17, 'NaOH', ink, 12) +
+        t(57, 179, i === 2 ? '对照' : weak ? '醋酸' : '盐酸', ink, 13) +
+        grid(X(0), Y(14), 214, 130.2, 53.5, 32.55) +
+        dash(X(0), Y(7), X(40), Y(7), gray, 1.5) +
+        axis(117, 151, 346, 11, '', '') +
+        t(137, 17, 'pH', ink, 13) +
+        rep(3, (j) => t(109, Y(7 * j) + 4, 7 * j, edge, 12, 'end')) +
+        rep(5, (j) => t(X(10 * j), 169, j * 10, edge, 12.5)) +
+        t(337, 186, '滴入体积 / mL', ink, 12, 'end') +
+        (i === 2 ? curve(false) + curve(true) : curve(weak)) +
+        dash(x, Y(h), x, 151, rust) +
+        o(x, Y(h), 4, orange, white, 1.6) +
+        p(`M${x + 4} ${Y(h)}h16v-6h9`, rust, 1.45) +
+        label(295, Y(h) - 3, 'pH ' + h.toFixed(2), brick, 13) +
+        (i === 2
+          ? tag(162, 78, '醋酸', teal, 13, 43) + tag(181, 119, '盐酸', blue, 13, 44)
+          : tag(276, 127, '计量点', brick, 13, 73, warm) + arrow(250, 111, x + 6, Y(h) + 6, rust, 1.4, 6))
+      )
+    },
+    [
+      ['滴定醋酸'],
+      ['换成盐酸', '同浓度、同体积的盐酸与强碱恰好反应时，计量体积仍为 20.00 mL。25 ℃ 下，溶液 pH 为 7。'],
+      [
+        '叠加两条曲线',
+        '比较两条曲线的突跃区。计量点横坐标相同，纵坐标不同。指示剂变色是观察到的终点，选变色范围要看它是否落在突跃区内。',
+      ],
+    ],
+    197
+  )
+  fieldFigure(
+    'C11-5',
+    '除铁保铜，两个要求怎样同时满足',
+    String.raw`已知 $\ce{Fe^3+}$ 降到规定残余浓度时 $\mathrm{pH}=3$，$\ce{Cu^2+}$ 在 $\mathrm{pH}=5$ 恰好饱和。要求铁达标、铜严格未饱和。`,
+    (i) => {
+      const x = (a) => 28 + 49 * (a - 1),
+        z = i === 1 ? 5 : i === 2 ? 4 : 3
+      const bar = (u, v, h, s, color, open) => {
+        return (
+          chip(x(u), h - 5, x(v) - x(u), 10, color) +
+          o(x(u), h, 5, color, color) +
+          o(x(v), h, 5, open ? white : color, color, 2) +
+          t(30, h - 13, s, color, 13, 'start')
+        )
+      }
+      return (
+        grid(28, 31, 294, 120, 49, 120) +
+        (z < 5 ? r(x(z), 19, x(5) - x(z), 132, '#dfefe5') : '') +
+        bar(z, 7, 37, '铁达标', teal, false) +
+        bar(1, 5, 86, '铜未饱和', blue, true) +
+        arrow(18, 150, 339, 150, ink, 1.6) +
+        t(341, 141, 'pH', ink, 12) +
+        rep(7, (j) => t(x(j + 1), 171, 1 + j, edge, 13)) +
+        dash(x(5), 94, x(5), 150, blue) +
+        dash(x(z), 46, x(z), 150, teal) +
+        tag(178, 128, z === 5 ? '没有交集' : `${z} ≤ pH < 5`, brick, 14, 111, i === 1 ? warm : white)
+      )
+    },
+    [
+      ['两个界限'],
+      [
+        '下限升到 5',
+        '此时既要求 pH ≥ 5 又要求 pH < 5。右端空心表示不含 5，两个条件没有交集，仅调 pH 无法同时满足。',
+      ],
+      ['下限改为 4', '铁达标的区间从 4 开始，铜严格未饱和的区间仍到 5 为止。取交集得到 4 ≤ pH < 5。'],
+    ]
+  )
+  fieldFigure(
+    'C11-1',
+    '电离分数和离子浓度分开看',
+    String.raw`忽略水的电离。体积为 $V$ 时，12 份一元弱酸中有 3 份已电离。连在一起的两种球表示 $\ce{HA}$，分开的球表示游离的离子。`,
+    (i) => {
+      const n = i === 2 ? 4 : 3
+      return (
+        vessel(
+          91,
+          160,
+          146,
+          142,
+          i ? 0.82 : 0.41,
+          'water',
+          rep(12, (j) => {
+            const x = 17 + (j % 6) * 22,
+              y = 142 - (i ? 69 : 34) + (j < 6 ? 0 : i ? 47 : 21)
+            return j < n
+              ? ball(x, y, 5, 'clay') + ball(x + 6, y - (i ? 30 : 16), 5, 'azure')
+              : l(x - 3, y + 3, x + 3, y - 3, edge, 3) +
+                  ball(x - 3, y + 3, 5.4, 'clay') +
+                  ball(x + 3, y - 3, 5.4, 'azure')
+          }),
+          false
+        ) +
+        rep(
+          2,
+          (j) =>
+            l(162, 102 - 58 * j, 174, 102 - 58 * j, edge, 1.2) +
+            t(186, 106 - 58 * j, j ? '2V' : 'V', edge, 13)
+        ) +
+        key(221, 34, 'H⁺', 'clay') +
+        key(287, 34, 'A⁻', 'azure') +
+        t(276, 69, i === 0 ? '初始体积 V' : '体积 2V', edge) +
+        tag(276, 101, n === 4 ? '4 份已电离' : '3 份已电离', pine, 13, 123, fog) +
+        t(276, 136, i === 0 ? '3 / V' : i === 1 ? '3 / (2V)' : '4 / (2V)', brick, 15) +
+        sub(276, 163, '单位体积的 H⁺', gray)
+      )
+    },
+    [
+      ['稀释前'],
+      [
+        '加水瞬间',
+        String.raw`物质的量来不及变化，体积已经变为两倍，各溶质浓度减半，反应商减小。图中按 $12$ 份总量归一化。`,
+      ],
+      [
+        '平衡右移',
+        String.raw`新平衡时有 4 份电离，电离度从 $\tfrac14$ 增至 $\tfrac13$。体积变为两倍，$\ce{H+}$ 浓度从 $3/V$ 降至 $2/V$。`,
+      ],
+    ]
+  )
+})()
+;
+// field-cells.js
+'use strict'
+;(() => {
+  const {
+    ink,
+    edge,
+    gray,
+    ivory,
+    white,
+    pine,
+    teal,
+    fog,
+    ice,
+    blue,
+    brick,
+    orange,
+    rust,
+    peach,
+    honey,
+    sun,
+    rep,
+    p,
+    l,
+    o,
+    g,
+    crisp,
+    r,
+    t,
+    label,
+    tag,
+    chip,
+    arrow,
+    vec,
+    ball,
+    panel,
+  } = islandInk
+
+  const { vessel, bubbles, strip, clamp, daniell, colors, glass } = inkLab
+
+  fieldFigure(
+    'C06-2',
+    '锌铜电池里，两条通路各传什么',
+    String.raw`锌被氧化，电子沿导线从锌流向铜。$\ce{Cu^2+}$ 得到电子，在铜片上析出铜。`,
+    (i) => daniell(i !== 2, 'Cu', 'Cu²⁺', ['e', 'ion', 'cut'][i]),
+    [
+      ['外电路'],
+      [
+        '盐桥',
+        String.raw`锌极区新增 $\ce{Zn^2+}$，盐桥阴离子向锌极区移动。铜极区的 $\ce{Cu^2+}$ 被消耗，阳离子向铜极区移动。`,
+      ],
+      ['取走盐桥', '两槽之间失去离子通路。即使两端仍接着导线，电荷积累也会使持续电流很快趋近于零。'],
+    ],
+    163
+  )
+  function membrane(x, y, w, h, c = 'azure') {
+    return strip(x, y, w, h, c) + rep(Math.floor(h / 9) - 1, (j) => r(x + 3, y + 6 + 9 * j, w - 6, 2, white))
+  }
+  function wire(a, b, y = 26, top = 44) {
+    return (
+      p(`M${a} ${top}V${y}H${b}V${top}`, ink, 3.6) +
+      p(`M${a + 1} ${top}V${y - 1}H${b + 1}V${top}`, gray, 1.15)
+    )
+  }
+  function bulbLoad(x = 180, y = 25) {
+    return (
+      o(x, y, 13, sun, edge, 2) +
+      p(`M${x - 8} ${y - 8}l16 16m-16 0l16 -16`, edge, 1.9) +
+      rep(6, (j) => g(x, y, l(0, -16, 0, -19, honey, 2), j * 60 + 30))
+    )
+  }
+  fieldFigure(
+    'C12-1',
+    '氢氧燃料电池的电子和离子',
+    String.raw`酸性膜让质子通过。负极 $\ce{H2 -> 2H+ + 2e-}$，正极 $\ce{O2 + 4H+ + 4e- -> 2H2O}$。`,
+    (k) => {
+      const c = k ? blue : teal
+      return (
+        wire(97, 263, 24, 62) +
+        bulbLoad(180, 24) +
+        arrow(108, 24, 145, 24, rust, 3) +
+        arrow(213, 24, 250, 24, rust, 3) +
+        t(126, 46, 'e⁻', brick, 14) +
+        t(231, 46, 'e⁻', brick, 14) +
+        vessel(180, 146, 240, 82, 0.91, k ? '#d4e7f7' : '#e2f6eb', '', false) +
+        membrane(173, 52, 14, 92, k ? 'azure' : 'jade') +
+        strip(90, 55, 14, 78) +
+        strip(256, 55, 14, 78) +
+        clamp(97, 49, 0.9) +
+        clamp(263, 49, 0.9) +
+        bubbles(79, 125, 6, blue) +
+        bubbles(281, 125, 5, rust) +
+        vec(18, 105, 68, 105, 'H₂', 36, 93, blue) +
+        vec(341, 105, 292, 105, 'O₂', 325, 93, rust) +
+        arrow(k ? 240 : 118, 109, k ? 118 : 240, 109, c, 3.2, 10) +
+        tag(180, 93, k ? 'OH⁻' : 'H⁺', c, 15, 47) +
+        tag(180, 134, k ? '阴离子膜' : '质子膜', ink, 12, 73) +
+        t(96, 168, '负极 · 氧化', pine, 14) +
+        t(264, 168, '正极 · 还原', brick, 14)
+      )
+    },
+    [
+      ['酸性介质'],
+      [
+        '碱性介质',
+        String.raw`换成传导 $\ce{OH-}$ 的膜，迁移方向改变。负极 $\ce{H2 + 2OH- -> 2H2O + 2e-}$，正极 $\ce{O2 + 2H2O + 4e- -> 4OH-}$。`,
+      ],
+    ]
+  )
+  function source(x, y, right = true) {
+    return g(
+      x,
+      y,
+      panel(-34, -15, 68, 30, 'slate') +
+        chip(-31, -12, 62, 24, ivory) +
+        t(-20, 5, right ? '−' : '+', right ? blue : brick, 17) +
+        t(20, 5, right ? '+' : '−', right ? brick : blue, 17) +
+        p('M2 -9L-5 1H0L-2 9L5 -2H0Z', rust, 1, honey)
+    )
+  }
+  fieldFigure(
+    'C12-2',
+    '锂离子在两极材料之间往返',
+    String.raw`放电时，石墨一侧脱出 $\ce{Li+}$ 并失去电子。离子通过电解质和隔膜，电子经外电路流向磷酸铁一侧。`,
+    (i) => {
+      const back = !!i
+      return (
+        wire(62, 298, 26, 65) +
+        (i ? source(180, 26) : bulbLoad(180, 26)) +
+        rep(2, (j) => {
+          let x = j ? 224 : 77
+          return arrow(x + (i ? 58 : 0), 26, x + (i ? 0 : 58), 26, rust, 3) + t(x + 29, 17, 'e⁻', brick, 13)
+        }) +
+        vessel(180, 142, 302, 74, 1, ice, '', false) +
+        membrane(175, 57, 10, 84) +
+        rep(2, (j) => {
+          const x = j ? 298 : 62,
+            c = j ? 'clay' : 'slate'
+          return (
+            strip(x - 6, 57, 12, 78, c) +
+            rep(4, (k) => panel(x - (j ? 40 : 0), 72 + k * 16, 40, 8, c)) +
+            (i === j ? rep(3, (k) => ball(x + (j ? -24 : 24), 84 + k * 16, 4.5, 'jade')) : '') +
+            tag(j ? 262 : 98, 49, i === j ? '氧化' : '还原', i === j ? brick : teal, 12, 48)
+          )
+        }) +
+        tag(180, 93, 'Li⁺', pine, 15, 41) +
+        arrow(i ? 249 : 111, 113, i ? 111 : 249, 113, teal, 3) +
+        t(75, 165, i ? '石墨 · 阴极' : '石墨 · 负极', ink, 14) +
+        t(275, 165, i ? '磷酸铁锂 · 阳极' : '磷酸铁锂 · 正极', ink, 14)
+      )
+    },
+    [
+      ['放电'],
+      [
+        '充电',
+        String.raw`接通外电源，原负极接负端，得到电子成为阴极，$\ce{Li+}$ 回到石墨中。右边原正极接正端，失去电子成为阳极。`,
+      ],
+    ]
+  )
+  fieldFigure(
+    'C12-3',
+    '电解硫酸铜，两极怎样配电子',
+    String.raw`用惰性电极，且 $\ce{Cu^2+}$ 足量。阴极 $\ce{Cu^2+ + 2e- -> Cu}$，阳极水放出氧气。通过 $4\ \mathrm{mol}$ 电子，理论上可析出 $2\ \mathrm{mol}$ 铜。`,
+    (i) => {
+      return (
+        wire(91, 269, 24, 68) +
+        source(180, 24) +
+        arrow(134, 24, 103, 24, blue, 2.8) +
+        arrow(258, 24, 227, 24, rust, 2.8) +
+        t(120, 45, 'e⁻', blue, 13) +
+        t(238, 45, 'e⁻', brick, 13) +
+        vessel(180, 145, 254, 73, 0.78, 'cu', '', false) +
+        strip(82, 51, 18, 80) +
+        strip(260, 51, 18, 80, i ? 'clay' : 'slate') +
+        clamp(91, 45, 0.87) +
+        clamp(269, 45, 0.87) +
+        crisp(
+          r(79, 89, 4, 43, colors.copper) +
+            r(99, 89, 4, 43, colors.copper) +
+            r(80, 130, 22, 3, colors.copper) +
+            rep(12, (j) => r(101, 91 + j * 3, 3 + (j % 3), 2, j % 2 ? peach : brick))
+        ) +
+        (i
+          ? vec(250, 107, 209, 107, 'Cu²⁺', 229, 96, brick)
+          : bubbles(246, 129, 8) + bubbles(285, 116, 6) + tag(232, 67, 'O₂', teal, 14, 38)) +
+        arrow(185, 113, 119, 113, blue, 2.6) +
+        label(149, 103, 'Cu²⁺', blue) +
+        t(94, 169, '阴极 · 析铜', ink, 14) +
+        t(254, 169, i ? '铜阳极 · 溶解' : '惰性阳极 · 水放电', ink, 14)
+      )
+    },
+    [
+      ['惰性阳极'],
+      [
+        '铜作阳极',
+        String.raw`换成铜阳极。$\ce{Cu -> Cu^2+ + 2e-}$，恰好补充阴极消耗的铜离子。若电流效率均为 100%，两极质量变化量大小相同。`,
+      ],
+    ]
+  )
+  fieldFigure(
+    'C12-4',
+    '水膜下的钢铁为什么会锈蚀',
+    String.raw`在中性水膜下，铁失去电子，氧气在另一部位接受电子。正极反应为 $\ce{O2 + 2H2O + 4e- -> 4OH-}$。`,
+    (i) => {
+      if (i === 2)
+        return (
+          wire(72, 276, 43, 84) +
+          vessel(177, 159, 303, 77, 0.82, 'water', '', false) +
+          strip(55, 68, 34, 75) +
+          strip(243, 66, 66, 78, 'slate') +
+          clamp(72, 62) +
+          clamp(276, 60) +
+          arrow(112, 43, 232, 43, orange, 2.9) +
+          label(174, 29, 'e⁻', rust) +
+          t(72, 112, 'Mg', ink) +
+          label(143, 136, 'Mg²⁺', teal) +
+          arrow(93, 120, 119, 120, teal) +
+          t(276, 112, '钢', ink) +
+          tag(164, 78, '牺牲阳极保护', pine, 14, 111, fog)
+        )
+      return (
+        panel(20, 119, 320, 49, 'slate') +
+        chip(190, 119, 96, 32, ink) +
+        p('M32 118Q55 45 136 50C227 52 272 22 328 118Z', glass, 1.7, '#d2edee') +
+        label(58, 45, '水膜', edge, 13) +
+        l(72, 48, 96, 71, edge, 1.3) +
+        label(47, 150, '铁', white, 14, 'middle', edge) +
+        t(238, 141, '碳质区域', white, 13) +
+        arrow(85, 142, 178, 142, sun, 3) +
+        label(132, 160, 'e⁻', white, 14, 'middle', edge) +
+        arrow(90, 117, 90, 91, teal, 2.6) +
+        label(131, 87, 'Fe²⁺', pine) +
+        (i
+          ? bubbles(258, 95, 9) +
+            label(288, 40, 'H₂', teal) +
+            t(212, 88, 'H⁺', brick) +
+            arrow(211, 93, 224, 115, rust)
+          : arrow(258, 18, 241, 90, blue, 2.4) +
+            label(279, 28, 'O₂', blue) +
+            t(183, 83, 'OH⁻', teal) +
+            arrow(216, 116, 199, 90, teal))
+      )
+    },
+    [
+      ['吸氧腐蚀'],
+      [
+        '析氢腐蚀',
+        String.raw`换到强酸性且缺氧的条件，铁仍然氧化。正极接受电子的主要粒子改为质子，$\ce{2H+ + 2e- -> H2 ^}$。`,
+      ],
+      [
+        '用镁保护',
+        '较活泼的镁和钢直接电连接，同时接触电解质。镁作为负极优先溶解，钢得到电子，铁的氧化受到抑制。',
+      ],
+    ]
+  )
+})()
+;
+// field-structure.js
+'use strict'
+;(() => {
+  const {
+    ink,
+    edge,
+    gray,
+    white,
+    pine,
+    teal,
+    fog,
+    ice,
+    blue,
+    brick,
+    rust,
+    warm,
+    plum,
+    lilac,
+    rep,
+    p,
+    l,
+    o,
+    g,
+    f,
+    group,
+    tint,
+    r,
+    dot,
+    t,
+    sub,
+    label,
+    tag,
+    arrow,
+    dim,
+    brace,
+    xy,
+    ball,
+    split,
+  } = islandInk
+
+  const { layout, positions, sharing, corners, edges, key } = inkCrystal
+  const sharingPicture = (kind) => {
+    const n = [kind === 3 ? 1 : 2, kind < 2 ? 2 : 1, kind === 0 ? 2 : 1]
+    const len = kind === 0 ? 26 : kind === 1 ? 29 : 38
+    const proj = ([x, y, z]) => [266 + len * (x + 0.47 * z), 82 - len * (y + 0.32 * z)]
+    const local = (v, indices) => v.map((value, i) => value + indices[i] - n[i] / 2)
+    let body = ''
+    for (let k = n[2] - 1; k >= 0; k--)
+      for (let j = n[1] - 1; j >= 0; j--)
+        for (let i = n[0] - 1; i >= 0; i--) {
+          const pos = [i, j, k]
+          const at = (s) => proj(local(s, pos))
+          const own = i + j + k === 0
+          const part = edges
+            .map(([a, b]) => l(...at(a), ...at(b), own ? teal : '#a4c3bd', own ? 1.55 : 1))
+            .join('')
+          body += group(
+            (own
+              ? tint(
+                  0.45,
+                  f('M' + [0, 1, 5, 7, 6, 2].map((i) => at(corners[i]).join(' ')).join('L') + 'Z', '#66c4aa')
+                )
+              : '') + part,
+            'data-neighbour="' + pos.join('-') + '"'
+          )
+        }
+    return body + dot(266, 82, 7, white) + ball(266, 82, 6, ['jade', 'clay', 'azure', 'iris'][kind])
+  }
+  fieldFigure(
+    'C15-2',
+    '同一个晶胞，四种位置怎样分摊',
+    String.raw`先按位置分组。图中标出了全部 8 个顶点、12 条棱的中点、6 个面心和 1 个体心。请依次选中一类，看有几个晶胞共用。`,
+    (i) => {
+      const c = ['jade', 'clay', 'azure', 'iris']
+      const { rack, atoms } = layout(19, 164, 111)
+      const all = [8, 12, 6, 1]
+      return (
+        rack +
+        atoms(c, { hide: i === 0 ? false : i - 1 }) +
+        (i === 0
+          ? rep(4, (j) => key(211, 48 + j * 34, `${positions[j]}　${all[j]} 个`, c[j], 14.5))
+          : key(207, 35, `${positions[i - 1]}　${all[i - 1]} 个`, c[i - 1], 14) +
+            sharingPicture(i - 1) +
+            t(266, 134, i === 4 ? '全部归本胞' : `${sharing[i - 1]} 个晶胞共用`, gray, 13) +
+            tag(
+              266,
+              158,
+              ['8 × 1/8 = 1', '12 × 1/4 = 3', '6 × 1/2 = 3', '1 × 1 = 1'][i - 1],
+              ink,
+              15,
+              133,
+              fog
+            ))
+      )
+    },
+    [
+      ['全部'],
+      [
+        '顶点',
+        String.raw`过顶点的三个面把周围空间分成八份。每个顶点给一个晶胞 $\tfrac18$ 个，8 个顶点合计 1 个。`,
+      ],
+      [
+        '棱心',
+        String.raw`沿着棱看过去，四个晶胞围着一个点。每个棱心给本胞 $\tfrac14$ 个，12 个棱心合计 3 个。`,
+      ],
+      ['面心', String.raw`一个面隔开相邻的两个晶胞。每个面心给本胞 $\tfrac12$ 个，6 个面心合计 3 个。`],
+      ['体心', '体心完全在晶胞内部，无需和相邻晶胞分摊。若题目给出占有率，还要乘实际平均占有率。'],
+    ]
+  )
+  fieldFigure(
+    'C15-3',
+    '一个晶胞的质量除以它的体积',
+    String.raw`以 $Z=4$、$M=60\ \mathrm{g/mol}$、$a=0.50\ \mathrm{nm}$ 为例。先分别算出一小格里的质量和体积，取 $N_{\mathrm A}\approx6.0\times10^{23}\ \mathrm{mol^{-1}}$。`,
+    (i) => {
+      const { rack, atoms } = layout(22, 141, 92)
+      return (
+        rack +
+        atoms(['jade', null, 'jade']) +
+        brace(22, 155, 114, i < 2 ? 'a = 0.50 nm' : '5.0 × 10⁻⁸ cm') +
+        key(191, 33, '示例 · 面心立方') +
+        tag(
+          260,
+          72,
+          i === 0 ? '每胞等效 4 个原子' : '240 g ÷ (6 × 10²³)',
+          teal,
+          14,
+          159,
+          i === 2 ? white : fog
+        ) +
+        l(182, 91, 337, 91, edge, 1.6) +
+        tag(260, 116, i < 2 ? '边长的三次方' : '1.25 × 10⁻²² cm³', rust, 14, 159, i === 1 ? white : warm) +
+        t(260, 160, ['ρ = m / V', '质量 4.0 × 10⁻²² g', '密度 3.2 g/cm³'][i], ink, 14)
+      )
+    },
+    [
+      ['完整关系'],
+      [
+        '算质量',
+        String.raw`每摩尔有 $N_{\mathrm A}$ 个原子。把一摩尔的质量除以 $N_{\mathrm A}$，再乘 4，得晶胞质量 $4.0\times10^{-22}\ \mathrm g$。`,
+      ],
+      [
+        '算体积',
+        String.raw`先把边长换成 $5.0\times10^{-8}\ \mathrm{cm}$，再立方。体积是 $1.25\times10^{-22}\ \mathrm{cm^3}$，密度为 $3.2\ \mathrm{g/cm^3}$。`,
+      ],
+    ]
+  )
+  fieldFigure(
+    'C15-4',
+    '找一列相切的球，沿球心连线看',
+    String.raw`体心立方沿体对角线相切。两端各贡献一个半径，中间贡献一个直径，所以 $\sqrt3 a=4r$。`,
+    (i) => {
+      const { rack, diag, atoms } = layout(18, 145, 95)
+      return (
+        rack +
+        diag(!i) +
+        atoms(i ? ['jade', null, 'jade'] : ['jade', null, null, 'jade']) +
+        brace(18, 157, 113, 'a') +
+        sub(241, 29, '把相切的一列拉平看', edge) +
+        rep(3, (j) => o(192 + 64 * j, 87, 32, j === 1 ? fog : ice, teal, 1.7)) +
+        l(192, 87, 320, 87, rust, 2.5) +
+        rep(5, (j) => dot(192 + 32 * j, 87, j % 2 ? 2.8 : 3.5, ink)) +
+        rep(4, (j) => t(208 + 32 * j, 80, 'r', rust, 14)) +
+        dim(192, 130, 320, 130, rust) +
+        t(256, 158, i ? '√2 a = 4r' : '√3 a = 4r', ink, 16)
+      )
+    },
+    [
+      ['体心立方'],
+      [
+        '面心立方',
+        String.raw`面心立方的顶点和面心沿同一条面对角线相切。沿一个正方形的对角线有 $\sqrt2 a=4r$，不能代入体对角线的长度。`,
+      ],
+    ]
+  )
+  fieldFigure(
+    'C26-1',
+    '金属位出现空缺，电荷由谁补回',
+    String.raw`以 10 个 $\ce{O^2-}$ 为一组，从理想的 $\ce{MO}$ 出发。10 个 $\ce{M^2+}$ 正好提供 20 个单位正电荷。`,
+    (i) => {
+      const count = i ? 9 : 10,
+        oxid = i === 2 ? 2 : 0
+      return (
+        key(27, 27, '氧离子', 'azure') +
+        key(146, 27, '二价金属', 'jade') +
+        key(269, 27, '三价金属', 'clay') +
+        rep(10, (j) => {
+          const x = 40 + 31 * j
+          return (
+            ball(x, 63, 12, 'azure') +
+            sub(x, 90, '−2', blue) +
+            (j >= count
+              ? o(x, 115, 11, white, gray, 1.2) + t(x, 120, '空', gray, 13)
+              : ball(x, 115, 12, j < oxid ? 'clay' : 'jade')) +
+            (j >= count ? '' : sub(x, 144, j < oxid ? '+3' : '+2', j < oxid ? brick : teal))
+          )
+        }) +
+        tag(
+          180,
+          171,
+          ['正负电荷相抵', '假设价态不变，少 2 份正电荷', '两份 +2 变 +3，电荷重新平衡'][i],
+          i === 1 ? brick : teal,
+          13,
+          248,
+          i === 1 ? warm : fog
+        )
+      )
+    },
+    [
+      ['理想组成'],
+      ['缺一个金属', '先假设其余金属的价态不变，这样总正电荷从 20 减到 18。此图只表示暂时的计数缺口。'],
+      [
+        '恢复电中性',
+        String.raw`把两份 $\ce{M^2+}$ 变为 $\ce{M^3+}$，就补足了两份正电荷。三价金属占实际金属数的 $\tfrac29$，分母要扣掉空位。`,
+      ],
+    ]
+  )
+  function diamond(cx, cy) {
+    // Project four tetrahedral directions with one solid and one hatched bond.
+    const v = [
+      [-46, -27],
+      [45, -34],
+      [-31, 43],
+      [39, 36],
+    ]
+    return g(
+      cx,
+      cy,
+      l(...v[0], 0, 0, edge, 4) +
+        l(...v[3], 0, 0, edge, 4) +
+        p('M-37 38L0 -1L-25 46Z', teal, 1, teal) +
+        rep(8, (i) => l(6 + i * 4.8, -4 - i * 4.23, 6 + i * 5.8, -4 - i * 3, gray, 1.85)) +
+        rep(4, (i) => ball(...v[i], [10, 8, 12, 10][i], 'slate')) +
+        ball(0, 0, 13, 'jade')
+    )
+  }
+  function graphite(cx, cy, slide = false) {
+    const pave = (y, dx, color) => {
+      const atoms = new Map(),
+        strokes = new Set()
+      const mesh = rep(3, (j) => {
+        const x = dx + (j - 1) * 36
+        const hex = Array.from({ length: 6 }, (_, i) => {
+          const [u, v] = xy(0, 0, 1, -30 + i * 60)
+          const k = Math.round(x + u * 20.7846 + v * 8) + ',' + Math.round(y + v * 14)
+          atoms.set(k, k.split(',').map(Number))
+          return k
+        })
+        return rep(6, (i) => {
+          const a = hex[i],
+            b = hex[(i + 1) % 6],
+            s = [a, b].sort().join(' ')
+          if (strokes.has(s)) return ''
+          strokes.add(s)
+          return l(...atoms.get(a), ...atoms.get(b), color === 'slate' ? edge : teal, 2)
+        })
+      })
+      return mesh + [...atoms.values()].map((pt) => ball(...pt, 3.8, color)).join('')
+    }
+    return g(
+      cx,
+      cy,
+      pave(35, 0, 'slate') +
+        pave(0, 5, 'slate') +
+        pave(-35, slide ? 18 : 0, 'jade') +
+        (slide ? arrow(-35, -61, 48, -61, rust, 2.4) : '')
+    )
+  }
+  fieldFigure(
+    'C15-1',
+    '同是碳，连接成网的方式不同',
+    '金刚石的每个碳与四个碳相连，构成三维共价网。石墨的每个碳在层内连接三个相邻碳，层与层之间容易相对滑动。',
+    (i) => {
+      return (
+        diamond(85, 87) +
+        split(174, 17, 150) +
+        graphite(264, 84, i === 1) +
+        label(84, 161, '金刚石 · 四面体局部', ink, 13) +
+        label(264, 161, '石墨 · 层状结构', ink, 13)
+      )
+    },
+    [
+      ['比较结构'],
+      [
+        '推动一层',
+        '石墨的片层内仍保持六元环。外力较容易使片层相对滑动，体现层内和层间作用的差别。图中只画局部原子。',
+      ],
+    ]
+  )
+  fieldFigure(
+    'C15-5',
+    '数配体，还是数与金属相连的原子',
+    String.raw`图示 $\ce{[Cu(NH3)4]^2+}$ 的简化结构。四个氨分子各有一个 N 与 Cu 直接相连，配体数和配位数都为 4。`,
+    (i) => {
+      const at = (j) => xy(97, 92, 60, (j * 360) / (i ? 6 : 4) - 90)
+      return (
+        (i
+          ? rep(2, (j) => {
+              const v = j ? 4 : 1
+              return p(`M${at(v).join(' ')}Q${j ? 5 : 189} 92 ${at(v + 1).join(' ')}`, plum, 4.2)
+            })
+          : '') +
+        rep(i ? 6 : 4, (j) => l(97, 92, ...at(j), teal, 2.15)) +
+        rep(i ? 6 : 4, (j) => {
+          const [x, y] = at(j),
+            chlor = i && j % 3 === 0
+          return (
+            o(x, y, i ? 13 : 19, chlor ? fog : i ? lilac : ice, chlor ? teal : i ? plum : blue, 1.6) +
+            t(x, y + 5, chlor ? 'Cl' : i ? 'N' : 'NH₃', chlor ? pine : i ? plum : blue, 13)
+          )
+        }) +
+        o(97, 92, 18, warm, rust, 1.6) +
+        t(97, 97, i ? 'Co' : 'Cu', brick, 14, 'middle', 670) +
+        split(186, 22, 138) +
+        t(270, 43, i ? '2 个双齿配体' : '4 个单齿配体', ink) +
+        t(270, 71, i ? '另有 2 个 Cl⁻' : '每个给 1 个 N', edge) +
+        tag(270, 108, '配体数  4', teal, 14, 133, fog) +
+        tag(270, 143, i ? '配位数  6' : '配位数  4', brick, 14, 133, warm)
+      )
+    },
+    [
+      ['单齿配体'],
+      [
+        '含双齿配体',
+        String.raw`在 $[\mathrm{Co}(\mathrm{en})_2\mathrm{Cl}_2]^+$ 中，每条紫色连线代表同一乙二胺的两端。两个乙二胺和两个氯配体共提供 $2\times2+2=6$ 个配位原子。图中只示意连接关系。`,
+      ],
+    ]
+  )
+})()
+;
+// field-motion.js
+'use strict'
+;(() => {
+  const {
+    ink,
+    edge,
+    gray,
+    light,
+    line,
+    pine,
+    teal,
+    brick,
+    orange,
+    rust,
+    sun,
+    rep,
+    p,
+    l,
+    layer,
+    r,
+    sub,
+    label,
+    tag,
+    dash,
+    arrow,
+    vec,
+    dim,
+    curve,
+    ball,
+    panel,
+  } = islandInk
+  const { coast, pier, rail, cart } = inkMachines
+
+  fieldFigure(
+    'P05-2',
+    '同一时刻，两球在同一高度',
+    '每隔 T 记录两球的位置。两球离起点的竖直落差之比均为 1∶4∶9，平抛球的水平间隔相同。',
+    (stage) => {
+      const d = stage === 1 ? 48 : 72,
+        yo = 43,
+        H = 117,
+        ox = 101
+      const x = (k) => ox + d * k,
+        y = (k) => yo + (H * k * k) / 9
+      const land = 167
+      return (
+        coast(land) +
+        pier(0, land, 360, 17) +
+        layer(
+          'stand',
+          panel(2, 50, 17, 117, 'slate') +
+            rail(0, 49, 38, 7) +
+            rail(71, 49, 101, 7) +
+            r(74, 56, 6, 111, edge) +
+            r(75, 56, 2, 110, light)
+        ) +
+        layer(
+          'guides',
+          rep(4, (i) => dash(43, y(i), x(i), y(i), i === 3 ? pine : '#578584', 1.2, '4 3')) +
+            rep(3, (i) => dash(x(i + 1), yo, x(i + 1), y(i + 1), '#6c999c', 1.2, '3 4'))
+        ) +
+        curve((i) => [x(i), y(i)], 0, 3, teal, 2.25) +
+        rep(
+          4,
+          (i) =>
+            layer('drop-' + i, ball(43, y(i), 6.4, 'clay')) +
+            layer('throw-' + i, ball(x(i), y(i), 6.4, 'jade'))
+        ) +
+        rep(3, (i) =>
+          tag(116, y(i + 1) + 4, `${i === 0 ? '' : i + 1}T`, i < 2 ? edge : pine, 12, 28, '#f4faf3')
+        ) +
+        label(43, 24, '自由落体', brick) +
+        (stage === 2 ? '' : label(97, 24, '平抛', pine)) +
+        arrow(110, yo, x(1) - 5, yo, teal, 2.2) +
+        label(119 + d * 0.3, yo - 7, stage === 1 ? '2v₀/3' : 'v₀', pine, 13) +
+        (stage === 2
+          ? rep(3, (i) => dim(x(i), 21, x(i + 1), 21, pine) + sub((x(i) + x(i + 1)) / 2, 15, 'Δx', pine))
+          : tag(274, 23, '竖直初速度均为 0', ink, 13, 128)) +
+        (stage === 1 ? dash(317, land - 27, 317, land, gray) + tag(302, land - 32, '原落点', gray, 12) : '')
+      )
+    },
+    [
+      ['同时释放'],
+      ['减小初速', '只把平抛初速度减到原来的三分之二。落地时刻仍是 3T，水平射程缩短为原来的三分之二。'],
+      ['比较间距', '相邻时刻的水平位移都为 v₀T，竖直方向每段新增的落差之比是 1∶3∶5。'],
+    ]
+  )
+  fieldFigure(
+    'P14-2',
+    '两辆等质量小车对碰',
+    '向右为正。动量守恒给出两车末速度之和为 2 m/s。粘在一起后，两车各以 1 m/s 向右运动。',
+    (index) => {
+      const contact = index === 1,
+        elastic = index === 2
+      const a = contact ? 150 : elastic ? 110 : 174,
+        b = contact ? 210 : elastic ? 222 : 234
+      return (
+        rail(14, 65, 346) +
+        rail(14, 159, 346) +
+        cart(88, 65, 'jade', '甲') +
+        cart(286, 65, 'clay', '乙') +
+        tag(38, 21, '碰前', ink, 13, 44, '#e0eee9') +
+        vec(119, 50, 203, 50, '+3 m/s', 162, 34, teal) +
+        vec(255, 50, 227, 50, '−1 m/s', 235, 34, rust) +
+        cart(a, 159, 'jade', '甲') +
+        cart(b, 159, 'clay', '乙') +
+        tag(38, 111, contact ? '接触' : '碰后', ink, 13, 44, '#e0eee9') +
+        (contact
+          ? vec(a, 122, a - 56, 122, '乙对甲', a - 28, 112, rust) +
+            vec(b, 122, b + 56, 122, '甲对乙', b + 28, 112, teal) +
+            p('M180 137l-5 -10 5 1 -3 -12 10 14 -6 -1 2 8', orange, 1.6, sun)
+          : elastic
+            ? vec(a - 31, 143, a - 59, 143, '−1 m/s', a - 55, 132, teal) +
+              vec(b + 31, 143, b + 115, 143, '+3 m/s', b + 54, 125, rust)
+            : vec(b + 31, 143, b + 59, 143, '+1 m/s', b + 33, 125, pine) +
+              p('M191 125v-6h26v6', edge, 1.5) +
+              label(204, 111, '粘连', gray, 13)) +
+        l(17, 88, 343, 88, line, 1.2, '4 4')
+      )
+    },
+    [
+      ['粘在一起'],
+      [
+        '碰撞瞬间',
+        '两车受到的相互作用力等大反向，作用时间相同。两个冲量在全系统中相消，单独一辆车的动量会改变。',
+      ],
+      ['弹性正碰', '改成完全弹性正碰。两车质量相同，动量和动能都守恒，碰后交换速度。'],
+    ]
+  )
 })()
 ;
 // probes.js
@@ -11841,7 +13996,7 @@ function chartGrid(m) {
   for (const x of [...new Set(ticks)]) {
     const xx = xVal(x)
     base +=
-      l(xx, 30, xx, 156, x === 0 ? gray : '#dfeae6', x === 0 ? 1.3 : 1) + t(xx, 174, changeFmt(x), gray, 12)
+      l(xx, 30, xx, 156, x === 0 ? gray : '#dfeae6', x === 0 ? 1.3 : 1) + t(xx, 178, changeFmt(x), gray, 12)
   }
   const point = (x) => xVal(x).toFixed(2) + ' ' + yVal(m.fn(x)).toFixed(2)
   if (m.discrete) {
@@ -12402,43 +14557,106 @@ function pairedFigure(pair, i) {
   const floor = (x, y, w) =>
     p(`M${x} ${y}h${w}`, ink, 2) +
     rep(Math.floor(w / 12), (j) => l(x + 12 * j + 5, y + 1, x + 12 * j - 1, y + 7, gray, 1))
-  A['P03-1'] = (i) =>
-    i
-      ? pic(
-          '雪车在斜面上滑行，斜面对车的支持力垂直斜面向上。',
-          g(
-            174,
-            66,
-            floor(-130, 12, 260) +
-              p('M-40 -17H29Q53 -17 57 4H-27Z', teal, 1.8, pale) +
-              p('M-23 4v8h50l9 -8') +
-              arrow(1, 7, 1, -49, rust, 2),
-            18
+  A['P03-1'] = (i) => {
+    const {
+      label,
+      tag,
+      curve,
+      tile,
+      f,
+      crisp,
+      chip,
+      r,
+      ink,
+      ivory,
+      ice,
+      mint,
+      teal,
+      rust,
+      edge,
+      light,
+      white,
+      gray,
+      orange,
+      warm,
+      sub,
+      rep,
+      p,
+      l,
+      arrow,
+      g,
+      pier,
+    } = islandInk
+    const { coast, rail } = inkMachines
+    if (i) {
+      const z = (16 * Math.PI) / 180,
+        cy = (x) => 86 + (x - 175) * Math.tan(z)
+      // Contact is on the track. Force and tangent directions are orthogonal.
+      return fieldPlate(
+        '钢架雪车沿斜面下滑。支持力由接触处出发，垂直斜面。',
+        coast(143) +
+          f('M0 ' + cy(0) + 'L360 ' + cy(360) + 'V144H0Z', '#d0e8e7') +
+          l(0, cy(0), 360, cy(360), edge, 2) +
+          l(0, cy(0) + 4, 360, cy(360) + 4, white, 3) +
+          rep(6, (j) =>
+            l(30 + j * 47, cy(30 + j * 47) + 9, 47 + j * 47, cy(47 + j * 47) + 9, '#87bec4', 1.75)
           ) +
-            t(225, 26, '支持力', rust) +
-            arrow(230, 58, 282, 75) +
-            t(268, 49, '下滑', teal),
-          121
-        )
-      : pic(
-          '接力时甲推乙，接触处产生相互作用。',
-          floor(36, 94, 288) +
-            rep(2, (j) =>
-              g(
-                135 + 80 * j,
-                55,
-                o(4, -21, 10, j ? warm : pale, j ? rust : teal) +
-                  p('M4 -11L-7 13 3 21 -16 35M-7 13L22 33M0 -3L20 3 39 -2', j ? rust : teal, 5) +
-                  l(-25, 36, -9, 36, ink, 2) +
-                  l(16, 35, 32, 35, ink, 2)
-              )
-            ) +
-            l(174, 53, 210, 60, teal, 4) +
-            t(93, 58, '甲', teal, 16) +
-            t(275, 58, '乙', rust, 16) +
-            arrow(206, 14, 266, 14),
-          121
-        )
+          g(
+            175,
+            86,
+            p('M-39 -1H41L46 -6M-28 -1V-9M26 -1V-9', ink, 3) +
+              crisp(
+                p('M-50 -8H46L49 -13H-55Z', ink, 1.6, '#3c8188') +
+                  p('M-52 -13L-59 -21L-54 -23L-30 -19L-14 -24H13L30 -17V-13Z', ink, 1.4, orange) +
+                  r(-28, -19, 24, 4, ivory) +
+                  chip(21, -32, 23, 20, ink, 5) +
+                  chip(22, -31, 21, 17, white, 4) +
+                  r(31, -25, 14, 7, edge) +
+                  r(35, -24, 9, 2, '#9acdcd') +
+                  r(-59, -24, 7, 8, ink)
+              ),
+            16
+          ) +
+          arrow(175, 86, 175 + 64 * Math.sin(z), 86 - 64 * Math.cos(z), rust, 2.65) +
+          label(201, 19, '支持力', rust) +
+          arrow(233, 76, 309, 76 + 76 * Math.tan(z), teal, 2.6) +
+          label(288, 77, '下滑', teal),
+        144
+      )
+    }
+    const skater = (x, hot = false) =>
+      g(
+        x,
+        117,
+        p('M-39 -3H-10M-1 -3H30', edge, 2) +
+          p('M-31 -4L-27 -15L0 -31L18 -19L9 -8', ink, 8) +
+          p('M-31 -6L-27 -15L0 -31L18 -19L9 -8', hot ? rust : teal, 4) +
+          p('M-3 -30L16 -54L31 -53L22 -43L7 -24Z', ink, 2, hot ? orange : teal) +
+          p('M21 -48L37 -40L66 -40', ink, 7) +
+          p('M21 -48L37 -40L65 -40', hot ? orange : teal, 4) +
+          crisp(
+            chip(16, -77, 26, 23, ink, 5) +
+              chip(18, -75, 23, 19, hot ? orange : mint, 5) +
+              r(30, -66, 13, 7, ink) +
+              r(32, -65, 10, 2, ice) +
+              r(20, -73, 8, 2, ivory) +
+              r(-35, -9, 17, 6, ink) +
+              r(6, -10, 16, 7, ink)
+          )
+      )
+    return fieldPlate(
+      '短道速滑接力，后方运动员甲向前推乙，接触部位为甲的手和乙的背部',
+      r(0, 118, 360, 22, ice) +
+        l(0, 118, 360, 118, '#6695ab', 2) +
+        skater(122) +
+        skater(184, true) +
+        label(99, 54, '甲', teal, 16) +
+        label(250, 52, '乙', rust, 16) +
+        arrow(238, 24, 300, 24, teal, 2.5) +
+        sub(270, 50 + 47, '前进方向', ink),
+      140
+    )
+  }
   A['P03-2'] = (i) =>
     i
       ? pic(
@@ -12541,30 +14759,31 @@ function pairedFigure(pair, i) {
             t(310, 49, '稍后', teal),
           121
         )
-  const belt = (alt) =>
-    g(
-      183,
-      alt ? 73 : 77,
-      b(-115, -8, 230, 28, pale, teal, 14) +
-        rep(2, (j) => o(j ? 101 : -101, 6, 10, white, teal)) +
-        rep(10, (j) => l(j * 20 - 92, 1, j * 20 - 85, 11, teal)) +
-        b(-30, -41, 60, 32, warm, rust) +
-        arrow(44, -21, 106, -21) +
-        t(75, -31, '带速', teal),
-      alt ? -17 : 0
-    )
-  A['P04-3'] = (i) =>
-    pic(
-      i ? '倾斜传送带向上，物块随带匀速。' : '水平传送带向右，物块随带匀速。',
-      belt(i) +
+  A['P04-3'] = (i) => {
+    const { ink, edge, gray, teal, orange, light, line, t, label, l, p, g, arc, arrow, layer } = islandInk
+    const { belt, crate } = inkMachines
+    const a = i ? -17 : 0,
+      h = i ? 88 : 89
+    const slope = Math.tan((a * Math.PI) / 180)
+    const floor = h + 27
+    return fieldPlate(
+      i ? '倾斜传送带向右上方匀速运动，物块随带匀速。' : '水平传送带向右匀速运动，物块随带匀速。',
+      g(
+        180,
+        h,
+        belt(-110, 0, 110, 24) + crate(-20, 0, 57, 33, 'ochre') + arrow(26, -15, 100, -15, teal, 2.5),
+        a
+      ) +
         (i
-          ? p('M142 106H242', gray, 1, 'none', '4 3') +
-            p('M199 89Q203 96 203 106', ink, 1) +
-            t(216, 101, 'θ') +
-            t(65, 33, '匀速上行', teal)
-          : t(96, 39, '匀速', teal)),
-      121
+          ? l(58, h + slope * (58 - 180) + 26, 312, h + slope * (58 - 180) + 26, gray, 1.4, '4 3') +
+            arc(58, h + slope * (58 - 180) + 26, 86, -17, 0, edge, 1.5) +
+            t(179, 138, 'θ', ink, 16)
+          : '') +
+        t(82, 28, i ? '匀速上行' : '水平匀速', ink) +
+        label(242, i ? 38 : 62, '带速', teal),
+      i ? 158 : 133
     )
+  }
   A['P04-4'] = (i) =>
     pic(
       i ? '板向右压缩弹簧。' : '牵引力与地面摩擦力方向相反。',
@@ -12929,34 +15148,38 @@ function pairedFigure(pair, i) {
             t(164, 69, '空气阻力', rust),
           121
         )
-  A['P08-4'] = (i) =>
-    i
-      ? pic(
-          '沿斜道上滑再滑回，上滑摩擦力 4 牛，下滑 2 牛。',
-          g(
-            175,
-            75,
-            l(-126, 0, 126, 0, ink, 2) +
-              b(-102, -23, 36, 22, pale, teal) +
-              arrow(-54, -15, 91, -15, teal) +
-              arrow(91, 14, -62, 14, rust),
-            -16
-          ) +
-            t(165, 28, '上滑 3 m', teal) +
-            t(248, 96, '下滑 3 m', rust),
-          121
-        )
-      : pic(
-          '地面参考系内块走了 5 米，板走了 3 米。',
-          b(40, 74, 190, 23, pale, teal) +
-            b(40, 48, 40, 26, warm, rust) +
-            arrow(86, 61, 306, 61, rust) +
-            arrow(86, 85, 218, 85, teal) +
-            t(200, 46, '块 5 m', rust) +
-            t(278, 91, '板 3 m', teal) +
-            l(86, 60, 86, 110, gray, 1, '3 3'),
-          121
-        )
+  A['P08-4'] = (i) => {
+    const { crate, rail } = inkMachines
+    const { ink, teal, edge, rust, gray, arrow, g, label, dash, p, l, t, sub } = islandInk
+    if (i) {
+      const z = (16 * Math.PI) / 180,
+        x = (d) => 180 + d * Math.cos(z),
+        y = (d) => 79 - d * Math.sin(z)
+      return fieldPlate(
+        '固定斜道上的一次往返，上滑和下滑均为 3 米，两方向摩擦力大小分别为 4 牛和 2 牛。',
+        g(180, 79, rail(-145, 0, 145, 9) + crate(-107, 0, 41, 30, 'jade'), -16) +
+          arrow(x(-72) - 4, y(-72) - 16, x(98) - 4, y(98) - 16, teal, 2.6) +
+          arrow(x(98) + 7, y(98) + 26, x(-72) + 7, y(-72) + 26, rust, 2.6) +
+          label(123, 32, '上滑 3 m', teal) +
+          t(123, 51, '摩擦力 4 N', edge, 13) +
+          label(256, 112, '下滑 3 m', rust) +
+          t(256, 132, '摩擦力 2 N', edge, 13),
+        148
+      )
+    }
+    return fieldPlate(
+      '地面参考系内块走了 5 米，板走了 3 米。从同一竖线起比较位移。',
+      rail(31, 87, 277, 19) +
+        crate(64, 87, 43, 33, 'clay') +
+        dash(92, 39, 92, 128, gray) +
+        arrow(92, 71, 312, 71, rust, 2.4) +
+        arrow(92, 118, 224, 118, teal, 2.4) +
+        label(202, 56, '块 5 m', rust) +
+        label(272, 123, '板 3 m', teal) +
+        t(180, 22, '同向滑动　摩擦力 4 N', ink),
+      144
+    )
+  }
 })()
 ;
 // contrasts-fields.js
@@ -20479,6 +22702,7 @@ const modelArt = (() => {
 
 // 图中数据为独立示例。每个图解均带可访问标题与文字说明。
 function conceptChemistry(s) {
+  if (fieldFigures[s.id]) return fieldLesson(s)
   const ink = '#1b3536',
     green = '#106a60',
     red = '#b44b25',
@@ -21863,6 +24087,7 @@ function conceptChemistry(s) {
 'use strict'
 // Skill-level diagrams are independent of the numbers and labels used in exercises.
 function conceptPhysics(s) {
+  if (fieldFigures[s.id]) return fieldLesson(s)
   const ink = '#1b3536',
     teal = '#106a60',
     rust = '#a84625',
@@ -26391,69 +28616,7 @@ function drawChemistry(q) {
       92 + 37 * rows.length
     )
   }
-  // 立方晶胞用平行投影，未规定坐标的内部位点只列数量。
-  const cubes = {
-    'C15-2_0': ['face', '同种原子', '顶点与面心', '无其他原子'],
-    'C15-2_2': ['salt', 'X · 顶点和面心', 'Y · 棱心和体心', '另有内部 Z 位点', '8 个 · 占有率 25%'],
-    'C15-2_3': ['face', 'O²⁻ · 顶点和面心', '另有内部金属位点', '8 个 · 占有率 3/8'],
-    'C15-2_4': ['mixed', 'A · 全部顶点', 'B · 占四个面心', '另有内部 C 位点', '共 8 个，待求占比'],
-    'C15-3_0': ['empty', '立方晶胞', 'a = 400 pm', '体积以 cm³ 表示'],
-    'C15-3_2': ['empty', 'a = 0.50 nm', '4 个化学式单元', 'M = 75 g/mol'],
-    'C15-4_0': ['body', '体心立方', '标记原子球心'],
-    'C15-4_1': ['face', '面心立方', '沿面对角线相切', '棱长 a'],
-    'C15-4_2': ['salt', 'Cl⁻ · 顶点和面心', 'Na⁺ · 棱心和体心', 'a = 564 pm'],
-    'C15-4_4': ['body', 'A · 顶点球', 'B · 体心球', '仅标球心位置'],
-    'C26-1_0': ['salt', 'O²⁻ · 顶点和面心', 'M · 棱心和体心', '位点均占满'],
-  }
-  function cube(type) {
-    const xy = (a, b, c) => [20 + 120 * a + 46 * c, 52 + 120 * b - 36 * c]
-    let body =
-      line('M66 16V136H186M20 172L66 136', gray, 1.4, 'none', '5 3') +
-      line('M20 52H140V172H20ZM20 52L66 16H186V136L140 172M186 16L140 52')
-    if (key === 'C15-4_1') body += line('M20 52L140 172', clay, 1.8, 'none', '5 3')
-    if (type === 'empty') return body + text(80, 192, 'a', green)
-    for (let z of [1, 0.5, 0])
-      for (let y of [0, 0.5, 1])
-        for (let x of [0, 0.5, 1]) {
-          const m = [x, y, z].filter((a) => a === 0.5).length
-          if (m === 0 || (m === 2 && ['face', 'salt'].includes(type))) body += dot(...xy(x, y, z), 6, green)
-          if (
-            (type === 'body' && m === 3) ||
-            (type === 'salt' && m % 2) ||
-            (type === 'mixed' && m === 2 && y === 0.5)
-          )
-            body += dot(...xy(x, y, z), 6, clay)
-        }
-    return body
-  }
-  if (cubes[key]) {
-    const [type, ...lines] = cubes[key]
-    const start = 103 - (lines.length - 1) * 15
-    return svg(
-      '立方晶胞与位点分布示意',
-      cube(type) +
-        lines
-          .map(
-            (s, i) =>
-              (i === 0 && type !== 'empty'
-                ? dot(209, start + i * 30 - 5, 5, green)
-                : i === 1 && ['salt', 'mixed', 'body'].includes(type) && key !== 'C15-4_0'
-                  ? dot(209, start + i * 30 - 5, 5, clay)
-                  : '') + text(221, start + i * 30, s, ink, 13, 'start')
-          )
-          .join(''),
-      204
-    )
-  }
-  if (key === 'C15-3_4')
-    return svg(
-      '甲乙两种晶型的边长之比为四比五',
-      move(17, 34, cube('body'), 0.68) +
-        move(187, 9, cube('face'), 0.85) +
-        text(88, 184, '甲 · 每胞 2 个原子') +
-        text(272, 184, '乙 · 每胞 4 个原子'),
-      199
-    )
+
   if (key === 'C15-5_3' || key === 'C15-5_4') {
     const arms = [
       [0, -69],
@@ -30124,6 +32287,7 @@ function figureFrame(raw, caption = '放大图示') {
   return (
     '<div class="artboard">' +
     raw +
+    crystalControls(raw) +
     btn(
       icon('expand', 15),
       'inspect',
@@ -30372,6 +32536,23 @@ function showDrawing(original, initial) {
   }
   window.addEventListener('resize', resize)
   modal.addEventListener('close', () => window.removeEventListener('resize', resize), { once: true })
+}
+// The figure retains its scale while non-selected positions are subdued.
+// Never expose a count, occupancy or answer through the layer controls.
+function crystalControls(raw) {
+  if (!raw.includes('data-crystal="cell"')) return ''
+  const active = inkCrystal.positions.map((s, i) => (raw.includes(`data-site="${i}"`) ? s : ''))
+  if (active.filter(Boolean).length < 2) return ''
+  const choose = (s, k) => btn(s, 'sites:' + k, '', `aria-pressed="${k === 'all'}"`)
+  return `<div class="site-tools field-switch" role="group" aria-label="突出晶胞位点">${choose('全部', 'all')}${active.map((s, k) => (s ? choose(s, k) : '')).join('')}</div>`
+}
+handlers.sites = (type, el) => {
+  const box = el.closest('.artboard')
+  if (!box) return
+  for (const b of box.querySelectorAll('.site-tools button')) b.setAttribute('aria-pressed', String(el === b))
+  for (const atom of box.querySelectorAll('[data-site]')) {
+    atom.setAttribute('opacity', type === 'all' || type === atom.dataset.site ? '1' : '.11')
+  }
 }
 ;
 // inputs.js
@@ -33173,6 +35354,17 @@ function guideDrawing(id, title, draw, h = 150) {
   if (!handbook[id] || guidePlates[id]) throw Error('手册题图索引 ' + id)
   guidePlates[id] = () => plateKit.pic(title, draw(), h)
 }
+function guideScene(id, title, draw, h = 170) {
+  if (!handbook[id] || guidePlates[id]) throw Error('手册题图索引 ' + id)
+  guidePlates[id] = () => fieldPlate(title, draw(), h)
+}
+const guideSolutions = Object.create(null)
+// Answer figures have their own accessible descriptions. They do not enter
+// the document, the zoom pane or the worksheet until the response is locked.
+function guideSteps(id, title, solved, draw, h = 172) {
+  guideScene(id, title, () => draw(false), h)
+  guideSolutions[id] = () => fieldPlate(solved, draw(true), h)
+}
 function guideIllustration(l) {
   const raw = guidePlates[l.id]?.() || ''
   return raw && typeof pixelFigures !== 'undefined' ? pixelFigures.transform(raw) : raw
@@ -33207,24 +35399,57 @@ function guideFrame(l) {
     grid,
     dim,
   } = plateKit
-  guideDrawing(
+  guideSteps(
     'PB113b',
     '速度随时间从 −2 m/s 均匀增至 2 m/s',
-    () =>
-      grid(56, 27, 240, 100, 60, 25) +
-      arrow(39, 77, 322, 77, ink) +
-      arrow(56, 136, 56, 12, ink) +
-      l(56, 127, 296, 27, teal, 2.5) +
-      o(56, 127, 3.5, white, teal, 2) +
-      o(296, 27, 3.5, white, teal, 2) +
-      l(296, 27, 296, 79, blue, 1.4, '4 3') +
-      l(60, 27, 296, 27, blue, 1.4, '4 3') +
-      t(69, 18, 'v / (m·s⁻¹)', ink, 13, 'start') +
-      t(335, 82, 't / s', ink, 13) +
-      t(39, 33, '2') +
-      t(35, 132, '−2') +
-      t(41, 96, '0') +
-      t(296, 97, '4')
+    '2 秒时转向。前后位移分别为 −2 米和 +2 米，路程为两块面积绝对值之和。',
+    (done) => {
+      const {
+        grid,
+        ink,
+        teal,
+        rust,
+        edge,
+        gray,
+        dash,
+        o,
+        axis,
+        bulb,
+        l,
+        f,
+        t,
+        tag,
+        light,
+        white,
+        fog,
+        warm,
+      } = islandInk
+      return (
+        grid(55, 34, 248, 104, 62, 26) +
+        (done ? f('M55 86V138L179 86Z', '#fbdab6') + f('M179 86L303 34V86Z', '#a1dfc9') : '') +
+        axis(55, 86, 328, 11, '', '', 149, 32) +
+        l(55, 138, 303, 34, teal, 2.5) +
+        dash(303, 34, 303, 86, edge) +
+        dash(55, 34, 303, 34, edge) +
+        bulb(55, 138, 3.5, rust) +
+        bulb(303, 34, 3.5, teal) +
+        t(70, 20, 'v / (m·s⁻¹)', ink, 13, 'start') +
+        t(343, 90, 't / s', ink, 13) +
+        t(37, 39, '2') +
+        t(31, 143, '−2') +
+        t(40, 104, '0') +
+        t(303, 106, '4') +
+        (done
+          ? bulb(179, 86, 3, rust) +
+            t(179, 106, '2') +
+            tag(207, 47, '转向', ink, 13, 52) +
+            tag(89, 106, '−2 m', rust, 13, 45, warm) +
+            tag(270, 74, '+2 m', teal, 13, 45, fog) +
+            t(181, 157, '路程 = 2 + 2 = 4 m', teal, 14)
+          : '')
+      )
+    },
+    170
   )
   guideDrawing(
     'PS112c',
@@ -33301,24 +35526,8 @@ const guideKit = (() => {
   const box = (x, y, text = '', w = 50, h = 34, hot = false) =>
     b(x - w / 2, y - h, w, h, hot ? warm : pale, hot ? rust : teal, 2) +
     (text ? t(x, y - h / 2 + 5, text) : '')
-  const cart = (x, y, hot = false, w = 46) =>
-    g(
-      x,
-      y,
-      b(-w / 2, -23, w, 17, hot ? warm : pale, hot ? rust : teal, 3) +
-        b(-w / 2 + 5, -29, w * 0.55, 6, hot ? '#ffd599' : '#b8dac7', ink, 1) +
-        rep(2, (i) => o((i - 0.5) * w * 0.6, -5, 5, white, ink, 2))
-    )
-  const person = (x, y, k = 1, c = teal) =>
-    g(
-      x,
-      y,
-      o(0, -51, 7, warm, ink) +
-        p('M-15 -21L-9 -37Q0 -41 9 -37L15 -21M-8 -1V-20H8V-1', ink, 4) +
-        b(-9, -39, 18, 21, c, c, 5),
-      0,
-      k
-    )
+  const cart = (x, y, hot = false, w = 46) => inkMachines.cart(x, y, hot ? 'clay' : 'jade', '', w / 60)
+  const person = (x, y, k = 1, c = teal) => inkMachines.walker(x, y, 2.15 * k, c === rust ? -1 : 1)
   const axis = (x = 54, y = 119, ux = 320, uy = 20, tx = 't', ty = 'v') =>
     arrow(x - 8, y, ux, y, ink) +
     arrow(x, y + 6, x, uy, ink) +
@@ -33368,25 +35577,8 @@ const guideKit = (() => {
     arrow(x, y, u, v, c, 2.2) + t((x + u) / 2 + dx, (y + v) / 2 + dy, label, c)
   const band = (x, y, w, h, c = pale) => b(x, y, w, h, c, 'none', 4)
   const atom = (x, y, s, r = 12, c = teal, f = pale) => o(x, y, r, f, c) + t(x, y + 4.8, s, c, 13)
-  const flask = (x, y, f = sky) =>
-    g(
-      x,
-      y,
-      p('M-20 -29H20L29 -10Q32 -2 25 -2H-25Q-32 -2 -29 -10Z', 'none', 0, f) +
-        p('M-11 -67H-8V-49L-30 -10Q-34 0 -25 0H25Q34 0 30 -10L8 -49V-67H11', ink) +
-        l(-18, -29, 18, -29, blue, 1.2)
-    )
-  const tube = (x, y, f = sky, h = 65, w = 24, volume = 0.5) =>
-    g(
-      x,
-      y,
-      p(
-        `M${-w / 2 + 1} ${-h * volume}V${-w / 2}a${w / 2 - 1} ${w / 2 - 1} 0 0 0 ${w - 2} 0V${-h * volume}Z`,
-        'none',
-        0,
-        f
-      ) + p(`M${-w / 2 - 3} ${-h}h3V${-w / 2}a${w / 2} ${w / 2} 0 0 0 ${w} 0V${-h}h3`, ink)
-    )
+  const flask = (x, y, f = sky) => inkLab.conical(x, y, f, 0.94)
+  const tube = (x, y, f = sky, h = 65, w = 24, volume = 0.5) => inkLab.tube(x, y, f, h, w, volume)
   return {
     ...plateKit,
     draw: guideDrawing,
@@ -33519,20 +35711,7 @@ Object.assign(
           b(-26, -47, 52, 29, white, gray, 2) +
           guide(0, -28, formula)
       )
-    const vol = (x, y, f = sky) =>
-      g(
-        x,
-        y,
-        p(
-          'M-7 -82H7V-54C7 -39 37 -31 24 -10Q21 -4 13 -2H-13Q-21 -4 -24 -10C-37 -31 -7 -39 -7 -54Z',
-          'none',
-          0,
-          f
-        ) +
-          p('M-8 -105V-54C-8 -39 -39 -30 -25 -9Q-21 -2 -13 0H13Q21 -2 25 -9C39 -30 8 -39 8 -54V-105Z') +
-          b(-11, -111, 22, 10, solid, ink, 2) +
-          l(-13, -82, 13, -82, rust, 1.35)
-      )
+    const vol = (x, y, f = sky) => inkLab.volumetric(x, y, f)
     const gas = (x, y, s, f = pale, c = teal, w = 95, h = 52) =>
       g(x, y, b(-w / 2, -h / 2, w, h, f, c, 8) + t(0, 5, s, ink, 14))
     const bubble = (x, y, n = 6, c = blue) =>
@@ -33687,19 +35866,8 @@ Object.assign(
         p('M-53 0V-26Q-53 -39 -41 -39H41Q53 -39 53 -26V0', ink, 12) +
           p('M-53 0V-26Q-53 -39 -41 -39H41Q53 -39 53 -26V0', pale, 8)
       )
-    const daniell = (connected = true, right = 'Cu', cation = 'Cu²⁺', fill = aqua) => {
-      return (
-        jar(97, 122, 114, 60, sky, 0.73) +
-        jar(263, 122, 114, 60, fill, 0.73) +
-        p('M74 41V21H286V42', ink, 2) +
-        em(180, 21, 'A', 14) +
-        electrode(74, 36, 'Zn', solid, 30) +
-        electrode(286, 36, right, right === 'Cu' ? '#f8bc87' : solid, 31) +
-        guide(101, 142, 'Zn²⁺') +
-        guide(260, 142, cation) +
-        (connected ? bridge() : guide(181, 51, '移除盐桥', rust))
-      )
-    }
+    const daniell = (connected = true, right = 'Cu', cation = 'Cu²⁺') =>
+      inkLab.daniell(connected, right, cation)
     const droplet = (x, y, s, fill = sky) =>
       g(x, y, p('M-96 0Q-63 -45 0 -45Q63 -45 96 0Z', blue, 1.35, fill) + guide(0, -17, s, blue))
     const dc = (x, y) => g(x, y, b(-39, -13, 78, 26, pale, teal, 2) + guide(0, 5, '直流电源'))
@@ -35687,18 +37855,62 @@ Object.assign(
     dash(x, 8, x, 142) +
     guide(299, y - 17, a) +
     guide(299, y + 25, b, blue)
-  draw(
+  guideSteps(
     'PS131a',
-    '入射线和界面夹角 30 度，折射线和法线夹角也为 30 度',
-    () =>
-      border(175, 75) +
-      arrow(72, 15.53, 175, 75, rust, 2.25) +
-      arrow(175, 75, 210, 135.62, teal, 2.25) +
-      arc(175, 75, 44, 180, 210) +
-      arc(175, 75, 31, 60, 90, teal) +
-      t(109, 63, '30°', rust) +
-      t(191, 139, '30°', teal, 13) +
-      guide(200, 21, '法线', gray)
+    '入射光线与界面夹角为 30°，折射线与法线夹角为 30°',
+    '入射光线与法线的夹角为 60°，折射角为 30°',
+    (done) => {
+      const {
+        r,
+        ink,
+        edge,
+        sea,
+        ice,
+        rust,
+        white,
+        blue,
+        light,
+        teal,
+        pine,
+        dash,
+        dot,
+        label,
+        t,
+        arrow,
+        l,
+        arc,
+        chip,
+        xy,
+        rep,
+        p,
+      } = islandInk
+      const x = 174,
+        y = 84
+      return (
+        r(0, y, 360, 94, ice) +
+        l(0, 84, 360, 84, sea, 1.6) +
+        l(0, 86, 360, 86, white, 1.5) +
+        rep(8, (j) => l(293 + j * 8, 100, 259 + j * 8, 161, '#ccebf0', 3)) +
+        dash(x, 7, x, 173, edge, 1.25) +
+        p('M174 74H184V84', gray, 1.2) +
+        arrow(...xy(x, y, 126, 210), x, y, rust, 2.6, 9) +
+        arrow(x, y, ...xy(x, y, 91, 60), teal, 2.6, 9) +
+        arc(x, y, 53, 180, 210, rust, 1.8) +
+        arc(x, y, 43, 60, 90, teal, 1.8) +
+        t(95, 72, '30°', rust, 14) +
+        t(191, 154, '30°', teal, 13) +
+        t(200, 21, '法线', edge, 13) +
+        t(304, 64, '空气', ink) +
+        label(304, 115, '玻璃', blue, 14) +
+        (done
+          ? arc(x, y, 34, 210, 270, blue, 2.5) +
+            t(149, 40, '60°', blue) +
+            t(107, 121, '入射角', blue, 14) +
+            t(107, 144, '90° − 30°', ink, 13)
+          : '')
+      )
+    },
+    178
   )
   draw('PS131b', '以入射点为圆心，圆上两个交点到法线的垂距已知', () => {
     const x = 174,
@@ -38201,18 +40413,65 @@ Object.assign(
     ['待检 Cl⁻', 'HCl', '观察'],
     ['可能有碳酸盐', '', '证据足够吗']
   )
-  draw(
+  guideSteps(
     'CB24a',
-    '根据模拟记录判断水溶液中引入少量钠后形成的固体',
-    () =>
-      jar(172, 116, 129, 88, aqua, 0.66) +
-      t(172, 99, 'CuSO₄ 溶液', blue) +
-      bubble(126, 77, 4) +
-      bubble(215, 77, 4) +
-      lab(64, 33, '模拟', 74) +
-      t(174, 39, '少量 Na') +
-      guide(293, 85, '固体 ？') +
-      l(267, 95, 228, 106, gray, 1.3)
+    '模拟，少量钠在足量稀硫酸铜溶液表面反应，判断产生的固体',
+    '钠与水反应，生成的氢氧根和铜离子结合为蓝色氢氧化铜沉淀。',
+    (done) => {
+      const { bench, vessel, bubbles, sediment } = inkLab
+      const {
+        ball,
+        tag,
+        layer,
+        dash,
+        sub,
+        t,
+        edge,
+        ink,
+        blue,
+        teal,
+        label,
+        gray,
+        arrow,
+        l,
+        p,
+        o,
+        white,
+        warm,
+      } = islandInk
+      return (
+        bench(142, 224, 68) +
+        vessel(
+          180,
+          142,
+          159,
+          106,
+          0.66,
+          'cu',
+          layer(
+            'surface',
+            (done ? '' : ball(51, 35, 7, 'slate')) +
+              bubbles(33, 45, 4, blue) +
+              bubbles(58, 33, 4, blue) +
+              bubbles(75, 42, 5, blue)
+          ) + (done ? sediment(3, 103, 153, 14, '#346ba8', '#174791') : '')
+        ) +
+        (done
+          ? t(180, 112, 'Cu²⁺ + 2OH⁻', ink, 14, 'middle', 650) + arrow(180, 115, 180, 129, teal, 2, 6)
+          : t(180, 112, '稀 CuSO₄ 溶液', ink, 14, 'middle', 650)) +
+        t(92, 21, done ? 'Na 先与水反应' : '少量 Na', ink, 13) +
+        p('M143 18H158L154 60', edge, 1.5) +
+        tag(279, 20, '模拟现象', teal, 13, 79, '#d9f3e9') +
+        p('M184 58L210 42H266', blue, 1.4) +
+        sub(291, 46, done ? 'H₂' : '气泡', blue) +
+        (done
+          ? t(305, 104, 'Cu(OH)₂', blue, 13) + p('M236 135L282 113H329', ink, 1.3)
+          : t(309, 106, '固体？', ink, 14) +
+            dash(240, 121, 319, 121, edge, 1.4) +
+            o(235, 121, 3.5, white, edge, 1.5))
+      )
+    },
+    162
   )
   draw(
     'CB24b',
@@ -38743,7 +41002,13 @@ Object.assign(
       guide(77, 135, '反应前') +
       guide(278, 135, '反应后')
   )
-  draw('CB34b', '锌铜原电池由导线和盐桥连通，未标电子流向', () => daniell(), 154)
+  guideSteps(
+    'CB34b',
+    '锌铜原电池由导线和盐桥连通，未标电子流向',
+    '金属锌失电子，电子经导线到达铜极。',
+    (done) => (done ? inkLab.daniell(true, 'Cu', 'Cu²⁺', 'e') : daniell()),
+    162
+  )
   draw(
     'CB34c',
     '反应需要点燃，反应结束时已向环境净放热',
@@ -38797,7 +41062,13 @@ Object.assign(
       t(141, 51, '甲', teal) +
       t(233, 88, '乙', rust)
   )
-  draw('CB35c', '锌铜装置两槽间盐桥已取走，导线和电流表仍保持连接', () => daniell(false), 154)
+  guideSteps(
+    'CB35c',
+    '锌铜装置两槽间盐桥已取走，导线和电流表仍保持连接',
+    '盐桥已取走，两槽失去离子通路，电荷积累使电流很快趋于零。',
+    (done) => (done ? inkLab.daniell(false, 'Cu', 'Cu²⁺', 'cut') : daniell(false)),
+    162
+  )
 })()
 ;
 // guide-sketch-materials.js
@@ -39289,7 +41560,12 @@ Object.assign(
       t(241, 98, '碱性介质'),
     143
   )
-  draw('CA13c', '锌与银离子反应形成原电池，观察两极各自变化', () => daniell(true, 'Ag', 'Ag⁺', sky), 155)
+  guideScene(
+    'CA13c',
+    '锌与银离子反应形成原电池，观察两极各自变化',
+    () => daniell(true, 'Ag', 'Ag⁺', sky),
+    162
+  )
   draw(
     'CA13d',
     '两室用离子选择膜分开，外电路的电量已知',
@@ -40482,31 +42758,41 @@ Object.assign(
         return l(...proj(a), ...proj(b), key ? gray : ink, 1.45, key ? '4 4' : 'none')
       })
       .join('')
-  draw(
+  guideSteps(
     'CS24b',
-    '立方晶胞有两种位点，顶点和体心为 A，棱心为 B',
-    () =>
-      frame3() +
-      corner() +
-      site([0.5, 0.5, 0.5]) +
-      edges.map(([a, b]) => site(mid(a, b), true, 5.2)).join('') +
-      o(230, 50, 6, pale, teal) +
-      guide(285, 55, 'A · 顶点') +
-      guide(285, 76, '与体心') +
-      o(230, 103, 6, warm, rust) +
-      guide(285, 108, 'B · 棱心')
+    'A 在顶点和体心，B 在全部棱的中点',
+    '每个晶胞中 A 共有两份，B 共有三份。',
+    (done) => {
+      const { rack, atoms } = inkCrystal.layout(27, 149, 104)
+      return (
+        `<g data-crystal="cell">${rack}${atoms(['jade', 'clay', null, 'jade'])}</g>` +
+        inkCrystal.key(215, 57, done ? 'A　8 × 1/8 = 1' : 'A · 八个顶点') +
+        inkCrystal.key(215, 88, done ? 'A　1 × 1 = 1' : 'A · 一个体心') +
+        inkCrystal.key(215, 119, done ? 'B　12 × 1/4 = 3' : 'B · 十二个棱心', 'clay') +
+        (done ? islandInk.tag(270, 149, 'A ∶ B = 2 ∶ 3', ink, 14, 130, pale) : '')
+      )
+    },
+    170
   )
-  draw(
+  guideSteps(
     'CS24c',
-    '氯化铯型立方晶胞的顶点与体心是异种离子，考察近邻数',
-    () =>
-      frame3() +
-      corner() +
-      site([0.5, 0.5, 0.5], true, 8) +
-      o(240, 53, 6, pale, teal) +
-      guide(292, 58, '顶点离子') +
-      o(240, 92, 8, warm, rust) +
-      guide(292, 97, '体心离子')
+    '氯化铯型晶胞的顶点和体心由不同离子占据，标记球心位置',
+    '每个顶点到体心的距离相等，共八个异种近邻。',
+    (done) => {
+      const { rack, atoms, at } = inkCrystal.layout(23, 149, 103)
+      const bonds = done
+        ? inkCrystal.corners
+            .map((c) => l(...at(c), ...at([0.5, 0.5, 0.5]), rust, 1.5, c[2] ? '4 3' : 'none'))
+            .join('')
+        : ''
+      return (
+        `<g data-crystal="cell">${rack}${bonds}${atoms(['jade', null, null, 'clay'])}</g>` +
+        inkCrystal.key(210, 60, '顶点离子') +
+        inkCrystal.key(210, 94, '体心离子', 'clay') +
+        islandInk.sub(263, 129, done ? '8 段连线等长' : '图示为球心位置')
+      )
+    },
+    170
   )
   draw(
     'CS24d',
@@ -42283,6 +44569,7 @@ function leafPrompt(l, order, blind) {
 }
 function leafResponse(l, box, pick) {
   const over = markForecast(box, l.task, pick)
+  explainDiagram(l, box)
   const r = leafLog(l)
   const now = leafFailed(l)
     ? '已列入错题本的「易混判断」'
@@ -42416,6 +44703,39 @@ function guideReviewDoor() {
         <p>${run ? '上次已答 ' + run.picks.length + ' / ' + run.keys.length + ' 题' : due ? '做完再回看原理和易错条件。' : '从在学范围抽题，优先做薄弱考点。'}</p></div>
       </div>${btn((run ? '继续' : due ? '开始回顾' : '抽测 ' + Math.min(8, guidePracticeSet().length) + ' 题') + icon('arrow', 15), run ? 'go:recite/' + sub : due ? 'guideDue' : 'guideScopeTest', 'btn')}</div>
     </section>`
+}
+function explainDiagram(l, box) {
+  const host = box.querySelector('.guide-sketch')
+  if (!host || !guideSolutions[l.id]) return
+  const switchTo = (show) => {
+    host.innerHTML = figureFrame(
+      show ? guideSolutions[l.id]() : guideIllustration(l),
+      '放大' + (show ? '解析' : '题图') + '并标注'
+    )
+    const bar = document.createElement('div')
+    bar.className = 'field-switch explain-switch'
+    bar.setAttribute('role', 'group')
+    bar.setAttribute('aria-label', '对照题图和解析')
+    for (const [which, name] of [
+      [false, '题图'],
+      [true, '图解'],
+    ]) {
+      const b = document.createElement('button')
+      b.type = 'button'
+      b.className = 'explain-view'
+      b.setAttribute('aria-pressed', String(which === show))
+      b.textContent = name
+      b.onclick = () => {
+        if (show !== which) {
+          switchTo(which)
+          host.querySelector('.explain-view[aria-pressed=true]').focus({ preventScroll: true })
+        }
+      }
+      bar.append(b)
+    }
+    host.append(bar)
+  }
+  switchTo(true)
 }
 ;
 // recital.js
@@ -43125,6 +45445,7 @@ function viewNotebookPage(item) {
       reveal.innerHTML =
         markForecast(box, item.task, choice) +
         `<div class="actions"><button class="btn" type="button">${win ? (nextList.length ? '下一道判断' : '完成辨析') : '再答一次'}${icon(win ? 'arrow' : 'repeat', 16)}</button></div>`
+      if (item.leaf) explainDiagram(item.leaf, box)
       reveal.querySelector('button').onclick = () => {
         if (win) {
           paintNotebook()
@@ -44760,8 +47081,9 @@ handlers.applyBackup = () => {
     gcd: 'gcd',
   }
   const texCommands = new Set(
-    'text textrm textbf textit mathrm mathbf mathit mathsf mathtt mathcal mathbb mathfrak operatorname ce pu rm it bf boldsymbol'
-      .split(' ')
+    'text textrm textbf textit mathrm mathbf mathit mathsf mathtt mathcal mathbb mathfrak operatorname ce pu rm it bf boldsymbol'.split(
+      ' '
+    )
   )
   function expandTexArguments(input) {
     let s = String(input)
@@ -44991,7 +47313,11 @@ handlers.applyBackup = () => {
         errorColor: '#9d3c2d',
       })
       if (holder.querySelector('.katex-error')) {
-        errors.push({ tex, display, message: holder.querySelector('.katex-error')?.getAttribute('title') || '' })
+        errors.push({
+          tex,
+          display,
+          message: holder.querySelector('.katex-error')?.getAttribute('title') || '',
+        })
         holder.dataset.texError = '1'
       }
       if (!display) pendingFit.push(holder)
@@ -45106,8 +47432,11 @@ handlers.applyBackup = () => {
       try {
         for (const record of records) {
           if (record.type === 'childList') {
-            for (const added of record.addedNodes) walk(added)
-          } else if (record.type === 'characterData') processTextNode(record.target)
+            // A redraw may replace an entire card in this very same tick.
+            // Only the final, connected nodes need layout and typesetting.
+            for (const added of record.addedNodes) if (added.isConnected) walk(added)
+          } else if (record.type === 'characterData' && record.target.isConnected)
+            processTextNode(record.target)
         }
       } finally {
         scheduled = false
@@ -45133,7 +47462,11 @@ handlers.applyBackup = () => {
       // `hidden` is an attribute, not a child-list edit: reveal paths such as
       // the archived-question method card must be re-fit before the next paint.
       visibilityObserver = new MutationObserver(fitAll)
-      visibilityObserver.observe(observerRoot, { attributes: true, attributeFilter: ['hidden'], subtree: true })
+      visibilityObserver.observe(observerRoot, {
+        attributes: true,
+        attributeFilter: ['hidden'],
+        subtree: true,
+      })
     }
     window.addEventListener('resize', scheduleFitAll, { passive: true })
     window.addEventListener('load', scheduleFitAll, { once: true })
@@ -45165,10 +47498,9 @@ handlers.applyBackup = () => {
 ;
 // pixel-art.js
 'use strict'
-// Pixel-art figure layer. Existing figure generators keep their own geometry,
-// labels and wrappers (same viewBox / same display slot); this layer redraws
-// their SVG primitives with the island palette, hard edges, bevels, dither
-// fills and the Fusion Pixel font. It never adds captions, frames or numbers.
+// Shared treatment for labels, light material edges and the drawing surface.
+// Never infer the contents of a vessel, a dial, or a charge from its shape.
+// Coords are data. Pixel sprites are drawn separately by the source functions.
 ;(() => {
   const FAM = {
     ink: { main: '#19393f', light: '#325963', dark: '#0e242a', text: '#19393f' },
@@ -45186,444 +47518,142 @@ handlers.applyBackup = () => {
     purple: { main: '#7765a4', light: '#baaddd', dark: '#573e79', text: '#573e79' },
     white: { main: '#fffdf4', light: '#ffffff', dark: '#e8dfc8', text: '#19393f' },
   }
-  const TEXT_URI = /^url\(/i
-  const EXACT = {
-    '#147368': 'teal', '#106a60': 'teal', '#09685d': 'teal', '#1c8d80': 'teal', '#0f645e': 'teal', '#198577': 'teal',
-    '#193d40': 'ink', '#1b3536': 'ink', '#193b3c': 'ink', '#142f39': 'ink', '#19393f': 'ink', '#0e242a': 'ink', '#142f36': 'ink', '#102f36': 'ink', '#0f2c2d': 'ink',
-    '#698887': 'muted', '#718d89': 'muted', '#69847f': 'muted', '#66807c': 'muted', '#728c88': 'muted', '#718a85': 'muted', '#56716d': 'muted', '#45615f': 'muted', '#698887': 'muted',
-    '#b4c9c3': 'steel', '#d2e4df': 'steel', '#d2e5df': 'steel', '#b2c5cc': 'steel', '#7ca5a4': 'steel', '#68989d': 'steel', '#add0cc': 'steel',
-    '#ba4a22': 'coral', '#c45933': 'coral', '#b44c28': 'coral', '#a84625': 'coral', '#b44b25': 'coral', '#ac4520': 'coral', '#ae4a26': 'coral', '#95401f': 'coral', '#a33f27': 'coral', '#ac4030': 'coral', '#ba4b27': 'coral', '#b44c24': 'coral', '#be502b': 'coral', '#c0502c': 'coral', '#a84624': 'coral',
-    '#ce754d': 'peach', '#cf713f': 'peach', '#ffa16c': 'peach', '#f0a071': 'peach',
-    '#3377a1': 'blue', '#1b64b1': 'blue', '#3585ae': 'blue', '#2e76a0': 'blue', '#1e6a9e': 'blue', '#246a96': 'blue', '#347fa8': 'blue', '#28689c': 'blue', '#26618d': 'blue',
-    '#e2f1f8': 'paleBlue', '#d2eefa': 'paleBlue', '#b5e3f7': 'paleBlue', '#d2eefa': 'paleBlue', '#bce6f0': 'paleBlue', '#d9eff7': 'paleBlue', '#dcf2e8': 'glass',
-    '#e6f4ef': 'glass', '#e4f3ee': 'glass', '#e5f4ef': 'glass', '#e6f4ee': 'glass', '#e8f3ef': 'glass', '#dff2ed': 'glass', '#dff2e8': 'glass', '#e8f5ee': 'glass', '#e0f2ea': 'glass', '#e6f4ef': 'glass', '#e4f2ec': 'glass', '#def2ea': 'glass', '#ddf2ee': 'glass', '#daf3ec': 'glass', '#eaf5ef': 'glass', '#e3f2ed': 'glass', '#eef8f1': 'glass', '#e2f1ec': 'glass', '#e8f3ef': 'glass', '#e4f3ef': 'glass', '#e3f3ed': 'glass', '#e7f3ec': 'glass', '#e5f3ef': 'glass', '#e9f4ef': 'glass', '#eef6f2': 'glass', '#e4f4eb': 'glass', '#e9f6ee': 'glass', '#eaf6ef': 'glass',
-    '#abdeda': 'mint', '#c4ece2': 'mint', '#ceede3': 'mint', '#b8dac7': 'mint', '#abe5ab': 'mint', '#5ec7a4': 'mint',
-    '#fff0dd': 'warm', '#fce9d8': 'warm', '#fbece2': 'warm', '#fbece3': 'warm', '#fcede4': 'warm', '#fcf0e4': 'warm', '#fff0de': 'warm', '#fdf0e4': 'warm', '#fff3e4': 'warm', '#fbf0e4': 'warm', '#ffefdd': 'warm', '#fdf0e1': 'warm', '#fff0e0': 'warm', '#fef1e4': 'warm', '#fff1e2': 'warm', '#fff1e6': 'warm', '#fae8d7': 'warm', '#fce8d6': 'warm', '#fbf1e3': 'warm', '#fef3df': 'warm', '#fdf0d9': 'warm', '#fff3d9': 'warm', '#ffefd9': 'warm', '#fff6dc': 'warm', '#f8edd2': 'warm',
-    '#e9a441': 'gold', '#b18321': 'gold', '#ebcd99': 'gold', '#ffdf9c': 'gold', '#ffdb89': 'gold', '#ffd599': 'gold', '#efad3e': 'gold', '#ffe38a': 'gold', '#a9682f': 'gold',
-    '#925a91': 'purple', '#8c5f8b': 'purple', '#7765a4': 'purple', '#baaddd': 'purple', '#573e79': 'purple',
-    '#fff': 'white', '#ffffff': 'white', 'white': 'white', '#fffdf4': 'white', '#fffef9': 'white', '#fffdf7': 'white',
+
+  const aliases = {
+    teal: '#147368 #106a60 #09685d #1c8d80 #0f645e #198577',
+    ink: '#193d40 #1b3536 #193b3c #142f39 #19393f #0e242a #142f36 #102f36 #0f2c2d',
+    muted: '#698887 #718d89 #69847f #66807c #728c88 #718a85 #56716d #45615f',
+    steel: '#b4c9c3 #d2e4df #d2e5df #b2c5cc #7ca5a4 #68989d #add0cc',
+    coral:
+      '#ba4a22 #c45933 #b44c28 #a84625 #b44b25 #ac4520 #ae4a26 #95401f #a33f27 #ac4030 #ba4b27 #b44c24 #be502b #c0502c #a84624',
+    peach: '#ce754d #cf713f #ffa16c #f0a071',
+    blue: '#3377a1 #1b64b1 #3585ae #2e76a0 #1e6a9e #246a96 #347fa8 #28689c #26618d',
+    paleBlue: '#e2f1f8 #d2eefa #b5e3f7 #bce6f0 #d9eff7',
+    glass:
+      '#dcf2e8 #e6f4ef #e4f3ee #e5f4ef #e6f4ee #e8f3ef #dff2ed #dff2e8 #e8f5ee #e0f2ea #e4f2ec #def2ea #ddf2ee #daf3ec #eaf5ef #e3f2ed #eef8f1 #e2f1ec #e4f3ef #e3f3ed #e7f3ec #e5f3ef #e9f4ef #eef6f2 #e4f4eb #e9f6ee #eaf6ef',
+    mint: '#abdeda #c4ece2 #ceede3 #b8dac7 #abe5ab #5ec7a4',
+    warm: '#fff0dd #fce9d8 #fbece2 #fbece3 #fcede4 #fcf0e4 #fff0de #fdf0e4 #fff3e4 #fbf0e4 #ffefdd #fdf0e1 #fff0e0 #fef1e4 #fff1e2 #fff1e6 #fae8d7 #fce8d6 #fbf1e3 #fef3df #fdf0d9 #fff3d9 #ffefd9 #fff6dc #f8edd2',
+    gold: '#e9a441 #b18321 #ebcd99 #ffdf9c #ffdb89 #ffd599 #efad3e #ffe38a #a9682f',
+    purple: '#925a91 #8c5f8b #7765a4 #baaddd #573e79',
+    white: '#fff #ffffff white #fffdf4 #fffef9 #fffdf7',
   }
-  function parseColor(input) {
-    if (!input) return null
-    let v = input.trim().toLowerCase()
-    if (v === 'none' || v === 'transparent' || v === 'currentcolor' || TEXT_URI.test(v)) return null
-    if (v === 'black') return [25, 57, 63]
-    if (v === 'red') return [207, 86, 54]
-    if (v === 'blue') return [53, 133, 174]
-    if (v === 'green') return [27, 139, 126]
-    if (v === 'gray' || v === 'grey') return [93, 128, 124]
-    if (v[0] === '#') {
-      if (v.length === 4) v = '#' + v[1] + v[1] + v[2] + v[2] + v[3] + v[3]
-      if (v.length === 7) return [parseInt(v.slice(1, 3), 16), parseInt(v.slice(3, 5), 16), parseInt(v.slice(5, 7), 16)]
-      return null
-    }
-    const m = /^rgba?\(\s*([\d.]+)[,\s]+([\d.]+)[,\s]+([\d.]+)/.exec(v)
-    if (m) return [Math.round(+m[1]), Math.round(+m[2]), Math.round(+m[3])]
-    return null
+  const EXACT = Object.create(null)
+  for (const [k, list] of Object.entries(aliases)) for (const color of list.split(' ')) EXACT[color] = k
+  const NS = 'http://www.w3.org/2000/svg'
+  function family(value) {
+    if (!value) return
+    const v = value.toLowerCase().trim()
+    return FAM[EXACT[v]] || FAM[v === 'black' || v === 'currentcolor' ? 'ink' : '']
   }
-  function rgbToHsl(r, g, b) {
-    r /= 255; g /= 255; b /= 255
-    const mx = Math.max(r, g, b), mn = Math.min(r, g, b)
-    let h = 0, s = 0
-    const l = (mx + mn) / 2
-    if (mx !== mn) {
-      const d = mx - mn
-      s = l > 0.5 ? d / (2 - mx - mn) : d / (mx + mn)
-      if (mx === r) h = (g - b) / d + (g < b ? 6 : 0)
-      else if (mx === g) h = (b - r) / d + 2
-      else h = (r - g) / d + 4
-      h *= 60
-    }
-    return [h, s, l]
-  }
-  function familyForHex(hex) {
-    if (EXACT[hex]) return EXACT[hex]
-    const rgb = parseColor(hex)
-    if (!rgb) return 'muted'
-    return familyForRgb(rgb)
-  }
-  function familyForRgb(rgb) {
-    const [r, g, b] = rgb
-    const [h, s, l] = rgbToHsl(r, g, b)
-    if (s < 0.12) {
-      if (l > 0.92) return 'white'
-      if (l > 0.78) return 'steel'
-      if (l > 0.5) return 'muted'
-      return 'ink'
-    }
-    if (h >= 140 && h < 205) {
-      if (l > 0.84) return 'glass'
-      if (l > 0.62) return 'mint'
-      if (l < 0.2) return 'ink'
-      return 'teal'
-    }
-    if (h >= 205 && h < 260) {
-      if (l > 0.82) return 'paleBlue'
-      if (l < 0.3) return 'ink'
-      return 'blue'
-    }
-    if (h >= 60 && h < 140) {
-      if (l > 0.84) return 'glass'
-      if (l > 0.52) return 'mint'
-      return 'teal'
-    }
-    if (h >= 42 && h < 60) {
-      if (l > 0.82) return 'warm'
-      return 'gold'
-    }
-    if (h >= 18 && h < 42) {
-      if (l > 0.82) return 'warm'
-      if (l > 0.66 || s < 0.42) return 'peach'
-      return 'coral'
-    }
-    if (h < 18 || h >= 335) {
-      if (l > 0.82) return 'warm'
-      if (l < 0.26) return 'ink'
-      return 'coral'
-    }
-    if (h >= 260 && h < 335) {
-      if (l > 0.8) return 'warm'
-      return 'purple'
-    }
-    return 'muted'
-  }
-  function mapped(value, forText) {
-    if (!value) return null
-    const v = value.trim().toLowerCase()
-    if (v === 'none' || v === 'transparent' || TEXT_URI.test(v)) return value
-    if (v === 'currentcolor') return forText ? FAM.ink.text : FAM.ink.main
-    let key = EXACT[v]
-    if (!key) {
-      const rgb = parseColor(v)
-      if (!rgb) return value
-      key = familyForRgb(rgb)
-    }
-    const f = FAM[key]
-    return forText ? f.text : f.main
-  }
-  function familyOf(value, forText) {
-    if (!value) return null
-    const v = value.trim().toLowerCase()
-    if (v === 'none' || v === 'transparent' || TEXT_URI.test(v)) return null
-    let key = EXACT[v]
-    if (!key) {
-      const rgb = parseColor(v)
-      if (!rgb) return null
-      key = familyForRgb(rgb)
-    }
-    return { key, ...FAM[key] }
-  }
-  const snap = (v) => Math.round(v)
-  const strokeW = (w) => {
-    const n = parseFloat(w)
-    if (!Number.isFinite(n)) return null
-    if (n <= 1.2) return 1
-    if (n <= 1.95) return 2
-    if (n <= 2.8) return 3
-    return 4
-  }
-  const geometryAttrs = ['x', 'y', 'x1', 'y1', 'x2', 'y2', 'cx', 'cy', 'width', 'height', 'r', 'rx', 'ry']
-  const opts = { bevel: true, circleHighlight: true }
-  let svgSeq = 0
   const cache = new Map()
+  const limit = 260
   function pixelizeSvg(svg) {
-    if (!svg || svg.getAttribute('data-pxf') === '1') return svg
+    if (!svg || svg.hasAttribute('data-pxf') || svg.getAttribute('aria-hidden') === 'true') return svg
     svg.setAttribute('data-pxf', '1')
-    svg.setAttribute('shape-rendering', 'crispEdges')
-    if (!svg.hasAttribute('fill')) svg.setAttribute('fill', '#19393f')
-    let style = svg.getAttribute('style') || ''
-    style = style.replace(/font\s*:[^;]*;?/gi, '').replace(/font-family\s*:[^;]*;?/gi, '')
-    style += ";font-family:'Fusion Pixel',monospace;font-weight:400;letter-spacing:0"
-    svg.setAttribute('style', style)
-    const elements = Array.from(svg.querySelectorAll('g,path,line,rect,circle,ellipse,text,polygon,polyline'))
-    const families = new WeakMap()
-    const patternUsed = new Set()
-    const prefix = 'pxf' + (++svgSeq)
-    const NS = 'http://www.w3.org/2000/svg'
-    for (const el of elements) {
+    if (svg.hasAttribute('data-ink')) return svg
+    const draw = (name, attributes) => {
+      const el = svg.ownerDocument.createElementNS(NS, name)
+      for (const [key, v] of Object.entries(attributes)) el.setAttribute(key, v)
+      return el
+    }
+    const vb = (svg.getAttribute('viewBox') || '')
+      .trim()
+      .split(/[\s,]+/)
+      .map(Number)
+    // Plain, lightly tinted paper. No decorative dots near the actual data.
+    const base = '#f6faf6'
+    if (vb.length === 4 && vb.every(Number.isFinite)) {
+      const [x, y, width, height] = vb
+      const ground = draw('rect', { x, y, width, height, fill: base, 'data-pxf-ground': 1 })
+      svg.insertBefore(ground, svg.firstChild)
+    }
+    for (const el of svg.querySelectorAll('path,line,rect,circle,ellipse,text,polygon,polyline')) {
+      if (el.closest('[data-material],defs')) continue
       const tag = el.tagName.toLowerCase()
-      // transform colours first
-      for (const a of ['fill', 'stroke', 'stop-color', 'color']) {
-        if (!el.hasAttribute(a)) continue
-        const val = el.getAttribute(a)
-        if (a === 'fill') families.set(el, familyOf(val, false))
-        el.setAttribute(a, mapped(val, false))
-      }
-      if (el.hasAttribute('style')) {
-        let st = el.getAttribute('style')
-        st = st.replace(/(fill|stroke)\s*:\s*([^;]+)/gi, (m, k, v) => k + ':' + mapped(v, false))
-        el.setAttribute('style', st)
-      }
+      const fill = el.getAttribute('fill')
+      const edge = el.getAttribute('stroke')
+      const fam = family(fill),
+        pen = family(edge)
       if (tag === 'text') {
-        const fam = families.get(el)
-        // colour was mapped for shapes; for text use the darker accessible variant
-        if (fam) el.setAttribute('fill', fam.text)
         const fs = parseFloat(el.getAttribute('font-size') || '14')
-        el.setAttribute('font-size', fs >= 24 ? '24' : fs >= 13.5 ? '14' : '12')
-        el.setAttribute('font-family', "'Fusion Pixel',monospace")
-        el.removeAttribute('font-weight')
-        el.style.fontFamily = "'Fusion Pixel',monospace"
-        el.style.fontWeight = '400'
-        // snap baseline coordinates
-        const x = el.getAttribute('x'), y = el.getAttribute('y')
-        if (x !== null) el.setAttribute('x', Math.round(parseFloat(x)))
-        if (y !== null) el.setAttribute('y', Math.round(parseFloat(y)))
+        const bits = /^(?:[0-9]{1,3}|[一-龥]{1,3})$/.test(el.textContent)
+        if (fam) el.setAttribute('fill', fam === FAM.white ? FAM.white.main : fam.text)
+        else if (!fill) el.setAttribute('fill', FAM.ink.text)
+        el.setAttribute(
+          'font-size',
+          bits && fs < 20 ? (fs >= 13.5 ? 14 : 12) : fs >= 20 ? fs : fs >= 13.5 ? 13.65 : 12.45
+        )
+        el.setAttribute(
+          'font-family',
+          bits ? "'Fusion Pixel',system-ui,sans-serif" : "system-ui,'Noto Sans CJK SC',sans-serif"
+        )
+        el.setAttribute('font-weight', bits ? '400' : '550')
+        el.style.letterSpacing = '0'
         continue
       }
-      // snap primitive geometry to the integer grid
-      for (const a of geometryAttrs) {
-        if (!el.hasAttribute(a)) continue
-        const val = parseFloat(el.getAttribute(a))
-        if (Number.isFinite(val)) el.setAttribute(a, Math.max(a === 'r' || a === 'rx' || a === 'ry' || a === 'width' || a === 'height' ? 0 : -9999, snap(val)))
-      }
-      if (tag === 'rect') {
-        if (el.hasAttribute('rx')) el.removeAttribute('rx')
-        if (el.hasAttribute('ry')) el.removeAttribute('ry')
-      }
-      if (el.hasAttribute('stroke-width')) {
-        const sw = strokeW(el.getAttribute('stroke-width'))
-        if (sw) el.setAttribute('stroke-width', sw)
-      }
-      if (el.hasAttribute('stroke-linecap')) el.setAttribute('stroke-linecap', 'butt')
-      if (el.hasAttribute('stroke-linejoin')) el.setAttribute('stroke-linejoin', 'miter')
-      if (el.hasAttribute('points')) {
-        const pts = el.getAttribute('points').trim().split(/[\s,]+/).map((v) => Math.round(parseFloat(v)))
-        if (pts.every(Number.isFinite)) el.setAttribute('points', pts.join(' '))
-      }
-      if (tag === 'g') continue
-      // crisp cap/join even when original omitted them
-      if (tag === 'line' || tag === 'path') {
-        el.setAttribute('stroke-linecap', 'butt')
-        el.setAttribute('stroke-linejoin', 'miter')
-      }
-      // bevels on filled rectangles with a stroke: a tiny material hint
-      if (tag === 'rect' && opts.bevel) {
-        const fillVal = el.getAttribute('fill')
-        const fam = familyOf(fillVal, false)
-        const w = parseFloat(el.getAttribute('width') || '0'), h = parseFloat(el.getAttribute('height') || '0')
-        const x = parseFloat(el.getAttribute('x') || '0'), y = parseFloat(el.getAttribute('y') || '0')
-        const hasStroke = el.getAttribute('stroke') && el.getAttribute('stroke') !== 'none'
-        if (fam && w >= 16 && h >= 10 && hasStroke && fam.key !== 'white' && fam.key !== 'ink') {
-          const NS = 'http://www.w3.org/2000/svg'
-          const t = w >= 30 && h >= 18 ? 2 : 1
-          // draw subtle inner highlight / shade; put them after the rect, before following siblings
-          const add = (rx, ry, rw, rh, c) => {
-            if (rw <= 0 || rh <= 0) return
-            const r = svg.ownerDocument.createElementNS(NS, 'rect')
-            r.setAttribute('x', rx); r.setAttribute('y', ry); r.setAttribute('width', rw); r.setAttribute('height', rh); r.setAttribute('fill', c)
-            r.setAttribute('data-pxf-bevel', '1')
-            el.parentNode.insertBefore(r, el.nextSibling)
-          }
-          add(x + 2, y + 2, w - 4, t, fam.light)
-          add(x + 2, y + 2, t, h - 4, fam.light)
-          add(x + 2, y + h - 2 - t, w - 4, t, fam.dark)
-          add(x + w - 2 - t, y + 2, t, h - 4, fam.dark)
-          // glass / liquid sheen on larger translucent panels
-          if ((fam.key === 'glass' || fam.key === 'paleBlue') && w >= 36 && h >= 22) {
-            add(x + 6, y + 5, Math.max(3, Math.floor(w * 0.12)), 1, '#fffdf4')
-            add(x + 8, y + 7, Math.max(2, Math.floor(w * 0.06)), 1, fam.light)
-          }
-        } else if (fam && w >= 10 && h >= 8 && hasStroke && fam.key === 'white') {
-          // subtle inner shadow on white cards already framed by stroke
-          const add = (rx, ry, rw, rh, c) => {
-            const r = svg.ownerDocument.createElementNS('http://www.w3.org/2000/svg', 'rect')
-            r.setAttribute('x', rx); r.setAttribute('y', ry); r.setAttribute('width', rw); r.setAttribute('height', rh); r.setAttribute('fill', c); r.setAttribute('data-pxf-bevel', '1')
-            el.parentNode.insertBefore(r, el.nextSibling)
-          }
-          add(x + 2, y + h - 3, w - 4, 1, fam.dark)
-          add(x + w - 3, y + 2, 1, h - 4, fam.dark)
-        } else if (fam && hasStroke && fam.key !== 'white' && fam.key !== 'ink' && w >= 14 && h >= 3 && h <= 9) {
-          // thin filled bars (plates, rails, links) get a crisp top-light / bottom-dark edge
-          const add = (rx, ry, rw, rh, c) => {
-            const r = svg.ownerDocument.createElementNS('http://www.w3.org/2000/svg', 'rect')
-            r.setAttribute('x', rx); r.setAttribute('y', ry); r.setAttribute('width', rw); r.setAttribute('height', rh); r.setAttribute('fill', c); r.setAttribute('data-pxf-bevel', '1')
-            el.parentNode.insertBefore(r, el.nextSibling)
-          }
-          add(x + 1, y + 1, w - 2, 1, fam.light)
-          add(x + 1, y + h - 2, w - 2, 1, fam.dark)
-        } else if (fam && hasStroke && fam.key !== 'white' && fam.key !== 'ink' && h >= 14 && w >= 3 && w <= 9) {
-          const add = (rx, ry, rw, rh, c) => {
-            const r = svg.ownerDocument.createElementNS('http://www.w3.org/2000/svg', 'rect')
-            r.setAttribute('x', rx); r.setAttribute('y', ry); r.setAttribute('width', rw); r.setAttribute('height', rh); r.setAttribute('fill', c); r.setAttribute('data-pxf-bevel', '1')
-            el.parentNode.insertBefore(r, el.nextSibling)
-          }
-          add(x + 1, y + 1, 1, h - 2, fam.light)
-          add(x + w - 2, y + 1, 1, h - 2, fam.dark)
-        }
-      }
-      // gentle bezel ticks / glints on pale round instruments and glass circles
-      if (tag === 'circle' || tag === 'ellipse') {
-        const fam = familyOf(el.getAttribute('fill'), false)
-        if (fam && ['white', 'glass', 'paleBlue', 'warm'].includes(fam.key)) {
-          let cx, cy, rx, ry
-          if (tag === 'circle') {
-            cx = parseFloat(el.getAttribute('cx') || '0'); cy = parseFloat(el.getAttribute('cy') || '0'); rx = ry = parseFloat(el.getAttribute('r') || '0')
-          } else {
-            cx = parseFloat(el.getAttribute('cx') || '0'); cy = parseFloat(el.getAttribute('cy') || '0'); rx = parseFloat(el.getAttribute('rx') || '0'); ry = parseFloat(el.getAttribute('ry') || '0')
-          }
-          if (rx >= 7 && ry >= 7) {
-            const NS = 'http://www.w3.org/2000/svg'
-            const grp = svg.ownerDocument.createElementNS(NS, 'g')
-            grp.setAttribute('data-pxf-dial', '1')
-            const mk = (px, py, w, h, c) => {
-              const q = svg.ownerDocument.createElementNS(NS, 'rect')
-              q.setAttribute('x', Math.round(px)); q.setAttribute('y', Math.round(py)); q.setAttribute('width', w); q.setAttribute('height', h); q.setAttribute('fill', c)
-              return q
-            }
-            if (rx >= 10 && ry >= 10) {
-              const ticks = rx >= 18 ? 12 : 8
-              for (let k = 0; k < ticks; k++) {
-                const a = (k * Math.PI * 2) / ticks
-                grp.appendChild(mk(cx + Math.cos(a) * (rx - 2.6), cy + Math.sin(a) * (ry - 2.6), 1, 1, k % 2 ? '#8aa8a0' : '#b6cfc6'))
-              }
-            }
-            // bottom-right inner shadow arc
-            for (let a = 0.28; a <= 1.32; a += 0.26) grp.appendChild(mk(cx + Math.cos(a) * (rx - 1.2), cy + Math.sin(a) * (ry - 1.2), 1, 1, fam.dark))
-            // top-left glint
-            grp.appendChild(mk(cx - rx * 0.52, cy - ry * 0.57, rx >= 12 ? 2 : 1, 1, '#fffdf4'))
-            grp.appendChild(mk(cx - rx * 0.34, cy - ry * 0.68, 1, 1, '#fffdf4'))
-            el.parentNode.insertBefore(grp, el.nextSibling)
-          }
-        }
-      }
-      // dithered fills on large solid shapes give a hand-pixelled texture
-      if (tag === 'rect' || tag === 'circle' || tag === 'ellipse') {
-        const fam = families.get(el)
-        if (fam && fam.key !== 'white' || (fam && fam.key === 'white' && tag === 'rect')) {
-          let big = false
-          if (tag === 'rect') big = parseFloat(el.getAttribute('width') || '0') >= 22 && parseFloat(el.getAttribute('height') || '0') >= 12
-          else if (tag === 'circle') big = parseFloat(el.getAttribute('r') || '0') >= 9
-          else big = parseFloat(el.getAttribute('rx') || '0') >= 12
-          // keep the presentation attribute a plain hex colour (tests/readers read it),
-          // and apply the dither pattern as inline CSS fill so it draws on top.
-          if (big && el.getAttribute('fill') && el.getAttribute('fill') !== 'none') {
-            el.style.fill = `url(#${prefix}-${fam.key})`
-            patternUsed.add(fam.key)
-          }
-        }
-      }
-      // larger closed paths (beakers, plates, leaves, blocks) get the same grain
-      if (tag === 'path') {
-        const fam = families.get(el)
-        const fill = el.getAttribute('fill')
-        const d = el.getAttribute('d') || ''
-        if (fam && fill && fill !== 'none' && fam.key !== 'white' && d.length >= 26) {
-          el.style.fill = `url(#${prefix}-${fam.key})`
-          patternUsed.add(fam.key)
-        }
-      }
-      // shaded pixel sphere on filled medium circles / ellipses
-      if ((tag === 'circle' || tag === 'ellipse') && opts.circleHighlight) {
-        const fam = familyOf(el.getAttribute('fill'), false)
-        if (fam && !['white', 'glass', 'paleBlue', 'warm'].includes(fam.key)) {
-          let cx, cy, rx, ry
-          if (tag === 'circle') {
-            cx = parseFloat(el.getAttribute('cx') || '0'); cy = parseFloat(el.getAttribute('cy') || '0'); rx = ry = parseFloat(el.getAttribute('r') || '0')
-          } else {
-            cx = parseFloat(el.getAttribute('cx') || '0'); cy = parseFloat(el.getAttribute('cy') || '0'); rx = parseFloat(el.getAttribute('rx') || '0'); ry = parseFloat(el.getAttribute('ry') || '0')
-          }
-          if (rx >= 4 && ry >= 4) {
-            const NS = 'http://www.w3.org/2000/svg'
-            const grp = svg.ownerDocument.createElementNS(NS, 'g')
-            grp.setAttribute('data-pxf-shade', '1')
-            const mkShape = (fill, ox, oy, kx, ky) => {
-              const s = svg.ownerDocument.createElementNS(NS, tag)
-              s.setAttribute('cx', cx + ox); s.setAttribute('cy', cy + oy)
-              if (tag === 'circle') s.setAttribute('r', rx * kx)
-              else { s.setAttribute('rx', rx * kx); s.setAttribute('ry', ry * ky) }
-              s.setAttribute('fill', fill)
-              return s
-            }
-            grp.appendChild(mkShape(fam.dark, 0, 0, 1, 1))
-            const inset = rx >= 8 ? 0.26 : 0.2
-            grp.appendChild(mkShape(fam.main, -rx * inset, -ry * inset, rx >= 8 ? 0.9 : 0.88, ry >= 8 ? 0.9 : 0.88))
-            const hi = svg.ownerDocument.createElementNS(NS, 'rect')
-            const hs = rx >= 9 ? 2 : 1
-            hi.setAttribute('x', Math.round(cx - rx * 0.5)); hi.setAttribute('y', Math.round(cy - ry * 0.56)); hi.setAttribute('width', hs); hi.setAttribute('height', hs); hi.setAttribute('fill', fam.light); hi.setAttribute('data-pxf-hi', '1')
-            grp.appendChild(hi)
-            el.parentNode.insertBefore(grp, el.nextSibling)
-          }
-        }
-      }
-    }
-    // colour-family dither patterns (one unique set per SVG)
-    const defs = svg.ownerDocument.createElementNS(NS, 'defs')
-    defs.setAttribute('data-pxf-defs', '1')
-    const patternDots = {
-      ink: [[1, 1, 'light'], [5, 5, 'dark'], [2, 6, 'light']],
-      teal: [[0, 0, 'light'], [4, 4, 'light'], [2, 6, 'dark'], [6, 2, 'dark'], [1, 4, 'dark'], [5, 1, 'light']],
-      mint: [[0, 0, 'light'], [4, 4, 'light'], [2, 6, 'dark'], [6, 2, 'dark']],
-      glass: [[1, 1, 'light'], [2, 1, 'light'], [1, 2, 'light'], [5, 5, 'dark'], [6, 6, 'dark'], [3, 6, 'light'], [7, 2, 'dark']],
-      paleBlue: [[0, 1, 'light'], [1, 0, 'light'], [2, 1, 'light'], [4, 4, 'dark'], [5, 3, 'dark'], [6, 4, 'light'], [1, 6, 'light']],
-      blue: [[0, 0, 'light'], [3, 3, 'light'], [6, 6, 'dark'], [5, 1, 'dark'], [1, 5, 'dark']],
-      warm: [[0, 0, 'light'], [3, 3, 'dark'], [6, 6, 'light'], [1, 5, 'dark'], [5, 2, 'light']],
-      gold: [[0, 0, 'light'], [2, 2, 'light'], [4, 4, 'dark'], [6, 6, 'dark'], [1, 4, 'light'], [5, 0, 'dark']],
-      coral: [[0, 0, 'light'], [3, 3, 'light'], [6, 2, 'dark'], [2, 6, 'dark'], [4, 5, 'dark']],
-      peach: [[0, 0, 'light'], [3, 3, 'light'], [6, 6, 'dark'], [2, 5, 'dark']],
-      steel: [[0, 0, 'light'], [2, 2, 'light'], [4, 4, 'dark'], [6, 6, 'dark'], [3, 6, 'light']],
-      muted: [[0, 0, 'light'], [4, 4, 'dark'], [2, 6, 'light'], [6, 2, 'dark']],
-      purple: [[0, 0, 'light'], [4, 4, 'light'], [2, 6, 'dark'], [6, 2, 'dark']],
-      white: [[1, 1, 'light'], [5, 5, 'dark'], [3, 6, 'light']],
-    }
-    for (const key of patternUsed) {
-      const f = FAM[key]
-      const pat = svg.ownerDocument.createElementNS(NS, 'pattern')
-      pat.setAttribute('id', prefix + '-' + key)
-      pat.setAttribute('width', '8'); pat.setAttribute('height', '8'); pat.setAttribute('patternUnits', 'userSpaceOnUse')
-      const bg = svg.ownerDocument.createElementNS(NS, 'rect')
-      bg.setAttribute('width', '8'); bg.setAttribute('height', '8'); bg.setAttribute('fill', f.main)
-      pat.appendChild(bg)
-      for (const [dx, dy, tone] of patternDots[key] || [[1, 1, 'light'], [5, 5, 'dark']]) {
-        const q = svg.ownerDocument.createElementNS(NS, 'rect')
-        q.setAttribute('x', dx); q.setAttribute('y', dy); q.setAttribute('width', '1'); q.setAttribute('height', '1'); q.setAttribute('fill', tone === 'light' ? f.light : f.dark)
-        pat.appendChild(q)
-      }
-      defs.appendChild(pat)
-    }
-    // warm field-note paper as the drawing ground (no border, no caption)
-    const paper = svg.ownerDocument.createElementNS(NS, 'pattern')
-    paper.setAttribute('id', prefix + '-paper')
-    paper.setAttribute('width', '48'); paper.setAttribute('height', '48'); paper.setAttribute('patternUnits', 'userSpaceOnUse')
-    const paperBg = svg.ownerDocument.createElementNS(NS, 'rect')
-    paperBg.setAttribute('width', '48'); paperBg.setAttribute('height', '48'); paperBg.setAttribute('fill', '#f9f0de')
-    const mkDot = (x, y, w, h, c) => {
-      const r = svg.ownerDocument.createElementNS(NS, 'rect')
-      r.setAttribute('x', x); r.setAttribute('y', y); r.setAttribute('width', w); r.setAttribute('height', h); r.setAttribute('fill', c)
-      return r
-    }
-    paper.append(
-      paperBg,
-      // small field-sheet cross
-      mkDot(15, 14, 1, 5, '#ead8b2'), mkDot(13, 16, 5, 1, '#ead8b2'),
-      // faint contour dashes and dots, kept low-contrast so labels stay dominant
-      mkDot(31, 8, 3, 1, '#eddcc0'), mkDot(35, 10, 2, 1, '#eddcc0'), mkDot(38, 13, 4, 1, '#ead8b2'), mkDot(40, 15, 2, 1, '#eddcc0'),
-      mkDot(27, 34, 3, 1, '#eddcc0'), mkDot(31, 32, 2, 1, '#eddcc0'), mkDot(34, 35, 4, 1, '#ead8b2'),
-      mkDot(8, 37, 2, 1, '#ead8b2'), mkDot(22, 42, 1, 1, '#e5cfa6'), mkDot(43, 28, 1, 1, '#e5cfa6'), mkDot(5, 9, 1, 1, '#e5cfa6'),
-      mkDot(42, 43, 2, 2, '#ead8b2'), mkDot(43, 42, 2, 2, '#eddcc0')
-    )
-    defs.appendChild(paper)
-    svg.insertBefore(defs, svg.firstChild)
-    const vb = (svg.getAttribute('viewBox') || '').trim().split(/[\s,]+/).map(Number)
-    if (vb.length === 4 && vb.every(Number.isFinite)) {
-      const ground = svg.ownerDocument.createElementNS(NS, 'rect')
-      ground.setAttribute('x', vb[0]); ground.setAttribute('y', vb[1]); ground.setAttribute('width', vb[2]); ground.setAttribute('height', vb[3]); ground.setAttribute('fill', '#f9f0de'); ground.style.fill = `url(#${prefix}-paper)`; ground.setAttribute('data-pxf-ground', '1')
-      svg.insertBefore(ground, svg.firstChild)
+      // A thin, subpixel axis may disappear with crispEdges. Only the
+      // strictly decorative insets below use the pixel rasterizer.
+      if (pen && ['ink', 'teal', 'coral', 'blue', 'muted'].some((k) => FAM[k] === pen))
+        el.setAttribute('stroke', pen === FAM.teal ? '#0b7e72' : pen.main)
+      if (tag !== 'rect') continue
+      const [x, y, w, h] = ['x', 'y', 'width', 'height'].map((k) => Number(el.getAttribute(k)))
+      if (![x, y, w, h].every(Number.isFinite)) continue
+      if (fam === FAM.white && x === vb[0] && y === vb[1] && w === vb[2] && h === vb[3] && !pen)
+        el.setAttribute('fill', base)
+      if (
+        !fam ||
+        !edge ||
+        edge === 'none' ||
+        [FAM.white, FAM.ink].includes(fam) ||
+        w < 11 ||
+        h < 7 ||
+        el.hasAttribute('transform')
+      )
+        continue
+      // Bevels stay entirely within the original rectangle. No new text
+      // or numbers. The process does not recolour a liquid or move a tick.
+      const inset = Math.min(w / 5, h / 5, 2.5)
+      const x1 = x + inset,
+        y1 = y + inset,
+        x2 = x + w - inset,
+        y2 = y + h - inset
+      const bevel = draw('g', { 'data-pxf-bevel': 1, 'shape-rendering': 'crispEdges' })
+      const high = draw('path', {
+        d: `M${x1} ${y2}V${y1}H${x2}`,
+        fill: 'none',
+        stroke: fam.light,
+        'stroke-width': 1.5,
+      })
+      const shadow = draw('path', {
+        d: `M${x1} ${y2}H${x2}V${y1}`,
+        fill: 'none',
+        stroke: fam.dark,
+        'stroke-width': 1.5,
+        opacity: 0.7,
+      })
+      bevel.append(high, shadow)
+      el.parentNode.insertBefore(bevel, el.nextSibling)
+      el.removeAttribute('rx')
+      el.removeAttribute('ry')
     }
     return svg
   }
   function transformHTML(raw) {
-    if (!raw || raw.indexOf('<svg') < 0 || typeof DOMParser === 'undefined') return raw
-    if (raw.indexOf('data-pxf="1"') >= 0) return raw
+    if (!raw || !raw.includes('<svg') || typeof DOMParser === 'undefined') return raw
+    if (!/<svg\b(?![^>]*\b(?:data-pxf="1"|aria-hidden="true"))/.test(raw)) return raw
+    if (raw.includes('data-ink="scene"') && raw.indexOf('<svg') === raw.lastIndexOf('<svg'))
+      return raw.replace('<svg ', '<svg data-pxf="1" ')
     if (cache.has(raw)) return cache.get(raw)
     const doc = new DOMParser().parseFromString('<div id="pxf-root">' + raw + '</div>', 'text/html')
     const root = doc.getElementById('pxf-root')
     if (!root) return raw
-    for (const svg of Array.from(root.querySelectorAll('svg'))) pixelizeSvg(svg)
+    for (const svg of root.querySelectorAll('svg')) pixelizeSvg(svg)
     const out = root.innerHTML
-    if (cache.size < 4000) cache.set(raw, out)
+    if (cache.size >= limit) cache.delete(cache.keys().next().value)
+    cache.set(raw, out)
     return out
   }
-  window.pixelFigures = { transform: transformHTML, pixelizeSvg, version: 1 }
+  window.pixelFigures = { transform: transformHTML, pixelizeSvg, version: 2 }
 })()
 
 ;if (!window.islandBootFailed) init()

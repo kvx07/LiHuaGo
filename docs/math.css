@@ -84,3 +84,11 @@
     color: inherit;
   }
 }
+
+/* mhchem uses a zero-advance, absolutely positioned transparent X to set
+   subscript height. Keep its ascent, but exclude that phantom's unused
+   width from scrolling at the right edge of a question on small phones. */
+.katex .rlap > .katex-inner:has(> [style*='color:transparent']:only-child) {
+  max-width: 0;
+  overflow: clip;
+}

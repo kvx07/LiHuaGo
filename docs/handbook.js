@@ -386,6 +386,7 @@ function leafPrompt(l, order, blind) {
 }
 function leafResponse(l, box, pick) {
   const over = markForecast(box, l.task, pick)
+  explainDiagram(l, box)
   const r = leafLog(l)
   const now = leafFailed(l)
     ? '已列入错题本的「易混判断」'
@@ -519,4 +520,37 @@ function guideReviewDoor() {
         <p>${run ? '上次已答 ' + run.picks.length + ' / ' + run.keys.length + ' 题' : due ? '做完再回看原理和易错条件。' : '从在学范围抽题，优先做薄弱考点。'}</p></div>
       </div>${btn((run ? '继续' : due ? '开始回顾' : '抽测 ' + Math.min(8, guidePracticeSet().length) + ' 题') + icon('arrow', 15), run ? 'go:recite/' + sub : due ? 'guideDue' : 'guideScopeTest', 'btn')}</div>
     </section>`
+}
+function explainDiagram(l, box) {
+  const host = box.querySelector('.guide-sketch')
+  if (!host || !guideSolutions[l.id]) return
+  const switchTo = (show) => {
+    host.innerHTML = figureFrame(
+      show ? guideSolutions[l.id]() : guideIllustration(l),
+      '放大' + (show ? '解析' : '题图') + '并标注'
+    )
+    const bar = document.createElement('div')
+    bar.className = 'field-switch explain-switch'
+    bar.setAttribute('role', 'group')
+    bar.setAttribute('aria-label', '对照题图和解析')
+    for (const [which, name] of [
+      [false, '题图'],
+      [true, '图解'],
+    ]) {
+      const b = document.createElement('button')
+      b.type = 'button'
+      b.className = 'explain-view'
+      b.setAttribute('aria-pressed', String(which === show))
+      b.textContent = name
+      b.onclick = () => {
+        if (show !== which) {
+          switchTo(which)
+          host.querySelector('.explain-view[aria-pressed=true]').focus({ preventScroll: true })
+        }
+      }
+      bar.append(b)
+    }
+    host.append(bar)
+  }
+  switchTo(true)
 }

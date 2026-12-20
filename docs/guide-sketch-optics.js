@@ -32,18 +32,62 @@
     dash(x, 8, x, 142) +
     guide(299, y - 17, a) +
     guide(299, y + 25, b, blue)
-  draw(
+  guideSteps(
     'PS131a',
-    '入射线和界面夹角 30 度，折射线和法线夹角也为 30 度',
-    () =>
-      border(175, 75) +
-      arrow(72, 15.53, 175, 75, rust, 2.25) +
-      arrow(175, 75, 210, 135.62, teal, 2.25) +
-      arc(175, 75, 44, 180, 210) +
-      arc(175, 75, 31, 60, 90, teal) +
-      t(109, 63, '30°', rust) +
-      t(191, 139, '30°', teal, 13) +
-      guide(200, 21, '法线', gray)
+    '入射光线与界面夹角为 30°，折射线与法线夹角为 30°',
+    '入射光线与法线的夹角为 60°，折射角为 30°',
+    (done) => {
+      const {
+        r,
+        ink,
+        edge,
+        sea,
+        ice,
+        rust,
+        white,
+        blue,
+        light,
+        teal,
+        pine,
+        dash,
+        dot,
+        label,
+        t,
+        arrow,
+        l,
+        arc,
+        chip,
+        xy,
+        rep,
+        p,
+      } = islandInk
+      const x = 174,
+        y = 84
+      return (
+        r(0, y, 360, 94, ice) +
+        l(0, 84, 360, 84, sea, 1.6) +
+        l(0, 86, 360, 86, white, 1.5) +
+        rep(8, (j) => l(293 + j * 8, 100, 259 + j * 8, 161, '#ccebf0', 3)) +
+        dash(x, 7, x, 173, edge, 1.25) +
+        p('M174 74H184V84', gray, 1.2) +
+        arrow(...xy(x, y, 126, 210), x, y, rust, 2.6, 9) +
+        arrow(x, y, ...xy(x, y, 91, 60), teal, 2.6, 9) +
+        arc(x, y, 53, 180, 210, rust, 1.8) +
+        arc(x, y, 43, 60, 90, teal, 1.8) +
+        t(95, 72, '30°', rust, 14) +
+        t(191, 154, '30°', teal, 13) +
+        t(200, 21, '法线', edge, 13) +
+        t(304, 64, '空气', ink) +
+        label(304, 115, '玻璃', blue, 14) +
+        (done
+          ? arc(x, y, 34, 210, 270, blue, 2.5) +
+            t(149, 40, '60°', blue) +
+            t(107, 121, '入射角', blue, 14) +
+            t(107, 144, '90° − 30°', ink, 13)
+          : '')
+      )
+    },
+    178
   )
   draw('PS131b', '以入射点为圆心，圆上两个交点到法线的垂距已知', () => {
     const x = 174,

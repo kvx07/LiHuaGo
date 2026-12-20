@@ -1004,69 +1004,7 @@ function drawChemistry(q) {
       92 + 37 * rows.length
     )
   }
-  // 立方晶胞用平行投影，未规定坐标的内部位点只列数量。
-  const cubes = {
-    'C15-2_0': ['face', '同种原子', '顶点与面心', '无其他原子'],
-    'C15-2_2': ['salt', 'X · 顶点和面心', 'Y · 棱心和体心', '另有内部 Z 位点', '8 个 · 占有率 25%'],
-    'C15-2_3': ['face', 'O²⁻ · 顶点和面心', '另有内部金属位点', '8 个 · 占有率 3/8'],
-    'C15-2_4': ['mixed', 'A · 全部顶点', 'B · 占四个面心', '另有内部 C 位点', '共 8 个，待求占比'],
-    'C15-3_0': ['empty', '立方晶胞', 'a = 400 pm', '体积以 cm³ 表示'],
-    'C15-3_2': ['empty', 'a = 0.50 nm', '4 个化学式单元', 'M = 75 g/mol'],
-    'C15-4_0': ['body', '体心立方', '标记原子球心'],
-    'C15-4_1': ['face', '面心立方', '沿面对角线相切', '棱长 a'],
-    'C15-4_2': ['salt', 'Cl⁻ · 顶点和面心', 'Na⁺ · 棱心和体心', 'a = 564 pm'],
-    'C15-4_4': ['body', 'A · 顶点球', 'B · 体心球', '仅标球心位置'],
-    'C26-1_0': ['salt', 'O²⁻ · 顶点和面心', 'M · 棱心和体心', '位点均占满'],
-  }
-  function cube(type) {
-    const xy = (a, b, c) => [20 + 120 * a + 46 * c, 52 + 120 * b - 36 * c]
-    let body =
-      line('M66 16V136H186M20 172L66 136', gray, 1.4, 'none', '5 3') +
-      line('M20 52H140V172H20ZM20 52L66 16H186V136L140 172M186 16L140 52')
-    if (key === 'C15-4_1') body += line('M20 52L140 172', clay, 1.8, 'none', '5 3')
-    if (type === 'empty') return body + text(80, 192, 'a', green)
-    for (let z of [1, 0.5, 0])
-      for (let y of [0, 0.5, 1])
-        for (let x of [0, 0.5, 1]) {
-          const m = [x, y, z].filter((a) => a === 0.5).length
-          if (m === 0 || (m === 2 && ['face', 'salt'].includes(type))) body += dot(...xy(x, y, z), 6, green)
-          if (
-            (type === 'body' && m === 3) ||
-            (type === 'salt' && m % 2) ||
-            (type === 'mixed' && m === 2 && y === 0.5)
-          )
-            body += dot(...xy(x, y, z), 6, clay)
-        }
-    return body
-  }
-  if (cubes[key]) {
-    const [type, ...lines] = cubes[key]
-    const start = 103 - (lines.length - 1) * 15
-    return svg(
-      '立方晶胞与位点分布示意',
-      cube(type) +
-        lines
-          .map(
-            (s, i) =>
-              (i === 0 && type !== 'empty'
-                ? dot(209, start + i * 30 - 5, 5, green)
-                : i === 1 && ['salt', 'mixed', 'body'].includes(type) && key !== 'C15-4_0'
-                  ? dot(209, start + i * 30 - 5, 5, clay)
-                  : '') + text(221, start + i * 30, s, ink, 13, 'start')
-          )
-          .join(''),
-      204
-    )
-  }
-  if (key === 'C15-3_4')
-    return svg(
-      '甲乙两种晶型的边长之比为四比五',
-      move(17, 34, cube('body'), 0.68) +
-        move(187, 9, cube('face'), 0.85) +
-        text(88, 184, '甲 · 每胞 2 个原子') +
-        text(272, 184, '乙 · 每胞 4 个原子'),
-      199
-    )
+
   if (key === 'C15-5_3' || key === 'C15-5_4') {
     const arms = [
       [0, -69],

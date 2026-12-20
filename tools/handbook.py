@@ -24,6 +24,7 @@ SWEEP = r"""keys=>{
     one('[data-forecast="1"]').click()
     width()
     need(leafFailed(l)&&leafDue(l)&&leafLog(l).tries===1,'failure')
+    if(guideSolutions[id])need(one('.explain-view[aria-pressed=true]')?.textContent==='图解','answer diagram')
     need(document.querySelectorAll('#guideAssess [data-forecast]:disabled').length===3,'locks')
     need(islandMath.source(one('.change-response')).includes(l.task.explanation)&&one('[data-forecast="0"]').classList.contains('valid'),'answer')
     one('[data-forecast="0"]').click()
@@ -39,6 +40,7 @@ BLIND = r"""keys=>{
   for(const id of keys){
     const l=handbook[id], r=db.recitals[l.sub]
     need(r.keys[r.index]===id,'question index')
+    need(!one('.explain-view'),'early answer view')
     need(islandMath.source(one('#recitalPrompt'))===l.task.prompt&&!one('.change-response')&&!one('.knowledge-body'),'blind')
     need([...document.querySelectorAll('[data-forecast]')].map(b=>b.dataset.forecast).join()===r.order[r.index].join(),'option order')
     width()
@@ -46,6 +48,7 @@ BLIND = r"""keys=>{
     one('[data-forecast="0"]').click()
     one('.after-reason').open=true
     need(islandMath.source(one('.knowledge-body')).includes(l.statement),'unlocked')
+    if(guideSolutions[id])need(one('.explain-view[aria-pressed=true]')?.textContent==='图解','blind answer view')
     const log=leafLog(l)
     need(!leafFailed(l)&&log.blind&&log.tries===3&&log.miss===1&&log.due===today()+1&&!log.streak,'same-day retry')
     width()
@@ -94,7 +97,7 @@ RECOVER = r"""s=>{
   need(pendingLeaves().length===n&&weekQueue()[0].leaves.length===n,'pending')
   for(let i=0;i<n;i++){
     const r=one('#checkAgain')
-    need(r.querySelector('.guide-sketch .island-fig svg'),'figure in notebook')
+    need(r.querySelector('.guide-sketch .island-fig svg')&&!r.querySelector('.explain-view'),'figure in notebook')
     r.querySelector('[data-forecast="0"]').click()
     need(r.querySelector('.change-response:not(.revise)'),'correct')
     r.querySelector('.forecast-reveal button').click()

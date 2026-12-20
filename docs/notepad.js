@@ -6,6 +6,7 @@ function figureFrame(raw, caption = '放大图示') {
   return (
     '<div class="artboard">' +
     raw +
+    crystalControls(raw) +
     btn(
       icon('expand', 15),
       'inspect',
@@ -254,4 +255,21 @@ function showDrawing(original, initial) {
   }
   window.addEventListener('resize', resize)
   modal.addEventListener('close', () => window.removeEventListener('resize', resize), { once: true })
+}
+// The figure retains its scale while non-selected positions are subdued.
+// Never expose a count, occupancy or answer through the layer controls.
+function crystalControls(raw) {
+  if (!raw.includes('data-crystal="cell"')) return ''
+  const active = inkCrystal.positions.map((s, i) => (raw.includes(`data-site="${i}"`) ? s : ''))
+  if (active.filter(Boolean).length < 2) return ''
+  const choose = (s, k) => btn(s, 'sites:' + k, '', `aria-pressed="${k === 'all'}"`)
+  return `<div class="site-tools field-switch" role="group" aria-label="突出晶胞位点">${choose('全部', 'all')}${active.map((s, k) => (s ? choose(s, k) : '')).join('')}</div>`
+}
+handlers.sites = (type, el) => {
+  const box = el.closest('.artboard')
+  if (!box) return
+  for (const b of box.querySelectorAll('.site-tools button')) b.setAttribute('aria-pressed', String(el === b))
+  for (const atom of box.querySelectorAll('[data-site]')) {
+    atom.setAttribute('opacity', type === 'all' || type === atom.dataset.site ? '1' : '.11')
+  }
 }

@@ -410,6 +410,7 @@ function viewNotebookPage(item) {
       reveal.innerHTML =
         markForecast(box, item.task, choice) +
         `<div class="actions"><button class="btn" type="button">${win ? (nextList.length ? '下一道判断' : '完成辨析') : '再答一次'}${icon(win ? 'arrow' : 'repeat', 16)}</button></div>`
+      if (item.leaf) explainDiagram(item.leaf, box)
       reveal.querySelector('button').onclick = () => {
         if (win) {
           paintNotebook()

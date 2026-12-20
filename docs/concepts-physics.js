@@ -1,6 +1,7 @@
 'use strict'
 // Skill-level diagrams are independent of the numbers and labels used in exercises.
 function conceptPhysics(s) {
+  if (fieldFigures[s.id]) return fieldLesson(s)
   const ink = '#1b3536',
     teal = '#106a60',
     rust = '#a84625',

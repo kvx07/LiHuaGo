@@ -2,6 +2,7 @@
 
 // 图中数据为独立示例。每个图解均带可访问标题与文字说明。
 function conceptChemistry(s) {
+  if (fieldFigures[s.id]) return fieldLesson(s)
   const ink = '#1b3536',
     green = '#106a60',
     red = '#b44b25',

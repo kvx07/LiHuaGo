@@ -6,6 +6,17 @@ function guideDrawing(id, title, draw, h = 150) {
   if (!handbook[id] || guidePlates[id]) throw Error('手册题图索引 ' + id)
   guidePlates[id] = () => plateKit.pic(title, draw(), h)
 }
+function guideScene(id, title, draw, h = 170) {
+  if (!handbook[id] || guidePlates[id]) throw Error('手册题图索引 ' + id)
+  guidePlates[id] = () => fieldPlate(title, draw(), h)
+}
+const guideSolutions = Object.create(null)
+// Answer figures have their own accessible descriptions. They do not enter
+// the document, the zoom pane or the worksheet until the response is locked.
+function guideSteps(id, title, solved, draw, h = 172) {
+  guideScene(id, title, () => draw(false), h)
+  guideSolutions[id] = () => fieldPlate(solved, draw(true), h)
+}
 function guideIllustration(l) {
   const raw = guidePlates[l.id]?.() || ''
   return raw && typeof pixelFigures !== 'undefined' ? pixelFigures.transform(raw) : raw
@@ -40,24 +51,57 @@ function guideFrame(l) {
     grid,
     dim,
   } = plateKit
-  guideDrawing(
+  guideSteps(
     'PB113b',
     '速度随时间从 −2 m/s 均匀增至 2 m/s',
-    () =>
-      grid(56, 27, 240, 100, 60, 25) +
-      arrow(39, 77, 322, 77, ink) +
-      arrow(56, 136, 56, 12, ink) +
-      l(56, 127, 296, 27, teal, 2.5) +
-      o(56, 127, 3.5, white, teal, 2) +
-      o(296, 27, 3.5, white, teal, 2) +
-      l(296, 27, 296, 79, blue, 1.4, '4 3') +
-      l(60, 27, 296, 27, blue, 1.4, '4 3') +
-      t(69, 18, 'v / (m·s⁻¹)', ink, 13, 'start') +
-      t(335, 82, 't / s', ink, 13) +
-      t(39, 33, '2') +
-      t(35, 132, '−2') +
-      t(41, 96, '0') +
-      t(296, 97, '4')
+    '2 秒时转向。前后位移分别为 −2 米和 +2 米，路程为两块面积绝对值之和。',
+    (done) => {
+      const {
+        grid,
+        ink,
+        teal,
+        rust,
+        edge,
+        gray,
+        dash,
+        o,
+        axis,
+        bulb,
+        l,
+        f,
+        t,
+        tag,
+        light,
+        white,
+        fog,
+        warm,
+      } = islandInk
+      return (
+        grid(55, 34, 248, 104, 62, 26) +
+        (done ? f('M55 86V138L179 86Z', '#fbdab6') + f('M179 86L303 34V86Z', '#a1dfc9') : '') +
+        axis(55, 86, 328, 11, '', '', 149, 32) +
+        l(55, 138, 303, 34, teal, 2.5) +
+        dash(303, 34, 303, 86, edge) +
+        dash(55, 34, 303, 34, edge) +
+        bulb(55, 138, 3.5, rust) +
+        bulb(303, 34, 3.5, teal) +
+        t(70, 20, 'v / (m·s⁻¹)', ink, 13, 'start') +
+        t(343, 90, 't / s', ink, 13) +
+        t(37, 39, '2') +
+        t(31, 143, '−2') +
+        t(40, 104, '0') +
+        t(303, 106, '4') +
+        (done
+          ? bulb(179, 86, 3, rust) +
+            t(179, 106, '2') +
+            tag(207, 47, '转向', ink, 13, 52) +
+            tag(89, 106, '−2 m', rust, 13, 45, warm) +
+            tag(270, 74, '+2 m', teal, 13, 45, fog) +
+            t(181, 157, '路程 = 2 + 2 = 4 m', teal, 14)
+          : '')
+      )
+    },
+    170
   )
   guideDrawing(
     'PS112c',
@@ -134,24 +178,8 @@ const guideKit = (() => {
   const box = (x, y, text = '', w = 50, h = 34, hot = false) =>
     b(x - w / 2, y - h, w, h, hot ? warm : pale, hot ? rust : teal, 2) +
     (text ? t(x, y - h / 2 + 5, text) : '')
-  const cart = (x, y, hot = false, w = 46) =>
-    g(
-      x,
-      y,
-      b(-w / 2, -23, w, 17, hot ? warm : pale, hot ? rust : teal, 3) +
-        b(-w / 2 + 5, -29, w * 0.55, 6, hot ? '#ffd599' : '#b8dac7', ink, 1) +
-        rep(2, (i) => o((i - 0.5) * w * 0.6, -5, 5, white, ink, 2))
-    )
-  const person = (x, y, k = 1, c = teal) =>
-    g(
-      x,
-      y,
-      o(0, -51, 7, warm, ink) +
-        p('M-15 -21L-9 -37Q0 -41 9 -37L15 -21M-8 -1V-20H8V-1', ink, 4) +
-        b(-9, -39, 18, 21, c, c, 5),
-      0,
-      k
-    )
+  const cart = (x, y, hot = false, w = 46) => inkMachines.cart(x, y, hot ? 'clay' : 'jade', '', w / 60)
+  const person = (x, y, k = 1, c = teal) => inkMachines.walker(x, y, 2.15 * k, c === rust ? -1 : 1)
   const axis = (x = 54, y = 119, ux = 320, uy = 20, tx = 't', ty = 'v') =>
     arrow(x - 8, y, ux, y, ink) +
     arrow(x, y + 6, x, uy, ink) +
@@ -201,25 +229,8 @@ const guideKit = (() => {
     arrow(x, y, u, v, c, 2.2) + t((x + u) / 2 + dx, (y + v) / 2 + dy, label, c)
   const band = (x, y, w, h, c = pale) => b(x, y, w, h, c, 'none', 4)
   const atom = (x, y, s, r = 12, c = teal, f = pale) => o(x, y, r, f, c) + t(x, y + 4.8, s, c, 13)
-  const flask = (x, y, f = sky) =>
-    g(
-      x,
-      y,
-      p('M-20 -29H20L29 -10Q32 -2 25 -2H-25Q-32 -2 -29 -10Z', 'none', 0, f) +
-        p('M-11 -67H-8V-49L-30 -10Q-34 0 -25 0H25Q34 0 30 -10L8 -49V-67H11', ink) +
-        l(-18, -29, 18, -29, blue, 1.2)
-    )
-  const tube = (x, y, f = sky, h = 65, w = 24, volume = 0.5) =>
-    g(
-      x,
-      y,
-      p(
-        `M${-w / 2 + 1} ${-h * volume}V${-w / 2}a${w / 2 - 1} ${w / 2 - 1} 0 0 0 ${w - 2} 0V${-h * volume}Z`,
-        'none',
-        0,
-        f
-      ) + p(`M${-w / 2 - 3} ${-h}h3V${-w / 2}a${w / 2} ${w / 2} 0 0 0 ${w} 0V${-h}h3`, ink)
-    )
+  const flask = (x, y, f = sky) => inkLab.conical(x, y, f, 0.94)
+  const tube = (x, y, f = sky, h = 65, w = 24, volume = 0.5) => inkLab.tube(x, y, f, h, w, volume)
   return {
     ...plateKit,
     draw: guideDrawing,
@@ -352,20 +363,7 @@ Object.assign(
           b(-26, -47, 52, 29, white, gray, 2) +
           guide(0, -28, formula)
       )
-    const vol = (x, y, f = sky) =>
-      g(
-        x,
-        y,
-        p(
-          'M-7 -82H7V-54C7 -39 37 -31 24 -10Q21 -4 13 -2H-13Q-21 -4 -24 -10C-37 -31 -7 -39 -7 -54Z',
-          'none',
-          0,
-          f
-        ) +
-          p('M-8 -105V-54C-8 -39 -39 -30 -25 -9Q-21 -2 -13 0H13Q21 -2 25 -9C39 -30 8 -39 8 -54V-105Z') +
-          b(-11, -111, 22, 10, solid, ink, 2) +
-          l(-13, -82, 13, -82, rust, 1.35)
-      )
+    const vol = (x, y, f = sky) => inkLab.volumetric(x, y, f)
     const gas = (x, y, s, f = pale, c = teal, w = 95, h = 52) =>
       g(x, y, b(-w / 2, -h / 2, w, h, f, c, 8) + t(0, 5, s, ink, 14))
     const bubble = (x, y, n = 6, c = blue) =>
@@ -520,19 +518,8 @@ Object.assign(
         p('M-53 0V-26Q-53 -39 -41 -39H41Q53 -39 53 -26V0', ink, 12) +
           p('M-53 0V-26Q-53 -39 -41 -39H41Q53 -39 53 -26V0', pale, 8)
       )
-    const daniell = (connected = true, right = 'Cu', cation = 'Cu²⁺', fill = aqua) => {
-      return (
-        jar(97, 122, 114, 60, sky, 0.73) +
-        jar(263, 122, 114, 60, fill, 0.73) +
-        p('M74 41V21H286V42', ink, 2) +
-        em(180, 21, 'A', 14) +
-        electrode(74, 36, 'Zn', solid, 30) +
-        electrode(286, 36, right, right === 'Cu' ? '#f8bc87' : solid, 31) +
-        guide(101, 142, 'Zn²⁺') +
-        guide(260, 142, cation) +
-        (connected ? bridge() : guide(181, 51, '移除盐桥', rust))
-      )
-    }
+    const daniell = (connected = true, right = 'Cu', cation = 'Cu²⁺') =>
+      inkLab.daniell(connected, right, cation)
     const droplet = (x, y, s, fill = sky) =>
       g(x, y, p('M-96 0Q-63 -45 0 -45Q63 -45 96 0Z', blue, 1.35, fill) + guide(0, -17, s, blue))
     const dc = (x, y) => g(x, y, b(-39, -13, 78, 26, pale, teal, 2) + guide(0, 5, '直流电源'))

@@ -224,18 +224,65 @@
     ['待检 Cl⁻', 'HCl', '观察'],
     ['可能有碳酸盐', '', '证据足够吗']
   )
-  draw(
+  guideSteps(
     'CB24a',
-    '根据模拟记录判断水溶液中引入少量钠后形成的固体',
-    () =>
-      jar(172, 116, 129, 88, aqua, 0.66) +
-      t(172, 99, 'CuSO₄ 溶液', blue) +
-      bubble(126, 77, 4) +
-      bubble(215, 77, 4) +
-      lab(64, 33, '模拟', 74) +
-      t(174, 39, '少量 Na') +
-      guide(293, 85, '固体 ？') +
-      l(267, 95, 228, 106, gray, 1.3)
+    '模拟，少量钠在足量稀硫酸铜溶液表面反应，判断产生的固体',
+    '钠与水反应，生成的氢氧根和铜离子结合为蓝色氢氧化铜沉淀。',
+    (done) => {
+      const { bench, vessel, bubbles, sediment } = inkLab
+      const {
+        ball,
+        tag,
+        layer,
+        dash,
+        sub,
+        t,
+        edge,
+        ink,
+        blue,
+        teal,
+        label,
+        gray,
+        arrow,
+        l,
+        p,
+        o,
+        white,
+        warm,
+      } = islandInk
+      return (
+        bench(142, 224, 68) +
+        vessel(
+          180,
+          142,
+          159,
+          106,
+          0.66,
+          'cu',
+          layer(
+            'surface',
+            (done ? '' : ball(51, 35, 7, 'slate')) +
+              bubbles(33, 45, 4, blue) +
+              bubbles(58, 33, 4, blue) +
+              bubbles(75, 42, 5, blue)
+          ) + (done ? sediment(3, 103, 153, 14, '#346ba8', '#174791') : '')
+        ) +
+        (done
+          ? t(180, 112, 'Cu²⁺ + 2OH⁻', ink, 14, 'middle', 650) + arrow(180, 115, 180, 129, teal, 2, 6)
+          : t(180, 112, '稀 CuSO₄ 溶液', ink, 14, 'middle', 650)) +
+        t(92, 21, done ? 'Na 先与水反应' : '少量 Na', ink, 13) +
+        p('M143 18H158L154 60', edge, 1.5) +
+        tag(279, 20, '模拟现象', teal, 13, 79, '#d9f3e9') +
+        p('M184 58L210 42H266', blue, 1.4) +
+        sub(291, 46, done ? 'H₂' : '气泡', blue) +
+        (done
+          ? t(305, 104, 'Cu(OH)₂', blue, 13) + p('M236 135L282 113H329', ink, 1.3)
+          : t(309, 106, '固体？', ink, 14) +
+            dash(240, 121, 319, 121, edge, 1.4) +
+            o(235, 121, 3.5, white, edge, 1.5))
+      )
+    },
+    162
   )
   draw(
     'CB24b',

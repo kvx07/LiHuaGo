@@ -84,7 +84,7 @@ python3 -m http.server 3000 --directory docs
 
 正文与选项中的公式使用原生 LaTeX（`$...$`、`$$...$$`，化学式用 mhchem `\ce{}`），由随站点离线分发的 KaTeX 排版。书写约定、动态渲染范围和兼容说明见[公式书写与渲染](docs/MATH.md)。`check_math.mjs` 用同一份 KaTeX 校验全部已迁移公式，浏览器端回归由 `math_ui.py` 覆盖。
 
-内容插图由 `docs/pixel-art.js` 的统一像素绘制层输出：原图生成器保留几何、标注与外层容器，仅把 SVG 内部重绘为理化岛的像素语言（暖纸底、sprite 色板、分族抖动纹理/倒角/像素球/仪表刻度与 Fusion Pixel 字体）；`viewBox` 与占位尺寸不变，不添加原图没有的外框、编号、底栏或水印。此前试行的独立手绘场景覆写已全部回退，当前**只做统一像素风格转换，不做任何单独手绘替换**。共覆盖 2039 处静态插图、39 个实验的仪器/图表视图与 161 个交互探针场景，范围、取舍与校验命令见[像素插图](docs/ART.md)。
+教学插图的实体采用像素画，坐标、矢量、化学现象颜色和刻度由题目数据控制。[平抛](https://kvx07.github.io/LiHuaGo/#/lesson/P05-2)、[晶胞均摊](https://kvx07.github.io/LiHuaGo/#/lesson/C15-2)、[酸碱滴定](https://kvx07.github.io/LiHuaGo/#/lesson/C11-4)等图解可以切换条件。部分手册题支持提交后对照题图和图解，例如[速度图像的面积](https://kvx07.github.io/LiHuaGo/#/handbook/P/PB113b)。图元、作答前后的边界和逐状态校验见[教学插图](docs/ART.md)。
 
 专项浏览器测试还包括 `mistakes.py` 错因反馈， `voyage.py` 图形与动画，`check_probes.py` 交互推演，`expedition.py` 灯塔挑战，`check_lab_art.py`、`lab_journal.py`、`lab_reports.py` 实验，`notebook.py` 错题本，`timed.py` 交卷，`revision.py` 复习，`results.py` 复盘，`storage.py` 存档与多标签页，`pairs.py` 真题对读，`archive.py` 逐题研读与检索，`sheets.py` 原卷作答与复习，`source_reader.py` 图文阅读和本机 PDF。用 `python3 tools/文件名.py` 启动，默认读取开发版。设置环境变量 `LIHUAGO_RELEASE=1` 可验证打包后的页面。
 

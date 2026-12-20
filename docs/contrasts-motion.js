@@ -204,43 +204,106 @@
   const floor = (x, y, w) =>
     p(`M${x} ${y}h${w}`, ink, 2) +
     rep(Math.floor(w / 12), (j) => l(x + 12 * j + 5, y + 1, x + 12 * j - 1, y + 7, gray, 1))
-  A['P03-1'] = (i) =>
-    i
-      ? pic(
-          '雪车在斜面上滑行，斜面对车的支持力垂直斜面向上。',
-          g(
-            174,
-            66,
-            floor(-130, 12, 260) +
-              p('M-40 -17H29Q53 -17 57 4H-27Z', teal, 1.8, pale) +
-              p('M-23 4v8h50l9 -8') +
-              arrow(1, 7, 1, -49, rust, 2),
-            18
+  A['P03-1'] = (i) => {
+    const {
+      label,
+      tag,
+      curve,
+      tile,
+      f,
+      crisp,
+      chip,
+      r,
+      ink,
+      ivory,
+      ice,
+      mint,
+      teal,
+      rust,
+      edge,
+      light,
+      white,
+      gray,
+      orange,
+      warm,
+      sub,
+      rep,
+      p,
+      l,
+      arrow,
+      g,
+      pier,
+    } = islandInk
+    const { coast, rail } = inkMachines
+    if (i) {
+      const z = (16 * Math.PI) / 180,
+        cy = (x) => 86 + (x - 175) * Math.tan(z)
+      // Contact is on the track. Force and tangent directions are orthogonal.
+      return fieldPlate(
+        '钢架雪车沿斜面下滑。支持力由接触处出发，垂直斜面。',
+        coast(143) +
+          f('M0 ' + cy(0) + 'L360 ' + cy(360) + 'V144H0Z', '#d0e8e7') +
+          l(0, cy(0), 360, cy(360), edge, 2) +
+          l(0, cy(0) + 4, 360, cy(360) + 4, white, 3) +
+          rep(6, (j) =>
+            l(30 + j * 47, cy(30 + j * 47) + 9, 47 + j * 47, cy(47 + j * 47) + 9, '#87bec4', 1.75)
           ) +
-            t(225, 26, '支持力', rust) +
-            arrow(230, 58, 282, 75) +
-            t(268, 49, '下滑', teal),
-          121
-        )
-      : pic(
-          '接力时甲推乙，接触处产生相互作用。',
-          floor(36, 94, 288) +
-            rep(2, (j) =>
-              g(
-                135 + 80 * j,
-                55,
-                o(4, -21, 10, j ? warm : pale, j ? rust : teal) +
-                  p('M4 -11L-7 13 3 21 -16 35M-7 13L22 33M0 -3L20 3 39 -2', j ? rust : teal, 5) +
-                  l(-25, 36, -9, 36, ink, 2) +
-                  l(16, 35, 32, 35, ink, 2)
-              )
-            ) +
-            l(174, 53, 210, 60, teal, 4) +
-            t(93, 58, '甲', teal, 16) +
-            t(275, 58, '乙', rust, 16) +
-            arrow(206, 14, 266, 14),
-          121
-        )
+          g(
+            175,
+            86,
+            p('M-39 -1H41L46 -6M-28 -1V-9M26 -1V-9', ink, 3) +
+              crisp(
+                p('M-50 -8H46L49 -13H-55Z', ink, 1.6, '#3c8188') +
+                  p('M-52 -13L-59 -21L-54 -23L-30 -19L-14 -24H13L30 -17V-13Z', ink, 1.4, orange) +
+                  r(-28, -19, 24, 4, ivory) +
+                  chip(21, -32, 23, 20, ink, 5) +
+                  chip(22, -31, 21, 17, white, 4) +
+                  r(31, -25, 14, 7, edge) +
+                  r(35, -24, 9, 2, '#9acdcd') +
+                  r(-59, -24, 7, 8, ink)
+              ),
+            16
+          ) +
+          arrow(175, 86, 175 + 64 * Math.sin(z), 86 - 64 * Math.cos(z), rust, 2.65) +
+          label(201, 19, '支持力', rust) +
+          arrow(233, 76, 309, 76 + 76 * Math.tan(z), teal, 2.6) +
+          label(288, 77, '下滑', teal),
+        144
+      )
+    }
+    const skater = (x, hot = false) =>
+      g(
+        x,
+        117,
+        p('M-39 -3H-10M-1 -3H30', edge, 2) +
+          p('M-31 -4L-27 -15L0 -31L18 -19L9 -8', ink, 8) +
+          p('M-31 -6L-27 -15L0 -31L18 -19L9 -8', hot ? rust : teal, 4) +
+          p('M-3 -30L16 -54L31 -53L22 -43L7 -24Z', ink, 2, hot ? orange : teal) +
+          p('M21 -48L37 -40L66 -40', ink, 7) +
+          p('M21 -48L37 -40L65 -40', hot ? orange : teal, 4) +
+          crisp(
+            chip(16, -77, 26, 23, ink, 5) +
+              chip(18, -75, 23, 19, hot ? orange : mint, 5) +
+              r(30, -66, 13, 7, ink) +
+              r(32, -65, 10, 2, ice) +
+              r(20, -73, 8, 2, ivory) +
+              r(-35, -9, 17, 6, ink) +
+              r(6, -10, 16, 7, ink)
+          )
+      )
+    return fieldPlate(
+      '短道速滑接力，后方运动员甲向前推乙，接触部位为甲的手和乙的背部',
+      r(0, 118, 360, 22, ice) +
+        l(0, 118, 360, 118, '#6695ab', 2) +
+        skater(122) +
+        skater(184, true) +
+        label(99, 54, '甲', teal, 16) +
+        label(250, 52, '乙', rust, 16) +
+        arrow(238, 24, 300, 24, teal, 2.5) +
+        sub(270, 50 + 47, '前进方向', ink),
+      140
+    )
+  }
   A['P03-2'] = (i) =>
     i
       ? pic(
@@ -343,30 +406,31 @@
             t(310, 49, '稍后', teal),
           121
         )
-  const belt = (alt) =>
-    g(
-      183,
-      alt ? 73 : 77,
-      b(-115, -8, 230, 28, pale, teal, 14) +
-        rep(2, (j) => o(j ? 101 : -101, 6, 10, white, teal)) +
-        rep(10, (j) => l(j * 20 - 92, 1, j * 20 - 85, 11, teal)) +
-        b(-30, -41, 60, 32, warm, rust) +
-        arrow(44, -21, 106, -21) +
-        t(75, -31, '带速', teal),
-      alt ? -17 : 0
-    )
-  A['P04-3'] = (i) =>
-    pic(
-      i ? '倾斜传送带向上，物块随带匀速。' : '水平传送带向右，物块随带匀速。',
-      belt(i) +
+  A['P04-3'] = (i) => {
+    const { ink, edge, gray, teal, orange, light, line, t, label, l, p, g, arc, arrow, layer } = islandInk
+    const { belt, crate } = inkMachines
+    const a = i ? -17 : 0,
+      h = i ? 88 : 89
+    const slope = Math.tan((a * Math.PI) / 180)
+    const floor = h + 27
+    return fieldPlate(
+      i ? '倾斜传送带向右上方匀速运动，物块随带匀速。' : '水平传送带向右匀速运动，物块随带匀速。',
+      g(
+        180,
+        h,
+        belt(-110, 0, 110, 24) + crate(-20, 0, 57, 33, 'ochre') + arrow(26, -15, 100, -15, teal, 2.5),
+        a
+      ) +
         (i
-          ? p('M142 106H242', gray, 1, 'none', '4 3') +
-            p('M199 89Q203 96 203 106', ink, 1) +
-            t(216, 101, 'θ') +
-            t(65, 33, '匀速上行', teal)
-          : t(96, 39, '匀速', teal)),
-      121
+          ? l(58, h + slope * (58 - 180) + 26, 312, h + slope * (58 - 180) + 26, gray, 1.4, '4 3') +
+            arc(58, h + slope * (58 - 180) + 26, 86, -17, 0, edge, 1.5) +
+            t(179, 138, 'θ', ink, 16)
+          : '') +
+        t(82, 28, i ? '匀速上行' : '水平匀速', ink) +
+        label(242, i ? 38 : 62, '带速', teal),
+      i ? 158 : 133
     )
+  }
   A['P04-4'] = (i) =>
     pic(
       i ? '板向右压缩弹簧。' : '牵引力与地面摩擦力方向相反。',
@@ -731,32 +795,36 @@
             t(164, 69, '空气阻力', rust),
           121
         )
-  A['P08-4'] = (i) =>
-    i
-      ? pic(
-          '沿斜道上滑再滑回，上滑摩擦力 4 牛，下滑 2 牛。',
-          g(
-            175,
-            75,
-            l(-126, 0, 126, 0, ink, 2) +
-              b(-102, -23, 36, 22, pale, teal) +
-              arrow(-54, -15, 91, -15, teal) +
-              arrow(91, 14, -62, 14, rust),
-            -16
-          ) +
-            t(165, 28, '上滑 3 m', teal) +
-            t(248, 96, '下滑 3 m', rust),
-          121
-        )
-      : pic(
-          '地面参考系内块走了 5 米，板走了 3 米。',
-          b(40, 74, 190, 23, pale, teal) +
-            b(40, 48, 40, 26, warm, rust) +
-            arrow(86, 61, 306, 61, rust) +
-            arrow(86, 85, 218, 85, teal) +
-            t(200, 46, '块 5 m', rust) +
-            t(278, 91, '板 3 m', teal) +
-            l(86, 60, 86, 110, gray, 1, '3 3'),
-          121
-        )
+  A['P08-4'] = (i) => {
+    const { crate, rail } = inkMachines
+    const { ink, teal, edge, rust, gray, arrow, g, label, dash, p, l, t, sub } = islandInk
+    if (i) {
+      const z = (16 * Math.PI) / 180,
+        x = (d) => 180 + d * Math.cos(z),
+        y = (d) => 79 - d * Math.sin(z)
+      return fieldPlate(
+        '固定斜道上的一次往返，上滑和下滑均为 3 米，两方向摩擦力大小分别为 4 牛和 2 牛。',
+        g(180, 79, rail(-145, 0, 145, 9) + crate(-107, 0, 41, 30, 'jade'), -16) +
+          arrow(x(-72) - 4, y(-72) - 16, x(98) - 4, y(98) - 16, teal, 2.6) +
+          arrow(x(98) + 7, y(98) + 26, x(-72) + 7, y(-72) + 26, rust, 2.6) +
+          label(123, 32, '上滑 3 m', teal) +
+          t(123, 51, '摩擦力 4 N', edge, 13) +
+          label(256, 112, '下滑 3 m', rust) +
+          t(256, 132, '摩擦力 2 N', edge, 13),
+        148
+      )
+    }
+    return fieldPlate(
+      '地面参考系内块走了 5 米，板走了 3 米。从同一竖线起比较位移。',
+      rail(31, 87, 277, 19) +
+        crate(64, 87, 43, 33, 'clay') +
+        dash(92, 39, 92, 128, gray) +
+        arrow(92, 71, 312, 71, rust, 2.4) +
+        arrow(92, 118, 224, 118, teal, 2.4) +
+        label(202, 56, '块 5 m', rust) +
+        label(272, 123, '板 3 m', teal) +
+        t(180, 22, '同向滑动　摩擦力 4 N', ink),
+      144
+    )
+  }
 })()

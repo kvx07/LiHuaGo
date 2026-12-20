@@ -47,6 +47,9 @@ const source = [
   ...files.map(read),
   read('app.js').match(/function esc\(s\)[\s\S]+?(?=function btn)/)[0],
   read('diagram-kit.js'),
+  'const handlers = Object.create(null)',
+  read('illustration.js'),
+  ...scripts.filter((s) => s.startsWith('ink-')).map(read),
   read('guide-art.js'),
   ...scripts.filter((s) => s.startsWith('guide-sketch-')).map(read),
   read('journey.js').split('function diagnosticQuestions')[0],
@@ -162,10 +165,7 @@ for (const g of refs) {
     assert(l.why.length >= 30 && l.statement.length >= 20 && l.limit.length >= 20, id)
     for (const x of [l.name, l.why, l.statement, l.limit, t.prompt, t.explanation, ...t.options]) {
       assert(
-        x.trim() === x &&
-          x &&
-          !/undefined|Infinity|\bNaN\b|[;；�]/.test(x) &&
-          !/[<>]/.test(proseOnly(x)),
+        x.trim() === x && x && !/undefined|Infinity|\bNaN\b|[;；�]/.test(x) && !/[<>]/.test(proseOnly(x)),
         id + ' ' + x
       )
     }

@@ -142,7 +142,7 @@ function chartGrid(m) {
   for (const x of [...new Set(ticks)]) {
     const xx = xVal(x)
     base +=
-      l(xx, 30, xx, 156, x === 0 ? gray : '#dfeae6', x === 0 ? 1.3 : 1) + t(xx, 174, changeFmt(x), gray, 12)
+      l(xx, 30, xx, 156, x === 0 ? gray : '#dfeae6', x === 0 ? 1.3 : 1) + t(xx, 178, changeFmt(x), gray, 12)
   }
   const point = (x) => xVal(x).toFixed(2) + ' ' + yVal(m.fn(x)).toFixed(2)
   if (m.discrete) {

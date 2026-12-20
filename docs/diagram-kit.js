@@ -110,15 +110,7 @@ const plateKit = (() => {
     rep(Math.floor(h / dy) + 1, (i) => l(x, y + i * dy, x + w, y + i * dy, pale, 1))
   const wave = (x, y, len, period, a = 12, color = teal, phase = 0) =>
     graph((i) => y - a * Math.sin(((i - x) * 2 * Math.PI) / period + phase), x, x + len, color)
-  const cup = (x, y, w = 55, h = 60, ratio = 0.65, f = sky) =>
-    g(
-      x,
-      y,
-      b(1, h * (1 - ratio), w - 2, h * ratio - 1, f, 'none', 0) +
-        p('M-4 0H0V' + (h - 3) + 'q0 3 3 3h' + (w - 6) + 'q3 0 3 -3V0h4', ink) +
-        l(2, h * (1 - ratio), w - 2, h * (1 - ratio), teal, 1.2) +
-        rep(4, (i) => l(2, (h * (i + 1)) / 5, 6 + (i % 2) * 3, (h * (i + 1)) / 5, gray, 1))
-    )
+  const cup = (x, y, w = 55, h = 60, ratio = 0.65, f = sky) => inkLab.beaker(x, y, w, h, ratio, f)
   const drop = (x, y, c = blue) =>
     g(x, y, p('M0 -8C0 -6 -5 0 -5 3a5 5 0 1 0 10 0C5 0 0 -6 0 -8Z', c, 1.4, sky))
   const split = (x = 180) => l(x, 20, x, 132, '#d2e5df', 1.2, '3 4')

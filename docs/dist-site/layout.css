@@ -12918,10 +12918,154 @@ dialog.big-picture[open] {
     color: inherit;
   }
 }
+
+/* mhchem uses a zero-advance, absolutely positioned transparent X to set
+   subscript height. Keep its ascent, but exclude that phantom's unused
+   width from scrolling at the right edge of a question on small phones. */
+.katex .rlap > .katex-inner:has(> [style*='color:transparent']:only-child) {
+  max-width: 0;
+  overflow: clip;
+}
 /* pixel-art.css */
 /* Pixel-art figure renderer: Fusion Pixel is only used inside SVG illustrations. */
 @font-face {
   font-family: 'Fusion Pixel';
   src: url('../vendor/fusion-pixel/fusion-pixel-12px-proportional-zh_hans.otf.woff2') format('woff2');
   font-display: swap;
+}
+
+svg[data-ink],
+svg [data-material] {
+  color: #173b42;
+  font-family:
+    system-ui,
+    -apple-system,
+    'PingFang SC',
+    'Noto Sans CJK SC',
+    sans-serif;
+  letter-spacing: 0;
+  text-rendering: geometricPrecision;
+}
+.field-lesson {
+  overflow: hidden;
+  width: 100%;
+  max-width: 480px;
+  margin: 14px auto;
+  color: #143c40;
+  text-align: left;
+  background: #f5faf7;
+  border: 1px solid #d6e5df;
+  border-radius: 10px;
+  break-inside: avoid;
+}
+.field-lesson figcaption {
+  font:
+    650 14px/1.5 system-ui,
+    sans-serif;
+  padding: 11px 25px 4px 16px;
+  letter-spacing: 0.02em;
+}
+.field-lesson .field-notice {
+  font:
+    450 14px/1.65 system-ui,
+    sans-serif;
+  padding: 11px 15px;
+  border-top: 1px solid #dfebe5;
+  margin: 0;
+  color: #2d5252;
+  background: #fff;
+}
+.field-lesson .field-switch {
+  border-top: 1px solid #e1ece6;
+  display: flex;
+  padding: 5px;
+  background: #fff;
+  gap: 4px;
+}
+.field-switch button {
+  font-size: 14px;
+  flex: 1;
+  line-height: 1.5;
+  padding: 6px 3px;
+  border-radius: 6px;
+  min-height: 36px;
+  font-weight: 550;
+  color: #3b5958;
+}
+.field-switch button:hover {
+  background: #f4f8f5;
+}
+.field-switch button[aria-pressed='true'] {
+  background: #e2f2eb;
+  color: #095a50;
+  font-weight: 700;
+  box-shadow: inset 0 0 0 1px #bfdfd3;
+}
+@media print {
+  .field-switch {
+    display: none !important;
+  }
+  .field-lesson {
+    border: 0;
+  }
+  svg[data-ink] {
+    print-color-adjust: exact;
+  }
+}
+
+.site-tools.field-switch {
+  display: flex;
+  flex-wrap: wrap;
+  padding: 4px;
+  background: #fff;
+  border: 1px solid #dce9e2;
+  gap: 2px;
+  border-radius: 10px;
+  margin: -6px auto 18px;
+  max-width: 480px;
+}
+.site-tools.field-switch button {
+  font-size: 13px;
+  min-width: 36px;
+}
+@media print {
+  .site-tools.field-switch {
+    display: none;
+  }
+  [data-crystal='cell'] [data-site] {
+    opacity: 1;
+  }
+}
+.artboard .field-switch {
+  position: relative;
+  z-index: 2;
+}
+
+.explain-switch {
+  display: flex;
+  gap: 4px;
+  border-radius: 9px;
+  max-width: 420px;
+  padding: 4px;
+  background: #f4f7f5;
+  margin: -7px auto 18px;
+}
+.explain-switch button[aria-pressed='true'] {
+  background: #fff;
+  border: 1px solid #cde1d6;
+  box-shadow: 0 1px 3px #195b4510;
+}
+
+.teachingfig .artboard .enlarge {
+  inset: -10px -9px 0 0;
+  width: calc(100% + 9px);
+  height: calc(100% + 10px);
+}
+.teachingfig .artboard .enlarge svg {
+  margin: 0;
+}
+.field-lesson .field-switch button {
+  flex: 1 1 auto;
+  text-wrap: balance;
+  min-width: 0;
 }
