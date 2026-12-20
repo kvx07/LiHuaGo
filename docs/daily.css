@@ -1,23 +1,5 @@
 /* Calendar and adaptive practice */
-.week > button {
-  min-width: 0;
-  min-height: 46px;
-  border-radius: 6px;
-  justify-content: center;
-  padding: 0;
-}
-.week > button:hover {
-  background: #e1ece5;
-  color: var(--deep);
-}
-.week .has-work b {
-  min-width: 22px;
-  width: auto;
-  padding: 0 3px;
-  font-size: 12px;
-  line-height: 1;
-  font-weight: 600;
-}
+
 .log-layout,
 .log-focus {
   display: grid;
@@ -452,5 +434,29 @@
   }
   .log-block .actions .btn {
     padding: 9px 13px;
+  }
+}
+.day-cell {
+  position: relative;
+}
+.day-cell .way-stamp {
+  position: absolute;
+  right: 2px;
+  bottom: 2px;
+}
+@media (max-width: 1050px) {
+  .day-cell .way-stamp {
+    width: 13px;
+    height: 13px;
+    right: 1px;
+    bottom: 1px;
+  }
+}
+@media (max-width: 430px) {
+  .log-calendar .day-cell {
+    min-height: 45px;
+  }
+  .day-cell:has(.way-stamp) {
+    padding-bottom: 6px;
   }
 }

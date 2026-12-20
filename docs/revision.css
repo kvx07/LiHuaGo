@@ -235,53 +235,147 @@ dialog.plan-dialog {
 .revision-calendar .rowhead {
   margin-bottom: 9px;
 }
+.revision-calendar h2 {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.revision-calendar h2 small {
+  font: 500 13px system-ui;
+  color: var(--muted);
+}
 .due-days {
   display: grid;
   grid-template-columns: repeat(7, minmax(0, 1fr));
-  gap: 6px;
+  border-radius: 10px;
+  gap: 3px;
+  position: relative;
 }
 .due-days > button {
+  padding: 5px 0;
   display: grid;
   justify-items: center;
-  gap: 1px;
-  border-radius: 8px;
-  padding: 7px 0;
+  gap: 2px;
+  align-content: start;
   font-variant-numeric: tabular-nums;
+  border-radius: 8px;
+  min-width: 0;
 }
-.due-days button:hover {
-  background: #f4f7f4;
+.due-days b {
+  font:
+    600 15px/27px system-ui,
+    sans-serif;
+  width: 27px;
+  height: 27px;
+  border-radius: 50%;
+  color: var(--deep);
 }
-.due-days .today {
-  background: #e7f3ed;
-}
-.due-days .today small {
-  color: #195b4d;
-  font-weight: 600;
+.due-days .today b {
+  background: #126759;
+  color: white;
 }
 .due-days small {
   font-size: 13px;
+  color: #596f6a;
+}
+.due-days button:hover {
+  background: #edf6ef;
+}
+.due-days .today {
+  background: #f0f7f1;
+}
+.due-days .today small {
+  color: #145847;
+  font-weight: 650;
 }
 .due-count {
-  font: 600 17px/1.8 system-ui;
+  font: 600 15px/1.5 system-ui;
+  color: #144e45;
+}
+.due-days .free .due-count {
+  color: #859b95;
+  font-size: 14px;
 }
 .day-chart {
-  height: 39px;
+  height: 38px;
   display: flex;
   align-items: flex-end;
-  width: 21px;
+  width: 18px;
   border-bottom: 2px solid #cbded8;
-  margin: 3px auto;
+  margin: 2px auto 0;
 }
-.day-chart > span {
+.day-chart > span,
+.day-chart i {
   display: block;
   width: 100%;
   background: #208477;
+  box-shadow:
+    inset 3px 0 #ffffff3b,
+    inset -3px 0 #154d4722;
+}
+.day-chart > span {
+  clip-path: polygon(
+    0 100%,
+    0 2px,
+    2px 2px,
+    2px 0,
+    calc(100% - 2px) 0,
+    calc(100% - 2px) 2px,
+    100% 2px,
+    100% 100%
+  );
 }
 .day-chart i {
-  display: block;
   background: #e79b4a;
-  width: 100%;
 }
+.empty-week {
+  background: linear-gradient(180deg, #f5faf6 5%, #ebf7f3 100%);
+}
+.empty-week > button {
+  min-height: 115px;
+  padding-top: 9px;
+}
+.empty-week .today {
+  background: transparent;
+}
+.empty-week button:hover {
+  background: #d7efe3;
+}
+.week-cove {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: 100%;
+  height: 57px;
+  border-radius: 0 0 10px 10px;
+  pointer-events: none;
+}
+.week-rest {
+  color: var(--muted);
+  font-size: 13px;
+  margin-top: 12px;
+}
+@media (max-width: 490px) {
+  .revision-calendar h2 {
+    font-size: 16px;
+    gap: 7px;
+  }
+  .revision-calendar h2 small,
+  .week-rest {
+    font-size: 12px;
+  }
+  .revision-calendar .rowhead .text {
+    font-size: 13px;
+  }
+  .due-days.empty-week > button {
+    min-height: 103px;
+    padding-top: 6px;
+  }
+  .week-cove {
+    height: 46px;
+  }
+}
+
 .chart-label,
 .chart-label span,
 .interval-sequence,
@@ -629,8 +723,11 @@ dialog.plan-dialog {
   }
 }
 @media (max-width: 375px) {
-  .chart-label small {
-    display: none;
+  .chart-label {
+    gap: 7px;
+  }
+  .chart-label span {
+    gap: 4px;
   }
   .revision-priority .actions {
     gap: 10px;

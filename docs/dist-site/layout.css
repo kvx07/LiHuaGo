@@ -174,12 +174,14 @@ textarea {
 nav {
   display: flex;
   align-self: stretch;
-  gap: 32px;
-  margin-left: 48px;
+  gap: clamp(24px, 2vw, 32px);
+  margin-left: 16px;
 }
 nav a {
   font-size: 15px;
-  display: grid;
+  display: inline-flex;
+  justify-content: center;
+  gap: 8px;
   align-items: center;
   position: relative;
   font-weight: 500;
@@ -1179,8 +1181,11 @@ dialog .actions {
     gap: 16px;
   }
   nav {
-    margin-left: 12px;
-    gap: 23px;
+    margin-left: 5px;
+    gap: 18px;
+  }
+  nav a {
+    gap: 6px;
   }
   .story {
     width: 57%;
@@ -1310,11 +1315,12 @@ dialog .actions {
     order: 5;
     flex-basis: 100%;
     margin-left: 0;
-    justify-content: space-between;
-    gap: 7px;
+    justify-content: space-around;
+    gap: 2px;
   }
   nav a {
-    height: 45px;
+    height: 54px;
+    flex: 1 0 auto;
   }
   .top .subtle {
     display: none;
@@ -2716,42 +2722,79 @@ dialog .actions {
 .logbook .stat {
   gap: 4px;
 }
+.checkin {
+  margin-bottom: 7px;
+  background: #f4f8f4;
+  padding: 10px 8px 5px;
+  border-radius: 10px;
+}
+.stamp-head {
+  margin: 0 5px 4px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  color: #506c64;
+  font-size: 12px;
+  line-height: 1.5;
+  gap: 5px;
+}
+.stamp-head b {
+  font-weight: 600;
+  color: var(--deep);
+  white-space: nowrap;
+}
 .week {
   display: grid;
   grid-template-columns: repeat(7, minmax(0, 1fr));
-  margin-bottom: 12px;
-  background: var(--paper);
-  padding: 12px 4px;
-  border-radius: 9px;
 }
 .week > button {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 2px;
   align-items: center;
-  text-align: center;
+  justify-content: center;
   font-size: 12px;
-  color: #59716b;
+  min-width: 0;
+  min-height: 50px;
+  color: #526a65;
+  border-radius: 6px;
+}
+.week > button:hover {
+  background: #e1ece5;
+  color: var(--deep);
 }
 .week b {
   display: grid;
   place-items: center;
-  color: white;
-  width: 21px;
-  height: 21px;
-  border-radius: 5px;
-  background: #e2eae5;
+  width: 24px;
+  height: 24px;
+}
+.week button:not(.has-work, .this-day) b:before {
+  content: '';
+  box-sizing: border-box;
+  width: 17px;
+  height: 17px;
+  border-radius: 50%;
+  background: #e4ede6;
+  border: 1px dashed #a1bab1;
 }
 .week .this-day {
-  font-weight: 650;
   color: var(--accent);
+  font-weight: 700;
+  background: #deefe5;
 }
-.week .this-day b {
-  box-shadow: inset 0 0 0 2px var(--accent);
+@media (min-width: 731px) and (max-width: 907px) {
+  .checkin {
+    padding-inline: 3px;
+  }
+  .stamp-head {
+    margin-inline: 2px;
+  }
+  .stamp-head span {
+    font-size: 11px;
+  }
 }
-.week .has-work b {
-  background: var(--accent);
-}
+
 .daily-link {
   width: 100%;
   display: flex;
@@ -7572,53 +7615,147 @@ dialog.plan-dialog {
 .revision-calendar .rowhead {
   margin-bottom: 9px;
 }
+.revision-calendar h2 {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.revision-calendar h2 small {
+  font: 500 13px system-ui;
+  color: var(--muted);
+}
 .due-days {
   display: grid;
   grid-template-columns: repeat(7, minmax(0, 1fr));
-  gap: 6px;
+  border-radius: 10px;
+  gap: 3px;
+  position: relative;
 }
 .due-days > button {
+  padding: 5px 0;
   display: grid;
   justify-items: center;
-  gap: 1px;
-  border-radius: 8px;
-  padding: 7px 0;
+  gap: 2px;
+  align-content: start;
   font-variant-numeric: tabular-nums;
+  border-radius: 8px;
+  min-width: 0;
 }
-.due-days button:hover {
-  background: #f4f7f4;
+.due-days b {
+  font:
+    600 15px/27px system-ui,
+    sans-serif;
+  width: 27px;
+  height: 27px;
+  border-radius: 50%;
+  color: var(--deep);
 }
-.due-days .today {
-  background: #e7f3ed;
-}
-.due-days .today small {
-  color: #195b4d;
-  font-weight: 600;
+.due-days .today b {
+  background: #126759;
+  color: white;
 }
 .due-days small {
   font-size: 13px;
+  color: #596f6a;
+}
+.due-days button:hover {
+  background: #edf6ef;
+}
+.due-days .today {
+  background: #f0f7f1;
+}
+.due-days .today small {
+  color: #145847;
+  font-weight: 650;
 }
 .due-count {
-  font: 600 17px/1.8 system-ui;
+  font: 600 15px/1.5 system-ui;
+  color: #144e45;
+}
+.due-days .free .due-count {
+  color: #859b95;
+  font-size: 14px;
 }
 .day-chart {
-  height: 39px;
+  height: 38px;
   display: flex;
   align-items: flex-end;
-  width: 21px;
+  width: 18px;
   border-bottom: 2px solid #cbded8;
-  margin: 3px auto;
+  margin: 2px auto 0;
 }
-.day-chart > span {
+.day-chart > span,
+.day-chart i {
   display: block;
   width: 100%;
   background: #208477;
+  box-shadow:
+    inset 3px 0 #ffffff3b,
+    inset -3px 0 #154d4722;
+}
+.day-chart > span {
+  clip-path: polygon(
+    0 100%,
+    0 2px,
+    2px 2px,
+    2px 0,
+    calc(100% - 2px) 0,
+    calc(100% - 2px) 2px,
+    100% 2px,
+    100% 100%
+  );
 }
 .day-chart i {
-  display: block;
   background: #e79b4a;
-  width: 100%;
 }
+.empty-week {
+  background: linear-gradient(180deg, #f5faf6 5%, #ebf7f3 100%);
+}
+.empty-week > button {
+  min-height: 115px;
+  padding-top: 9px;
+}
+.empty-week .today {
+  background: transparent;
+}
+.empty-week button:hover {
+  background: #d7efe3;
+}
+.week-cove {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: 100%;
+  height: 57px;
+  border-radius: 0 0 10px 10px;
+  pointer-events: none;
+}
+.week-rest {
+  color: var(--muted);
+  font-size: 13px;
+  margin-top: 12px;
+}
+@media (max-width: 490px) {
+  .revision-calendar h2 {
+    font-size: 16px;
+    gap: 7px;
+  }
+  .revision-calendar h2 small,
+  .week-rest {
+    font-size: 12px;
+  }
+  .revision-calendar .rowhead .text {
+    font-size: 13px;
+  }
+  .due-days.empty-week > button {
+    min-height: 103px;
+    padding-top: 6px;
+  }
+  .week-cove {
+    height: 46px;
+  }
+}
+
 .chart-label,
 .chart-label span,
 .interval-sequence,
@@ -7966,8 +8103,11 @@ dialog.plan-dialog {
   }
 }
 @media (max-width: 375px) {
-  .chart-label small {
-    display: none;
+  .chart-label {
+    gap: 7px;
+  }
+  .chart-label span {
+    gap: 4px;
   }
   .revision-priority .actions {
     gap: 10px;
@@ -12796,25 +12936,7 @@ dialog.big-picture[open] {
 }
 /* daily.css */
 /* Calendar and adaptive practice */
-.week > button {
-  min-width: 0;
-  min-height: 46px;
-  border-radius: 6px;
-  justify-content: center;
-  padding: 0;
-}
-.week > button:hover {
-  background: #e1ece5;
-  color: var(--deep);
-}
-.week .has-work b {
-  min-width: 22px;
-  width: auto;
-  padding: 0 3px;
-  font-size: 12px;
-  line-height: 1;
-  font-weight: 600;
-}
+
 .log-layout,
 .log-focus {
   display: grid;
@@ -13251,6 +13373,30 @@ dialog.big-picture[open] {
     padding: 9px 13px;
   }
 }
+.day-cell {
+  position: relative;
+}
+.day-cell .way-stamp {
+  position: absolute;
+  right: 2px;
+  bottom: 2px;
+}
+@media (max-width: 1050px) {
+  .day-cell .way-stamp {
+    width: 13px;
+    height: 13px;
+    right: 1px;
+    bottom: 1px;
+  }
+}
+@media (max-width: 430px) {
+  .log-calendar .day-cell {
+    min-height: 45px;
+  }
+  .day-cell:has(.way-stamp) {
+    padding-bottom: 6px;
+  }
+}
 /* math.css */
 /* Native LaTeX typesetting (KaTeX). Kept last so formulas fit the island theme. */
 .math-inline {
@@ -13562,4 +13708,118 @@ svg [data-material] {
   margin: 0;
   border: none;
   border-radius: 9px 9px 0 0;
+}
+/* wayfinding.css */
+/* Compact sprites keep labels visible, including on a 320px screen. */
+.waymark {
+  display: block;
+  flex: none;
+  pointer-events: none;
+}
+#mast nav a:not([aria-current], :hover, :focus-visible) .waymark {
+  opacity: 0.89;
+  filter: saturate(0.63);
+}
+@media (min-width: 1150px) {
+  .top nav {
+    margin-left: 40px;
+  }
+}
+@media (min-width: 731px) and (max-width: 1000px) {
+  .top {
+    gap: 10px;
+  }
+  .top nav {
+    margin-left: 4px;
+    gap: 14px;
+  }
+  .top nav a {
+    font-size: 14px;
+    gap: 5px;
+  }
+  .subjects button {
+    min-width: auto;
+    padding-inline: 10px;
+  }
+}
+@media (min-width: 731px) and (max-width: 884px), (max-width: 566px) {
+  #mast nav a {
+    flex-direction: column;
+    gap: 4px;
+    line-height: 1.35;
+    font-size: 13px;
+  }
+}
+@media (min-width: 731px) and (max-width: 884px) {
+  .top nav {
+    flex: 1;
+    justify-content: space-around;
+    gap: 8px;
+  }
+  .top nav + .spacer {
+    display: none;
+  }
+  .top nav a {
+    flex: 1 0 auto;
+    min-height: 62px;
+  }
+}
+@media (max-width: 566px) {
+  #mast .top {
+    padding-top: 7px;
+    row-gap: 1px;
+  }
+  #mast nav {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 0;
+  }
+  #mast nav a {
+    padding-bottom: 3px;
+  }
+  #mast nav a[aria-current]:after {
+    left: 13%;
+    right: 13%;
+  }
+}
+@media (max-width: 349px) {
+  #mast nav a {
+    font-size: 12px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  body:not(.still) #mast nav a:is(:hover, :focus-visible) .waymark,
+  body:not(.still) button:hover .way-stamp {
+    animation: mark-hop 380ms steps(6, end) 1;
+  }
+  body:not(.still) #mast nav a:is(:hover, :focus-visible) :is(.way-course, .way-review, .way-exams) {
+    animation-name: mark-tilt;
+  }
+}
+@keyframes mark-hop {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  30% {
+    transform: translateY(-3px);
+  }
+  64% {
+    transform: translateY(0);
+  }
+  81% {
+    transform: translateY(-1px);
+  }
+}
+@keyframes mark-tilt {
+  0%,
+  100% {
+    transform: rotate(0);
+  }
+  32% {
+    transform: rotate(-11deg);
+  }
+  72% {
+    transform: rotate(7deg);
+  }
 }

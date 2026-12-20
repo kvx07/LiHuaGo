@@ -149,7 +149,7 @@ function daysGrid(rows, chosen) {
               ? stamp.getUTCMonth() + 1 + '月'
               : stamp.getUTCDate()
         return btn(
-          text,
+          `<span>${text}</span>${count ? waymark('stamp', 16) : ''}`,
           'chooseDay:' + row.day,
           'day-cell tone' + strength,
           `aria-pressed="${chosen === row.day}" title="${activityDescription(row)}" aria-label="${activityDescription(row)}"`
@@ -220,10 +220,10 @@ pages.log = (s, d) => {
     n = active.filter(complete).length,
     stable = active.filter(mastered).length
   $('app').innerHTML =
-    `${title(subjects[sub] + '学习记录', `近 28 天里，有 ${days} 天提交过作答或回忆。`, `<div class="actions">${btn('训练报告' + icon('chart', 15), 'report', 'btn')}${btn('复习日程' + icon('right', 15), 'go:review', 'text')}</div>`)}
+    `${title(subjects[sub] + '学习记录', `近 28 天已学习 ${days} 天。提交作答或口述回忆后自动打卡。`, `<div class="actions">${btn('训练报告' + icon('chart', 15), 'report', 'btn')}${btn('复习日程' + icon('right', 15), 'go:review', 'text')}</div>`)}
   <div class="log-layout">
     <section class="surface log-block log-days">
-      <header><h2>${pixelArt('calendar', 30)}最近四周</h2>
+      <header><h2>${pixelArt('calendar', 30)}近四周打卡</h2>
       ${btn('回到今天', 'chooseDay:' + now, 'text')}</header>
       ${daysGrid(rows, sel.day)}
       <div id="logDay" aria-live="polite">${dayActivity(sel)}</div>

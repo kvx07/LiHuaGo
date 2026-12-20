@@ -332,42 +332,79 @@
 .logbook .stat {
   gap: 4px;
 }
+.checkin {
+  margin-bottom: 7px;
+  background: #f4f8f4;
+  padding: 10px 8px 5px;
+  border-radius: 10px;
+}
+.stamp-head {
+  margin: 0 5px 4px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  color: #506c64;
+  font-size: 12px;
+  line-height: 1.5;
+  gap: 5px;
+}
+.stamp-head b {
+  font-weight: 600;
+  color: var(--deep);
+  white-space: nowrap;
+}
 .week {
   display: grid;
   grid-template-columns: repeat(7, minmax(0, 1fr));
-  margin-bottom: 12px;
-  background: var(--paper);
-  padding: 12px 4px;
-  border-radius: 9px;
 }
 .week > button {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 2px;
   align-items: center;
-  text-align: center;
+  justify-content: center;
   font-size: 12px;
-  color: #59716b;
+  min-width: 0;
+  min-height: 50px;
+  color: #526a65;
+  border-radius: 6px;
+}
+.week > button:hover {
+  background: #e1ece5;
+  color: var(--deep);
 }
 .week b {
   display: grid;
   place-items: center;
-  color: white;
-  width: 21px;
-  height: 21px;
-  border-radius: 5px;
-  background: #e2eae5;
+  width: 24px;
+  height: 24px;
+}
+.week button:not(.has-work, .this-day) b:before {
+  content: '';
+  box-sizing: border-box;
+  width: 17px;
+  height: 17px;
+  border-radius: 50%;
+  background: #e4ede6;
+  border: 1px dashed #a1bab1;
 }
 .week .this-day {
-  font-weight: 650;
   color: var(--accent);
+  font-weight: 700;
+  background: #deefe5;
 }
-.week .this-day b {
-  box-shadow: inset 0 0 0 2px var(--accent);
+@media (min-width: 731px) and (max-width: 907px) {
+  .checkin {
+    padding-inline: 3px;
+  }
+  .stamp-head {
+    margin-inline: 2px;
+  }
+  .stamp-head span {
+    font-size: 11px;
+  }
 }
-.week .has-work b {
-  background: var(--accent);
-}
+
 .daily-link {
   width: 100%;
   display: flex;

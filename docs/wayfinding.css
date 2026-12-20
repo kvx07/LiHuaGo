@@ -1,0 +1,113 @@
+/* Compact sprites keep labels visible, including on a 320px screen. */
+.waymark {
+  display: block;
+  flex: none;
+  pointer-events: none;
+}
+#mast nav a:not([aria-current], :hover, :focus-visible) .waymark {
+  opacity: 0.89;
+  filter: saturate(0.63);
+}
+@media (min-width: 1150px) {
+  .top nav {
+    margin-left: 40px;
+  }
+}
+@media (min-width: 731px) and (max-width: 1000px) {
+  .top {
+    gap: 10px;
+  }
+  .top nav {
+    margin-left: 4px;
+    gap: 14px;
+  }
+  .top nav a {
+    font-size: 14px;
+    gap: 5px;
+  }
+  .subjects button {
+    min-width: auto;
+    padding-inline: 10px;
+  }
+}
+@media (min-width: 731px) and (max-width: 884px), (max-width: 566px) {
+  #mast nav a {
+    flex-direction: column;
+    gap: 4px;
+    line-height: 1.35;
+    font-size: 13px;
+  }
+}
+@media (min-width: 731px) and (max-width: 884px) {
+  .top nav {
+    flex: 1;
+    justify-content: space-around;
+    gap: 8px;
+  }
+  .top nav + .spacer {
+    display: none;
+  }
+  .top nav a {
+    flex: 1 0 auto;
+    min-height: 62px;
+  }
+}
+@media (max-width: 566px) {
+  #mast .top {
+    padding-top: 7px;
+    row-gap: 1px;
+  }
+  #mast nav {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 0;
+  }
+  #mast nav a {
+    padding-bottom: 3px;
+  }
+  #mast nav a[aria-current]:after {
+    left: 13%;
+    right: 13%;
+  }
+}
+@media (max-width: 349px) {
+  #mast nav a {
+    font-size: 12px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  body:not(.still) #mast nav a:is(:hover, :focus-visible) .waymark,
+  body:not(.still) button:hover .way-stamp {
+    animation: mark-hop 380ms steps(6, end) 1;
+  }
+  body:not(.still) #mast nav a:is(:hover, :focus-visible) :is(.way-course, .way-review, .way-exams) {
+    animation-name: mark-tilt;
+  }
+}
+@keyframes mark-hop {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  30% {
+    transform: translateY(-3px);
+  }
+  64% {
+    transform: translateY(0);
+  }
+  81% {
+    transform: translateY(-1px);
+  }
+}
+@keyframes mark-tilt {
+  0%,
+  100% {
+    transform: rotate(0);
+  }
+  32% {
+    transform: rotate(-11deg);
+  }
+  72% {
+    transform: rotate(7deg);
+  }
+}

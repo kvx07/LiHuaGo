@@ -43,28 +43,45 @@ function weekDayLabel(day) {
 }
 function dayBar(queue) {
   const days = queue.slice(0, 7)
-  const max = Math.max(1, ...days.map((d) => d.total))
-  return `<div class="due-days" role="group" aria-label="未来七天复习安排">
-  ${days
-    .map(({ d, qs, lesson, exam, original, scenarios, leaves, total, date }) => {
-      const title = `${dayStamp(today() + d)}　练习 ${qs.length} 题，原理 ${lesson.length} 项，真题口述 ${exam.length} 项，原卷 ${original.length} 题，综合变式 ${scenarios.length} 题，手册自测 ${leaves.length} 条`
-      return btn(
-        `<small>${weekDayLabel(d)}</small>
-    <span class="due-count">${total || '—'}</span>
-    <div class="day-chart"><span style="height:${total ? Math.max(12, (total / max) * 100) : 0}%"><i style="height:${total ? ((lesson.length + exam.length) / total) * 100 : 0}%"></i></span></div>
-    <small>${date.getUTCMonth() + 1}/${date.getUTCDate()}</small>`,
-        'dayQueue:' + d,
-        d === 0 ? 'today' : '',
-        `title="${esc(title)}" aria-label="${esc(title)}"`
-      )
-    })
-    .join('')}</div>
-  <div class="chart-label"><span>练习与自测</span><span>口述回忆</span><small>数字为到期项数</small></div>`
+  const max = Math.max(...days.map((d) => d.total))
+  const sum = days.reduce((n, d) => n + d.total, 0)
+  const first = queue.find((d) => d.total)
+  const hint = first ? `下次复习在 ${dayStamp(today() + first.d)}。` : '完成练习后，这里会显示下次复习日期。'
+  return `<div class="due-days${sum ? '' : ' empty-week'}" role="group" aria-label="未来七天复习安排">
+   ${days
+     .map(({ d, qs, lesson, exam, original, scenarios, leaves, total, date }) => {
+       const parts = [
+         [qs.length, '道练习'],
+         [lesson.length, '项原理'],
+         [exam.length, '道真题回忆'],
+         [original.length, '道原卷选择题'],
+         [scenarios.length, '道综合题'],
+         [leaves.length, '条手册自测'],
+       ].filter((x) => x[0])
+       const title =
+         dayStamp(today() + d) +
+         '，' +
+         (parts.length ? parts.map(([n, label]) => n + label).join('、') : '暂无复习任务')
+       const chart = sum
+         ? `<div class="day-chart" aria-hidden="true">${total ? `<span style="height:${Math.max(9, (total / max) * 100)}%"><i style="height:${(100 * (lesson.length + exam.length)) / total}%"></i></span>` : ''}</div><span class="due-count">${total || '–'}</span>`
+         : ''
+       return btn(
+         `<small>${weekDayLabel(d)}</small><b>${date.getUTCDate()}</b>${chart}`,
+         'dayQueue:' + d,
+         (d === 0 ? 'today ' : '') + (total ? 'booked' : 'free'),
+         `title="${esc(title)}" aria-label="${esc(title)}"${!d ? ' aria-current="date"' : ''}`
+       )
+     })
+     .join('')}${!sum ? calendarCove() : ''}</div>
+   ${sum ? `<div class="chart-label"><span>练习与自测</span><span>口述回忆</span><small>共 ${sum} 项</small></div>` : `<p class="week-rest">${hint}</p>`}`
 }
 function upcomingPanel(queue) {
+  const next = queue[6].date,
+    now = queue[0].date
+  const dateLabel = (a) => a.getUTCMonth() + 1 + '/' + a.getUTCDate()
   return `<section class="revision-calendar"><div class="rowhead">
-   <h2>未来 7 天</h2>${btn('全部日程' + icon('right', 15), 'calendar', 'text')}</div>
-   ${dayBar(queue)}</section>`
+   <h2>未来 7 天 <small>${dateLabel(now)} – ${dateLabel(next)}</small></h2>
+   ${btn('全部日程' + icon('right', 15), 'calendar', 'text')}</div>${dayBar(queue)}</section>`
 }
 function todayReview(queue) {
   const run = currentRun()

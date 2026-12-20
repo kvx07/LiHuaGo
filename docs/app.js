@@ -199,8 +199,10 @@ function render(scroll = true) {
                 ? 'aria-current="page"'
                 : '') +
               '>' +
+              waymark(k) +
+              '<span>' +
               label +
-              '</a>'
+              '</span></a>'
           )
           .join('') +
         '</nav><div class="spacer"></div><div class="subjects">' +

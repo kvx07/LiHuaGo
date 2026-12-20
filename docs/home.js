@@ -76,18 +76,23 @@ function mapCard(s, i) {
   )
 }
 function activityWeek(rows) {
-  return `<div class="week" aria-label="最近七天答题记录">${rows
+  const count = rows.filter((row) => row.total + row.voice > 0).length,
+    earned = rows.at(-1).total + rows.at(-1).voice > 0
+  const state = earned ? '今日已打卡' : '作答后自动点亮'
+  return `<div class="checkin"><div class="stamp-head"><b>近 7 天打卡 ${count} 天</b><span>${state}</span></div><div class="week" role="group" aria-label="近七天学习打卡，点日期查看明细">${rows
     .map((row, j) => {
-      const title = activityDescription(row)
+      const title = activityDescription(row),
+        worked = row.total + row.voice > 0
       const name = j === 6 ? '今' : '日一二三四五六'[new Date(row.day * 86400000).getUTCDay()]
       return btn(
-        `<span>${name}</span><b>${row.total || (row.voice ? icon('check', 14) : '')}</b>`,
+        `<span>${name}</span><b aria-hidden="true">${worked ? waymark('stamp', 24) : j === 6 ? waymark('pennant', 21) : ''}</b>`,
         'go:log/' + ss() + '/' + row.day,
-        (row.total + row.voice ? 'has-work ' : '') + (j === 6 ? 'this-day' : ''),
-        `title="${title}" aria-label="${title}"`
+        (worked ? 'has-work ' : '') + (j === 6 ? 'this-day' : ''),
+        `title="${esc(title)}" aria-label="${esc(title)}${worked ? '，已打卡' : ''}"` +
+          (j === 6 ? ' aria-current="date"' : '')
       )
     })
-    .join('')}</div>`
+    .join('')}</div></div>`
 }
 function homeLog() {
   const sub = ss()

@@ -173,12 +173,14 @@ textarea {
 nav {
   display: flex;
   align-self: stretch;
-  gap: 32px;
-  margin-left: 48px;
+  gap: clamp(24px, 2vw, 32px);
+  margin-left: 16px;
 }
 nav a {
   font-size: 15px;
-  display: grid;
+  display: inline-flex;
+  justify-content: center;
+  gap: 8px;
   align-items: center;
   position: relative;
   font-weight: 500;
@@ -1178,8 +1180,11 @@ dialog .actions {
     gap: 16px;
   }
   nav {
-    margin-left: 12px;
-    gap: 23px;
+    margin-left: 5px;
+    gap: 18px;
+  }
+  nav a {
+    gap: 6px;
   }
   .story {
     width: 57%;
@@ -1309,11 +1314,12 @@ dialog .actions {
     order: 5;
     flex-basis: 100%;
     margin-left: 0;
-    justify-content: space-between;
-    gap: 7px;
+    justify-content: space-around;
+    gap: 2px;
   }
   nav a {
-    height: 45px;
+    height: 54px;
+    flex: 1 0 auto;
   }
   .top .subtle {
     display: none;
