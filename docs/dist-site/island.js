@@ -51768,6 +51768,1293 @@ handlers.showWork = (el) => {
       253
     )
   }
+
+  // C12 · Electron arrows are confined to metal leads. In source mode,
+  // electrons leave one terminal and return to the other. Their direction
+  // through the source is intentionally not drawn.
+  function leads(a, b, { top = 70, dir = 0, y = 32, source = 0, name = '负载' } = {}) {
+    const rail = (x, u, positive) => {
+      const c = source ? (positive ? brick : blue) : gray
+      const d = `M${x} ${top}V${y}H${u}`
+      const lo = Math.min(x, u) + 5,
+        hi = Math.max(x, u) - 5
+      return (
+        p(d, ink, 5) +
+        p(d, c, 2.6) +
+        (dir
+          ? arrow(dir > 0 ? lo : hi, y, dir > 0 ? hi : lo, y, sun, 3, 9) +
+            t((lo + hi) / 2, y - 10, 'e⁻', brick, 14)
+          : '')
+      )
+    }
+    return (
+      rail(a, 135, source > 0) +
+      rail(b, 225, source < 0) +
+      panel(134, y - 18, 92, 36, steel, 5) +
+      chip(139, y - 13, 82, 26, ink, 2) +
+      (source
+        ? t(151, y + 5, source > 0 ? '+' : '−', source > 0 ? peach : sea, 16) +
+          t(209, y + 5, source > 0 ? '−' : '+', source > 0 ? sea : peach, 16) +
+          t(180, y + 5, '电源', white, 14)
+        : t(180, y + 5, name, mint, 14)) +
+      rep(2, (j) => r(135 + 86 * j, y - 5, 4, 10, honey))
+    )
+  }
+  function electrode(x, y, bottom, col = graphite, w = 24, porous = false) {
+    return (
+      panel(x - w / 2, y, w, bottom - y, col) +
+      (porous
+        ? rep(Math.floor((bottom - y - 16) / 10), (j) => r(x - w / 2 + 4, y + 9 + j * 10, w - 8, 3, col[1]))
+        : '') +
+      panel(x - 8, y - 5, 16, 11, steel) +
+      r(x - 4, y - 2, 7, 2, white)
+    )
+  }
+  function separator(x, y, h, col = 'azure') {
+    return (
+      panel(x - 8, y, 16, h, col) + rep(Math.floor((h - 6) / 8), (j) => r(x - 8, y + 5 + 8 * j, 16, 3, ivory))
+    )
+  }
+  function bipolar(n, p, y = 66) {
+    return (
+      pad(32, y, '负极', 47, brick) +
+      cell(201, y, 284, n, ink, warm, 15) +
+      pad(32, y + 42, '正极', 47, pine) +
+      cell(201, y + 42, 284, p, ink, fog, 15)
+    )
+  }
+  function fuelPanel({
+    left = 'H₂',
+    right = 'O₂',
+    middle = '碱性电解质',
+    dir = 0,
+    membrane = false,
+    charge = '',
+    motion = 0,
+  } = {}) {
+    return (
+      leads(82, 278, { dir }) +
+      panel(10, 75, 340, 108, steel, 6) +
+      chip(16, 81, 328, 96, '#f7faf4', 3) +
+      r(94, 81, 172, 96, seaGlass) +
+      electrode(82, 66, 182, graphite, 24, true) +
+      electrode(278, 66, 182, graphite, 24, true) +
+      (membrane ? separator(180, 76, 105) : '') +
+      pad(180, 114, middle, 141) +
+      t(43, 107, left, ink, 15) +
+      t(316, 107, right, ink, 15) +
+      pair(43, 139, pearl, 10) +
+      pair(316, 139, 'rose', 11) +
+      (motion ? arrow(motion > 0 ? 111 : 249, 154, motion > 0 ? 249 : 111, 154, teal, 3.5, 10) : '') +
+      (charge ? cell(180, 147, 57, charge, pine, fog, 15) : '')
+    )
+  }
+  {
+    function bridge(done) {
+      const d = 'M130 165V86H230V165'
+      return (
+        leads(53, 307, { dir: done ? 1 : 0 }) +
+        vessel(90, 186, 139, 90, 0.72, 'water', '', false) +
+        vessel(270, 186, 139, 90, 0.72, 'cu', '', false) +
+        electrode(53, 67, 176, zinc, 28) +
+        electrode(307, 67, 176, copper, 28) +
+        p(d, steel[1], 17) +
+        p(d, ivory, 13) +
+        p(d, '#f4d691', 9) +
+        t(180, 71, '盐桥', edge) +
+        label(53, 89, 'Zn', ink) +
+        label(307, 89, 'Cu', ink) +
+        label(94, 151, 'Zn²⁺', ink, 14) +
+        label(264, 151, 'Cu²⁺', ink, 14) +
+        (done
+          ? arrow(130, 109, 130, 158, teal, 3, 8) +
+            arrow(230, 109, 230, 158, teal, 3, 8) +
+            t(91, 215, '阴离子进入负极室', brick) +
+            t(269, 215, '阳离子进入正极室', pine)
+          : band(219, 'Zn + Cu²⁺ → Zn²⁺ + Cu'))
+      )
+    }
+    workFigure(
+      'C12-1_0',
+      '锌铜原电池，总反应为锌和铜离子生成锌离子和铜，判断外电路电子方向',
+      (i) => {
+        if (i !== 1) return bridge(i === 2)
+        return (
+          caption(23, '从总反应中分别追踪锌和铜') +
+          each(
+            [
+              ['Zn', 'Zn²⁺', '失去', zinc],
+              ['Cu²⁺', 'Cu', '得到', copper],
+            ],
+            ([a, b, c, col], j) => {
+              const y = 69 + j * 77
+              return (
+                atomSymbol(41, y, a, col, 19) +
+                arrow(71, y, 149, y, edge) +
+                atomSymbol(179, y, b, col, 19) +
+                t(240, y + 5, c, j ? pine : brick) +
+                eGroup(284, y, 2, 27, 10)
+              )
+            }
+          ) +
+          band(216, 'Zn 被氧化，Cu²⁺ 被还原', true)
+        )
+      },
+      [
+        [
+          '谁失电子',
+          raw`锌从零价升到 $+2$ 价，失去电子，在负极发生氧化反应。铜离子得到电子，在正极还原为铜。`,
+        ],
+        ['沿导线追踪', '电子由锌极经外电路到达铜极。盐桥中阴、阳离子分别向负极室和正极室迁移，使电路连通。'],
+      ],
+      241
+    )
+    workFigure(
+      'C12-1_1',
+      '碱性氢氧燃料电池放电，写出氢气一极的反应',
+      (i) => {
+        if (!i) return fuelPanel() + caption(213, '放电时，氢气一极发生什么反应？')
+        if (i === 1)
+          return (
+            caption(23, '只追踪来自 H₂ 的两个氢原子') +
+            stickPair(62, 97, 'H', 'H', 1, 1.16) +
+            arrow(112, 97, 224, 97, teal, 2.3, 8) +
+            atomSymbol(255, 97, 'H', pearl, 13) +
+            atomSymbol(302, 97, 'H', pearl, 13) +
+            t(60, 150, '氢气中　0 价', edge) +
+            t(272, 150, '水中　+1 价', edge) +
+            eGroup(156, 69, 2, 26, 9) +
+            caption(205, '两个氢原子合计失去 2 个电子', brick, 14)
+          )
+        return (
+          caption(23, '碱性介质中，用 OH⁻ 和 H₂O 配平') +
+          cell(89, 81, 142, 'H₂ + 2OH⁻', ink, ice, 16) +
+          arrowGap(163, 76, 33) +
+          cell(269, 81, 142, '2H₂O + 2e⁻', ink, fog, 16) +
+          rep(2, (j) => {
+            const x = 89 + 180 * j
+            return t(x, 125, '4 H　2 O', edge) + t(x, 157, '电荷数之和 −2', pine)
+          }) +
+          band(210, '负极　H₂ + 2OH⁻ → 2H₂O + 2e⁻', true)
+        )
+      },
+      [
+        [
+          '先确定电子一侧',
+          raw`氢气被氧化，电子写在生成物一侧。一个 $\ce{H2}$ 分子含两个氢原子，每个氢原子的化合价升高一价。`,
+        ],
+        [
+          '再查介质和电荷',
+          raw`右侧有两个电子，左侧补两个 $\ce{OH-}$ 使电荷守恒。左边共四个氢、两个氧，所以右边写两个 $\ce{H2O}$。`,
+        ],
+      ],
+      233
+    )
+    workFigure(
+      'C12-1_2',
+      '甲醇完全氧化生成二氧化碳，氧气还原成水，消耗甲醇 0.20 mol',
+      (i) => {
+        if (!i)
+          return (
+            caption(24, '两种物质分别发生的变化，未配平') +
+            each(
+              [
+                ['CH₃OH', 'CO₂'],
+                ['O₂', 'H₂O'],
+              ],
+              ([a, b], j) => {
+                const y = 77 + j * 66
+                return pad(71, y, a, 93) + arrow(130, y - 5, 230, y - 5, edge) + pad(289, y, b, 93)
+              }
+            ) +
+            caption(203, '消耗 0.20 mol 甲醇，求氧气的物质的量')
+          )
+        if (i === 1)
+          return (
+            caption(24, '逐个原子核对升降价') +
+            t(91, 68, '甲醇中的 C', edge) +
+            t(269, 68, '氧气中的 O', edge) +
+            t(91, 105, '−2 → +4', brick, 16) +
+            t(269, 105, '0 → −2', pine, 16) +
+            eGroup(39, 138, 6, 21) +
+            rep(2, (k) => eGroup(232 + 52 * k, 138, 2, 21)) +
+            t(91, 179, '1 个 C 失 6e⁻', brick) +
+            t(269, 179, '2 个 O 得 4e⁻', pine) +
+            caption(218, '每个 O₂ 分子中有两个氧原子')
+          )
+        return (
+          caption(24, '两极的电子数相等') +
+          t(50, 79, '甲醇', edge) +
+          eGroup(92, 74, 12, 21) +
+          rep(2, (k) => dim(83 + 126 * k, 53, 206 + 126 * k, 53, brick)) +
+          t(50, 143, '氧气', edge) +
+          eGroup(92, 138, 12, 21) +
+          rep(3, (k) => dim(83 + 84 * k, 159, 164 + 84 * k, 159, pine)) +
+          caption(113, '2 份甲醇对应 3 份氧气', edge) +
+          band(212, 'n(O₂) = (0.20 × 6 ÷ 4) mol = 0.30 mol', true)
+        )
+      },
+      [
+        [
+          '分别数电子',
+          raw`甲醇分子中 $x+4\times(+1)-2=0$，碳的化合价 $x=-2$。变为二氧化碳时碳升高六价。氧气变成水时，每个氧原子降低两价。`,
+        ],
+        [
+          '使得失相等',
+          raw`同一外电路中，甲醇失去电子的物质的量等于氧气得到电子的物质的量。于是 $6n(\ce{CH3OH})=4n(\ce{O2})$。`,
+        ],
+      ],
+      236
+    )
+
+    workFigure(
+      'C12-1_3',
+      '碱性锌空气电池，锌转化成氧化锌，消耗锌 13.0 g，忽略副反应',
+      (i) => {
+        if (!i)
+          return (
+            leads(66, 272) +
+            camera(20, 77, 320, 99, r(25, 82, 235, 89, seaGlass)) +
+            electrode(66, 66, 173, zinc, 30) +
+            electrode(272, 66, 176, graphite, 24, true) +
+            label(66, 135, 'Zn', ink) +
+            t(164, 121, 'KOH 溶液', ink) +
+            t(164, 151, 'Zn 转化为 ZnO', edge) +
+            t(310, 108, '空气', edge) +
+            t(310, 137, 'O₂', ink, 15) +
+            caption(211, '锌的质量 13.0 g，摩尔质量 65 g/mol')
+          )
+        if (i === 1)
+          return (
+            caption(23, '锌失电子，氧气得电子') +
+            bipolar('Zn + 2OH⁻ → ZnO + H₂O + 2e⁻', 'O₂ + 2H₂O + 4e⁻ → 4OH⁻', 63) +
+            rep(2, (j) => eGroup(104 + 87 * j, 153, 2, 39, 10)) +
+            caption(198, '负极式要乘 2，才会失去 4 个电子', pine, 14)
+          )
+        if (i === 2)
+          return (
+            caption(23, '只看两极都出现的物质或电子') +
+            each(
+              [
+                ['4OH⁻', '消耗', '生成'],
+                ['2H₂O', '生成', '消耗'],
+                ['4e⁻', '放出', '接受'],
+              ],
+              ([s, a, b], j) => {
+                const x = 68 + 112 * j
+                return pad(x, 65, s, 83) + t(x, 107, '负极' + a, brick) + t(x, 143, '正极' + b, pine)
+              }
+            ) +
+            caption(177, '相加时这三项都能约去') +
+            band(216, '总反应　2Zn + O₂ → 2ZnO', true)
+          )
+        return (
+          caption(23, '每摩尔锌失去 2 mol 电子') +
+          pad(84, 78, '13.0 g Zn', 125) +
+          arrow(153, 73, 208, 73, edge) +
+          pad(276, 78, '0.20 mol Zn', 122) +
+          t(181, 59, '÷ 65', edge) +
+          arrow(275, 102, 275, 151, brick) +
+          t(238, 134, '× 2', brick) +
+          eGroup(260, 168, 2, 30, 10) +
+          band(213, 'n(e⁻) = (0.20 × 2) mol = 0.40 mol', true)
+        )
+      },
+      [
+        [
+          '逐极配平',
+          raw`锌变成氧化锌，锌从零价升至 $+2$ 价。用 $\ce{OH-}$ 和 $\ce{H2O}$ 分别配平两极反应。两式都要检查电荷和原子数。`,
+        ],
+        [
+          '按电子数相加',
+          raw`把负极式乘二，再与正极式相加，两边的 $\ce{4OH-}$、$\ce{2H2O}$ 和四个电子可以消去。剩下锌与氧气生成氧化锌。`,
+        ],
+        [
+          '选一极计算',
+          raw`锌的物质的量为 $13.0/65=0.20$ mol。每摩尔锌失两摩尔电子。负极失去的电子就是正极得到的电子，只统计一遍。`,
+        ],
+      ],
+      237
+    )
+    workFigure(
+      'C12-1_4',
+      '铈铁酸性液流电池，惰性电极，放电时四价铈与亚铁离子反应，忽略金属离子跨膜',
+      (i) => {
+        if (!i)
+          return (
+            leads(43, 317) +
+            camera(18, 80, 324, 99, '', '#f9fcf9') +
+            separator(180, 78, 101) +
+            electrode(43, 67, 175, graphite, 22, true) +
+            electrode(317, 67, 175, graphite, 22, true) +
+            t(112, 107, '铈一侧', edge) +
+            t(251, 107, '铁一侧', edge) +
+            t(112, 147, 'Ce⁴⁺ → Ce³⁺', ink) +
+            t(251, 147, 'Fe²⁺ → Fe³⁺', ink) +
+            caption(208, '两极均为惰性导体，金属离子不跨膜') +
+            caption(234, '只示意反应区，省略储液罐和泵')
+          )
+        if (i === 1)
+          return (
+            leads(43, 317, { dir: -1 }) +
+            camera(18, 80, 324, 99, '', '#f9fcf9') +
+            separator(180, 78, 101) +
+            electrode(43, 67, 175, graphite, 22, true) +
+            electrode(317, 67, 175, graphite, 22, true) +
+            t(112, 109, '正极还原', pine) +
+            t(251, 109, '负极氧化', brick) +
+            t(112, 147, 'Ce⁴⁺ 得 1e⁻', pine) +
+            t(251, 147, 'Fe²⁺ 失 1e⁻', brick) +
+            caption(216, '电极材料只负责传导电子，溶液中离子变价', edge)
+          )
+        return (
+          caption(24, '只跟踪正极室中发生反应的那部分铈') +
+          pad(78, 83, 'Ce⁴⁺', 95, brick) +
+          arrow(142, 78, 218, 78, teal) +
+          pad(282, 83, 'Ce³⁺', 95, pine) +
+          t(180, 60, '+ e⁻', edge, 15) +
+          t(78, 131, '−0.25 mol', brick, 15) +
+          t(282, 131, '+0.25 mol', pine, 15) +
+          t(180, 175, '一个 Ce⁴⁺ 变成一个 Ce³⁺', edge) +
+          band(221, '正极室中铈元素的总物质的量不变', true)
+        )
+      },
+      [
+        [
+          '惰性电极处谁变价',
+          raw`正极得电子，$\ce{Ce^4+ + e- -> Ce^3+}$。负极失电子，$\ce{Fe^2+ -> Fe^3+ + e-}$。电子经外电路从铁离子所在一侧移向铈离子所在一侧。`,
+        ],
+        [
+          '区分离子与元素',
+          raw`每转移 $1$ mol 电子，有 $1$ mol $\ce{Ce^4+}$ 消耗且生成等量 $\ce{Ce^3+}$。转移 $0.25$ mol 电子时二者一减一增，铈元素总量不变。`,
+        ],
+      ],
+      254
+    )
+  }
+
+  // Compare the same electrode in discharge and charge. Its label stays
+  // on the same side even when the current reverses.
+  {
+    function reversible(i) {
+      return (
+        leads(53, 307, { dir: i === 1 ? -1 : i === 2 ? 1 : 0, source: i === 2 ? 1 : 0 }) +
+        camera(
+          21,
+          75,
+          318,
+          95,
+          separator(180, 76, 94) +
+            electrode(53, 68, 170, graphite, 28) +
+            electrode(307, 68, 170, graphite, 28) +
+            label(53, 125, 'X', ink, 15) +
+            t(121, 111, i === 2 ? '氧化' : '还原', i === 2 ? brick : edge, 15) +
+            (i ? t(121, 145, i === 2 ? '失电子' : '得电子', ink) : '') +
+            (i
+              ? t(241, 111, i === 2 ? '还原' : '氧化', edge, 15) +
+                t(241, 145, i === 2 ? '得电子' : '失电子', edge)
+              : t(241, 126, '另一极', edge)),
+          seaGlass
+        ) +
+        caption(
+          205,
+          ['放电时 X 极发生还原反应', '放电时，X 是电池的正极', '充电时，X 接电源正极，作阳极'][i],
+          i ? pine : edge,
+          14
+        )
+      )
+    }
+    workFigure(
+      'C12-2_0',
+      '可充电电池，放电时 X 极发生还原反应，问理想可逆充电时如何接线',
+      reversible,
+      [
+        [
+          '先给放电的 X 定位',
+          '放电时电池对外供电，发生还原反应的一极得到电子。电子从另一极经负载到达 X，X 是电池的正极。',
+        ],
+        [
+          '再使反应倒过来',
+          '充电时，X 极要把电子交给外电源的正极，使原来的还原产物发生氧化。按反应命名，X 在充电时作阳极。',
+        ],
+      ],
+      225
+    )
+    workFigure(
+      'C12-2_1',
+      '两室电解槽只允许钙离子跨膜，外电路转移 0.60 mol 电子',
+      (i) => {
+        if (!i)
+          return (
+            caption(23, '隔膜只让 Ca²⁺ 通过') +
+            camera(
+              30,
+              51,
+              300,
+              86,
+              separator(180, 51, 86) +
+                t(95, 100, '一侧', edge) +
+                t(265, 100, '另一侧', edge) +
+                pad(180, 99, 'Ca²⁺', 65),
+              seaGlass
+            ) +
+            caption(175, '外电路共转移 0.60 mol 电子') +
+            caption(203, '忽略其他载流方式，只求跨膜离子的量')
+          )
+        if (i === 1)
+          return (
+            caption(23, '比较每个粒子携带的电荷量大小') +
+            each(
+              [
+                ['电子', 1],
+                ['Ca²⁺', 2],
+              ],
+              ([name, n], j) => {
+                const y = 71 + j * 69
+                return (
+                  t(48, y + 5, name, edge) +
+                  (j ? atomSymbol(104, y, 'Ca²⁺', 'iris', 20) : electron(104, y, 15)) +
+                  rep(n, (k) => panel(162 + 64 * k, y - 15, 60, 29, j ? 'jade' : 'ochre')) +
+                  t(316, y + 5, n + ' 格', edge)
+                )
+              }
+            ) +
+            caption(207, '一格代表一个元电荷的电荷量')
+          )
+        return (
+          caption(23, '每 0.20 mol 电子配 0.10 mol Ca²⁺') +
+          t(43, 73, '电子', edge) +
+          t(43, 151, 'Ca²⁺', edge) +
+          rep(3, (j) => {
+            const x = 117 + j * 88
+            return (
+              rep(2, (k) => panel(x - 39 + k * 41, 53, 37, 27, 'ochre')) +
+              dim(x - 39, 101, x + 39, 101, teal) +
+              panel(x - 39, 130, 78, 27, 'jade')
+            )
+          }) +
+          band(210, 'n(Ca²⁺) = (0.60 ÷ 2) mol = 0.30 mol', true)
+        )
+      },
+      [
+        [
+          '按电荷量对应',
+          raw`只靠 $\ce{Ca^2+}$ 跨膜载流。内、外电路通过的电荷量大小相同。一个 $\ce{Ca^2+}$ 携带的电荷量大小是一个电子的两倍。`,
+        ],
+        [
+          '将电子数成对分组',
+          raw`电子和钙离子的物质的量应为 $2:1$，即 $2n(\ce{Ca^2+})=n(\ce{e-})$。不能直接把电子的物质的量当作钙离子的物质的量。`,
+        ],
+      ],
+      233
+    )
+    workFigure(
+      'C12-2_2',
+      '质子交换膜氢氧燃料电池放电，氢气极消耗 0.15 mol 氢气',
+      (i) => {
+        if (!i)
+          return (
+            fuelPanel({ middle: '质子交换膜', membrane: true }) +
+            caption(215, '氢气极消耗 0.15 mol H₂，膜内怎样载流？')
+          )
+        if (i === 1)
+          return (
+            caption(24, '先看 H⁺ 在哪一极产生') +
+            bipolar('2H₂ → 4H⁺ + 4e⁻', 'O₂ + 4H⁺ + 4e⁻ → 2H₂O', 69) +
+            t(62, 170, '氢气极', brick) +
+            arrow(103, 165, 257, 165, teal, 2.8, 9) +
+            t(180, 152, 'H⁺', pine, 16) +
+            t(298, 170, '氧气极', pine) +
+            caption(215, '膜只传导质子，电子经外电路传递')
+          )
+        return (
+          fuelPanel({ dir: 1, middle: '质子交换膜', membrane: true, charge: 'H⁺', motion: 1 }) +
+          band(215, 'n(H⁺) = (0.15 × 2) mol = 0.30 mol', true)
+        )
+      },
+      [
+        [
+          '查两极反应',
+          raw`酸性介质中，氢气被氧化产生 $\ce{H+}$，氧气还原时消耗 $\ce{H+}$。所以质子通过膜由氢气极向氧气极净迁移。`,
+        ],
+        [
+          '用氢原子数核对',
+          raw`每消耗 $1$ mol $\ce{H2}$ 产生 $2$ mol $\ce{H+}$，同时失去 $2$ mol 电子。题中消耗 $0.15$ mol $\ce{H2}$，有 $0.30$ mol $\ce{H+}$ 跨膜。`,
+        ],
+      ],
+      236
+    )
+
+    function intercalation(full = false) {
+      // One Li marker illustrates the change of host only. Lattice
+      // geometry and site occupancy are not implied.
+      return (
+        leads(42, 318, { dir: full ? -1 : 0, source: full ? -1 : 0 }) +
+        camera(
+          16,
+          80,
+          328,
+          99,
+          separator(180, 80, 99) +
+            electrode(42, 66, 174, copper, 19) +
+            electrode(318, 66, 174, zinc, 19) +
+            rep(3, (j) => panel(51, 95 + j * 30, 75, 10, graphite)) +
+            rep(3, (j) =>
+              rep(3, (k) => panel(239 + 23 * k, 94 + j * 26, 23, 22, (k + j) % 2 ? 'jade' : 'slate'))
+            ) +
+            (full
+              ? ball(93, 115, 8, 'ochre') +
+                arrow(233, 142, 130, 142, teal, 3, 9) +
+                pad(180, 124, 'Li⁺', 54, pine)
+              : pad(180, 132, '只过 Li⁺', 88)),
+          '#f5f8ee'
+        ) +
+        t(88, 209, full ? '石墨侧嵌锂' : 'LiC₆ → C₆', edge) +
+        t(271, 209, full ? '磷酸铁锂侧脱锂' : 'FePO₄ → LiFePO₄', edge) +
+        caption(237, full ? '充电，Li⁺ 移回石墨侧' : '放电时的两侧变化。只示意电极材料', full ? pine : edge)
+      )
+    }
+    workFigure(
+      'C12-2_3',
+      '石墨与磷酸铁锂体系，放电时石墨侧 LiC₆ 转成 C₆，另一侧 FePO₄ 转成 LiFePO₄，只有 Li⁺ 跨膜',
+      (i) => {
+        if (i === 0 || i === 2) return intercalation(i === 2)
+        if (i === 1)
+          return (
+            caption(23, '放电时，每迁移一个 Li⁺，对应一个电子') +
+            bipolar('LiC₆ → C₆ + Li⁺ + e⁻', 'FePO₄ + Li⁺ + e⁻ → LiFePO₄', 68) +
+            t(83, 189, '石墨侧', brick) +
+            t(287, 189, '另一侧', pine) +
+            arrow(123, 184, 245, 184, teal, 2.8, 8) +
+            t(179, 168, 'Li⁺', pine) +
+            caption(231, '相加后恰好约去 Li⁺ 和电子')
+          )
+        return (
+          caption(23, '充电电量全部用于题给反应') +
+          table(27, 45, 306, [
+            ['充电电量', '9 650 C'],
+            ['法拉第常数', '96 500 C/mol'],
+            ['通过的电子', '0.10 mol'],
+          ]) +
+          pad(82, 172, '0.10 mol e⁻', 126) +
+          arrow(153, 167, 207, 167, edge) +
+          pad(278, 172, '0.10 mol Li⁺', 126, pine) +
+          band(225, '嵌入锂的质量　(0.10 × 7) g = 0.70 g', true)
+        )
+      },
+      [
+        [
+          '先写放电反应',
+          raw`石墨侧 $\ce{LiC6}$ 放出 $\ce{Li+}$ 和电子，作负极。另一侧 $\ce{FePO4}$ 同时得到 $\ce{Li+}$ 和电子，形成 $\ce{LiFePO4}$。`,
+        ],
+        [
+          '把两式倒写',
+          raw`充电时石墨侧发生 $\ce{C6 + Li+ + e- -> LiC6}$。另一侧释放 $\ce{Li+}$，锂离子通过膜移回石墨侧。`,
+        ],
+        [
+          '按一价锂折算',
+          raw`电流效率为 $100\%$，转移电子的物质的量为 $Q/F=0.10$ mol。每转移一摩尔电子，石墨中嵌入一摩尔锂。`,
+        ],
+      ],
+      257
+    )
+    workFigure(
+      'C12-2_4',
+      '放电负极锌变为锌离子，隔膜只允许硫酸根离子通过，消耗 6.50 g 锌，求负极室溶液增重',
+      (i) => {
+        if (i < 2)
+          return (
+            leads(44, 316, { dir: 1 }) +
+            camera(
+              18,
+              76,
+              324,
+              101,
+              separator(204, 76, 101) +
+                electrode(44, 66, 173, zinc, 28) +
+                electrode(316, 66, 173) +
+                label(44, 120, 'Zn', ink) +
+                t(130, 111, i ? 'Zn²⁺ 增加' : '负极室', edge) +
+                (i
+                  ? arrow(285, 151, 114, 151, teal, 3, 9) + pad(209, 134, 'SO₄²⁻', 63, pine)
+                  : pad(204, 147, '只过 SO₄²⁻', 104)),
+              seaGlass
+            ) +
+            caption(
+              208,
+              i ? '负极室多出正电荷，需等量负电荷迁入' : '负极　Zn → Zn²⁺ + 2e⁻',
+              i ? pine : edge,
+              14
+            ) +
+            caption(234, i ? '每生成 1 mol Zn²⁺，迁入 1 mol SO₄²⁻' : '消耗 6.50 g 锌，忽略水迁移')
+          )
+        return (
+          caption(24, '两项都增加负极室溶液质量') +
+          each(
+            [
+              ['锌进入溶液', '0.100 × 65'],
+              ['硫酸根迁入', '0.100 × 96'],
+            ],
+            ([name, m], j) => {
+              const x = 91 + 178 * j
+              return pad(x, 64, name, 147) + t(x, 103, '(' + m + ') g', edge)
+            }
+          ) +
+          pixelsBar(
+            25,
+            128,
+            310,
+            [
+              [6.5, ice, '6.50 g'],
+              [9.6, fog, '9.60 g'],
+            ],
+            33
+          ) +
+          band(215, '增重　6.50 g + 9.60 g = 16.10 g', true)
+        )
+      },
+      [
+        [
+          '确定跨膜方向',
+          raw`锌失电子，以 $\ce{Zn^2+}$ 进入负极室。膜只允许 $\ce{SO4^2-}$ 通过。为补偿新增的正电荷，硫酸根离子应向负极室迁入。`,
+        ],
+        [
+          '把两种增重相加',
+          raw`消耗锌 $6.50/65=0.100$ mol，两种离子的电荷数绝对值相同，迁入的硫酸根也是 $0.100$ mol。锌进入溶液和阴离子迁入带来的质量都要计入。`,
+        ],
+      ],
+      253
+    )
+  }
+
+  // Compare effective charge with all charge passed. In a series circuit,
+  // the charge balance is applied once in each cell.
+  function plated(x, y, bottom, base = zinc, coating = copper, w = 23, depth = 48) {
+    return (
+      electrode(x, y, bottom, base, w) +
+      rep(2, (j) => panel(x + (j ? w / 2 : -w / 2 - 6), bottom - depth, 6, depth, coating)) +
+      panel(x - w / 2 - 4, bottom - 2, w + 8, 6, coating)
+    )
+  }
+  function bath({
+    anode = 'Cu',
+    cathode = 'Fe',
+    active = false,
+    coating = false,
+    acid = false,
+    name = 'CuSO₄ 溶液',
+    dir = 0,
+    source = 1,
+    sol = 'cu',
+  } = {}) {
+    return (
+      leads(64, 296, { dir, source }) +
+      vessel(180, 184, 310, 98, 0.74, sol, '', false) +
+      electrode(64, 66, 166, anode === 'Cu' ? copper : graphite, 26) +
+      (active
+        ? p('M49 114V168H79V114', brick, 1.5, 'none', '3 4') +
+          r(50, 115, 5, 52, inkLab.colors.cu) +
+          r(73, 115, 5, 52, inkLab.colors.cu) +
+          rep(5, (j) => r(54 + (j % 2) * 17, 120 + j * 9, 4, 4, copper[2]))
+        : '') +
+      (coating
+        ? plated(296, 66, 166, cathode === 'Fe' ? zinc : graphite, copper, 24, 50)
+        : electrode(296, 66, 166, cathode === 'Fe' ? zinc : graphite, 24)) +
+      pad(111, 88, anode, 59) +
+      pad(249, 88, cathode, 59) +
+      (acid ? bubbles(88, 141, 6, steel[1], 5) + bubbles(271, 147, 7, steel[1], 5) : '') +
+      label(180, 146, name, ink, 15)
+    )
+  }
+  function efficient(top, a, b, name = '析铜', side = '其他') {
+    return (
+      caption(top, '将总电量平均分成 10 份') +
+      rep(10, (j) => panel(32 + j * 30, top + 25, 27, 31, j < 8 ? 'jade' : 'ochre')) +
+      dim(32, top + 71, 269, top + 71, teal) +
+      dim(272, top + 71, 329, top + 71, rust) +
+      t(150, top + 97, name + '　' + a, pine) +
+      t(301, top + 97, b, rust, 14) +
+      t(301, top + 119, side, rust, 13)
+    )
+  }
+  {
+    workFigure(
+      'C12-3_0',
+      '用铜作阳极、铁片作阴极，在硫酸铜溶液中电镀，忽略副反应',
+      (i) => {
+        if (i === 0) return bath() + t(75, 213, '阳极', edge) + t(286, 213, '阴极', edge)
+        if (i === 1)
+          return (
+            bath({ dir: 1, active: true, name: 'Cu → Cu²⁺ + 2e⁻' }) +
+            caption(215, '铜阳极失电子，铜离子进入溶液', brick, 14)
+          )
+        return (
+          bath({ dir: 1, active: true, coating: true, name: 'Cu²⁺ + 2e⁻ → Cu' }) +
+          caption(215, '阳极溶解，阴极的铁片表面镀上铜', pine, 14)
+        )
+      },
+      [
+        [
+          '先看阳极材料',
+          '阳极接电源正极。铜是活性阳极，铜原子可以失去电子形成铜离子。这里应先考虑阳极铜自身发生的反应。',
+        ],
+        [
+          '用镀层核对',
+          raw`阴极上 $\ce{Cu^2+}$ 得电子生成铜，附着在铁片表面。忽略副反应，阴极每析出一摩尔铜，阳极就有一摩尔铜溶解。`,
+        ],
+      ],
+      237
+    )
+    workFigure(
+      'C12-3_1',
+      '足量硫酸铜溶液电解，阴极析铜 3.2 g，电流效率 100%，求通过外电路的电子量',
+      (i) => {
+        if (!i)
+          return (
+            caption(22, '阴极表面局部示意') +
+            camera(
+              22,
+              44,
+              123,
+              137,
+              plated(68, 48, 162, graphite, copper, 39, 91) +
+                p('M91 122H108', ink, 1.6) +
+                t(125, 127, 'Cu', ink, 14),
+              inkLab.colors.cu
+            ) +
+            table(155, 65, 192, [
+              ['铜镀层', '3.2 g'],
+              ['铜', '64 g/mol'],
+              ['效率', '100%'],
+            ]) +
+            caption(212, '求外电路转移电子的物质的量')
+          )
+        if (i === 1)
+          return (
+            caption(23, '阴极反应　Cu²⁺ + 2e⁻ → Cu') +
+            atomSymbol(44, 96, 'Cu²⁺', copper, 21) +
+            t(87, 101, '+', edge, 18) +
+            eGroup(124, 96, 2, 33, 11) +
+            arrow(184, 96, 267, 96, edge) +
+            atomSymbol(306, 96, 'Cu', copper, 21) +
+            t(180, 162, '析出一摩尔铜要得到两摩尔电子', pine) +
+            caption(210, '效率 100%，没有分给其他反应的电量')
+          )
+        return (
+          caption(23, '先由质量求物质的量，再按电子数折算') +
+          t(180, 65, 'n(Cu) = (3.2 ÷ 64) mol = 0.050 mol', ink) +
+          dim(78, 106, 282, 106, brick) +
+          rep(2, (j) => cell(127 + 106 * j, 139, 100, '0.050 mol', edge, ice)) +
+          band(201, 'n(e⁻) = (0.050 × 2) mol = 0.10 mol', true)
+        )
+      },
+      [
+        [
+          '找电子与铜的比',
+          raw`铜离子带两个单位正电荷，还原成一个铜原子要得到两个电子。用在析铜上的电子数是析出铜原子数的两倍。`,
+        ],
+        [
+          '铜的量乘二',
+          raw`析出铜 $3.2/64=0.050$ mol。因为电流效率是 $100\%$，外电路通过的电子量正好等于析铜用的电子量。`,
+        ],
+      ],
+      234
+    )
+    function series(show) {
+      return (
+        leads(40, 320, { source: 1, dir: show ? 1 : 0, top: 83 }) +
+        p('M139 83V62H221V83', ink, 4.5) +
+        p('M139 83V62H221V83', gray, 2.4) +
+        (show ? arrow(211, 62, 149, 62, sun, 3, 8) + t(180, 83, 'e⁻', brick) : '') +
+        each(
+          [
+            [89, 'water', 'Ag⁺', '100%'],
+            [271, 'cu', 'Cu²⁺', '80%'],
+          ],
+          ([x, c, s, eta], j) =>
+            vessel(x, 180, 143, 83, 0.75, c, '', false) +
+            electrode(x - 49, 80, 167, graphite, 19) +
+            plated(x + 49, 80, 165, steel, j ? copper : pearl, 17, 38) +
+            t(x, 151, s, ink, 15) +
+            t(x, 206, (j ? '乙析铜　' : '甲析银　') + eta, edge)
+        ) +
+        caption(
+          235,
+          show ? '两槽串联，通过的总电量相等' : '甲析出 10.8 g 银，问乙析出铜的质量',
+          show ? pine : edge
+        )
+      )
+    }
+    workFigure(
+      'C12-3_2',
+      '两电解槽串联，银槽阴极析银 10.8 g，银槽和铜槽的电流效率分别为 100% 和 80%',
+      (i) => {
+        if (i < 2) return series(i)
+        if (i === 2)
+          return (
+            efficient(24, '0.080 mol e⁻', '20%') +
+            t(180, 183, '乙槽通过 0.10 mol 电子，只有 80% 用于析铜', edge) +
+            band(226, '0.10 mol × 80% = 0.080 mol', true)
+          )
+        return (
+          caption(24, '乙槽只用有效电量算铜') +
+          atomSymbol(49, 84, 'Cu²⁺', copper, 21) +
+          t(89, 89, '+', edge, 18) +
+          eGroup(124, 84, 2, 33, 11) +
+          arrow(189, 84, 266, 84, edge) +
+          atomSymbol(306, 84, 'Cu', copper, 21) +
+          t(180, 140, 'n(Cu) = (0.080 ÷ 2) mol = 0.040 mol', edge) +
+          band(208, 'm(Cu) = (0.040 × 64) g = 2.56 g', true)
+        )
+      },
+      [
+        [
+          '从甲求总电量',
+          raw`$\ce{Ag+ + e- -> Ag}$。甲析银 $10.8/108=0.10$ mol，效率为 $100\%$，所以串联电路通过 $0.10$ mol 电子。`,
+        ],
+        [
+          '只在乙扣除损失',
+          raw`串联两槽通过的总电量相同。乙只有 $80\%$ 的电量用于析铜，先乘乙的效率，再按电极反应求铜的量。`,
+        ],
+        [
+          '每两个电子析出一个铜原子',
+          raw`$\ce{Cu^2+ + 2e- -> Cu}$。将用于析铜的电子量除以二得到铜的物质的量，再乘铜的摩尔质量。`,
+        ],
+      ],
+      255
+    )
+
+    workFigure(
+      'C12-3_3',
+      '惰性电极电解酸性硫酸铜溶液，电量 19300 C，阳极只产氧气，阴极析铜 5.12 g 并有氢气',
+      (i) => {
+        if (!i)
+          return (
+            bath({ anode: '惰性', cathode: '惰性', acid: true, coating: true, name: '酸性 CuSO₄ 溶液' }) +
+            t(88, 209, 'O₂', edge) +
+            t(266, 209, 'Cu 5.12 g 和 H₂', edge) +
+            caption(240, '总电量 19 300 C，求析铜效率和两种气体的量')
+          )
+        if (i === 1)
+          return (
+            caption(23, '先求总电子量和析铜用的电子量') +
+            table(24, 50, 312, [
+              ['通过的电子', '19 300 ÷ 96 500 = 0.20 mol'],
+              ['析出铜', '5.12 ÷ 64 = 0.080 mol'],
+              ['析铜用电子', '0.080 × 2 = 0.16 mol'],
+            ]) +
+            pixelsBar(
+              26,
+              153,
+              308,
+              [
+                [16, fog, '0.16 mol'],
+                [4, peach, '其余'],
+              ],
+              26
+            ) +
+            band(224, '析铜电流效率　0.16 ÷ 0.20 = 80%', true)
+          )
+        if (i === 2)
+          return (
+            caption(23, '阴极电子只能分配一次') +
+            pixelsBar(
+              24,
+              54,
+              312,
+              [
+                [16, ice, '给 Cu²⁺'],
+                [4, peach, '给 H⁺'],
+              ],
+              32
+            ) +
+            p('M306 89V108H277', rust, 1.5) +
+            t(269, 113, '剩余 0.040 mol 电子', rust, 14, 'end') +
+            t(180, 157, '2H⁺ + 2e⁻ → H₂↑', ink, 16) +
+            band(218, 'n(H₂) = (0.040 ÷ 2) mol = 0.020 mol', true)
+          )
+        return (
+          caption(23, '阳极只生成氧气，对应全部电量') +
+          cell(180, 69, 315, '2H₂O → O₂↑ + 4H⁺ + 4e⁻', ink, ice, 16) +
+          eGroup(126, 116, 4, 36, 11) +
+          t(180, 164, '每生成 1 mol O₂ 就失去 4 mol 电子', edge) +
+          band(218, 'n(O₂) = (0.20 ÷ 4) mol = 0.050 mol', true)
+        )
+      },
+      [
+        [
+          '总电量作分母',
+          raw`先用 $n(\ce{e-})=Q/F$ 求通过的电子总量。析铜 $0.080$ mol，对应电子 $0.16$ mol。用这部分除以总量得到析铜效率。`,
+        ],
+        [
+          '阴极分两路',
+          raw`阴极有两种产物。扣除析铜用的电子，剩下 $0.20-0.16=0.040$ mol 电子用于还原 $\ce{H+}$。每两个电子对应一个氢气分子。`,
+        ],
+        [
+          '阳极另算',
+          raw`阳极的全部电量都用于水的氧化，阳极失去的电子总量等于阴极得到的电子总量。不能再乘阴极的析铜效率。`,
+        ],
+      ],
+      259
+    )
+    workFigure(
+      'C12-3_4',
+      '恒定电流 5.00 A，电流效率 80.0%，在阴极镀镍 2.95 g，需要多久',
+      (i) => {
+        if (!i)
+          return (
+            caption(24, '镀层局部示意') +
+            camera(
+              20,
+              44,
+              117,
+              142,
+              plated(64, 48, 168, graphite, zinc, 39, 89) +
+                p('M88 118H103', ink, 1.6) +
+                t(117, 123, 'Ni', ink, 14),
+              '#d7edd7'
+            ) +
+            table(147, 54, 202, [
+              ['镍', '2.95 g'],
+              ['摩尔质量', '59 g/mol'],
+              ['电流', '5.00 A'],
+              ['效率', '80.0%'],
+            ]) +
+            caption(224, '含 Ni²⁺ 的溶液　F = 96 500 C/mol')
+          )
+        if (i === 1)
+          return (
+            caption(23, '先求镍镀层实际需要的电子') +
+            t(180, 62, 'Ni²⁺ + 2e⁻ → Ni', ink, 17) +
+            pad(69, 121, '2.95 g 镍', 102) +
+            arrowGap(125, 116, 34) +
+            pad(252, 121, '0.050 mol 镍', 154) +
+            caption(159, '每生成 1 mol 镍需要 2 mol 电子') +
+            band(217, '有效电量　(0.10 × 96 500) C = 9 650 C', true)
+          )
+        if (i === 2)
+          return (
+            efficient(24, '9 650 C', '20%', '析镍') +
+            caption(178, '这 9 650 C 只是总电量的 80.0%') +
+            band(218, '总电量　(9 650 ÷ 0.800) C = 12 062.5 C', true)
+          )
+        return (
+          caption(23, '电流不变，总电量随时间均匀增加') +
+          arrow(64, 164, 64, 52, edge) +
+          arrow(64, 164, 332, 164, edge) +
+          t(49, 44, 'Q / C', edge, 13) +
+          t(314, 188, 't / s', edge, 13) +
+          t(49, 183, '0', edge) +
+          dash(64, 77, 267, 77) +
+          dash(267, 77, 267, 164) +
+          l(64, 164, 267, 77, teal, 3) +
+          dot(267, 77, 4, teal) +
+          t(118, 65, '12 062.5', edge) +
+          t(266, 187, 't', pine) +
+          t(187, 149, '斜率 5.00 A', pine) +
+          band(227, 't = (12 062.5 ÷ 5.00) s = 2 412.5 s', true)
+        )
+      },
+      [
+        [
+          '由镀层倒推有效电量',
+          raw`析镍 $2.95/59=0.050$ mol。每摩尔 $\ce{Ni^2+}$ 接受两摩尔电子，故用于析镍的电子量为 $0.10$ mol，乘 $F$ 换算成电量。`,
+        ],
+        [
+          '由部分反求总量',
+          raw`有效电量等于总电量乘效率，反推总电量应除以效率。总电量必大于 $9650$ C，可用来检查乘除方向。`,
+        ],
+        [
+          '按总电流求时间',
+          raw`恒定电流每秒提供 $5.00$ C 的电量。用 $t=Q/I$，代入包含副反应消耗在内的总电量。`,
+        ],
+      ],
+      249
+    )
+  }
+
+  // Exposed metals can exchange electrons through the contacting solids.
+  // The neutral liquid film is the ionic conductor.
+  {
+    const briny = '#cceff1'
+    function contact(i) {
+      return (
+        caption(23, '相互接触的两块金属浸在中性含氧盐水中') +
+        vessel(180, 184, 314, 146, 0.83, briny, '', false) +
+        panel(53, 121, 127, 46, zinc) +
+        panel(180, 121, 127, 46, copper) +
+        label(88, 148, 'Fe', ink, 15) +
+        label(270, 148, 'Cu', ink, 15) +
+        (i
+          ? arrow(118, 148, 237, 148, sun, 3.5, 10) +
+            label(180, 138, 'e⁻', brick) +
+            arrow(90, 119, 90, 92, brick, 2.3, 7) +
+            t(90, 85, 'Fe²⁺', brick) +
+            (i === 2
+              ? arrow(269, 92, 269, 119, teal, 2.3, 7) + t(269, 85, 'O₂', pine) + t(212, 112, 'OH⁻', pine)
+              : t(268, 93, '盐水', edge))
+          : t(180, 92, 'O₂ 溶解在盐水中', edge)) +
+        (i === 1
+          ? band(219, '负极　Fe → Fe²⁺ + 2e⁻', true)
+          : i === 2
+            ? band(219, '正极　O₂ + 2H₂O + 4e⁻ → 4OH⁻', true)
+            : caption(220, '忽略钝化，判断负极过程'))
+      )
+    }
+    workFigure(
+      'C12-4_0',
+      '铁与铜接触后浸入中性含氧盐水，忽略钝化，判断负极过程',
+      contact,
+      [
+        [
+          '找失电子的一极',
+          raw`在题给条件下，铁比铜易失去电子。铁作负极，生成 $\ce{Fe^2+}$ 进入水中，电子通过金属接触处流向铜。`,
+        ],
+        [
+          '再核对正极',
+          '中性含氧盐水中，溶解氧可以在铜表面得到电子。正极反应中的铜起传导电子的作用，铜本身不必转化为铜离子。',
+        ],
+      ],
+      242
+    )
+    function protectedPipe(i) {
+      return (
+        (i === 0
+          ? panel(118, 15, 124, 38, steel) +
+            badge(125, 21, 110, 26, '直流电源') +
+            p('M81 123V34H100M288 99V34H260', ink, 4) +
+            o(100, 34, 4, sun, ink, 1.3) +
+            o(260, 34, 4, sun, ink, 1.3)
+          : leads(81, 288, { source: -1, dir: -1, top: 126 })) +
+        chip(14, 82, 332, 99, '#ede4c4', 5) +
+        rep(5, (j) => rep(9, (k) => r(26 + 35 * k + (j % 2) * 14, 88 + 20 * j, 7 + (k % 4), 3, '#d5bf87'))) +
+        p('M81 78V130', ink, 4) +
+        electrode(288, 81, 161, graphite, 25) +
+        panel(34, 124, 155, 38, steel) +
+        rep(2, (j) => panel(49 + 109 * j, 119, 15, 48, zinc)) +
+        panel(77, 118, 12, 13, steel) +
+        label(114, 147, '铁管', ink, 15) +
+        label(149, 105, '潮湿土壤', edge) +
+        label(236, 71, i ? '辅助阳极' : '另一电极', edge) +
+        (i === 2
+          ? arrow(272, 142, 194, 142, teal, 2.6, 9) +
+            label(235, 130, '电流', pine) +
+            band(213, '铁管作阴极，抑制铁失电子', true)
+          : caption(
+              213,
+              i ? '外电源负极向铁管提供电子' : '外加电流保护，判断两端怎样接',
+              i ? pine : edge,
+              14
+            ))
+      )
+    }
+    workFigure(
+      'C12-4_1',
+      '在导电介质中采用外加电流法保护铁管，判断直流电源的接线方式',
+      protectedPipe,
+      [
+        [
+          '保护铁管的条件',
+          '保护铁管就要抑制铁被氧化。把铁管接直流电源的负极，电源通过导线向铁管提供电子，使铁管作阴极。',
+        ],
+        [
+          '找完整回路',
+          '辅助阳极接正极，在导电介质中与铁管形成回路。图中土壤里的电流方向从阳极到阴极，载流的是离子。',
+        ],
+      ],
+      237
+    )
+    workFigure(
+      'C12-4_2',
+      '吸氧腐蚀中铁仅生成亚铁离子，正极只还原氧气，铁损失 1.12 g，求氧气消耗量',
+      (i) => {
+        if (!i)
+          return (
+            caption(23, '铁发生吸氧腐蚀') +
+            camera(
+              24,
+              49,
+              312,
+              108,
+              panel(33, 113, 294, 35, zinc) +
+                t(105, 93, 'Fe 变成 Fe²⁺', edge) +
+                t(256, 93, 'O₂ 被还原', edge) +
+                label(180, 135, '铁', ink),
+              briny
+            ) +
+            caption(191, '损耗铁 1.12 g，铁的摩尔质量 56 g/mol') +
+            caption(219, '求正极消耗氧气的物质的量（mmol）')
+          )
+        if (i === 1)
+          return (
+            caption(23, '以四个电子为一组') +
+            rep(
+              2,
+              (j) =>
+                atomSymbol(114 + 132 * j, 64, 'Fe', zinc, 18) +
+                dim(73 + 132 * j, 97, 155 + 132 * j, 97, brick)
+            ) +
+            eGroup(82, 124, 4, 65, 10) +
+            dim(73, 151, 287, 151, pine) +
+            stickPair(180, 179, 'O', 'O', 2, 0.97) +
+            caption(226, '2 个 Fe 失去的电子由 1 个 O₂ 接受', pine)
+          )
+        return (
+          caption(23, '先统一成毫摩尔') +
+          table(28, 53, 304, [
+            ['Fe', '(1.12 ÷ 56) mol'],
+            ['Fe', '0.020 mol = 20 mmol'],
+            ['电子', '20 mmol × 2 = 40 mmol'],
+          ]) +
+          t(180, 169, 'O₂ + 2H₂O + 4e⁻ → 4OH⁻', ink, 15) +
+          band(218, 'n(O₂) = 40 mmol ÷ 4 = 10 mmol', true)
+        )
+      },
+      [
+        [
+          '守恒的是电子数',
+          raw`一个铁原子生成 $\ce{Fe^2+}$ 失去两个电子，一个氧气分子被还原要得到四个电子。所以两摩尔铁发生腐蚀对应消耗一摩尔氧气。`,
+        ],
+        [
+          '核对单位',
+          raw`$1.12$ g 铁为 $0.020$ mol，即 $20$ mmol，转移 $40$ mmol 电子。求氧气的物质的量时再除以四。`,
+        ],
+      ],
+      244
+    )
+
+    function scratch(x, y, zincCoat, i) {
+      const col = zincCoat ? zinc : pearl
+      return (
+        chip(x, y, 158, 112, briny, 4) +
+        t(x + 79, y + 21, zincCoat ? '镀锌铁' : '镀锡铁', ink, 15) +
+        panel(x + 3, y + 64, 152, 44, steel) +
+        rep(2, (j) => panel(x + 3 + 92 * j, y + 43, 60, 21, col)) +
+        label(x + 32, y + 58, zincCoat ? 'Zn' : 'Sn', ink, 14) +
+        label(x + 111, y + 99, 'Fe', ink, 14) +
+        (i
+          ? arrow(x + (zincCoat ? 33 : 79), y + 78, x + (zincCoat ? 79 : 33), y + 78, sun, 3.2, 9) +
+            label(x + 49, y + 100, 'e⁻', brick, 14) +
+            (zincCoat
+              ? arrow(x + 126, y + 42, x + 126, y + 21, brick, 2.6, 7)
+              : arrow(x + 79, y + 62, x + 79, y + 30, brick, 2.6, 7))
+          : dim(x + 64, y + 48, x + 94, y + 48, edge))
+      )
+    }
+    workFigure(
+      'C12-4_3',
+      '镀锌铁和镀锡铁的镀层有相同划痕，均露出铁，置于相同中性含氧盐水中，忽略钝化',
+      (i) => {
+        if (i < 2)
+          return (
+            caption(22, i ? '竖箭头表示金属失电子后进入溶液' : '划痕处，两种金属都接触盐水') +
+            scratch(12, 45, true, i) +
+            scratch(190, 45, false, i) +
+            (i
+              ? t(91, 188, '锌先失电子', brick) +
+                t(269, 188, '铁先失电子', brick) +
+                caption(221, '锡层划破时，露出的铁更易被腐蚀', pine, 14)
+              : caption(196, '活动性顺序　Zn > Fe > Sn', edge, 15))
+          )
+        if (i === 2)
+          return (
+            caption(24, '单看镀锌铁的划痕') +
+            bipolar('Zn → Zn²⁺ + 2e⁻', 'O₂ + 2H₂O + 4e⁻ → 4OH⁻', 69) +
+            t(180, 163, '锌失去电子，裸露的铁表面还原氧气', edge) +
+            band(214, '铁是被保护的正极', true)
+          )
+        return (
+          caption(23, '锌能持续供电子吗？') +
+          each(['还有锌且接触良好', '锌耗尽'], (name, j) => {
+            const x = 17 + 176 * j
+            return (
+              chip(x, 46, 150, 97, briny) +
+              panel(x + 5, 97, 140, 39, steel) +
+              (j
+                ? ''
+                : panel(x + 5, 72, 49, 25, zinc) +
+                  label(x + 30, 90, 'Zn', ink) +
+                  arrow(x + 36, 115, x + 90, 115, sun, 2.8, 9) +
+                  label(x + 65, 105, 'e⁻', brick)) +
+              label(x + 116, 121, 'Fe', ink) +
+              t(x + 75, 170, name, edge)
+            )
+          }) +
+          caption(219, '锌耗尽或失去电接触后，保护作用减弱', pine, 14)
+        )
+      },
+      [
+        [
+          '分别判断负极',
+          '铁夹在锌和锡的活动性之间。与锌接触时，锌先失电子。与锡接触时，裸露的铁先失电子。两种金属必须有电接触，并同时接触电解质。',
+        ],
+        [
+          '写镀锌铁的两极反应',
+          '锌作负极生成锌离子，铁作正极。溶液为中性且含氧，正极消耗氧气和水，产生氢氧根离子。',
+        ],
+        [
+          '补上保护的条件',
+          '锌的保护依靠锌不断失去电子。若锌已耗尽或锌层脱落失去电接触，就不能继续这样保护裸露的铁。',
+        ],
+      ],
+      240
+    )
+    function salineDrop(i) {
+      return (
+        caption(22, '纯铁表面一滴中性盐水的剖面') +
+        p('M29 136Q82 50 180 50Q278 50 331 136Z', steel[2], 1.8, briny) +
+        p('M99 78L114 72L129 67', ivory, 4) +
+        panel(17, 136, 326, 42, steel) +
+        label(180, 162, '纯铁', ink) +
+        (i === 0
+          ? label(180, 95, '中心缺氧', edge) +
+            rep(
+              2,
+              (j) =>
+                t(61 + 238 * j, 67, '氧气充足', edge, 13) +
+                arrow(70 + 220 * j, 76, 87 + 186 * j, 120, teal, 2.3, 7)
+            )
+          : i === 1
+            ? rep(
+                2,
+                (j) =>
+                  label(82 + 196 * j, 116, 'O₂', pine) +
+                  label(59 + 242 * j, 69, 'OH⁻ 增多', pine, 14) +
+                  arrow(89 + 182 * j, 122, 89 + 182 * j, 133, teal, 2, 5)
+              ) + label(180, 95, '中心缺氧', edge)
+            : rep(
+                2,
+                (j) =>
+                  arrow(145 + 70 * j, 156, 59 + 242 * j, 156, sun, 3.2, 10) +
+                  label(99 + 162 * j, 150, 'e⁻', brick) +
+                  label(94 + 172 * j, 120, 'OH⁻', pine)
+              ) +
+              arrow(180, 134, 180, 98, brick, 2.5, 9) +
+              label(180, 88, 'Fe²⁺', brick)) +
+        (i === 1
+          ? band(214, '边缘　O₂ + 2H₂O + 4e⁻ → 4OH⁻', true)
+          : i === 2
+            ? band(214, '中心铁失电子，边缘 pH 升高', true)
+            : caption(211, '已知氧气主要在边缘被还原'))
+      )
+    }
+    workFigure(
+      'C12-4_4',
+      '纯铁上的中性盐水滴，边缘氧气充足，中心供氧不足，氧气主要在边缘被还原',
+      salineDrop,
+      [
+        [
+          '从已知反应推出 pH',
+          raw`边缘氧气较充足。按题给条件，氧气主要在这里得到电子生成 $\ce{OH-}$。忽略扩散和后续沉淀，局部 $\mathrm{pH}$ 升高。`,
+        ],
+        [
+          '在同一块铁上找负极',
+          raw`中心区域为还原反应供应电子，铁失电子生成 $\ce{Fe^2+}$。电子通过金属铁流向边缘。盐水中传导电荷的是离子。`,
+        ],
+      ],
+      235
+    )
+  }
 })()
 ;
 // work-mechanics.js
@@ -68652,6 +69939,669 @@ handlers.showWork = (el) => {
         ],
       ],
       240
+    )
+  }
+
+  {
+    // P29 · A time trace and a spatial ray diagram are kept separate.
+    function transducer(x, y) {
+      return g(
+        x,
+        y,
+        panel(-37, -10, 25, 20, 'slate') +
+          panel(-24, -19, 16, 38, 'azure') +
+          panel(-11, -22, 11, 44, 'slate') +
+          r(-7, -18, 5, 36, ivory) +
+          rep(5, (j) => panel(-11, -18 + 7 * j, 6, 5, 'ochre')) +
+          r(-34, -5, 6, 10, mint)
+      )
+    }
+    function pulse(x, y, w, h, c = teal) {
+      return curve(
+        (z) => [x + w * z, y - h * Math.sin(Math.PI * 8 * z) * Math.exp(-7 * z * z)],
+        -1,
+        1,
+        c,
+        2,
+        88
+      )
+    }
+    const echoAxis = (x, y, w) => arrow(x, y, x + w, y, gray, 1.5) + t(x + w - 7, y + 21, 't', gray)
+    fieldFigure(
+      'P29-1',
+      '把超声回波的时刻换算成距离',
+      '在同一均匀介质中，超声以 1500 m/s 垂直射向固定界面。深度为 3 cm 时，从发出到收到回波经过 40 μs。两个脉冲的间距表示时间，振幅只作示意。',
+      (i) => {
+        const x = 66,
+          a = x + [120, 180, 180][i],
+          start = 60 + (i === 2 ? 30 : 0),
+          end = start + (a - x)
+        let art =
+          r(65, 35, 249, 76, ice) +
+          transducer(x, 73) +
+          panel(a, 27, 10, 79, 'sand') +
+          arrow(x + 8, 59, a - 3, 59, teal, 2.4) +
+          arrow(a - 3, 88, x + 8, 88, brick, 2.4) +
+          label((x + a) / 2, 22, i ? '4.5 cm' : '3 cm') +
+          echoAxis(25, 162, 312) +
+          pulse(start, 162, 22, 28, teal) +
+          pulse(end, 162, 22, 24, brick) +
+          t(start, 123, '发出', teal) +
+          t(end, 123, '收到', brick) +
+          dim(start, 194, end, 194, blue) +
+          t((start + end) / 2, 216, i ? '60 μs' : '40 μs', blue)
+        if (i === 2) art += dim(60, 183, start, 183, gray) + t(42, 212, '10 μs', gray)
+        return art
+      },
+      [
+        ['界面较近'],
+        ['界面较远', tex`深度增至原来的 1.5 倍，往返时间也增至 60 μs。记声速为 $v$，有 $2d=v\Delta t$。`],
+        [
+          '记录整体延迟',
+          '记录器若给两个时刻同时加上 10 μs，两个脉冲的间距仍为 60 μs。若只延迟接收端，则需另外扣除延迟。',
+        ],
+      ],
+      233
+    )
+    workFigure(
+      'P29-1_0',
+      '探头接收静止界面与流动血液的回波，分别追踪界面位置和沿声束的速度。',
+      (i) => {
+        if (i === 1)
+          return (
+            caption(180, 23, '固定界面 · 比较脉冲时刻') +
+            transducer(71, 74) +
+            panel(292, 40, 12, 71, 'sand') +
+            arrow(83, 63, 285, 63, teal, 2.5) +
+            arrow(285, 87, 83, 87, brick, 2.5) +
+            echoAxis(28, 150, 297) +
+            pulse(70, 150, 26, 32) +
+            pulse(272, 150, 26, 27, brick) +
+            dim(70, 180, 272, 180, blue) +
+            caption(173, 207, '回波延时 → 界面深度', blue)
+          )
+        if (i === 2)
+          return (
+            caption(180, 23, '散射体迎向探头 · 频率示意') +
+            rep(2, (j) => {
+              const y = 76 + 74 * j
+              return (
+                t(46, y + 5, j ? '回波' : '发射', j ? brick : teal) +
+                l(90, y, 321, y, light, 1.2) +
+                sinSpace(90, y, 228, 20, j ? 38 : 57, j ? brick : teal)
+              )
+            }) +
+            caption(180, 207, '同一时间窗 · 频移反映沿声束速度', teal)
+          )
+        return (
+          caption(180, 24, '同一探头 · 两类目标') +
+          rep(2, (j) => {
+            const y = 76 + 85 * j
+            let art =
+              transducer(59, y) +
+              r(63, y - 26, 260, 52, j ? '#fce1d6' : ice) +
+              rep(4, (k) => arc(63, y, 25 + 21 * k, -15, 15, teal, 2.1))
+            if (j)
+              art +=
+                rep(3, (k) => ellipse(200 + 42 * k, y + (k % 2 ? 6 : -6), 13, 7, '#d87458', brick, 2)) +
+                arrow(246, y + 13, 173, y + 13, brick, 2.4)
+            else art += panel(258, y - 31, 10, 62, 'sand') + label(194, y + 4, '静止界面')
+            return art
+          }) +
+          t(180, 214, '下图血液沿声束方向靠近探头', brick)
+        )
+      },
+      [
+        ['固定界面看延时', '同一声速下，界面越深，脉冲往返需要的时间越长。把校正后的回波延时换算为深度。'],
+        [
+          '流动目标看频移',
+          '运动散射体引起回波频率变化。图中把频率差放大以便比较。多普勒频移可反映沿声束方向的速度分量，不能直接给出垂直于声束的分量。',
+        ],
+      ],
+      232
+    )
+    workFigure(
+      'P29-1_1',
+      '超声从发出到收到正前方界面回波相隔八十微秒，声速每秒一千五百米。',
+      (i) => {
+        let art =
+          caption(180, 24, '声速 1500 m/s · 垂直入射') +
+          r(75, 60, 217, 69, ice) +
+          transducer(75, 94) +
+          panel(292, 50, 12, 86, 'sand') +
+          arrow(83, 80, 286, 80, teal, 2.4) +
+          arrow(286, 108, 83, 108, brick, 2.4)
+        if (!i) return art + caption(184, 163, '发出到返回 · 80 μs') + t(180, 201, '界面深度待求', gray)
+        art +=
+          label(178, 61, '去程 40 μs', teal) +
+          label(178, 134, '回程 40 μs', brick) +
+          (i === 1 ? '' : dim(75, 161, 292, 161, blue) + label(183, 168, 'd', blue)) +
+          caption(180, 198, i === 1 ? '往返共走 0.12 m' : '单程深度 0.060 m = 6 cm', blue)
+        return art
+      },
+      [
+        ['求整段路程', tex`往返均为同一深度。总路程为 $1500\times80\times10^{-6}=0.12\ \mathrm m$。`],
+        ['取单程并换单位', tex`从探头到界面的深度 $d=0.12/2=0.060\ \mathrm m$。米换成厘米乘 100，得 6 cm。`],
+      ],
+      219
+    )
+    workFigure(
+      'P29-1_2',
+      '光线在纤芯内与轴线成三十度，纤芯和包层折射率分别为一点五和一点二。',
+      (i) => {
+        const x = 181,
+          y = 69,
+          w = 129,
+          d = w / Math.sqrt(3)
+        let art =
+          caption(180, 20, '光纤局部放大 · 轴向水平') +
+          r(18, y - 32, 324, 32, '#e5f0ef') +
+          r(18, y, 324, d + 10, ice) +
+          r(18, y + d + 10, 324, 20, '#e5f0ef') +
+          l(18, y, 342, y, blue, 1.7) +
+          l(18, y + d + 10, 342, y + d + 10, blue, 1.7) +
+          t(82, y - 11, '包层 1.2', blue) +
+          t(71, y + 23, '纤芯 1.5') +
+          l(x - w, y + d, x, y, teal, 2.6) +
+          arrow(x - 76, y + 76 / Math.sqrt(3), x - 59, y + 59 / Math.sqrt(3), teal, 2.6)
+        if (!i)
+          return (
+            art +
+            dash(x - w, y + d, x - 17, y + d, gray) +
+            arc(x - w, y + d, 42, -30, 0, gray, 2) +
+            label(123, y + d - 8, '30°') +
+            caption(180, 210, '光纤长 300 m · 曲折传播')
+          )
+        art +=
+          dash(x, y - 28, x, y + 94, ink) +
+          arc(x, y, 35, 90, 150, brick, 2.2) +
+          label(x - 24, y + 52, '60°', brick) +
+          l(x, y, x + w, y + d, teal, 2.6) +
+          arrow(x + 62, y + 62 / Math.sqrt(3), x + 80, y + 80 / Math.sqrt(3), teal, 2.6)
+        if (i === 1)
+          art += label(205, y - 10, '法线', gray) + caption(180, 210, 'sin 60° > 1.2 / 1.5 · 全反射', teal)
+        if (i === 2)
+          art +=
+            arrow(x, y, x + w, y, brick, 2.7) +
+            label(256, y - 12, '轴向分量', brick) +
+            dash(x + w, y, x + w, y + d, gray) +
+            caption(180, 210, '轴向速度 (c / 1.5) cos 30°', teal)
+        if (i === 3)
+          art =
+            caption(180, 24, '光纤等效展开 · 单段关系') +
+            l(72, 164, 287, 164, ink, 2.4) +
+            l(72, 164, 287, 164 - 215 / Math.sqrt(3), teal, 2.8) +
+            dash(287, 164, 287, 164 - 215 / Math.sqrt(3), gray) +
+            arc(72, 164, 42, -30, 0, ink, 1.8) +
+            label(147, 152, '30°') +
+            t(178, 188, '轴向长度 300 m') +
+            label(114, 89, '实际路程约 346 m', teal) +
+            caption(180, 219, '传播时间约 1.73 μs', teal)
+        return art
+      },
+      [
+        [
+          '把角度转向法线',
+          tex`侧面法线与轴线垂直，入射角为 $60^\circ$。由纤芯射向包层，临界角的正弦为 $1.2/1.5=0.8$，因此满足全反射条件。`,
+        ],
+        [
+          '只取沿轴速度',
+          tex`纤芯内速率为 $c/1.5=2.0\times10^8\ \mathrm{m/s}$。每一次反射前后，沿轴方向的速度分量都等于速率乘 $\cos30^\circ$。`,
+        ],
+        [
+          '用实际路程核对',
+          tex`将反射路径展开，光的实际路程为 $300/\cos30^\circ$ 米，传播时间约 $1.73\ \mu\mathrm s$。等价地，可用 300 m 除以轴向速度。`,
+        ],
+      ],
+      236
+    )
+    workFigure(
+      'P29-1_3',
+      '救援站通过光纤收发消息，往返含一次对端处理，再考察同距离无线电通信。',
+      (i) => {
+        const adapter =
+          panel(-44, -23, 28, 46, 'slate') +
+          panel(-23, -20, 17, 40, 'azure') +
+          rep(2, (j) => panel(-10, -23 + j * 34, 10, 12, 'ochre')) +
+          r(-38, -16, 7, 7, mint)
+        if (!i)
+          return (
+            caption(180, 24, '光纤收发 · 合计 180 μs') +
+            g(68, 108, adapter) +
+            g(289, 108, adapter, 180) +
+            arrow(75, 91, 284, 91, teal, 2.4) +
+            arrow(284, 125, 75, 125, blue, 2.4) +
+            t(177, 73, '去程') +
+            t(177, 154, '回程') +
+            t(52, 161, '救援站') +
+            t(307, 161, '对端') +
+            caption(180, 200, '对端处理 30 μs · 仅一次', gray)
+          )
+        const row = (y, j) => {
+          const w = j ? 75 : 112.5,
+            x = 49,
+            z = x + w + 45
+          return (
+            r(x, y, w, 25, teal) +
+            r(x + w, y, 45, 25, honey) +
+            r(z, y, w, 25, blue) +
+            t(x + w / 2, y + 18, j ? '50' : '75', white) +
+            t(x + w + 22.5, y + 18, '30') +
+            t(z + w / 2, y + 18, j ? '50' : '75', white)
+          )
+        }
+        let art =
+          caption(180, 23, '去程 · 处理 · 回程，时间单位 μs') +
+          t(92, 58, '光纤', teal) +
+          t(268, 58, '总计 180') +
+          row(69, 0)
+        if (i === 1)
+          art +=
+            dim(49, 114, 161.5, 114, blue) +
+            label(105, 138, '75 μs', blue) +
+            caption(180, 191, '单程传播距离 15 km', teal)
+        else
+          art +=
+            row(146, 1) +
+            t(92, 135, '无线电', teal) +
+            t(243, 135, '总计 130') +
+            caption(180, 206, '处理不变 · 传播时间共减少 50 μs', teal)
+        return art
+      },
+      [
+        [
+          '先扣一次处理时间',
+          tex`光纤单程传播用时 $(180-30)/2=75\ \mu\mathrm s$，距离为 $2.0\times10^8\times75\times10^{-6}=15\,000\ \mathrm m$。`,
+        ],
+        [
+          '保留处理时间再求和',
+          tex`同样 15 km，无线电单程用时 $15000/(3.0\times10^8)=50\ \mu\mathrm s$。总时延为 $50+30+50=130\ \mu\mathrm s$。`,
+        ],
+      ],
+      224
+    )
+    workFigure(
+      'P29-1_4',
+      '金属板内多次反射，记录到的两个相邻底面回波相隔八微秒。',
+      (i) => {
+        if (!i)
+          return (
+            caption(180, 24, '相邻底面回波 · 时间记录') +
+            echoAxis(21, 132, 310) +
+            pulse(97, 132, 32, 48) +
+            pulse(255, 132, 32, 38, brick) +
+            dim(97, 59, 255, 59, gray) +
+            t(176, 50, '8 μs') +
+            caption(180, 197, '每个时刻均含相同电子延迟', gray)
+          )
+        let art =
+          caption(180, 23, '后一回波多走的路程') +
+          r(63, 70, 229, 91, '#ddedec') +
+          l(63, 70, 292, 70, ink, 2.4) +
+          l(63, 161, 292, 161, ink, 2.4) +
+          g(180, 70, transducer(0, 0), 90) +
+          arrow(169, 74, 169, 155, teal, 2.6) +
+          arrow(191, 155, 191, 74, brick, 2.6) +
+          t(122, 122, '向下', teal) +
+          t(237, 122, '向上', brick) +
+          dim(44, 70, 44, 161, blue) +
+          label(43, 118, i === 2 ? '20 mm' : 'd', blue)
+        if (i === 2) art += p('M299 70H315V161H299', teal, 2.3) + label(315, 118, 'd', teal)
+        return art + caption(180, 201, i === 1 ? '一个额外往返 · 2d' : '5000 m/s × 8 μs = 40 mm', teal)
+      },
+      [
+        [
+          '相减消除延迟',
+          '后一个回波在板中比前一个多往返一次，图中把重合的垂直声路稍作横向错开。两次记录都含相同延迟，作差即可消去。',
+        ],
+        [
+          '用两倍板厚对应时差',
+          tex`$2d=5000\times8\times10^{-6}=0.040\ \mathrm m$，板厚为 $0.020\ \mathrm m=20\ \mathrm{mm}$。`,
+        ],
+      ],
+      220
+    )
+  }
+
+  // P30 · Each comparison identifies the inertial frame and the same events.
+  {
+    function ship(x, y, w = 68, h = 26) {
+      return group(
+        tile(
+          0,
+          -6,
+          [
+            '.000000.................',
+            '.01121100...............',
+            '..01232210000000000.....',
+            '00011224444444133330....',
+            '0330145555555514454300..',
+            '011114555555551222222200',
+            '011114333333332222222210',
+            '0330144444444426666200..',
+            '00011222222222111110....',
+            '..01232210000000000.....',
+            '.01121100...............',
+            '.000000.................',
+          ],
+          [ink, '#2a5061', '#518395', '#76c5d2', '#abcaca', ivory, honey]
+        ),
+        `transform="translate(${x} ${y}) scale(${w / 24} ${h / 12})"`
+      )
+    }
+    const event = (x, y, n) => o(x, y, 9, ivory, blue, 1.9) + t(x, y + 5, n, blue, 13)
+    const stars = (x, y, w, h) =>
+      r(x, y, w, h, '#102f44') +
+      rep(31, (j) =>
+        r(
+          x + 7 + ((117 * j) % (w - 14)),
+          y + 7 + ((17 * j * j + 21 * j) % (h - 14)),
+          j % 3 ? 1 : 2,
+          1.6,
+          j % 2 ? mint : white
+        )
+      )
+    const clock = (x, y, n, c = 'slate') =>
+      panel(x - 31, y - 13, 62, 26, c) + r(x - 27, y - 9, 54, 18, ivory) + t(x, y + 5, n, ink, 13)
+    fieldFigure(
+      'P30-1',
+      '同一台横向光钟，两组不同的测时记录',
+      '在光钟静止系，光在上下反射镜之间竖直往返。发射和回到下镜这两个事件发生在同一位置。镜距为 h，光速为 c，本钟记录的往返时间是 2h/c。',
+      (i) => {
+        const x = 102,
+          y = 163,
+          h = 96,
+          w = i ? 72 : 0
+        let art =
+          caption(180, 23, i ? '地面系 · 光钟以 0.60c 向右运动' : '光钟静止系') +
+          panel(x + w - 28, y - h - 10, 56, 10, 'slate') +
+          panel(x - 28, y, 56, 10, 'slate') +
+          dim(48, y - h, 48, y, blue) +
+          label(48, 119, 'h', blue, 16)
+        if (!i)
+          return (
+            art +
+            arrow(x - 6, y, x - 6, y - h, teal, 2.7) +
+            arrow(x + 6, y - h, x + 6, y, brick, 2.7) +
+            t(207, 83, '上镜反射', gray) +
+            t(229, 159, '同一位置收发', gray) +
+            caption(180, 211, '去程与回程稍作错开', gray)
+          )
+        art +=
+          panel(x + 2 * w - 28, y, 56, 10, 'slate') +
+          arrow(x, y, x + w, y - h, teal, 2.7) +
+          arrow(x + w, y - h, x + 2 * w, y, brick, 2.7) +
+          t(99, 191, '发出', teal) +
+          t(249, 191, '收到', brick) +
+          arrow(112, 43, 246, 43, gray, 2.2)
+        if (i === 2)
+          art +=
+            dash(x + w, y - h, x + w, y, gray) +
+            dim(x, y, x + w, y, blue) +
+            label(135, 151, '0.6ct', blue) +
+            label(202, 124, 'ct', brick, 15) +
+            rightAngle(x + w, y, 180)
+        return (
+          art +
+          caption(
+            180,
+            221,
+            i === 1 ? '相同的一次往返 · 地面系光路更长' : '去程时间 t · ct 是三角形斜边',
+            teal
+          )
+        )
+      },
+      [
+        ['随钟静止'],
+        [
+          '改从地面看',
+          '地面系里光还是以 c 传播。镜子在横向移动，光须沿斜线才能到达移动后的镜面。这里叠画的是三次事件各自发生时的镜面位置。',
+        ],
+        [
+          '只取去程',
+          tex`地面系去程时间记为 $t$。由 $(ct)^2=h^2+(0.6ct)^2$ 得 $t=1.25h/c$。回程同理，地面系记录的总时间是光钟静止系的 1.25 倍。`,
+        ],
+      ],
+      238
+    )
+    workFigure(
+      'P30-1_0',
+      '飞船相对地球以零点六倍光速飞行，沿前进方向发光。',
+      (i) => {
+        if (!i)
+          return (
+            caption(180, 25, '地球系 · 真空中') +
+            stars(14, 39, 332, 112) +
+            ball(43, 116, 21, 'azure') +
+            ship(92, 96, 89, 36) +
+            arrow(92, 61, 175, 61, ice, 2.5) +
+            t(218, 66, '0.6c', ice) +
+            photon(190, 96) +
+            arrow(202, 96, 317, 96, sun, 2.8) +
+            t(263, 122, '光束', sun) +
+            caption(180, 188, '求地球系测得的光速')
+          )
+        const x = 69,
+          y = 104,
+          w = 224
+        return (
+          caption(180, 24, i === 1 ? '飞船系 · 发光后经过 Δt′' : '地球系 · 发光后经过 Δt') +
+          stars(13, 41, 334, 107) +
+          dash(x, 53, x, 138, ice) +
+          dash(x + w, 53, x + w, 138, ice) +
+          ship(i === 1 ? x - 49 : x + 0.6 * w - 39.2, y, i === 1 ? 49 : 39.2, 22) +
+          arrow(x, 76, x + w, 76, sun, 2.4) +
+          photon(x + w, y) +
+          t(180, 65, i === 1 ? 'c Δt′' : 'c Δt', sun) +
+          (i === 2 ? arrow(x, 129, x + 0.6 * w, 129, mint, 2) + t(139, 119, '0.6c Δt', mint, 13) : '') +
+          caption(180, 187, i === 1 ? '船上测得真空光速为 c' : '地球系中光速仍为 c', teal)
+        )
+      },
+      [
+        [
+          '确定测量者',
+          '在发光飞船的惯性系中，光在真空中以光速 c 传播。图上虚线标出发射点和稍后的光脉冲位置。',
+        ],
+        [
+          '改用地球系的钟尺',
+          tex`真空光速对所有惯性系都相同。地球系中经过 $\Delta t$，船头前进 $0.6c\Delta t$，光前进 $c\Delta t$。不能用低速速度相加得到 $1.6c$。`,
+        ],
+      ],
+      207
+    )
+    workFigure(
+      'P30-1_1',
+      '同一粒子以零点八倍光速相对实验室运动，随粒子经过三微秒。',
+      (i) => {
+        let art =
+          caption(180, 24, '同一粒子上的两个事件 · 时间轴') +
+          t(58, 70, '粒子系') +
+          event(124, 66, '1') +
+          event(270, 66, '2') +
+          arrow(137, 66, 257, 66, teal, 2.5) +
+          t(197, 55, '3 μs', teal) +
+          t(198, 94, '同地发生', gray)
+        if (!i)
+          return (
+            art +
+            ball(129, 142, 12, 'azure') +
+            arrow(153, 142, 275, 142, blue, 2.6) +
+            label(204, 130, '0.8c', blue) +
+            caption(180, 197, '实验室计时待求', gray)
+          )
+        if (i === 1)
+          return (
+            art +
+            split(180, 114, 63) +
+            clock(96, 138, '3 μs', 'jade') +
+            t(96, 175, '固有时间', teal) +
+            t(268, 143, 'γ = 5 / 3', blue, 16) +
+            t(268, 175, '洛伦兹因子', blue) +
+            caption(180, 210, 'Δt = γ Δτ', teal)
+          )
+        return (
+          caption(180, 23, '两次事件间的时间 · μs') +
+          rep(2, (j) => {
+            const y = 70 + 70 * j,
+              n = j ? 5 : 3
+            return (
+              t(55, y + 5, j ? '实验室' : '随粒子') +
+              rep(n, (k) => panel(105 + 42 * k, y - 14, 39, 28, j ? 'azure' : 'jade')) +
+              t(105 + 42 * n + 15, y + 5, n, j ? blue : teal)
+            )
+          }) +
+          caption(180, 207, '5 / 3 × 3 μs = 5 μs', teal)
+        )
+      },
+      [
+        [
+          '识别固有时间',
+          tex`两个事件在粒子静止系同地发生，3 μs 是固有时间 $\Delta\tau$。洛伦兹因子 $\gamma=1/\sqrt{1-0.8^2}=5/3$。`,
+        ],
+        [
+          '用实验室的钟测',
+          tex`在实验室系，两个事件发生在不同地点。该系同步钟测得 $\Delta t=\gamma\Delta\tau=5\ \mu\mathrm s$。`,
+        ],
+      ],
+      229
+    )
+    workFigure(
+      'P30-1_2',
+      '飞船沿长轴匀速掠过空间站，站内同时测得首尾相距一百二十米。',
+      (i) => {
+        let art =
+          caption(180, 23, '空间站系 · 同时标出首尾位置') +
+          ship(58, 93, 192, 41) +
+          dim(58, 65, 250, 65, blue) +
+          label(154, 55, '120 m', blue) +
+          dash(58, 78, 58, 147, gray) +
+          dash(250, 78, 250, 147, gray) +
+          arrow(262, 93, 331, 93, teal, 2.4) +
+          t(295, 82, '0.6c', teal)
+        if (!i)
+          return (
+            art +
+            clock(58, 156, 't') +
+            clock(250, 156, 't') +
+            caption(180, 205, '两处同步钟 · 同一时刻', gray)
+          )
+        if (i === 1)
+          return (
+            art +
+            label(153, 139, '运动长度 L', blue) +
+            label(178, 172, '√(1 − 0.6²) = 0.8', teal, 16) +
+            caption(180, 208, 'L = 0.8 L₀', teal)
+          )
+        return (
+          art +
+          ship(58, 161, 240, 41) +
+          dim(58, 196, 298, 196, teal) +
+          caption(180, 221, '下图为飞船静止系 · 150 m', teal)
+        )
+      },
+      [
+        [
+          '区分两种长度',
+          tex`120 m 是空间站系同一时刻记录的运动长度。以飞船静止系测得的固有长度为 $L_0$，有 $L=L_0\sqrt{1-0.6^2}=0.8L_0$。`,
+        ],
+        ['恢复固有长度', tex`$L_0=120/0.8=150\ \mathrm m$。图中两种长度用同一标度。静止系中的自身长度较大。`],
+      ],
+      239
+    )
+    workFigure(
+      'P30-1_3',
+      '地球与目标星球在地球系中相距八光年，探测器以零点八倍光速飞向目标。',
+      (i) => {
+        const row = (y, j) => {
+          const x = 54,
+            w = j ? 151.2 : 252
+          return (
+            ball(x, y, 13, 'azure') +
+            ball(x + w, y, 14, 'clay') +
+            dim(x, y + 24, x + w, y + 24, j ? teal : blue) +
+            label(x + w / 2, y + 45, j ? '4.8 光年' : '8 光年', j ? teal : blue) +
+            (j
+              ? arrow(x + w - 22, y, x + 48, y, teal, 2.5) +
+                ship(x + 15, y, 28, 16) +
+                t(291, y + 4, '6 年', teal)
+              : ship(x + 17, y, 38, 16) +
+                arrow(x + 68, y, x + w - 25, y, blue, 2.5) +
+                label(207, y - 12, '0.8c', blue))
+          )
+        }
+        let art = caption(180, 23, '上图 · 地球系') + row(61, 0)
+        if (!i)
+          return (
+            art +
+            t(60, 149, '地球') +
+            t(300, 149, '目标星球') +
+            caption(180, 202, '从出发到到达，比较两系用时', gray)
+          )
+        if (i === 1)
+          return (
+            art +
+            rep(10, (k) => panel(42 + k * 28, 140, 25, 19, 'azure')) +
+            t(179, 188, '每格 1 年', gray) +
+            caption(180, 219, '地球系 · 航程用时 10 年', teal)
+          )
+        return art + row(165, 1) + caption(180, 237, '下图 · 探测器系，目标向左接近', teal)
+      },
+      [
+        ['先用同一参考系的量', tex`地球系中，探测器每年行进 0.8 光年，走完 8 光年需要 $8/0.8=10$ 年。`],
+        [
+          '在探测器系核对',
+          tex`出发与到达在探测器系同地发生，固有时间是 $10\sqrt{1-0.8^2}=6$ 年。该系测得两星距离为 $8\times0.6=4.8$ 光年，按 $0.8c$ 也得到 6 年。`,
+        ],
+      ],
+      255
+    )
+    workFigure(
+      'P30-1_4',
+      '同一盏灯闪光两次，飞船与空间站各自记录了发光事件的时间间隔。',
+      (i) => {
+        if (i === 2)
+          return (
+            caption(180, 23, '洛伦兹因子 γ = 5 / 4') +
+            l(111, 164, 261, 164, ink, 1.9) +
+            l(111, 164, 111, 51.5, ink, 1.9) +
+            l(111, 51.5, 261, 164, teal, 2.5) +
+            rightAngle(111, 164, -90) +
+            t(68, 115, 'v / c', blue, 16) +
+            label(201, 91, '1', teal, 16) +
+            t(186, 187, '4 / 5') +
+            caption(180, 221, '比例辅助图 · v / c = 3 / 5', teal)
+          )
+        return (
+          caption(180, 24, '只比较发光时刻 · 已校正传播延迟') +
+          t(51, 78, '飞船系') +
+          t(51, 157, '空间站系') +
+          rep(2, (j) => {
+            const y = 72 + j * 78
+            if (!i)
+              return (
+                ship(105, y, 60, 23) +
+                photon(165, y - 10) +
+                t(246, y + 4, j ? '间隔 5 s' : '间隔 4 s', j ? blue : teal)
+              )
+            return (
+              rep(j ? 5 : 4, (k) => panel(100 + 44 * k, y - 10, 41, 20, j ? 'azure' : 'jade')) +
+              t(201, y + 30, j ? '5 s · 两地同步钟' : '4 s · 同地同一盏灯', j ? blue : teal)
+            )
+          }) +
+          caption(180, 216, i ? 'Δτ / Δt = 4 / 5' : '飞船和空间站相对匀速运动', i ? teal : gray)
+        )
+      },
+      [
+        [
+          '找到同地发生的系',
+          '灯相对飞船静止。船系的 4 s 是固有时间，站系的 5 s 是同步钟记录的两个发光时刻之差。',
+        ],
+        [
+          '由时间比还原速率',
+          tex`$\Delta\tau/\Delta t=\sqrt{1-v^2/c^2}=4/5$。图用单位斜边的直角三角形表示这个数量关系，$v/c=\sqrt{1-(4/5)^2}=0.60$。`,
+        ],
+      ],
+      239
     )
   }
 })()
@@ -102337,318 +104287,542 @@ const guideChem = (() => {
 'use strict'
 ;(() => {
   const {
-    t,
-    l,
-    b,
-    p,
-    g,
-    rep,
-    o,
-    ellipse,
-    arrow,
     ink,
-    teal,
-    rust,
-    sky,
-    pale,
+    edge,
     gray,
+    light,
+    ivory,
+    pine,
+    teal,
+    fog,
+    ice,
     blue,
-    white,
+    brick,
     warm,
-    wave,
-    split,
-    draw,
+    rep,
+    p,
+    l,
+    g,
+    group,
+    r,
+    dot,
+    t,
+    label,
+    chip,
     dash,
-    guide,
-    wire,
-    atom,
-    res,
-    cell,
-    solid,
-    gas,
-    bond,
-    linePart,
-    chain,
-    wedge,
-    hiddenBond,
-  } = guideKit
-  draw('CS11a', '氢原子基态电子云的示意图，中心深色点代表原子核', () => {
-    let seed = 14213
-    const rand = () => {
-      seed = (seed * 16807) % 2147483647
-      return seed / 2147483647
-    }
-    return (
-      rep(555, () => {
-        const a = rand() * 2 * Math.PI,
-          r = -11.5 * Math.log(rand() * rand())
-        return r < 68 ? o(111 + Math.cos(a) * r, 75 + Math.sin(a) * r, 0.93, teal, teal, 0.13) : ''
-      }) +
-      o(111, 75, 3.2, ink, ink) +
-      t(256, 61, '氢原子基态') +
-      guide(257, 91, '电子云示意', gray)
-    )
-  })
-  const orbitals = (x, y, name, count, num = -1, d = 27, labels = true) => {
+    arrow,
+    dim,
+    brace,
+    curve,
+    xy,
+    ball,
+    panel,
+  } = islandInk
+
+  const { face } = benchInk
+
+  const { PI, cos, sin } = Math
+  const { read, proof } = studyInk
+
+  const { charge } = inkStation
+
+  const { node } = guideChem
+  const { bond, species, shells } = inkBonds
+
+  // Uniform area samples weighted by the hydrogen 1s density in a central
+  // slice. The radial distribution in this slice is proportional to r exp(-kr).
+  function cloudSection(x, y) {
+    let counter = 823
+    const roll = () => ((counter = Math.imul(48271, counter) >>> 0) + 0.5) / 4294967296
     return g(
       x,
       y,
-      (labels ? guide(0, -24, name, teal) : '') +
-        rep(count, (i) => {
-          const u = (i - (count - 1) / 2) * d
-          return (
-            b(u - d / 2, -15, d, 30, white, ink, 0) +
-            (num > i ? arrow(u - 4, 10, u - 4, -10, teal) : '') +
-            (num >= count + i + 1 ? arrow(u + 4, -10, u + 4, 10, rust) : '')
-          )
-        })
+      face(-84, -68, 168, 136, 'slate', ice) +
+        rep(510, () => {
+          const r = -14 * Math.log(roll() * roll()),
+            a = 2 * PI * roll()
+          return r > 65 ? '' : dot(r * cos(a), r * sin(a), 1.08, teal)
+        }) +
+        ball(0, 0, 3.8, 'ochre')
     )
   }
-  draw(
+  read(
+    'CS11a',
+    '基态氢原子电子云的中心截面示意，观察近核和远核区域的点密度',
+    '氢原子只有一个电子，相同小体积内点越密，表示在这里找到它的概率越大',
+    (show) => {
+      return (
+        cloudSection(100, 78) +
+        (show
+          ? rep(2, (j) => {
+              const x = 108 + j * 29
+              return (
+                p(`M${x} 64h18v18h-18Z`, brick, 1.8) +
+                l(x + 18, j ? 80 : 64, 209, j ? 102 : 41, brick, 1.5) +
+                t(270, j ? 111 : 45, j ? '远核，较稀' : '近核，较密', edge, 14)
+              )
+            }) + t(273, 141, '同样大小的区域', teal, 13)
+          : t(266, 58, '基态氢原子', ink, 15) + t(268, 92, '点密处意味着什么？', edge, 13)) +
+        proof(show, '这是统计分布示意。一个氢原子只有一个电子', '同样小的体积内，点越密，找到电子的概率越大')
+      )
+    }
+  )
+  function orbit(x, y, name, n, e = -1, w = 29, options = {}) {
+    const { display = true, flag = false, inked = false } = options
+    return group(
+      rep(n, (k) => {
+        const u = x + (k - (n - 1) / 2) * w,
+          hits = e < 0 ? -1 : Number(k < e) + Number(n + k < e)
+        const c = flag && hits === 1 ? 'ochre' : inked ? 'jade' : 'slate'
+        return (
+          panel(u - w * 0.48, y - 17, w * 0.96, 34, c) +
+          r(u - w * 0.48 + 3, y - 14, w * 0.96 - 6, 28, c === 'ochre' ? warm : c === 'jade' ? fog : ivory) +
+          (hits < 0
+            ? t(u, y + 5, '?', gray, 13)
+            : rep(hits, (j) => {
+                const a = u + (hits === 1 ? 0 : j ? 4.65 : -4.65),
+                  b = j ? -1 : 1
+                return arrow(a, y + 10 * b, a, y - 10 * b, j ? brick : pine, 1.95, 6.4)
+              }))
+        )
+      }) + (display ? t(x, y - 26, name, ink, 14) : ''),
+      `data-orbit="${name}" data-occupancy="${e}"`
+    )
+  }
+  read(
     'CS11b',
-    '第三能层含有 s、p、d 三个能级的轨道框，待填入电子',
-    () =>
-      orbitals(45, 69, '3s', 1) +
-      orbitals(121, 69, '3p', 3) +
-      orbitals(264, 69, '3d', 5) +
-      guide(180, 119, '第三能层 n＝3'),
-    137
-  )
-  draw(
-    'CS11c',
-    '同一原子两条发射谱线，波长之比一比二',
-    () =>
-      rep(2, (i) => {
-        const y = 39 + i * 67
-        return (
-          t(40, y + 5, i ? '乙' : '甲') +
-          wave(67, y, 221, i ? 110.5 : 55.25, 20, i ? rust : blue) +
-          t(321, y + 4, i ? '2λ' : 'λ')
-        )
-      }),
-    143
-  )
-  draw(
-    'CS12a',
-    '四个电子待排入三个等能 2p 轨道，轨道框留空',
-    () =>
-      orbitals(238, 65, '2p', 3, -1, 39) +
-      rep(
-        4,
-        (i) =>
-          o(53 + (i % 2) * 32, 50 + Math.floor(i / 2) * 33, 11, sky, blue) +
-          guide(53 + (i % 2) * 32, 55 + Math.floor(i / 2) * 33, 'e⁻', blue)
-      ) +
-      arrow(116, 65, 164, 65, gray) +
-      guide(235, 118, '基态氧原子'),
-    136
-  )
-  draw(
-    'CS12b',
-    '原子序数 33，从氩核外电子排布出发，判断其余电子的排布',
-    () =>
-      t(41, 75, '[Ar]') +
-      orbitals(125, 70, '3d', 5, -1, 22) +
-      orbitals(212, 70, '4s', 1, -1, 22) +
-      orbitals(285, 70, '4p', 3, -1, 22) +
-      guide(184, 114, '基态　Z＝33', teal),
-    135
-  )
-  draw(
-    'CS12c',
-    '铬原子的氩芯与 3d、4s 空轨道框，待按基态排布',
-    () =>
-      t(55, 70, '[Ar]') +
-      orbitals(174, 65, '3d', 5, -1, 30) +
-      orbitals(295, 65, '4s', 1, -1, 30) +
-      guide(178, 115, 'Cr　Z＝24', teal),
-    137
-  )
-  draw(
-    'CS12d',
-    '已知铜原子的基态排布，判断失去两个电子后 3d 的占据',
-    () =>
-      guide(48, 62, 'Cu') +
-      orbitals(168, 57, '3d', 5, 10, 30) +
-      orbitals(287, 57, '4s', 1, 1, 30) +
-      arrow(48, 73, 48, 99, gray) +
-      guide(48, 123, 'Cu²⁺') +
-      orbitals(168, 118, '', 5, -1, 30, false) +
-      orbitals(287, 118, '', 1, -1, 30, false)
-  )
-  draw(
-    'CS13a',
-    '观察三个原子价层电子的分布，比较第一电离能',
-    () =>
-      rep(3, (i) => {
-        const y = 39 + 41 * i
-        return (
-          guide(60, y + 5, ['Mg', 'Al', 'Si'][i]) +
-          orbitals(124, y, '', 1, 2, 32, false) +
-          orbitals(224, y, '', 3, i, 32, false)
-        )
-      }) +
-      guide(124, 18, '3s', teal) +
-      guide(226, 18, '3p', teal)
-  )
-  draw(
-    'CS13b',
-    '逐级电离能柱状图，柱高按给定能量绘制',
-    () =>
-      rep(4, (i) => {
-        const v = [740, 1450, 7730, 10500][i],
-          x = 68 + 71 * i,
-          h = v * 0.0085
-        return (
-          b(x - 19, 122 - h, 38, h, pale, teal, 1) +
-          guide(x, 114 - h, String(v)) +
-          guide(x, 142, ['I₁', 'I₂', 'I₃', 'I₄'][i])
-        )
-      }) +
-      l(30, 122, 331, 122) +
-      guide(78, 26, 'kJ/mol', gray),
-    154
-  )
-  draw(
-    'CS13c',
-    '给出的电负性关系和羰基的双键，判断电荷偏移',
-    () =>
-      atom(117, 78, 'C', 20, ink, solid) +
-      atom(233, 78, 'O', 20, rust, warm) +
-      bond(139, 78, 211, 78, 2, ink, 2, 7) +
-      guide(180, 32, '电负性　O ＞ C ＞ H') +
-      t(118, 125, 'δ ？', teal) +
-      t(233, 125, 'δ ？', teal)
-  )
-  draw(
-    'CS13d',
-    '将已知排布末段画成轨道图，判断元素的位置',
-    () =>
-      orbitals(91, 70, '3d', 5, 10, 26) +
-      orbitals(194, 70, '4s', 1, 2, 26) +
-      orbitals(271, 70, '4p', 3, 4, 26) +
-      guide(180, 118, '3d¹⁰ 4s² 4p⁴'),
-    135
-  )
-  draw(
-    'CS21a',
-    '闭合直流电路中的金属导线，考察导线内部载流微粒',
-    () =>
-      wire('M60 35H300V99H60Z') +
-      cell(121, 35) +
-      res(246, 35, 'R') +
-      b(101, 87, 166, 24, solid, ink) +
-      ellipse(101, 99, 5, 12, white, ink) +
-      ellipse(267, 99, 5, 12, solid, ink) +
-      t(184, 104, '金属导线') +
-      guide(186, 139, '载流微粒 ？')
-  )
-  draw(
-    'CS21b',
-    '氨分子与氢离子结合成为铵离子，找出共用电子对的来源',
-    () =>
-      gas(69, 65, 'NH₃', pale, teal, 78, 49) +
-      t(127, 70, '＋') +
-      atom(165, 65, 'H⁺', 17, blue, sky) +
-      arrow(193, 65, 236, 65, gray) +
-      gas(287, 65, 'NH₄⁺', warm, rust, 82, 49) +
-      guide(180, 120, '成键电子对由谁提供 ？'),
-    139
-  )
-  draw(
-    'CS21c',
-    '钴配离子含两个中性双齿配体和两个配位氯离子，仅示意连接',
-    () =>
-      rep(2, (i) =>
-        g(
-          144,
-          68,
-          g(
-            0,
-            0,
-            rep(2, (j) => {
-              const y = (j - 0.5) * 55
-              return bond(0, 0, 61, y) + atom(61, y, 'N', 11)
-            }) + p('M71 -27Q105 0 71 27', teal, 1.8),
-            180 * i
+    '第三能层包括三种能级，用方框表示能级中的轨道',
+    '每个轨道容纳两个自旋相反的电子，九个轨道共容纳十八个电子',
+    (show) => {
+      return (
+        rep(3, (j) => {
+          const n = 1 + 2 * j,
+            x = [43, 126, 263][j]
+          return (
+            orbit(x, 74, ['3s', '3p', '3d'][j], n, show ? 2 * n : -1, 29) +
+            t(x, 127, show ? 2 * n + ' 个电子' : n + ' 个轨道', edge, 14)
           )
+        }) +
+        proof(
+          show,
+          '一个方框表示一个原子轨道，第三能层共几个轨道？',
+          '共 1 + 3 + 5 = 9 个轨道，最多容纳 18 个电子'
         )
-      ) +
-      bond(144, 22, 144, 114) +
-      rep(2, (i) => atom(144, 21 + i * 94, 'Cl', 13, blue, sky)) +
-      atom(144, 68, 'Co', 17, ink, white) +
-      guide(292, 42, '2 个 en') +
-      guide(292, 70, '2 个 Cl⁻') +
-      guide(295, 104, '总电荷 ＋1', rust) +
-      guide(144, 149, '仅示意连接关系', gray),
-    160
+      )
+    }
   )
-  draw(
-    'CS21d',
-    '比较相同分子式的直链和支链碳骨架',
-    () =>
-      p('M22 75l32 -24 32 24 32 -24 32 24', teal, 2.5) +
-      p('M230 32L296 98M230 98L296 32', rust, 2.5) +
-      guide(87, 126, '正戊烷') +
-      guide(262, 126, '新戊烷') +
-      split()
+  read(
+    'CS11c',
+    '把同一原子的两条发射谱线对应的波形画在相同的真空距离上',
+    '甲的波长为乙的一半，光子能量与波长成反比，所以甲对应能量差是乙的两倍',
+    (show) => {
+      return (
+        rep(2, (j) => {
+          const y = 46 + j * 67,
+            c = j ? teal : brick
+          return (
+            t(30, y + 5, j ? '乙' : '甲', ink, 15) +
+            l(58, y, 325, y, light, 1.6) +
+            curve((u) => [58 + u, y - 17 * sin((2 * PI * u) / (j ? 132 : 66))], 0, 264, c, 2.6, 126) +
+            dim(58, y - 25, j ? 190 : 124, y - 25, c, 4.5) +
+            t(265, y - 20, show ? (j ? 'ΔE' : '2ΔE') : j ? 'λ乙' : 'λ甲', c, 14)
+          )
+        }) +
+        proof(show, '横向距离相同，只比较波长，颜色用于区分', '光子能量 E = hc/λ。甲的波长减半，能量加倍')
+      )
+    }
   )
-  draw(
-    'CS21e',
-    '乙醇和二甲醚的氧原子相连对象不同，比较沸点',
-    () =>
-      chain(172, 41, ['CH₃', 'CH₂', ['O', rust], 'H'], [], 60) +
-      chain(172, 104, ['CH₃', ['O', rust], 'CH₃']) +
-      dash(50, 73, 312, 73) +
-      guide(310, 46, '乙醇') +
-      guide(312, 109, '二甲醚'),
-    137
+  read(
+    'CS12a',
+    '基态氧原子的二 p 能级有四个电子，在三个等能轨道中排布',
+    '先让三个轨道各有一个自旋相同的电子，第四个才配对，留下两个未成对电子',
+    (show) => {
+      return (
+        shells(84, 71, 8, [2, 6], 55, 'clay') +
+        t(83, 144, '氧原子', edge, 13) +
+        orbit(255, 73, '2p⁴', 3, show ? 4 : -1, 47, { flag: true }) +
+        (show ? brace(232, 105, 325, '各有 1 个电子', teal) : t(255, 124, '4 个电子如何排？', edge, 14)) +
+        proof(show, '同一能级的三个轨道能量相等', '四个电子按 2、1、1 排布，未成对电子有 2 个')
+      )
+    }
   )
-  draw(
-    'CS22a',
-    '展开丙烯腈的所有碳氢键、碳碳键和碳氮键',
-    () =>
-      chain(180, 75, ['C', 'C', 'C', 'N'], [2, 1, 3], 58) +
-      rep(3, (i) => {
-        const x = i === 2 ? 151 : 93,
-          y = i === 1 ? 116 : 34,
-          u = i === 2 ? 151 : 43
-        return (
-          bond(x + (i === 2 ? 0 : -7), 75 + (i === 2 ? -10 : i === 1 ? 6 : -6), u, y) + linePart(u, y, 'H')
+  function outerOrbitals(show, selenium = false) {
+    return (
+      orbit(86, 74, '3d', 5, show ? 10 : -1, 27) +
+      orbit(188, 74, '4s', 1, show ? 2 : -1, 31) +
+      orbit(276, 74, '4p', 3, show ? (selenium ? 4 : 3) : -1, 33, { inked: selenium })
+    )
+  }
+  read(
+    'CS12b',
+    '第 33 号元素扣去氩原子的十八个电子，补全其余轨道的占据情况',
+    '余下十五个电子中十个在三 d 能级、两个在四 s 能级、三个在四 p 能级，元素为砷',
+    (show) => {
+      return (
+        outerOrbitals(show) +
+        t(179, 126, show ? 'As    [Ar] 3d¹⁰ 4s² 4p³' : '33 − 18 = 15 个电子', ink, 16) +
+        proof(show, '每一组方框表示一个能级，按题目补齐电子', '先排 4s，再排 3d，余下 3 个分占 3 个 4p 轨道')
+      )
+    }
+  )
+  read(
+    'CS12c',
+    '铬的基态电子排布存在特殊性，同时考虑三 d 和四 s 能级',
+    '铬的三 d 能级半充满，四 s 能级有一个电子，六个轨道都只有一个电子',
+    (show) => {
+      return (
+        orbit(125, 70, '3d', 5, show ? 5 : -1, 35, { flag: true }) +
+        orbit(281, 70, '4s', 1, show ? 1 : -1, 35, { flag: true }) +
+        t(176, 125, show ? 'Cr    [Ar] 3d⁵ 4s¹' : 'Cr，原子序数 24', ink, 16) +
+        proof(show, '两个能级都要检查，哪些电子还没有配对？', '3d 有 5 个单占轨道，4s 还有 1 个，共 6 个')
+      )
+    }
+  )
+  read(
+    'CS12d',
+    '由基态铜原子的轨道排布，判断铜原子失去两个电子后各轨道怎样变化',
+    '先移去四 s 电子，再移去一个三 d 电子，铜离子三 d 能级保留九个电子',
+    (show) => {
+      return (
+        rep(2, (j) => {
+          const y = 51 + j * 72
+          return (
+            t(41, y + 4, j ? 'Cu²⁺' : 'Cu', ink, 15) +
+            orbit(159, y, '3d', 5, j ? (show ? 9 : -1) : 10, 30, { display: !j, flag: !!j }) +
+            orbit(291, y, '4s', 1, j ? (show ? 0 : -1) : 1, 35, { display: !j })
+          )
+        }) +
+        (show ? label(159, 92, '再失 1e⁻', brick, 13) + label(290, 92, '先失 1e⁻', teal, 13) : '') +
+        proof(show, '上行为中性原子，问号表示占据情况待判断', '先失最外层的 4s 电子，Cu²⁺ 为 [Ar] 3d⁹')
+      )
+    }
+  )
+  read(
+    'CS13a',
+    '比较镁、铝和硅的三 s、三 p 电子排布，判断第一电离能的相对大小',
+    '铝失去第一个三 p 电子比镁失去三 s 电子容易，三者中硅的第一电离能最大',
+    (show) => {
+      return (
+        t(103, 20, '3s', ink, 14) +
+        t(204, 20, '3p', ink, 14) +
+        rep(3, (j) => {
+          const y = 43 + j * 42
+          return (
+            t(43, y + 5, ['Mg', 'Al', 'Si'][j], ink, 15) +
+            orbit(103, y, '3s', 1, 2, 30, { display: false }) +
+            orbit(204, y, '3p', 3, j, 31, { display: false, flag: show && j === 1 }) +
+            (show ? t(301, y + 5, ['居中', '最小', '最大'][j], j === 1 ? brick : teal, 13) : '')
+          )
+        }) +
+        proof(
+          show,
+          '同周期相邻三种元素，先找最容易失去的那个电子',
+          'Al 的 3p 电子较易失去，第一电离能 Al ＜ Mg ＜ Si'
         )
-      }) +
-      guide(243, 127, 'CH₂＝CH—C≡N', teal)
+      )
+    }
   )
-  draw(
-    'CS22b',
-    '三种结构简式中的碳碳键，图中长度不代表实测键长',
-    () =>
-      rep(
-        3,
-        (i) =>
-          chain(68 + 112 * i, 60, [[['H₃C', 'H₂C', 'HC'][i], ink], ['CH₃', 'CH₂', 'CH'][i]], [i + 1], 57) +
-          guide(68 + 112 * i, 99, ['乙烷', '乙烯', '乙炔'][i])
-      ) + guide(180, 136, '排版长度不代表实际键长', gray)
+  read(
+    'CS13b',
+    '从四个逐级电离能数值判断失去第几个电子时能量显著增大',
+    '由二级到三级电离能跃升，外层较易失去两个电子，故最可能形成二价阳离子',
+    (show) => {
+      return (
+        t(102, 21, '电离能 / (kJ/mol)', ink, 13) +
+        rep(4, (j) => {
+          const v = [740, 1450, 7730, 10500][j],
+            x = 52 + j * 83,
+            h = v * 0.0081
+          return (
+            panel(x - 23, 123 - h, 46, h, j >= 2 && show ? 'clay' : 'azure') +
+            t(x, 117 - h, String(v), edge, 13) +
+            t(x, 143, ['I₁', 'I₂', 'I₃', 'I₄'][j], ink, 14)
+          )
+        }) +
+        (show ? arrow(150, 86, 187, 55, brick) + label(121, 70, '突跃', brick, 13) : '') +
+        proof(show, '柱高按数据绘制，比较相邻两级的增幅', '失去第 3 个电子明显更难，最可能形成 X²⁺')
+      )
+    }
   )
-  draw(
-    'CS22c',
-    '四氯化碳的球棍图，实楔向前、虚楔向后',
-    () =>
-      bond(115, 68, 115, 22) +
-      bond(115, 68, 48, 99) +
-      wedge(115, 68, 144, 125) +
-      hiddenBond(115, 68, 180, 97) +
-      atom(115, 68, 'C', 14, ink, solid) +
-      [
-        [115, 21],
-        [48, 99],
-        [144, 125],
-        [180, 97],
+  read(
+    'CS13c',
+    '比较羰基碳与氧的电负性，判断两者之间的共用电子偏向',
+    '氧吸引共用电子的能力更强，氧端带部分负电，碳端带部分正电',
+    (show) => {
+      return (
+        bond(85, 77, 272, 77, 2, edge, 22, 3.1) +
+        node(86, 77, 'C', 30, 'slate') +
+        node(274, 77, 'O', 30, 'clay') +
+        t(179, 28, '电负性 O ＞ C', ink, 15) +
+        (show
+          ? rep(2, (j) => rep(2, (k) => charge(203 + 21 * k, 66 + 22 * j, true))) +
+            t(88, 132, 'δ+', brick, 16) +
+            t(271, 132, 'δ−', teal, 16) +
+            arrow(138, 113, 222, 113, teal)
+          : t(178, 128, '共用电子偏向哪一端？', edge, 14)) +
+        proof(show, '只考虑 C=O 双键两端的部分电荷', '共用电子偏向氧，碳端带部分正电')
+      )
+    }
+  )
+  read(
+    'CS13d',
+    '由基态原子排布三 d 十、四 s 二、四 p 四，确定周期数、族序数和所在分区',
+    '最高主量子数是四，价层为四 s 二和四 p 四，共六个价电子，位于第四周期第十六族 p 区',
+    (show) => {
+      return (
+        outerOrbitals(true, true) +
+        (show ? brace(168, 104, 325, '4s² + 4p⁴ 共 6 个', teal) : t(178, 127, '3d¹⁰ 4s² 4p⁴', ink, 17)) +
+        proof(
+          show,
+          '看最高能层，再看最后填入的电子在哪个能级',
+          '最高为第 4 层，属于第 4 周期、第 16 族、p 区'
+        )
+      )
+    }
+  )
+
+  read(
+    'CS21a',
+    '金属导线内部的金属正离子与离域电子，观察外加电场下的运动',
+    '金属正离子在原位附近振动，电子在电场作用下有与电场相反的定向移动，是导电载流子',
+    (show) => {
+      return (
+        face(15, 24, 330, 113, 'slate', ice) +
+        rep(12, (j) => {
+          const x = 50 + (j % 6) * 52,
+            y = 52 + 54 * Math.floor(j / 6)
+          return ball(x, y, 13, 'ochre') + label(x, y + 5, '+', ink, 14)
+        }) +
+        rep(12, (i) => {
+          const x = 75 + (i % 6) * 51,
+            y = 65 + 28 * Math.floor(i / 6)
+          return charge(x, y, true) + (show ? arrow(x - 10, y, x - 20, y, blue, 1.7, 5) : '')
+        }) +
+        arrow(100, 14, 271, 14, brick, 2.3) +
+        label(179, 18, '电场方向', brick, 13) +
+        proof(
+          show,
+          '图中标有正负电荷，谁能穿过一段金属导线？',
+          '正离子在原位附近振动，离域电子逆电场方向漂移'
+        )
+      )
+    }
+  )
+  read(
+    'CS21b',
+    '氨分子与氢离子结合生成铵根，追踪新键所需的一对电子',
+    '氮把原来的一对孤电子提供给氢离子形成共价键，铵根中的四条氮氢键等价',
+    (show) => {
+      return (
+        rep(3, (j) => {
+          const [x, y] = xy(90, 75, 47, j * 120 + 60)
+          return l(90, 75, x, y, ink, 2) + node(x, y, 'H', 13, 'slate')
+        }) +
+        node(90, 75, 'N', 18, 'azure') +
+        (show
+          ? rep(2, (i) => dot(119, 71 + i * 8, 3, brick)) +
+            arrow(127, 75, 170, 75, brick, 2.2) +
+            label(148, 54, '孤电子对', brick, 13)
+          : '') +
+        node(189, 75, 'H⁺', 16, 'slate') +
+        arrow(215, 75, 253, 75, edge) +
+        node(301, 75, 'NH₄⁺', 30, 'azure') +
+        proof(show, '氨只画连接关系，观察 H⁺ 自身有没有电子', 'NH₃ 中的 N 提供一对电子，形成 N—H 键')
+      )
+    }
+  )
+  read(
+    'CS21c',
+    '配离子含两个双齿乙二胺和两个氯配体，区分配体的数目与配位原子的数目',
+    '两个中性双齿配体共用四个氮原子配位，两个氯各配位一次，钴为正三价，配位数六',
+    (show) => {
+      const neighbors = [
+        [45, 42],
+        [45, 117],
+        [182, 42],
+        [182, 117],
+        [114, 20],
+        [114, 139],
       ]
-        .map(([x, y]) => atom(x, y, 'Cl', 15, teal, pale))
-        .join('') +
-      guide(272, 60, '每条 C—Cl') +
-      guide(272, 86, '都有极性', rust)
+      return (
+        rep(
+          2,
+          (j) =>
+            p(`M${j ? 182 : 45} 42 q${j ? 60 : -60} 37 0 75`, teal, 3.3) +
+            label(j ? 213 : 15, 84, 'en', teal, 13)
+        ) +
+        rep(
+          6,
+          (j) =>
+            l(114, 79, ...neighbors[j], edge, 2.4) +
+            node(...neighbors[j], j < 4 ? 'N' : 'Cl', j < 4 ? 12 : 14, j < 4 ? 'azure' : 'jade')
+        ) +
+        node(114, 79, show ? 'Co³⁺' : 'Co', 21, 'ochre') +
+        t(283, 39, '[Co(en)₂Cl₂]⁺', ink, 14) +
+        t(281, 81, show ? '4 N + 2 Cl' : 'en 为双齿', edge, 14) +
+        (show ? t(282, 120, 'x − 2 = +1', teal, 14) : '') +
+        proof(show, '只画配位关系，en 整体电中性，氯配体各带 −1', 'Co 为 +3 价，有 6 个配位原子，配位数为 6')
+      )
+    }
+  )
+  function pentane(x, y, branched) {
+    const centers = branched
+      ? [
+          [0, 0],
+          [26, 0],
+          [0, -20],
+          [-26, 0],
+          [0, 20],
+        ]
+      : [
+          [-60, 7],
+          [-30, -7],
+          [0, 7],
+          [30, -7],
+          [60, 7],
+        ]
+    return g(
+      x,
+      y,
+      rep(4, (i) => l(...centers[branched ? 0 : i], ...centers[i + 1], edge, 4)) +
+        rep(5, (j) => ball(...centers[j], 10.6, 'slate'))
+    )
+  }
+  read(
+    'CS21d',
+    '比较正戊烷和新戊烷碳骨架的形状，思考分子之间的接触情况',
+    '正戊烷碳链较伸展，分子间可以有更充分的接触，色散作用较强，沸点较高',
+    (show) => {
+      return (
+        rep(2, (j) => {
+          const x = 88 + j * 180
+          return (
+            pentane(x, show ? (j ? 37 : 42) : 68, !!j) +
+            (show
+              ? pentane(x, j ? 103 : 90, !!j) +
+                dash(x - (j ? 12 : 63), j ? 70 : 66, x + (j ? 12 : 63), j ? 70 : 66, brick, 2.5)
+              : '') +
+            t(x, 147, j ? '新戊烷' : '正戊烷', ink, 14)
+          )
+        }) + proof(show, '只示碳骨架及相对形状，新戊烷不是平面分子', '正戊烷分子间接触更充分，通常沸点更高')
+      )
+    }
+  )
+  read(
+    'CS21e',
+    '比较乙醇与二甲醚的结构，检查两者是否都有直接与氧相连的氢',
+    '只有乙醇能在自己的分子之间形成氧氢相连的氢键，克服这一作用需要更多能量',
+    (show) => {
+      return (
+        chip(11, 13, 338, 58, ivory) +
+        chip(11, 80, 338, 61, ice) +
+        species(65, 42, 'C₂H₅—O', ink, 15) +
+        bond(102, 42, 118, 42) +
+        species(129, 42, 'H', brick, 16) +
+        (show ? dash(142, 42, 218, 42, brick, 2, '4 4') + label(180, 31, '氢键', brick, 13) : '') +
+        species(267, 42, 'O—C₂H₅', ink, 15) +
+        bond(232, 34, 219, 20) +
+        species(209, 18, 'H', brick, 14) +
+        rep(2, (j) => species(87 + 179 * j, 110, 'CH₃—O—CH₃', ink, 15)) +
+        proof(show, '上下分别是两分子乙醇、两分子二甲醚', '乙醇分子之间可形成 O—H···O 氢键，沸点较高')
+      )
+    }
+  )
+  read(
+    'CS22a',
+    '展开丙烯腈碳氮三键和碳碳双键，并逐一画出三个碳氢键',
+    '六处原子连接各含一条西格玛键，双键中一条派键，三键中两条派键',
+    (show) => {
+      const pts = [
+        [72, 88],
+        [133, 53],
+        [195, 89],
+        [257, 125],
+        [30, 64],
+        [72, 135],
+        [133, 17],
+      ]
+      const links = [
+        [0, 1, 2],
+        [1, 2, 1],
+        [2, 3, 3],
+        [0, 4, 1],
+        [0, 5, 1],
+        [1, 6, 1],
+      ]
+      return (
+        links.map(([i, j, k]) => bond(...pts[i], ...pts[j], k, show ? teal : edge, 6, 2.35)).join('') +
+        rep(7, (i) => node(...pts[i], i < 3 ? 'C' : i === 3 ? 'N' : 'H', i < 4 ? 14 : 11)) +
+        (show
+          ? label(84, 50, '1π', brick, 14) +
+            label(243, 93, '2π', brick, 14) +
+            label(264, 35, '每处 1σ', teal, 14)
+          : label(265, 30, 'CH₂=CH—C≡N', ink, 14)) +
+        proof(
+          show,
+          '先数原子间的连接，再看哪些连接是双键和三键',
+          '6 处连接共 6σ，双键和三键另外有 1π + 2π = 3π'
+        )
+      )
+    }
+  )
+  read(
+    'CS22b',
+    '比较三种二碳烃中碳碳键的核间距，省略碳氢键',
+    '两碳原子间共用电子对数增多，核间距依次减小，乙烷碳碳键最长，乙炔最短',
+    (show) => {
+      return (
+        rep(3, (j) => {
+          const y = 29 + j * 46,
+            d = show ? [154, 134, 120][j] : 139
+          return (
+            t(48, y + 6, ['乙烷', '乙烯', '乙炔'][j], ink, 15) +
+            bond(104, y, 104 + d, y, j + 1, edge, 5, 2.5) +
+            node(104, y, 'C', 15, 'slate') +
+            node(104 + d, y, 'C', 15, 'slate') +
+            (show ? t(311, y + 5, ['最长', '居中', '最短'][j], teal, 13) : '')
+          )
+        }) +
+        proof(
+          show,
+          '左端对齐，题图只标键的类型，不表示真实键长',
+          '同一对元素成键，通常 C—C 长于 C=C，C≡C 最短'
+        )
+      )
+    }
+  )
+  read(
+    'CS22c',
+    '四氯化碳是正四面体分子，考察四个键的极性是否能彼此抵消',
+    '正四面体的四个等强键偶极矢量和为零，分子整体没有永久偶极矩',
+    (show) => {
+      const v = [
+        [-13.7, -55, 19.5],
+        [55.4, -0.2, -23],
+        [-2.5, 38.7, 45.8],
+        [-39.2, 16.6, -42.3],
+      ]
+      return (
+        g(
+          103,
+          88,
+          rep(4, (i) => {
+            const [x, y, z] = v[i],
+              u = x * 1.16,
+              w = y * 1.16
+            return (
+              (z < 0 ? dash(0, 0, u, w, gray, 3) : l(0, 0, u, w, edge, 5.5)) +
+              (show ? arrow(u * 0.24, w * 0.24, u * 0.76, w * 0.76, brick, 2.7, 8) : '') +
+              node(u, w, 'Cl', 14 + z / 24, 'jade')
+            )
+          }) + node(0, 0, 'C', 14, 'slate')
+        ) +
+        t(261, 47, 'CCl₄', ink, 17) +
+        t(260, 81, '四个等价的键', ink, 14) +
+        t(262, 119, show ? '矢量和为零' : '合偶极矩？', teal, 14) +
+        proof(show, '立体投影，比较 C—Cl 的四个键偶极方向', '正四面体的四个键偶极彼此抵消，分子为非极性')
+      )
+    }
   )
 })()
 ;
@@ -102656,128 +104830,599 @@ const guideChem = (() => {
 'use strict'
 ;(() => {
   const {
-    t,
-    l,
-    b,
-    p,
-    g,
-    rep,
-    o,
-    arrow,
     ink,
-    teal,
-    rust,
-    sky,
-    pale,
+    edge,
     gray,
-    blue,
+    ivory,
     white,
+    teal,
+    mint,
+    fog,
+    ice,
+    blue,
+    brick,
+    rust,
     warm,
-    lab,
-    dim,
-    draw,
-    table,
+    plum,
+    lilac,
+    rep,
+    p,
+    l,
+    o,
+    ellipse,
+    g,
+    f,
+    r,
+    dot,
+    t,
+    sub,
+    label,
+    tag,
+    chip,
     dash,
-    guide,
+    arrow,
+    dim,
+    brace,
+    xy,
     arc,
-    band,
-    atom,
-    solid,
-    filter,
-    bond,
-    triad,
-    linePart,
-    chain,
-    branch,
-  } = guideKit
-  draw(
+    ball,
+  } = islandInk
+
+  const { face } = benchInk
+
+  const { rack } = benchChem
+  const { abs, PI, cos, sin, round } = Math
+  const { read, proof } = studyInk
+
+  const { charge } = inkStation
+
+  const { node, aqua, balance, fraction, sign } = guideChem
+  const { bond, species } = inkBonds
+
+  const cell = inkCrystal.layout
+  read(
     'CS23a',
-    '氨分子中心氮的三对成键电子与一对孤电子，尚未安排空间方向',
-    () =>
-      atom(75, 67, 'N', 20, teal, pale) +
-      rep(3, (i) => {
-        const x = 158 + 48 * i
-        return b(x - 19, 45, 38, 38, sky, blue, 3) + t(x, 70, 'σ', blue, 18)
-      }) +
-      rep(2, (i) => o(296 + 11 * i, 64, 3.3, teal, teal)) +
-      guide(75, 115, '中心') +
-      guide(207, 115, '3 个 σ 键') +
-      guide(303, 115, '孤电子对'),
-    135
+    '氮形成三条氮氢键，另有一对孤电子，辨别电子域的排布和分子形状',
+    '四个电子域近似朝四面体的四个方向，氮不在三个氢所在的平面上，形状为三角锥形',
+    (show) => {
+      return (
+        g(
+          88,
+          68,
+          (show
+            ? p('M-56 22L53 15L6 60Z', teal, 1.6, fog) +
+              dash(-56, 22, 0, -46, gray, 1.2) +
+              dash(53, 15, 0, -46, gray, 1.2) +
+              dash(6, 60, 0, -46, gray, 1.2) +
+              dash(0, 0, 0, -42, gray, 1.9)
+            : '') +
+            g(
+              0,
+              -45,
+              ellipse(0, 0, 22, 14, lilac, plum, 1.25) + dot(-6, 0, 3.3, plum) + dot(6, 0, 3.3, plum)
+            ) +
+            rep(3, (j) => {
+              const u = show
+                ? [
+                    [-56, 22],
+                    [53, 15],
+                    [6, 60],
+                  ][j]
+                : xy(0, 0, 51, 25 + 65 * j)
+              return l(0, 0, ...u, ink, j === 2 ? 4 : 2.2) + node(...u, 'H', 15, 'slate')
+            }) +
+            node(0, 0, 'N', 19, 'azure')
+        ) +
+        t(246, 43, 'NH₃', ink, 18) +
+        t(246, 81, show ? '电子域约呈四面体' : '3 个成键方向', edge, 14) +
+        t(247, 116, show ? '分子呈三角锥形' : '1 对孤电子', plum, 14) +
+        proof(show, '分子形状只看原子核的相对位置', '只看原子核，N 在三个 H 所定平面以外')
+      )
+    }
   )
-  draw(
+  read(
     'CS23b',
-    '硝酸根的原子组成与离子总电荷，电子分布待确定',
-    () =>
-      p('M45 20H33V117H45M204 20H216V117H204', ink, 2) +
-      t(233, 27, '−', rust, 20) +
-      atom(67, 68, 'N', 18) +
-      rep(3, (i) => atom(113 + i * 37, 68, 'O', 16, rust, warm)) +
-      guide(109, 141, '按组成列出原子', gray) +
-      guide(286, 65, '价电子') +
-      guide(286, 90, '共 24 个')
+    '一个硝酸根共有二十四个价电子，只观察中心氮和氧的连接情况',
+    '中心氮与三个氧各有一个西格玛方向，中心氮上没有孤电子对，呈平面三角形',
+    (show) => {
+      return (
+        rep(3, (j) => {
+          const a = 120 * j - 90,
+            [x, y] = xy(110, 82, 56, a)
+          return (
+            bond(110, 82, x, y, 1, show ? teal : edge, 5, 2.6) +
+            (show ? g(110, 82, dash(19, 6, 39, 6, brick, 2.2, '4 3'), a) : '') +
+            node(x, y, 'O', 16, 'clay')
+          )
+        }) +
+        node(110, 82, 'N', 16, 'azure') +
+        p('M36 16h-8v126h8M186 16h8v126h-8', edge, 1.6) +
+        label(204, 18, '−', ink, 16) +
+        t(270, 45, 'NO₃⁻', ink, 18) +
+        t(269, 82, show ? '3 个 σ 方向' : '24 个价电子', teal, 14) +
+        t(269, 117, show ? '0 对孤电子' : 'N 上孤电子对？', edge, 14) +
+        proof(show, '只看原子连接。多重键也只有一个 σ 方向', '三条 N—O 键等价，离域 π 键不增加新的方向')
+      )
+    }
   )
-  draw(
+  read(
     'CS23c',
-    '从左往右标出乙腈的两个碳原子，比较杂化方式',
-    () =>
-      chain(180, 66, ['H₃C', 'C', 'N'], [1, 3], 70) +
-      guide(110, 113, '第 1 个碳') +
-      guide(197, 113, '第 2 个碳') +
-      arrow(117, 94, 117, 80, teal) +
-      arrow(189, 94, 181, 80, teal),
-    134
+    '乙腈分子中有甲基碳和氰基碳，分别清点两者的成键方向',
+    '甲基碳有四个成键方向，采用 sp³ 杂化，氰基碳只有两个成键方向，采用 sp 杂化',
+    (show) => {
+      return (
+        rep(3, (j) => {
+          const pos = xy(89, 73, 54, [90, 184, 252][j])
+          return l(89, 73, ...pos, edge, 2) + node(...pos, 'H', 13, 'slate')
+        }) +
+        bond(89, 73, 192, 73) +
+        bond(192, 73, 298, 73, 3, ink, 6) +
+        rep(2, (j) => node(89 + 103 * j, 73, 'C', 17, 'slate')) +
+        node(298, 73, 'N', 17, 'azure') +
+        (show
+          ? label(125, 39, '4 个方向', teal, 13) +
+            label(202, 39, '2 个方向', brick, 13) +
+            t(139, 119, 'sp³', teal, 16) +
+            t(207, 119, 'sp', brick, 16)
+          : t(220, 123, 'CH₃—C≡N', ink, 16)) +
+        proof(
+          show,
+          '只看连接关系，每个碳分别有几个 σ 键方向？',
+          '甲基碳为 sp³，氰基碳为 sp，三键只算一个方向'
+        )
+      )
+    }
   )
-  draw(
+  read(
     'CS23d',
-    '三种氢化物的组成及要比较的键角',
-    () => triad(['CH₄', 'NH₃', 'H₂O'], { below: ['∠HCH', '∠HNH', '∠HOH'] }),
-    132
+    '甲烷、氨和水的中心原子都有四个电子域，比较各自相邻两条键之间的夹角',
+    '孤电子对数增多时对成键电子对挤压更明显，甲烷、氨、水的键角逐渐减小',
+    (show) => {
+      return (
+        rep(3, (j) => {
+          const x = 62 + j * 118,
+            a = show ? [109.47, 107, 104.5][j] : 106
+          return (
+            chip(x - 55, 9, 110, 135, ivory) +
+            t(x, 28, ['CH₄', 'NH₃', 'H₂O'][j], ink, 14) +
+            (show
+              ? rep(
+                  j,
+                  (k) =>
+                    dot(x - 12 * (j - 1) + k * 24 - 4, 41, 3, plum) +
+                    dot(x - 12 * (j - 1) + k * 24 + 4, 41, 3, plum)
+                )
+              : '') +
+            rep(2, (k) => {
+              const h = xy(x, 63, 47, 90 + (k - 0.5) * a)
+              return l(x, 63, ...h, edge, 2.5) + node(...h, 'H', 12, 'slate')
+            }) +
+            node(x, 63, 'CNO'[j], 13) +
+            arc(x, 63, 25, 90 - a / 2, 90 + a / 2, teal, 2) +
+            t(x, 132, show ? ['109°28′', '约 107°', '约 104.5°'][j] : '∠ ?', edge, 14)
+          )
+        }) + proof(show, '每个分子只取两条键，题图角度不作比较', '孤电子对逐渐增多，键角 CH₄ ＞ NH₃ ＞ H₂O')
+      )
+    }
   )
-  draw(
+  read(
     'CS23e',
-    '乳酸的结构示意，标出侧链羟基和羧基中的氧',
-    () =>
-      chain(182, 80, ['CH₃', 'CH', 'C', 'OH'], [], 62) +
-      branch(151, 80, 'OH', 1, -44, teal) +
-      branch(213, 80, 'O', 2, -44, rust) +
-      guide(180, 124, 'CH₃—CH(OH)—COOH'),
-    141
+    '检查乳酸中每个碳所连的四个基团是否互不相同',
+    '乳酸中间的碳连接氢、羟基、甲基、羧基，是分子中唯一的手性碳',
+    (show) => {
+      return (
+        bond(111, 77, 249, 77) +
+        bond(173, 29, 173, 130) +
+        node(173, 77, 'C', 17, show ? 'ochre' : 'slate') +
+        rep(4, (j) => {
+          const [x, y] = [
+            [91, 77],
+            [173, 22],
+            [173, 133],
+            [270, 77],
+          ][j]
+          return (
+            (show ? chip(x - 33, y - 16, 66, 32, [ice, warm, lilac, fog][j]) : '') +
+            species(x, y, ['H₃C', 'OH', 'H', 'COOH'][j], show ? [blue, brick, plum, teal][j] : ink, 17)
+          )
+        }) +
+        (show ? label(203, 70, '*', brick, 20) : '') +
+        proof(show, '图中只表示连接关系，不指定空间构型', '只有中间的碳连着四个不同基团，是手性碳')
+      )
+    }
   )
-  draw(
+  read(
     'CS23f',
-    '两种醇都带一个羟基，比较碳链长度',
-    () =>
-      chain(128, 41, ['CH₃', 'CH₂', ['OH', rust]], [], 50) +
-      guide(279, 46, '乙醇') +
-      p('M39 110l27 -23 27 23 27 -23 27 23 27 -23 27 23', ink, 2) +
-      linePart(210, 110, 'OH', rust) +
-      guide(287, 110, '正己醇'),
-    138
+    '乙醇和正己醇各含一个羟基，比较碳链长度对与水互溶的影响',
+    '乙醇的非极性碳链短，羟基与水形成的氢键对整体互溶性的作用更明显',
+    (show) => {
+      return (
+        rep(2, (j) => {
+          const y = 41 + 68 * j,
+            n = j ? 6 : 2
+          return (
+            t(45, y + 5, j ? '正己醇' : '乙醇', ink, 14) +
+            (show ? chip(86, y - 22, 28 * n, 44, warm) : '') +
+            rep(n, (i) => {
+              const x = 100 + 28 * i,
+                v = y + (i % 2 ? 7 : -7)
+              return l(x, v, x + 28, 2 * y - v, edge, 2.3) + ball(x, v, 11, 'slate')
+            }) +
+            species(104 + 28 * n, y - 7, 'OH', teal, 15) +
+            aqua(327, y - 7, 1.24, 60)
+          )
+        }) + proof(show, '碳链只画出碳原子，注意两者的羟基数相同', '乙醇的非极性碳链较短，通常与水互溶性更好')
+      )
+    }
   )
-  table(
+  read(
     'CS24a',
-    '同种晶体在熔化前后的导电性，熔化中未分解',
-    ['比较项', '固态', '熔融态'],
-    [
-      ['能否导电', '不能', '能'],
-      ['成分变化', '同一物质', '未分解'],
-    ]
+    '同一晶体熔化而不分解，固态不导电，熔融后能导电',
+    '构成离子晶体的离子在固体中不能自由移动，熔融后能在电场下定向移动',
+    (show) => {
+      return (
+        rep(2, (j) => {
+          const x = 90 + 180 * j
+          return (
+            face(x - 77, 10, 154, 107, 'slate', j ? warm : ice) +
+            rep(12, (k) => {
+              const a = x - 48 + 32 * (k % 4) + (j ? 8 * sin(k * 11) : 0),
+                b = 32 + 31 * Math.floor(k / 4) + (j ? 6 * cos(k) : 0)
+              return !show ? ball(a, b, 9, 'slate') : charge(a, b, (Math.floor(k / 4) + k) % 2 === 0)
+            }) +
+            t(x, 141, j ? '熔融，能导电' : '固态，不导电', ink, 14)
+          )
+        }) + proof(show, '粒子位置示意。假定熔化时不分解', '固态离子位置固定，熔融后可移动，支持离子晶体')
+      )
+    }
   )
-  // x and y span the near face. z projects the rear face right and up.
-  const proj = ([x, y, z]) => [58 + 85 * x + 31 * z, 128 - 85 * y - 25 * z]
-  const vertices = Array.from({ length: 8 }, (_, i) => [i & 1, (i >> 1) & 1, (i >> 2) & 1])
-  const edges = vertices.flatMap((a, i) => [1, 2, 4].filter((n) => !(i & n)).map((n) => [a, vertices[i + n]]))
-  const mid = (a, b) => a.map((v, j) => (v + b[j]) / 2)
-  const site = (v, hot = false, r = 6.3) => o(...proj(v), r, hot ? warm : pale, hot ? rust : teal, 1.65)
-  const corner = () => vertices.map((v) => site(v)).join('')
-  const frame3 = () =>
-    edges
-      .map(([a, b]) => {
-        const key = a.join('') === '001' || b.join('') === '001'
-        return l(...proj(a), ...proj(b), key ? gray : ink, 1.45, key ? '4 4' : 'none')
-      })
-      .join('')
+
+  read(
+    'CS24d',
+    '立方晶胞的边长是零点五零纳米，一个晶胞有四个化学式单元',
+    '先把边长换算成厘米。四个化学式单元的质量除以一个晶胞的体积，得到密度',
+    (show) => {
+      const view = cell(34, 111, 78)
+      return (
+        view.rack +
+        brace(34, 121, 112, show ? '5 × 10⁻⁸ cm' : '0.50 nm', teal, 20) +
+        tag(74, 76, '4 个单元', ink, 13, 71) +
+        face(174, 13, 171, 129, 'slate', ivory) +
+        t(260, 35, '每胞质量 ÷ 每胞体积', edge, 14) +
+        (show
+          ? fraction(260, 91, '4 × 10⁻²² g', '1.25 × 10⁻²² cm³', 146, teal)
+          : t(260, 73, 'M = 60 g/mol', ink, 15) + t(260, 110, '1 nm = ? cm', teal, 16)) +
+        proof(show, '只标单元总数，换算边长后再求立方', 'ρ = 3.2 g/cm³，分子和分母必须取同一个晶胞')
+      )
+    }
+  )
+  read(
+    'CS24e',
+    '沿 x 轴并排截取两个周期，A 在 0.9 处，B 在 0.1 处',
+    '把 B 沿 x 轴平移一个周期到 1.1，最近距离跨过晶胞边界，只有零点二倍边长',
+    (show) => {
+      return (
+        rep(
+          2,
+          (j) =>
+            face(22 + 158 * j, 52, 158, 51, 'slate', j ? fog : ice) +
+            rep(9, (k) => r(21 + 158 * j + (k + 1) * 15.8, 91, 2, 10, edge))
+        ) +
+        rep(3, (j) => t(22 + 158 * j, 126, j + '', edge, 13)) +
+        rep(show ? 3 : 2, (j) => {
+          const x = 22 + 158 * [0.1, 0.9, 1.1][j]
+          return (
+            ball(x, 77, 11, j === 1 ? 'clay' : 'azure') +
+            label(x, 44, ['B', 'A', 'B′'][j], j === 1 ? brick : blue, 15)
+          )
+        }) +
+        dim(show ? 164.2 : 37.8, 17, show ? 195.8 : 164.2, 17, teal) +
+        label(show ? 241 : 101, 22, show ? '0.2a' : '0.8a', teal) +
+        (show
+          ? arrow(37.8, 99, 195.8, 99, blue, 1.7, 7, '4 4') + t(99, 83, '平移 a', blue, 13)
+          : label(263, 81, '相邻晶胞', teal)) +
+        proof(show, '横坐标以晶胞边长为单位，检查相邻周期', '1.1 − 0.9 = 0.2，最近的 B 在右侧晶胞')
+      )
+    }
+  )
+  read(
+    'CS24f',
+    '面心立方晶胞内以小球表示原子中心，只取正面放大观察',
+    '最近邻在面对角线方向相切，球心距是面对角线长度的一半',
+    (show) => {
+      const view = cell(19, 126, 82)
+      return (
+        view.rack +
+        (show ? view.diag(false, brick) : '') +
+        view.atoms(['azure', null, 'azure'], { radius: 6.2 }) +
+        arrow(148, 73, 192, 73, edge, 2) +
+        chip(218, 12, 108, 108, ice) +
+        p('M218 12h108v108H218Z', edge, 1.8) +
+        (show ? l(218, 120, 326, 12, brick, 2.2) + l(218, 120, 272, 66, teal, 5) : '') +
+        rep(5, (j) =>
+          ball(
+            j === 4 ? 272 : 218 + (j % 2) * 108,
+            j === 4 ? 66 : 12 + (j > 1 ? 108 : 0),
+            9,
+            show && (j === 2 || j === 4) ? 'jade' : 'azure'
+          )
+        ) +
+        brace(218, 133, 326, 'a', edge, 5) +
+        proof(show, '只画球心位置，找离左下角最近的球心', '顶点到面心是面对角线的一半，2r = √2 a / 2')
+      )
+    }
+  )
+  read(
+    'CS24g',
+    '八个顶点各有一个球，同一条棱两端的球刚好相切',
+    '每个顶点球由八个晶胞均分。八份八分之一正好是一个球，棱长等于直径',
+    (show) => {
+      const view = cell(23, 134, 93)
+      return (
+        view.rack +
+        view.atoms(['jade'], { radius: 11 }) +
+        (show ? label(70, 97, '8 × ⅛', teal, 14) : '') +
+        rep(2, (j) => ball(218 + 74 * j, 74, 37, 'jade') + dot(218 + 74 * j, 74, 3.4, ink)) +
+        l(218, 74, 292, 74, ink, 1.7) +
+        dot(255, 74, 3, brick) +
+        (show ? rep(2, (j) => label(236 + 37 * j, 66, 'r', ink, 14)) : '') +
+        brace(218, 120, 292, show ? 'a = 2r' : 'a', edge, 18) +
+        t(255, 24, show ? '每胞折合 1 个球' : '沿一条棱相切', teal, 14) +
+        proof(show, '左图只标球心，右图放大棱两端的球', '球体积除以 (2r)³，空间利用率为 π / 6')
+      )
+    }
+  )
+  read(
+    'CS24h',
+    '把缺位氧化铁的组成按十个氧离子放大，铁离子只占九个位置',
+    '如果九个铁离子都是二价，就还差两个单位正电荷。用两个三价铁补足',
+    (show) => {
+      return (
+        rep(
+          2,
+          (j) =>
+            t(33, 49 + 63 * j, j ? 'Fe' : 'O²⁻', ink, 15) +
+            rep(10, (k) => {
+              const x = 70 + 29.5 * k,
+                y = 44 + j * 63
+              if (j && k === 9) return o(x, y, 13, ivory, gray, 1.5) + t(x, y + 5, '空', gray, 13)
+              const tri = show && k >= 7
+              return (
+                ball(x, y, 13, j ? (tri ? 'clay' : 'ochre') : 'azure') +
+                label(x, y + 5, j ? (show ? (tri ? '3+' : '2+') : '?') : '2−', ink, 13)
+              )
+            })
+        ) +
+        t(181, 20, '按 10 个 O²⁻ 计，共带 20 个单位负电荷', edge, 13) +
+        t(181, 143, show ? '7 × 2 + 2 × 3 = 20' : '9 个铁离子中有多少个 Fe³⁺？', teal, 14) +
+        proof(
+          show,
+          '这里只清点个数，不代表晶格中的实际位置',
+          '每 10 个氧对应 2 个 Fe³⁺，每摩尔氧对应 0.20 mol'
+        )
+      )
+    }
+  )
+  read(
+    'CS24i',
+    '晶胞中有四个等效位置，平均占位率为百分之七十五',
+    '按四个晶胞举例，十六个等效位置平均占了十二个，每胞平均三个',
+    (show) => {
+      return (
+        rep(4, (j) => {
+          const x = 15 + 84 * j
+          return (
+            t(x + 38, 25, '晶胞 ' + (j + 1), edge, 13) +
+            face(x, 34, 76, 76, 'slate', ice) +
+            rep(4, (k) => {
+              const u = x + 23 + 30 * (k % 2),
+                v = 56 + 31 * (k >> 1)
+              const filled = show && [3, 2, 4, 3][j] > k
+              return filled
+                ? ball(u, v, 12, 'iris')
+                : o(u, v, 12, ivory, gray, 1.35) + (show ? '' : t(u, v + 5, '?', gray, 13))
+            }) +
+            (show ? t(x + 38, 138, '' + [3, 2, 4, 3][j], plum, 15) : '')
+          )
+        }) +
+        (show ? '' : t(179, 139, '等效位置的平均占位率为 75%', plum, 14)) +
+        proof(show, '示意图只用来计数，每个圆圈代表一个位置', '一种可能的分布。平均每胞占 4 × 75% = 3 个位置')
+      )
+    }
+  )
+
+  read(
+    'CS24j',
+    '单层石墨中只看一个碳原子周围的碳碳西格玛键，忽略片层边缘',
+    '从碳原子数得出三倍的键端数，两个键端才构成一条碳碳西格玛键',
+    (show) => {
+      const center = [94, 77],
+        a = 26,
+        points = new Map(),
+        lines = new Map()
+      for (let j = 0; j < 3; j++) {
+        const [x, y] = xy(...center, a, 30 + j * 120)
+        for (let k = 0; k < 6; k++) {
+          const key = (k) => xy(x, y, a, 30 + k * 60).map(round)
+          const u = key(k),
+            v = key(k + 1)
+          points.set(u.join(), u)
+          points.set(v.join(), v)
+          lines.set([u.join(), v.join()].sort().join(), [u, v])
+        }
+      }
+      return (
+        [...lines.values()].map(([u, v]) => l(...u, ...v, edge, 2.1)).join('') +
+        (show ? rep(3, (k) => l(...center, ...xy(...center, a, 90 + k * 120), teal, 6)) : '') +
+        [...points.values()].map((u) => ball(...u, 7, 'slate')).join('') +
+        ball(...center, 9, 'ochre') +
+        t(259, 28, '一个 σ 键', edge, 14) +
+        l(218, 64, 300, 64, ink, 2.7) +
+        rep(2, (k) => ball(218 + 82 * k, 64, 12, 'slate') + (show ? dot(233 + 52 * k, 64, 4, brick) : '')) +
+        (show
+          ? brace(233, 85, 285, '2 个键端', brick) + t(260, 134, '3N ÷ 2', teal, 16)
+          : t(260, 115, '共 N 个碳原子', teal, 14)) +
+        proof(show, '从金色原子出发，数一数它连着几个相邻碳', '每个碳连出 3 个键端，两两合成 1 个 σ 键')
+      )
+    }
+  )
+  read(
+    'CS25a',
+    '四个氨分子作为配体与一个铜离子配位，整个配离子带两个单位正电荷',
+    '氨分子电中性，中心铜的氧化数等于配离子的电荷数',
+    (show) => {
+      return (
+        p('M35 8h-8v137h8M216 8h8v137h-8', edge, 2) +
+        rep(4, (j) => {
+          const a = j * 90,
+            x = 126 + 68 * cos((a * PI) / 180),
+            y = 76 + 54 * sin((a * PI) / 180)
+          return (
+            arrow(...xy(126, 76, j % 2 ? 41 : 47, a), ...xy(126, 76, 20, a), teal, 2) +
+            species(x, y, j === 2 ? 'H₃N' : 'NH₃', blue, 16)
+          )
+        }) +
+        ball(126, 76, 19, 'ochre') +
+        label(126, 81, 'Cu', ink, 15) +
+        label(242, 20, '2+', ink, 15) +
+        t(291, 60, 'NH₃ 电中性', blue, 14) +
+        t(291, 92, show ? 'x + 4 × 0' : 'Cu 为 x', edge, 15) +
+        t(291, 120, show ? '= +2' : '总电荷 2+', teal, 15) +
+        proof(
+          show,
+          '只示意配位关系，箭头从给出孤电子对的 N 指向 Cu',
+          '4 个中性配体的净电荷为 0，所以 Cu 为 +2 价'
+        )
+      )
+    }
+  )
+  read(
+    'CS31a',
+    '同一种具有空腔的主体分子和三种大小不同的客体离子，设计一组对照实验',
+    '固定温度、主体和离子的起始浓度，比较结合量，还需排除电荷和溶剂化差异',
+    (show) => {
+      return (
+        rep(3, (k) => {
+          const x = 62 + k * 118
+          return (
+            chip(x - 55, 9, 110, 136, ice) +
+            ball(x, 35, [8, 14, 21][k], 'ochre') +
+            dash(x, 57, x, 84, teal, 1.5) +
+            rep(8, (j) => {
+              const pos = xy(x, 91, 25, j * 45)
+              return l(...pos, ...xy(x, 91, 25, (j + 1) * 45), edge, 2) + ball(...pos, 7.5, 'azure')
+            }) +
+            t(x, 140, show ? '测结合量' : '离子 ' + '甲乙丙'[k], teal, 14)
+          )
+        }) + proof(show, '主体分子的空腔相同，改变客体离子尺寸', '同温、同起始浓度，还需考虑电荷和溶剂化差异')
+      )
+    }
+  )
+  read(
+    'CS32a',
+    '要从实验数据确定一个晶胞内原子的三维排布',
+    '以单晶的 X 射线衍射数据为依据，分析衍射点位置和强度，建立结构模型',
+    (show) => {
+      const view = cell(214, 126, 85)
+      if (!show)
+        return (
+          face(14, 13, 151, 126, 'slate', ice) +
+          rep(3, (j) =>
+            g(
+              55 + 35 * j,
+              57 + (j % 2) * 29,
+              chip(-14, -14, 28, 28, '#568fa7') +
+                f('M-14 -14l15 -10h28L14 -14Z', '#96cfd2') +
+                f('M14 -14l15 -10v28L14 14Z', edge) +
+                r(-9, -9, 13, 4, white)
+            )
+          ) +
+          t(93, 128, '待测晶体', ink, 14) +
+          arrow(172, 79, 201, 79, teal) +
+          view.rack +
+          label(262, 88, '?', teal, 28) +
+          proof(false, '怎样从实验数据确定原子的三维排布？', '')
+        )
+      return (
+        face(19, 10, 132, 116, 'slate', '#123a47') +
+        rep(35, (k) => {
+          const i = (k % 7) - 3,
+            j = Math.floor(k / 7) - 2
+          return dot(
+            85 + 16 * i + 3 * j,
+            68 + 19 * j - 2 * i,
+            i || j ? 1.3 + 2 * abs(cos(i * i + 1.2 * j * j)) : 5,
+            mint
+          )
+        }) +
+        sign(162, 79, 202, '解析') +
+        t(85, 145, '衍射斑点示意', edge, 13) +
+        view.rack +
+        view.atoms(['jade', null, 'ochre']) +
+        proof(true, '', '单晶 X 射线衍射可用于解析结构，右图为模型示例')
+      )
+    }
+  )
+  read(
+    'CS32b',
+    '晶面间距为 d。入射束和衍射束的方向夹角为六十度，波长零点一五四纳米',
+    '公式中的角是入射方向和晶面的夹角，它等于六十度的一半',
+    (show) => {
+      const x = 140,
+        y = 74
+      return (
+        rep(
+          2,
+          (j) =>
+            l(21, y + 47 * j, 227, y + 47 * j, edge, 1.5) +
+            rep(11, (k) => ball(30 + 20 * k, y + 47 * j, 6, 'slate'))
+        ) +
+        dim(13, y, 13, y + 47, teal) +
+        label(31, 104, 'd', teal, 15) +
+        arrow(...xy(x, y, 116, 210), x, y, blue, 2.3) +
+        arrow(x, y, ...xy(x, y, 116, -30), brick, 2.4) +
+        dash(x, y, ...xy(x, y, 114, 30), blue, 1.5) +
+        arc(x, y, 66, -30, 30, brick, 1.8) +
+        label(246, 79, '60°', brick, 14) +
+        (show
+          ? arc(x, y, 52, 180, 210, teal, 2) + label(63, 62, '30°', teal, 13)
+          : label(72, 60, 'θ', blue, 16)) +
+        t(286, 29, '一级衍射', ink, 14) +
+        t(290, 113, show ? '2 sin 30° = 1' : '2d sin θ = λ', teal, 14) +
+        t(288, 140, 'λ = 0.154 nm', edge, 14) +
+        proof(show, '虚线延长入射方向，读出散射角 2θ', 'θ = 60° ÷ 2 = 30°，所以 d = λ = 0.154 nm')
+      )
+    }
+  )
+  read(
+    'CS33a',
+    '甲乙两种材料的质量和吸附总量不同，比较单位质量的吸附量',
+    '吸附总量除以材料质量，甲每克吸附六毫克，乙每克吸附四毫克',
+    (show) => {
+      return (
+        rep(2, (k) => {
+          const x = 90 + 180 * k
+          return (
+            chip(x - 83, 8, 166, 137, ivory) +
+            t(x, 30, k ? '乙 · 吸附 20 mg' : '甲 · 吸附 12 mg', edge, 14) +
+            (show
+              ? g(
+                  x,
+                  59,
+                  rep(k ? 4 : 6, (j) => ball(-50 + j * 20, 0, 8, 'jade')) +
+                    r(-61, 10, 122, 7, edge) +
+                    t(0, 45, '每克吸附量', gray, 13) +
+                    t(0, 76, k ? '4 mg/g' : '6 mg/g', k ? edge : teal, 17)
+                )
+              : balance(x, 125, k ? '5 g' : '2 g', '#528a8a', k ? 24 : 10))
+          )
+        }) + proof(show, '电子天平示数为吸附前的材料质量', '一个圆点表示 1 mg，先把两份材料都折算成 1 g')
+      )
+    }
+  )
+})()
+;(() => {
+  const { ink, ice: pale, l, rust } = islandInk
   guideSteps(
     'CS24b',
     'A 在顶点和体心，B 在全部棱的中点',
@@ -102813,190 +105458,6 @@ const guideChem = (() => {
       )
     },
     170
-  )
-  draw(
-    'CS24d',
-    '一个立方晶胞的棱长和所含化学式单元数',
-    () =>
-      frame3() +
-      dim(58, 136, 143, '0.50 nm') +
-      guide(262, 57, '4 个化学式单元') +
-      guide(263, 85, 'M＝60 g/mol') +
-      guide(258, 119, 'ρ ＝ ？', teal),
-    163
-  )
-  draw(
-    'CS24e',
-    '两种坐标在同一条周期链上重复，寻找离 A 最近的 B',
-    () =>
-      l(23, 66, 337, 66) +
-      rep(
-        3,
-        (i) => l(40 + 140 * i, 53, 40 + 140 * i, 78, gray) + guide(40 + 140 * i, 100, ['0', '1', '2'][i])
-      ) +
-      rep(2, (i) =>
-        rep(2, (j) => {
-          const x = 54 + 140 * i + 112 * j
-          return o(x, 66, 6, j ? warm : pale, j ? rust : teal) + t(x, 44, j ? 'A' : 'B', j ? rust : teal)
-        })
-      ) +
-      dim(40, 111, 180, 'a') +
-      dim(180, 111, 320, 'a'),
-    144
-  )
-  draw(
-    'CS24f',
-    '面心立方的一个正方形面，角点与面心均有球心',
-    () =>
-      p('M58 17H164V123H58Z', ink, 1.5) +
-      rep(4, (i) => o(58 + (i % 2) * 106, 17 + Math.floor(i / 2) * 106, 6.4, pale, teal)) +
-      o(111, 70, 6.4, pale, teal) +
-      t(44, 74, 'a') +
-      guide(264, 60, '正方形面') +
-      guide(264, 90, '最近邻距 ？', teal)
-  )
-  draw(
-    'CS24g',
-    '简单立方晶胞的一个面，位于顶点的球沿棱相切',
-    () =>
-      rep(4, (i) =>
-        g(
-          66 + (i % 2) * 104,
-          20 + Math.floor(i / 2) * 104,
-          p('M0 0H52A52 52 0 0 1 0 52Z', teal, 1.4, pale),
-          [0, 90, -90, 180][i]
-        )
-      ) +
-      p('M66 20H170V124H66Z', ink, 1.6) +
-      t(48, 75, 'a') +
-      guide(265, 61, '沿晶胞面剖开') +
-      guide(265, 92, '球沿棱相切', teal)
-  )
-  draw(
-    'CS24h',
-    '氧化物中两种价态的铁共计 0.90 mol，氧离子为一摩尔',
-    () =>
-      lab(73, 53, 'Fe²⁺', 91) +
-      t(131, 58, '＋') +
-      lab(187, 53, 'Fe³⁺', 82, true) +
-      lab(298, 53, 'O²⁻', 75) +
-      dim(30, 87, 224, '合计 0.90 mol') +
-      guide(297, 105, '1.00 mol') +
-      guide(178, 137, '整体电中性', gray)
-  )
-  draw(
-    'CS24i',
-    '四个晶体学位置的平均占位率，不表示某个晶胞的瞬时分布',
-    () =>
-      rep(4, (i) => {
-        const x = 72 + 72 * i
-        return o(x, 64, 25, white, teal) + p(`M${x} 64V39a25 25 0 1 1 -25 25Z`, teal, 1.4, pale)
-      }) + guide(181, 120, '每个位置的平均占位率 75%'),
-    139
-  )
-  draw('CS24j', '石墨单层蜂窝结构的局部，忽略图中边界', () => {
-    const r = 22,
-      h = (r * Math.sqrt(3)) / 2
-    const pts = new Map(),
-      lines = new Set()
-    let path = ''
-    const mark = (x, y) => {
-      const key = x.toFixed(3) + '|' + y.toFixed(3)
-      pts.set(key, [x, y])
-      return key
-    }
-    const hex = (x, y) => {
-      const keys = Array.from({ length: 6 }, (_, i) =>
-        mark(x + r * Math.cos((i * Math.PI) / 3), y + r * Math.sin((i * Math.PI) / 3))
-      )
-      keys.forEach((k, i) => {
-        const k2 = keys[(i + 1) % 6],
-          edge = [k, k2].sort().join('/')
-        if (!lines.has(edge)) path += l(...pts.get(k), ...pts.get(k2), teal, 2)
-        lines.add(edge)
-      })
-    }
-    for (let i = 0; i < 4; i++)
-      for (let j = 0; j < 2; j++) hex(54 + 1.5 * r * i, 47 + 2 * j * h + (i % 2) * h)
-    return (
-      path +
-      Array.from(pts.values())
-        .map(([x, y]) => o(x, y, 4.1, pale, teal))
-        .join('') +
-      guide(276, 54, '忽略边界') +
-      guide(276, 79, '共 N 个碳') +
-      guide(276, 104, 'σ 键 ？', teal)
-    )
-  })
-  draw(
-    'CS25a',
-    '配离子中四个氨分子为中性配体，标明整体电荷数',
-    () =>
-      rep(4, (i) => {
-        const x = 149 + 60 * Math.cos((i * Math.PI) / 2),
-          y = 74 + 46 * Math.sin((i * Math.PI) / 2)
-        return bond(149, 74, x, y) + linePart(x, y, i === 2 ? 'H₃N' : 'NH₃', teal)
-      }) +
-      atom(149, 74, 'Cu', 17, ink, solid) +
-      p('M68 14H57V136H68M230 14H241V136H230', ink, 1.8) +
-      t(264, 29, '2＋', rust) +
-      guide(297, 88, '氧化数 ？')
-  )
-  draw(
-    'CS31a',
-    '比较不同大小的客体与同一空腔的匹配',
-    () =>
-      rep(3, (i) => {
-        const x = 69 + i * 111
-        return arc(x, 97, 26, -53, 233, teal, 9) + o(x, 33, 11 + 7 * i, warm, rust)
-      }) + guide(180, 145, '同一空腔，不同尺寸的离子'),
-    156
-  )
-  draw(
-    'CS32a',
-    '所要测定的是晶胞内原子的空间排列',
-    () =>
-      frame3() +
-      rep(5, (i) =>
-        site(
-          [
-            [0.1, 0.2, 0.3],
-            [0.5, 0.8, 0.1],
-            [0.85, 0.4, 0.7],
-            [0.1, 0.75, 0.8],
-            [0.9, 0.15, 0.4],
-          ][i],
-          i % 2 === 0
-        )
-      ) +
-      guide(270, 61, '三维位置') +
-      t(270, 91, '(x, y, z)', teal)
-  )
-  draw(
-    'CS32b',
-    '平行晶面和衍射角，入射方向的延长线与衍射线夹角为二倍掠射角',
-    () =>
-      rep(2, (i) => l(49, 68 + i * 47, 326, 68 + i * 47, gray, 2)) +
-      arrow(69, 12, 166, 68, rust, 2.1) +
-      arrow(166, 68, 263, 12, teal, 2.1) +
-      dash(166, 68, 271, 128) +
-      arc(166, 68, 42, -30, 30) +
-      arc(166, 68, 32, 180, 210, blue) +
-      band(215, 52, 78, 27, white) +
-      guide(254, 71, '2θ＝60°', rust) +
-      t(117, 59, 'θ', blue) +
-      p('M61 68H52V115H61', ink, 1.35) +
-      t(37, 97, 'd') +
-      guide(124, 139, 'λ＝0.154 nm')
-  )
-  table(
-    'CS33a',
-    '两种材料的试样质量与总吸附质量',
-    ['样品', '样品质量', '吸附量'],
-    [
-      ['甲', '2 g', '12 mg'],
-      ['乙', '5 g', '20 mg'],
-    ]
   )
 })()
 ;

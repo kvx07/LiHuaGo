@@ -11130,4 +11130,1291 @@
       253
     )
   }
+
+  // C12 · Electron arrows are confined to metal leads. In source mode,
+  // electrons leave one terminal and return to the other. Their direction
+  // through the source is intentionally not drawn.
+  function leads(a, b, { top = 70, dir = 0, y = 32, source = 0, name = '负载' } = {}) {
+    const rail = (x, u, positive) => {
+      const c = source ? (positive ? brick : blue) : gray
+      const d = `M${x} ${top}V${y}H${u}`
+      const lo = Math.min(x, u) + 5,
+        hi = Math.max(x, u) - 5
+      return (
+        p(d, ink, 5) +
+        p(d, c, 2.6) +
+        (dir
+          ? arrow(dir > 0 ? lo : hi, y, dir > 0 ? hi : lo, y, sun, 3, 9) +
+            t((lo + hi) / 2, y - 10, 'e⁻', brick, 14)
+          : '')
+      )
+    }
+    return (
+      rail(a, 135, source > 0) +
+      rail(b, 225, source < 0) +
+      panel(134, y - 18, 92, 36, steel, 5) +
+      chip(139, y - 13, 82, 26, ink, 2) +
+      (source
+        ? t(151, y + 5, source > 0 ? '+' : '−', source > 0 ? peach : sea, 16) +
+          t(209, y + 5, source > 0 ? '−' : '+', source > 0 ? sea : peach, 16) +
+          t(180, y + 5, '电源', white, 14)
+        : t(180, y + 5, name, mint, 14)) +
+      rep(2, (j) => r(135 + 86 * j, y - 5, 4, 10, honey))
+    )
+  }
+  function electrode(x, y, bottom, col = graphite, w = 24, porous = false) {
+    return (
+      panel(x - w / 2, y, w, bottom - y, col) +
+      (porous
+        ? rep(Math.floor((bottom - y - 16) / 10), (j) => r(x - w / 2 + 4, y + 9 + j * 10, w - 8, 3, col[1]))
+        : '') +
+      panel(x - 8, y - 5, 16, 11, steel) +
+      r(x - 4, y - 2, 7, 2, white)
+    )
+  }
+  function separator(x, y, h, col = 'azure') {
+    return (
+      panel(x - 8, y, 16, h, col) + rep(Math.floor((h - 6) / 8), (j) => r(x - 8, y + 5 + 8 * j, 16, 3, ivory))
+    )
+  }
+  function bipolar(n, p, y = 66) {
+    return (
+      pad(32, y, '负极', 47, brick) +
+      cell(201, y, 284, n, ink, warm, 15) +
+      pad(32, y + 42, '正极', 47, pine) +
+      cell(201, y + 42, 284, p, ink, fog, 15)
+    )
+  }
+  function fuelPanel({
+    left = 'H₂',
+    right = 'O₂',
+    middle = '碱性电解质',
+    dir = 0,
+    membrane = false,
+    charge = '',
+    motion = 0,
+  } = {}) {
+    return (
+      leads(82, 278, { dir }) +
+      panel(10, 75, 340, 108, steel, 6) +
+      chip(16, 81, 328, 96, '#f7faf4', 3) +
+      r(94, 81, 172, 96, seaGlass) +
+      electrode(82, 66, 182, graphite, 24, true) +
+      electrode(278, 66, 182, graphite, 24, true) +
+      (membrane ? separator(180, 76, 105) : '') +
+      pad(180, 114, middle, 141) +
+      t(43, 107, left, ink, 15) +
+      t(316, 107, right, ink, 15) +
+      pair(43, 139, pearl, 10) +
+      pair(316, 139, 'rose', 11) +
+      (motion ? arrow(motion > 0 ? 111 : 249, 154, motion > 0 ? 249 : 111, 154, teal, 3.5, 10) : '') +
+      (charge ? cell(180, 147, 57, charge, pine, fog, 15) : '')
+    )
+  }
+  {
+    function bridge(done) {
+      const d = 'M130 165V86H230V165'
+      return (
+        leads(53, 307, { dir: done ? 1 : 0 }) +
+        vessel(90, 186, 139, 90, 0.72, 'water', '', false) +
+        vessel(270, 186, 139, 90, 0.72, 'cu', '', false) +
+        electrode(53, 67, 176, zinc, 28) +
+        electrode(307, 67, 176, copper, 28) +
+        p(d, steel[1], 17) +
+        p(d, ivory, 13) +
+        p(d, '#f4d691', 9) +
+        t(180, 71, '盐桥', edge) +
+        label(53, 89, 'Zn', ink) +
+        label(307, 89, 'Cu', ink) +
+        label(94, 151, 'Zn²⁺', ink, 14) +
+        label(264, 151, 'Cu²⁺', ink, 14) +
+        (done
+          ? arrow(130, 109, 130, 158, teal, 3, 8) +
+            arrow(230, 109, 230, 158, teal, 3, 8) +
+            t(91, 215, '阴离子进入负极室', brick) +
+            t(269, 215, '阳离子进入正极室', pine)
+          : band(219, 'Zn + Cu²⁺ → Zn²⁺ + Cu'))
+      )
+    }
+    workFigure(
+      'C12-1_0',
+      '锌铜原电池，总反应为锌和铜离子生成锌离子和铜，判断外电路电子方向',
+      (i) => {
+        if (i !== 1) return bridge(i === 2)
+        return (
+          caption(23, '从总反应中分别追踪锌和铜') +
+          each(
+            [
+              ['Zn', 'Zn²⁺', '失去', zinc],
+              ['Cu²⁺', 'Cu', '得到', copper],
+            ],
+            ([a, b, c, col], j) => {
+              const y = 69 + j * 77
+              return (
+                atomSymbol(41, y, a, col, 19) +
+                arrow(71, y, 149, y, edge) +
+                atomSymbol(179, y, b, col, 19) +
+                t(240, y + 5, c, j ? pine : brick) +
+                eGroup(284, y, 2, 27, 10)
+              )
+            }
+          ) +
+          band(216, 'Zn 被氧化，Cu²⁺ 被还原', true)
+        )
+      },
+      [
+        [
+          '谁失电子',
+          raw`锌从零价升到 $+2$ 价，失去电子，在负极发生氧化反应。铜离子得到电子，在正极还原为铜。`,
+        ],
+        ['沿导线追踪', '电子由锌极经外电路到达铜极。盐桥中阴、阳离子分别向负极室和正极室迁移，使电路连通。'],
+      ],
+      241
+    )
+    workFigure(
+      'C12-1_1',
+      '碱性氢氧燃料电池放电，写出氢气一极的反应',
+      (i) => {
+        if (!i) return fuelPanel() + caption(213, '放电时，氢气一极发生什么反应？')
+        if (i === 1)
+          return (
+            caption(23, '只追踪来自 H₂ 的两个氢原子') +
+            stickPair(62, 97, 'H', 'H', 1, 1.16) +
+            arrow(112, 97, 224, 97, teal, 2.3, 8) +
+            atomSymbol(255, 97, 'H', pearl, 13) +
+            atomSymbol(302, 97, 'H', pearl, 13) +
+            t(60, 150, '氢气中　0 价', edge) +
+            t(272, 150, '水中　+1 价', edge) +
+            eGroup(156, 69, 2, 26, 9) +
+            caption(205, '两个氢原子合计失去 2 个电子', brick, 14)
+          )
+        return (
+          caption(23, '碱性介质中，用 OH⁻ 和 H₂O 配平') +
+          cell(89, 81, 142, 'H₂ + 2OH⁻', ink, ice, 16) +
+          arrowGap(163, 76, 33) +
+          cell(269, 81, 142, '2H₂O + 2e⁻', ink, fog, 16) +
+          rep(2, (j) => {
+            const x = 89 + 180 * j
+            return t(x, 125, '4 H　2 O', edge) + t(x, 157, '电荷数之和 −2', pine)
+          }) +
+          band(210, '负极　H₂ + 2OH⁻ → 2H₂O + 2e⁻', true)
+        )
+      },
+      [
+        [
+          '先确定电子一侧',
+          raw`氢气被氧化，电子写在生成物一侧。一个 $\ce{H2}$ 分子含两个氢原子，每个氢原子的化合价升高一价。`,
+        ],
+        [
+          '再查介质和电荷',
+          raw`右侧有两个电子，左侧补两个 $\ce{OH-}$ 使电荷守恒。左边共四个氢、两个氧，所以右边写两个 $\ce{H2O}$。`,
+        ],
+      ],
+      233
+    )
+    workFigure(
+      'C12-1_2',
+      '甲醇完全氧化生成二氧化碳，氧气还原成水，消耗甲醇 0.20 mol',
+      (i) => {
+        if (!i)
+          return (
+            caption(24, '两种物质分别发生的变化，未配平') +
+            each(
+              [
+                ['CH₃OH', 'CO₂'],
+                ['O₂', 'H₂O'],
+              ],
+              ([a, b], j) => {
+                const y = 77 + j * 66
+                return pad(71, y, a, 93) + arrow(130, y - 5, 230, y - 5, edge) + pad(289, y, b, 93)
+              }
+            ) +
+            caption(203, '消耗 0.20 mol 甲醇，求氧气的物质的量')
+          )
+        if (i === 1)
+          return (
+            caption(24, '逐个原子核对升降价') +
+            t(91, 68, '甲醇中的 C', edge) +
+            t(269, 68, '氧气中的 O', edge) +
+            t(91, 105, '−2 → +4', brick, 16) +
+            t(269, 105, '0 → −2', pine, 16) +
+            eGroup(39, 138, 6, 21) +
+            rep(2, (k) => eGroup(232 + 52 * k, 138, 2, 21)) +
+            t(91, 179, '1 个 C 失 6e⁻', brick) +
+            t(269, 179, '2 个 O 得 4e⁻', pine) +
+            caption(218, '每个 O₂ 分子中有两个氧原子')
+          )
+        return (
+          caption(24, '两极的电子数相等') +
+          t(50, 79, '甲醇', edge) +
+          eGroup(92, 74, 12, 21) +
+          rep(2, (k) => dim(83 + 126 * k, 53, 206 + 126 * k, 53, brick)) +
+          t(50, 143, '氧气', edge) +
+          eGroup(92, 138, 12, 21) +
+          rep(3, (k) => dim(83 + 84 * k, 159, 164 + 84 * k, 159, pine)) +
+          caption(113, '2 份甲醇对应 3 份氧气', edge) +
+          band(212, 'n(O₂) = (0.20 × 6 ÷ 4) mol = 0.30 mol', true)
+        )
+      },
+      [
+        [
+          '分别数电子',
+          raw`甲醇分子中 $x+4\times(+1)-2=0$，碳的化合价 $x=-2$。变为二氧化碳时碳升高六价。氧气变成水时，每个氧原子降低两价。`,
+        ],
+        [
+          '使得失相等',
+          raw`同一外电路中，甲醇失去电子的物质的量等于氧气得到电子的物质的量。于是 $6n(\ce{CH3OH})=4n(\ce{O2})$。`,
+        ],
+      ],
+      236
+    )
+
+    workFigure(
+      'C12-1_3',
+      '碱性锌空气电池，锌转化成氧化锌，消耗锌 13.0 g，忽略副反应',
+      (i) => {
+        if (!i)
+          return (
+            leads(66, 272) +
+            camera(20, 77, 320, 99, r(25, 82, 235, 89, seaGlass)) +
+            electrode(66, 66, 173, zinc, 30) +
+            electrode(272, 66, 176, graphite, 24, true) +
+            label(66, 135, 'Zn', ink) +
+            t(164, 121, 'KOH 溶液', ink) +
+            t(164, 151, 'Zn 转化为 ZnO', edge) +
+            t(310, 108, '空气', edge) +
+            t(310, 137, 'O₂', ink, 15) +
+            caption(211, '锌的质量 13.0 g，摩尔质量 65 g/mol')
+          )
+        if (i === 1)
+          return (
+            caption(23, '锌失电子，氧气得电子') +
+            bipolar('Zn + 2OH⁻ → ZnO + H₂O + 2e⁻', 'O₂ + 2H₂O + 4e⁻ → 4OH⁻', 63) +
+            rep(2, (j) => eGroup(104 + 87 * j, 153, 2, 39, 10)) +
+            caption(198, '负极式要乘 2，才会失去 4 个电子', pine, 14)
+          )
+        if (i === 2)
+          return (
+            caption(23, '只看两极都出现的物质或电子') +
+            each(
+              [
+                ['4OH⁻', '消耗', '生成'],
+                ['2H₂O', '生成', '消耗'],
+                ['4e⁻', '放出', '接受'],
+              ],
+              ([s, a, b], j) => {
+                const x = 68 + 112 * j
+                return pad(x, 65, s, 83) + t(x, 107, '负极' + a, brick) + t(x, 143, '正极' + b, pine)
+              }
+            ) +
+            caption(177, '相加时这三项都能约去') +
+            band(216, '总反应　2Zn + O₂ → 2ZnO', true)
+          )
+        return (
+          caption(23, '每摩尔锌失去 2 mol 电子') +
+          pad(84, 78, '13.0 g Zn', 125) +
+          arrow(153, 73, 208, 73, edge) +
+          pad(276, 78, '0.20 mol Zn', 122) +
+          t(181, 59, '÷ 65', edge) +
+          arrow(275, 102, 275, 151, brick) +
+          t(238, 134, '× 2', brick) +
+          eGroup(260, 168, 2, 30, 10) +
+          band(213, 'n(e⁻) = (0.20 × 2) mol = 0.40 mol', true)
+        )
+      },
+      [
+        [
+          '逐极配平',
+          raw`锌变成氧化锌，锌从零价升至 $+2$ 价。用 $\ce{OH-}$ 和 $\ce{H2O}$ 分别配平两极反应。两式都要检查电荷和原子数。`,
+        ],
+        [
+          '按电子数相加',
+          raw`把负极式乘二，再与正极式相加，两边的 $\ce{4OH-}$、$\ce{2H2O}$ 和四个电子可以消去。剩下锌与氧气生成氧化锌。`,
+        ],
+        [
+          '选一极计算',
+          raw`锌的物质的量为 $13.0/65=0.20$ mol。每摩尔锌失两摩尔电子。负极失去的电子就是正极得到的电子，只统计一遍。`,
+        ],
+      ],
+      237
+    )
+    workFigure(
+      'C12-1_4',
+      '铈铁酸性液流电池，惰性电极，放电时四价铈与亚铁离子反应，忽略金属离子跨膜',
+      (i) => {
+        if (!i)
+          return (
+            leads(43, 317) +
+            camera(18, 80, 324, 99, '', '#f9fcf9') +
+            separator(180, 78, 101) +
+            electrode(43, 67, 175, graphite, 22, true) +
+            electrode(317, 67, 175, graphite, 22, true) +
+            t(112, 107, '铈一侧', edge) +
+            t(251, 107, '铁一侧', edge) +
+            t(112, 147, 'Ce⁴⁺ → Ce³⁺', ink) +
+            t(251, 147, 'Fe²⁺ → Fe³⁺', ink) +
+            caption(208, '两极均为惰性导体，金属离子不跨膜') +
+            caption(234, '只示意反应区，省略储液罐和泵')
+          )
+        if (i === 1)
+          return (
+            leads(43, 317, { dir: -1 }) +
+            camera(18, 80, 324, 99, '', '#f9fcf9') +
+            separator(180, 78, 101) +
+            electrode(43, 67, 175, graphite, 22, true) +
+            electrode(317, 67, 175, graphite, 22, true) +
+            t(112, 109, '正极还原', pine) +
+            t(251, 109, '负极氧化', brick) +
+            t(112, 147, 'Ce⁴⁺ 得 1e⁻', pine) +
+            t(251, 147, 'Fe²⁺ 失 1e⁻', brick) +
+            caption(216, '电极材料只负责传导电子，溶液中离子变价', edge)
+          )
+        return (
+          caption(24, '只跟踪正极室中发生反应的那部分铈') +
+          pad(78, 83, 'Ce⁴⁺', 95, brick) +
+          arrow(142, 78, 218, 78, teal) +
+          pad(282, 83, 'Ce³⁺', 95, pine) +
+          t(180, 60, '+ e⁻', edge, 15) +
+          t(78, 131, '−0.25 mol', brick, 15) +
+          t(282, 131, '+0.25 mol', pine, 15) +
+          t(180, 175, '一个 Ce⁴⁺ 变成一个 Ce³⁺', edge) +
+          band(221, '正极室中铈元素的总物质的量不变', true)
+        )
+      },
+      [
+        [
+          '惰性电极处谁变价',
+          raw`正极得电子，$\ce{Ce^4+ + e- -> Ce^3+}$。负极失电子，$\ce{Fe^2+ -> Fe^3+ + e-}$。电子经外电路从铁离子所在一侧移向铈离子所在一侧。`,
+        ],
+        [
+          '区分离子与元素',
+          raw`每转移 $1$ mol 电子，有 $1$ mol $\ce{Ce^4+}$ 消耗且生成等量 $\ce{Ce^3+}$。转移 $0.25$ mol 电子时二者一减一增，铈元素总量不变。`,
+        ],
+      ],
+      254
+    )
+  }
+
+  // Compare the same electrode in discharge and charge. Its label stays
+  // on the same side even when the current reverses.
+  {
+    function reversible(i) {
+      return (
+        leads(53, 307, { dir: i === 1 ? -1 : i === 2 ? 1 : 0, source: i === 2 ? 1 : 0 }) +
+        camera(
+          21,
+          75,
+          318,
+          95,
+          separator(180, 76, 94) +
+            electrode(53, 68, 170, graphite, 28) +
+            electrode(307, 68, 170, graphite, 28) +
+            label(53, 125, 'X', ink, 15) +
+            t(121, 111, i === 2 ? '氧化' : '还原', i === 2 ? brick : edge, 15) +
+            (i ? t(121, 145, i === 2 ? '失电子' : '得电子', ink) : '') +
+            (i
+              ? t(241, 111, i === 2 ? '还原' : '氧化', edge, 15) +
+                t(241, 145, i === 2 ? '得电子' : '失电子', edge)
+              : t(241, 126, '另一极', edge)),
+          seaGlass
+        ) +
+        caption(
+          205,
+          ['放电时 X 极发生还原反应', '放电时，X 是电池的正极', '充电时，X 接电源正极，作阳极'][i],
+          i ? pine : edge,
+          14
+        )
+      )
+    }
+    workFigure(
+      'C12-2_0',
+      '可充电电池，放电时 X 极发生还原反应，问理想可逆充电时如何接线',
+      reversible,
+      [
+        [
+          '先给放电的 X 定位',
+          '放电时电池对外供电，发生还原反应的一极得到电子。电子从另一极经负载到达 X，X 是电池的正极。',
+        ],
+        [
+          '再使反应倒过来',
+          '充电时，X 极要把电子交给外电源的正极，使原来的还原产物发生氧化。按反应命名，X 在充电时作阳极。',
+        ],
+      ],
+      225
+    )
+    workFigure(
+      'C12-2_1',
+      '两室电解槽只允许钙离子跨膜，外电路转移 0.60 mol 电子',
+      (i) => {
+        if (!i)
+          return (
+            caption(23, '隔膜只让 Ca²⁺ 通过') +
+            camera(
+              30,
+              51,
+              300,
+              86,
+              separator(180, 51, 86) +
+                t(95, 100, '一侧', edge) +
+                t(265, 100, '另一侧', edge) +
+                pad(180, 99, 'Ca²⁺', 65),
+              seaGlass
+            ) +
+            caption(175, '外电路共转移 0.60 mol 电子') +
+            caption(203, '忽略其他载流方式，只求跨膜离子的量')
+          )
+        if (i === 1)
+          return (
+            caption(23, '比较每个粒子携带的电荷量大小') +
+            each(
+              [
+                ['电子', 1],
+                ['Ca²⁺', 2],
+              ],
+              ([name, n], j) => {
+                const y = 71 + j * 69
+                return (
+                  t(48, y + 5, name, edge) +
+                  (j ? atomSymbol(104, y, 'Ca²⁺', 'iris', 20) : electron(104, y, 15)) +
+                  rep(n, (k) => panel(162 + 64 * k, y - 15, 60, 29, j ? 'jade' : 'ochre')) +
+                  t(316, y + 5, n + ' 格', edge)
+                )
+              }
+            ) +
+            caption(207, '一格代表一个元电荷的电荷量')
+          )
+        return (
+          caption(23, '每 0.20 mol 电子配 0.10 mol Ca²⁺') +
+          t(43, 73, '电子', edge) +
+          t(43, 151, 'Ca²⁺', edge) +
+          rep(3, (j) => {
+            const x = 117 + j * 88
+            return (
+              rep(2, (k) => panel(x - 39 + k * 41, 53, 37, 27, 'ochre')) +
+              dim(x - 39, 101, x + 39, 101, teal) +
+              panel(x - 39, 130, 78, 27, 'jade')
+            )
+          }) +
+          band(210, 'n(Ca²⁺) = (0.60 ÷ 2) mol = 0.30 mol', true)
+        )
+      },
+      [
+        [
+          '按电荷量对应',
+          raw`只靠 $\ce{Ca^2+}$ 跨膜载流。内、外电路通过的电荷量大小相同。一个 $\ce{Ca^2+}$ 携带的电荷量大小是一个电子的两倍。`,
+        ],
+        [
+          '将电子数成对分组',
+          raw`电子和钙离子的物质的量应为 $2:1$，即 $2n(\ce{Ca^2+})=n(\ce{e-})$。不能直接把电子的物质的量当作钙离子的物质的量。`,
+        ],
+      ],
+      233
+    )
+    workFigure(
+      'C12-2_2',
+      '质子交换膜氢氧燃料电池放电，氢气极消耗 0.15 mol 氢气',
+      (i) => {
+        if (!i)
+          return (
+            fuelPanel({ middle: '质子交换膜', membrane: true }) +
+            caption(215, '氢气极消耗 0.15 mol H₂，膜内怎样载流？')
+          )
+        if (i === 1)
+          return (
+            caption(24, '先看 H⁺ 在哪一极产生') +
+            bipolar('2H₂ → 4H⁺ + 4e⁻', 'O₂ + 4H⁺ + 4e⁻ → 2H₂O', 69) +
+            t(62, 170, '氢气极', brick) +
+            arrow(103, 165, 257, 165, teal, 2.8, 9) +
+            t(180, 152, 'H⁺', pine, 16) +
+            t(298, 170, '氧气极', pine) +
+            caption(215, '膜只传导质子，电子经外电路传递')
+          )
+        return (
+          fuelPanel({ dir: 1, middle: '质子交换膜', membrane: true, charge: 'H⁺', motion: 1 }) +
+          band(215, 'n(H⁺) = (0.15 × 2) mol = 0.30 mol', true)
+        )
+      },
+      [
+        [
+          '查两极反应',
+          raw`酸性介质中，氢气被氧化产生 $\ce{H+}$，氧气还原时消耗 $\ce{H+}$。所以质子通过膜由氢气极向氧气极净迁移。`,
+        ],
+        [
+          '用氢原子数核对',
+          raw`每消耗 $1$ mol $\ce{H2}$ 产生 $2$ mol $\ce{H+}$，同时失去 $2$ mol 电子。题中消耗 $0.15$ mol $\ce{H2}$，有 $0.30$ mol $\ce{H+}$ 跨膜。`,
+        ],
+      ],
+      236
+    )
+
+    function intercalation(full = false) {
+      // One Li marker illustrates the change of host only. Lattice
+      // geometry and site occupancy are not implied.
+      return (
+        leads(42, 318, { dir: full ? -1 : 0, source: full ? -1 : 0 }) +
+        camera(
+          16,
+          80,
+          328,
+          99,
+          separator(180, 80, 99) +
+            electrode(42, 66, 174, copper, 19) +
+            electrode(318, 66, 174, zinc, 19) +
+            rep(3, (j) => panel(51, 95 + j * 30, 75, 10, graphite)) +
+            rep(3, (j) =>
+              rep(3, (k) => panel(239 + 23 * k, 94 + j * 26, 23, 22, (k + j) % 2 ? 'jade' : 'slate'))
+            ) +
+            (full
+              ? ball(93, 115, 8, 'ochre') +
+                arrow(233, 142, 130, 142, teal, 3, 9) +
+                pad(180, 124, 'Li⁺', 54, pine)
+              : pad(180, 132, '只过 Li⁺', 88)),
+          '#f5f8ee'
+        ) +
+        t(88, 209, full ? '石墨侧嵌锂' : 'LiC₆ → C₆', edge) +
+        t(271, 209, full ? '磷酸铁锂侧脱锂' : 'FePO₄ → LiFePO₄', edge) +
+        caption(237, full ? '充电，Li⁺ 移回石墨侧' : '放电时的两侧变化。只示意电极材料', full ? pine : edge)
+      )
+    }
+    workFigure(
+      'C12-2_3',
+      '石墨与磷酸铁锂体系，放电时石墨侧 LiC₆ 转成 C₆，另一侧 FePO₄ 转成 LiFePO₄，只有 Li⁺ 跨膜',
+      (i) => {
+        if (i === 0 || i === 2) return intercalation(i === 2)
+        if (i === 1)
+          return (
+            caption(23, '放电时，每迁移一个 Li⁺，对应一个电子') +
+            bipolar('LiC₆ → C₆ + Li⁺ + e⁻', 'FePO₄ + Li⁺ + e⁻ → LiFePO₄', 68) +
+            t(83, 189, '石墨侧', brick) +
+            t(287, 189, '另一侧', pine) +
+            arrow(123, 184, 245, 184, teal, 2.8, 8) +
+            t(179, 168, 'Li⁺', pine) +
+            caption(231, '相加后恰好约去 Li⁺ 和电子')
+          )
+        return (
+          caption(23, '充电电量全部用于题给反应') +
+          table(27, 45, 306, [
+            ['充电电量', '9 650 C'],
+            ['法拉第常数', '96 500 C/mol'],
+            ['通过的电子', '0.10 mol'],
+          ]) +
+          pad(82, 172, '0.10 mol e⁻', 126) +
+          arrow(153, 167, 207, 167, edge) +
+          pad(278, 172, '0.10 mol Li⁺', 126, pine) +
+          band(225, '嵌入锂的质量　(0.10 × 7) g = 0.70 g', true)
+        )
+      },
+      [
+        [
+          '先写放电反应',
+          raw`石墨侧 $\ce{LiC6}$ 放出 $\ce{Li+}$ 和电子，作负极。另一侧 $\ce{FePO4}$ 同时得到 $\ce{Li+}$ 和电子，形成 $\ce{LiFePO4}$。`,
+        ],
+        [
+          '把两式倒写',
+          raw`充电时石墨侧发生 $\ce{C6 + Li+ + e- -> LiC6}$。另一侧释放 $\ce{Li+}$，锂离子通过膜移回石墨侧。`,
+        ],
+        [
+          '按一价锂折算',
+          raw`电流效率为 $100\%$，转移电子的物质的量为 $Q/F=0.10$ mol。每转移一摩尔电子，石墨中嵌入一摩尔锂。`,
+        ],
+      ],
+      257
+    )
+    workFigure(
+      'C12-2_4',
+      '放电负极锌变为锌离子，隔膜只允许硫酸根离子通过，消耗 6.50 g 锌，求负极室溶液增重',
+      (i) => {
+        if (i < 2)
+          return (
+            leads(44, 316, { dir: 1 }) +
+            camera(
+              18,
+              76,
+              324,
+              101,
+              separator(204, 76, 101) +
+                electrode(44, 66, 173, zinc, 28) +
+                electrode(316, 66, 173) +
+                label(44, 120, 'Zn', ink) +
+                t(130, 111, i ? 'Zn²⁺ 增加' : '负极室', edge) +
+                (i
+                  ? arrow(285, 151, 114, 151, teal, 3, 9) + pad(209, 134, 'SO₄²⁻', 63, pine)
+                  : pad(204, 147, '只过 SO₄²⁻', 104)),
+              seaGlass
+            ) +
+            caption(
+              208,
+              i ? '负极室多出正电荷，需等量负电荷迁入' : '负极　Zn → Zn²⁺ + 2e⁻',
+              i ? pine : edge,
+              14
+            ) +
+            caption(234, i ? '每生成 1 mol Zn²⁺，迁入 1 mol SO₄²⁻' : '消耗 6.50 g 锌，忽略水迁移')
+          )
+        return (
+          caption(24, '两项都增加负极室溶液质量') +
+          each(
+            [
+              ['锌进入溶液', '0.100 × 65'],
+              ['硫酸根迁入', '0.100 × 96'],
+            ],
+            ([name, m], j) => {
+              const x = 91 + 178 * j
+              return pad(x, 64, name, 147) + t(x, 103, '(' + m + ') g', edge)
+            }
+          ) +
+          pixelsBar(
+            25,
+            128,
+            310,
+            [
+              [6.5, ice, '6.50 g'],
+              [9.6, fog, '9.60 g'],
+            ],
+            33
+          ) +
+          band(215, '增重　6.50 g + 9.60 g = 16.10 g', true)
+        )
+      },
+      [
+        [
+          '确定跨膜方向',
+          raw`锌失电子，以 $\ce{Zn^2+}$ 进入负极室。膜只允许 $\ce{SO4^2-}$ 通过。为补偿新增的正电荷，硫酸根离子应向负极室迁入。`,
+        ],
+        [
+          '把两种增重相加',
+          raw`消耗锌 $6.50/65=0.100$ mol，两种离子的电荷数绝对值相同，迁入的硫酸根也是 $0.100$ mol。锌进入溶液和阴离子迁入带来的质量都要计入。`,
+        ],
+      ],
+      253
+    )
+  }
+
+  // Compare effective charge with all charge passed. In a series circuit,
+  // the charge balance is applied once in each cell.
+  function plated(x, y, bottom, base = zinc, coating = copper, w = 23, depth = 48) {
+    return (
+      electrode(x, y, bottom, base, w) +
+      rep(2, (j) => panel(x + (j ? w / 2 : -w / 2 - 6), bottom - depth, 6, depth, coating)) +
+      panel(x - w / 2 - 4, bottom - 2, w + 8, 6, coating)
+    )
+  }
+  function bath({
+    anode = 'Cu',
+    cathode = 'Fe',
+    active = false,
+    coating = false,
+    acid = false,
+    name = 'CuSO₄ 溶液',
+    dir = 0,
+    source = 1,
+    sol = 'cu',
+  } = {}) {
+    return (
+      leads(64, 296, { dir, source }) +
+      vessel(180, 184, 310, 98, 0.74, sol, '', false) +
+      electrode(64, 66, 166, anode === 'Cu' ? copper : graphite, 26) +
+      (active
+        ? p('M49 114V168H79V114', brick, 1.5, 'none', '3 4') +
+          r(50, 115, 5, 52, inkLab.colors.cu) +
+          r(73, 115, 5, 52, inkLab.colors.cu) +
+          rep(5, (j) => r(54 + (j % 2) * 17, 120 + j * 9, 4, 4, copper[2]))
+        : '') +
+      (coating
+        ? plated(296, 66, 166, cathode === 'Fe' ? zinc : graphite, copper, 24, 50)
+        : electrode(296, 66, 166, cathode === 'Fe' ? zinc : graphite, 24)) +
+      pad(111, 88, anode, 59) +
+      pad(249, 88, cathode, 59) +
+      (acid ? bubbles(88, 141, 6, steel[1], 5) + bubbles(271, 147, 7, steel[1], 5) : '') +
+      label(180, 146, name, ink, 15)
+    )
+  }
+  function efficient(top, a, b, name = '析铜', side = '其他') {
+    return (
+      caption(top, '将总电量平均分成 10 份') +
+      rep(10, (j) => panel(32 + j * 30, top + 25, 27, 31, j < 8 ? 'jade' : 'ochre')) +
+      dim(32, top + 71, 269, top + 71, teal) +
+      dim(272, top + 71, 329, top + 71, rust) +
+      t(150, top + 97, name + '　' + a, pine) +
+      t(301, top + 97, b, rust, 14) +
+      t(301, top + 119, side, rust, 13)
+    )
+  }
+  {
+    workFigure(
+      'C12-3_0',
+      '用铜作阳极、铁片作阴极，在硫酸铜溶液中电镀，忽略副反应',
+      (i) => {
+        if (i === 0) return bath() + t(75, 213, '阳极', edge) + t(286, 213, '阴极', edge)
+        if (i === 1)
+          return (
+            bath({ dir: 1, active: true, name: 'Cu → Cu²⁺ + 2e⁻' }) +
+            caption(215, '铜阳极失电子，铜离子进入溶液', brick, 14)
+          )
+        return (
+          bath({ dir: 1, active: true, coating: true, name: 'Cu²⁺ + 2e⁻ → Cu' }) +
+          caption(215, '阳极溶解，阴极的铁片表面镀上铜', pine, 14)
+        )
+      },
+      [
+        [
+          '先看阳极材料',
+          '阳极接电源正极。铜是活性阳极，铜原子可以失去电子形成铜离子。这里应先考虑阳极铜自身发生的反应。',
+        ],
+        [
+          '用镀层核对',
+          raw`阴极上 $\ce{Cu^2+}$ 得电子生成铜，附着在铁片表面。忽略副反应，阴极每析出一摩尔铜，阳极就有一摩尔铜溶解。`,
+        ],
+      ],
+      237
+    )
+    workFigure(
+      'C12-3_1',
+      '足量硫酸铜溶液电解，阴极析铜 3.2 g，电流效率 100%，求通过外电路的电子量',
+      (i) => {
+        if (!i)
+          return (
+            caption(22, '阴极表面局部示意') +
+            camera(
+              22,
+              44,
+              123,
+              137,
+              plated(68, 48, 162, graphite, copper, 39, 91) +
+                p('M91 122H108', ink, 1.6) +
+                t(125, 127, 'Cu', ink, 14),
+              inkLab.colors.cu
+            ) +
+            table(155, 65, 192, [
+              ['铜镀层', '3.2 g'],
+              ['铜', '64 g/mol'],
+              ['效率', '100%'],
+            ]) +
+            caption(212, '求外电路转移电子的物质的量')
+          )
+        if (i === 1)
+          return (
+            caption(23, '阴极反应　Cu²⁺ + 2e⁻ → Cu') +
+            atomSymbol(44, 96, 'Cu²⁺', copper, 21) +
+            t(87, 101, '+', edge, 18) +
+            eGroup(124, 96, 2, 33, 11) +
+            arrow(184, 96, 267, 96, edge) +
+            atomSymbol(306, 96, 'Cu', copper, 21) +
+            t(180, 162, '析出一摩尔铜要得到两摩尔电子', pine) +
+            caption(210, '效率 100%，没有分给其他反应的电量')
+          )
+        return (
+          caption(23, '先由质量求物质的量，再按电子数折算') +
+          t(180, 65, 'n(Cu) = (3.2 ÷ 64) mol = 0.050 mol', ink) +
+          dim(78, 106, 282, 106, brick) +
+          rep(2, (j) => cell(127 + 106 * j, 139, 100, '0.050 mol', edge, ice)) +
+          band(201, 'n(e⁻) = (0.050 × 2) mol = 0.10 mol', true)
+        )
+      },
+      [
+        [
+          '找电子与铜的比',
+          raw`铜离子带两个单位正电荷，还原成一个铜原子要得到两个电子。用在析铜上的电子数是析出铜原子数的两倍。`,
+        ],
+        [
+          '铜的量乘二',
+          raw`析出铜 $3.2/64=0.050$ mol。因为电流效率是 $100\%$，外电路通过的电子量正好等于析铜用的电子量。`,
+        ],
+      ],
+      234
+    )
+    function series(show) {
+      return (
+        leads(40, 320, { source: 1, dir: show ? 1 : 0, top: 83 }) +
+        p('M139 83V62H221V83', ink, 4.5) +
+        p('M139 83V62H221V83', gray, 2.4) +
+        (show ? arrow(211, 62, 149, 62, sun, 3, 8) + t(180, 83, 'e⁻', brick) : '') +
+        each(
+          [
+            [89, 'water', 'Ag⁺', '100%'],
+            [271, 'cu', 'Cu²⁺', '80%'],
+          ],
+          ([x, c, s, eta], j) =>
+            vessel(x, 180, 143, 83, 0.75, c, '', false) +
+            electrode(x - 49, 80, 167, graphite, 19) +
+            plated(x + 49, 80, 165, steel, j ? copper : pearl, 17, 38) +
+            t(x, 151, s, ink, 15) +
+            t(x, 206, (j ? '乙析铜　' : '甲析银　') + eta, edge)
+        ) +
+        caption(
+          235,
+          show ? '两槽串联，通过的总电量相等' : '甲析出 10.8 g 银，问乙析出铜的质量',
+          show ? pine : edge
+        )
+      )
+    }
+    workFigure(
+      'C12-3_2',
+      '两电解槽串联，银槽阴极析银 10.8 g，银槽和铜槽的电流效率分别为 100% 和 80%',
+      (i) => {
+        if (i < 2) return series(i)
+        if (i === 2)
+          return (
+            efficient(24, '0.080 mol e⁻', '20%') +
+            t(180, 183, '乙槽通过 0.10 mol 电子，只有 80% 用于析铜', edge) +
+            band(226, '0.10 mol × 80% = 0.080 mol', true)
+          )
+        return (
+          caption(24, '乙槽只用有效电量算铜') +
+          atomSymbol(49, 84, 'Cu²⁺', copper, 21) +
+          t(89, 89, '+', edge, 18) +
+          eGroup(124, 84, 2, 33, 11) +
+          arrow(189, 84, 266, 84, edge) +
+          atomSymbol(306, 84, 'Cu', copper, 21) +
+          t(180, 140, 'n(Cu) = (0.080 ÷ 2) mol = 0.040 mol', edge) +
+          band(208, 'm(Cu) = (0.040 × 64) g = 2.56 g', true)
+        )
+      },
+      [
+        [
+          '从甲求总电量',
+          raw`$\ce{Ag+ + e- -> Ag}$。甲析银 $10.8/108=0.10$ mol，效率为 $100\%$，所以串联电路通过 $0.10$ mol 电子。`,
+        ],
+        [
+          '只在乙扣除损失',
+          raw`串联两槽通过的总电量相同。乙只有 $80\%$ 的电量用于析铜，先乘乙的效率，再按电极反应求铜的量。`,
+        ],
+        [
+          '每两个电子析出一个铜原子',
+          raw`$\ce{Cu^2+ + 2e- -> Cu}$。将用于析铜的电子量除以二得到铜的物质的量，再乘铜的摩尔质量。`,
+        ],
+      ],
+      255
+    )
+
+    workFigure(
+      'C12-3_3',
+      '惰性电极电解酸性硫酸铜溶液，电量 19300 C，阳极只产氧气，阴极析铜 5.12 g 并有氢气',
+      (i) => {
+        if (!i)
+          return (
+            bath({ anode: '惰性', cathode: '惰性', acid: true, coating: true, name: '酸性 CuSO₄ 溶液' }) +
+            t(88, 209, 'O₂', edge) +
+            t(266, 209, 'Cu 5.12 g 和 H₂', edge) +
+            caption(240, '总电量 19 300 C，求析铜效率和两种气体的量')
+          )
+        if (i === 1)
+          return (
+            caption(23, '先求总电子量和析铜用的电子量') +
+            table(24, 50, 312, [
+              ['通过的电子', '19 300 ÷ 96 500 = 0.20 mol'],
+              ['析出铜', '5.12 ÷ 64 = 0.080 mol'],
+              ['析铜用电子', '0.080 × 2 = 0.16 mol'],
+            ]) +
+            pixelsBar(
+              26,
+              153,
+              308,
+              [
+                [16, fog, '0.16 mol'],
+                [4, peach, '其余'],
+              ],
+              26
+            ) +
+            band(224, '析铜电流效率　0.16 ÷ 0.20 = 80%', true)
+          )
+        if (i === 2)
+          return (
+            caption(23, '阴极电子只能分配一次') +
+            pixelsBar(
+              24,
+              54,
+              312,
+              [
+                [16, ice, '给 Cu²⁺'],
+                [4, peach, '给 H⁺'],
+              ],
+              32
+            ) +
+            p('M306 89V108H277', rust, 1.5) +
+            t(269, 113, '剩余 0.040 mol 电子', rust, 14, 'end') +
+            t(180, 157, '2H⁺ + 2e⁻ → H₂↑', ink, 16) +
+            band(218, 'n(H₂) = (0.040 ÷ 2) mol = 0.020 mol', true)
+          )
+        return (
+          caption(23, '阳极只生成氧气，对应全部电量') +
+          cell(180, 69, 315, '2H₂O → O₂↑ + 4H⁺ + 4e⁻', ink, ice, 16) +
+          eGroup(126, 116, 4, 36, 11) +
+          t(180, 164, '每生成 1 mol O₂ 就失去 4 mol 电子', edge) +
+          band(218, 'n(O₂) = (0.20 ÷ 4) mol = 0.050 mol', true)
+        )
+      },
+      [
+        [
+          '总电量作分母',
+          raw`先用 $n(\ce{e-})=Q/F$ 求通过的电子总量。析铜 $0.080$ mol，对应电子 $0.16$ mol。用这部分除以总量得到析铜效率。`,
+        ],
+        [
+          '阴极分两路',
+          raw`阴极有两种产物。扣除析铜用的电子，剩下 $0.20-0.16=0.040$ mol 电子用于还原 $\ce{H+}$。每两个电子对应一个氢气分子。`,
+        ],
+        [
+          '阳极另算',
+          raw`阳极的全部电量都用于水的氧化，阳极失去的电子总量等于阴极得到的电子总量。不能再乘阴极的析铜效率。`,
+        ],
+      ],
+      259
+    )
+    workFigure(
+      'C12-3_4',
+      '恒定电流 5.00 A，电流效率 80.0%，在阴极镀镍 2.95 g，需要多久',
+      (i) => {
+        if (!i)
+          return (
+            caption(24, '镀层局部示意') +
+            camera(
+              20,
+              44,
+              117,
+              142,
+              plated(64, 48, 168, graphite, zinc, 39, 89) +
+                p('M88 118H103', ink, 1.6) +
+                t(117, 123, 'Ni', ink, 14),
+              '#d7edd7'
+            ) +
+            table(147, 54, 202, [
+              ['镍', '2.95 g'],
+              ['摩尔质量', '59 g/mol'],
+              ['电流', '5.00 A'],
+              ['效率', '80.0%'],
+            ]) +
+            caption(224, '含 Ni²⁺ 的溶液　F = 96 500 C/mol')
+          )
+        if (i === 1)
+          return (
+            caption(23, '先求镍镀层实际需要的电子') +
+            t(180, 62, 'Ni²⁺ + 2e⁻ → Ni', ink, 17) +
+            pad(69, 121, '2.95 g 镍', 102) +
+            arrowGap(125, 116, 34) +
+            pad(252, 121, '0.050 mol 镍', 154) +
+            caption(159, '每生成 1 mol 镍需要 2 mol 电子') +
+            band(217, '有效电量　(0.10 × 96 500) C = 9 650 C', true)
+          )
+        if (i === 2)
+          return (
+            efficient(24, '9 650 C', '20%', '析镍') +
+            caption(178, '这 9 650 C 只是总电量的 80.0%') +
+            band(218, '总电量　(9 650 ÷ 0.800) C = 12 062.5 C', true)
+          )
+        return (
+          caption(23, '电流不变，总电量随时间均匀增加') +
+          arrow(64, 164, 64, 52, edge) +
+          arrow(64, 164, 332, 164, edge) +
+          t(49, 44, 'Q / C', edge, 13) +
+          t(314, 188, 't / s', edge, 13) +
+          t(49, 183, '0', edge) +
+          dash(64, 77, 267, 77) +
+          dash(267, 77, 267, 164) +
+          l(64, 164, 267, 77, teal, 3) +
+          dot(267, 77, 4, teal) +
+          t(118, 65, '12 062.5', edge) +
+          t(266, 187, 't', pine) +
+          t(187, 149, '斜率 5.00 A', pine) +
+          band(227, 't = (12 062.5 ÷ 5.00) s = 2 412.5 s', true)
+        )
+      },
+      [
+        [
+          '由镀层倒推有效电量',
+          raw`析镍 $2.95/59=0.050$ mol。每摩尔 $\ce{Ni^2+}$ 接受两摩尔电子，故用于析镍的电子量为 $0.10$ mol，乘 $F$ 换算成电量。`,
+        ],
+        [
+          '由部分反求总量',
+          raw`有效电量等于总电量乘效率，反推总电量应除以效率。总电量必大于 $9650$ C，可用来检查乘除方向。`,
+        ],
+        [
+          '按总电流求时间',
+          raw`恒定电流每秒提供 $5.00$ C 的电量。用 $t=Q/I$，代入包含副反应消耗在内的总电量。`,
+        ],
+      ],
+      249
+    )
+  }
+
+  // Exposed metals can exchange electrons through the contacting solids.
+  // The neutral liquid film is the ionic conductor.
+  {
+    const briny = '#cceff1'
+    function contact(i) {
+      return (
+        caption(23, '相互接触的两块金属浸在中性含氧盐水中') +
+        vessel(180, 184, 314, 146, 0.83, briny, '', false) +
+        panel(53, 121, 127, 46, zinc) +
+        panel(180, 121, 127, 46, copper) +
+        label(88, 148, 'Fe', ink, 15) +
+        label(270, 148, 'Cu', ink, 15) +
+        (i
+          ? arrow(118, 148, 237, 148, sun, 3.5, 10) +
+            label(180, 138, 'e⁻', brick) +
+            arrow(90, 119, 90, 92, brick, 2.3, 7) +
+            t(90, 85, 'Fe²⁺', brick) +
+            (i === 2
+              ? arrow(269, 92, 269, 119, teal, 2.3, 7) + t(269, 85, 'O₂', pine) + t(212, 112, 'OH⁻', pine)
+              : t(268, 93, '盐水', edge))
+          : t(180, 92, 'O₂ 溶解在盐水中', edge)) +
+        (i === 1
+          ? band(219, '负极　Fe → Fe²⁺ + 2e⁻', true)
+          : i === 2
+            ? band(219, '正极　O₂ + 2H₂O + 4e⁻ → 4OH⁻', true)
+            : caption(220, '忽略钝化，判断负极过程'))
+      )
+    }
+    workFigure(
+      'C12-4_0',
+      '铁与铜接触后浸入中性含氧盐水，忽略钝化，判断负极过程',
+      contact,
+      [
+        [
+          '找失电子的一极',
+          raw`在题给条件下，铁比铜易失去电子。铁作负极，生成 $\ce{Fe^2+}$ 进入水中，电子通过金属接触处流向铜。`,
+        ],
+        [
+          '再核对正极',
+          '中性含氧盐水中，溶解氧可以在铜表面得到电子。正极反应中的铜起传导电子的作用，铜本身不必转化为铜离子。',
+        ],
+      ],
+      242
+    )
+    function protectedPipe(i) {
+      return (
+        (i === 0
+          ? panel(118, 15, 124, 38, steel) +
+            badge(125, 21, 110, 26, '直流电源') +
+            p('M81 123V34H100M288 99V34H260', ink, 4) +
+            o(100, 34, 4, sun, ink, 1.3) +
+            o(260, 34, 4, sun, ink, 1.3)
+          : leads(81, 288, { source: -1, dir: -1, top: 126 })) +
+        chip(14, 82, 332, 99, '#ede4c4', 5) +
+        rep(5, (j) => rep(9, (k) => r(26 + 35 * k + (j % 2) * 14, 88 + 20 * j, 7 + (k % 4), 3, '#d5bf87'))) +
+        p('M81 78V130', ink, 4) +
+        electrode(288, 81, 161, graphite, 25) +
+        panel(34, 124, 155, 38, steel) +
+        rep(2, (j) => panel(49 + 109 * j, 119, 15, 48, zinc)) +
+        panel(77, 118, 12, 13, steel) +
+        label(114, 147, '铁管', ink, 15) +
+        label(149, 105, '潮湿土壤', edge) +
+        label(236, 71, i ? '辅助阳极' : '另一电极', edge) +
+        (i === 2
+          ? arrow(272, 142, 194, 142, teal, 2.6, 9) +
+            label(235, 130, '电流', pine) +
+            band(213, '铁管作阴极，抑制铁失电子', true)
+          : caption(
+              213,
+              i ? '外电源负极向铁管提供电子' : '外加电流保护，判断两端怎样接',
+              i ? pine : edge,
+              14
+            ))
+      )
+    }
+    workFigure(
+      'C12-4_1',
+      '在导电介质中采用外加电流法保护铁管，判断直流电源的接线方式',
+      protectedPipe,
+      [
+        [
+          '保护铁管的条件',
+          '保护铁管就要抑制铁被氧化。把铁管接直流电源的负极，电源通过导线向铁管提供电子，使铁管作阴极。',
+        ],
+        [
+          '找完整回路',
+          '辅助阳极接正极，在导电介质中与铁管形成回路。图中土壤里的电流方向从阳极到阴极，载流的是离子。',
+        ],
+      ],
+      237
+    )
+    workFigure(
+      'C12-4_2',
+      '吸氧腐蚀中铁仅生成亚铁离子，正极只还原氧气，铁损失 1.12 g，求氧气消耗量',
+      (i) => {
+        if (!i)
+          return (
+            caption(23, '铁发生吸氧腐蚀') +
+            camera(
+              24,
+              49,
+              312,
+              108,
+              panel(33, 113, 294, 35, zinc) +
+                t(105, 93, 'Fe 变成 Fe²⁺', edge) +
+                t(256, 93, 'O₂ 被还原', edge) +
+                label(180, 135, '铁', ink),
+              briny
+            ) +
+            caption(191, '损耗铁 1.12 g，铁的摩尔质量 56 g/mol') +
+            caption(219, '求正极消耗氧气的物质的量（mmol）')
+          )
+        if (i === 1)
+          return (
+            caption(23, '以四个电子为一组') +
+            rep(
+              2,
+              (j) =>
+                atomSymbol(114 + 132 * j, 64, 'Fe', zinc, 18) +
+                dim(73 + 132 * j, 97, 155 + 132 * j, 97, brick)
+            ) +
+            eGroup(82, 124, 4, 65, 10) +
+            dim(73, 151, 287, 151, pine) +
+            stickPair(180, 179, 'O', 'O', 2, 0.97) +
+            caption(226, '2 个 Fe 失去的电子由 1 个 O₂ 接受', pine)
+          )
+        return (
+          caption(23, '先统一成毫摩尔') +
+          table(28, 53, 304, [
+            ['Fe', '(1.12 ÷ 56) mol'],
+            ['Fe', '0.020 mol = 20 mmol'],
+            ['电子', '20 mmol × 2 = 40 mmol'],
+          ]) +
+          t(180, 169, 'O₂ + 2H₂O + 4e⁻ → 4OH⁻', ink, 15) +
+          band(218, 'n(O₂) = 40 mmol ÷ 4 = 10 mmol', true)
+        )
+      },
+      [
+        [
+          '守恒的是电子数',
+          raw`一个铁原子生成 $\ce{Fe^2+}$ 失去两个电子，一个氧气分子被还原要得到四个电子。所以两摩尔铁发生腐蚀对应消耗一摩尔氧气。`,
+        ],
+        [
+          '核对单位',
+          raw`$1.12$ g 铁为 $0.020$ mol，即 $20$ mmol，转移 $40$ mmol 电子。求氧气的物质的量时再除以四。`,
+        ],
+      ],
+      244
+    )
+
+    function scratch(x, y, zincCoat, i) {
+      const col = zincCoat ? zinc : pearl
+      return (
+        chip(x, y, 158, 112, briny, 4) +
+        t(x + 79, y + 21, zincCoat ? '镀锌铁' : '镀锡铁', ink, 15) +
+        panel(x + 3, y + 64, 152, 44, steel) +
+        rep(2, (j) => panel(x + 3 + 92 * j, y + 43, 60, 21, col)) +
+        label(x + 32, y + 58, zincCoat ? 'Zn' : 'Sn', ink, 14) +
+        label(x + 111, y + 99, 'Fe', ink, 14) +
+        (i
+          ? arrow(x + (zincCoat ? 33 : 79), y + 78, x + (zincCoat ? 79 : 33), y + 78, sun, 3.2, 9) +
+            label(x + 49, y + 100, 'e⁻', brick, 14) +
+            (zincCoat
+              ? arrow(x + 126, y + 42, x + 126, y + 21, brick, 2.6, 7)
+              : arrow(x + 79, y + 62, x + 79, y + 30, brick, 2.6, 7))
+          : dim(x + 64, y + 48, x + 94, y + 48, edge))
+      )
+    }
+    workFigure(
+      'C12-4_3',
+      '镀锌铁和镀锡铁的镀层有相同划痕，均露出铁，置于相同中性含氧盐水中，忽略钝化',
+      (i) => {
+        if (i < 2)
+          return (
+            caption(22, i ? '竖箭头表示金属失电子后进入溶液' : '划痕处，两种金属都接触盐水') +
+            scratch(12, 45, true, i) +
+            scratch(190, 45, false, i) +
+            (i
+              ? t(91, 188, '锌先失电子', brick) +
+                t(269, 188, '铁先失电子', brick) +
+                caption(221, '锡层划破时，露出的铁更易被腐蚀', pine, 14)
+              : caption(196, '活动性顺序　Zn > Fe > Sn', edge, 15))
+          )
+        if (i === 2)
+          return (
+            caption(24, '单看镀锌铁的划痕') +
+            bipolar('Zn → Zn²⁺ + 2e⁻', 'O₂ + 2H₂O + 4e⁻ → 4OH⁻', 69) +
+            t(180, 163, '锌失去电子，裸露的铁表面还原氧气', edge) +
+            band(214, '铁是被保护的正极', true)
+          )
+        return (
+          caption(23, '锌能持续供电子吗？') +
+          each(['还有锌且接触良好', '锌耗尽'], (name, j) => {
+            const x = 17 + 176 * j
+            return (
+              chip(x, 46, 150, 97, briny) +
+              panel(x + 5, 97, 140, 39, steel) +
+              (j
+                ? ''
+                : panel(x + 5, 72, 49, 25, zinc) +
+                  label(x + 30, 90, 'Zn', ink) +
+                  arrow(x + 36, 115, x + 90, 115, sun, 2.8, 9) +
+                  label(x + 65, 105, 'e⁻', brick)) +
+              label(x + 116, 121, 'Fe', ink) +
+              t(x + 75, 170, name, edge)
+            )
+          }) +
+          caption(219, '锌耗尽或失去电接触后，保护作用减弱', pine, 14)
+        )
+      },
+      [
+        [
+          '分别判断负极',
+          '铁夹在锌和锡的活动性之间。与锌接触时，锌先失电子。与锡接触时，裸露的铁先失电子。两种金属必须有电接触，并同时接触电解质。',
+        ],
+        [
+          '写镀锌铁的两极反应',
+          '锌作负极生成锌离子，铁作正极。溶液为中性且含氧，正极消耗氧气和水，产生氢氧根离子。',
+        ],
+        [
+          '补上保护的条件',
+          '锌的保护依靠锌不断失去电子。若锌已耗尽或锌层脱落失去电接触，就不能继续这样保护裸露的铁。',
+        ],
+      ],
+      240
+    )
+    function salineDrop(i) {
+      return (
+        caption(22, '纯铁表面一滴中性盐水的剖面') +
+        p('M29 136Q82 50 180 50Q278 50 331 136Z', steel[2], 1.8, briny) +
+        p('M99 78L114 72L129 67', ivory, 4) +
+        panel(17, 136, 326, 42, steel) +
+        label(180, 162, '纯铁', ink) +
+        (i === 0
+          ? label(180, 95, '中心缺氧', edge) +
+            rep(
+              2,
+              (j) =>
+                t(61 + 238 * j, 67, '氧气充足', edge, 13) +
+                arrow(70 + 220 * j, 76, 87 + 186 * j, 120, teal, 2.3, 7)
+            )
+          : i === 1
+            ? rep(
+                2,
+                (j) =>
+                  label(82 + 196 * j, 116, 'O₂', pine) +
+                  label(59 + 242 * j, 69, 'OH⁻ 增多', pine, 14) +
+                  arrow(89 + 182 * j, 122, 89 + 182 * j, 133, teal, 2, 5)
+              ) + label(180, 95, '中心缺氧', edge)
+            : rep(
+                2,
+                (j) =>
+                  arrow(145 + 70 * j, 156, 59 + 242 * j, 156, sun, 3.2, 10) +
+                  label(99 + 162 * j, 150, 'e⁻', brick) +
+                  label(94 + 172 * j, 120, 'OH⁻', pine)
+              ) +
+              arrow(180, 134, 180, 98, brick, 2.5, 9) +
+              label(180, 88, 'Fe²⁺', brick)) +
+        (i === 1
+          ? band(214, '边缘　O₂ + 2H₂O + 4e⁻ → 4OH⁻', true)
+          : i === 2
+            ? band(214, '中心铁失电子，边缘 pH 升高', true)
+            : caption(211, '已知氧气主要在边缘被还原'))
+      )
+    }
+    workFigure(
+      'C12-4_4',
+      '纯铁上的中性盐水滴，边缘氧气充足，中心供氧不足，氧气主要在边缘被还原',
+      salineDrop,
+      [
+        [
+          '从已知反应推出 pH',
+          raw`边缘氧气较充足。按题给条件，氧气主要在这里得到电子生成 $\ce{OH-}$。忽略扩散和后续沉淀，局部 $\mathrm{pH}$ 升高。`,
+        ],
+        [
+          '在同一块铁上找负极',
+          raw`中心区域为还原反应供应电子，铁失电子生成 $\ce{Fe^2+}$。电子通过金属铁流向边缘。盐水中传导电荷的是离子。`,
+        ],
+      ],
+      235
+    )
+  }
 })()
