@@ -2797,6 +2797,22 @@ function sideQuest(s) {
     '</div>'
   )
 }
+// Keep the plan focused on the selected range while leaving a one-tap
+// way back to a more recent task from a different chapter.
+function outOfRangeResume(task) {
+  if (!task || task.within) return ''
+  const resume = btn(
+    `${pixelArt(task.art, 32)}<span><small>范围外 · ${esc(task.kind)}</small><b>${esc(task.name)}</b></span>
+    <strong>${esc(task.button)}${icon('right', 15)}</strong>`,
+    task.act,
+    'side-resume',
+    `title="${esc(task.desc)}"`
+  )
+  const hide = task.voyage
+    ? btn(icon('x', 16), 'shelveTrip:' + task.voyage, 'ico muted', `aria-label="收起${esc(task.name)}，保留学习记录"`)
+    : ''
+  return `<div class="outside-study">${resume}${hide}</div>`
+}
 pages.home = () => {
   const plan = lessonPlan(),
     tasks = activeStudy(),
@@ -2809,6 +2825,7 @@ pages.home = () => {
       plan.find((t) => t.s === s),
       tasks
     ) +
+    outOfRangeResume(tasks[0]) +
     harborLinks() +
     '<div class="split"><section>' +
     '<div class="rowhead"><h2>学习路线</h2>' +
