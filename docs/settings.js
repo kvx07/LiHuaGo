@@ -42,11 +42,11 @@ function motionPanel() {
     ['pause', '静止'],
   ]
   const pick = db.motion || 'auto'
-  return `<section class="motion-panel"><h3>画面与动效</h3>
+  return `<section class="motion-panel"><h3>场景动画</h3>
   <div class="actions" role="group" aria-label="海岛场景动画">
     ${options.map(([key, label]) => btn(label, 'sceneMode:' + key, 'btn', 'aria-pressed="' + (pick === key) + '"')).join('')}
   </div><label><input type="checkbox" id="liteMode" ${db.lite ? 'checked' : ''}>轻量画质</label>
-  <p>降低海岛动画帧率，关闭装饰动效。保留题图标注、实验和模型演示。</p></section>`
+  <p>降低海岛动画帧率，保留实验和模型演示。</p></section>`
 }
 handlers.sceneMode = (mode) => {
   if (!['auto', 'play', 'pause'].includes(mode)) return
@@ -66,12 +66,13 @@ handlers.settings = () => {
       btn(pixelArt('compass', 25) + '使用指南', 'tour', 'text') +
       btn(icon('map', 17) + '范围、阶段与时长', 'range', 'text') +
       '</div>' +
+      shorePicker() +
+      motionPanel() +
       '<h3>本机进度</h3><p>学习记录保存在当前浏览器。清理站点数据或切换设备前，请先导出。恢复备份将替换本机记录。</p><div class="actions">' +
       btn('导出进度', 'backup') +
       btn('恢复备份', 'restore') +
       '</div>' +
       safetyCopies.manager() +
-      motionPanel() +
       '<section id="offlineSettings">' +
       offline.panel() +
       '</section>' +

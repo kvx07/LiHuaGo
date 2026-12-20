@@ -125,6 +125,46 @@ def new_page(browser, errors, w=320, reduced=True):
     page.evaluate(PROMPT)
     return page
 
+def portraits(page):
+    # Sample the actual face pixels. The pupil and its glint must survive
+    # each native resolution, with and without frames, in every palette.
+    count = page.evaluate(r"""() => {
+      const {player,mini,closeup,wardrobe,blinks}=dockArt
+      const {need}=portTest
+      need(!islandMotion.enabled() && !Array.from({length:67},(_,i)=>blinks(i,36)).some(Boolean),'paused blink')
+      let count=0
+      for (const style of wardrobe.style.keys())
+      for (const gear of wardrobe.gear.keys())
+      for (const hair of wardrobe.hair.keys())
+      for (const skin of wardrobe.skin.keys()) {
+        const look={style,gear,hair,skin,coat:count%wardrobe.coat.length}
+        const sizes=[
+          [14,20,5,7,10,blink=>mini(look,14,blink)],
+          [20,29,8,10,14,blink=>mini(look,20,blink)],
+          [28,40,12,14,19,blink=>player(look,0,blink)],
+          [56,80,24,28,gear===2?39:38,blink=>closeup(look,blink)],
+        ]
+        for(const [width,height,y,left,right,draw] of sizes){
+          for(const blink of [false,true]){
+            const cv=draw(blink)
+            need(cv.width===width && cv.height===height,'sprite size')
+            const row=cv.getContext('2d').getImageData(0,y,width,1).data
+            for(const x of [left,right]){
+              const pupil=row[4*x]<70 && row[4*x+1]<60 && row[4*x+2]<75
+              const shine=row[4*x-4]>240 && row[4*x-3]>240 && row[4*x-2]>225
+              need(row[4*x+3]===255 && (blink ? !shine : pupil&&shine),
+                   'eye '+JSON.stringify([look,width,blink,x]))
+            }
+          }
+        }
+        count++
+      }
+      return count
+    }""")
+    assert count == 400
+    print('PASS', count, 'hair, skin and accessory combinations, four sprite sizes, open and blinking', flush=True)
+
+
 def intro(page,sub):
     js=page.evaluate
     act(page,'go:arrival')
@@ -403,9 +443,20 @@ def multitab(browser,errors):
     first.locator('#questField').fill('4')
     saved=first.evaluate('JSON.parse(localStorage.getItem(keyName)).voyages')
     assert saved['P04-3']['tasks']['6.1']['value']=='4' and saved['P05-2']['tasks']['6.1']['value']=='10'
+    go(first,'tailor/home/P')
+    first.fill('#captain','白帆')
+    first.locator('[data-palette="gear"][data-tone="2"]').click()
+    go(second,'home')
+    act(second,'settings')
+    second.locator('[data-shore="night"]').click()
+    first.wait_for_function("shoreSeason()==='night' && document.documentElement.dataset.season==='night'",timeout=5000)
+    assert first.input_value('#captain')=='白帆'
+    first.locator('#styleForm [type=submit]').click()
+    assert first.evaluate("storageOK && tripName()==='白帆' && tripLook().gear===2 && shoreSeason()==='night'")
+    second.wait_for_function("tripName()==='白帆' && storageOK && shoreSeason()==='night'",timeout=5000)
     second.close()
     context.close()
-    print('PASS legacy startup and separate simultaneous trip drafts',flush=True)
+    print('PASS legacy startup, simultaneous trip drafts and theme change during fitting',flush=True)
 
 def run(browser):
     errors=[]
@@ -415,6 +466,7 @@ def run(browser):
         page.close()
         assert not errors,errors
     page=new_page(browser,errors)
+    portraits(page)
     room(page)
     interrupted(page)
     save_restore(page)

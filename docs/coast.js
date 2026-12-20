@@ -436,8 +436,8 @@ function drawCoast(canvas, chemistry = false) {
   rect(0, 0, w, h, mist)
 
   // A few frames of the same explorer used on the map.
-  const walker = dockArt.player(tripLook()),
-    blink = dockArt.player(tripLook(), 0, true)
+  const walker = dockArt.mini(tripLook(), 20),
+    blink = dockArt.mini(tripLook(), 20, true)
   const ripples = Array.from({ length: 82 }, () => [248 + r(190), 108 + r(47), 2 + r(8), r(60)])
   const flock = [
     [319, 36],
@@ -548,7 +548,7 @@ function drawCoast(canvas, chemistry = false) {
     }
     ctx.translate(444, 77)
     ctx.scale(-1, 1)
-    ctx.drawImage(t % 99 < 2 ? blink : walker, 0, 0, 28, 40, 0, 0, 20, 29)
+    ctx.drawImage(dockArt.blinks(t, 36) ? blink : walker, 0, 0)
     ctx.restore()
     if (snow)
       for (let j = 0; j < 35; j++) {

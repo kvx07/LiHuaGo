@@ -197,36 +197,54 @@
 
 /* The setting changes the coast and surrounding materials. Scientific
    drawings and experiment colour indications keep their own palette. */
-#styleForm .shore-picker div {
+.shore-picker {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 6px;
+  gap: clamp(5px, 1.5vw, 10px);
 }
-.shore-picker button {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  flex-wrap: wrap;
-  padding: 7px 3px;
+.shore-choice {
+  display: grid;
+  gap: 5px;
+  position: relative;
+  padding: 4px 4px 6px;
   border: 1px solid var(--line);
-  border-radius: 7px;
+  border-radius: 9px;
   font-size: 14px;
-  line-height: 1.35;
+  line-height: 1.4;
+  color: var(--ink);
 }
-.shore-picker button svg {
-  border-radius: 3px;
+.shore-choice svg:first-child {
   display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 5px;
 }
-.shore-picker button[aria-pressed='true'] {
+.shore-choice svg:last-child {
+  position: absolute;
+  bottom: 9px;
+  right: 7px;
+  stroke-width: 3;
+}
+.shore-choice[aria-pressed='false'] svg:last-child {
+  display: none;
+}
+.shore-choice[aria-pressed='true'] {
   box-shadow: inset 0 0 0 1px var(--accent);
   border-color: var(--accent);
   background: var(--light);
   color: var(--accent);
   font-weight: 650;
 }
-.shore-picker button:hover {
+.shore-choice:hover {
   border-color: var(--accent);
+}
+@media (max-width: 420px) {
+  .shore-choice span {
+    padding-right: 14px;
+  }
+  .shore-choice svg:last-child {
+    right: 5px;
+  }
 }
 [data-season='christmas'] {
   --paper: #f2f6f7;
@@ -307,14 +325,6 @@
 @media (max-width: 500px) {
   .hero .story {
     padding-bottom: clamp(125px, 34vw, 167px);
-  }
-}
-@media (max-width: 370px) {
-  #styleForm .shore-picker div {
-    gap: 4px;
-  }
-  .shore-picker button {
-    font-size: 13px;
   }
 }
 

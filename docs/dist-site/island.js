@@ -497,7 +497,7 @@ const progressStore = (() => {
     return (
       (name === 'voyages' && route === 'quest' && args[0] === key) ||
       (name === 'drills' && route === 'exams' && args[1] === 'first' && drillKey(args[2] || ss()) === key) ||
-      (name === 'traveler' && ['tailor', 'arrival'].includes(route)) ||
+      (name === 'traveler' && key !== 'season' && ['tailor', 'arrival'].includes(route)) ||
       (name === 'examWork' && route === 'item' && readingOriginal?.key === key) ||
       (name === 'sheets' && route === 'sheet' && liveSheet?.id === key) ||
       (name === 'cases' && route === 'cases' && args[1] === key) ||
@@ -596,12 +596,16 @@ const progressStore = (() => {
         else if (value && typeof value === 'object' && !Array.isArray(value))
           merged[name] = mergeMap(name, value, db[name] || {}, other[name] || {})
         else merged[name] = mergeEntry(value, db[name], other[name])
-        if (!['motion', 'lite'].includes(name)) notice = true
+        const justTheme =
+          name === 'traveler' && same({ ...other.traveler, season: base.traveler.season }, base.traveler)
+        if (!justTheme && !['motion', 'lite'].includes(name)) notice = true
       }
       if (other.motion !== base.motion) merged.motion = mergeEntry(base.motion, db.motion, other.motion)
       const visualChange = merged.lite !== db.lite || merged.motion !== db.motion
+      const themeChange = merged.traveler.season !== db.traveler.season
       Object.assign(db, merged)
       snapshot = raw
+      if (themeChange) refreshShore()
       if (visualChange) islandMotion.refresh()
       changed ||= notice
       return true
@@ -1972,7 +1976,7 @@ const chartRoutes = (() => {
     const h = (layer.height = st.canvas.height = Math.ceil(height / 2))
     const { palette, markers } = districtAtlas.scenery(seascapes[st.theme % seascapes.length], st.nodes, cell)
     const sparkles = landscape(layer.getContext('2d'), w, h, points, palette, st.theme, cell)
-    const player = dockArt.player(tripLook())
+    const player = dockArt.mini(tripLook(), 14)
     ctx.imageSmoothingEnabled = false
     st.drawFrame = (t) => {
       st.time = t
@@ -1991,7 +1995,7 @@ const chartRoutes = (() => {
         const left = offset < 0 ? x + 13 : x - 13 - landmark.width
         ctx.drawImage(landmark, left, y - landmark.height + 7)
       }
-      ctx.drawImage(player, x + offset, y - 17, 14, 20)
+      ctx.drawImage(player, x + offset, y - 17)
     }
     islandMotion.register(st.canvas, st.drawFrame)
   }
@@ -2061,7 +2065,10 @@ const chartRoutes = (() => {
     draw(el, true)
     observer?.observe(el)
   }
-  return { mount, select, clear }
+  function repaint() {
+    for (const el of maps.keys()) draw(el, true)
+  }
+  return { mount, select, clear, repaint }
 })()
 ;
 // activity.js

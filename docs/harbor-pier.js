@@ -197,20 +197,20 @@ function buildCabin(cv) {
 }
 function animateCostume(canvas, getLook) {
   const b = dockArt.paint(canvas)
-  const scene = buildCabin(dockArt.sheet(b.w, b.h))
-  let look, poses, stamp
+  const scene = buildCabin(dockArt.sheet(b.w / 2, b.h / 2))
+  let poses, stamp
   function update() {
-    look = getLook()
-    poses = [dockArt.player(look), dockArt.player(look, 0, true)]
+    const look = getLook()
+    poses = [dockArt.closeup(look), dockArt.closeup(look, true)]
     stamp = -1
   }
   update()
   function frame(t) {
-    const i = islandMotion.enabled() && t % 66 === 51 ? 1 : 0
+    const i = dockArt.blinks(t, 51) ? 1 : 0
     if (stamp === i) return
     stamp = i
-    b.layer(scene)
-    b.layer(poses[i], 72, 20, 1, 3)
+    b.layer(scene, 0, 0, 1, 2)
+    b.layer(poses[i], 144, 40, 1, 3)
   }
   islandMotion.register(canvas, frame)
   return () => {

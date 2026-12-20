@@ -472,8 +472,8 @@ const islandPanorama = (() => {
       }
       b.layer(deck.cv)
       if (state.arrival) {
-        b.layer(faces[t % 73 < 2 ? 1 : 0], ax - 14, prow - 40)
-        b.layer(faces[t % 61 < 2 ? 3 : state.call ? 4 : 2], bx + 14, prow - 40, -1)
+        b.layer(faces[dockArt.blinks(t, 34) ? 1 : 0], ax - 14, prow - 40)
+        b.layer(faces[dockArt.blinks(t, 52) ? 3 : state.call ? 4 : 2], bx + 14, prow - 40, -1)
       }
       for (const [x, y, phase] of flies) {
         const progress = (phase + t) % 95

@@ -176,7 +176,7 @@ const chartRoutes = (() => {
     const h = (layer.height = st.canvas.height = Math.ceil(height / 2))
     const { palette, markers } = districtAtlas.scenery(seascapes[st.theme % seascapes.length], st.nodes, cell)
     const sparkles = landscape(layer.getContext('2d'), w, h, points, palette, st.theme, cell)
-    const player = dockArt.player(tripLook())
+    const player = dockArt.mini(tripLook(), 14)
     ctx.imageSmoothingEnabled = false
     st.drawFrame = (t) => {
       st.time = t
@@ -195,7 +195,7 @@ const chartRoutes = (() => {
         const left = offset < 0 ? x + 13 : x - 13 - landmark.width
         ctx.drawImage(landmark, left, y - landmark.height + 7)
       }
-      ctx.drawImage(player, x + offset, y - 17, 14, 20)
+      ctx.drawImage(player, x + offset, y - 17)
     }
     islandMotion.register(st.canvas, st.drawFrame)
   }
@@ -265,5 +265,8 @@ const chartRoutes = (() => {
     draw(el, true)
     observer?.observe(el)
   }
-  return { mount, select, clear }
+  function repaint() {
+    for (const el of maps.keys()) draw(el, true)
+  }
+  return { mount, select, clear, repaint }
 })()

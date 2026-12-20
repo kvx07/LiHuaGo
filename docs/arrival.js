@@ -125,7 +125,6 @@ pages.tailor = (mode, k) => {
   const first = mode === 'first',
     sub = ['P', 'C'].includes(k) ? k : ss()
   const show = first ? 'arrival/ready/' + sub : mode === 'home' ? 'home' : 'world/' + sub
-  let season = shoreSeason()
   const look = { ...tripLook() }
   const names = { style: '发型', gear: '配饰', hair: '发色', skin: '肤色', coat: '外套' }
   const swatch = {
@@ -140,8 +139,8 @@ pages.tailor = (mode, k) => {
        ${btn(icon('back', 17) + (mode === 'home' ? '学习台' : '返回海岛'), 'go:' + show, 'text trip-back')}
        <span class="spacer"></span>${tripSound()}</div>`) +
     `<div class="stylist">
-        <div class="stylist-stage"><canvas id="tailorStage" width="228" height="166" role="img" aria-label="你的角色站在船舱的圆窗前"></canvas>
-        <div><span data-tex-skip id="sailorTag">${esc(tripName())}</span>${btn(icon('repeat', 16) + '随机搭配', 'mixLook', 'text')}</div>
+        <div class="stylist-stage"><canvas id="tailorStage" width="456" height="332" role="img" aria-label="你的角色站在船舱的圆窗前"></canvas>
+        <div class="stylist-tools"><span id="sailorFace" aria-hidden="true"></span><span data-tex-skip id="sailorTag">${esc(tripName())}</span>${btn(icon('repeat', 16) + '随机搭配', 'mixLook', 'text')}</div>
         </div>
         <form id="styleForm">
          <h1>${first ? '上船登记' : '航行档案'}</h1>
@@ -150,8 +149,8 @@ pages.tailor = (mode, k) => {
          ${Object.entries(names)
            .map(
              ([key, title]) =>
-               `<fieldset class="${swatch[key] ? 'swatches' : 'style-choices'}">
-           <legend>${title}</legend><div>
+               `<div class="outfit-row ${swatch[key] ? 'swatches' : 'style-choices'}" data-part="${key}" role="group" aria-labelledby="outfit-${key}">
+           <span id="outfit-${key}">${title}</span><div>
              ${dockArt.wardrobe[key]
                .map(
                  (label, j) => `<button type="button" data-palette="${key}" data-tone="${j}"
@@ -162,36 +161,52 @@ pages.tailor = (mode, k) => {
                 }</button>`
                )
                .join('')}
-           </div></fieldset>`
+           </div></div>`
            )
            .join('')}
-${shorePicker()}
          <p class="style-note">${icon('note', 16)}可以随时修改。角色和进度保存在当前浏览器。</p>
          <div class="actions">
            <button class="btn primary" type="submit">${first ? '登记并出发' : '保存角色'}${icon('arrow', 17)}</button>
            ${first ? btn('沿用默认角色', 'portDefault:' + sub, 'text') : btn('取消', 'go:' + show, 'text')}
          </div>
        </form></div>`
-  const paint = animateCostume($('tailorStage'), () => look)
+  const stage = $('tailorStage')
+  const paint = animateCostume(stage, () => look)
   const form = $('styleForm'),
-    name = $('captain')
-  for (const button of form.querySelectorAll('[data-shore]'))
-    button.onclick = () => {
-      season = button.dataset.shore
-      setShore(season)
-      for (const b of form.querySelectorAll('[data-shore]'))
-        b.setAttribute('aria-pressed', String(b === button))
-    }
-  name.oninput = () => ($('sailorTag').textContent = tripNickname(name.value) || '见习员')
-  const update = () => {
-    for (const b of form.querySelectorAll('[data-palette]'))
-      b.setAttribute('aria-pressed', String(look[b.dataset.palette] === +b.dataset.tone))
-    $('tailorStage').setAttribute(
+    name = $('captain'),
+    portrait = $('sailorFace')
+  // On a phone the controls are below the cabin. Keep the live portrait
+  // beside the name only while the face in the larger scene is out of view.
+  const preview = () => {
+    stage.setAttribute(
       'aria-label',
       Object.keys(names)
         .map((k) => names[k] + '为' + dockArt.wardrobe[k][look[k]])
         .join('，')
     )
+    if (portrait.classList.contains('shown')) portrait.innerHTML = dockArt.face(look, 54)
+  }
+  preview()
+  if ('IntersectionObserver' in window) {
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        const hidden = entry.boundingClientRect.top < 0 && entry.intersectionRatio < 0.74
+        portrait.classList.toggle('shown', hidden)
+        if (hidden) preview()
+      },
+      { threshold: [0, 0.74, 1] }
+    )
+    observer.observe(stage)
+    closeHarbor = () => observer.disconnect()
+  } else {
+    portrait.classList.add('shown')
+    preview()
+  }
+  name.oninput = () => ($('sailorTag').textContent = tripNickname(name.value) || '见习员')
+  const update = () => {
+    for (const b of form.querySelectorAll('[data-palette]'))
+      b.setAttribute('aria-pressed', String(look[b.dataset.palette] === +b.dataset.tone))
+    preview()
     paint()
     harborSound.play('tap')
   }
@@ -209,7 +224,6 @@ ${shorePicker()}
     event.preventDefault()
     db.traveler.name = tripNickname(name.value) || '见习员'
     db.traveler.look = { ...look }
-    db.traveler.season = season
     introduceTraveler(sub)
     harborSound.play('start')
     jump(show)

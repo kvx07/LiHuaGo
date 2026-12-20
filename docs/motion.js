@@ -81,7 +81,9 @@ const islandMotion = (() => {
     update()
   }
   function register(el, draw) {
-    const scene = { draw, visible: !observer }
+    // Theme and width changes can replace the painter on a visible canvas.
+    // Observing the same element again won't trigger an initial callback.
+    const scene = { draw, visible: scenes.get(el)?.visible ?? !observer }
     paint(scene)
     scenes.set(el, scene)
     observer?.observe(el)

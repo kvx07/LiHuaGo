@@ -923,9 +923,9 @@ const districtAtlas = (() => {
     const cv = scene.querySelector('canvas'),
       group = scene.querySelector('.district-stops')
     const log = $('districtLog'),
-      states = regions.map(report),
-      { key } = season()
-    const player = dockArt.player(tripLook())
+      states = regions.map(report)
+    const small = dockArt.mini(tripLook(), 14)
+    const large = dockArt.mini(tripLook(), 20)
     let chart,
       cursor = of(current).i
     const buttons = states.map(({ d, level, complete, sites }) => {
@@ -967,12 +967,12 @@ const districtAtlas = (() => {
 
     function paint() {
       const b = dockArt.paint(cv)
-      b.layer(tiles(chart, states, key))
+      b.layer(tiles(chart, states, season().key))
       const [x, y] = chart.xy[cursor]
-      const s = chart === charts.wide ? 0.75 : 0.55
+      const player = chart === charts.wide ? large : small
       const dx = x + (chart === charts.wide ? -33 : -28)
-      b.oval(dx + 14 * s, y + 4, 6, 2, '#15324791')
-      b.layer(player, dx, y + 4 - 40 * s, 1, s)
+      b.oval(dx + player.width / 2, y + 4, 6, 2, '#15324791')
+      b.layer(player, dx, y + 4 - player.height)
     }
     function resize() {
       const next = scene.clientWidth >= 550 ? charts.wide : charts.small
@@ -1019,6 +1019,11 @@ const districtAtlas = (() => {
       more.setAttribute('aria-expanded', String(!list.hidden))
       if (!list.hidden) list.firstElementChild.scrollIntoView({ block: 'nearest' })
     }
+    box.addEventListener('shorechange', () => {
+      const { title, term } = season()
+      box.querySelector('.district-heading > span').textContent = title + ' · ' + term
+      paint()
+    })
     resize()
     select(cursor)
     const observer = 'ResizeObserver' in window ? new ResizeObserver(resize) : null

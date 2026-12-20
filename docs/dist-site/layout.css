@@ -3182,6 +3182,7 @@ body.still .dock-sprite {
 }
 
 .motion-panel .actions {
+  margin-top: 0;
   justify-content: flex-start;
   gap: 6px;
   flex-wrap: wrap;
@@ -15098,7 +15099,7 @@ svg [data-material] {
 .port-path,
 .port-path > span,
 .style-note,
-.stylist-stage > div,
+.stylist-tools,
 .trip-name,
 #pierFeedback,
 #pierFeedback > p {
@@ -15188,10 +15189,13 @@ svg [data-material] {
 .stylist-stage canvas {
   border-radius: 11px;
 }
-.stylist-stage > div {
+.stylist-tools {
   justify-content: space-between;
   margin-top: 10px;
   gap: 14px;
+}
+#sailorFace {
+  display: none;
 }
 .stylist-stage .text {
   min-height: 40px;
@@ -15223,40 +15227,42 @@ svg [data-material] {
   width: 100%;
   margin-bottom: 12px;
 }
-#styleForm fieldset {
-  margin: 12px 0;
-  min-inline-size: auto;
-  border: none;
-  padding: 0;
+.outfit-row {
+  margin: 11px 0;
   display: flex;
   align-items: center;
   gap: 5px;
-  min-width: 0;
 }
-#styleForm legend {
+.outfit-row > span {
+  flex: 0 0 49px;
   font-weight: 550;
   font-size: 15px;
   color: #385656;
-  float: left;
-  padding: 0;
-  width: 49px;
-  line-height: 40px;
 }
-#styleForm fieldset div {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
+.outfit-row > div {
+  display: grid;
   gap: 6px;
   flex: 1;
   min-width: 0;
+  max-width: 370px;
+}
+.style-choices > div {
+  grid-template-columns: 1fr 1fr 1.25fr 1.55fr;
+}
+.style-choices[data-part='gear'] > div {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
 }
 .style-choices button {
-  min-height: 39px;
-  padding: 6px 10px;
+  min-height: 44px;
+  padding-block: 6px;
   border: 1px solid #cad8d3;
   border-radius: 7px;
   font-size: 14px;
   line-height: 1.5;
+}
+.swatches > div {
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  max-width: 294px;
 }
 .style-choices button[aria-pressed='true'] {
   color: var(--accent);
@@ -15265,6 +15271,9 @@ svg [data-material] {
   font-weight: 650;
 }
 .swatches button {
+  display: grid;
+  place-items: center;
+  min-height: 42px;
   padding: 3px;
   border: 1.5px solid transparent;
   border-radius: 9px;
@@ -15308,19 +15317,12 @@ svg [data-material] {
     padding: 25px;
     grid-template-columns: minmax(0, 0.83fr) minmax(0, 1fr);
   }
-  .stylist fieldset > div {
-    gap: 3px;
-  }
-  #styleForm fieldset div {
+  .outfit-row > div {
     gap: 4px;
   }
-  #styleForm legend {
+  .outfit-row > span {
     font-size: 14px;
-    width: 38px;
-  }
-  .style-choices button {
-    font-size: 14px;
-    padding-inline: 8px;
+    flex-basis: 38px;
   }
   .swatches button span {
     width: 27px;
@@ -15335,9 +15337,11 @@ svg [data-material] {
     padding: 18px;
   }
   .stylist-stage {
+    display: contents;
+  }
+  #tailorStage {
     width: min(100%, 370px);
     align-self: center;
-    position: static;
   }
   #styleForm {
     width: 100%;
@@ -15345,14 +15349,34 @@ svg [data-material] {
   #styleForm h1 {
     font-size: 21px;
   }
-  #styleForm fieldset {
-    margin: 11px 0;
-  }
   .trip-name {
     margin-top: 9px;
   }
-  .stylist-stage > div {
-    margin-top: 3px;
+  .stylist-tools {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    margin-top: -10px;
+    width: 100%;
+    gap: 8px;
+    min-height: 62px;
+    background: white;
+    border-bottom: 1px solid var(--line);
+  }
+  #sailorFace.shown {
+    display: block;
+    flex: none;
+  }
+  .stylist #sailorTag {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    font-size: 16px;
+  }
+  #styleForm :is(button, input) {
+    scroll-margin-top: 72px;
   }
   .port-title {
     top: 10px;
@@ -15429,12 +15453,11 @@ svg [data-material] {
     width: 24px;
     height: 26px;
   }
-  #styleForm legend {
-    width: 32px;
+  .outfit-row > span {
+    flex-basis: 32px;
   }
   .style-choices button {
     font-size: 13px;
-    padding: 4px 6px;
   }
   .port-path > span {
     font-size: 14px;
@@ -20082,36 +20105,54 @@ dialog.district-dialog {
 
 /* The setting changes the coast and surrounding materials. Scientific
    drawings and experiment colour indications keep their own palette. */
-#styleForm .shore-picker div {
+.shore-picker {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 6px;
+  gap: clamp(5px, 1.5vw, 10px);
 }
-.shore-picker button {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  flex-wrap: wrap;
-  padding: 7px 3px;
+.shore-choice {
+  display: grid;
+  gap: 5px;
+  position: relative;
+  padding: 4px 4px 6px;
   border: 1px solid var(--line);
-  border-radius: 7px;
+  border-radius: 9px;
   font-size: 14px;
-  line-height: 1.35;
+  line-height: 1.4;
+  color: var(--ink);
 }
-.shore-picker button svg {
-  border-radius: 3px;
+.shore-choice svg:first-child {
   display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 5px;
 }
-.shore-picker button[aria-pressed='true'] {
+.shore-choice svg:last-child {
+  position: absolute;
+  bottom: 9px;
+  right: 7px;
+  stroke-width: 3;
+}
+.shore-choice[aria-pressed='false'] svg:last-child {
+  display: none;
+}
+.shore-choice[aria-pressed='true'] {
   box-shadow: inset 0 0 0 1px var(--accent);
   border-color: var(--accent);
   background: var(--light);
   color: var(--accent);
   font-weight: 650;
 }
-.shore-picker button:hover {
+.shore-choice:hover {
   border-color: var(--accent);
+}
+@media (max-width: 420px) {
+  .shore-choice span {
+    padding-right: 14px;
+  }
+  .shore-choice svg:last-child {
+    right: 5px;
+  }
 }
 [data-season='christmas'] {
   --paper: #f2f6f7;
@@ -20192,14 +20233,6 @@ dialog.district-dialog {
 @media (max-width: 500px) {
   .hero .story {
     padding-bottom: clamp(125px, 34vw, 167px);
-  }
-}
-@media (max-width: 370px) {
-  #styleForm .shore-picker div {
-    gap: 4px;
-  }
-  .shore-picker button {
-    font-size: 13px;
   }
 }
 

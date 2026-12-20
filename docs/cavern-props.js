@@ -340,7 +340,7 @@ const stationWalk = (() => {
       b.layer(area.cv, -pan)
       const guideX = place(5) - pan
       const gx = guideX + 14
-      const poseGuide = n === 5 && x === visitor(n) ? 2 : t % 56 === 1 ? 1 : 0
+      const poseGuide = n === 5 && x === visitor(n) ? 2 : dockArt.blinks(t, 19) ? 1 : 0
       b.layer(guide[poseGuide], gx, Y - 40, -1)
       if (cleared.includes(7)) {
         for (let j = 0; j < 6; j++) {

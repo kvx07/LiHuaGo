@@ -201,8 +201,19 @@ const dockArt = (() => {
       b: '#47899b',
       z: '#9de2d8',
       a: '#492e31',
+      D: '#2c2032',
+      I: '#5e3632',
+      U: '#94563b',
+      W: '#fffdec',
+      P: mix(L, '#d9faff', 0.33),
+      R: '#384c60',
+      V: '#5c818c',
+      T: '#82a9a9',
     }
   }
+  // Idle scenes should never start or freeze with someone's eyes shut.
+  const blinks = (frame, phase) => islandMotion.enabled() && frame % 67 === phase
+
   // The same boots are used at rest and on the path. Bend the knee of the
   // lifted leg while keeping the other boot planted in world coordinates.
   function leg(b, p, x, floor, far, bend = 0, stance = 3) {
@@ -227,7 +238,7 @@ const dockArt = (() => {
       { style, gear } = look
     const cv = sheet(28, 40),
       b = paint(cv),
-      { sprite, r } = b,
+      { sprite } = b,
       p = palette(look)
     const body = (x, y, rows) => sprite(x, y, rows, p)
     const arm = (x, y, rows, direction = 1) => {
@@ -346,23 +357,17 @@ const dockArt = (() => {
       '..KBCBBBHHBBBCK..',
       '..KBBBBBBBBBBBK..',
       '..KBBFFMMMMMMMK..',
-      '..KBBMSSSSSSSSK..',
-      '..KBBSSSSSSSLLK..',
-      '..KBBMSxxSSSxxK..',
-      '.KKBBSSxwSSSxwK..',
-      '.KFMMSSxnSSSxnK..',
-      '.KMFMSSSSSSLSSK..',
-      '..KFMSSSSSSSMMK..',
+      '..KBBMSSSSSSSSMK.',
+      '..KBBMSSSSSSSLMK.',
+      '..KBBMSSSSSSSLMK.',
+      '.KKBBMSSSSSSSLMK.',
+      '.KFMMSSSSSSLSSMK.',
+      '.KMFMMSSSSSLSSMK.',
+      '..KFMSSSSSSSSMK..',
       '...KKMMSSSaaSMK..',
-      '....KKMFMMSSMK...',
+      '....KKMFMMSMMK...',
       '......xKKKKKK....',
     ])
-    if (blink) {
-      for (const x of [13, 18]) {
-        r(x, 11, 2, 2, p.S)
-        r(x, 13, 2, 1, p.x)
-      }
-    }
     const tops = [
       [
         '........K............',
@@ -424,6 +429,8 @@ const dockArt = (() => {
       ],
     ]
     body(4, style === 2 ? 2 : 1, tops[style])
+    // Keep the fringe just above both eyes for every haircut.
+    body(17, 10, ['SSLMK', 'SSLMK', 'SSLMK'])
     if (gear === 1)
       body(5, 4, [
         '.......xxxxx.xxxx..',
@@ -432,7 +439,14 @@ const dockArt = (() => {
         'xjjjxxxxybbbyybbjx.',
         '.xxx....xxxx.xxxx..',
       ])
-    if (gear === 2) body(9, 11, ['...xxxx..xxxx.', 'xxx....xx....x', '...x...x.x...x', '...xxxxx.xxxxx'])
+    // Leave skin between the far eye and the outline. The glasses have a
+    // wider near lens, a small brass bridge and light catching the top left.
+    if (gear === 2) {
+      body(8, 10, ['....RRRV..VRV.', '...VWPPPV.VWPV', 'RRyTPPPPVyVPPV', '...TPPPPV.TPPT', '....TTTT...TT.'])
+      for (const x of [13, 18]) body(x, 11, blink ? ['..', '..', 'II'] : ['.I', 'WD', 'UI'])
+    } else {
+      for (const x of [12, 17]) body(x, 11, blink ? ['...', '...', '.II'] : ['.ID', 'LWD', '.UI'])
+    }
     if (gear === 3)
       body(4, 0, [
         '......xxxxxxxx......',
@@ -459,6 +473,226 @@ const dockArt = (() => {
       ])
     return cv
   }
+  // Portraits have two pixels per map pixel. Use that space to separate
+  // the upper lashes, iris and catchlight, keeping the spectacle wire thin.
+  function closeup(value, blink = false, pose = 0) {
+    const look = looks(value)
+    const b = paint(sheet(56, 80))
+    const glasses = look.gear === 2
+    b.layer(player(glasses ? { ...look, gear: 0 } : look, 0, blink, pose), 0, 0, 1, 2)
+    const p = palette(look)
+    const put = (x, y, rows) => b.sprite(x, y, rows, p)
+    p.A = mix(p.M, p.S, 0.56)
+    p.J = '#c48043'
+    for (const x of [25, 35]) b.r(x, 22, 5, 6, p.S)
+    if (glasses) {
+      p.u = mix(p.S, '#cffff5', 0.2)
+      p.v = mix(p.L, '#dbfbec', 0.4)
+      put(16, 23, ['...RRR', 'RRRyyj', 'RR....'])
+      put(22, 20, [
+        '..VRRRRRRVT.',
+        '.RPvvvvuuuvR',
+        'RWWuuuuuuuuR',
+        'RWuuuuuuuuuV',
+        'VvuuuuuuuuuV',
+        'VuuuuuuuuuuV',
+        'TuuuuuuuuuuT',
+        '.VuuuuuuuuvV',
+        '.TVTvvvvvVT.',
+        '...AVVVVV...',
+      ])
+      put(34, 23, ['R', 'y'])
+      put(35, 20, [
+        '..VRRRRV..',
+        '.RPvvuuuR.',
+        'RWvuuuuuvR',
+        'VvuuuuuuuV',
+        'VuuuuuuuuV',
+        'VuuuuuuuuV',
+        'TuuuuuuuuT',
+        '.VuuuuuvV.',
+        '..TvvvVT..',
+        '...VVV....',
+      ])
+    } else put(25, 19, ['.III.......III.', 'IAAA......A...I'])
+    for (const x of [25, glasses ? 36 : 35]) {
+      if (blink) put(x, 25, ['I...II', '.IIII.'])
+      else put(x, 22, ['.IIII.', '.DDDD.', 'LWWDD.', 'PWDDI.', 'LPDDU.', '..UJU.'])
+    }
+    put(30, 31, ['......a', '..aaaaM', 'SSMMMM.'])
+    return b.cv
+  }
+  // The route and the coast each have their own native sprite, sharing
+  // the full-size character's palette and the saved wardrobe indices.
+  function mini(value, width, blink = false) {
+    const look = looks(value)
+    const { style, gear } = look
+    const small = width === 14
+    const cv = sheet(width, small ? 20 : 29)
+    const { sprite } = paint(cv)
+    const p = palette(look)
+    const put = (x, y, rows) => sprite(x, y, rows, p)
+    if (small) {
+      if (style === 1)
+        put(2, 4, ['KKBBBBBBBK', 'KCCBBBBBBK', 'KBCBBBBBBK', 'KBBBBBBBBK', 'KBBKBBBKKK', 'KKBKKBK'])
+      if (style === 2) put(0, 0, ['.KKKK.', 'KHCBKy', 'KBBKyy', 'KBK...', 'KK....', '.K....'])
+      put(0, 9, [
+        '.xixxxiiihhx',
+        'xhyxnhhhihx.',
+        '.xxsxfggigx.',
+        '..xqxfefifex',
+        '..xnxeeedyfx',
+        '..xnxMSxjjyx',
+        '...xxddxeeex',
+        '....xntxxnx.',
+        '....xqtxxnx.',
+        '....xjjxxjjx',
+        '....xxxxxxxx',
+      ])
+      put(3, 3, [
+        'KBBMMSSSMK',
+        'KBBMSSSSLK',
+        'KMMSSSSSLK',
+        'KMSSSLSSMK',
+        '.KMSSSSMK.',
+        '..KMSaMK.',
+        '...KKKK..',
+      ])
+      const tops = [
+        ['.....K....', '..KKKCKKK.', '.KCHCCCBBK', 'KCCBBBBBBK', 'KBBK..K..K', '.KBK......'],
+        ['...KKKKK..', '.KKCHCCBK.', 'KCCBBBCCBK', 'KBBBK.KCBK', 'KBBK....KK', 'KBK.......'],
+        ['..........', '..KKKKKK..', '.KHCCCCBKK', '.KCBBBBBBK', '.KBB..K..K', '..KK......'],
+        ['.KK.KKKK..', 'KHHKCCBBK.', 'KCCBCHCCBK', 'KBCBBKBBBK', '.KBB..K..K', '..KK......'],
+      ]
+      put(2, 0, tops[style])
+      if (gear === 2) {
+        put(4, 4, ['..RV.VR..', 'RyTPPV.PV', '..TT.TT..'])
+        put(6, 5, [blink ? 'II.II' : 'WD.WD'])
+      } else put(6, 5, blink ? ['.....', 'II.II'] : ['WD.WD', 'SI.SI'])
+      if (gear === 1) put(2, 1, ['....xxxxx.', '..jxybxybx', 'xjjxWzjWzx', '....RR.RR.'])
+      if (gear === 3) put(2, 0, ['...xxxx...', '..xggfyx..', '.xfeewffx.', 'xxddxxxxxxx'])
+      if (gear === 4) put(2, 3, ['.sx', 'xqx', 'xyx', 'xix', '.x.'])
+      return cv
+    }
+    if (style === 1)
+      put(3, 6, [
+        '.KKBBBBBBBBBBK',
+        'KCCBBBBBBBBBBK',
+        'KBCBBBBBBBBBBK',
+        'KBBBBBBBBBBBBK',
+        'KCBBBBBBBBBBBK',
+        'KBBBBBBBBBBBBK',
+        'KBCBBBBBBBBBBK',
+        'KBBKBBBBBBKKKK',
+        '.KKBKKBKK.K...',
+      ])
+    if (style === 2)
+      put(0, 0, [
+        '..KKKKK..',
+        '.KHCCBBK.',
+        'KCCBBKyyK',
+        'KBBKKKiyK',
+        'KBK...KK.',
+        'KBK......',
+        '.KK......',
+        'KBK......',
+        'KK.......',
+      ])
+    put(1, 12, [
+      '..xx...xxxxxxx.',
+      '.xiixxxiiiiihhx',
+      'xhhxnhhhhhhhix.',
+      '.xxsxxefggihgx.',
+      '.xsnxggfeiwifx.',
+      '.xqnxfeeffifeex',
+      '.xsnxeeefeifdfx',
+      '.xqnxefeeefdedx',
+      '.xnnxdddeeyyyxx',
+      '.xqnxMSxjjayjMx',
+      '..xxdxxeeaaadxx',
+      '...xddeedxxedx.',
+      '....xxxxntxxx..',
+      '.....xqtxxnx...',
+      '.....xntxxnx...',
+      '.....xjjxxjjx..',
+      '.....xxxxxxxx..',
+    ])
+    put(5, 4, [
+      '.KBBBBBBBBK.',
+      'KKBBFMMMMMK.',
+      'KBBMSSSSSLMK',
+      'KBBMSSSSSSSK',
+      'KMMSSSSSSSLK',
+      'KFMSSSSLSSSK',
+      '.KMSSSSLSSMK',
+      '.KKMSSSaaMK.',
+      '...KMSSSMK..',
+      '....KKKKK...',
+    ])
+    const tops = [
+      [
+        '......K.......',
+        '...KKKCKKKK...',
+        '..KCCHCCCBBKK.',
+        '.KCCCBBCBBCBK.',
+        'KBCBBBBKBBBBBK',
+        'KBBBBKKK.KKBKK',
+        '.KBBKK.....KK.',
+        '..KBK.......K.',
+      ],
+      [
+        '....KKKKKK....',
+        '..KKCCHCCBKK..',
+        '.KCHCBBBCCCBK.',
+        'KCCBBBBKBBCCBK',
+        'KBBBBKK..KBBCK',
+        'KBCBK.....KBBK',
+        'KBBBK......KBK',
+        'KBBK........KK',
+      ],
+      [
+        '..............',
+        '....KKKKKK....',
+        '...KHCCHCCKK..',
+        '..KCBBBBBCCBK.',
+        '..KCBBBBBBBBBK',
+        '..KBBKKKK.KBKK',
+        '..KBK......KK.',
+        '...KK.........',
+      ],
+      [
+        '......KKKK....',
+        '..KKKKCHCCKK..',
+        '.KCHCCBBCHCBK.',
+        'KCCBBCHCBBBCBK',
+        'KCBBBBCBBBBBBK',
+        'KBBKKBK..KBBBK',
+        '.KBBKK....KKKK',
+        '..KK........K.',
+      ],
+    ]
+    put(3, 0, tops[style])
+    if (gear === 2) {
+      put(6, 7, ['...RR..RR..', 'RyVPPPVPPTV', '..VPPPVPPTV', '...TT..TT..'])
+      for (const x of [9, 13]) put(x, 8, blink ? ['..', 'II'] : ['WD', 'PI'])
+    } else {
+      for (const x of [9, 13]) put(x, 8, blink ? ['..', 'II'] : ['WD', 'LI'])
+    }
+    if (gear === 1)
+      put(4, 2, ['.....xxxxxxx.', '...xxyzzxyzzx', 'xjjjxWbsxWbsx', '...xxbbbybbjx', '.....xxx.xxx.'])
+    if (gear === 3)
+      put(3, 0, [
+        '....xxxxxxx...',
+        '..xxgggffyfx..',
+        '.xgfffeeywyfx.',
+        '.xffeeeffyffx.',
+        'xeeeeedddddddx',
+        'xxxx..xxxxxxxxx',
+      ])
+    if (gear === 4) put(3, 4, ['..sx.', '.xqsx', 'xxqqx', 'xnyyx', 'xywwx', 'xnyyx', '.xxx.'])
+    return cv
+  }
+
   // Measure along the deck, allowing extra time and shorter strides on
   // steep stairs. Both maps and rooms use the same world-space footfalls.
   function walker(look, path) {
@@ -557,7 +791,7 @@ const dockArt = (() => {
       const x = round(pos.x) - pan,
         y = round(pos.y)
       const moving = progress < 1
-      const frame = moving ? stride() : { image: rest[t % 66 === 43 ? 1 : 0], bob: 0 }
+      const frame = moving ? stride() : { image: rest[blinks(t, 43) ? 1 : 0], bob: 0 }
       b.alpha(0.54, () => {
         if (moving) {
           for (let i = -7; i <= 7; i++)
@@ -572,15 +806,19 @@ const dockArt = (() => {
   const cache = new Map()
   function face(value, size = 58, dir = false, pose = false) {
     const look = looks(value)
+    const scale = size >= 46 ? 2 : 1
     const key =
       Object.keys(wardrobe)
         .map((k) => look[k])
-        .join('') + Number(pose)
+        .join('') +
+      Number(pose) +
+      scale
     if (!cache.has(key)) {
       if (cache.size >= 80) cache.clear()
-      const cv = sheet(27, 27),
+      const cv = sheet(27 * scale, 27 * scale),
         { layer } = paint(cv)
-      layer(player(look, 0, false, pose ? 1 : 0), 0, 2)
+      const image = scale === 2 ? closeup(look, false, pose ? 1 : 0) : player(look, 0, false, pose ? 1 : 0)
+      layer(image, 0, 2 * scale)
       cache.set(key, cv.toDataURL())
     }
     return `<img class="dock-portrait${dir ? ' flipped' : ''}" width="${size}" height="${size}" src="${cache.get(key)}" alt="" decoding="sync">`
@@ -595,6 +833,9 @@ const dockArt = (() => {
     range,
     named,
     player,
+    mini,
+    closeup,
+    blinks,
     walker,
     face,
     defaultLook,

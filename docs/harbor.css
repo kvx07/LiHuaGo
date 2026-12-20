@@ -66,7 +66,7 @@
 .port-path,
 .port-path > span,
 .style-note,
-.stylist-stage > div,
+.stylist-tools,
 .trip-name,
 #pierFeedback,
 #pierFeedback > p {
@@ -156,10 +156,13 @@
 .stylist-stage canvas {
   border-radius: 11px;
 }
-.stylist-stage > div {
+.stylist-tools {
   justify-content: space-between;
   margin-top: 10px;
   gap: 14px;
+}
+#sailorFace {
+  display: none;
 }
 .stylist-stage .text {
   min-height: 40px;
@@ -191,40 +194,42 @@
   width: 100%;
   margin-bottom: 12px;
 }
-#styleForm fieldset {
-  margin: 12px 0;
-  min-inline-size: auto;
-  border: none;
-  padding: 0;
+.outfit-row {
+  margin: 11px 0;
   display: flex;
   align-items: center;
   gap: 5px;
-  min-width: 0;
 }
-#styleForm legend {
+.outfit-row > span {
+  flex: 0 0 49px;
   font-weight: 550;
   font-size: 15px;
   color: #385656;
-  float: left;
-  padding: 0;
-  width: 49px;
-  line-height: 40px;
 }
-#styleForm fieldset div {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
+.outfit-row > div {
+  display: grid;
   gap: 6px;
   flex: 1;
   min-width: 0;
+  max-width: 370px;
+}
+.style-choices > div {
+  grid-template-columns: 1fr 1fr 1.25fr 1.55fr;
+}
+.style-choices[data-part='gear'] > div {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
 }
 .style-choices button {
-  min-height: 39px;
-  padding: 6px 10px;
+  min-height: 44px;
+  padding-block: 6px;
   border: 1px solid #cad8d3;
   border-radius: 7px;
   font-size: 14px;
   line-height: 1.5;
+}
+.swatches > div {
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  max-width: 294px;
 }
 .style-choices button[aria-pressed='true'] {
   color: var(--accent);
@@ -233,6 +238,9 @@
   font-weight: 650;
 }
 .swatches button {
+  display: grid;
+  place-items: center;
+  min-height: 42px;
   padding: 3px;
   border: 1.5px solid transparent;
   border-radius: 9px;
@@ -276,19 +284,12 @@
     padding: 25px;
     grid-template-columns: minmax(0, 0.83fr) minmax(0, 1fr);
   }
-  .stylist fieldset > div {
-    gap: 3px;
-  }
-  #styleForm fieldset div {
+  .outfit-row > div {
     gap: 4px;
   }
-  #styleForm legend {
+  .outfit-row > span {
     font-size: 14px;
-    width: 38px;
-  }
-  .style-choices button {
-    font-size: 14px;
-    padding-inline: 8px;
+    flex-basis: 38px;
   }
   .swatches button span {
     width: 27px;
@@ -303,9 +304,11 @@
     padding: 18px;
   }
   .stylist-stage {
+    display: contents;
+  }
+  #tailorStage {
     width: min(100%, 370px);
     align-self: center;
-    position: static;
   }
   #styleForm {
     width: 100%;
@@ -313,14 +316,34 @@
   #styleForm h1 {
     font-size: 21px;
   }
-  #styleForm fieldset {
-    margin: 11px 0;
-  }
   .trip-name {
     margin-top: 9px;
   }
-  .stylist-stage > div {
-    margin-top: 3px;
+  .stylist-tools {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    margin-top: -10px;
+    width: 100%;
+    gap: 8px;
+    min-height: 62px;
+    background: white;
+    border-bottom: 1px solid var(--line);
+  }
+  #sailorFace.shown {
+    display: block;
+    flex: none;
+  }
+  .stylist #sailorTag {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    font-size: 16px;
+  }
+  #styleForm :is(button, input) {
+    scroll-margin-top: 72px;
   }
   .port-title {
     top: 10px;
@@ -397,12 +420,11 @@
     width: 24px;
     height: 26px;
   }
-  #styleForm legend {
-    width: 32px;
+  .outfit-row > span {
+    flex-basis: 32px;
   }
   .style-choices button {
     font-size: 13px;
-    padding: 4px 6px;
   }
   .port-path > span {
     font-size: 14px;

@@ -807,6 +807,7 @@ body.still .dock-sprite {
 }
 
 .motion-panel .actions {
+  margin-top: 0;
   justify-content: flex-start;
   gap: 6px;
   flex-wrap: wrap;

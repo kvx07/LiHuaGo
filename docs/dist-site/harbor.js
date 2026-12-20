@@ -866,8 +866,8 @@ const islandPanorama = (() => {
       }
       b.layer(deck.cv)
       if (state.arrival) {
-        b.layer(faces[t % 73 < 2 ? 1 : 0], ax - 14, prow - 40)
-        b.layer(faces[t % 61 < 2 ? 3 : state.call ? 4 : 2], bx + 14, prow - 40, -1)
+        b.layer(faces[dockArt.blinks(t, 34) ? 1 : 0], ax - 14, prow - 40)
+        b.layer(faces[dockArt.blinks(t, 52) ? 3 : state.call ? 4 : 2], bx + 14, prow - 40, -1)
       }
       for (const [x, y, phase] of flies) {
         const progress = (phase + t) % 95
@@ -1085,20 +1085,20 @@ function buildCabin(cv) {
 }
 function animateCostume(canvas, getLook) {
   const b = dockArt.paint(canvas)
-  const scene = buildCabin(dockArt.sheet(b.w, b.h))
-  let look, poses, stamp
+  const scene = buildCabin(dockArt.sheet(b.w / 2, b.h / 2))
+  let poses, stamp
   function update() {
-    look = getLook()
-    poses = [dockArt.player(look), dockArt.player(look, 0, true)]
+    const look = getLook()
+    poses = [dockArt.closeup(look), dockArt.closeup(look, true)]
     stamp = -1
   }
   update()
   function frame(t) {
-    const i = islandMotion.enabled() && t % 66 === 51 ? 1 : 0
+    const i = dockArt.blinks(t, 51) ? 1 : 0
     if (stamp === i) return
     stamp = i
-    b.layer(scene)
-    b.layer(poses[i], 72, 20, 1, 3)
+    b.layer(scene, 0, 0, 1, 2)
+    b.layer(poses[i], 144, 40, 1, 3)
   }
   islandMotion.register(canvas, frame)
   return () => {
@@ -2898,7 +2898,6 @@ pages.tailor = (mode, k) => {
   const first = mode === 'first',
     sub = ['P', 'C'].includes(k) ? k : ss()
   const show = first ? 'arrival/ready/' + sub : mode === 'home' ? 'home' : 'world/' + sub
-  let season = shoreSeason()
   const look = { ...tripLook() }
   const names = { style: '发型', gear: '配饰', hair: '发色', skin: '肤色', coat: '外套' }
   const swatch = {
@@ -2913,8 +2912,8 @@ pages.tailor = (mode, k) => {
        ${btn(icon('back', 17) + (mode === 'home' ? '学习台' : '返回海岛'), 'go:' + show, 'text trip-back')}
        <span class="spacer"></span>${tripSound()}</div>`) +
     `<div class="stylist">
-        <div class="stylist-stage"><canvas id="tailorStage" width="228" height="166" role="img" aria-label="你的角色站在船舱的圆窗前"></canvas>
-        <div><span data-tex-skip id="sailorTag">${esc(tripName())}</span>${btn(icon('repeat', 16) + '随机搭配', 'mixLook', 'text')}</div>
+        <div class="stylist-stage"><canvas id="tailorStage" width="456" height="332" role="img" aria-label="你的角色站在船舱的圆窗前"></canvas>
+        <div class="stylist-tools"><span id="sailorFace" aria-hidden="true"></span><span data-tex-skip id="sailorTag">${esc(tripName())}</span>${btn(icon('repeat', 16) + '随机搭配', 'mixLook', 'text')}</div>
         </div>
         <form id="styleForm">
          <h1>${first ? '上船登记' : '航行档案'}</h1>
@@ -2923,8 +2922,8 @@ pages.tailor = (mode, k) => {
          ${Object.entries(names)
            .map(
              ([key, title]) =>
-               `<fieldset class="${swatch[key] ? 'swatches' : 'style-choices'}">
-           <legend>${title}</legend><div>
+               `<div class="outfit-row ${swatch[key] ? 'swatches' : 'style-choices'}" data-part="${key}" role="group" aria-labelledby="outfit-${key}">
+           <span id="outfit-${key}">${title}</span><div>
              ${dockArt.wardrobe[key]
                .map(
                  (label, j) => `<button type="button" data-palette="${key}" data-tone="${j}"
@@ -2935,36 +2934,52 @@ pages.tailor = (mode, k) => {
                 }</button>`
                )
                .join('')}
-           </div></fieldset>`
+           </div></div>`
            )
            .join('')}
-${shorePicker()}
          <p class="style-note">${icon('note', 16)}可以随时修改。角色和进度保存在当前浏览器。</p>
          <div class="actions">
            <button class="btn primary" type="submit">${first ? '登记并出发' : '保存角色'}${icon('arrow', 17)}</button>
            ${first ? btn('沿用默认角色', 'portDefault:' + sub, 'text') : btn('取消', 'go:' + show, 'text')}
          </div>
        </form></div>`
-  const paint = animateCostume($('tailorStage'), () => look)
+  const stage = $('tailorStage')
+  const paint = animateCostume(stage, () => look)
   const form = $('styleForm'),
-    name = $('captain')
-  for (const button of form.querySelectorAll('[data-shore]'))
-    button.onclick = () => {
-      season = button.dataset.shore
-      setShore(season)
-      for (const b of form.querySelectorAll('[data-shore]'))
-        b.setAttribute('aria-pressed', String(b === button))
-    }
-  name.oninput = () => ($('sailorTag').textContent = tripNickname(name.value) || '见习员')
-  const update = () => {
-    for (const b of form.querySelectorAll('[data-palette]'))
-      b.setAttribute('aria-pressed', String(look[b.dataset.palette] === +b.dataset.tone))
-    $('tailorStage').setAttribute(
+    name = $('captain'),
+    portrait = $('sailorFace')
+  // On a phone the controls are below the cabin. Keep the live portrait
+  // beside the name only while the face in the larger scene is out of view.
+  const preview = () => {
+    stage.setAttribute(
       'aria-label',
       Object.keys(names)
         .map((k) => names[k] + '为' + dockArt.wardrobe[k][look[k]])
         .join('，')
     )
+    if (portrait.classList.contains('shown')) portrait.innerHTML = dockArt.face(look, 54)
+  }
+  preview()
+  if ('IntersectionObserver' in window) {
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        const hidden = entry.boundingClientRect.top < 0 && entry.intersectionRatio < 0.74
+        portrait.classList.toggle('shown', hidden)
+        if (hidden) preview()
+      },
+      { threshold: [0, 0.74, 1] }
+    )
+    observer.observe(stage)
+    closeHarbor = () => observer.disconnect()
+  } else {
+    portrait.classList.add('shown')
+    preview()
+  }
+  name.oninput = () => ($('sailorTag').textContent = tripNickname(name.value) || '见习员')
+  const update = () => {
+    for (const b of form.querySelectorAll('[data-palette]'))
+      b.setAttribute('aria-pressed', String(look[b.dataset.palette] === +b.dataset.tone))
+    preview()
     paint()
     harborSound.play('tap')
   }
@@ -2982,7 +2997,6 @@ ${shorePicker()}
     event.preventDefault()
     db.traveler.name = tripNickname(name.value) || '见习员'
     db.traveler.look = { ...look }
-    db.traveler.season = season
     introduceTraveler(sub)
     harborSound.play('start')
     jump(show)
@@ -3919,9 +3933,9 @@ const districtAtlas = (() => {
     const cv = scene.querySelector('canvas'),
       group = scene.querySelector('.district-stops')
     const log = $('districtLog'),
-      states = regions.map(report),
-      { key } = season()
-    const player = dockArt.player(tripLook())
+      states = regions.map(report)
+    const small = dockArt.mini(tripLook(), 14)
+    const large = dockArt.mini(tripLook(), 20)
     let chart,
       cursor = of(current).i
     const buttons = states.map(({ d, level, complete, sites }) => {
@@ -3963,12 +3977,12 @@ const districtAtlas = (() => {
 
     function paint() {
       const b = dockArt.paint(cv)
-      b.layer(tiles(chart, states, key))
+      b.layer(tiles(chart, states, season().key))
       const [x, y] = chart.xy[cursor]
-      const s = chart === charts.wide ? 0.75 : 0.55
+      const player = chart === charts.wide ? large : small
       const dx = x + (chart === charts.wide ? -33 : -28)
-      b.oval(dx + 14 * s, y + 4, 6, 2, '#15324791')
-      b.layer(player, dx, y + 4 - 40 * s, 1, s)
+      b.oval(dx + player.width / 2, y + 4, 6, 2, '#15324791')
+      b.layer(player, dx, y + 4 - player.height)
     }
     function resize() {
       const next = scene.clientWidth >= 550 ? charts.wide : charts.small
@@ -4015,6 +4029,11 @@ const districtAtlas = (() => {
       more.setAttribute('aria-expanded', String(!list.hidden))
       if (!list.hidden) list.firstElementChild.scrollIntoView({ block: 'nearest' })
     }
+    box.addEventListener('shorechange', () => {
+      const { title, term } = season()
+      box.querySelector('.district-heading > span').textContent = title + ' · ' + term
+      paint()
+    })
     resize()
     select(cursor)
     const observer = 'ResizeObserver' in window ? new ResizeObserver(resize) : null
@@ -5908,7 +5927,7 @@ const stationWalk = (() => {
       b.layer(area.cv, -pan)
       const guideX = place(5) - pan
       const gx = guideX + 14
-      const poseGuide = n === 5 && x === visitor(n) ? 2 : t % 56 === 1 ? 1 : 0
+      const poseGuide = n === 5 && x === visitor(n) ? 2 : dockArt.blinks(t, 19) ? 1 : 0
       b.layer(guide[poseGuide], gx, Y - 40, -1)
       if (cleared.includes(7)) {
         for (let j = 0; j < 6; j++) {
@@ -26423,20 +26442,50 @@ function shoreEmblem(k) {
     '<path fill="#ffeaa2" d="M15 3h3v1h-2v2h-1v3h2v1h3V9h1v2h-2v1h-5v-1h-2V9h-1V6h1V4h3z"/><path fill="#fff" d="M4 4h2v1H4zm4 6h1v1H8zm15-7h1v3h-1zm-1 1h3v1h-3z"/>'
   const sun =
     '<path fill="#fff3c9" d="M16 3h4v1h2v2h1v4h-1v1h-8v-1h-1V6h1V4h2z"/><path fill="#f4fbf5" d="M4 7h5v1h2v1H2V8h2zm19 3h5v1h-5z"/>'
-  return `<svg viewBox="0 0 32 18" aria-hidden="true" width="40" height="23" shape-rendering="crispEdges">
-  <path fill="${c.sky[0]}" d="M0 0h32v18H0z"/>
-  <path fill="${c.sky[1]}" d="M0 11h32v6H0z"/>
-  <path fill="${c.water}" d="M0 14h32v4H0z"/>
-  <path fill="${gold}" d="M6 15h6v1H6zm14 2h6v1h-6z"/>
-  ${{ island: sun, night: moon, christmas: tree, spring: lantern }[k]}</svg>`
+  const land = { island: '#326861', night: '#193044', christmas: '#2f566d', spring: '#743e48' }[k]
+  return `<svg viewBox="0 0 48 20" aria-hidden="true" width="96" height="40" shape-rendering="crispEdges">
+  <path fill="${c.sky[0]}" d="M0 0h48v20H0z"/>
+  <path fill="${c.sky[1]}" d="M0 10h48v4H0z"/>
+  <path fill="${c.sky[2]}" d="M0 12h48v2H0z"/>
+  <path fill="${c.water}" d="M0 14h48v6H0z"/>
+  <path fill="${gold}" d="M19 15h9v1h-9zm5 2h6v1h-6zm-4 2h6v1h-6z"/>
+  <path fill="${land}" opacity=".55" d="M0 9h6v1h4v1h3v1h3v1h2v1H0zM31 14v-1h3v-1h3v-1h5V9h6v5z"/>
+  <path fill="${land}" d="M0 11h3V8h1V6h1v2h1v3h1v2h2v1h3v1h2v1H0zM35 17v-1h2v-1h2v-2h2v-3h1V8h1v2h1v3h1v-3h1V6h1v4h1v7z"/>
+  <path fill="${c.sky[2]}" d="M9 17h6v1H9zm21-2h3v1h-3zM3 18h3v1H3zm35 0h4v1h-4z"/>
+  <g transform="translate(8 0)">${{ island: sun, night: moon, christmas: tree, spring: lantern }[k]}</g></svg>`
 }
 function shorePicker() {
-  return `<fieldset class="shore-picker"><legend>主题</legend><div>${Object.entries(shoreSeasons)
-    .map(
-      ([k, c]) =>
-        `<button type="button" data-shore="${k}" aria-pressed="${k === shoreSeason()}">${shoreEmblem(k)}${c.name}</button>`
+  return `<h3 id="shoreTitle">界面主题</h3><div class="shore-picker" role="group" aria-labelledby="shoreTitle">${Object.entries(
+    shoreSeasons
+  )
+    .map(([k, c]) =>
+      btn(
+        shoreEmblem(k) + '<span>' + c.name + '</span>' + icon('check', 14),
+        'shore:' + k,
+        'shore-choice',
+        `data-shore="${k}" aria-pressed="${k === shoreSeason()}"`
+      )
     )
-    .join('')}</div></fieldset>`
+    .join('')}</div>`
+}
+
+// Repaint just the landscapes. Rebuilding the page here would discard an
+// unsaved costume, a selected island or an answer in progress.
+function refreshShore() {
+  const choice = shoreSeason()
+  setShore(choice)
+  for (const button of document.querySelectorAll('.shore-picker [data-shore]'))
+    button.setAttribute('aria-pressed', String(button.dataset.shore === choice))
+  if ($('coast')) drawCoast($('coast'), ss() === 'C')
+  chartRoutes.repaint()
+  $('districtMap')?.dispatchEvent(new Event('shorechange'))
+}
+handlers.shore = (choice) => {
+  if (!Object.hasOwn(shoreSeasons, choice) || choice === shoreSeason()) return
+  // Retain the original save field for old profiles and offline backups.
+  db.traveler.season = choice
+  refreshShore()
+  save()
 }
 ;
 // workshop-kit.js
