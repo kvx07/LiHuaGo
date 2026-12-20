@@ -185,26 +185,24 @@ for (const g of refs) {
     assert(geometry.length > 100 && !visible.has(geometry), id + ' repeated illustration')
     visible.add(geometry)
     const solved = guideSolutions[id]?.()
-    if (l.sub === 'P' || /^C[ABSO]/.test(id)) assert(solved, id + ' needs an explanation figure')
-    if (solved) {
-      assert(
-        solved.includes('role="img" aria-label="') &&
-          solved.includes('<title>') &&
-          !/NaN|undefined|Infinity|<script/.test(solved),
-        id + ' solution'
-      )
-      const answerGeometry = solved.split('</title>')[1]
-      assert(
-        answerGeometry.length > 100 && !solutions.has(answerGeometry) && geometry !== answerGeometry,
-        id + ' duplicate solution'
-      )
-      assert.notEqual(
-        svg.split('</title>')[0],
-        solved.split('</title>')[0],
-        id + ' solution needs its own alt text'
-      )
-      solutions.add(answerGeometry)
-    }
+    assert(solved, id + ' needs an explanation figure')
+    assert(
+      solved.includes('role="img" aria-label="') &&
+        solved.includes('<title>') &&
+        !/NaN|undefined|Infinity|<script/.test(solved),
+      id + ' solution'
+    )
+    const answerGeometry = solved.split('</title>')[1]
+    assert(
+      answerGeometry.length > 100 && !solutions.has(answerGeometry) && geometry !== answerGeometry,
+      id + ' duplicate solution'
+    )
+    assert.notEqual(
+      svg.split('</title>')[0],
+      solved.split('</title>')[0],
+      id + ' solution needs its own alt text'
+    )
+    solutions.add(answerGeometry)
     csv.push([
       subjects[sub],
       l.tag,

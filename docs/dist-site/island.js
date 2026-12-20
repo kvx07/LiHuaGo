@@ -39037,6 +39037,790 @@ handlers.showWork = (el) => {
       291
     )
   }
+
+  // The chart uses the same p–V units in each exercise.
+  function PV(maxV, maxP, vs, ps) {
+    const x = (v) => 52 + (261 * v) / maxV,
+      y = (p) => 190 - (142 * p) / maxP
+    const grid =
+      vs.map((v) => l(x(v), y(0), x(v), 42, line, 1.1)).join('') +
+      ps.map((q) => l(x(0), y(q), 321, y(q), line, 1.1)).join('')
+    const axes =
+      arrow(52, 195, 52, 29, ink, 1.65, 7) +
+      arrow(44, 190, 334, 190, ink, 1.65, 7) +
+      txt(73, 19, 'p / kPa', ink, 14) +
+      txt(315, 232, 'V / L', ink, 14) +
+      txt(37, 210, '0', edge, 14) +
+      vs.map((v) => l(x(v), 186, x(v), 195, ink, 1.4) + txt(x(v), 212, v, edge, 14)).join('') +
+      ps.map((q) => l(48, y(q), 56, y(q), ink, 1.4) + t(42, y(q) + 5, q, edge, 14, 'end')).join('')
+    function stroke(arr, color = teal, arrows = true) {
+      return group(
+        arr
+          .map(([v, p], k) => {
+            if (!k) return ''
+            const a = x(arr[k - 1][0]),
+              b = y(arr[k - 1][1]),
+              dx = x(v) - a,
+              dy = y(p) - b
+            return (
+              l(a, b, x(v), y(p), color, 3) +
+              (arrows ? arrow(a + 0.24 * dx, b + 0.24 * dy, a + 0.67 * dx, b + 0.67 * dy, color, 3, 10) : '')
+            )
+          })
+          .join(''),
+        'data-pv="' + arr.map((pt) => pt.join(',')).join(' ') + '"'
+      )
+    }
+    function shade(arr, color = '#fadd9b') {
+      return group(
+        f('M' + arr.map(([v, p]) => x(v) + ' ' + y(p)).join('L') + 'Z', color),
+        'data-shade="' + arr.map((pt) => pt.join(',')).join(' ') + '"'
+      )
+    }
+    return { x, y, axes, grid, stroke, shade }
+  }
+  // A sectional view through the bearings of an electric shaft drive.
+  function rotor(x, y, radius, rpm = 0) {
+    return (
+      o(x, y, radius, '#b16b3a', ink, 2.3) +
+      o(x, y, radius - 3, honey, '#ffe89d', 1.6) +
+      o(x, y, radius - 7, '#f9eee0', ink, 1.8) +
+      rep(5, (j) => {
+        const a = 72 * j + rpm
+        return (
+          l(...xy(x, y, radius - 6, a), x, y, ink, 6.3) +
+          l(...xy(x, y, radius - 6, a), x, y, '#d79956', 3.4) +
+          o(...xy(x, y, radius - 4, a), 1.7, ivory, ink, 1.1)
+        )
+      }) +
+      ball(x, y, 8, 'slate')
+    )
+  }
+  function conduit(x1, y1, x2, y2, quantity, heat = false, color = heat ? brick : teal) {
+    return group(
+      arrow(x1, y1, x2, y2, color, 3.3, 10, heat ? '6 3' : ''),
+      'data-energy="' + quantity + '" data-transfer="' + (heat ? 'heat' : 'work') + '"'
+    )
+  }
+
+  {
+    function field(i) {
+      if (i === 3)
+        return (
+          txt(180, 25, '同一初态下的两种膨胀') +
+          strip(
+            12,
+            43,
+            336,
+            [
+              ['过程', '热量 Q', '对外做功', '内能变化'],
+              ['等温', '＋90', '＋90', '0'],
+              ['绝热', '0', '＋90', '−90'],
+            ],
+            [65, 81, 93, 97],
+            (r, c) => (r === 1 && c === 3) || (r === 2 && c === 1),
+            37
+          ) +
+          txt(180, 186, '各量单位 J　气体的量相同', edge, 14) +
+          txt(180, 221, '等温时内能不变，绝热时没有热传递', pine, 15) +
+          txt(180, 250, '两次都推动外界做了功', edge, 14)
+        )
+      return (
+        txt(180, 24, '研究气缸中的一定量理想气体') +
+        tank(180, 156, 100, 81, 98, swarm(180, 156, 100, 81, 11)) +
+        conduit(22, 121, 125, 121, 50, true) +
+        txt(72, 81, '吸热', brick, 15) +
+        txt(72, 104, '50 J', brick, 16) +
+        conduit(235, 121, 340, 121, -90) +
+        txt(287, 81, '对外做功', pine, 15) +
+        txt(287, 104, '90 J', pine, 16) +
+        txt(180, 193, i ? '进入记正，离开记负' : '箭头标出能量的传递方向', edge, 14) +
+        txt(
+          180,
+          222,
+          !i ? '内能将如何变化？' : i === 1 ? '吸热 ＋50 J　　外界做功 −90 J' : 'ΔU ＝ 50 J − 90 J ＝ −40 J',
+          i === 2 ? brick : ink,
+          16
+        ) +
+        txt(180, 254, i === 2 ? '气体虽然吸热，温度却降低了' : '把气体和活塞分开看', pine, 15)
+      )
+    }
+    fieldFigure(
+      'P25-1',
+      '把热传递和做功标到系统边界上',
+      tex`取气体为系统。红虚箭头表示传热，绿实箭头表示做功，长度只示意方向。吸收 $50\ \mathrm J$ 热量的同时，气体推动活塞，向外界输出 $90\ \mathrm J$ 功。`,
+      field,
+      [
+        ['选系统'],
+        [
+          '统一正负号',
+          tex`写成 $\Delta U=Q+W_{\text{外}}$，吸热为正，外界对气体做正功也为正。本例中是气体对外做功，因此 $W_{\text{外}}=-90\ \mathrm J$。`,
+        ],
+        [
+          '算内能变化',
+          tex`$\Delta U=50-90=-40\ \mathrm J$。向外输出的能量多于吸收的热量，缺少的部分由内能补充。一定量理想气体的温度随之下降。`,
+        ],
+        [
+          '换条件',
+          '表中两次膨胀都假设初始内能足够大。一定量理想气体等温膨胀时，吸热量等于对外做功。若是绝热膨胀并对外做正功，内能便减小。',
+        ],
+      ],
+      270
+    )
+
+    workFigure(
+      'P25-1_0',
+      '密闭绝热气缸被快速压缩，比较压缩前与重新平衡后的状态。',
+      (i) => {
+        return (
+          txt(180, 22, '绝热压缩　比较初态和末态') +
+          rep(2, (j) => {
+            const x = 90 + j * 180,
+              d = j ? 62 : 115
+            return (
+              rep(2, (k) => panel(x - 69 + k * 127, 55, 11, 143, 'sand', 2)) +
+              tank(
+                x,
+                191,
+                103,
+                d,
+                125,
+                swarm(x, 191, 103, d, 12, i === 2 ? (j ? 'clay' : 'azure') : 'slate'),
+                true,
+                i === 2 && j ? warm : ice
+              ) +
+              txt(x, 231, j ? '重新平衡后' : '压缩前', edge)
+            )
+          }) +
+          arrow(191, 72, 191, 113, teal, 2.7, 9) +
+          (i
+            ? txt(
+                180,
+                262,
+                i === 2 ? '内能增大，理想气体温度升高' : 'Q ＝ 0，外界对气体做正功',
+                i === 2 ? brick : pine,
+                15
+              )
+            : txt(180, 262, '忽略活塞等机械能的暂时储存', pine, 14))
+        )
+      },
+      [
+        [
+          '判断两种交换',
+          '绝热边界不发生热传递。压缩过程中，外界推动活塞，对气体做正功。前后两图只比较体积，不代表中间各瞬间都处于平衡。',
+        ],
+        [
+          '核对温度',
+          tex`$\Delta U=Q+W_{\text{外}}=W_{\text{外}}>0$。重新平衡后，内能增大。一定量理想气体内能只由温度决定，因此温度升高。`,
+        ],
+      ],
+      280
+    )
+
+    workFigure(
+      'P25-1_1',
+      '气体向外放出 80 J 热量，外界对气体做功 120 J。',
+      (i) => {
+        return (
+          txt(180, 23, '气体是系统　看能量进出的方向') +
+          badge(180, 116, '气体', '系统', 'azure', 92, 82) +
+          conduit(14, 110, 131, 110, 120) +
+          conduit(228, 110, 345, 110, -80, true) +
+          txt(72, 69, '外界做功', pine, 15) +
+          txt(286, 69, '放热', brick, 15) +
+          txt(72, 149, i ? '＋120 J' : '120 J', pine, 16) +
+          txt(286, 149, i ? '−80 J' : '80 J', brick, 16) +
+          (i
+            ? group(
+                r(59, 181, 242, 24, ink) +
+                  r(60, 182, 240, 22, '#77ceaf') +
+                  r(140, 182, 160, 22, '#efa680') +
+                  txt(100, 198, i === 2 ? '40 J' : '？', ink, 15) +
+                  txt(220, 198, '离开 80 J', ink, 14),
+                'data-retained="40"'
+              )
+            : '') +
+          txt(
+            180,
+            241,
+            !i
+              ? '增加取正，求内能变化量'
+              : i === 1
+                ? '进入的能量中有一部分又离开'
+                : 'ΔU ＝ 120 J − 80 J ＝ ＋40 J',
+            i === 2 ? brick : pine,
+            15
+          )
+        )
+      },
+      [
+        [
+          '按方向记号',
+          tex`外界对气体做功，$W_{\text{外}}=+120\ \mathrm J$。气体向外放热，$Q=-80\ \mathrm J$。下方横条用长度表示 120 J，橙色部分为离开的能量。`,
+        ],
+        [
+          '只保留净变化',
+          tex`$\Delta U=Q+W_{\text{外}}=-80+120=+40\ \mathrm J$，即内能增加 $40\ \mathrm J$。`,
+        ],
+      ],
+      257
+    )
+
+    workFigure(
+      'P25-1_2',
+      '气体在 150 kPa 下缓慢膨胀，体积从 2 L 增至 5 L。内能增加 600 J。',
+      (i) => {
+        const { x, y, grid, axes, stroke, shade } = PV(5, 165, [1, 2, 3, 4, 5], [50, 100, 150])
+        return (
+          grid +
+          (i
+            ? shade([
+                [2, 0],
+                [2, 150],
+                [5, 150],
+                [5, 0],
+              ])
+            : '') +
+          axes +
+          stroke([
+            [2, 150],
+            [5, 150],
+          ]) +
+          o(x(2), y(150), 3.6, ivory, teal, 1.6) +
+          o(x(5), y(150), 3.6, ivory, teal, 1.6) +
+          rep(2, (j) => dash(x(j ? 5 : 2), y(150) + 5, x(j ? 5 : 2), y(0) - 3, edge, 1.3)) +
+          txt(237, 116, i ? '对外做功 450 J' : 'ΔU ＝ ＋600 J', ink, 15) +
+          (i ? dim(x(2), 153, x(5), 153, brick) + txt(235, 174, '增加 3 L', brick, 14) : '') +
+          txt(
+            180,
+            265,
+            !i ? '等压膨胀　吸热多少？' : i === 1 ? '1 kPa·L ＝ 1 J' : '吸热 600 J ＋ 450 J ＝ 1050 J',
+            i === 2 ? brick : pine,
+            15
+          )
+        )
+      },
+      [
+        [
+          '从面积读功',
+          tex`只数从 $2\ \mathrm L$ 到 $5\ \mathrm L$ 的图线下面积。$W_{\text{出}}=150\times(5-2)\ \mathrm J=450\ \mathrm J$。`,
+        ],
+        [
+          '算总输入',
+          tex`$Q=\Delta U+W_{\text{出}}$。气体要增加 $600\ \mathrm J$ 的内能，还要向外输出 $450\ \mathrm J$ 的功，两部分都由吸收的热量提供。`,
+        ],
+      ],
+      282
+    )
+
+    function paths(i) {
+      const { x, y, axes, grid, stroke, shade } = PV(3, 315, [1, 2, 3], [100, 200, 300])
+      const A = [1, 300],
+        B = [1, 100],
+        C = [3, 100],
+        direct = i === 3
+      return (
+        grid +
+        (i < 2 ? '' : shade([[1, 0], direct ? A : B, C, [3, 0]])) +
+        axes +
+        (direct
+          ? dash(x(1), y(300), x(1), y(100), teal, 1.9) +
+            dash(x(1), y(100), x(3), y(100), teal, 1.9) +
+            stroke([A, C], brick)
+          : stroke([A, B, C], teal)) +
+        [A, B, C]
+          .map(
+            ([v, p], k) =>
+              o(x(v), y(p), 3.5, ivory, ink, 1.8) +
+              label(x(v) + (k === 2 ? 14 : -14), y(p) + 5, 'ABC'[k], ink, 15)
+          )
+          .join('') +
+        txt(222, 21, direct ? '改走直线 AC' : '原路 A → B → C', ink, 15) +
+        (!i
+          ? txt(234, 92, 'AB 放热 300 J', brick, 15)
+          : i === 1
+            ? txt(239, 85, 'A、C 同温', pine, 15) + txt(240, 110, '内能相同', pine, 15)
+            : txt(225, 174, direct ? '400 J' : '200 J', ink, 17)) +
+        txt(
+          180,
+          257,
+          [
+            '另可从 A 沿直线直接到达 C',
+            'AB 等容，内能减少 300 J',
+            'BC 对外做功 200 J，吸热 500 J',
+            '两条路径净吸热分别为 200 J、400 J',
+          ][i],
+          i > 1 ? brick : pine,
+          14
+        )
+      )
+    }
+    workFigure(
+      'P25-1_3',
+      '由 A 等容降压至 B，再等压膨胀至 C。比较这条折线与 AC 直线。',
+      paths,
+      [
+        [
+          '利用首末态',
+          tex`$p_AV_A=p_CV_C=300\ \mathrm J$，所以同一份理想气体在 A、C 两态的温度相同，内能相同。AB 等容且放热 $300\ \mathrm J$，BC 必须使内能增加 $300\ \mathrm J$。`,
+        ],
+        [
+          '核算 BC 吸热',
+          tex`黄色矩形面积为 $W_{BC}=100(3-1)\ \mathrm J=200\ \mathrm J$，所以 $Q_{BC}=300+200=500\ \mathrm J$。原路径净吸热为 $500-300=200\ \mathrm J$。`,
+        ],
+        [
+          '改走直线',
+          tex`直线下的梯形面积为 $\dfrac{300+100}{2}\times(3-1)\ \mathrm J=400\ \mathrm J$。两条路径全程的内能变化都为零，净吸热量各自等于净输出功。`,
+        ],
+      ],
+      275
+    )
+
+    function shaft(i) {
+      return (
+        txt(180, 23, '刚性容器　电动机通过轴做功') +
+        tank(105, 191, 132, 79, 79, '', false) +
+        [
+          [57, 163],
+          [68, 143],
+          [61, 126],
+          [76, 180],
+          [136, 128],
+          [159, 139],
+          [87, 129],
+          [148, 175],
+        ]
+          .map(([x, y]) => ball(x, y, 5, 'azure'))
+          .join('') +
+        rotor(105, 67, 28, 22) +
+        crisp(
+          r(101, 70, 8, 95, ink) +
+            r(102, 70, 6, 95, '#7c9696') +
+            r(103, 71, 2, 88, ivory) +
+            r(96, 100, 18, 9, ink) +
+            r(97, 102, 16, 5, '#d9e7c7') +
+            chip(78, 155, 54, 14, ink) +
+            chip(80, 157, 50, 10, '#e69e49') +
+            r(82, 157, 42, 2, ivory)
+        ) +
+        conduit(165, 66, 141, 66, 450) +
+        label(256, 72, '轴功输入 450 J', pine, 15) +
+        txt(257, 120, '内能增加 280 J', edge, 15) +
+        (i === 2
+          ? conduit(173, 155, 223, 155, -170, true) + txt(284, 161, '放热 170 J', brick, 15)
+          : txt(259, 166, i ? '体积功为零' : '传热方向？', ink, 15)) +
+        txt(
+          180,
+          238,
+          i === 2
+            ? 'Q ＝ 280 J − 450 J ＝ −170 J'
+            : i === 1
+              ? '容器不变形，搅拌轴仍能向气体传入能量'
+              : '把气体作为系统，吸热为正',
+          i === 2 ? brick : pine,
+          14
+        )
+      )
+    }
+    workFigure(
+      'P25-1_4',
+      '电动机向密闭刚性容器中的气体输入轴功 450 J，气体内能只增加 280 J。',
+      shaft,
+      [
+        ['找全做功方式', '容器壁静止，没有体积功。搅拌轴转动，对气体做正功。能量通过机械作用进入系统。'],
+        [
+          '判断传热方向',
+          tex`由 $\Delta U=Q+W_{\text{外}}$，得 $Q=280-450=-170\ \mathrm J$。负号表示气体向外放热 $170\ \mathrm J$。`,
+        ],
+      ],
+      254
+    )
+  }
+
+  {
+    function exchanger(x, y, hot, caption) {
+      const kind = hot ? 'clay' : 'azure'
+      return (
+        panel(x - 74, y - 24, 148, 48, kind, 4) +
+        crisp(
+          chip(x - 69, y - 20, 138, 40, '#153a42') +
+            rep(2, (j) =>
+              rep(4, (k) => {
+                const a = x - 64 + j * 112
+                return (
+                  r(a, y - 14 + k * 8, 16, 4, hot ? '#f69036' : '#65b8d1') +
+                  r(a + 1, y - 14 + k * 8, 13, 1, hot ? '#ffed95' : '#c8fffb')
+                )
+              })
+            )
+        ) +
+        txt(x, y + 5, caption, ivory, 15)
+      )
+    }
+    function lamp(x, y, on) {
+      return (
+        crisp(
+          panel(x - 20, y + 12, 40, 17, 'slate', 3) +
+            r(x - 12, y - 16, 24, 31, ink) +
+            r(x - 9, y - 14, 18, 26, on ? '#ffbc42' : '#8fa5a7') +
+            r(x - 7, y - 13, 9, 24, on ? '#fff495' : '#abc4c3') +
+            r(x - 6, y - 12, 3, 22, white) +
+            r(x - 16, y - 19, 32, 5, ink) +
+            r(x - 10, y - 22, 20, 4, ink) +
+            r(x - 4, y - 27, 8, 6, ink)
+        ) +
+        (on ? rep(5, (k) => l(...xy(x, y, 23, -20 + k * 55), ...xy(x, y, 31, -20 + k * 55), honey, 2.2)) : '')
+      )
+    }
+    function plant(i) {
+      if (i === 2)
+        return (
+          txt(180, 24, '每秒完成四周　按周累计净功') +
+          rep(4, (k) => {
+            const x = 53 + 85 * k
+            return rotor(x, 83, 32, k * 17) + txt(x, 144, '240 J', pine, 15)
+          }) +
+          group(
+            r(12, 169, 336, 32, ink) + rep(4, (k) => r(14 + 83 * k, 171, 81, 28, mint)),
+            'data-power="960"'
+          ) +
+          txt(180, 234, '一秒累计 960 J，平均功率 960 W', ink, 15) +
+          txt(180, 266, '热效率 ＝ 240 J ÷ 800 J ＝ 30%', brick, 15)
+        )
+      if (i === 3)
+        return (
+          txt(180, 23, '制冷机把热量从低温处送到高温处') +
+          exchanger(113, 67, true, '高温端') +
+          exchanger(113, 226, false, '低温端') +
+          rotor(113, 145, 28, 15) +
+          conduit(113, 118, 113, 92, 'out', true) +
+          conduit(113, 200, 113, 174, 'in', true, blue) +
+          label(259, 88, '向高温端放热', brick, 15) +
+          label(259, 206, '从低温端吸热', blue, 15) +
+          conduit(316, 145, 145, 145, 'in') +
+          label(253, 132, '电功输入', pine, 15) +
+          txt(180, 278, '外界必须为制冷提供能量', edge, 14)
+        )
+      return (
+        txt(180, 22, '热机每运行一周，工质回到原状态') +
+        exchanger(99, 65, true, '高温热源') +
+        exchanger(99, 228, false, '低温冷源') +
+        conduit(99, 89, 99, 117, 800, true) +
+        conduit(99, 175, 99, 204, -560, true, blue) +
+        rotor(99, 146, 29, 25) +
+        conduit(130, 146, 270, 146, i ? -240 : 'out') +
+        txt(241, 86, '吸热 800 J', brick, 16) +
+        txt(241, 217, '放热 560 J', blue, 16) +
+        txt(202, 135, i ? '净功 240 J' : '净功 ？', pine, 15) +
+        lamp(305, 147, !!i) +
+        txt(180, 280, i ? '净输出功 ＝ 800 J − 560 J' : '每秒运行 4 周，平均功率多大？', pine, 15)
+      )
+    }
+    fieldFigure(
+      'P25-2',
+      '按一个循环追踪热量与净功',
+      '上方热源提供热量，工质带动机械，剩余热量排给下方冷源。虚箭头表示传热，实箭头表示做功。只把完整一周的输入和输出相比较。',
+      plant,
+      [
+        ['一个循环'],
+        [
+          '净功',
+          tex`工质回到原状态，内能净变化为零。每周吸热和放热都用正值表示。热机对外净输出 $W=Q_{\text{吸}}-Q_{\text{放}}=240\ \mathrm J$。`,
+        ],
+        [
+          '功率与效率',
+          tex`每秒运行 4 周，平均功率 $P=4\times240\ \mathrm W=960\ \mathrm W$。效率应以热源提供的全部热量为分母，$\eta=W/Q_{\text{吸}}=30\%$。`,
+        ],
+        [
+          '反向输热',
+          '制冷时从低温处吸热，向高温处放热，还要由外界输入功。低温处移走的热量与输入功相加，等于高温处得到的热量。',
+        ],
+      ],
+      297
+    )
+
+    function ocean() {
+      return (
+        crisp(
+          r(9, 56, 99, 117, '#bce3de') +
+            r(9, 88, 99, 85, '#5ba4b4') +
+            r(9, 113, 99, 60, '#2d758b') +
+            r(9, 141, 99, 32, '#235777') +
+            r(9, 87, 99, 3, ivory) +
+            rep(6, (k) => r(13 + k * 17, 84 + (k % 2) * 2, 10, 4, '#5ba4b4')) +
+            rep(21, (k) => r(15 + ((k * 47) % 78), 96 + ((k * 17) % 67), 6 + (k % 4), 2, '#90cfc9')) +
+            r(12, 52, 92, 5, ink) +
+            r(9, 52, 4, 124, ink) +
+            r(104, 52, 4, 124, ink) +
+            r(9, 173, 99, 4, ink)
+        ) + label(58, 78, '海水', ink, 15)
+      )
+    }
+    workFigure(
+      'P25-2_0',
+      '待核验的设想。循环装置从海水吸热，把所取热量全部变为机械功，没有其他变化。',
+      (i) => {
+        return (
+          txt(180, 22, '待核验的设想　只与海水交换热量') +
+          ocean() +
+          conduit(110, 116, 164, 116, 'in', true) +
+          txt(137, 99, '吸热', brick, 14) +
+          rotor(200, 116, 34) +
+          conduit(236, 116, 292, 116, 'out') +
+          txt(264, 95, '做功', pine, 14) +
+          crisp(
+            panel(299, 95, 47, 43, 'slate') +
+              r(318, 78, 8, 53, ink) +
+              r(320, 78, 4, 48, '#8bbfc1') +
+              panel(305, 71, 34, 14, 'ochre')
+          ) +
+          txt(200, 179, '循环装置', edge) +
+          txt(
+            180,
+            211,
+            !i
+              ? '宣称每周吸热量与输出功相等'
+              : i === 1
+                ? '每周内能净变化为零，吸热与做功能对上'
+                : '缺少冷源，热量全部变成功',
+            i === 2 ? brick : pine,
+            14
+          ) +
+          txt(
+            180,
+            244,
+            !i ? '外界没有其他变化' : i === 1 ? '第一定律没有排除这项设想' : '这种单热源循环违反第二定律',
+            i === 2 ? brick : edge,
+            15
+          )
+        )
+      },
+      [
+        [
+          '先验守恒',
+          '取完成循环的工质为系统。初态和末态相同，内能净变化为零。若净吸热与净功相等，能量守恒仍然成立。',
+        ],
+        [
+          '再验方向',
+          '循环热机不能只从单一热源吸热，把吸收的热量全部变为功而不引起其他变化。问题出在能量转化的方向，违反热力学第二定律。',
+        ],
+      ],
+      262
+    )
+
+    workFigure(
+      'P25-2_1',
+      '每周吸热 2.4 kJ，向冷源放热 1.5 kJ。求净功占吸热量的百分比。',
+      (i) => {
+        const width = 312,
+          x = 24
+        function band(y, w, n, c, text) {
+          return group(
+            r(x, y, w, 31, c) + r(x, y, w, 2, ivory) + label(x + w / 2, y + 21, text, ink, 15),
+            'data-kj="' + n + '"'
+          )
+        }
+        return (
+          txt(180, 22, '一个循环　输入和输出用同一刻度') +
+          band(43, width, 2.4, '#ffca89', '从热源取得 2.4 kJ') +
+          arrow(180, 82, 180, 107, edge, 2.3) +
+          band(115, (width * 1.5) / 2.4, 1.5, '#94cdd9', '放热 1.5 kJ') +
+          (i
+            ? group(r(219, 115, 117, 31, mint) + label(278, 136, '净功 0.9 kJ', ink, 15), 'data-kj="0.9"')
+            : dash(220, 129, 336, 129, teal, 1.7) + txt(278, 165, '净功 ？', pine, 14)) +
+          (i ? dim(x, 157, x + width, 157, edge) + txt(180, 182, '吸热总量用作分母', edge, 14) : '') +
+          txt(
+            180,
+            219,
+            !i
+              ? '热效率有多大？'
+              : i === 1
+                ? '每周净输出 2.4 kJ − 1.5 kJ ＝ 0.9 kJ'
+                : '热效率 ＝ 0.9 ÷ 2.4 × 100% ＝ 37.5%',
+            i === 2 ? brick : pine,
+            15
+          )
+        )
+      },
+      [
+        [
+          '从总量中扣除放热',
+          tex`每周净功为 $2.4-1.5=0.9\ \mathrm{kJ}$。下方的横条把向冷源放热和净输出功放在一起比较。`,
+        ],
+        [
+          '确定分母',
+          tex`效率衡量热源提供的能量里有多少变成了净功。两项热量单位相同，直接相除得 $\eta=\dfrac{0.9}{2.4}\times100\%=37.5\%$。`,
+        ],
+      ],
+      238
+    )
+
+    function fridge(i) {
+      return (
+        txt(180, 23, '绝热房间　冰箱开门　按一分钟计算') +
+        panel(14, 45, 270, 170, 'sand', 4) +
+        chip(22, 52, 254, 154, '#e3efdf') +
+        panel(101, 68, 81, 120, 'slate', 4) +
+        chip(109, 74, 66, 99, '#c9e7ea') +
+        crisp(
+          r(109, 94, 64, 3, ink) +
+            r(109, 119, 64, 3, '#54828b') +
+            r(109, 147, 64, 3, '#54828b') +
+            rep(3, (k) => r(122 + k * 13, 109, 7, 10, k === 1 ? orange : mint)) +
+            r(173, 77, 6, 95, edge) +
+            r(185, 78, 4, 92, brick) +
+            rep(8, (k) => r(179, 84 + 10 * k, 16, 4, orange))
+        ) +
+        p('M107 71L73 85V195L107 181Z', ink, 2.1, '#86b5bd') +
+        p('M100 77L79 87V183L100 175Z', ivory, 1.3, '#c2e8de') +
+        conduit(32, 136, 126, 136, 12, true, blue) +
+        label(59, 76, '吸热', blue, 14) +
+        label(54, 106, '12 kJ', blue, 14) +
+        conduit(196, 102, 261, 102, i === 2 ? -18 : 'out', true) +
+        label(232, 83, '放热', brick, 14) +
+        label(232, 130, i === 2 ? '18 kJ' : '？', brick, 15) +
+        conduit(335, 176, 183, 176, i ? 6 : 'in') +
+        txt(318, 123, '室外', edge, 14) +
+        txt(318, 148, '供电', edge, 14) +
+        label(315, 204, i ? '6 kJ' : '100 W', pine, 14) +
+        txt(
+          180,
+          249,
+          !i
+            ? '从房间吸热，再向同一房间放热'
+            : i === 1
+              ? '输入电能 100 W × 60 s ＝ 6 kJ'
+              : '放热 18 kJ，房间净得热 6 kJ',
+          i === 2 ? brick : pine,
+          15
+        )
+      )
+    }
+    workFigure(
+      'P25-2_2',
+      '冰箱在密闭绝热房间开门运行，室外电源提供 100 W。每分钟从房间吸热 12 kJ。',
+      fridge,
+      [
+        [
+          '统一时间',
+          tex`每分钟输入电功 $100\ \mathrm W\times60\ \mathrm s=6000\ \mathrm J=6\ \mathrm{kJ}$。蓝色箭头和绿色箭头表示两项进入冰箱的能量。`,
+        ],
+        [
+          '看回到房间的热量',
+          tex`忽略冰箱储能变化，每分钟向房间放热 $12+6=18\ \mathrm{kJ}$。再扣除从同一房间取走的 $12\ \mathrm{kJ}$，房间净得到 $6\ \mathrm{kJ}$。`,
+        ],
+      ],
+      266
+    )
+
+    function rectangle(i) {
+      const { x, y, axes, grid, stroke, shade } = PV(4, 315, [1, 2, 3, 4], [100, 200, 300])
+      const loop = [
+        [1, 100],
+        [1, 300],
+        [4, 300],
+        [4, 100],
+        [1, 100],
+      ]
+      return (
+        axes +
+        grid +
+        (i ? shade(loop) : '') +
+        stroke(loop.slice(0, 3), brick) +
+        stroke(loop.slice(2), blue) +
+        label(209, 71, '膨胀', brick, 14) +
+        label(211, 124, '压缩', blue, 14) +
+        label(222, 21, '每周吸热 1500 J', edge, 14) +
+        (i ? txt((x(1) + x(4)) / 2, (y(100) + y(300)) / 2 + 5, '净功 600 J', ink, 16) : '') +
+        txt(
+          180,
+          253,
+          i === 0
+            ? '工质顺时针循环　每秒 5 周'
+            : i === 1
+              ? '每周净功等于黄色矩形面积'
+              : i === 2
+                ? '每周放热 900 J，热效率 40%'
+                : '平均功率 ＝ 600 × 5 W ＝ 3.0 kW',
+          i > 1 ? brick : pine,
+          15
+        )
+      )
+    }
+    workFigure(
+      'P25-2_3',
+      '气体沿顺时针矩形循环。压强在 100 kPa 与 300 kPa 之间，体积在 1 L 与 4 L 之间。',
+      rectangle,
+      [
+        [
+          '合并两段做功',
+          tex`高压膨胀做功 $300\times3=900\ \mathrm J$。低压压缩时气体对外做负功 $-100\times3=-300\ \mathrm J$。两段等容不做功，每周净输出 $600\ \mathrm J$。`,
+        ],
+        [
+          '算放热和效率',
+          tex`工质内能回到原值。放热量为 $1500-600=900\ \mathrm J$，热效率为 $600/1500=40\%$。注意每周净吸热量和从热源吸热的总量不同。`,
+        ],
+        [
+          '由功到功率',
+          tex`每秒运行 5 周，输出的净功为 $5\times600=3000\ \mathrm J$。平均输出功率 $3000\ \mathrm W=3\ \mathrm{kW}$。`,
+        ],
+      ],
+      272
+    )
+
+    function pump(i) {
+      return (
+        txt(180, 23, '热泵供暖　比较一小时的能量') +
+        crisp(
+          chip(8, 47, 105, 147, '#cbe1e5') +
+            chip(249, 47, 102, 147, '#ffe8b5') +
+            rep(14, (k) => r(21 + ((73 * k) % 75), 61 + ((11 * k) % 117), 3, 3, white)) +
+            rep(6, (k) => panel(260 + k * 13, 149, 11, 34, 'clay', 2)) +
+            r(258, 151, 78, 5, ink) +
+            r(258, 177, 78, 4, ink)
+        ) +
+        rotor(180, 120, 25, 13) +
+        txt(60, 77, '室外', blue, 16) +
+        txt(300, 77, '室内', brick, 16) +
+        conduit(75, 121, 151, 121, i > 1 ? 9 : 'in', true, blue) +
+        conduit(208, 121, 286, 121, -12.6, true) +
+        label(65, 150, i > 1 ? '9.0 MJ' : '吸热 ？', blue, 15) +
+        label(293, 108, '12.6 MJ', brick, 15) +
+        conduit(180, 204, 180, 149, i ? 3.6 : 'in') +
+        txt(180, 228, i ? '电功 3.6 MJ' : '电功 1 kW·h', pine, 15) +
+        txt(
+          180,
+          264,
+          !i
+            ? '室内得到的热量来自哪里？'
+            : i === 1
+              ? '把三项能量都换成兆焦'
+              : i === 2
+                ? '室内得热 ＝ 室外吸热 ＋ 电功'
+                : '供热量是电功的 3.5 倍，能量仍然守恒',
+          i === 3 ? brick : pine,
+          15
+        )
+      )
+    }
+    workFigure(
+      'P25-2_4',
+      '热泵每小时向屋内供热 12.6 MJ，耗电 1 kW·h。',
+      pump,
+      [
+        ['统一单位', tex`$1\ \mathrm{kW\cdot h}=1000\ \mathrm W\times3600\ \mathrm s=3.6\ \mathrm{MJ}$。`],
+        [
+          '补足室外输入',
+          tex`一小时从室外取得的热量为 $12.6-3.6=9.0\ \mathrm{MJ}$。这部分环境热与电功一起构成屋内供热量。`,
+        ],
+        [
+          '解释 3.5',
+          tex`$\dfrac{12.6}{3.6}=3.5$ 是供热性能系数，表示每消耗 1 份电能，连同从室外取来的热量，可送入室内 3.5 份能量。`,
+        ],
+      ],
+      283
+    )
+  }
 })()
 ;
 // work-organic.js
@@ -102357,10 +103141,7 @@ function validHandbook(x) {
 // Reading and closed-book practice share the original problem figure. Keep the
 // labels to observable quantities, apparatus and variables in the prompt.
 const guidePlates = Object.create(null)
-function guideDrawing(id, title, draw, h = 150) {
-  if (!handbook[id] || guidePlates[id]) throw Error('手册题图索引 ' + id)
-  guidePlates[id] = () => plateKit.pic(title, draw(), h)
-}
+
 function guideScene(id, title, draw, h = 170) {
   if (!handbook[id] || guidePlates[id]) throw Error('手册题图索引 ' + id)
   guidePlates[id] = () => fieldPlate(title, draw(), h)
@@ -102434,504 +103215,7 @@ function guideFrame(l) {
     170
   )
 })()
-// A shared drawing vocabulary keeps line widths and label sizes consistent
-// while allowing each question to use its own diagram and unknowns.
-const guideKit = (() => {
-  const {
-    p,
-    l,
-    b,
-    o,
-    t,
-    g,
-    arrow,
-    lab,
-    ink,
-    gray,
-    white,
-    teal,
-    pale,
-    warm,
-    rust,
-    sky,
-    blue,
-    gold,
-    rep,
-    ellipse,
-  } = plateKit
-  const register = (id, fn) => {
-    if (!handbook[id] || guidePlates[id]) throw Error('手册题图索引 ' + id)
-    guidePlates[id] = fn
-  }
-  const table = (id, ...args) => register(id, () => plateKit.compare(...args))
-  const flow = (id, ...args) => register(id, () => plateKit.flow(...args))
-  const dash = (x, y, u, v, c = gray) => l(x, y, u, v, c, 1.25, '4 4')
-  const guide = (x, y, s, c = ink) => t(x, y, s, c, 13)
-  const ground = (x, y, u, c = ink) =>
-    l(x, y, u, y, c) +
-    rep(Math.floor((u - x) / 9), (i) => l(x + i * 9 + 7, y + 1, x + i * 9 + 2, y + 6, gray, 1))
-  const spring = (x, y, u, h = 7, c = ink, n = 7) => {
-    const d = ((u - x) * 0.78) / n
-    return g(
-      x,
-      y,
-      l(0, 0, (u - x) * 0.11, 0, c) +
-        p(
-          `M${(u - x) * 0.11} 0` +
-            rep(n, () => `l${d / 4} ${-h} ${d / 2} ${h * 2} ${d / 4} ${-h}`) +
-            `H${u - x}`,
-          c,
-          1.65
-        )
-    )
-  }
-  const box = (x, y, text = '', w = 50, h = 34, hot = false) =>
-    b(x - w / 2, y - h, w, h, hot ? warm : pale, hot ? rust : teal, 2) +
-    (text ? t(x, y - h / 2 + 5, text) : '')
-  const cart = (x, y, hot = false, w = 46) => inkMachines.cart(x, y, hot ? 'clay' : 'jade', '', w / 60)
-  const person = (x, y, k = 1, c = teal) => inkMachines.walker(x, y, 2.15 * k, c === rust ? -1 : 1)
-  const axis = (x = 54, y = 119, ux = 320, uy = 20, tx = 't', ty = 'v') =>
-    arrow(x - 8, y, ux, y, ink) +
-    arrow(x, y + 6, x, uy, ink) +
-    t(ux + 13, y + 5, tx) +
-    t(x - 12, uy + 4, ty) +
-    guide(x - 13, y + 17, 'O', gray)
-  const arc = (x, y, r, a, z, c = rust, w = 1.55) => {
-    const q = (d) => [x + r * Math.cos((d * Math.PI) / 180), y + r * Math.sin((d * Math.PI) / 180)].join(' ')
-    return p(
-      'M' +
-        q(a) +
-        'A' +
-        r +
-        ' ' +
-        r +
-        ' 0 ' +
-        (Math.abs(z - a) > 180 ? 1 : 0) +
-        ' ' +
-        (z > a ? 1 : 0) +
-        ' ' +
-        q(z),
-      c,
-      w
-    )
-  }
-  const cross = (x, y, rx = 5, c = blue) =>
-    p(`M${x - rx} ${y - rx}l${rx * 2} ${rx * 2}m0 ${-rx * 2}l${-2 * rx} ${rx * 2}`, c, 1.5)
-  const frame = (x, y, w, h, cols = 5, rows = 3, out = false, c = blue) =>
-    b(x, y, w, h, sky, 'none', 3) +
-    rep(rows * cols, (i) => {
-      const u = x + (((i % cols) + 0.5) * w) / cols,
-        v = y + ((Math.floor(i / cols) + 0.5) * h) / rows
-      return out ? o(u, v, 4, white, c, 1) + o(u, v, 1.25, c, c, 0.8) : cross(u, v, 3.1, c)
-    })
-  const orbit = (x, y, r, c = blue) =>
-    `<circle cx="${x}" cy="${y}" r="${r}" fill="none" stroke="${c}" stroke-width="1.35" stroke-dasharray="4 3"/>`
-  const coil = (x, y, n = 6, c = teal, w = 9, h = 29) =>
-    rep(n, (i) => ellipse(x + i * w, y, w * 0.78, h, 'none', c))
-  const ticks = (x, y, len, n = 10, c = ink, h = 8, sign = 1) =>
-    l(x, y, x + len, y, c) +
-    rep(n + 1, (i) => l(x + (len * i) / n, y, x + (len * i) / n, y + sign * (i % 5 ? h * 0.6 : h), c, 1.25))
-  const sun = (x, y, r = 15) =>
-    o(x, y, r, '#ffdc91', rust) + rep(12, (i) => g(x, y, l(0, -r - 4, 0, -r - 8, rust, 1.7), i * 30))
-  const wire = (d, c = ink) => p(d, c, 2.25)
-  const em = (x, y, s, r = 16, c = teal) => o(x, y, r, white, c, 1.6) + t(x, y + 5, s, c)
-  const vector = (x, y, u, v, label, c = teal, dx = 0, dy = -9) =>
-    arrow(x, y, u, v, c, 2.2) + t((x + u) / 2 + dx, (y + v) / 2 + dy, label, c)
-  const band = (x, y, w, h, c = pale) => b(x, y, w, h, c, 'none', 4)
-  const atom = (x, y, s, r = 12, c = teal, f = pale) => o(x, y, r, f, c) + t(x, y + 4.8, s, c, 13)
-  const flask = (x, y, f = sky) => inkLab.conical(x, y, f, 0.94)
-  const tube = (x, y, f = sky, h = 65, w = 24, volume = 0.5) => inkLab.tube(x, y, f, h, w, volume)
-  return {
-    ...plateKit,
-    draw: guideDrawing,
-    table,
-    flow,
-    dash,
-    guide,
-    ground,
-    spring,
-    box,
-    cart,
-    person,
-    axis,
-    arc,
-    cross,
-    frame,
-    orbit,
-    coil,
-    ticks,
-    sun,
-    wire,
-    em,
-    vector,
-    band,
-    atom,
-    flask,
-    tube,
-  }
-})()
-Object.assign(
-  guideKit,
-  (() => {
-    const { g, l, b, p, t, o, ink, rust, teal, pale, sky, blue, warm, white, gray, rep, guide, arrow } =
-      guideKit
-    const res = (x, y, s = '', w = 47, hot = false, n = 13) =>
-      b(x - w / 2, y - 9, w, 18, hot ? warm : pale, hot ? rust : teal, 1) +
-      (s ? t(x, y + 5, s, hot ? rust : teal, n) : '')
-    const cell = (x, y) =>
-      l(x - 5, y - 15, x - 5, y + 15, ink, 1.8) +
-      l(x + 5, y - 8, x + 5, y + 8, ink, 3.5) +
-      b(x - 4, y - 1.8, 7.5, 3.6, white, 'none', 0)
-    const node = (x, y) => o(x, y, 3, ink, ink, 0.6)
-    const slide = (x, y, s = 'R', w = 75) =>
-      res(x, y, s, w) + arrow(x - w / 2 - 6, y + 21, x + w / 2 + 6, y - 21, rust, 1.6)
-    const cap = (x, y) => g(x, y, b(-6, -3, 12, 6, white, 'none') + p('M-6 -18V18M6 -18V18', teal, 2.8))
-    const plate = (x, y, w, plus = true, num = 5) =>
-      g(
-        x,
-        y,
-        b(0, -3, w, 6, plus ? warm : sky, plus ? rust : blue, 1) +
-          rep(num, (i) => t((w * (i + 0.5)) / num, plus ? -8 : 18, plus ? '+' : '−', plus ? rust : blue, 14))
-      )
-    const lamp = (x, y, r = 15) =>
-      o(x, y, r, warm, rust) +
-      p(
-        'M' +
-          (x - r * 0.7) +
-          ' ' +
-          (y - r * 0.7) +
-          'l' +
-          r * 1.4 +
-          ' ' +
-          r * 1.4 +
-          'm0 -' +
-          r * 1.4 +
-          'l-' +
-          r * 1.4 +
-          ' ' +
-          r * 1.4,
-        rust
-      )
-    const turn = (x, y, c = teal) => g(x, y, p('M-8 -5H8M-8 5H8M-2 -13V13', c, 2))
-    return { res, cell, node, slide, cap, plate, lamp, turn }
-  })()
-)
-Object.assign(
-  guideKit,
-  (() => {
-    const {
-      g,
-      p,
-      l,
-      b,
-      o,
-      t,
-      rep,
-      arrow,
-      lab,
-      ink,
-      rust,
-      teal,
-      gray,
-      pale,
-      warm,
-      sky,
-      blue,
-      white,
-      cup,
-      ellipse,
-      guide,
-      drop,
-      atom,
-      draw,
-      tube,
-      flask,
-    } = guideKit
-    const solid = '#d2e4df',
-      pink = '#ffccd5',
-      violet = '#e0d5f5',
-      aqua = '#b5e3f7',
-      sand = '#ebcd99',
-      grn = '#c5e7c7'
-    const water = (x, y, tag = '') =>
-      g(
-        x,
-        y,
-        l(0, -7, -16, 6) +
-          l(0, -7, 16, 6) +
-          atom(0, -7, 'O', 10, rust, warm) +
-          rep(2, (i) => atom(32 * i - 16, 6, tag || 'H', tag ? 12 : 8, blue, sky))
-      )
-    const jar = (x, y, w = 92, h = 71, f = sky, q = 0.72) => g(x, y, cup(-w / 2, -h, w, h, q, f))
-    const bottle = (x, y, formula = '', f = sky) =>
-      g(
-        x,
-        y,
-        p('M-28 -49H28V-4H-28Z', 'none', 0, f) +
-          p('M-14 -84V-68Q-30 -65 -30 -52V-4Q-30 0 -26 0H26Q30 0 30 -4V-52Q30 -65 14 -68V-84Z') +
-          b(-17, -90, 34, 12, solid, ink, 2) +
-          b(-26, -47, 52, 29, white, gray, 2) +
-          guide(0, -28, formula)
-      )
-    const vol = (x, y, f = sky) => inkLab.volumetric(x, y, f)
-    const gas = (x, y, s, f = pale, c = teal, w = 95, h = 52) =>
-      g(x, y, b(-w / 2, -h / 2, w, h, f, c, 8) + t(0, 5, s, ink, 14))
-    const bubble = (x, y, n = 6, c = blue) =>
-      rep(n, (i) => o(x + 7 * Math.sin(5 * i), y - 5.2 * i, 1.9 + (i % 3) * 0.75, white, c, 1))
-    const filter = (x, y) =>
-      g(x, y, p('M-36 -79H36L4 -34V-7L-4 -2V-34Z', ink, 1.6, white) + p('M-26 -73L0 -39L26 -73', gray, 1.3))
-    const tubes = (id, title, labels, inks, actions, under = []) =>
-      draw(id, title, () =>
-        labels
-          .map((s, i) => {
-            const x = 180 + (i - (labels.length - 1) / 2) * (labels.length === 2 ? 158 : 112)
-            return (
-              tube(x, 109, inks[i], 72, 30) +
-              guide(x, 25, s) +
-              guide(x, 134, under[i] || '') +
-              (i
-                ? arrow(
-                    x - (labels.length === 2 ? 112 : 79),
-                    73,
-                    x - (labels.length === 2 ? 49 : 33),
-                    73,
-                    gray
-                  )
-                : '') +
-              (actions?.[i] || '')
-            )
-          })
-          .join('')
-      )
-    const reaction = (id, name, sides, edge, under = '', over = '') =>
-      draw(
-        id,
-        name,
-        () => {
-          const d = typeof sides[0] === 'string' ? [sides] : sides
-          const y0 = (over ? 28 : 2) + (d.length === 1 ? 46 : 37)
-          return (
-            (over ? guide(180, 21, over) : '') +
-            d
-              .map(([a, b], i) => {
-                const y = y0 + i * 51,
-                  label = Array.isArray(edge) ? edge[i] : edge
-                return (
-                  lab(80, y, a, 124, false, 14) +
-                  arrow(149, y, 211, y, gray) +
-                  lab(280, y, b, 124, true, 14) +
-                  (label ? guide(180, y - 9, label) : '')
-                )
-              })
-              .join('') +
-            (under ? guide(180, y0 + (d.length - 1) * 51 + 41, under) : '')
-          )
-        },
-        (over ? 26 : 0) + dHeight(sides) + (under ? 31 : 0)
-      )
-    function dHeight(sides) {
-      return typeof sides[0] === 'string' ? 86 : 77 + (sides.length - 1) * 51
-    }
-    const bond = (x, y, u, v, n = 1, c = ink, w = 1.8, sep = 4.5) => {
-      const d = Math.hypot(u - x, v - y)
-      return g(
-        x,
-        y,
-        rep(n, (i) => l(0, (i - (n - 1) * 0.5) * sep, d, (i - (n - 1) * 0.5) * sep, c, w)),
-        (Math.atan2(v - y, u - x) * 180) / Math.PI
-      )
-    }
-    const centerText = (x, y, s, c = ink, f = white, w = 21) =>
-      b(x - w / 2, y - 10, w, 20, f, 'none', 1) + t(x, y + 5, s, c, 14)
-    const sample = (x, y, label, w = 83, h = 57, hot = false) =>
-      g(
-        x,
-        y,
-        p(`M${-w / 2} ${-h}V-2H${w / 2}V${-h}`, ink, 1.4) +
-          b(-w / 2 - 3, -h - 6, w + 6, 10, solid, ink, 2) +
-          b(-w / 2 + 2, -h + 5, w - 4, h - 8, hot ? warm : pale, 'none', 1) +
-          t(0, -h / 2 + 6, label, hot ? rust : teal)
-      )
-    const scale = (x, y, label) =>
-      g(
-        x,
-        y,
-        b(-63, -39, 126, 39, solid, ink, 3) +
-          b(-49, -33, 79, 27, white, gray, 2) +
-          guide(-9, -15, label) +
-          o(45, -19, 6, white, teal) +
-          b(-47, -46, 94, 7, white, ink, 1)
-      )
-    const pile = (x, y, c = sand) =>
-      g(
-        x,
-        y,
-        p('M-23 0Q-2 -28 23 0Z', gray, 1.3, c) +
-          rep(6, (i) => o(-15 + 6 * i, -2 - (i % 3) * 1.6, 1, gray, gray, 0.5))
-      )
-    return {
-      solid,
-      pink,
-      violet,
-      aqua,
-      sand,
-      grn,
-      water,
-      jar,
-      bottle,
-      vol,
-      gas,
-      bubble,
-      filter,
-      tubes,
-      reaction,
-      bond,
-      centerText,
-      sample,
-      scale,
-      pile,
-    }
-  })()
-)
-Object.assign(
-  guideKit,
-  (() => {
-    const {
-      g,
-      l,
-      b,
-      o,
-      p,
-      t,
-      guide,
-      arrow,
-      em,
-      pale,
-      white,
-      blue,
-      teal,
-      ink,
-      gray,
-      rust,
-      rep,
-      jar,
-      solid,
-      sky,
-      aqua,
-    } = guideKit
-    const electrode = (x, y, metal, fill = solid, w = 22, h = 68) =>
-      g(x, y, b(-w / 2, 0, w, h, fill, ink, 1) + (metal ? t(0, h * 0.5 + 5, metal, ink, 13) : ''))
-    const bridge = (x = 180, y = 89) =>
-      g(
-        x,
-        y,
-        p('M-53 0V-26Q-53 -39 -41 -39H41Q53 -39 53 -26V0', ink, 12) +
-          p('M-53 0V-26Q-53 -39 -41 -39H41Q53 -39 53 -26V0', pale, 8)
-      )
-    const daniell = (connected = true, right = 'Cu', cation = 'Cu²⁺') =>
-      inkLab.daniell(connected, right, cation)
-    const droplet = (x, y, s, fill = sky) =>
-      g(x, y, p('M-96 0Q-63 -45 0 -45Q63 -45 96 0Z', blue, 1.35, fill) + guide(0, -17, s, blue))
-    const dc = (x, y) => g(x, y, b(-39, -13, 78, 26, pale, teal, 2) + guide(0, 5, '直流电源'))
-    const triad = (names, opts = {}) =>
-      names
-        .map((s, i) => {
-          const x = 180 + (i - (names.length - 1) / 2) * (names.length === 3 ? 114 : 167)
-          return g(
-            x,
-            0,
-            b(-50, 32, 100, 48, pale, teal, 2) +
-              t(0, 61, s) +
-              (opts.above ? guide(0, 22, opts.above[i]) : '') +
-              (opts.below ? guide(0, 107, opts.below[i]) : '')
-          )
-        })
-        .join('')
-    const hinge = (x, y, dir = '⇌') => t(x, y, dir, teal, 20)
-    const pipette = (x, y) =>
-      g(
-        x,
-        y,
-        p('M-7 -56V-25H7V-56M-3 -20V-7L0 0L3 -7V-20', ink, 1.5) +
-          b(-14, -25, 28, 6, solid, ink, 1) +
-          rep(5, (i) => l(-7, -53 + 5 * i, -3, -53 + 5 * i, gray, 1.2))
-      )
-    return { electrode, bridge, daniell, droplet, dc, triad, hinge, pipette }
-  })()
-)
-Object.assign(
-  guideKit,
-  (() => {
-    const { g, l, p, b, t, o, bond, ink, teal, gray, white, blue, rust, warm, rep, centerText } = guideKit
-    const fen = (x, y, r = 30, rot = 0) =>
-      g(
-        x,
-        y,
-        rep(6, (i) => g(0, 0, bond(r, 0, r * 0.5, r * Math.sqrt(0.75)), i * 60)) +
-          o(0, 0, r * 0.55, 'none', ink, 1.5),
-        rot
-      )
-    const linePart = (x, y, s, c = ink, f = white) =>
-      centerText(
-        x,
-        y,
-        s,
-        c,
-        f,
-        Math.max(
-          15,
-          4 + Array.from(s).reduce((w, r) => w + (/[₀-₉²³¹⁸]/.test(r) ? 6.3 : r === 'l' ? 4.8 : 9.9), 0)
-        )
-      )
-    const chain = (x, y, parts, order = [], d = 58, c = ink) =>
-      g(
-        x - ((parts.length - 1) * d) / 2,
-        y,
-        rep(parts.length - 1, (i) => bond(i * d, 0, (i + 1) * d, 0, order[i] || 1, c)) +
-          parts
-            .map((part, i) =>
-              Array.isArray(part) ? linePart(i * d, 0, part[0], part[1]) : linePart(i * d, 0, part)
-            )
-            .join('')
-      )
-    const branch = (x, y, s, n = 1, h = -40, c = ink) =>
-      bond(x, y + Math.sign(h) * 10, x, y + h, n, c) + linePart(x, y + h, s, c)
-    const wedge = (x, y, u, v, w = 7, c = ink) =>
-      g(
-        x,
-        y,
-        p(`M0 0L${Math.hypot(x - u, y - v)} ${w}v${-w * 2}Z`, c, 0.8, c),
-        (Math.atan2(v - y, u - x) * 180) / Math.PI
-      )
-    const hiddenBond = (x, y, u, v, w = 7, c = ink) =>
-      g(
-        x,
-        y,
-        rep(7, (i) =>
-          l(
-            (Math.hypot(x - u, y - v) * (i + 1)) / 7,
-            (-(i + 1) * w) / 7,
-            (Math.hypot(x - u, y - v) * (i + 1)) / 7,
-            ((i + 1) * w) / 7,
-            c,
-            1.4
-          )
-        ),
-        (Math.atan2(v - y, u - x) * 180) / Math.PI
-      )
-    const repeatUnit = (x, y, body, width = 156, h = 54) =>
-      g(
-        x,
-        y,
-        body +
-          rep(2, (i) => g((i - 0.5) * width, 0, p(`M9 ${-h / 2}H0V${h / 2}H9`, teal, 1.75), 180 * i)) +
-          t(width / 2 + 11, h / 2 + 9, 'n', teal)
-      )
-    const ester = (x, y) =>
-      chain(x, y, ['CH₃', 'C', ['O', rust], 'CH₂', 'CH₃'], [], 56) + branch(x - 56, y, 'O', 2, -36, rust)
-    return { fen, linePart, chain, branch, wedge, hiddenBond, repeatUnit, ester }
-  })()
-)
+
 // These small scenes are read twice, first to collect the data, then to
 // inspect a physical argument. The learner can always return to the first view.
 const studyInk = (() => {
@@ -116660,403 +116944,760 @@ const guideOrganic = (() => {
 'use strict'
 ;(() => {
   const {
-    t,
-    l,
-    b,
-    p,
-    g,
-    rep,
-    o,
-    ellipse,
-    drop,
-    arrow,
     ink,
-    teal,
-    rust,
-    sky,
-    pale,
+    edge,
     gray,
+    ivory,
+    teal,
+    mint,
+    fog,
+    ice,
     blue,
-    white,
+    brick,
     warm,
-    lab,
-    split,
-    draw,
-    table,
+    honey,
+    plum,
+    lilac,
+    rep,
+    p,
+    l,
+    o,
+    g,
+    r,
+    dot,
+    t,
+    label,
+    tag,
+    chip,
     dash,
-    guide,
-    box,
+    arrow,
+    dim,
+    brace,
+    grid,
     axis,
-    wire,
-    em,
-    vector,
-    band,
-    solid,
-    aqua,
-    grn,
-    jar,
-    gas,
-    sample,
-    scale,
-    pile,
-    electrode,
-    bridge,
-    chain,
-    branch,
-    repeatUnit,
-  } = guideKit
-  draw(
+    curve,
+    ball,
+  } = islandInk
+
+  const { face, clamp } = benchInk
+  const { vessel, sediment, droplet, strip, salt } = inkLab
+  const { rack } = benchChem
+  const { cos, sin, min } = Math
+  const { read, proof } = studyInk
+
+  const { node, twin, balance, fraction, sign } = guideChem
+  const { species } = inkBonds
+
+  const { part } = guideOrganic
+
+  read(
     'CX11a',
-    '样品中的氯全部由氯化钠提供，回收并称量纯氯化银',
-    () =>
-      rep(2, (i) => {
-        const x = 79 + i * 202
-        return (
-          scale(x, 119, i ? '1.435 g' : '1.000 g') +
-          pile(x, 72, white) +
-          guide(x, 39, i ? '干燥 AgCl' : '含 NaCl 样品')
-        )
-      }) +
-      arrow(131, 57, 228, 57, teal) +
-      guide(181, 46, '追踪 Cl', teal),
-    139
+    '一克样品中只有氯化钠含氯，生成干燥的氯化银一点四三五克',
+    '氯元素守恒，氯化银和氯化钠的物质的量相等。由氯化银反算出氯化钠的质量',
+    (show) => {
+      return (
+        balance(83, 106, '1.000 g', '#c6d3c6', 12) +
+        balance(278, 106, '1.435 g', '#d7e0e1', 20) +
+        sign(146, 68, 214, '沉淀') +
+        tag(84, 26, '原样品', edge) +
+        tag(277, 26, '干燥 AgCl', edge) +
+        rep(2, (j) =>
+          t(
+            83 + j * 195,
+            138,
+            show ? (j ? '0.0100 mol' : 'NaCl  0.585 g') : j ? '143.5 g/mol' : '仅 NaCl 含氯',
+            teal,
+            14
+          )
+        ) +
+        proof(show, '守恒的是氯的物质的量，两次称量的对象不同', '氯化钠质量分数为 0.585 ÷ 1.000 = 58.5%')
+      )
+    }
   )
-  draw(
+  const bar = (x, y, w, c, msg) => chip(x, y, w, 32, c) + t(x + w / 2, y + 21, msg, ink, 14)
+  read(
     'CX11b',
-    '同一溶剂质量下，降温前后饱和盐溶液的溶解度',
-    () =>
-      rep(2, (i) => {
-        const x = 88 + i * 184
-        return (
-          b(x - 44, 66, 88, 52, sky, blue, 0) +
-          b(x - 44, i ? 50.4 : 24.4, 88, i ? 15.6 : 41.6, pale, teal, 0) +
-          guide(x, 98, '水 100 g') +
-          guide(x, i ? 43 : 50, i ? '盐 30 g' : '盐 80 g', teal)
-        )
-      }) +
-      vector(140, 83, 220, 83, '降温', ink) +
-      guide(180, 142, '均按 100 g 水计', gray)
+    '一百八十克饱和溶液在降温中没有损失水，溶解度由八十降至三十',
+    '以一百克水为基准，降温后溶液只能保留三十克溶质，剩余五十克以无水盐形式析出',
+    (show) => {
+      return (
+        t(179, 21, '溶解度按每 100 g 水计算', edge, 14) +
+        bar(45, 34, 150, ice, '水 100 g') +
+        bar(195, 34, 120, warm, '盐 80 g') +
+        arrow(120, 71, 120, 101, teal, 2) +
+        label(164, 91, '降温', teal, 13) +
+        bar(45, 109, 150, ice, '水 100 g') +
+        (show
+          ? bar(195, 109, 45, warm, '30 g') +
+            bar(240, 109, 75, fog, '50 g') +
+            label(218, 89, '溶解', edge, 13) +
+            label(279, 89, '析出', teal, 13)
+          : bar(195, 109, 120, ivory, '溶解量与析出量？')) +
+        proof(show, '原液与水的质量不同，原液共 180 g', '水的质量不变，析出的无水晶体为 80 − 30 = 50 g')
+      )
+    }
   )
-  draw(
+  read(
     'CX11c',
-    '降温后无水盐随母液和水合晶体分配，给出各自的含盐百分数',
-    () =>
-      jar(82, 109, 99, 76, sky) +
-      guide(83, 87, '含盐 30%') +
-      guide(83, 134, '100 g') +
-      rep(2, (i) => {
-        const y = 37 + i * 73
-        return arrow(145, 74, 197, y, gray) + lab(267, y, i ? '晶体　60%' : '母液　20%', 119, !!i)
-      })
+    '原溶液一百克含三十克无水盐，析出含盐百分之六十的晶体，母液含盐百分之二十',
+    '晶体既带走无水盐又带走水，设晶体质量为 x 克，分别计算母液中盐和母液总质量',
+    (show) => {
+      return (
+        vessel(72, 121, 100, 104, 0.74, 'water', sediment(3, 100, 94, 27, '#53afcf')) +
+        label(72, 63, '母液 20%', edge, 14) +
+        label(72, 111, '晶体 60%', ink, 14) +
+        t(71, 142, show ? '晶体 x g' : '晶体质量？', teal, 14) +
+        t(244, 29, '原溶液 100 g', edge, 15) +
+        (show
+          ? fraction(214, 87, '30 − 0.60x', '100 − x', 108, ink) + t(304, 91, '= 0.20', teal, 14)
+          : part(243, 72, '无水盐 30 g', brick, warm, 147) + part(243, 117, '水 70 g', blue, ice, 147)) +
+        proof(show, '晶体带走了哪些成分？图中体积不作比较', '解得 x = 25，晶体中有 15 g 无水盐和 10 g 水')
+      )
+    }
   )
-  draw(
+  read(
     'CX11d',
-    '以底端为高度零点，分别标出原点、斑点中心和溶剂前沿',
-    () =>
-      b(114, 10, 84, 126, '#f7f6ed', gray, 1) +
-      l(114, 24, 198, 24, blue) +
-      l(114, 114, 198, 114, ink, 1.3) +
-      ellipse(156, 69, 13, 7, grn, teal) +
-      rep(4, (i) => {
-        const y = 129 - [0, 15, 60, 105][i]
-        return (
-          guide(76, y + 4 + (i === 0 ? 6 : i === 1 ? -4 : 0), [0, 1, 4, 7][i] + ' cm') +
-          dash(98, y, 114, y) +
-          guide(
-            268,
-            y + 4 + (i === 0 ? 6 : i === 1 ? -4 : 0),
-            ['底端', '起始线', '斑点中心', '溶剂前沿'][i]
-          ) +
-          dash(198, y, 223, y)
-        )
-      }) +
-      dash(130, 69, 197, 69, teal)
+    '从底端读出起始线一点零厘米、斑点中心四厘米、溶剂前沿七厘米',
+    '以起始线为共同零点，斑点移动三厘米，前沿移动六厘米，两者比值为零点五',
+    (show) => {
+      const Y = (n) => 142 - 18 * n
+      return (
+        face(51, 6, 86, 137, 'sand', ivory) +
+        rep(8, (j) => l(38, Y(j), 50, Y(j), gray, 1.25) + t(26, Y(j) + 4, '' + j, gray, 13)) +
+        l(54, Y(1), 134, Y(1), ink, 1.7) +
+        dash(54, Y(7), 134, Y(7), blue, 2.3) +
+        o(91, Y(4), 10, lilac, plum, 1.4) +
+        dot(91, Y(4), 3, plum) +
+        rep(3, (k) => {
+          const y = Y(1 + k * 3)
+          return (
+            dash(k === 1 ? 96 : 135, y, 246, y, gray) +
+            label(293, y + 5, ['起始线', '斑点中心', '溶剂前沿'][k], edge, 13)
+          )
+        }) +
+        (show
+          ? dim(161, Y(4), 161, Y(1), plum) +
+            dim(219, Y(7), 219, Y(1), blue) +
+            label(161, 106, '3 cm', plum, 13) +
+            label(219, 47, '6 cm', blue, 13)
+          : t(187, 63, '单位 cm', edge, 13)) +
+        proof(show, '刻度从底端量起，移动距离应从哪条线量起？', '两段都从起始线量起，比移值为 3 ÷ 6 = 0.50')
+      )
+    }
   )
-  draw(
+  read(
     'CX11e',
-    '同一吸收管方案，主实验和空白对照的增重不同',
-    () =>
-      rep(2, (i) => {
-        const x = 90 + i * 180
-        return (
-          guide(x, 24, i ? '空白对照' : '主实验') +
-          g(
-            x,
-            74,
-            p('M-41 -27V17Q-41 28 -27 28H27Q41 28 41 17V-27', teal, 16) +
-              p('M-41 -27V17Q-41 28 -27 28H27Q41 28 41 17V-27', pale, 12) +
-              p('M-57 -38H-41V-20M41 -20V-38H57', ink, 2)
-          ) +
-          guide(x, 131, i ? '＋0.08 g' : '＋0.96 g')
+    '吸收管总增重零点九六克，空白条件下也能增重零点零八克',
+    '扣除水等造成的相同增重，二氧化碳的质量为零点八八克，再除以摩尔质量',
+    (show) => {
+      return (
+        rep(2, (j) => {
+          const y = 43 + 69 * j
+          return (
+            t(55, y + 5, j ? '空白对照' : '样品组', edge, 14) +
+            face(103, y - 17, j ? 19 : 228, 33, 'slate', j ? warm : ice) +
+            (show && !j ? r(105, y - 15, 17, 29, honey) : '') +
+            label(j ? 176 : 260, y + 5, j ? '0.08 g' : '0.96 g', ink, 14)
+          )
+        }) +
+        (show ? dash(122, 22, 122, 134, brick, 1.5) + brace(126, 77, 329, '0.88 g', teal, 21) : '') +
+        proof(
+          show,
+          '两组条件相同，如何扣除水等造成的增重？',
+          'CO₂ 的质量为 0.88 g，除以 44 g/mol 得 0.020 mol'
         )
-      }) + split()
+      )
+    }
   )
-  draw(
+  read(
     'CX12a',
-    '已知晶胞体积和其中的化学式单元数，用密度建立质量关系',
-    () =>
-      p('M51 50H125V124H51ZM51 50L86 23H160V97L125 124M125 50L160 23', teal) +
-      p('M51 124L86 97H160M86 97V23', gray, 1.3, 'none', '4 3') +
-      guide(264, 38, 'Z＝2') +
-      guide(264, 71, 'ρ＝2.0 g/cm³') +
-      guide(264, 104, 'V＝1.0×10⁻²² cm³')
+    '一晶胞中有两个化学式单元。已知密度和体积，按每摩尔化学式单元六十克反推阿伏加德罗常数',
+    '用密度乘体积求单胞质量。两摩尔化学式单元的总质量除以一个晶胞的质量',
+    (show) => {
+      const box = inkCrystal.layout(20, 119, 82)
+      return (
+        box.rack +
+        part(67, 80, '2 个单元', teal, ivory, 76, 13) +
+        t(82, 142, 'V = 1.0 × 10⁻²² cm³', edge, 13) +
+        (show
+          ? t(248, 30, '单胞质量 = ρV', edge, 15) +
+            fraction(242, 93, '2 × 60 g/mol', '2.0 × 10⁻²² g', 147, teal)
+          : part(247, 52, 'ρ = 2.0 g/cm³', blue, ice, 160, 16) +
+            part(247, 103, 'M = 60 g/mol', edge, ivory, 160, 16)) +
+        proof(show, '示意每胞所含单元总数，不推定晶胞的真实形状', '每摩尔约有 6.0 × 10²³ 个化学式单元')
+      )
+    }
   )
-  table(
+  read(
     'CX12b',
-    '一比一配位体系，记录初始和平衡浓度',
-    ['mol/L', 'M', 'L', 'ML'],
-    [
-      ['初始', '0.020', '0.020', '0'],
-      ['平衡', '？', '？', '0.010'],
-    ]
+    '金属离子 M 与配体 L 按一比一配位，混合后两者起始浓度相同',
+    '平衡时两种游离粒子的浓度均为零点零一零摩尔每升，分母是两项游离浓度的乘积',
+    (show) => {
+      return (
+        rep(2, (j) => {
+          const x = 91 + j * 178
+          return (
+            face(x - 78, 12, 156, 100, 'slate', ice) +
+            (j && !show
+              ? t(x, 45, '游离 M 和 L？', edge, 14)
+              : rep(j ? 2 : 4, (k) =>
+                  rep(2, (m) => node(x - 57 + k * 36, 37 + m * 46, m ? 'L' : 'M', 13, m ? 'jade' : 'azure'))
+                )) +
+            (j
+              ? rep(2, (k) => {
+                  const u = x + (show ? 18 : -52) + k * (show ? 36 : 73)
+                  return (
+                    l(u, show ? 44 : 74, u + (show ? 0 : 28), show ? 81 : 74, ink, 2) +
+                    node(u, show ? 44 : 74, 'M', 12, 'azure') +
+                    node(u + (show ? 0 : 28), show ? 81 : 74, 'L', 12, 'jade')
+                  )
+                })
+              : '') +
+            t(x, 138, j ? '平衡 ML 0.010' : '起始各 0.020', edge, 14)
+          )
+        }) + proof(show, '浓度单位为 mol/L，按 M + L ⇌ ML 计数', 'K = 0.010 ÷ (0.010 × 0.010) = 100')
+      )
+    }
   )
-  draw(
+  read(
     'CX12c',
-    '由两片纯铜和不同浓度的铜离子溶液构成的浓差电池',
-    () =>
-      wire('M74 41V21H286V41') +
-      em(180, 21, 'A', 14) +
-      rep(2, (i) => {
-        const x = 74 + i * 212
-        return (
-          jar(i ? 263 : 97, 122, 114, 60, i ? aqua : sky) +
-          electrode(x, 37, 'Cu', '#f8bc87', 30) +
-          guide(i ? 263 : 97, 143, i ? '1.0 mol/L' : '0.010 mol/L')
-        )
-      }) +
-      bridge(),
-    156
+    '两支铜电极分别插入不同浓度的铜盐溶液，用盐桥连通，判断初始放电时铜沉积的位置',
+    '稀侧铜失电子进入溶液，浓侧铜离子得电子沉积，电流使两侧浓度差减小',
+    (show) => {
+      return (
+        rep(2, (k) => {
+          const x = k ? 303 : 57
+          return (
+            vessel(k ? 273 : 87, 122, 117, 69, 0.7, k ? 'cu' : 'water', '', false) +
+            strip(x - 13, 37, 26, 72, 'clay') +
+            clamp(x, 32, 0.92) +
+            label(x, 59, 'Cu', ink, 14) +
+            label(k ? 270 : 87, 144, (k ? '1.0' : '0.010') + ' mol/L', edge, 14) +
+            (show
+              ? label(k ? 283 : 77, 98, k ? '析出 Cu' : 'Cu 溶出', k ? teal : brick, 13)
+              : label(k ? 279 : 80, 101, 'Cu²⁺', blue, 14))
+          )
+        }) +
+        p('M57 30V19H303V30', ink, 2.4) +
+        o(180, 19, 14, ivory, ink, 2) +
+        t(180, 24, 'A', ink, 14) +
+        salt(119, 99, 241, 46) +
+        t(180, 92, '盐桥', edge, 13) +
+        (show
+          ? rep(
+              2,
+              (k) =>
+                arrow(84 + k * 124, 19, 143 + k * 124, 19, brick, 2.5) +
+                label(115 + k * 124, 39, 'e⁻', brick, 13)
+            )
+          : '') +
+        proof(show, '两极材料相同，图中浓度均为 Cu²⁺ 浓度', '浓侧 Cu²⁺ 得电子析出 Cu，铜片质量增加')
+      )
+    }
   )
-  draw(
+
+  read(
     'CX13a',
-    '从碳酸氢钠得到纯碱，按纯物质质量计算',
-    () =>
-      rep(2, (i) => {
-        const x = 78 + i * 204
-        return sample(x, 91, i ? 'Na₂CO₃' : 'NaHCO₃', 98, 50, !!i) + guide(x, 121, i ? '？ kg' : '168 kg')
-      }) + vector(142, 65, 216, 65, '分解', rust),
-    139
+    '一百六十八千克碳酸氢钠完全分解，产物有纯碱和两种挥发性产物',
+    '按钠元素守恒，两摩尔碳酸氢钠对应一摩尔碳酸钠，得到一百零六千克纯碱',
+    (show) => {
+      return (
+        rep(2, (j) => {
+          const y = 40 + 72 * j
+          return (
+            chip(12, y - 27, 124, 54, ice) +
+            node(37, y, 'Na⁺', 16, 'azure') +
+            species(91, y, 'HCO₃⁻', edge, 15) +
+            arrow(145, y, 196, 76, teal, 1.9)
+          )
+        }) +
+        tag(75, 81, '共 168 kg', blue, 14, 93) +
+        (show
+          ? chip(211, 32, 126, 71, fog) +
+            rep(2, (j) => node(235, 51 + 32 * j, 'Na⁺', 15, 'azure')) +
+            species(295, 68, 'CO₃²⁻', ink, 16) +
+            t(276, 134, '1 kmol · 106 kg', teal, 15)
+          : t(275, 66, 'Na₂CO₃', ink, 18) + t(275, 100, '? kg', teal, 16)) +
+        proof(show, '只追踪钠元素，省略 CO₂ 和水', '两份 NaHCO₃ 对应一份 Na₂CO₃，理论产量 106 kg')
+      )
+    }
   )
-  draw(
+  read(
     'CX13b',
-    '稳态下杂质随新料进入，只由排出液离开',
-    () =>
-      box(181, 99, '装置', 74, 66) +
-      arrow(23, 66, 143, 66, gray) +
-      vector(219, 66, 335, 66, '排出液', teal) +
-      guide(82, 50, '新料') +
-      guide(80, 99, '杂质 2 kg/h') +
-      guide(273, 99, '含杂质 5%') +
-      guide(180, 135, '杂质不反应')
+    '每小时进入两千克杂质，经过循环和排出两个支路，稳态下只靠排出液带走杂质',
+    '把循环管路算在系统内部，每小时流出的杂质质量等于每小时进入的杂质质量',
+    (show) => {
+      return (
+        (show ? p('M130 13H273V143H130Z', teal, 1.8, fog, '5 4') : '') +
+        face(161, 30, 74, 70, 'slate', ice) +
+        rep(9, (k) => ball(177 + (k % 3) * 21, 46 + Math.floor(k / 3) * 16, 5, k % 3 ? 'slate' : 'sand')) +
+        arrow(21, 73, 161, 73, blue, 2.3) +
+        t(65, 34, '杂质流入', edge, 14) +
+        t(65, 56, '2 kg/h', blue, 14) +
+        arrow(234, 73, 347, 73, brick, 2.3) +
+        t(307, 37, '排出液', edge, 14) +
+        t(309, 57, '含杂质 5%', brick, 13) +
+        p('M258 73V127H143V73', edge, 2) +
+        dot(258, 73, 3, ink) +
+        arrow(165, 127, 145, 127, edge) +
+        label(206, 132, '循环', edge, 13) +
+        t(314, 103, show ? '40 kg/h' : 'F', brick, 15) +
+        proof(show, '稳态下，哪些杂质真正离开了整个系统？', '循环液留在框内，杂质流量满足 0.05F = 2')
+      )
+    }
   )
-  draw(
+  read(
     'CX13c',
-    '尼龙六六的重复单元，注意括号下标和两个酰胺羰基',
-    () =>
-      repeatUnit(
-        176,
-        63,
-        l(-157, 14, 157, 14) +
-          chain(0, 14, ['NH', '(CH₂)₆', 'NH', 'C', '(CH₂)₄', 'C'], [], 51) +
-          branch(25.5, 14, 'O', 2, -37, rust) +
-          branch(127.5, 14, 'O', 2, -37, rust),
-        284,
-        90
-      ) + guide(180, 140, '尼龙-66')
+    '尼龙六六由己二胺和己二酸缩聚而来，找出一个链节所含的碳',
+    '六个亚甲基来自己二胺，四个亚甲基和两个羰基碳来自己二酸，合计十二个碳',
+    (show) => {
+      return (
+        rep(2, (k) => {
+          const y = 40 + 70 * k
+          return (
+            chip(11, y - 30, 338, 61, k ? ice : ivory) +
+            t(55, y + 5, k ? '己二酸' : '己二胺', edge, 14) +
+            (!show
+              ? t(218, y + 6, k ? 'HOOC—(CH₂)₄—COOH' : 'H₂N—(CH₂)₆—NH₂', ink, 16)
+              : rep(6, (j) => node(112 + 34 * j, y, 'C', 13, k && (!j || j === 5) ? 'clay' : 'slate')) +
+                t(315, y + 6, '6 C', teal, 14))
+          )
+        }) +
+        proof(
+          show,
+          '一个理想重复单元各取一份，失水会带走碳吗？',
+          '不能漏数己二酸的两个羰基碳，合计 6 + 6 = 12'
+        )
+      )
+    }
   )
-  draw(
+  read(
     'CX14a',
-    '吸光度校准线不经过原点，标出稀释样读数',
-    () =>
-      axis(63, 125, 301, 18, '', 'A') +
-      l(63, 120, 286, 30.8, teal, 2.5) +
-      dash(63, 40, 263, 40) +
-      o(263, 40, 4, warm, rust) +
-      guide(35, 46, '0.34', rust) +
-      guide(137, 31, '稀释 5 倍') +
-      guide(203, 103, 'A＝0.040c＋0.020') +
-      guide(305, 143, 'c / (mg/L)'),
-    154
+    '水样稀释五倍，测得吸光度零点三四。校准直线纵截距不为零',
+    '先在校准直线上找到稀释液对应的浓度，再乘五还原为原样浓度',
+    (show) => {
+      const X = (a) => 48 + 15 * a,
+        Y = (b) => 133 - 235 * b
+      return (
+        grid(48, Y(0.4), 150, 94, 15, 23.5) +
+        axis(48, 133, 215, 13, 'c', 'A') +
+        l(48, Y(0.02), 198, Y(0.42), blue, 2.5) +
+        rep(3, (j) => t(X(j * 5), 149, String(j * 5), edge, 13)) +
+        t(23, Y(0.34) + 4, '0.34', brick, 13) +
+        dash(48, Y(0.34), X(8), Y(0.34), brick, 1.9) +
+        dot(X(8), Y(0.34), 4, brick) +
+        t(275, 26, 'A = 0.040c + 0.020', edge, 13) +
+        (show
+          ? dash(X(8), Y(0.34), X(8), 133, brick, 2) +
+            label(X(8), 148, '8', brick, 14) +
+            t(286, 65, '稀释液 8', blue, 14) +
+            t(286, 102, '原样 40', teal, 14)
+          : t(289, 77, '稀释 5 倍', teal, 14)) +
+        t(284, 137, 'c 用 mg/L', edge, 13) +
+        proof(show, '先读出被测液浓度，再还原稀释前的浓度', '先扣截距再除斜率，原样浓度为 8 × 5 = 40 mg/L')
+      )
+    }
   )
-  draw(
+  read(
     'CX14b',
-    '先加入定量盐酸，再用标准碱测量反应剩余的酸',
-    () =>
-      lab(78, 69, '10.0 mmol HCl', 128) +
-      rep(2, (i) => {
-        const y = 35 + i * 68
-        return arrow(148, 69, 222, y, gray) + lab(282, y, i ? '剩余酸' : '样品消耗', 101, !!i)
-      }) +
-      arrow(161, 123, 220, 108, rust) +
-      guide(101, 138, 'NaOH 滴定', rust)
+    '共加入十毫摩尔盐酸，剩余部分用十五毫升零点二摩尔每升的氢氧化钠恰好中和',
+    '剩余盐酸为三毫摩尔，总量减去剩余量，样品消耗七毫摩尔盐酸',
+    (show) => {
+      return (
+        brace(30, 36, 330, '起始 HCl  10.0 mmol', edge, -13) +
+        (show
+          ? bar(30, 45, 210, ice, '样品消耗 7.00 mmol') + bar(240, 45, 90, warm, '剩 3.00')
+          : bar(30, 45, 300, ice, '样品消耗 + 剩余')) +
+        t(119, 114, 'NaOH  0.200 mol/L', edge, 15) +
+        t(119, 138, '用量 15.0 mL', edge, 14) +
+        arrow(203, 116, 260, 116, teal, 2) +
+        t(302, 122, '余酸', teal, 15) +
+        (show ? arrow(300, 104, 300, 82, brick, 2) : '') +
+        proof(show, '滴定读数对应哪一段酸？', '余酸 15.0 × 0.200 = 3.00 mmol，从总量中扣除')
+      )
+    }
   )
-  table(
+  read(
     'CX14c',
-    '比较膜处理的进水和透过液数据，两种指标采用不同的基准',
-    ['测量项', '进水', '透过液'],
-    [
-      ['体积 / L', '100', '60'],
-      ['浓度 / (mg/L)', '50', '5'],
-    ]
+    '进水一百升，得到透过液六十升，分别给出两侧溶质浓度',
+    '浓度从五十降至五，降低百分之九十。透过体积占进水体积的百分之六十',
+    (show) => {
+      return (
+        rep(2, (k) => {
+          const x = 77 + k * 206
+          return (
+            face(x - 64, 19, 128, 114, 'slate', ice) +
+            t(x, 42, k ? '透过液' : '进水', edge, 15) +
+            part(x, 71, k ? '5 mg/L' : '50 mg/L', show ? teal : edge, ivory, 99, 15) +
+            part(x, 108, k ? '60 L' : '100 L', show ? blue : edge, ivory, 99, 15)
+          )
+        }) +
+        (show
+          ? sign(148, 71, 210, '降 90%') +
+            arrow(148, 108, 210, 108, blue, 2) +
+            t(178, 131, '占 60%', blue, 13)
+          : strip(172, 26, 16, 101, 'slate') +
+            arrow(146, 76, 213, 76, teal, 2.8) +
+            label(181, 149, '膜', edge, 13)) +
+        proof(show, '截留率看浓度，水回收率看体积', '截留率为 1 − 5/50，水回收率为 60/100')
+      )
+    }
   )
-  draw(
+  read(
     'CX21a',
-    '营养标签按每一百克列出钠含量，实际只取一半样品',
-    () =>
-      b(23, 24, 152, 97, white, ink) +
-      band(24, 24, 150, 36, pale) +
-      guide(99, 48, '模拟标签 / 每 100 g') +
-      guide(99, 95, '钠　230 mg') +
-      arrow(189, 73, 222, 73, teal) +
-      sample(280, 97, '50 g', 92) +
-      guide(277, 128, 'NaCl ？', rust)
+    '食品标签标注每一百克含钠二百三十毫克，实际取样五十克',
+    '先按取样量折算钠质量，再乘以氯化钠与钠的摩尔质量之比，得到对应的食盐质量',
+    (show) => {
+      return (
+        face(21, 10, 158, 130, 'slate', ivory) +
+        t(100, 36, '营养成分表', ink, 16) +
+        l(33, 48, 167, 48, edge, 2.8) +
+        t(100, 72, '每 100 g', edge, 15) +
+        l(33, 84, 167, 84, gray, 1.3) +
+        t(100, 116, '钠    230 mg', blue, 16) +
+        sign(192, 81, 239, '取一半') +
+        t(292, 38, '取 50 g', ink, 15) +
+        t(291, 81, show ? '钠 115 mg' : '钠 ? mg', blue, 15) +
+        t(286, 121, show ? '盐约 293 mg' : '盐 ? mg', teal, 14) +
+        proof(show, '假定钠均来自 NaCl，标签中给的是钠质量', '食盐质量约为 115 × 58.5 ÷ 23 ≈ 293 mg')
+      )
+    }
   )
-  draw(
+  read(
     'CX21b',
-    '拌水后的水泥试样置于持续潮湿的环境中',
-    () =>
-      rep(2, (i) => {
-        const x = 86 + 190 * i
-        return (
-          drop(x - 18, 30) +
-          drop(x + 15, 39) +
-          p(`M${x - 48} 75l30 -18h68v26l-32 18h-66Z`, gray, 1.6, i ? solid : pale) +
-          p(`M${x - 48} 75h66v26M${x + 18} 75l32 -18`, gray, 1.4) +
-          guide(x, 129, i ? '逐渐硬化' : '已拌水')
-        )
-      }) + vector(143, 77, 216, 77, '潮湿', blue)
+    '拌水后的水泥试样保持潮湿，仍能逐渐硬化',
+    '保湿条件下，水泥可与水反应形成水化产物，逐渐填充孔隙并联结颗粒',
+    (show) => {
+      return (
+        rep(2, (k) => {
+          const x = 81 + k * 198
+          return (
+            face(x - 64, 46, 128, 71, 'slate', ice) +
+            rep(5, (j) => droplet(x - 48 + j * 24, 23, 'water', 0.7)) +
+            (k && show ? rep(10, (j) => p(`M${x - 52 + 11 * j} 106l5 -22l-4 -17l7 -11`, teal, 4)) : '') +
+            rep(15, (j) =>
+              ball(x - 44 + 22 * (j % 5) + 4 * cos(j), 63 + 19 * Math.floor(j / 5), 7 + (j % 3), 'slate')
+            ) +
+            t(x, 141, k ? '保持潮湿，仍硬化' : '拌水后', edge, 14)
+          )
+        }) +
+        arrow(154, 85, 205, 85, teal, 2.3) +
+        proof(show, '潮湿环境中水泥仍会硬化，怎样解释这个现象？', '水参与水化反应，水化产物将颗粒联结起来')
+      )
+    }
   )
-  draw(
+  read(
     'CX21c',
-    '测试室体积固定，先后测量同种物质的浓度',
-    () =>
-      b(40, 21, 280, 111, white, ink) +
-      guide(180, 46, '测试室　50 m³') +
-      lab(113, 85, '0.12 mg/m³', 104) +
-      arrow(173, 85, 187, 85, gray) +
-      lab(247, 85, '0.04 mg/m³', 104, true)
+    '同一间五十立方米的测试室，测量到挥发物浓度从零点一二降至零点零四毫克每立方米',
+    '按两次浓度差乘体积，室内空气中该物质的净减少量为四毫克',
+    (show) => {
+      return (
+        rep(2, (k) => {
+          const x = 80 + k * 200
+          return (
+            face(x - 68, 34, 136, 81, 'slate', ice) +
+            rep(k ? 5 : 15, (j) =>
+              ball(
+                x - 47 + 23 * (j % 5),
+                k ? 72 + 20 * sin(j * 3.8) : 51 + 23 * Math.floor(j / 5),
+                4.9,
+                'iris'
+              )
+            ) +
+            t(x, 22, k ? '0.04 mg/m³' : '0.12 mg/m³', plum, 15) +
+            t(x, 141, show ? (k ? '2.0 mg' : '6.0 mg') : '50 m³', edge, 14)
+          )
+        }) +
+        arrow(155, 76, 205, 76, teal, 2.2) +
+        proof(show, '两次测量均匀混合，紫点数代表相对含量', '空气中净少了 4.0 mg，不能据此确定总释放量')
+      )
+    }
   )
-  draw(
+
+  read(
     'CX22a',
-    '液化空气中两种组分的沸点不同，选择分离方法',
-    () =>
-      jar(86, 115, 85, 83, sky) +
-      guide(86, 90, '液化空气') +
-      rep(2, (i) => {
-        const y = 35 + i * 73
-        return (
-          arrow(142, 73, 219, y, gray) + gas(271, y, i ? 'O₂' : 'N₂', i ? sky : pale, i ? blue : teal, 86, 45)
+    '液态空气中含氮分子和氧分子，依据挥发性不同加以分离',
+    '氮气的沸点更低，较易进入气相。反复汽化和冷凝可富集不同组分',
+    (show) => {
+      return (
+        vessel(
+          63,
+          131,
+          96,
+          109,
+          0.73,
+          'water',
+          rep(8, (j) => twin(22 + (j % 2) * 49, 45 + 16 * (j >> 1), j % 3 ? 'N' : 'O', 7, 20)),
+          false
+        ) +
+        label(63, 46, '液态空气', edge, 14) +
+        arrow(122, 77, 182, 77, teal, 1.9) +
+        face(177, 14, 51, 121, 'slate', ice) +
+        (show
+          ? rep(5, (j) => strip(179 + (j % 2) * 10, 34 + 19 * j, 36, 4, 'slate'))
+          : label(202, 81, '?', edge, 20)) +
+        rep(2, (j) => {
+          const y = 34 + j * 81
+          return (
+            arrow(228, y, 262, y, edge, 1.8) +
+            (show
+              ? twin(287, y, j ? 'O' : 'N', 9) + t(326, y + 5, j ? 'O₂' : 'N₂', ink, 16)
+              : t(298, y + 5, '?', edge, 16))
+          )
+        }) +
+        proof(
+          show,
+          '两种分子的沸点不同，分离后分子组成变了吗？',
+          '氮气沸点较低，塔顶富氮，塔底富氧，属于分馏'
         )
-      }) +
-      guide(170, 24, '沸点不同')
+      )
+    }
   )
-  draw(
+  read(
     'CX22b',
-    '给出废料与产品的铜质量分数，区别于中间回收率',
-    () =>
-      rep(2, (i) => {
-        const x = 72 + 216 * i
-        return (
-          sample(x, 96, i ? '含铜 96%' : '含铜 24%', 97, 53, !!i) +
-          guide(x, 128, i ? '产品 ？ kg' : '废料 500 kg')
+    '废料含铜百分之二十四，回收其中百分之九十的铜，产品纯度为百分之九十六',
+    '先算原料含铜一百二十千克，再算出回收铜一百零八千克，占产品质量的百分之九十六',
+    (show) => {
+      return (
+        rep(2, (j) => {
+          const x = 74 + j * 212
+          return (
+            t(x, 22, j ? '回收产品' : '废料 500 kg', edge, 14) +
+            face(x - 50, 36, 100, 68, 'slate', ivory) +
+            rep(25, (k) =>
+              ball(
+                x - 36 + 18 * (k % 5),
+                47 + 11 * Math.floor(k / 5),
+                5.2,
+                k < (j ? 24 : 6) ? 'clay' : 'slate'
+              )
+            ) +
+            t(x, 132, show ? (j ? '铜 108 kg' : '铜 120 kg') : j ? '含铜 96%' : '含铜 24%', brick, 14)
+          )
+        }) +
+        sign(136, 72, 224, '回收 90%', '按铜计') +
+        proof(
+          show,
+          '橙色份额表示铜的质量分数，两框的总质量不同',
+          '回收铜质量除以产品纯度，108 ÷ 0.96 = 112.5 kg'
         )
-      }) + vector(128, 72, 233, 72, '铜回收率 90%'),
-    145
+      )
+    }
   )
-  draw(
+  read(
     'CX23a',
-    '两股水流在汇合处混合，流量不同，混合时不反应',
-    () =>
-      rep(2, (i) => {
-        const y = 34 + 74 * i
-        return (
-          t(85, y, i ? '3 L/s' : '1 L/s', i ? blue : teal) +
-          guide(85, y + 20, i ? '2 mg/L' : '10 mg/L') +
-          arrow(131, y + 6, 211, 76, i ? blue : teal, i ? 5 : 1.8)
-        )
-      }) + vector(215, 76, 325, 76, '合流 ？', ink)
+    '两支水流的流量和浓度都不同，求无反应时混合水样的浓度',
+    '一秒内共流入四升水，溶质共十六毫克。总质量除以总体积求合流浓度',
+    (show) => {
+      return (
+        rep(2, (k) => {
+          const y = 44 + 72 * k
+          return (
+            chip(10, y - 27, 147, 54, k ? ice : fog) +
+            t(83, y - 5, k ? '3 L/s' : '1 L/s', edge, 15) +
+            t(83, y + 18, show ? (k ? '6 mg/s' : '10 mg/s') : k ? '2 mg/L' : '10 mg/L', teal, 15) +
+            p(`M157 ${y}h39v${k ? -36 : 36}`, k ? blue : teal, k ? 9 : 3)
+          )
+        }) +
+        arrow(194, 80, 249, 80, edge, 6, 12) +
+        (show ? fraction(300, 80, '16 mg/s', '4 L/s', 85, teal) : label(298, 85, '? mg/L', blue, 16)) +
+        proof(show, '按相同时间计算，粗管流量为细管的 3 倍', '按流量加权，(10 × 1 + 2 × 3) ÷ 4 = 4 mg/L')
+      )
+    }
   )
-  table(
+  read(
     'CX23b',
-    '区分固定制造排放与每次使用产生的排放',
-    ['方案', '一次性', '重复使用'],
-    [
-      ['固定项', '无', '80 g'],
-      ['每次新增', '12 g', '2 g'],
-    ]
-  )
-  table(
-    'CX31a',
-    '不同催化剂的活性位数量和每分钟产量',
-    ['催化剂', '甲', '乙'],
-    [
-      ['活性位 / mmol', '2', '3'],
-      ['每分钟 / mmol', '12', '15'],
-    ]
-  )
-  draw(
-    'CX31b',
-    '在信号轴上从空白均值向上增加三个标准差',
-    () =>
-      arrow(38, 81, 331, 81, ink) +
-      rep(4, (i) => l(74 + i * 70, 74, 74 + i * 70, 88, i === 3 ? rust : teal, 2)) +
-      rep(3, (i) => guide(109 + i * 70, 65, '＋σ', teal)) +
-      guide(74, 109, '均值 0.020') +
-      guide(284, 109, '阈值 ？', rust) +
-      guide(180, 32, 'σ＝0.003'),
-    131
-  )
-  draw(
-    'CX32a',
-    '同一份溶液吸附前后体积不变，吸附材料质量已知',
-    () =>
-      rep(2, (i) => {
-        const x = 78 + i * 204
+    '一次性方案每次排放十二克，另一方案制造排放八十克，每次清洗排放两克',
+    '比较相同次数的总排放，两条直线在使用八次时相交。第九次重复方案才更低',
+    (show) => {
+      if (!show)
         return (
-          jar(x, 113, 94, 79, i ? pale : sky) +
-          guide(x, 83, i ? '12 mg/L' : '60 mg/L') +
-          guide(x, 137, '0.50 L')
+          rep(2, (k) => {
+            const y = 40 + 73 * k
+            return (
+              chip(15, y - 30, 330, 61, k ? ice : ivory) +
+              t(68, y + 5, k ? '重复使用' : '一次性', edge, 15) +
+              t(219, y + 5, k ? '制造 80 g，每次洗涤 2 g' : '每次 12 g', k ? blue : brick, 14)
+            )
+          }) + proof(false, '比较同样使用 n 次产生的总排放量', '')
         )
-      }) +
-      vector(135, 78, 225, 78, '吸附') +
-      guide(180, 101, '材料 2.0 g')
+      const X = (n) => 47 + 14 * n,
+        Y = (m) => 129 - 0.67 * m
+      return (
+        axis(47, 129, 228, 10, 'n', 'g') +
+        l(X(0), Y(0), X(12), Y(144), brick, 2.4) +
+        l(X(0), Y(80), X(12), Y(104), blue, 2.4) +
+        t(26, Y(80) + 4, '80', blue, 13) +
+        dash(X(8), Y(96), X(8), 129, edge) +
+        dot(X(8), Y(96), 4, ink) +
+        t(X(8), 146, '8', ink, 13) +
+        label(293, 30, '总排放量', edge, 14) +
+        t(293, 64, '12n', brick, 16) +
+        t(293, 98, '80 + 2n', blue, 16) +
+        proof(true, '', '80 + 2n ＜ 12n，使用 8 次时相等，至少用 9 次')
+      )
+    }
   )
-  draw(
+  read(
+    'CX31a',
+    '相同条件下两种催化剂单位时间的产物量和活性位点数都不同',
+    '各用每分钟生成量除以活性位的量，甲为六，乙为五，按位点比较甲更快',
+    (show) => {
+      return (
+        rep(2, (k) => {
+          const x = 90 + k * 180,
+            n = 2 + k,
+            m = k ? 5 : 6
+          return (
+            face(x - 79, 10, 158, 133, 'slate', ivory) +
+            t(x, 30, k ? '乙 · 3 mmol 位点' : '甲 · 2 mmol 位点', edge, 14) +
+            rep(n, (j) => {
+              const u = x + (j - (n - 1) / 2) * 43
+              return (
+                ball(u, 100, 10, 'clay') +
+                (show
+                  ? rep(m, (i) => ball(u + ((i % 2) - 0.5) * 13, 51 + 14 * Math.floor(i / 2), 5.5, 'jade'))
+                  : '')
+              )
+            }) +
+            (!show ? t(x, 65, (k ? '15' : '12') + ' mmol/min', teal, 15) : '') +
+            t(x, 134, show ? (k ? '5 min⁻¹' : '6 min⁻¹') : '每分钟生成量', edge, 14)
+          )
+        }) +
+        proof(show, '条件相同，两种催化剂投入的活性位总量不同', '按每摩尔位点比较，12 ÷ 2 ＞ 15 ÷ 3，甲更快')
+      )
+    }
+  )
+  read(
+    'CX31b',
+    '空白平均信号零点零二零，标准差零点零零三。题定阈值为均值加三倍标准差',
+    '从空白均值开始，向右移动三个相同的标准差，得到零点零二九',
+    (show) => {
+      const X = (n) => 125 + 56 * n
+      return (
+        face(16, 10, 328, 136, 'slate', ivory) +
+        arrow(28, 101, 336, 101, ink, 1.8) +
+        curve((z) => [X(z), 101 - 65 * Math.exp((-z * z) / 2)], -1.7, 3.5, blue, 2.3) +
+        dash(125, 30, 125, 102, blue) +
+        t(125, 126, '0.020', blue, 14) +
+        rep(show ? 3 : 1, (j) => dim(X(j), 66, X(j + 1), 66, teal)) +
+        label(X(show ? 1.5 : 0.5), 57, show ? '3 × 0.003' : '0.003', teal, 14) +
+        (show ? l(X(3), 36, X(3), 101, brick, 2.3) + t(X(3), 126, '0.029', brick, 14) : '') +
+        proof(
+          show,
+          '曲线只示意空白波动，一个刻度间距为标准差',
+          '从均值出发，阈值为 0.020 + 3 × 0.003 = 0.029'
+        )
+      )
+    }
+  )
+  read(
+    'CX32a',
+    '半升溶液在接触两克材料后浓度从六十降到十二毫克每升，体积不变',
+    '溶液中少了二十四毫克溶质，全部由材料吸附。平分到每克是十二毫克',
+    (show) => {
+      return (
+        rep(2, (j) => {
+          const x = 78 + 206 * j
+          return (
+            vessel(x, 119, 111, 87, 0.75, 'water', '', false) +
+            rep(j ? 3 : 15, (i) =>
+              ball(
+                x + (j ? (i - 1) * 30 : -39 + 20 * (i % 5)),
+                j ? 72 + 9 * sin(i * 4) : 66 + 16 * Math.floor(i / 5),
+                4.6,
+                'iris'
+              )
+            ) +
+            (j
+              ? strip(x - 51, 94, 102, 21, 'slate') +
+                rep(12, (i) => ball(x - 42 + (i % 6) * 17, 99 + Math.floor(i / 6) * 10, 4.3, 'iris'))
+              : '') +
+            t(x, 23, j ? '12 mg/L' : '60 mg/L', plum, 15) +
+            t(x, 141, show ? (j ? '溶液剩 6 mg' : '溶质 30 mg') : '0.50 L', edge, 14)
+          )
+        }) +
+        sign(146, 78, 212, '吸附', '2.0 g') +
+        proof(show, '假设体积不变，溶质只因吸附而减少', '材料吸附了 24 mg，单位质量吸附量为 12 mg/g')
+      )
+    }
+  )
+  read(
     'CX32b',
-    '电极材料的比容量和平均电压已知，按材料质量为基准',
-    () =>
-      b(35, 37, 97, 65, white, ink) +
-      b(132, 58, 10, 24, solid, ink, 1) +
-      rep(3, (i) => b(42 + 28 * i, 43, 25, 52, pale, teal, 1)) +
-      guide(81, 127, '平均 3.2 V') +
-      t(248, 47, '150 mA·h/g') +
-      guide(248, 77, '以电极材料计') +
-      lab(248, 113, 'W·h/kg ？', 119, true)
+    '把每克电极材料的容量与平均电压相乘，估算每千克材料储存的能量',
+    '容量换算到每千克时与毫安时换成安时的倍数相消，再乘平均电压',
+    (show) => {
+      return (
+        face(29, 41, 94, 65, 'slate', '#143943') +
+        strip(59, 29, 34, 12, 'slate') +
+        rep(4, (j) => r(40 + j * 19, 54, 14, 39, j % 2 ? mint : honey)) +
+        t(76, 137, '平均 3.2 V', edge, 14) +
+        part(242, 39, '150 mA·h/g', blue, ice, 157, 16) +
+        arrow(242, 60, 242, 88, edge, 2.2) +
+        part(242, 116, show ? '150 A·h/kg' : '? A·h/kg', teal, fog, 157, 16) +
+        proof(show, '分母只计这种电极材料的质量', '3.2 V × 150 A·h/kg = 480 W·h/kg')
+      )
+    }
   )
-  draw(
+  read(
     'CX33a',
-    '气液反应的速率随搅拌增强而上升，右侧接近平台',
-    () =>
-      axis(56, 112, 310, 14, '', '') +
-      guide(29, 27, '速率') +
-      guide(267, 136, '搅拌速度') +
-      p('M63 100C125 43 134 31 187 31H294', teal, 2.4) +
-      dash(189, 34, 189, 112) +
-      guide(119, 87, '低速区') +
-      guide(244, 74, '平台区'),
-    148
+    '恒温气液反应的速率起初随搅拌加快而上升，随后趋于平台',
+    '低速区改善气液传质可使速率提高，高速区继续增强搅拌对速率的影响很小',
+    (show) => {
+      return (
+        (show ? r(49, 23, 104, 97, ice) + r(222, 23, 99, 97, fog) : '') +
+        arrow(48, 120, 330, 120, ink, 1.8) +
+        arrow(48, 120, 48, 20, ink, 1.8) +
+        t(27, 18, '速率', edge, 13) +
+        curve((x) => [50 + x, 31 + 82 * Math.exp(-x / 54)], 0, 269, teal, 2.8) +
+        t(272, 142, '搅拌速度', edge, 14) +
+        (show
+          ? label(107, 106, '变化明显', blue, 14) + label(264, 68, '接近平台', teal, 14)
+          : t(207, 89, '恒温 · 趋势示意', edge, 13)) +
+        proof(
+          show,
+          '只改变搅拌速度，哪些区段对搅拌最敏感？',
+          '低速区可能受传质限制，仅凭曲线难以判定唯一原因'
+        )
+      )
+    }
   )
-  draw(
+  read(
     'CX33b',
-    '同一初态经快冷或慢冷到达相同的最终温度，均等待至平衡',
-    () =>
-      axis(49, 112, 311, 16, 't', 'T') +
-      p('M49 30L112 91H294', teal, 2.4) +
-      p('M49 30L242 91H294', rust, 2.2, 'none', '5 4') +
-      guide(77, 91, '快冷', teal) +
-      guide(221, 65, '慢冷', rust) +
-      guide(273, 136, '均达平衡'),
-    148
+    '同样的饱和溶液分别快冷和慢冷，到达相同终温，充分平衡且无溶剂损失',
+    '终温相同，溶剂量相同，平衡时溶解量相等。析出总质量相等，颗粒大小可以不同',
+    (show) => {
+      return (
+        rep(2, (k) => {
+          const x = 89 + 182 * k
+          return (
+            vessel(x, 115, 112, 84, 0.78, 'water', '', false) +
+            (show
+              ? rep(k ? 1 : 8, (i) => {
+                  const s = k ? 25 : 12.5
+                  const x0 = k ? x - 17 : x - 40 + (i % 4) * 21
+                  const y0 = k ? 109 : 110 - 18 * Math.floor(i / 4)
+                  return islandInk.g(
+                    x0,
+                    y0,
+                    islandInk.crisp(
+                      islandInk.f('M0 0V-20H20V0Z', '#569fbe') +
+                        islandInk.f('M0 -20l7 -5h20l-7 5Z', '#a3e4ee') +
+                        islandInk.f('M20 0l7 -5v-20l-7 5Z', '#30648a') +
+                        r(3, -18, 4, 12, ice) +
+                        r(7, -18, 8, 3, '#91d4e8')
+                    ),
+                    0,
+                    s / 20
+                  )
+                })
+              : label(x, 88, '同样的溶液', edge, 13)) +
+            t(x, 21, k ? '慢冷' : '快冷', edge, 14) +
+            t(x, 142, show ? '平衡析出质量相同' : '相同终温', teal, 14)
+          )
+        }) + proof(show, '两份都达到相同相平衡，只析出无水晶体', '总量相同，晶粒大小可能不同。图示一种可能')
+      )
+    }
   )
 })()
 ;
