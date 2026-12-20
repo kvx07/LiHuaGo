@@ -1,216 +1,330 @@
 'use strict'
 ;(() => {
   const {
-    t,
-    l,
-    b,
-    p,
-    g,
-    rep,
-    o,
-    cup,
-    arrow,
     ink,
-    teal,
-    rust,
-    sky,
-    pale,
+    edge,
     gray,
-    blue,
+    light,
+    ivory,
     white,
-    warm,
-    lab,
-    wave,
-    dim,
-    split,
-    draw,
-    dash,
-    guide,
-    cart,
-    person,
-    arc,
-    frame,
+    pine,
+    teal,
+    mint,
+    ice,
+    blue,
+    brick,
+    rust,
+    peach,
     sun,
-    wire,
-    em,
-    vector,
-    band,
-  } = guideKit
-  draw(
+    rep,
+    p,
+    l,
+    o,
+    g,
+    f,
+    crisp,
+    r,
+    dot,
+    t,
+    label,
+    chip,
+    dash,
+    arrow,
+    dim,
+    curve,
+    arc,
+    arcArrow,
+    ball,
+    panel,
+    split,
+  } = islandInk
+  const { coast, auto } = inkMachines
+  const { face, pad } = benchInk
+  const { beaker, bubbles, strip } = inkLab
+
+  const { PI, cos, sin } = Math
+  const { read, proof, route, velocity, road, ghost } = studyInk
+
+  const { link, source } = inkCircuit
+
+  const { tower, signalWave, rotor, turbine, pv, compass, flux } = inkStation
+
+  read(
     'PB331a',
-    '俯视通电前后的指南针和旁边的竖直长直导线，电流未给方向',
-    () =>
-      rep(2, (i) => {
-        const x = 86 + i * 184
-        return (
-          o(x + 47, 30, 9, i ? warm : sky, i ? rust : gray, 2) +
-          guide(x + 62, 68, '导线', i ? rust : gray) +
-          o(x, 65, 37, pale, teal) +
-          g(
-            x,
-            65,
-            i
-              ? t(0, 6, '？', teal, 23)
-              : p('M0 -29L-8 0H8Z', rust, 1.5, warm) + p('M0 29L-8 0H8Z', blue, 1.5, sky)
-          ) +
-          guide(x, 137, i ? '通电后' : '未通电') +
-          (i ? '' : t(x, 20, 'N', rust))
-        )
-      }) + split()
-  )
-  draw(
-    'PB332a',
-    '电流垂直纸面向外，观察点 P 在导线右侧',
-    () =>
-      o(109, 65, 16, pale, teal) +
-      o(109, 65, 4, teal, teal) +
-      dash(126, 65, 258, 65) +
-      o(258, 65, 3.5, ink) +
-      t(258, 50, 'P') +
-      t(109, 107, 'I 向外', teal) +
-      t(258, 107, 'B ＝ ？', rust),
-    134
-  )
-  draw(
-    'PB332b',
-    '垂直伸入纸面方向磁场中的通电导线，有效长度 20 cm',
-    () =>
-      frame(60, 17, 240, 87, 6, 4) +
-      wire('M25 60H333') +
-      arrow(131, 60, 201, 60, rust, 3) +
-      band(138, 36, 53, 20, white) +
-      t(165, 51, '2 A', rust) +
-      dim(60, 119, 300, '20 cm') +
-      t(330, 36, 'B', blue)
-  )
-  draw(
-    'PB333a',
-    '线圈侧视图，磁场与线圈所在平面夹角为 30 度',
-    () =>
-      l(52, 100, 304, 100, ink, 4) +
-      dash(161, 15, 161, 135) +
-      guide(136, 26, '法线', gray) +
-      arrow(101, 134.64, 295, 22.64, blue, 2.6) +
-      arc(161, 100, 54, -30, 0) +
-      t(230, 90, '30°', rust) +
-      t(294, 50, 'B', blue) +
-      guide(272, 125, '线圈平面')
-  )
-  draw(
-    'PB333b',
-    '矩形线圈整个位于匀强磁场内，从虚线框处平移到实线框处',
-    () =>
-      frame(25, 16, 310, 119, 10, 5) +
-      p('M58 39H151V111H58Z', gray, 2, 'none', '5 3') +
-      p('M213 39H306V111H213Z', teal, 2.7) +
-      band(153, 48, 56, 34, white) +
-      vector(157, 73, 206, 73, 'v', rust)
-  )
-  draw('PB334a', '月面上两位宇航员没有固体连接，需要远距离交换声音信息', () => {
-    const suit = (x) =>
-      g(
-        x,
-        112,
-        person(0, 0, 1.1) +
-          o(0, -55, 15, white, ink) +
-          b(-11, -60, 23, 12, sky, blue, 5) +
-          b(-8, -35, 16, 13, white, gray)
+    '水平指南针受地磁场和附近通电直导线影响',
+    '把两磁场的水平分量相加，指南针北极指向它们的合矢量',
+    (show) => {
+      return (
+        pad(7, 8, 346, 138) +
+        strip(73, 10, 10, 134, 'sand') +
+        compass(78, 79, 54, show ? 36.87 : 0) +
+        t(148, 24, show ? '通电后' : '通电前', edge, 13) +
+        t(155, 77, '针下', gray, 13) +
+        t(155, 96, '导线', gray, 13) +
+        (show ? arrow(78, 24, 78, 7, rust, 2.5) + t(92, 19, 'I', brick, 13) : '') +
+        (show
+          ? arrow(221, 122, 221, 42, blue, 2.5) +
+            arrow(221, 122, 281, 122, rust, 2.5) +
+            dash(221, 42, 281, 42, gray) +
+            dash(281, 42, 281, 122, gray) +
+            arrow(221, 122, 281, 42, teal, 2.8) +
+            t(214, 31, '地磁', blue, 13) +
+            t(250, 141, '电流磁场', brick, 13) +
+            label(308, 58, '合场', pine, 13)
+          : t(258, 59, '水平面内转动', ink, 14) + t(258, 95, '红端是 N 极', brick, 13)) +
+        proof(show, '原来直导线不通电，通电后针偏转并稳定', '俯视示例，N 极沿合磁场的水平分量')
       )
+    }
+  )
+  read(
+    'PB332a',
+    '长直导线电流垂直纸面向外，标记正右侧的 P 点',
+    '右手拇指朝外，四指沿逆时针方向，P 点场强向上',
+    (show) => {
+      return (
+        pad(8, 6, 344, 141) +
+        flux(87, 78, false, 11, teal) +
+        l(102, 78, 144, 78, light, 1.4) +
+        dot(146, 78, 4, ink) +
+        label(163, 82, 'P', ink, 13) +
+        (show
+          ? o(87, 78, 59, 'none', blue, 1.6) +
+            arcArrow(87, 78, 59, -86, -167, blue, 2.3) +
+            arrow(146, 78, 146, 25, rust, 2.6) +
+            label(163, 33, 'B', brick, 14) +
+            t(264, 62, '右手拇指向外', edge, 13) +
+            t(264, 94, '四指逆时针', blue, 13)
+          : t(260, 62, '⊙ 表示电流', teal, 14) + t(260, 90, '垂直纸面向外', edge, 13)) +
+        proof(show, 'P 在导线正右方，求电流产生的磁场方向', '磁场沿圆周切线，P 点的方向是纸面内向上')
+      )
+    }
+  )
+  read('PB332b', '长二十厘米的导线与匀强磁场垂直', '长度换成米，由力、电流和长度求磁感应强度', (show) => {
     return (
-      p('M15 114Q62 111 103 115T254 113T345 112V132H15Z', gray, 1.25, pale) +
-      suit(61) +
-      suit(300) +
-      dim(84, 86, 276, '数米') +
-      guide(181, 39, '月面近似真空', gray) +
-      t(181, 69, '？', rust, 20)
+      pad(7, 6, 346, 139) +
+      rep(2, (j) => rep(8, (i) => flux(29 + i * 43, 25 + j * 97, true, 5))) +
+      strip(54, 73, 252, 13, 'sand') +
+      velocity(80, 62, 78, '电流 2 A') +
+      dim(54, 101, 306, 101, edge) +
+      label(180, 106, show ? '0.20 m' : '20 cm', edge, 13) +
+      arrow(187, 78, 187, 34, brick, 2.6) +
+      label(250, 57, '0.12 N', brick, 14) +
+      proof(show, '× 表示磁场垂直纸面向里，导线在纸面内', 'B = F/(IL) = 0.12 ÷ (2 × 0.20) = 0.30 T')
     )
   })
-  draw(
-    'PB335a',
-    '发射天线旁用空间波形示意一段无线电波，待求一个波长',
-    () =>
-      p('M29 122H84M40 122L57 43L75 122M49 86L70 101H44L65 86Z', ink, 1.5, pale) +
-      o(57, 43, 5, warm, rust) +
-      rep(2, (i) => arc(57, 43, 13 + i * 9, -65, 65, rust) + arc(57, 43, 13 + i * 9, 115, 245, rust)) +
-      wave(103, 69, 231, 105, 28) +
-      dash(103, 69, 334, 69) +
-      dim(129.25, 110, 234.25, 'λ ＝ ？') +
-      t(251, 23, 'f＝100 MHz', teal)
+  read(
+    'PB333a',
+    '磁场与线圈平面夹角三十度，示意图为侧视',
+    '磁场与法线夹角六十度，投影面积等于原来的一半',
+    (show) => {
+      return (
+        pad(9, 6, 342, 139) +
+        strip(36, 104, 281, 8, 'sand') +
+        t(176, 136, '线圈平面 · 侧视', ink, 13) +
+        arrow(124, 104, 266, 22, teal, 2.6) +
+        label(279, 22, 'B', teal, 14) +
+        arc(124, 104, 50, -30, 0, blue) +
+        label(200, 88, '30°', blue, 13) +
+        (show
+          ? dash(124, 104, 124, 15, brick, 1.9) +
+            arc(124, 104, 35, -90, -30, rust, 2.3) +
+            label(150, 54, '60°', brick, 13) +
+            label(95, 28, '法线', brick, 13)
+          : '') +
+        proof(show, '磁感应强度 0.4 T，面积 0.10 m²', 'Φ = BS cos 60° = 0.020 Wb')
+      )
+    }
   )
-  draw(
+  read(
+    'PB333b',
+    '闭合矩形线圈在大范围匀强磁场内平移',
+    '两位置的面积、方向和磁感应强度相同，磁通量没有变化',
+    (show) => {
+      const loop = (x, c) => p(`M${x} 42h81v78h-81Z`, ink, 6) + p(`M${x} 42h81v78h-81Z`, c, 3.8)
+      return (
+        pad(9, 6, 342, 139) +
+        rep(4, (j) => rep(8, (i) => flux(30 + 43 * i, 23 + j * 39, true, 5.6, '#5796a5'))) +
+        loop(50, peach) +
+        ghost(loop(222, mint)) +
+        velocity(144, 85, 64, '平移', teal) +
+        (show ? label(91, 85, 'Φ', edge, 16) + label(262, 85, 'Φ', edge, 16) : '') +
+        proof(show, '整个线圈始终在匀强磁场内，姿态不变', 'ΔΦ = 0，闭合回路中没有感应电流')
+      )
+    }
+  )
+  const person = (x, y, face) =>
+    g(
+      x,
+      y,
+      strip(-13, -40, 26, 30, 'slate') +
+        rep(2, (j) => strip(-12 + j * 14, -14, 10, 15, 'slate')) +
+        chip(-12, -37, 24, 20, ice) +
+        ball(0, -49, 16, 'slate') +
+        chip(-11 + 3 * face, -54, 22, 15, ink) +
+        r(-9 + 3 * face, -52, 18, 8, peach) +
+        r(-8 + 3 * face, -52, 5, 3, white) +
+        strip(-8, -32, 17, 11, 'jade')
+    )
+  read(
+    'PB334a',
+    '两名宇航员站在月面，没有相连的固体介质',
+    '话筒信号借助无线电波穿过真空，耳机还原声音',
+    (show) => {
+      return (
+        inkSky.sky(360, 148) +
+        crisp(
+          r(0, 122, 360, 26, '#889395') + rep(23, (j) => r(2 + j * 15, 123 + ((j * 5) % 15), 8, 4, '#b9c6c2'))
+        ) +
+        person(57, 122, 1) +
+        person(300, 122, -1) +
+        t(180, 28, '月面近似真空', ice, 14) +
+        (show
+          ? curve((q) => [85 + 186 * q, 74 + 9 * sin(12 * PI * q)], 0, 1, sun, 2.2, 150) +
+            t(181, 107, '无线电波', sun, 14)
+          : t(180, 83, '相隔数米', ivory, 13)) +
+        proof(show, '两人之间没有固体传声通道', '话筒把声音转成信号，接收端耳机再发声')
+      )
+    }
+  )
+  read('PB335a', '发射塔发出频率一百兆赫的广播电波', '频率换成赫兹后用波速除以频率，得到波长三米', (show) => {
+    return (
+      coast(133) +
+      tower(59, 130, 0.89) +
+      signalWave(59, 38) +
+      signalWave(59, 38, true) +
+      dash(93, 86, 346, 86, gray) +
+      curve((q) => [94 + 248 * q, 86 - 27 * sin(4 * PI * q)], 0, 1, teal, 2.3, 120) +
+      dim(125, 42, 249, 42, blue) +
+      label(187, 34, show ? 'λ = 3 m' : 'λ', blue, 14) +
+      t(177, 141, show ? '100 MHz = 10⁸ Hz' : '调频广播 100 MHz', edge, 14) +
+      proof(show, '真空中的传播速度取 3.0 × 10⁸ m/s', 'λ = c/f = 3 m，两相邻波峰相距一个波长')
+    )
+  })
+  read(
     'PB336a',
-    '对比同一空间范围的两束单色光，甲波长为乙波长两倍',
-    () =>
-      rep(2, (i) => {
-        const y = 52 + i * 61
-        return (
-          t(38, y + 5, i ? '乙' : '甲') +
-          dash(69, y, 325, y) +
-          wave(69, y, 256, 128 / (1 + i), 18, i ? blue : teal)
-        )
-      }) + t(180, 19, '总能量相同')
+    '甲的波长是乙的两倍，两束单色光总能量相等',
+    '甲每个光子的能量为乙的一半，所以光子数为乙的两倍',
+    (show) => {
+      return (
+        rep(2, (j) => {
+          const y = 47 + j * 62
+          return (
+            t(30, y + 5, j ? '乙' : '甲', ink, 14) +
+            curve((q) => [54 + 180 * q, y - 16 * sin((j ? 8 : 4) * PI * q)], 0, 1, j ? blue : rust, 2, 100) +
+            (show
+              ? rep(j ? 1 : 2, (i) => panel(254 + i * 42, y - 12, j ? 80 : 38, 24, j ? 'azure' : 'ochre')) +
+                label(294, y + 5, j ? '2ε' : 'ε   +   ε', ink, 13)
+              : label(295, y + 5, j ? 'λ' : '2λ', j ? blue : brick, 14))
+          )
+        }) + proof(show, '在真空中传播，比较光子数', '单个光子能量 E = hc/λ，甲的光子数为乙的 2 倍')
+      )
+    }
   )
-  const rotor = (x, y, c = teal) =>
-    o(x, y, 5, white, c) + rep(3, (i) => g(x, y, p('M0 -5Q-8 -22 0 -38L4 -14Z', c, 1.4, pale), i * 120))
-  draw(
+
+  const generator = (x, y, c) =>
+    g(
+      x,
+      y,
+      strip(-18, -22, 52, 43, 'slate') +
+        panel(-9, -19, 34, 34, c) +
+        ball(9, -2, 8, 'ochre') +
+        strip(-50, -7, 41, 10, 'slate') +
+        rotor(-37, -4, 24, 'azure', 6)
+    )
+  read(
     'PB341a',
-    '三种发电设施的示意图，分析它们的能量转换过程',
-    () =>
-      rep(3, (i) => guide(64 + i * 116, 128, ['水电站', '光伏屋顶', '核电站'][i])) +
-      p('M20 38H59V96H105V106H20Z', blue, 1.5, sky) +
-      p('M49 100L57 26H66L77 100Z', ink, 1.4, white) +
-      p('M27 67H67Q84 68 84 94', blue, 5) +
-      o(84, 91, 9, white, teal) +
-      sun(154, 36, 12) +
-      b(154, 77, 56, 26, white, ink, 0) +
-      p('M139 80L177 54L221 80Z', ink, 1.5, pale) +
-      p('M142 72L162 52H207L187 72Z', blue, 1.4, sky) +
-      p('M152 62H197M158 72L178 52M173 72L193 52', blue, 1) +
-      p('M251 103V80A20 20 0 0 1 291 80V103ZM287 103Q305 68 293 33H325Q315 67 337 103Z', ink, 1.4, pale) +
-      p('M308 24Q301 15 308 10M322 23Q331 16 323 7', gray)
+    '比较光伏、水轮和汽轮发电装置',
+    '光伏板无需转动机械，水轮机和汽轮机靠轴转动带动发电机',
+    (show) => {
+      return (
+        split(113, 12, 129) +
+        split(236, 12, 129) +
+        ball(34, 24, 11, 'ochre') +
+        pv(56, 91, 0.86) +
+        label(58, 112, '屋顶光伏', edge, 13) +
+        rep(2, (i) =>
+          g(
+            182 + 121 * i,
+            63,
+            generator(8, 4, i ? 'ochre' : 'jade') +
+              (i
+                ? rep(3, (j) => p(`M${-15 + j * 14} -25q-6 -6 0 -16`, gray, 2))
+                : rep(2, (j) => p(`M-49 ${-40 + j * 5}h21l14 14`, blue, 2))) +
+              t(0, 49, i ? '汽轮机组' : '水轮机组', edge, 13)
+          )
+        ) +
+        (show ? rep(3, (j) => t(56 + 120 * j, 138, j ? '转动机械' : '直接转换', j ? brick : pine, 13)) : '') +
+        proof(show, '比较装置中发生的能量转换', '光伏发电把光能直接转化为电能')
+      )
+    }
   )
-  draw(
+  read(
     'PB342a',
-    '制动时，车辆动能的一部分转成电池储能',
-    () =>
-      g(73, 82, cart(0, 0, false, 49), 0, 1.8) +
-      l(23, 83, 128, 83, ink) +
-      t(73, 110, '动能 −80 kJ') +
-      vector(141, 59, 231, 59, '制动回收') +
-      b(251, 36, 74, 47, white, ink, 4) +
-      b(325, 47, 7, 24, pale, ink, 1) +
-      rep(3, (i) => b(257 + 16 * i, 42, 13, 35, pale, teal, 1)) +
-      t(283, 110, '储能 ＋52 kJ'),
-    135
+    '电动车制动时动能减少 80 千焦，电池储能增加 52 千焦',
+    '每八十千焦中有五十二千焦得以回收',
+    (show) => {
+      return (
+        coast(73) +
+        auto(63, 73, 'jade') +
+        road(73) +
+        arrow(95, 52, 178, 52, teal, 2.6) +
+        face(194, 17, 136, 50, 'slate', ivory) +
+        strip(329, 31, 10, 22, 'slate') +
+        t(261, 48, '储能增加 52 kJ', pine, 13) +
+        (show
+          ? panel(20, 103, 208, 34, 'jade') +
+            panel(228, 103, 112, 34, 'ochre') +
+            label(121, 126, '回收 52 kJ', ink, 14) +
+            label(283, 126, '其余 28 kJ', ink, 13)
+          : dim(20, 112, 340, 112, edge) + label(180, 116, '动能减少 80 kJ', edge, 14)) +
+        proof(show, '忽略其他能量输入', '回收率 = 52 ÷ 80 = 65%，没有回收的能量仍然守恒')
+      )
+    }
   )
-  draw(
+  read(
     'PB343a',
-    '风力发电机为电解槽供能，收集产生的氢气',
-    () =>
-      b(57, 51, 7, 57, pale, ink, 1) +
-      rotor(60, 49) +
-      guide(60, 133, '风能') +
-      vector(105, 72, 152, 72, '电能') +
-      cup(169, 49, 70, 58) +
-      rep(2, (i) => b(181 + i * 28, 39, 14, 54, white, gray, 1)) +
-      rep(4, (i) => o(192 + i * 5, 98 - i * 9, 2 + i * 0.6, sky, blue, 1)) +
-      guide(204, 133, '电解槽') +
-      arrow(250, 68, 288, 68, gray) +
-      em(316, 68, 'H₂', 21, blue)
+    '电解槽只使用风力发出的电制氢',
+    '风能是可再生的一次能源，电能和制取的氢气属于二次能源',
+    (show) => {
+      return (
+        coast(112) +
+        turbine(53, 112, 0.82) +
+        velocity(97, 75, 91, '电能', blue) +
+        beaker(217, 39, 110, 71, 0.69, 'water', bubbles(18, 61, 7) + bubbles(82, 60, 4)) +
+        strip(243, 38, 10, 61, 'slate') +
+        strip(281, 38, 10, 61, 'slate') +
+        link('M248 39V25H261 M277 25H286V39') +
+        source(269, 25, false, 0, false) +
+        label(267, 88, '电解', ink, 13) +
+        t(64, 137, show ? '一次能源' : '风力', teal, 14) +
+        t(268, 137, show ? '氢 · 二次能源' : '制氢', blue, 14) +
+        proof(show, '从最初的自然来源追到制得的燃料', '风能可以再生，制得的氢已经过人工转换')
+      )
+    }
   )
-  draw(
+  read(
     'PB344a',
-    '考虑全寿命排放，区分一次项和随送电量增加的项',
-    () =>
-      rep(2, (i) => {
-        const x = 92 + 176 * i
-        return (
-          guide(x, 26, i ? '运行排放' : '制造与回收') +
-          lab(x, 55, i ? '10 g / (kW·h)' : '300 kg', 139, !!i) +
-          p(`M${x} 75V94H180`, gray, 1.3)
-        )
-      }) +
-      arrow(180, 94, 180, 109, gray) +
-      t(180, 131, '一生送出 6000 kW·h')
+    '设备全寿命期的发电量与制造、回收、运行排放',
+    '先把制造回收排放平均到每度电，再加上每度电的运行排放',
+    (show) => {
+      return (
+        route(
+          [
+            ['制造和回收', show ? '300 000 g' : '300 kg', blue],
+            ['终生供电', '6 000 kW·h'],
+            ['运行时每度电', '10 g', brick],
+          ],
+          18,
+          14,
+          220,
+          41
+        ) +
+        panel(251, 39, 91, 70, 'jade') +
+        chip(257, 44, 79, 60, ivory) +
+        t(296, 65, '每度电', edge, 13) +
+        t(296, 91, show ? '60 g' : '？', pine, 16) +
+        proof(show, '三项排放的单位和统计范围需要统一', '300 000 ÷ 6 000 + 10 = 60 g')
+      )
+    }
   )
 })()

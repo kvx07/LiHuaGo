@@ -57,7 +57,12 @@
     ellipse,
   } = islandInk
   const tex = String.raw
-  const txt = (x, y, text, color = ink, size = 15) => t(x, y, text, color, size, 'middle', 620)
+  // Unicode supplies subscript a, h and p, but no subscript w.
+  const txt = (x, y, text, color = ink, size = 15) =>
+    t(x, y, text, color, size, 'middle', 620).replace(
+      /K_(w|sp)/g,
+      'K<tspan font-size="79%" baseline-shift="-25%">$1</tspan>'
+    )
   const sup = (n) =>
     String(n)
       .split('')
@@ -119,6 +124,2672 @@
           .join('')
       })
       .join('')
+  }
+
+  // Read the liquid depth *between* the glass walls. The annotations
+  // identify the amount and concentration. Blue edging models the glass.
+  function measure(cx, base, w, h, volume, capacity, inside = '', wash = '#e0f4f2', steps = 5) {
+    const x = cx - w / 2,
+      y = base - h,
+      level = base - (h * volume) / capacity
+    return group(
+      panel(x - 8, base, w + 16, 8, 'slate') +
+        crisp(r(x - 2, y, w + 4, h, ink) + r(x, y, w, h, '#f5fbff') + r(x, y, w, 2, '#accaca')) +
+        r(x, level, w, base - level, wash) +
+        l(x, level, x + w, level, '#438597', 1.7) +
+        inside +
+        crisp(
+          r(x + 1, y, 2, h, '#90b1b9') +
+            r(x + 4, y + 3, 2, h - 11, white) +
+            r(x + w - 4, y, 4, h, '#547d853f') +
+            r(x + w - 3, y, 1, h, '#78aeb3') +
+            r(x - 5, y - 3, w + 10, 4, ink) +
+            r(x - 4, y - 2, w + 8, 1, ivory) +
+            r(x - 2, base, w + 3, 2, ink)
+        ) +
+        rep(steps, (k) => {
+          const yy = base - ((k + 1) * h) / steps
+          return l(x + w - (k % 2 ? 13 : 8), yy, x + w - 1, yy, edge, 1.4)
+        }),
+      'data-volume="' + volume + '" data-capacity="' + capacity + '"'
+    )
+  }
+  // Side elevation of a pressure cell. For constant cross section the
+  // visible gas depth and the volume scale by the same factor.
+  function tank(cx, base, w, depth, h, inside = '', moving = true, medium = '#e8f6f5') {
+    const x = cx - w / 2,
+      top = base - h,
+      y = base - depth
+    return group(
+      panel(x - 8, base, w + 16, 9, 'slate', 3) +
+        crisp(
+          r(x - 4, top, w + 8, h, '#2a555a') +
+            r(x, top, w, h, '#f3f5ec') +
+            r(x + 1, top, 2, h, '#9dc4c6') +
+            r(x + w - 4, top, 3, h, '#99bdc0') +
+            r(x, base, w, 2, ink)
+        ) +
+        r(x, y, w, depth, medium) +
+        crisp(
+          r(x + 1, y, 2, depth, '#82b7bc') +
+            r(x + 5, y + 2, 2, depth - 5, white) +
+            r(x + w - 7, y, 7, depth, '#658a9835') +
+            r(x + w - 4, y, 2, depth, '#62939b')
+        ) +
+        inside +
+        (moving
+          ? crisp(
+              r(cx - 5, top - 18, 10, y - top + 18, ink) +
+                r(cx - 3, top - 18, 6, y - top + 18, '#6d999e') +
+                r(cx - 2, top - 18, 2, y - top + 18, ivory)
+            ) +
+            panel(cx - 20, top - 23, 40, 8, 'slate') +
+            panel(x, y - 11, w, 11, 'ochre') +
+            r(x, y - 2, w, 2, ink) +
+            crisp(r(x - 7, top - 2, 6, 5, ink) + r(x + w + 1, top - 2, 6, 5, ink))
+          : panel(x - 8, y - 12, w + 16, 12, 'slate') + screw(x + 6, y - 6) + screw(x + w - 6, y - 6)) +
+        screw(x + 5, base + 4) +
+        screw(x + w - 5, base + 4),
+      'data-depth="' + depth + '" data-chamber="' + w + '"'
+    )
+  }
+  function sensor(cx, y, w, reading, color = 'jade') {
+    return panel(cx - w / 2, y - 18, w, 36, color, 4) + lcd(cx, y, w - 13, reading, ink, 15)
+  }
+  // Full scale is the same in each pair of instruments.
+  function gauge(cx, cy, radius, ratio, hot = false) {
+    const point = (k, len) => {
+      const a = Math.PI * (0.75 + 1.5 * k)
+      return [cx + len * Math.cos(a), cy + len * Math.sin(a)]
+    }
+    const n = 15,
+      needle = hot ? brick : teal
+    return group(
+      crisp(
+        o(cx, cy, radius, '#18384a', ink, 1) +
+          o(cx, cy - 1, radius - 2, '#7d9e9b', ink, 2) +
+          o(cx, cy - 2, radius - 4, '#e3c27d', ink, 1) +
+          o(cx, cy, radius - 6, ivory, edge, 1.6)
+      ) +
+        rep(n + 1, (k) =>
+          l(...point(k / n, radius - (k % 5 ? 11 : 15)), ...point(k / n, radius - 8), ink, k % 5 ? 1.3 : 2.2)
+        ) +
+        arrow(cx, cy, ...point(ratio, radius - 12), needle, 2.6, 8) +
+        o(cx, cy, 4.1, honey, ink, 1.6) +
+        o(cx - 1, cy - 1, 1.1, ivory, 'none', 0),
+      'data-fraction="' + ratio + '"'
+    )
+  }
+
+  function partition(x, y, w, labels, weights, colors) {
+    let offset = x
+    const sum = weights.reduce((a, b) => a + b, 0)
+    return (
+      panel(x - 6, y - 6, w + 12, 51, 'slate', 4) +
+      labels
+        .map((msg, j) => {
+          const size = (w * weights[j]) / sum
+          const block =
+            r(offset, y, size, 39, ink) +
+            r(offset + 1, y + 1, size - 2, 37, colors[j]) +
+            r(offset + 3, y + 3, size - 6, 2, white) +
+            txt(offset + size / 2, y + 25, msg, ink)
+          offset += size
+          return block
+        })
+        .join('')
+    )
+  }
+
+  {
+    function recipe(i) {
+      const sameC = i === 2
+      const sameT = i === 1
+      const stock = sameC ? 10 : 20
+      const sec = [9, 18, 18][i]
+      return (
+        txt(180, 22, '收集 12 mL 氧气　示例数据') +
+        rep(2, (j) => {
+          const x = 94 + j * 172,
+            temp = j && !sameT ? 30 : 20
+          const raw = j ? stock : 10
+          return (
+            measure(x - 42, 108, 39, 65, 30, 40, '', undefined, 4) +
+            sensor(x + 26, 67, 89, temp + ' °C', temp === 30 ? 'ochre' : 'slate') +
+            txt(x + 26, 109, (j ? sec : 36) + ' s', pine, 17) +
+            txt(x, 145, (j ? '乙' : '甲') + '　原液 ' + raw + ' mL') +
+            txt(x, 170, '加水 ' + (30 - raw) + ' mL', edge)
+          )
+        }) +
+        split(180, 39, 140) +
+        txt(
+          180,
+          205,
+          ['浓度和温度同时改变', '同温度、等体积，只改起始浓度', '同浓度、等体积，只改温度'][i],
+          brick,
+          15
+        )
+      )
+    }
+    fieldFigure(
+      'C10-1',
+      '产气用时变了，先找出改变了哪些条件',
+      tex`同一瓶过氧化氢原液配成两份 $30\ \mathrm{mL}$ 溶液。催化剂、搅拌等条件相同，产气量均换算到同一温压。乙更快，但浓度与反应温度都改变了，暂不能单独归因。`,
+      recipe,
+      [
+        ['两项都变'],
+        [
+          '只改浓度',
+          tex`两组都在 $20\ ^\circ\mathrm C$ 反应。乙用的原液是甲的两倍，总体积相等，所以乙的起始浓度是甲的两倍。相同产气量用时更短，说明这段平均产气速率更大。`,
+        ],
+        [
+          '只改温度',
+          '两组用相同体积的原液和水，仅改变反应温度。比较同样少量气体的收集时间可以估计初期快慢。精确比较初速率时，应读产气量随时间变化曲线在起点的切线斜率。',
+        ],
+      ],
+      220
+    )
+
+    const bond = (x1, y1, x2, y2) => l(x1, y1, x2, y2, edge, 3)
+    const nitrogen = (x, y) => ball(x, y, 10, 'azure')
+    const hydrogen = (x, y) => ball(x, y, 6, 'ochre')
+    function ammonia(x, y) {
+      return (
+        rep(3, (j) => {
+          const [u, v] = xy(x, y, 17, j * 120 - 90)
+          return bond(x, y, u, v) + hydrogen(u, v)
+        }) + nitrogen(x, y)
+      )
+    }
+    function ratioRow(i) {
+      return (
+        txt(180, 24, 'N₂ ＋ 3H₂ ⇌ 2NH₃', ink, 17) +
+        (i ? r(69, 43, 115, 45, fog) + r(226, 43, 116, 45, warm) : '') +
+        bond(23, 65, 43, 65) +
+        nitrogen(23, 65) +
+        nitrogen(43, 65) +
+        txt(62, 70, '＋', edge) +
+        rep(3, (j) => {
+          const x = 81 + 38 * j
+          return bond(x, 65, x + 13, 65) + hydrogen(x, 65) + hydrogen(x + 13, 65)
+        }) +
+        arrow(190, 60, 221, 60, teal, 2, 7) +
+        arrow(221, 69, 190, 69, teal, 2, 7) +
+        ammonia(255, 66) +
+        ammonia(312, 66) +
+        (i
+          ? txt(126, 108, '3 份 H₂', pine) + txt(284, 108, '2 份 NH₃', brick)
+          : txt(180, 108, '模型仅示意反应的计量关系', edge, 14)) +
+        strip(
+          12,
+          121,
+          336,
+          [
+            ['mol/(L·min)', 'H₂', 'NH₃'],
+            ['同期速率', '0.12', i === 2 ? '0.08' : '？'],
+          ],
+          [135, 96, 105],
+          (row, col) => i === 2 && row && col === 2,
+          29
+        ) +
+        txt(
+          180,
+          206,
+          ['容器体积保持不变', '每份速率为 0.12 ÷ 3', '氨的速率为 0.12 × 2/3 ＝ 0.08'][i],
+          pine,
+          15
+        )
+      )
+    }
+    workFigure(
+      'C10-1_0',
+      '氮气、氢气、氨的计量数分别是 1、3、2。已知同一段时间内氢气的速率为 0.12 mol/(L·min)。',
+      ratioRow,
+      [
+        [
+          '配成份数',
+          tex`同一反应、同一时段、体积不变。$\ce{H2}$ 和 $\ce{NH3}$ 的浓度变化量取绝对值后之比为 $3:2$，除以同一段时间后，速率比仍为 $3:2$。`,
+        ],
+        [
+          '换算速率',
+          tex`氢气的速率对应三份，氨的速率对应两份。$v(\ce{NH3})=0.12\times\dfrac23=0.08\ \mathrm{mol/(L\cdot min)}$。`,
+        ],
+      ],
+      220
+    )
+
+    function sulfurIcon(x, y) {
+      return (
+        bond(x - 10, y + 5, x, y - 2) +
+        bond(x, y - 2, x + 10, y + 5) +
+        ball(x - 10, y + 5, 5, 'clay') +
+        ball(x + 10, y + 5, 5, 'clay') +
+        ball(x, y - 2, 7, 'ochre')
+      )
+    }
+    workFigure(
+      'C10-1_1',
+      '一个 2 L 恒容容器，10 s 内二氧化硫从 0.80 mol 减至 0.50 mol。',
+      (i) => {
+        return (
+          txt(180, 23, '每个符号表示 0.10 mol SO₂') +
+          rep(2, (j) => {
+            const cx = 85 + 190 * j
+            const contents = rep(8, (k) => {
+              const x = cx - 49 + 33 * (k % 4),
+                y = 68 + 30 * Math.floor(k / 4)
+              if (j && k >= 5) return i === 1 ? dash(x - 10, y + 9, x + 10, y - 9, brick, 2, '3 2') : ''
+              return sulfurIcon(x, y)
+            })
+            return (
+              tank(cx, 116, 144, 69, 69, contents, false) +
+              txt(cx, 151, j ? '0.50 mol' : '0.80 mol', pine, 16)
+            )
+          }) +
+          txt(180, 180, '同一容器　2 L　经过 10 s', edge) +
+          txt(
+            180,
+            210,
+            ['求平均速率', '浓度减小 0.30 ÷ 2 ＝ 0.15 mol/L', '0.15 ÷ 10 ＝ 0.015 mol/(L·s)'][i],
+            i === 2 ? brick : pine,
+            15
+          )
+        )
+      },
+      [
+        [
+          '先换成浓度',
+          tex`二氧化硫减少了 $0.80-0.50=0.30\ \mathrm{mol}$。容器体积是 $2\ \mathrm L$，故浓度减小了 $0.15\ \mathrm{mol/L}$。`,
+        ],
+        [
+          '再除以时间',
+          tex`用浓度变化量的绝对值除以时间。$v(\ce{SO2})=\dfrac{0.15}{10}=0.015\ \mathrm{mol/(L\cdot s)}$。`,
+        ],
+      ],
+      225
+    )
+
+    workFigure(
+      'C10-1_2',
+      '恒温下改变 A 和 B 的起始浓度，表中均为相对于原实验的倍数。',
+      (i) => {
+        return (
+          txt(180, 24, '相对于原实验的倍数') +
+          strip(
+            12,
+            37,
+            336,
+            [
+              ['实验', 'c(A)', 'c(B)', '初速率'],
+              ['原实验', '1', '1', '1'],
+              ['只改 A', '2', '1', '4'],
+              ['只改 B', '1', '2', '2'],
+              ['都减半', '1/2', '1/2', i === 2 ? '1/8' : '？'],
+            ],
+            [98, 70, 70, 98],
+            (row, col) =>
+              i === 1
+                ? (row === 2 && [1, 3].includes(col)) || (row === 3 && [2, 3].includes(col))
+                : i === 2 && row === 4,
+            28
+          ) +
+          txt(
+            180,
+            207,
+            ['比较浓度倍数和初速率倍数', '2ᵐ ＝ 4，2ⁿ ＝ 2', '(1/2)² × (1/2) ＝ 1/8 ＝ 0.125'][i],
+            pine,
+            16
+          )
+        )
+      },
+      [
+        ['分别定指数', tex`只把 A 的浓度加倍时 $2^m=4$，故 $m=2$。只把 B 的浓度加倍时 $2^n=2$，故 $n=1$。`],
+        [
+          '合并倍数',
+          tex`本题速率方程的两项相乘。两种浓度都减半时，初速率成为原来的 $(1/2)^2\times(1/2)=1/8$。`,
+        ],
+      ],
+      223
+    )
+
+    function tangentPair() {
+      const x = 63,
+        y = 179
+      const paths = (rate, color) => {
+        const H = 105
+        const xx = 0.64 / rate
+        return (
+          curve((u) => [x + u, y - H * (1 - Math.exp(-rate * u))], 0, 244, color, 2.7, 80) +
+          dash(x, y, x + xx, y - 0.64 * H, color, 1.9, '5 3')
+        )
+      }
+      return (
+        txt(180, 22, '初始切线示意 · 未指定甲、乙') +
+        arrow(x - 9, y, 323, y, ink, 1.7, 8) +
+        arrow(x, y + 7, x, 35, ink, 1.7, 8) +
+        t(x + 11, 52, '氧气体积', ink, 15, 'start', 620) +
+        paths(0.019, teal) +
+        paths(0.0068, brick) +
+        dot(x, y, 3.4, ink) +
+        txt(45, 198, '0', edge) +
+        txt(288, 205, '时间', edge) +
+        txt(180, 235, '同一坐标系中，初始切线越陡，初速率越大', pine, 14)
+      )
+    }
+    workFigure(
+      'C10-1_3',
+      '甲、乙用相同的过氧化氢原液。甲用 20 mL 原液和 10 mL 水，乙用 20 mL 原液，不加水。催化剂分别为 0.1 g、0.2 g。',
+      (i) => {
+        if (i === 3) return tangentPair()
+        return (
+          txt(180, 23, '同温　两组各取原液 20 mL') +
+          rep(2, (j) => {
+            const cx = 93 + 174 * j
+            const mix = !j || i === 2
+            return (
+              measure(cx - 38, 121, 51, 79, mix ? 30 : 20, 40, '', undefined, 4) +
+              txt(cx + 31, 65, j ? '乙' : '甲', edge) +
+              txt(cx + 31, 94, mix ? '加水' : '不加水') +
+              (mix ? txt(cx + 31, 115, '10 mL', blue) : '') +
+              txt(cx, 155, '催化剂 ' + (j ? '0.2' : '0.1') + ' g', ink, 15)
+            )
+          }) +
+          split(180, 40, 123) +
+          strip(
+            12,
+            169,
+            336,
+            [
+              [
+                i ? '混合后浓度' : '加水后体积',
+                i ? '2c₀/3' : '30 mL',
+                !i ? '20 mL' : i === 1 ? 'c₀' : '2c₀/3',
+              ],
+            ],
+            [137, 100, 99],
+            (_, col) => i === 1 && col === 2,
+            32
+          ) +
+          txt(
+            180,
+            229,
+            [
+              '收集等量的少量氧气，乙用时更短',
+              'c₀ 是原液浓度，实验同时改了两项',
+              '两组起始浓度和反应液体积都相同',
+            ][i],
+            pine,
+            14
+          )
+        )
+      },
+      [
+        [
+          '查浓度',
+          tex`忽略混合体积变化。甲的浓度约为原液的 $20/30$，乙仍是原液浓度。催化剂用量和起始浓度都不同，无法只归因于催化剂。`,
+        ],
+        [
+          '修正对照',
+          tex`给乙也加 $10\ \mathrm{mL}$ 水，保持反应液体积、起始浓度、温度、催化剂种类和粒径等相同，只改变催化剂用量。`,
+        ],
+        [
+          '比较初速率',
+          '同温同压下记录氧气体积随时间的变化。反应液体积相同，比较两条曲线起点的切线斜率即可。虚线是切线，图中两条曲线仅用于演示读法。',
+        ],
+      ],
+      250
+    )
+
+    workFigure(
+      'C10-1_4',
+      '恒温恒容，起初只有 N₂O₅。20 s 后总压为起始值的 1.30 倍。两表均从零开始，满量程为初压的 1.5 倍。',
+      (i) => {
+        if (i === 2)
+          return (
+            txt(180, 26, '2N₂O₅(g) → 4NO₂(g) ＋ O₂(g)') +
+            rep(2, (j) => ball(45 + 35 * j, 75, 12, 'azure')) +
+            arrow(109, 75, 158, 75, teal, 2.2, 9) +
+            rep(5, (j) => ball(185 + 35 * j, 75, 12, j === 4 ? 'ochre' : 'clay')) +
+            txt(63, 114, '消耗 2 份', blue) +
+            txt(255, 114, '生成 5 份', brick) +
+            txt(180, 146, '每份表示等物质的量，净增 3 份', edge, 14) +
+            txt(180, 181, 'N₂O₅ 减少 0.24 × 2/3 ＝ 0.16 mol/L', pine) +
+            txt(180, 218, '0.16 ÷ 20 ＝ 0.008 mol/(L·s)', brick, 16)
+          )
+        return (
+          txt(180, 23, '恒温恒容　起初仅有 N₂O₅') +
+          rep(2, (j) => {
+            const x = 89 + 182 * j
+            return (
+              gauge(x, 79, 41, (j ? 1.3 : 1) / 1.5, j) +
+              txt(x, 144, j ? '20 s　1.30 p₀' : '0 s　p₀', j ? brick : pine)
+            )
+          }) +
+          txt(180, 169, '两表量程均为 0 至 1.5 p₀', edge, 14) +
+          strip(
+            12,
+            180,
+            336,
+            [['总浓度 / (mol/L)', '0.80', i ? '1.04' : '？']],
+            [163, 84, 89],
+            () => false,
+            29
+          ) +
+          txt(180, 235, i ? '总浓度增加 1.04 − 0.80 ＝ 0.24 mol/L' : '2N₂O₅(g) → 4NO₂(g) ＋ O₂(g)', pine, 15)
+        )
+      },
+      [
+        [
+          '由总压求总量',
+          tex`理想气体在恒温恒容下，总压与总浓度成正比。总浓度增加了 $0.80\times0.30=0.24\ \mathrm{mol/L}$。`,
+        ],
+        [
+          '由净增量回推',
+          tex`每消耗两份 $\ce{N2O5}$，气体净增三份。故它的浓度降低 $0.24\times2/3=0.16\ \mathrm{mol/L}$，再除以 $20\ \mathrm s$ 得平均速率。`,
+        ],
+      ],
+      250
+    )
+  }
+
+  {
+    const pointColors = ['azure', 'ochre', 'iris']
+    function compare(i) {
+      const wide = i === 2,
+        depth = wide ? 96 : 48
+      const x = 85,
+        base = 150
+      const contents = ['A', 'B', 'B', ...(i ? ['Ar', 'Ar', 'Ar'] : [])]
+      const symbols = contents
+        .map((s, k) => {
+          const x0 = x - 43 + (k % 3) * 43,
+            y = base - depth * (k > 2 ? 0.74 : i ? 0.26 : 0.5)
+          return ball(x0, y, 9, pointColors[s === 'A' ? 0 : s === 'B' ? 1 : 2])
+        })
+        .join('')
+      const values = [
+        ['1', '2', '0'],
+        ['1', '2', '3'],
+        ['0.5', '1', '1.5'],
+      ][i]
+      return (
+        txt(180, 22, '恒温　A(g) ⇌ 2B(g)') +
+        tank(x, base, 135, depth, 96, symbols, true) +
+        rep(3, (j) => {
+          const y = 56 + 31 * j
+          return (
+            ball(192, y, 8, pointColors[j]) +
+            txt(225, y + 5, ['A', 'B', 'Ar'][j]) +
+            txt(296, y + 5, values[j] + ' bar', pine)
+          )
+        }) +
+        txt(266, 154, '总压 ' + (i === 1 ? 6 : 3) + ' bar', ink) +
+        txt(x, 181, wide ? '容积 2V' : '容积 V', edge) +
+        txt(266, 181, '每个球代表 1 mol', edge, 14) +
+        txt(
+          180,
+          213,
+          ['原平衡　Qₚ ＝ Kₚ ＝ 4', '恒容充氩　Qₚ ＝ 4', '恒压充氩　Qₚ ＝ 2 ＜ Kₚ'][i],
+          i === 2 ? brick : pine,
+          16
+        )
+      )
+    }
+    fieldFigure(
+      'C10-3',
+      '同样加入氩气，活塞位置有什么影响',
+      tex`理想气体反应达到平衡，总压为 $3\ \mathrm{bar}$。用 $\mathrm{bar}$ 代入分压，$K_p=2^2/1=4$。从这份状态出发，分别加入 $3\ \mathrm{mol}$ 氩气，比较尚未发生净反应的瞬间。`,
+      compare,
+      [
+        ['原平衡'],
+        [
+          '固定活塞',
+          tex`体积、温度和 A、B 各自的物质的量都不变。按 $p_i=n_iRT/V$，它们的分压不变。虽然总压变为 $6\ \mathrm{bar}$，仍有 $Q_p=K_p$，平衡不移动。`,
+        ],
+        [
+          '保持总压',
+          tex`总物质的量加倍，活塞上移，总压不变而体积加倍。A、B 的分压各减半，$Q_p=1^2/0.5=2<K_p$。随后净反应向生成 B 的方向进行。`,
+        ],
+      ],
+      229
+    )
+
+    function phasePair(left, right, caption, moving = true) {
+      const base = 147,
+        maxH = Math.max(left[1], right[1])
+      return (
+        [left, right]
+          .map(([name, depth], j) => {
+            const x = 82 + j * 196
+            return (
+              tank(x, base, 115, depth, maxH, txt(x, base - depth / 2 + 5, name, blue, 16), moving) +
+              txt(x, 180, j ? '扰动瞬间' : '原平衡', edge, 14)
+            )
+          })
+          .join('') +
+        arrow(149, 108, 211, 108, teal, 2.4, 8) +
+        txt(180, 91, caption, edge, 14)
+      )
+    }
+    workFigure(
+      'C10-3_0',
+      '理想气体反应 2A(g) ⇌ B(g) 达到平衡后，恒温恒容加入氩气。',
+      (i) =>
+        txt(180, 25, '2A(g) ⇌ B(g)　恒温恒容') +
+        phasePair(['A、B', 75], ['A、B、Ar', 75], '加氩', false) +
+        txt(
+          180,
+          210,
+          ['比较同一容器中充气前后的状态', 'A、B 各自的 n 不变，V 也不变', 'A、B 的分压不变，Qₚ ＝ Kₚ'][i],
+          pine,
+          15
+        ),
+      [
+        [
+          '检查分压',
+          tex`混合气体中 $p_i=n_iRT/V$。恒温恒容添加氩气时，A、B 各自的 $n_i$ 都不变，所以分压不变。`,
+        ],
+        [
+          '比较反应商',
+          tex`氩气不参与反应。虽然总压上升，$Q_p=p(\ce{B})/p^2(\ce{A})$ 没有改变。同一温度下 $K_p$ 不变，平衡不移动。`,
+        ],
+      ],
+      225
+    )
+
+    workFigure(
+      'C10-3_1',
+      '平衡时体系仅含 A、B，反应为 A(g) ⇌ 2B(g)。总压 9 bar，B 的摩尔分数等于 2/3。',
+      (i) =>
+        txt(180, 25, 'A(g) ⇌ 2B(g)　总压 9 bar') +
+        partition(21, 51, 318, i ? ['A　3 bar', 'B　6 bar'] : ['A', 'B　2/3'], [1, 2], [ice, warm]) +
+        txt(180, 124, '条长表示摩尔分数', edge, 14) +
+        txt(
+          180,
+          158,
+          ['分压　p(A) ＝ ？　p(B) ＝ ？', '分压 ＝ 摩尔分数 × 总压', 'Kₚ ＝ p²(B) / p(A)'][i],
+          ink,
+          16
+        ) +
+        txt(180, 195, i === 2 ? 'Kₚ ＝ 6² ÷ 3 ＝ 12' : '分压按 bar 代入', pine, 15),
+      [
+        [
+          '分配总压',
+          tex`仅有两种气体，A 的摩尔分数为 $1-2/3=1/3$。按 $p_i=x_i p_{\text{总}}$，A、B 的分压分别为 $3$、$6\ \mathrm{bar}$。`,
+        ],
+        ['代入平衡式', tex`计量数成为幂指数。用题设的压力单位代入，$K_p=p^2(\ce{B})/p(\ce{A})=6^2/3=12$。`],
+      ],
+      210
+    )
+
+    workFigure(
+      'C10-3_2',
+      '合成氨反应在恒温恒压下加入氩气，体积在反应来不及进行时加倍。',
+      (i) => {
+        if (!i)
+          return (
+            txt(180, 24, 'N₂ ＋ 3H₂ ⇌ 2NH₃') +
+            phasePair(['V', 43], ['2V', 86], '加氩') +
+            txt(180, 209, '温度与总压保持不变', pine)
+          )
+        return (
+          txt(180, 24, '与原平衡相比 · 各量的倍数') +
+          strip(
+            12,
+            38,
+            336,
+            [
+              ['气体', 'N₂', 'H₂', 'NH₃'],
+              ['物质的量', '1', '1', '1'],
+              ['分压', '1/2', '1/2', '1/2'],
+              ['分压的幂', i === 2 ? '1/2' : '？', i === 2 ? '1/8' : '？', i === 2 ? '1/4' : '？'],
+            ],
+            [102, 78, 78, 78],
+            (row, col) => col > 0 && row === i + 1,
+            30
+          ) +
+          txt(180, 185, i === 1 ? '各自的 n 不变，体积加倍' : '分子变为 1/4，分母变为 1/16', edge) +
+          txt(
+            180,
+            217,
+            i === 1 ? 'Qₚ ＝ p²(NH₃) / [p(N₂) p³(H₂)]' : 'Qₚ / Kₚ ＝ (1/4) ÷ (1/16) ＝ 4',
+            pine,
+            16
+          )
+        )
+      },
+      [
+        [
+          '看各分压',
+          tex`加入的气体不参与反应。扰动瞬间，反应组分的物质的量不变，体积加倍，故每种反应气体的分压都变为原来的一半。`,
+        ],
+        [
+          '按系数乘方',
+          tex`原平衡时 $Q_p=K_p$。分子中的氨贡献 $(1/2)^2$，分母中的氮气和氢气合计贡献 $(1/2)^4$。所得 $Q_p/K_p=4$，随后平衡逆移。`,
+        ],
+      ],
+      233
+    )
+
+    workFigure(
+      'C10-3_3',
+      '起初仅有 1 mol A，发生 A(g) ⇌ 2B(g)。同温下比较转化率为 1/2 和 1/3 的两个平衡。',
+      (i) => {
+        if (!i)
+          return (
+            txt(180, 24, 'A(g) ⇌ 2B(g)　同温') +
+            txt(180, 54, '每次起初仅投入 1 mol A', edge) +
+            strip(
+              13,
+              76,
+              334,
+              [
+                ['平衡', '转化率', '总压 / bar'],
+                ['第一次', '1/2', '3'],
+                ['第二次', '1/3', '？'],
+              ],
+              [102, 100, 132],
+              () => false,
+              33
+            ) +
+            txt(180, 210, '两次平衡的 Kₚ 如何联系？', pine)
+          )
+        if (i === 1)
+          return (
+            txt(180, 23, '转化率为 α，物质的量用 mol 表示') +
+            strip(
+              12,
+              46,
+              336,
+              [
+                ['阶段', 'A', 'B', '合计'],
+                ['起始', '1', '0', '1'],
+                ['变化', '−α', '＋2α', '＋α'],
+                ['平衡', '1 − α', '2α', '1 ＋ α'],
+              ],
+              [84, 84, 84, 84],
+              (row, col) => row === 3 && col > 0,
+              31
+            ) +
+            txt(180, 204, '用平衡量除以平衡总量，得到摩尔分数', pine, 14)
+          )
+        const first = i === 2
+        return (
+          txt(180, 25, first ? '第一次　α ＝ 1/2　总压 3 bar' : '第二次　α ＝ 1/3　总压 p') +
+          txt(180, 57, first ? 'n(A) ＝ 0.5 mol　n(B) ＝ 1 mol' : 'n(A) ＝ n(B) ＝ 2/3 mol', edge) +
+          partition(
+            21,
+            79,
+            318,
+            first ? ['A　1 bar', 'B　2 bar'] : ['A　p/2', 'B　p/2'],
+            [1, first ? 2 : 1],
+            [ice, warm]
+          ) +
+          txt(180, 152, '条长表示各自摩尔分数，分压用 bar 代入', edge, 14) +
+          txt(180, 181, first ? 'Kₚ ＝ 2² ÷ 1 ＝ 4' : 'Kₚ ＝ (p/2)² ÷ (p/2) ＝ p/2', pine, 16) +
+          txt(180, 215, first ? '同温下第二次仍用这个 Kₚ' : 'p/2 ＝ 4，故 p ＝ 8 bar', brick)
+        )
+      },
+      [
+        [
+          '列平衡量',
+          tex`每消耗一份 A 生成两份 B，气体总量净增一份。若 A 的转化率为 $\alpha$，平衡时总量为 $(1+\alpha)\ \mathrm{mol}$。`,
+        ],
+        [
+          '第一次求常数',
+          tex`$\alpha=1/2$ 时，A 和 B 的摩尔分数分别为 $1/3$ 和 $2/3$。总压为 $3\ \mathrm{bar}$，故 $K_p=2^2/1=4$。`,
+        ],
+        [
+          '第二次求压力',
+          tex`$\alpha=1/3$ 时，A 与 B 各占一半。两者分压相等，按 $\mathrm{bar}$ 代入有 $K_p=p/2=4$，所以总压为 $8\ \mathrm{bar}$。`,
+        ],
+      ],
+      230
+    )
+
+    workFigure(
+      'C10-3_4',
+      '2SO₂ ＋ O₂ ⇌ 2SO₃ 达平衡后，恒温使体积减半，同时使三氧化硫的物质的量变为原来的两倍，净反应尚未发生。',
+      (i) => {
+        if (!i)
+          return (
+            txt(180, 24, '2SO₂ ＋ O₂ ⇌ 2SO₃') +
+            phasePair(['V', 86], ['V/2', 43], '压缩') +
+            txt(180, 207, '同时向容器中注入 SO₃', edge) +
+            txt(180, 235, 'n(SO₃) 变为原平衡的 2 倍', pine)
+          )
+        return (
+          txt(180, 24, '恒温　与原平衡相比的倍数') +
+          strip(
+            12,
+            41,
+            336,
+            [
+              ['气体', 'SO₂', 'O₂', 'SO₃'],
+              ['物质的量', '1', '1', '2'],
+              ['体积', '1/2', '1/2', '1/2'],
+              ['分压', '2', '2', '4'],
+            ],
+            [108, 76, 76, 76],
+            (row, col) => (i === 2 ? row === 3 && col > 0 : row > 0 && col === 3),
+            32
+          ) +
+          txt(
+            180,
+            199,
+            i === 1 ? '分压倍数 ＝ 物质的量倍数 ÷ 体积倍数' : 'Qₚ / Kₚ ＝ 4² ÷ (2² × 2) ＝ 2',
+            ink,
+            15
+          ) +
+          txt(180, 231, i === 1 ? 'SO₃ 同时受到压缩和注入的影响' : 'Qₚ ＞ Kₚ，平衡逆移', brick)
+        )
+      },
+      [
+        [
+          '叠加两项扰动',
+          tex`恒温时 $p_i$ 与 $n_i/V$ 成正比。$\ce{SO2}$ 和 $\ce{O2}$ 只受压缩影响，分压变为两倍。$\ce{SO3}$ 的量还加倍，分压变为四倍。`,
+        ],
+        [
+          '用反应商判断',
+          tex`原平衡时 $Q_p=K_p$。按各自的计量数乘方，$Q_p/K_p=4^2/(2^2\times2)=2$。此时生成物相对过多，平衡逆移。`,
+        ],
+      ],
+      247
+    )
+  }
+
+  {
+    // Illustrative first-order reversible reaction starting from pure A.
+    // alpha(t) = kf/(kf+kr) (1 - exp(-(kf+kr)t)). In the catalytic
+    // comparison the forward and reverse constants double together.
+    function approach(i) {
+      const catalytic = i === 2
+      const low = [0.16, 0.04],
+        high = [0.6, 0.9],
+        promoted = [1.2, 1.8]
+      const pairs = catalytic ? [high, promoted] : [low, high]
+      const values = pairs.map(
+        ([kf, kr]) =>
+          (time) =>
+            ((100 * kf) / (kf + kr)) * (1 - Math.exp(-(kf + kr) * time))
+      )
+      const maxTime = catalytic ? 4 : 20
+      const x = (t) => 51 + (t * 260) / maxTime,
+        y = (v) => 170 - 1.48 * v
+      const colors = [teal, brick]
+      const names = catalytic ? ['原条件', '加催化剂'] : ['低温', '高温']
+      return (
+        txt(180, 23, '放热反应 A ⇌ B　转化率 / %') +
+        grid(x(0), y(80), 260, 118.4, 65, 59.2) +
+        arrow(x(0), y(0), x(maxTime) + 19, y(0), ink, 1.7, 7) +
+        arrow(x(0), y(0), x(0), 34, ink, 1.7, 7) +
+        rep(3, (k) => txt(28, y(k * 40) + 5, k * 40, edge, 14)) +
+        rep(5, (k) => txt(x((maxTime * k) / 4), 193, (maxTime * k) / 4, edge, 14)) +
+        (i === 1
+          ? dash(x(0), y(80), x(maxTime), y(80), teal, 1.4) + dash(x(0), y(40), x(maxTime), y(40), brick, 1.4)
+          : dash(x(1), 42, x(1), y(0), edge, 1.35)) +
+        rep(2, (k) => {
+          const yv = (t) => y(values[k](t))
+          const fragment = i === 1 ? Math.round(values[k](Infinity)) + '%' : values[k](1).toFixed(1) + '%'
+          return (
+            curve((t) => [x(t), yv(t)], 0, maxTime, colors[k], 2.6, 125, k ? '6 3' : 'none') +
+            (i === 1 ? '' : bulb(x(1), yv(1), 3.3, colors[k])) +
+            l(18 + 173 * k, 242, 49 + 173 * k, 242, colors[k], 3, k ? '6 3' : 'none') +
+            txt(109 + 173 * k, 247, names[k] + ' ' + fragment, colors[k], 14)
+          )
+        }) +
+        txt(180, 218, '横轴为时间 / min　读' + (i === 1 ? '平衡值' : '第 1 min 末'), edge, 14)
+      )
+    }
+    fieldFigure(
+      'C10-4',
+      '同一时刻的转化率与平衡转化率',
+      tex`示意模型从纯 A 出发。升温使正、逆反应都加快。实线、虚线分别为低温和高温曲线。读 $1\ \mathrm{min}$ 末的两个圆点，高温下已经转化了更多的 A。`,
+      approach,
+      [
+        ['同一时刻'],
+        [
+          '等到平衡',
+          tex`正反应放热，升温使平衡向吸热的逆反应方向移动。模型中高温曲线更早接近平台，但平台由低温时的 $80\%$ 降到 $40\%$。`,
+        ],
+        [
+          '同温催化',
+          tex`只看高温条件，横轴放大到前 $4\ \mathrm{min}$。催化剂同时加快正、逆反应，曲线更快接近平台。两条曲线最终都趋近 $40\%$。`,
+        ],
+      ],
+      261
+    )
+
+    workFigure(
+      'C10-4_0',
+      '正反应放热的可逆反应达到平衡，现升高温度。判断正反应的平衡常数如何改变。',
+      (i) => {
+        return (
+          txt(180, 25, '正反应放热　原平衡后升温') +
+          (i
+            ? arrow(38, 161, 38, 43, ink, 1.8, 7) +
+              txt(18, 58, 'H', ink, 15) +
+              l(58, 84, 146, 84, teal, 3) +
+              txt(102, 69, '反应物', pine) +
+              l(216, 144, 310, 144, brick, 3) +
+              txt(263, 169, '生成物', brick) +
+              dash(146, 84, 263, 84, edge) +
+              dash(102, 144, 216, 144, edge) +
+              arrow(183, 143, 183, 85, brick, 2.6, 9) +
+              txt(244, 118, '逆向吸热', brick, 15) +
+              (i === 2 ? arrow(127, 85, 127, 142, teal, 2.5, 9) + txt(90, 119, '放热', pine) : '')
+            : badge(64, 97, '低温', '', 'azure', 84, 66) +
+              badge(296, 97, '高温', '', 'ochre', 84, 66) +
+              arrow(119, 97, 241, 97, teal, 2.4, 9) +
+              txt(180, 81, '升温', edge)) +
+          txt(
+            180,
+            200,
+            ['正反应的 K 如何改变？', '升温有利于吸热方向', '逆反应占优，正反应的 K 减小'][i],
+            pine,
+            15
+          )
+        )
+      },
+      [
+        [
+          '看吸热方向',
+          tex`正反应放热，$\Delta H<0$，生成物的总焓低于反应物。反向过程需要吸热。图中只比较焓的高低。`,
+        ],
+        [
+          '判断 K',
+          '升温后原平衡被打破，平衡向吸热的逆反应方向移动。温度升高时，放热反应的正反应平衡常数减小。',
+        ],
+      ],
+      215
+    )
+
+    workFigure(
+      'C10-4_1',
+      '指定状态下，ΔH 为 60 kJ/mol，ΔS 为 150 J/(mol·K)。忽略二者随温度的变化，求 ΔG 等于零时的温度。',
+      (i) => {
+        if (i < 2)
+          return (
+            txt(180, 26, 'ΔG ＝ ΔH − TΔS', ink, 18) +
+            strip(
+              13,
+              48,
+              334,
+              [
+                ['物理量', '数值', '单位'],
+                ['ΔH', i ? '60000' : '60', i ? 'J/mol' : 'kJ/mol'],
+                ['ΔS', '150', 'J/(mol·K)'],
+              ],
+              [86, 96, 152],
+              (row, col) => i && row === 1 && col > 0,
+              33
+            ) +
+            txt(180, 179, '当 ΔG ＝ 0 时', edge) +
+            txt(180, 213, i ? '60000 ＝ T × 150' : 'T ＝ ？ K', pine, 17)
+          )
+        const x = (t) => 66 + (t - 200) * 0.78,
+          y = (energy) => 127 - energy * 2.5
+        return (
+          txt(180, 23, 'ΔG / (kJ/mol)') +
+          grid(x(200), y(30), 234, 112.5, 78, 37.5) +
+          arrow(x(200), y(-15) + 5, x(200), 35, ink, 1.7, 7) +
+          arrow(x(200) - 7, y(0), 329, y(0), ink, 1.7, 7) +
+          rep(
+            4,
+            (j) =>
+              txt(38, y(30 - 15 * j) + 5, [30, 15, 0, '−15'][j], edge, 14) +
+              txt(x(200 + 100 * j), 187, 200 + 100 * j, j === 2 ? brick : edge, 14)
+          ) +
+          l(x(200), y(30), x(500), y(-15), teal, 2.7) +
+          dash(x(400), y(0), x(400), 170, brick) +
+          bulb(x(400), y(0), 4.7, brick) +
+          txt(283, 112, 'T / K', edge, 14) +
+          txt(180, 218, '交点　T ＝ 60000 ÷ 150 ＝ 400 K', pine, 15)
+        )
+      },
+      [
+        [
+          '统一单位',
+          tex`$\Delta G=0$ 对应 $\Delta H=T\Delta S$。把焓变换成 $60000\ \mathrm{J/mol}$，才能和以焦耳为单位的熵变相除。`,
+        ],
+        [
+          '找零点',
+          tex`按题设，$\Delta G$ 随绝对温度线性下降。交点温度 $T=60000/150=400\ \mathrm K$。按同样近似，高于此温度时 $\Delta G<0$。`,
+        ],
+      ],
+      233
+    )
+
+    // Only the supplied observations are drawn. A connecting curve would
+    // imply a specific kinetic law or equilibration time not in the data.
+    function pairedReadings(x0, y0, w, rows, max, hit) {
+      return rows
+        .map(([name, a, b], k) => {
+          const y = y0 + k * 49
+          const x = x0 + 74
+          return (
+            txt(x0 + 28, y + 13, name, ink, 15) +
+            [a, b]
+              .map((value, j) => {
+                const yy = y + 22 * j
+                const width = (w * value) / max
+                const fill = j ? blue : teal
+                const strong = hit(k, j)
+                return group(
+                  (strong ? r(x - 4, yy - 4, w + 65, 22, '#ffe7bd') : '') +
+                    r(x, yy, w, 13, '#e3efe9') +
+                    r(x, yy, width, 13, fill) +
+                    r(x, yy, width, 2, j ? '#63b0cd' : mint) +
+                    txt(x + w + 32, yy + 12, value + '%', strong ? brick : ink, 14),
+                  'data-percent="' + value + '"'
+                )
+              })
+              .join('') +
+            l(x, y - 1, x, y + 36, edge, 1.4)
+          )
+        })
+        .join('')
+    }
+    function keyRow(a, b) {
+      return (
+        r(24, 38, 20, 11, teal) +
+        txt(105, 50, a, pine, 14) +
+        r(192, 38, 20, 11, blue) +
+        txt(274, 50, b, blue, 14)
+      )
+    }
+    workFigure(
+      'C10-4_2',
+      '同温同压、同一进料，甲、乙起始转化率都为零。比较 1 min 末和平衡时的转化率。',
+      (i) =>
+        txt(180, 22, '同温同压　两组转化率均从零开始') +
+        keyRow('甲 · 上条', '乙 · 下条') +
+        pairedReadings(
+          14,
+          70,
+          198,
+          [
+            ['1 min', 30, 46],
+            ['平衡', 60, 60],
+          ],
+          60,
+          (k) => i === k + 1
+        ) +
+        txt(
+          180,
+          187,
+          ['同一行的两条数据共用同一标度', '首分钟内乙多转化了 16 个百分点', '两组的平衡转化率相同'][i],
+          pine,
+          15
+        ) +
+        txt(
+          180,
+          215,
+          ['比较有限时间与平衡时的读数', '乙的平均转化速率较大', '不能据此判定是否使用了催化剂'][i],
+          edge,
+          14
+        ),
+      [
+        [
+          '同一时间',
+          tex`两组进料和起始转化率相同。经过相同的 $1\ \mathrm{min}$，乙的转化率增加 $46$ 个百分点，甲增加 $30$ 个百分点，所以乙在这一分钟内的平均转化速率更大。`,
+        ],
+        [
+          '对照平衡值',
+          tex`两组的平衡转化率都是 $60\%$，同温下同一反应的 $K$ 相同。现有数据不足以唯一推断为何快慢不同，也没有给出各自到达平衡的时间。`,
+        ],
+      ],
+      230
+    )
+
+    workFigure(
+      'C10-4_3',
+      '相同压力与进料下的合成氨反应，比较三个温度在同一有限时间和平衡时的氮气转化率。',
+      (i) => {
+        const rows = [
+          ['350', 18, 70],
+          ['450', 32, 45],
+          ['550', 24, 25],
+        ]
+        return (
+          txt(180, 22, '温度 / °C　氮气转化率') +
+          keyRow('上条·有限时间', '下条·达到平衡') +
+          pairedReadings(14, 63, 198, rows, 70, (k, j) => (i === 1 ? k === 1 && !j : i === 2 && k === 2)) +
+          txt(
+            180,
+            229,
+            [
+              '各温度下的反应时间相同',
+              '有限时间内，以 450 °C 的 32% 最高',
+              '550 °C 的平衡值只有 25%，低于 32%',
+            ][i],
+            i === 2 ? brick : pine,
+            14
+          )
+        )
+      },
+      [
+        [
+          '选温度',
+          tex`有限时间内只比较每组上条。$350\ ^\circ\mathrm C$ 时平衡值虽高，反应却慢。在规定时间内，$450\ ^\circ\mathrm C$ 对应的 $32\%$ 最高。`,
+        ],
+        [
+          '检查上限',
+          tex`合成氨放热，升温使平衡转化率降低。$550\ ^\circ\mathrm C$ 时已由 $24\%$ 接近 $25\%$ 的平衡上限。提高催化活性只能加快趋近平衡，不能超过 $32\%$。`,
+        ],
+      ],
+      244
+    )
+
+    workFigure(
+      'C10-4_4',
+      '同一压力下 A(g) ⇌ B(g) 的平衡常数在 400 K 时为 6，在 500 K 时为 2。',
+      (i) => {
+        return (
+          txt(180, 24, 'A(g) ⇌ B(g)　压力相同') +
+          rep(2, (j) => {
+            const y = 51 + j * 58,
+              k = j ? 2 : 6
+            return (
+              sensor(63, y + 12, 97, 400 + j * 100 + ' K', j ? 'ochre' : 'azure') +
+              r(130, y + 2, 144, 20, '#e0efeb') +
+              r(130, y + 2, k * 24, 20, teal) +
+              txt(314, y + 18, 'K ＝ ' + k, pine, 15)
+            )
+          }) +
+          l(130, 46, 130, 137, edge, 1.5) +
+          (i === 1
+            ? dash(274, 74, 274, 115, edge) + arrow(274, 118, 183, 118, brick, 2.2, 8)
+            : i === 2
+              ? txt(242, 125, '逆向吸热', brick, 14)
+              : '') +
+          txt(
+            180,
+            170,
+            ['横条长度表示平衡常数', '升温，正反应的 K 减小', '升温有利于吸热的逆反应'][i],
+            edge,
+            15
+          ) +
+          txt(
+            180,
+            204,
+            ['比较不同温度的平衡数据', '平衡向生成 A 的方向移动', '正反应放热，ΔH ＜ 0'][i],
+            i === 2 ? brick : pine,
+            15
+          )
+        )
+      },
+      [
+        [
+          '读温度变化',
+          tex`由 $400\ \mathrm K$ 升到 $500\ \mathrm K$，正反应平衡常数由 6 降到 2。同一压力下，平衡向生成 A 的逆反应方向移动。`,
+        ],
+        [
+          '判热效应',
+          tex`升温有利于吸热方向，因此逆反应吸热，正反应放热。只看这两个 $K$ 值不能比较反应速率。催化剂也不能把高温时的 $K$ 改回 6。`,
+        ],
+      ],
+      220
+    )
+  }
+
+  const { beaker, vessel, tube, conical, burette, droplet, bench, sediment } = inkLab
+  // A digit on the display is either given by the problem or reconstructed
+  // after submission. No estimate of pH from how the glass is tinted.
+  function phProbe(cx, base, reading, caption = '', color = 'slate') {
+    return group(
+      g(
+        cx,
+        base,
+        shelf(-68, 0, 68, 9, 'slate') +
+          panel(-62, -9, 120, 9, 'slate') +
+          beaker(-40, -62, 80, 53, 0.67, 'acid', '', false) +
+          crisp(
+            r(-55, -98, 6, 89, ink) +
+              r(-53, -98, 3, 89, light) +
+              r(-54, -93, 1, 69, white) +
+              r(-57, -19, 10, 9, ink) +
+              r(-56, -18, 8, 4, honey) +
+              r(-58, -75, 56, 6, ink) +
+              r(-56, -73, 51, 2, '#abc9bd') +
+              r(-8, -84, 16, 20, ink) +
+              r(-6, -82, 12, 16, '#b3cbc0') +
+              r(-6, -82, 2, 16, white) +
+              r(-9, -74, 18, 6, ink) +
+              r(-8, -72, 16, 2, honey) +
+              r(-4, -66, 8, 40, ink) +
+              r(-2, -66, 4, 40, '#bce3e5') +
+              r(-3, -65, 1, 36, white) +
+              r(1, -52, 1, 28, '#65878e') +
+              r(-5, -33, 10, 3, '#227a83') +
+              r(-4, -25, 8, 3, '#4296a8') +
+              r(-2, -84, 4, 7, ink)
+          ) +
+          o(0, -24, 4, '#cdeefa', ink, 1.5) +
+          dot(-1, -25, 1.1, white) +
+          panel(-62, -118, 124, 36, color, 3) +
+          lcd(-7, -100, 95, 'pH ' + reading, ink, 16) +
+          screw(49, -106) +
+          crisp(r(46, -98, 7, 6, ink) + r(47, -97, 5, 4, mint)) +
+          (caption ? txt(0, 33, caption, pine, 15) : '')
+      ),
+      'data-ph="' + esc(reading) + '"'
+    )
+  }
+  function pairedWater(a, b, caption, y = 29) {
+    const wash = '#ecf7f6'
+    return (
+      rep(2, (j) => {
+        const [name, level, msg] = j ? b : a
+        const x = j ? 274 : 86
+        return (
+          txt(x, y, name, ink, 15) +
+          vessel(x, y + 92, 106, 68, level, wash, '', false) +
+          shelf(x - 62, y + 92, x + 62, 9, 'slate') +
+          txt(x, y + 126, msg, pine, 15)
+        )
+      }) +
+      arrow(148, y + 55, 212, y + 55, teal, 2.2, 8) +
+      txt(180, y + 39, caption, edge, 14)
+    )
+  }
+  function ion(cx, cy, formula, w = 63, kind = 'jade') {
+    const [border, , mid, , pale] = pal(kind)
+    return (
+      crisp(
+        chip(cx - w / 2, cy - 16, w, 32, border, 4) +
+          chip(cx - w / 2 + 1.5, cy - 14.5, w - 3, 29, pale, 3) +
+          r(cx - w / 2 + 4, cy - 13, w - 9, 2, ivory) +
+          r(cx - w / 2 + 4, cy + 12, w - 8, 2, mid)
+      ) + txt(cx, cy + 5, formula, border, 16)
+    )
+  }
+  function equilibriumArrow(x, u, y, color = teal) {
+    return arrow(x, y - 3, u, y - 3, color, 1.9, 7) + arrow(u, y + 4, x, y + 4, color, 1.9, 7)
+  }
+  const change = (cx, y, a, b, color = teal) =>
+    txt(cx - 78, y, a, edge) +
+    arrow(cx - 27, y - 5, cx + 26, y - 5, color, 2.1, 8) +
+    txt(cx + 88, y, b, color)
+
+  {
+    workFigure(
+      'C11-1_0',
+      '向 0.1 mol/L 醋酸中恒温加入少量水。液面只表示稀释方向。',
+      (i) => {
+        if (i === 2)
+          return (
+            txt(180, 24, '恒温稀释 · 新平衡与原平衡相比') +
+            strip(
+              14,
+              42,
+              332,
+              [
+                ['比较的量', '变化'],
+                ['醋酸电离度', '增大'],
+                ['c(H⁺)', '减小'],
+                ['c(CH₃COOH)', '减小'],
+                ['电离常数 Kₐ', '不变'],
+              ],
+              [205, 127],
+              (row) => row === 1,
+              30
+            ) +
+            txt(180, 222, '电离的比例增加，每升的 H⁺ 仍减少', pine, 14)
+          )
+        return (
+          pairedWater(
+            ['醋酸溶液', 0.56, '0.1 mol/L'],
+            ['加水后', 0.71, i ? '体积变为 f 倍' : '体积增大'],
+            '加水'
+          ) +
+          txt(180, 189, 'CH₃COOH ⇌ H⁺ ＋ CH₃COO⁻') +
+          txt(180, 221, i ? '瞬间 Q ＝ Kₐ / f，f ＞ 1' : '温度保持不变', pine, 15)
+        )
+      },
+      [
+        [
+          '看加水瞬间',
+          tex`设稀释后体积为原来的 $f$ 倍。先假想各溶质的量还没变，每种溶质浓度均变为原来的 $1/f$。电离反应商变为 $K_{\mathrm a}/f<K_{\mathrm a}$，随后电离继续进行。`,
+        ],
+        [
+          '看新平衡',
+          tex`同温下 $K_{\mathrm a}$ 不变。更多的醋酸电离，电离度增大，但体积增大的比例更大。$\ce{H+}$ 浓度仍减小，未电离的醋酸分子浓度也减小。`,
+        ],
+      ],
+      236
+    )
+
+    function dissolved(x, y, released, scale = 1) {
+      return g(
+        x,
+        y,
+        (released ? '' : l(-8, 0, 8, 0, ink, 3)) +
+          ball(released ? -12 : -7, 0, 5, 'ochre') +
+          ball(released ? 10 : 6, 0, 8, 'azure') +
+          (released ? txt(-13, -9, '+', brick, 14) + txt(11, -9, '−', blue, 14) : ''),
+        0,
+        scale
+      )
+    }
+    workFigure(
+      'C11-1_1',
+      '一元弱酸 HA 的分析浓度为 0.010 mol/L，测得 pH 为 3。忽略水的电离。',
+      (i) => {
+        if (i === 2)
+          return (
+            txt(180, 24, '分子电离前后都只计一个 A') +
+            panel(15, 41, 330, 96, 'slate') +
+            r(22, 48, 316, 82, '#eff9f5') +
+            rep(10, (j) => dissolved(54 + 63 * (j % 5), 73 + 37 * Math.floor(j / 5), j === 8, 1.14)) +
+            txt(180, 165, '按比例示意　9 份 HA ＋ 1 份 A⁻', edge, 14) +
+            txt(180, 202, '电离度 ＝ 0.001 ÷ 0.010 ＝ 10%', pine, 16)
+          )
+        return (
+          phProbe(86, 142, 3, '一元弱酸 HA') +
+          txt(253, 42, '分析浓度', edge) +
+          txt(253, 72, '0.010 mol/L', ink, 17) +
+          txt(253, 107, 'HA ⇌ H⁺ ＋ A⁻', ink, 15) +
+          txt(253, 143, i ? 'c(A⁻) ＝ c(H⁺)' : '忽略水的电离', pine, 15) +
+          txt(180, 209, i ? 'c(H⁺) ＝ 0.001 mol/L' : '求已电离的比例', pine, 16)
+        )
+      },
+      [
+        [
+          '由 pH 求酸根',
+          tex`没有其他酸或盐，忽略水的电离后，每个 $\ce{H+}$ 对应一个 $\ce{A-}$。$c(\ce{A-})=c(\ce{H+})=10^{-3}\ \mathrm{mol/L}$。`,
+        ],
+        [
+          '除以总浓度',
+          tex`分析浓度包括 $\ce{HA}$ 和 $\ce{A-}$ 两部分。电离度为 $0.001/0.010=0.10$，写成百分数是 $10\%$。`,
+        ],
+      ],
+      224
+    )
+
+    workFigure(
+      'C11-1_2',
+      '25 °C 下 HA 与 NaA 的混合液处于平衡。A⁻ 与 HA 的浓度比是 10 比 1，Kₐ 为 10⁻⁵。',
+      (i) => {
+        const packets = rep(11, (j) => {
+          const x = j ? 116 + 48 * ((j - 1) % 5) : 48
+          const y = j < 6 ? 61 : 94
+          return ion(x, j ? y : 78, j ? 'A⁻' : 'HA', j ? 39 : 56, j ? 'azure' : 'ochre')
+        })
+        return (
+          txt(180, 22, '25 °C　HA 与 NaA　Kₐ ＝ 10⁻⁵') +
+          packets +
+          split(86, 45, 64) +
+          txt(180, 137, '按浓度比示意，只画含 A 的两种形式', edge, 14) +
+          (i === 2
+            ? txt(180, 170, 'c(H⁺) ＝ 10⁻⁵ ÷ 10 ＝ 10⁻⁶ mol/L', ink) + sensor(180, 205, 117, 'pH 6', 'jade')
+            : txt(180, 173, i ? 'Kₐ ＝ c(H⁺) × c(A⁻) / c(HA)' : 'c(A⁻) ＝ 10 c(HA)', ink, 16) +
+              txt(180, 208, i ? 'Kₐ ＝ 10 c(H⁺)' : '平衡 pH ＝ ？', pine, 16))
+        )
+      },
+      [
+        [
+          '先用比值',
+          tex`混合液中盐也提供 $\ce{A-}$。把两种含 A 微粒的浓度比直接代入，$K_{\mathrm a}=c(\ce{H+})\times10$。`,
+        ],
+        ['求 pH', tex`$c(\ce{H+})=10^{-5}/10=10^{-6}\ \mathrm{mol/L}$，所以 $\mathrm{pH}=6$。`],
+      ],
+      234
+    )
+
+    workFigure(
+      'C11-1_3',
+      '盐酸和一元弱酸 HA 原来等体积且 pH 都为 3。同温分别稀释至原体积的十倍，再用相同的 NaOH 溶液完全中和。',
+      (i) => {
+        if (i === 1)
+          return (
+            txt(180, 24, '假想刚加水，还未发生电离平衡移动') +
+            strip(
+              14,
+              41,
+              332,
+              [
+                ['读数', '原液', '稀释瞬间'],
+                ['体积', 'V', '10V'],
+                ['c(H⁺) / (mol/L)', '10⁻³', '10⁻⁴'],
+                ['pH', '3', '4'],
+              ],
+              [142, 80, 110],
+              (row, col) => row === 2 && col > 0,
+              31
+            ) +
+            txt(180, 198, '两份酸先作同样的稀释计算', pine)
+          )
+        if (i === 3)
+          return (
+            txt(180, 24, '两份原液含等量的游离 H⁺') +
+            txt(43, 69, '盐酸') +
+            ion(142, 63, 'H⁺', 80, 'azure') +
+            txt(43, 130, '弱酸') +
+            ion(142, 124, 'H⁺', 80, 'azure') +
+            txt(205, 129, '＋', edge) +
+            ion(281, 124, 'HA', 81, 'ochre') +
+            txt(180, 170, 'HA 还能提供 H⁺，方块只表示来源', edge, 14) +
+            txt(180, 205, '完全中和时，弱酸耗碱更多', pine, 16)
+          )
+        return (
+          phProbe(89, 133, i ? 4 : 3, '盐酸', 'slate') +
+          phProbe(271, 133, i === 2 ? '＜ 4' : i ? 4 : 3, '一元弱酸 HA', 'slate') +
+          txt(
+            180,
+            197,
+            i ? '新平衡　弱酸继续电离，盐酸已完全电离' : '同温　两份原液等体积，均稀释至 10 倍',
+            edge,
+            14
+          )
+        )
+      },
+      [
+        [
+          '只看体积',
+          tex`先假想溶质的量都不变。体积变为原来的 10 倍，游离 $\ce{H+}$ 浓度由 $10^{-3}$ 降到 $10^{-4}\ \mathrm{mol/L}$。先用这个计算值作比较，再看电离平衡会不会移动。`,
+        ],
+        [
+          '再看电离',
+          tex`忽略水的电离。盐酸完全电离，稀释后 $\mathrm{pH}=4$。弱酸继续电离，$c(\ce{H+})$ 仍大于 $10^{-4}\ \mathrm{mol/L}$，故弱酸的 $\mathrm{pH}$ 较低。`,
+        ],
+        [
+          '比较耗碱量',
+          tex`两份原液的游离 $\ce{H+}$ 等量。弱酸中还含未电离的 $\ce{HA}$，酸的总量更多。稀释不改变酸的总量，完全中和时弱酸消耗同种碱液的体积更大。`,
+        ],
+      ],
+      221
+    )
+
+    workFigure(
+      'C11-1_4',
+      '恒温稀释一元弱酸，溶液体积变为原来的 55 倍，pH 从 3.00 升到 4.00。忽略水的电离。',
+      (i) => {
+        return (
+          sensor(86, 28, 129, 'pH 3.00') +
+          arrow(162, 28, 198, 28, teal, 2, 8) +
+          sensor(274, 28, 129, 'pH 4.00') +
+          strip(
+            11,
+            66,
+            338,
+            [
+              ['读数', '稀释前', '稀释后'],
+              ['体积', 'V', '55V'],
+              ['c(H⁺) / (mol/L)', i ? '10⁻³' : '？', i ? '10⁻⁴' : '？'],
+            ],
+            [144, 97, 97],
+            (row, col) => (i === 1 ? row === 2 && col > 0 : i === 2 && row === 1 && col > 0),
+            33
+          ) +
+          txt(
+            180,
+            193,
+            ['已电离的量怎样变？', 'c(H⁺) 变为原来的 1/10', 'n(H⁺) 的倍数 ＝ 55 × 1/10 ＝ 5.5'][i],
+            pine
+          ) +
+          txt(
+            180,
+            227,
+            ['加水后达到新的电离平衡', '还要考虑总体积的变化', '酸的总量不变，电离度增至原来的 5.5 倍'][i],
+            edge,
+            14
+          )
+        )
+      },
+      [
+        [
+          '浓度倍数',
+          tex`由 $\mathrm{pH}$ 增加 1 可知，$c(\ce{H+})$ 从 $10^{-3}$ 变为 $10^{-4}\ \mathrm{mol/L}$，变为原来的 $1/10$。`,
+        ],
+        [
+          '转为总量',
+          tex`$n=cV$。体积增至 55 倍，故 $\ce{H+}$ 的量增至原来的 $55/10=5.5$ 倍。忽略水的电离，酸的总量不变，故电离度也增至原来的 5.5 倍。`,
+        ],
+      ],
+      242
+    )
+  }
+
+  {
+    function hydrolysis(i) {
+      const labels = ['纯水', '纯水', 'NaA 溶液', 'NH₄Cl 溶液']
+      const ph = ['7.0', '6.5', '＞ 7', '＜ 7'][i]
+      return (
+        phProbe(86, 145, ph, labels[i]) +
+        txt(255, 35, i === 1 ? '另一温度' : '25 °C') +
+        txt(255, 70, i === 1 ? 'K_w ＝ 10⁻¹³' : 'K_w ＝ 10⁻¹⁴') +
+        txt(
+          255,
+          106,
+          ['c(H⁺) ＝ c(OH⁻)', 'c(H⁺) ＝ c(OH⁻)', 'c(H⁺) ＜ c(OH⁻)', 'c(H⁺) ＞ c(OH⁻)'][i],
+          ink,
+          15
+        ) +
+        ion(
+          255,
+          145,
+          i < 2 ? '中性' : i === 2 ? '碱性' : '酸性',
+          82,
+          i < 2 ? 'jade' : i === 2 ? 'azure' : 'ochre'
+        ) +
+        txt(
+          180,
+          214,
+          [
+            '中性时　c(H⁺) ＝ 10⁻⁷ mol/L',
+            '中性时　c(H⁺) ≈ 3.16 × 10⁻⁷ mol/L',
+            'A⁻ ＋ H₂O ⇌ HA ＋ OH⁻',
+            'NH₄⁺ ＋ H₂O ⇌ NH₃·H₂O ＋ H⁺',
+          ][i],
+          pine,
+          15
+        )
+      )
+    }
+    fieldFigure(
+      'C11-2',
+      '先确定中性，再看水解使哪种离子增加',
+      tex`$25\ ^\circ\mathrm C$ 的纯水中，$c(\ce{H+})=c(\ce{OH-})$。二者的乘积是 $10^{-14}$，所以各为 $10^{-7}\ \mathrm{mol/L}$。`,
+      hydrolysis,
+      [
+        ['25 °C 纯水'],
+        [
+          '改变温度',
+          tex`在 $K_{\mathrm w}=10^{-13}$ 的温度下，纯水中两种浓度仍相等。中性的 $\mathrm{pH}$ 是 $6.5$。判断中性首先要看是否满足 $c(\ce{H+})=c(\ce{OH-})$。`,
+        ],
+        [
+          '弱酸钠盐',
+          tex`回到 $25\ ^\circ\mathrm C$。一元弱酸的酸根 $\ce{A-}$ 从水中接受质子，形成 $\ce{HA}$ 和 $\ce{OH-}$，溶液呈碱性。读数只给出范围。`,
+        ],
+        [
+          '氯化铵',
+          tex`$25\ ^\circ\mathrm C$ 时，$\ce{NH4+}$ 水解，溶液中的 $c(\ce{H+})$ 大于 $c(\ce{OH-})$，呈酸性。$\ce{Cl-}$ 不参与这种水解。`,
+        ],
+      ],
+      230
+    )
+
+    workFigure(
+      'C11-2_0',
+      '某温度下水的离子积为 10⁻¹²。求中性溶液的 pH。',
+      (i) => {
+        return (
+          txt(180, 26, '中性溶液　K_w ＝ 10⁻¹²') +
+          ion(92, 68, 'H⁺', 97, 'azure') +
+          ion(268, 68, 'OH⁻', 97, 'ochre') +
+          txt(180, 117, i ? 'x　×　x　＝　10⁻¹²' : 'c(H⁺) × c(OH⁻) ＝ 10⁻¹²', ink, 16) +
+          (i === 2
+            ? txt(180, 154, 'x ＝ 10⁻⁶ mol/L', pine, 16) + sensor(180, 190, 106, 'pH 6', 'jade')
+            : txt(180, 157, i ? '两种浓度相等，都记为 x' : '两种离子的浓度有何关系？', pine) +
+              txt(180, 193, '浓度用 mol/L 代入', edge, 14))
+        )
+      },
+      [
+        [
+          '设相等的量',
+          tex`中性的条件是 $c(\ce{H+})=c(\ce{OH-})$。设两者均为 $x$，代入 $K_{\mathrm w}$ 就得到 $x^2=10^{-12}$。`,
+        ],
+        [
+          '取正平方根',
+          tex`浓度为正，取 $c(\ce{H+})=10^{-6}\ \mathrm{mol/L}$。因此这个温度下中性溶液的 $\mathrm{pH}=6$。`,
+        ],
+      ],
+      218
+    )
+
+    function joinEquations(i) {
+      if (!i)
+        return (
+          txt(180, 26, '25 °C　一元弱酸 HA') +
+          strip(
+            14,
+            48,
+            332,
+            [
+              ['对象', '常数', '数值'],
+              ['HA 电离', 'Kₐ', '2 × 10⁻⁵'],
+              ['水的离子积', 'K_w', '10⁻¹⁴'],
+              ['A⁻ 水解', 'Kₕ', '？'],
+            ],
+            [139, 69, 124],
+            () => false,
+            30
+          ) +
+          txt(180, 205, '电离常数和水解常数怎样联系？', pine)
+        )
+      return (
+        txt(180, 22, '把两式相加，消去 HA 和 A⁻') +
+        ion(41, 55, 'HA', 56, 'ochre') +
+        equilibriumArrow(141, 183, 55) +
+        txt(220, 60, 'H⁺ ＋', edge) +
+        ion(293, 55, 'A⁻', 55, 'azure') +
+        ion(41, 102, 'A⁻', 56, 'azure') +
+        txt(100, 107, '＋ H₂O') +
+        equilibriumArrow(141, 183, 102) +
+        ion(219, 102, 'HA', 55, 'ochre') +
+        txt(294, 107, '＋ OH⁻') +
+        l(17, 133, 343, 133, light, 1.7) +
+        txt(180, 163, 'H₂O ⇌ H⁺ ＋ OH⁻', ink, 16) +
+        txt(
+          180,
+          203,
+          i === 1 ? 'Kₐ × Kₕ ＝ K_w' : 'Kₕ ＝ 10⁻¹⁴ ÷ (2 × 10⁻⁵) ＝ 5 × 10⁻¹⁰',
+          pine,
+          i === 1 ? 17 : 15
+        )
+      )
+    }
+    workFigure(
+      'C11-2_1',
+      '25 °C 时，HA 的电离常数是 2 × 10⁻⁵，水的离子积是 10⁻¹⁴。求 A⁻ 的水解常数。',
+      joinEquations,
+      [
+        [
+          '把平衡相加',
+          tex`第一式是 $\ce{HA}$ 的电离，第二式是 $\ce{A-}$ 的水解。两式相加得到水的电离。相加时对应的平衡常数相乘，即 $K_{\mathrm a}K_{\mathrm h}=K_{\mathrm w}$。`,
+        ],
+        [
+          '由乘积求商',
+          tex`同一温度下，$K_{\mathrm h}=K_{\mathrm w}/K_{\mathrm a}$。代入得 $10^{-14}/(2\times10^{-5})=5\times10^{-10}$。`,
+        ],
+      ],
+      220
+    )
+
+    workFigure(
+      'C11-2_2',
+      '等浓度的 NaA、NaB 都是一元弱酸的正盐。25 °C 下，HA、HB 的电离常数分别为 10⁻⁵、10⁻⁸。',
+      (i) => {
+        if (i === 2)
+          return (
+            txt(180, 23, '25 °C　两种钠盐等浓度') +
+            ion(54, 66, 'B⁻', 66, 'azure') +
+            txt(135, 71, '＋ H₂O') +
+            equilibriumArrow(180, 216, 66) +
+            txt(285, 71, 'HB ＋ OH⁻', ink) +
+            txt(180, 117, 'B⁻ 的水解程度更大', pine) +
+            txt(180, 153, 'NaB 溶液中的 c(OH⁻) 较大', pine) +
+            txt(180, 193, 'pH（NaB）＞ pH（NaA）', brick, 17)
+          )
+        return (
+          txt(180, 22, '25 °C　两种钠盐等浓度') +
+          rep(2, (j) => {
+            const x = 90 + j * 180
+            return (
+              badge(x, 69, j ? 'NaB' : 'NaA', '', 'slate', 100, 54) +
+              txt(x, 121, j ? 'HB　Kₐ ＝ 10⁻⁸' : 'HA　Kₐ ＝ 10⁻⁵') +
+              txt(
+                x,
+                154,
+                (j ? 'B⁻' : 'A⁻') + '　Kₕ ＝ ' + (i ? (j ? '10⁻⁶' : '10⁻⁹') : '？'),
+                i ? pine : edge
+              )
+            )
+          }) +
+          split(180, 38, 129) +
+          txt(180, 194, i ? 'Kₕ ＝ K_w / Kₐ' : '比较两种阴离子的水解', pine, 16)
+        )
+      },
+      [
+        [
+          '比较水解常数',
+          tex`同温下 $K_{\mathrm w}$ 相同。$\ce{HB}$ 更弱，它的共轭碱 $\ce{B-}$ 更易水解。两种阴离子的水解常数依次是 $10^{-9}$、$10^{-6}$。`,
+        ],
+        [
+          '由水解比较 pH',
+          tex`等浓度时，$\ce{B-}$ 水解产生的 $\ce{OH-}$ 较多，$\ce{NaB}$ 溶液的 $\mathrm{pH}$ 较大。两种盐溶液里除了酸根阴离子，还有 $\ce{OH-}$。`,
+        ],
+      ],
+      212
+    )
+
+    workFigure(
+      'C11-2_3',
+      '25 °C 的 0.1 mol/L NaHA 溶液，已知二元弱酸的两级电离常数为 10⁻³ 与 10⁻⁸，水的离子积为 10⁻¹⁴。',
+      (i) => {
+        if (!i)
+          return (
+            txt(180, 24, '25 °C　NaHA　0.1 mol/L') +
+            ion(180, 66, 'HA⁻', 79, 'slate') +
+            arrow(145, 88, 96, 122, teal, 2.2, 8) +
+            arrow(215, 88, 264, 122, brick, 2.2, 8) +
+            txt(78, 151, '电离 ？', pine) +
+            txt(282, 151, '水解 ？', brick) +
+            txt(180, 188, 'Kₐ₁ ＝ 10⁻³　Kₐ₂ ＝ 10⁻⁸') +
+            txt(180, 218, 'K_w ＝ 10⁻¹⁴', edge)
+          )
+        return (
+          txt(180, 24, 'HA⁻ 可以给出或接受一个质子') +
+          ion(60, 60, '电离', 75, 'jade') +
+          txt(225, 64, 'HA⁻ ⇌ H⁺ ＋ A²⁻') +
+          txt(225, 94, 'Kₐ₂ ＝ 10⁻⁸', pine) +
+          ion(60, 132, '水解', 75, 'ochre') +
+          txt(225, 136, 'HA⁻ ＋ H₂O ⇌ H₂A ＋ OH⁻', ink, 15) +
+          txt(225, 167, i === 2 ? 'Kₕ ＝ 10⁻¹¹' : 'Kₕ ＝ K_w / Kₐ₁', brick) +
+          txt(180, 210, i === 2 ? '10⁻⁸ ＞ 10⁻¹¹，溶液呈酸性' : '与 H₂A 对应的是水解这一行', pine, 16)
+        )
+      },
+      [
+        [
+          '辨认两种方向',
+          tex`$\ce{HA-}$ 给出质子生成 $\ce{A^2-}$，用 $K_{\mathrm{a2}}$。从水中接受质子生成 $\ce{H2A}$ 时，对应的水解常数为 $K_{\mathrm w}/K_{\mathrm{a1}}$。`,
+        ],
+        [
+          '比较常数',
+          tex`$K_{\mathrm h}=10^{-14}/10^{-3}=10^{-11}$，小于 $K_{\mathrm{a2}}=10^{-8}$。电离作用强于水解，溶液呈酸性。`,
+        ],
+      ],
+      233
+    )
+
+    workFigure(
+      'C11-2_4',
+      '25 °C 的一元弱酸钠盐 NaA，浓度 0.100 mol/L，pH 为 9.00，水的离子积为 10⁻¹⁴。求 HA 的电离常数。',
+      (i) => {
+        if (i === 2)
+          return (
+            txt(180, 25, 'A⁻ ＋ H₂O ⇌ HA ＋ OH⁻') +
+            strip(
+              13,
+              43,
+              334,
+              [
+                ['物种', 'A⁻', 'HA', 'OH⁻'],
+                ['mol/L', '0.100', '10⁻⁵', '10⁻⁵'],
+              ],
+              [85, 83, 83, 83],
+              (row, col) => row === 1 && col > 1,
+              30
+            ) +
+            txt(180, 126, '各浓度均取近似值', edge, 14) +
+            txt(180, 162, 'Kₕ ≈ (10⁻⁵)² ÷ 0.100 ＝ 10⁻⁹', pine) +
+            txt(180, 203, 'Kₐ ≈ 10⁻¹⁴ ÷ 10⁻⁹ ＝ 10⁻⁵', brick, 16)
+          )
+        return (
+          phProbe(85, 139, '9.00', 'NaA 溶液') +
+          txt(256, 31, '25 °C') +
+          txt(256, 64, '0.100 mol/L') +
+          txt(256, 96, 'K_w ＝ 10⁻¹⁴', edge) +
+          txt(256, 131, i ? 'c(OH⁻) ＝ 10⁻⁵' : 'c(OH⁻) ＝ ？', pine) +
+          txt(256, 159, '单位 mol/L', edge, 14) +
+          txt(180, 204, i ? '水解生成的 HA 与 OH⁻ 近似等浓度' : '由盐的 pH 反推 HA 的电离常数', pine)
+        )
+      },
+      [
+        [
+          '求水解量',
+          tex`$c(\ce{H+})=10^{-9}\ \mathrm{mol/L}$。由水的离子积求得 $c(\ce{OH-})=10^{-5}\ \mathrm{mol/L}$，远大于 $c(\ce{H+})$，故 $c(\ce{HA})\approx c(\ce{OH-})$。`,
+        ],
+        [
+          '先算水解常数',
+          tex`按题意取 $c(\ce{A-})\approx0.100\ \mathrm{mol/L}$。代入水解平衡式得到 $K_{\mathrm h}\approx10^{-9}$，再由 $K_{\mathrm a}K_{\mathrm h}=K_{\mathrm w}$ 求出 $K_{\mathrm a}\approx10^{-5}$。`,
+        ],
+      ],
+      221
+    )
+  }
+
+  {
+    // Each token counts charge or a conserved chemical unit. A row
+    // illustrates one species at a time, not a proposed composition.
+    function marks(cx, cy, count, sign) {
+      const color = sign === '−' ? blue : sign === '+' ? brick : pine
+      if (!count) return txt(cx, cy + 5, '0', edge)
+      return group(
+        rep(count, (k) => {
+          const x = cx + (k - (count - 1) / 2) * 27
+          return chip(x - 11, cy - 11, 22, 22, color) + txt(x, cy + 5, sign, ivory, 15)
+        }),
+        'data-units="' + count + '"'
+      )
+    }
+    function totals(i) {
+      const a = i === 2
+      return (
+        txt(180, 24, 'Na₂CO₃ 溶液 · 每个粒子怎样计数') +
+        txt(67, 56, '含碳粒子', edge) +
+        txt(186, 56, '负电荷数', edge) +
+        txt(294, 56, '碳原子数', edge) +
+        rep(3, (k) => {
+          const y = 85 + 42 * k
+          return (
+            ion(67, y, ['H₂CO₃', 'HCO₃⁻', 'CO₃²⁻'][k], 96, 'slate') +
+            (a ? marks(186, y, k, '−') : i ? txt(186, y + 5, k + ' 份', blue) : marks(186, y, k, '−')) +
+            (i ? marks(294, y, 1, 'C') : txt(294, y + 5, '？', edge))
+          )
+        }) +
+        txt(
+          180,
+          215,
+          [
+            '电荷式还要计入 Na⁺、H⁺ 和 OH⁻',
+            '每个含碳粒子都只含一个碳原子',
+            '1 mol CO₃²⁻ 含 1 mol C，带 2 mol 负电荷',
+          ][i],
+          pine,
+          14
+        )
+      )
+    }
+    fieldFigure(
+      'C11-3',
+      '写守恒式时，同一粒子要数几次',
+      tex`密闭碳酸钠溶液中，先看负电荷。每个 $\ce{CO3^2-}$ 带两份负电荷，每个 $\ce{HCO3-}$ 只带一份。另有 $\ce{OH-}$。正电荷来自 $\ce{Na+}$ 和 $\ce{H+}$。`,
+      totals,
+      [
+        ['数电荷'],
+        [
+          '追踪碳',
+          tex`忽略气体逸出，把溶解的 $\ce{CO2}$ 并入 $\ce{H2CO3}$。这三种含碳形式的浓度直接相加就是总碳浓度。离子带几个电荷不影响这一计数。`,
+        ],
+        [
+          '对照两式',
+          tex`只用 $\ce{Na2CO3}$ 和水配制时，$c(\ce{Na+})$ 是总碳浓度的两倍。把这个关系代入电荷守恒式，含 $\ce{CO3^2-}$ 的两项可以消去。`,
+        ],
+      ],
+      230
+    )
+
+    workFigure(
+      'C11-3_0',
+      '碳酸钠水溶液中，哪些项应计入负电荷总浓度？',
+      (i) => {
+        if (!i)
+          return (
+            txt(180, 23, 'Na₂CO₃ 水溶液') +
+            vessel(180, 125, 206, 83, 0.66, 'water', '', false) +
+            shelf(63, 125, 297, 10, 'slate') +
+            txt(180, 169, '正电荷总浓度 ＝ 负电荷总浓度', pine, 16) +
+            txt(180, 202, '哪一项应放在等式右边？', edge, 14)
+          )
+        const names = ['Na⁺', 'H₂CO₃', 'HCO₃⁻', 'CO₃²⁻']
+        return (
+          txt(180, 24, '逐一看选项对应的粒子') +
+          rep(4, (j) => {
+            const y = 53 + 39 * j
+            return (
+              ion(65, y, names[j], 93, 'slate') +
+              marks(174, y, [1, 0, 1, 2][j], j ? '−' : '+') +
+              txt(
+                277,
+                y + 5,
+                i === 1
+                  ? ['正电荷', '不带电', '负电荷', '负电荷'][j]
+                  : ['不计入', '不计入', 'c(HCO₃⁻)', '2c(CO₃²⁻)'][j],
+                i === 2 && j === 3 ? brick : edge,
+                15
+              )
+            )
+          }) +
+          txt(180, 211, i === 1 ? '负电荷数取电荷数的绝对值' : '碳酸根浓度乘 2 才是它的负电荷贡献', pine, 14)
+        )
+      },
+      [
+        ['按电性分开', tex`$\ce{Na+}$ 带正电，$\ce{H2CO3}$ 不带电。$\ce{HCO3-}$ 与 $\ce{CO3^2-}$ 都带负电。`],
+        [
+          '乘电荷数',
+          tex`每个 $\ce{CO3^2-}$ 有两个单位负电荷，因此有 $2c(\ce{CO3^2-})$ 这一项。完整的负电荷总浓度还要加 $c(\ce{HCO3-})$ 和 $c(\ce{OH-})$。`,
+        ],
+      ],
+      225
+    )
+
+    workFigure(
+      'C11-3_1',
+      '密闭，只用 NaHCO₃ 和水配制，忽略气体逸出。溶解的 CO₂ 并入 H₂CO₃。求钠离子浓度的表达式。',
+      (i) => {
+        if (!i)
+          return (
+            txt(180, 24, '密闭　只加入 NaHCO₃ 和水') +
+            tank(
+              180,
+              132,
+              224,
+              79,
+              79,
+              r(72, 81, 216, 50, '#d7eeef') + txt(180, 113, 'NaHCO₃ 水溶液', ink, 16),
+              false,
+              '#f8fbf8'
+            ) +
+            txt(180, 172, '溶解的 CO₂ 并入 H₂CO₃', edge) +
+            txt(180, 202, 'c(Na⁺) ＝ ？', pine, 16)
+          )
+        return (
+          txt(180, 23, 'NaHCO₃　Na 与 C 的数目比为 1∶1') +
+          ion(70, 64, 'Na⁺', 72, 'azure') +
+          ion(244, 64, '总碳', 82, 'jade') +
+          rep(3, (j) => {
+            const x = 126 + 91 * j
+            return (
+              arrow(244, 84, x, 115, pine, 1.8, 7) + ion(x, 135, ['H₂CO₃', 'HCO₃⁻', 'CO₃²⁻'][j], 82, 'jade')
+            )
+          }) +
+          (i === 1
+            ? txt(180, 186, '三种含碳形式各含一个碳原子', pine)
+            : txt(180, 180, 'c(Na⁺) ＝ c(H₂CO₃) ＋ c(HCO₃⁻)', ink, 15) +
+              txt(233, 204, '＋ c(CO₃²⁻)', pine, 15))
+        )
+      },
+      [
+        [
+          '由配料找比例',
+          tex`初始钠和碳都只来自 $\ce{NaHCO3}$。每份含一个 Na 和一个 C，钠离子浓度等于总碳浓度。`,
+        ],
+        [
+          '把含碳项相加',
+          tex`三种形式各含一个 C。故 $c(\ce{Na+})=c(\ce{H2CO3})+c(\ce{HCO3-})+c(\ce{CO3^2-})$。此处数碳，不给碳酸根乘 2。`,
+        ],
+      ],
+      219
+    )
+
+    workFigure(
+      'C11-3_2',
+      '一元弱酸 HA 和 NaA 的分析浓度相等，所得溶液呈酸性。比较 HA 和 A⁻ 的平衡浓度。',
+      (i) => {
+        if (!i)
+          return (
+            txt(180, 25, 'HA 与 NaA 的分析浓度相等') +
+            partition(21, 53, 318, ['来自 HA', '来自 NaA'], [1, 1], [warm, ice]) +
+            txt(180, 121, '只表示配料，溶液呈酸性', edge, 14) +
+            ion(99, 168, 'c(HA)', 112, 'ochre') +
+            txt(180, 173, '？') +
+            ion(261, 168, 'c(A⁻)', 112, 'azure') +
+            txt(180, 211, '比较平衡浓度', pine)
+          )
+        if (i === 1)
+          return (
+            txt(180, 24, '溶液呈酸性') +
+            ion(90, 64, 'c(H⁺)', 116, 'ochre') +
+            txt(180, 69, '＞', brick, 18) +
+            ion(270, 64, 'c(OH⁻)', 116, 'azure') +
+            txt(180, 117, 'c(Na⁺) ＋ c(H⁺) ＝ c(A⁻) ＋ c(OH⁻)') +
+            txt(180, 159, 'c(A⁻) − c(Na⁺) ＝ c(H⁺) − c(OH⁻)', ink, 15) +
+            txt(180, 202, '右边大于零，c(A⁻) ＞ c(Na⁺)', pine, 16)
+          )
+        return (
+          txt(180, 24, '总 A 浓度 ＝ 2c(Na⁺)') +
+          partition(21, 48, 318, ['c(Na⁺)', 'c(Na⁺)'], [1, 1], [fog, fog]) +
+          partition(21, 116, 318, ['c(HA)', 'c(A⁻)'], [0.4, 0.6], [warm, ice]) +
+          dash(180, 90, 180, 161, ink, 1.5) +
+          txt(180, 184, '分界点只表示大小关系', edge, 14) +
+          txt(180, 216, 'c(A⁻) ＞ c(Na⁺) ＞ c(HA)', pine, 16)
+        )
+      },
+      [
+        [
+          '用电荷守恒',
+          tex`酸性说明 $c(\ce{H+})>c(\ce{OH-})$。将电荷守恒式移项，得到 $c(\ce{A-})-c(\ce{Na+})>0$。`,
+        ],
+        [
+          '找总量的一半',
+          tex`配料时两者分析浓度相同，故 $c(\ce{A-})+c(\ce{HA})=2c(\ce{Na+})$。$\ce{A-}$ 超过总量的一半，留给 $\ce{HA}$ 的就不足一半。`,
+        ],
+      ],
+      232
+    )
+
+    workFigure(
+      'C11-3_3',
+      '只用二元弱酸 H₂A 的钠盐 Na₂A 和水配制。用两类守恒关系消去钠离子浓度。',
+      (i) => {
+        if (!i)
+          return (
+            txt(180, 23, '仅用 Na₂A 和水配制') +
+            badge(180, 75, 'Na₂A', '', 'azure', 109, 58) +
+            rep(
+              2,
+              (j) =>
+                arrow(180, 108, 92 + 176 * j, 144, j ? teal : blue, 2, 8) +
+                txt(92 + 176 * j, 171, j ? '物料守恒' : '电荷守恒', edge)
+            ) +
+            txt(180, 211, '两式都要用到 c(Na⁺)', pine)
+          )
+        if (i < 3)
+          return (
+            txt(180, 24, i === 1 ? '电荷守恒　比较正负电荷' : '物料守恒　每份 A 对应两份 Na') +
+            strip(
+              15,
+              45,
+              330,
+              i === 1
+                ? [
+                    ['带正电', '带负电'],
+                    ['Na⁺、H⁺', 'OH⁻、HA⁻、A²⁻'],
+                  ]
+                : [
+                    ['钠的形式', 'A 的形式'],
+                    ['Na⁺', 'H₂A、HA⁻、A²⁻'],
+                  ],
+              [139, 191],
+              () => false,
+              35
+            ) +
+            txt(180, 150, i === 1 ? 'c(Na⁺) ＋ c(H⁺)' : 'c(Na⁺)', ink, 16) +
+            txt(
+              180,
+              179,
+              i === 1 ? '＝ c(OH⁻) ＋ c(HA⁻) ＋ 2c(A²⁻)' : '＝ 2[c(H₂A) ＋ c(HA⁻) ＋ c(A²⁻)]',
+              pine,
+              15
+            ) +
+            txt(180, 214, i === 1 ? 'A²⁻ 带两份负电荷' : '把这个结果代回电荷守恒式', edge, 14)
+          )
+        return (
+          txt(180, 24, '代入后比较各含 A 项的系数') +
+          strip(
+            13,
+            42,
+            334,
+            [
+              ['系数', 'H₂A', 'HA⁻', 'A²⁻'],
+              ['左边', '2', '2', '2'],
+              ['右边', '0', '1', '2'],
+              ['左减右', '2', '1', '0'],
+            ],
+            [94, 80, 80, 80],
+            (row, col) => row === 3 && col > 0,
+            29
+          ) +
+          txt(180, 188, 'c(OH⁻) ＝ c(H⁺) ＋ c(HA⁻)', ink) +
+          txt(237, 216, '＋ 2c(H₂A)', pine)
+        )
+      },
+      [
+        [
+          '数电荷',
+          tex`只计带电粒子。$\ce{A^2-}$ 的浓度乘 2，$\ce{HA-}$ 的浓度乘 1。中性分子 $\ce{H2A}$ 不出现在电荷式中。`,
+        ],
+        [
+          '追踪 A',
+          tex`每个 $\ce{Na2A}$ 给出两个 $\ce{Na+}$。A 只在 $\ce{A^2-}$、$\ce{HA-}$、$\ce{H2A}$ 三种形式间转化，三者浓度之和等于钠离子浓度的一半。`,
+        ],
+        [
+          '代入相消',
+          tex`把物料式表示的 $c(\ce{Na+})$ 代入电荷式。两边各含 $2c(\ce{A^2-})$，相减后只余 $c(\ce{OH-})=c(\ce{H+})+c(\ce{HA-})+2c(\ce{H2A})$。`,
+        ],
+      ],
+      232
+    )
+
+    workFigure(
+      'C11-3_4',
+      '混合 20.00 mL 二元弱酸 H₂A 与 30.00 mL NaOH，浓度均为 0.10 mol/L。平衡时 H₂A、A²⁻ 的浓度分别为 0.002、0.021 mol/L。',
+      (i) => {
+        if (!i)
+          return (
+            txt(180, 24, '两份原液浓度均为 0.10 mol/L') +
+            rep(2, (j) => {
+              const x = 91 + j * 178
+              return (
+                measure(x - 31, 106, 42, 64, j ? 30 : 20, 40, '', undefined, 4) +
+                txt(x + 34, 65, j ? 'NaOH' : 'H₂A') +
+                txt(x + 34, 91, j ? '30.00 mL' : '20.00 mL', edge, 14)
+              )
+            }) +
+            txt(180, 142, '混合后的浓度 / (mol/L)', edge, 14) +
+            strip(
+              15,
+              157,
+              330,
+              [
+                ['H₂A', 'HA⁻', 'A²⁻'],
+                ['0.002', '？', '0.021'],
+              ],
+              [110, 110, 110],
+              () => false,
+              29
+            )
+          )
+        if (i === 1)
+          return (
+            txt(180, 24, '混合后总体积 50.00 mL') +
+            strip(
+              14,
+              41,
+              332,
+              [
+                ['成分', '物质的量', '浓度 / (mol/L)'],
+                ['总 A', '2.00 mmol', '0.040'],
+                ['Na⁺', '3.00 mmol', '0.060'],
+              ],
+              [80, 114, 138],
+              (row) => row === 1,
+              32
+            ) +
+            txt(180, 170, 'c(HA⁻) ＝ 0.040 − 0.002 − 0.021', ink) +
+            txt(243, 204, '＝ 0.017 mol/L', pine, 16)
+          )
+        return (
+          txt(180, 24, '先看 Na⁺ 与含 A 离子的电荷贡献') +
+          strip(
+            12,
+            42,
+            336,
+            [
+              ['mol/L', 'Na⁺', 'HA⁻', 'A²⁻'],
+              ['浓度', '0.060', '0.017', '0.021'],
+              ['按电荷数折算', '0.060', '0.017', '0.042'],
+            ],
+            [112, 74, 74, 76],
+            (row, col) => row === 2 && col === 3,
+            31
+          ) +
+          txt(180, 161, '0.060 − 0.017 − 0.042 ＝ 0.001', ink, 15) +
+          txt(180, 189, 'c(OH⁻) − c(H⁺) ＝ 0.001 mol/L', pine, 15) +
+          txt(180, 218, 'OH⁻ 浓度较大，溶液呈碱性', brick)
+        )
+      },
+      [
+        [
+          '用物料守恒',
+          tex`混合后，A 的总浓度为 $2.00/50.00=0.040\ \mathrm{mol/L}$。减去已知两种形式的浓度，得到 $c(\ce{HA-})=0.017\ \mathrm{mol/L}$。同时求出钠离子浓度。`,
+        ],
+        [
+          '用电荷守恒',
+          tex`$c(\ce{OH-})-c(\ce{H+})=c(\ce{Na+})-c(\ce{HA-})-2c(\ce{A^2-})$。代入后差值为正，故呈碱性。若提前忽略氢离子和氢氧根离子，就会丢掉要判断的差值。`,
+        ],
+      ],
+      233
+    )
+  }
+
+  {
+    // The rubber tube, glass bead and nozzle distinguish a base burette.
+    // The narrow ticks on this overview are not used to infer a volume.
+    function titrator(x, y) {
+      return g(
+        x,
+        y,
+        shelf(-58, 174, 64, 10, 'slate') +
+          panel(-53, 22, 9, 154, 'slate') +
+          panel(-58, 161, 21, 14, 'ochre') +
+          panel(-53, 38, 70, 8, 'slate') +
+          screw(-49, 41) +
+          burette(12, 7, 91, 0.22, true, 'water', true) +
+          crisp(
+            r(-1, 36, 25, 9, ink) +
+              r(1, 37, 21, 6, '#a5c8c3') +
+              r(2, 38, 18, 2, ivory) +
+              r(5, 39, 13, 2, '#b47c34')
+          ) +
+          conical(12, 174, 'acid', 0.83)
+      )
+    }
+    workFigure(
+      'C11-4_0',
+      '25 °C，0.10 mol/L 氢氧化钠溶液滴定 0.10 mol/L 醋酸。计量点的溶液呈碱性，判断原因。',
+      (i) => {
+        if (i === 2)
+          return (
+            txt(180, 24, '计量点溶液　25 °C') +
+            txt(180, 64, 'CH₃COO⁻ ＋ H₂O ⇌ CH₃COOH ＋ OH⁻', ink, 16) +
+            ion(76, 120, 'CH₃COO⁻', 106, 'azure') +
+            ion(283, 120, 'H₂O', 88, 'slate') +
+            arrow(229, 120, 139, 120, pine, 2.5, 8) +
+            txt(180, 107, 'H⁺', pine, 16) +
+            txt(180, 170, '醋酸根从水中接受质子', pine) +
+            txt(180, 203, 'c(OH⁻) ＞ c(H⁺)，溶液呈碱性', brick)
+          )
+        return (
+          titrator(73, 9) +
+          txt(244, 32, '25 °C　滴定至计量点') +
+          txt(244, 68, 'NaOH　0.10 mol/L', edge) +
+          txt(244, 107, 'CH₃COOH', edge) +
+          txt(244, 134, '0.10 mol/L', edge) +
+          txt(244, 171, i ? '两者恰好完全反应' : '此时 pH ＞ 7', pine) +
+          txt(180, 216, i ? 'CH₃COOH ＋ NaOH → CH₃COONa ＋ H₂O' : '碱性来自哪里？', ink, 14)
+        )
+      },
+      [
+        [
+          '按计量反应',
+          tex`一元酸和一元碱按 $1:1$ 恰好完全中和，得到醋酸钠溶液。这里没有过量加入的氢氧化钠。`,
+        ],
+        [
+          '判断水解',
+          tex`$\ce{CH3COO- + H2O <=> CH3COOH + OH-}$。醋酸根水解生成氢氧根离子，所以计量点的溶液显碱性。`,
+        ],
+      ],
+      232
+    )
+
+    function readingsPlot(i) {
+      const volumes = [18.6, 18.62, 20.12]
+      const x = (v) => 63 + 121 * (v - 18.5)
+      const mean = (volumes[0] + volumes[1]) / 2
+      return (
+        txt(180, 24, '三次滴定消耗的碱液体积 / mL') +
+        rep(3, (j) => {
+          const y = 53 + j * 34,
+            v = volumes[j]
+          const muted = i && j === 2
+          return (
+            txt(28, y + 5, ['甲', '乙', '丙'][j], edge) +
+            l(x(18.5), y, x(20.2), y, line, 1.7) +
+            group(
+              muted
+                ? l(x(v) - 5, y - 5, x(v) + 5, y + 5, brick, 2.6) +
+                    l(x(v) + 5, y - 5, x(v) - 5, y + 5, brick, 2.6)
+                : bulb(x(v), y, 4.8, teal),
+              'data-volume-ml="' + v.toFixed(2) + '"'
+            ) +
+            txt(312, y + 5, v.toFixed(2), muted ? brick : pine)
+          )
+        }) +
+        (i === 2 ? dash(x(mean), 38, x(mean), 105, pine, 1.65) : '') +
+        l(x(18.5), 143, x(20.2), 143, edge, 1.5) +
+        rep(4, (j) => {
+          const v = 18.5 + 0.5 * j
+          return l(x(v), 143, x(v), 149, edge, 1.5) + txt(x(v), 168, v.toFixed(1), edge, 14)
+        }) +
+        txt(
+          180,
+          196,
+          ['一元酸 20.00 mL，碱液 0.1000 mol/L', '相近的两次只差 0.02 mL', '有效体积平均值为 18.61 mL'][i],
+          pine
+        ) +
+        txt(
+          180,
+          226,
+          ['比较平行测定的读数', '剔除 20.12 mL，保留另两次', '0.1000 × 18.61 ÷ 20.00 ＝ 0.09305'][i],
+          i === 2 ? brick : edge
+        )
+      )
+    }
+    workFigure(
+      'C11-4_1',
+      '取 20.00 mL 一元酸，用 0.1000 mol/L NaOH 滴定。三次碱液用量为 18.60、18.62、20.12 mL。',
+      readingsPlot,
+      [
+        [
+          '判断离群值',
+          tex`前两次只差 $0.02\ \mathrm{mL}$，第三次明显偏离这一组。按题意剔除第三次数据，不能把三次读数全部取平均。`,
+        ],
+        [
+          '求平均再换算',
+          tex`碱液用量平均为 $18.61\ \mathrm{mL}$。一元酸与氢氧化钠等物质的量中和。用碱液浓度乘平均体积，再除以酸液体积，得 $0.09305\ \mathrm{mol/L}$。`,
+        ],
+      ],
+      241
+    )
+
+    workFigure(
+      'C11-4_2',
+      '以 0.10 mol/L NaOH 滴定 20.00 mL 同浓度的一元弱酸 HA，25 °C 下加碱至 10.00 mL，pH 为 5。',
+      (i) => {
+        if (!i)
+          return (
+            titrator(71, 8) +
+            txt(246, 31, '25 °C　等浓度') +
+            txt(246, 60, '0.10 mol/L', edge) +
+            txt(246, 100, 'NaOH　10.00 mL') +
+            txt(246, 136, 'HA　20.00 mL') +
+            sensor(246, 174, 123, 'pH 5', 'jade') +
+            txt(180, 218, '由加入的碱液体积求 Kₐ', pine)
+          )
+        return (
+          txt(180, 23, 'HA ＋ OH⁻ → A⁻ ＋ H₂O') +
+          strip(
+            14,
+            42,
+            332,
+            [
+              ['mmol', 'HA', 'OH⁻', 'A⁻'],
+              ['反应前', '2.00', '1.00', '0'],
+              ['反应后', '1.00', '0', '1.00'],
+            ],
+            [98, 78, 78, 78],
+            (row, col) => row === 2 && [1, 3].includes(col),
+            30
+          ) +
+          txt(180, 158, '只列中和计量，暂不计电离和水解', edge, 14) +
+          txt(180, 188, i === 1 ? '剩余的 HA 与生成的 A⁻ 等量' : 'Kₐ ＝ c(H⁺) × c(A⁻) / c(HA)', pine) +
+          txt(
+            180,
+            220,
+            i === 1 ? '同在一份溶液中，故浓度近似相等' : '由 pH ＝ 5 得 Kₐ ≈ 10⁻⁵',
+            i === 1 ? edge : brick,
+            15
+          )
+        )
+      },
+      [
+        [
+          '列中和计量',
+          tex`原有 $2.00\ \mathrm{mmol}$ HA，加入 $1.00\ \mathrm{mmol}$ NaOH 后中和一半。忽略少量电离和水解的影响，剩余 HA 和生成的 $\ce{A-}$ 各 $1.00\ \mathrm{mmol}$。`,
+        ],
+        [
+          '代入电离常数',
+          tex`此时 $c(\ce{A-})/c(\ce{HA})\approx1$。由 $\mathrm{pH}=5$ 得 $c(\ce{H+})=10^{-5}\ \mathrm{mol/L}$，所以 $K_{\mathrm a}\approx10^{-5}$。`,
+        ],
+      ],
+      235
+    )
+
+    function nozzle(cx, y, bubble) {
+      return g(
+        cx,
+        y,
+        crisp(
+          r(-14, 0, 28, 32, ink) +
+            r(-12, 0, 24, 31, '#96c2ce') +
+            r(-9, 0, 15, 31, ice) +
+            r(-6, 3, 3, 22, white) +
+            r(-17, 21, 34, 32, '#65433e') +
+            r(-15, 23, 30, 28, '#c68142') +
+            r(-11, 23, 4, 28, '#f2cc76') +
+            r(9, 23, 4, 28, '#955932')
+        ) +
+          o(0, 37, 12, '#fff0c7', '#704d34', 1.7) +
+          o(0, 37, 8, '#b5d5df', ink, 1.6) +
+          dot(-3, 34, 2, white) +
+          p('M-11 52V79L-5 89V104H5V89L11 79V52', ink, 2.2, '#a2d8e1') +
+          l(-7, 54, -7, 75, white, 2.5) +
+          l(-2, 90, -2, 102, white, 1.5) +
+          (bubble ? ellipse(1, 68, 7, 11, white, blue) : '')
+      )
+    }
+    workFigure(
+      'C11-4_3',
+      '25 °C，20.00 mL 盐酸中实际流入 30.00 mL 同浓度碱液。另一次滴定时尖嘴中气泡由有到无。',
+      (i) => {
+        if (i === 3)
+          return (
+            txt(180, 24, '另一次测定　碱式滴定管尖嘴放大') +
+            nozzle(82, 40, true) +
+            nozzle(278, 40, false) +
+            arrow(136, 100, 224, 100, teal, 2.3, 9) +
+            txt(180, 80, '填入碱液', edge, 14) +
+            txt(82, 169, '起初有气泡') +
+            txt(278, 169, '终点气泡消失') +
+            txt(180, 202, '读数差 ＞ 流入锥形瓶的体积', pine) +
+            txt(180, 232, '按读数计算，酸浓度偏高', brick)
+          )
+        if (!i)
+          return (
+            titrator(71, 10) +
+            txt(246, 33, '25 °C　0.100 mol/L') +
+            txt(246, 71, '盐酸 20.00 mL', edge) +
+            txt(246, 110, 'NaOH 实际流入', edge) +
+            txt(246, 140, '30.00 mL', pine, 17) +
+            txt(246, 179, 'K_w ＝ 10⁻¹⁴') +
+            txt(180, 224, '另一次滴定中，尖嘴气泡到终点时消失', edge, 14)
+          )
+        return (
+          txt(180, 26, 'H⁺ ＋ OH⁻ → H₂O') +
+          strip(
+            14,
+            42,
+            332,
+            [
+              ['中和计量', 'H⁺', 'OH⁻'],
+              ['反应前 / mmol', '2.00', '3.00'],
+              ['反应后 / mmol', '0', '1.00'],
+            ],
+            [146, 93, 93],
+            (row, col) => row === 2 && col === 2,
+            31
+          ) +
+          txt(180, 164, '混合后总体积 50.00 mL', edge) +
+          txt(180, 195, i === 1 ? '过量 3.00 − 2.00 ＝ 1.00 mmol' : 'c(OH⁻) ＝ 0.0200 mol/L', pine) +
+          txt(
+            180,
+            229,
+            i === 1 ? '过量的碱决定溶液的 pH' : 'pH ＝ 14 ＋ lg 0.0200 ＝ 12.30',
+            i === 1 ? edge : brick
+          )
+        )
+      },
+      [
+        [
+          '找过量物质',
+          tex`实际流入的氢氧根离子为 $3.00\ \mathrm{mmol}$，盐酸提供 $2.00\ \mathrm{mmol}$ 氢离子，剩余 $1.00\ \mathrm{mmol}$ 氢氧根离子。`,
+        ],
+        [
+          '用总体积',
+          tex`$c(\ce{OH-})=1.00/50.00=0.0200\ \mathrm{mol/L}$。由 $K_{\mathrm w}=10^{-14}$，得 $\mathrm{pH}=14+\lg(0.0200)=12.30$。`,
+        ],
+        [
+          '追踪气泡',
+          '另一次测定中，一部分碱液补进了尖嘴内原来气泡占据的位置。滴定管的读数差包含这部分体积。用偏大的体积算未知酸浓度，结果偏高。',
+        ],
+      ],
+      247
+    )
+
+    workFigure(
+      'C11-4_4',
+      '20.00 mL 二元酸 H₂A 被 0.1000 mol/L NaOH 逐级定量中和。两个计量点间另耗碱 12.40 mL。',
+      (i) => {
+        return (
+          txt(180, 23, '相邻两个计量点 · 滴入碱液的体积') +
+          dim(78, 67, 282, 67, edge) +
+          txt(180, 56, '12.40 mL', pine, 16) +
+          rep(2, (k) => dash(78 + 204 * k, 72, 78 + 204 * k, 113, edge)) +
+          arrow(26, 96, 334, 96, ink, 1.7, 8) +
+          (i ? l(78, 96, 282, 96, i === 1 ? teal : brick, 3.2) : '') +
+          rep(
+            2,
+            (k) =>
+              bulb(78 + 204 * k, 96, 5, k ? brick : blue) +
+              txt(78 + 204 * k, 132, k ? '第二计量点' : '第一计量点', edge, 14)
+          ) +
+          (i === 2
+            ? txt(180, 168, 'n(H₂A) ＝ 0.1000 × 12.40 mmol', ink) +
+              txt(180, 203, '1.240 ÷ 20.00 ＝ 0.06200 mol/L', brick, 16)
+            : txt(180, 170, i ? 'HA⁻ ＋ OH⁻ → A²⁻ ＋ H₂O' : '原酸 20.00 mL，碱液 0.1000 mol/L', ink) +
+              txt(180, 206, i ? '这一步每份酸只再消耗一份碱' : '两次突跃之间发生什么反应？', pine))
+        )
+      },
+      [
+        [
+          '圈定第二步',
+          tex`第一计量点处按计量已把 $\ce{H2A}$ 转成等量的 $\ce{HA-}$。到第二计量点的这段只中和余下的一个质子。`,
+        ],
+        [
+          '由间隔反推',
+          tex`两点间消耗 $0.1000\times12.40=1.240\ \mathrm{mmol}$ 碱，等于原酸的物质的量。除以原酸体积 $20.00\ \mathrm{mL}$，得 $0.06200\ \mathrm{mol/L}$。`,
+        ],
+      ],
+      221
+    )
+  }
+
+  {
+    // Physical colours matter here. The deposit is white for AgCl and
+    // pale yellow for AgBr; the geometry does not encode precipitate mass.
+    function deposit(cx, y, w, h, liquid, solid = '', rim = '#7c9596', fraction = 0.69) {
+      const inside = solid ? sediment(4, h - 4, w - 8, 12, solid, rim) : ''
+      return (
+        vessel(cx, y, w, h, fraction, liquid, inside, false) +
+        shelf(cx - w / 2 - 8, y, cx + w / 2 + 8, 8, 'slate')
+      )
+    }
+    workFigure(
+      'C11-5_0',
+      '无固体。混合瞬间，银离子和氯离子的浓度都是 10⁻⁵ mol/L，氯化银的溶度积为 1.8 × 10⁻¹⁰。',
+      (i) => {
+        if (i === 2)
+          return (
+            txt(180, 23, '同一标度比较　读数均乘 10⁻¹⁰') +
+            rep(2, (j) => {
+              const y = 63 + j * 53
+              return (
+                txt(43, y + 5, j ? 'K_sp' : 'Q', edge, 16) +
+                r(85, y - 9, 180, 18, '#dfebe5') +
+                r(85, y - 9, j ? 162 : 90, 18, j ? blue : teal) +
+                txt(307, y + 5, j ? '1.8' : '1', ink, 16)
+              )
+            }) +
+            l(85, 39, 85, 141, edge, 1.65) +
+            txt(180, 174, 'Q ＜ K_sp', pine, 17) +
+            txt(180, 207, '溶液未饱和，没有 AgCl 析出', pine)
+          )
+        return (
+          txt(180, 24, 'AgCl　K_sp ＝ 1.8 × 10⁻¹⁰') +
+          deposit(83, 127, 110, 73, 'water') +
+          txt(254, 64, 'c(Ag⁺) ＝ 10⁻⁵') +
+          txt(254, 98, 'c(Cl⁻) ＝ 10⁻⁵') +
+          txt(254, 132, '单位 mol/L', edge, 14) +
+          txt(180, 174, i ? 'Q ＝ c(Ag⁺) × c(Cl⁻)' : '混合瞬间，溶液中没有固体', edge) +
+          txt(180, 206, i ? 'Q ＝ 10⁻⁵ × 10⁻⁵ ＝ 10⁻¹⁰' : '判断相对于 AgCl 的饱和状态', pine)
+        )
+      },
+      [
+        [
+          '计算离子积',
+          '题目已经给出混合瞬间的浓度，无需再除以总体积。银离子与氯离子的计量比为一比一，直接将两种浓度相乘。',
+        ],
+        [
+          '比较饱和度',
+          tex`$Q=1.0\times10^{-10}<K_{\mathrm{sp}}$，溶液对于 $\ce{AgCl}$ 未饱和。刚好饱和要求两者相等。`,
+        ],
+      ],
+      222
+    )
+
+    workFigure(
+      'C11-5_1',
+      '难溶物 M(OH)₂ 的溶度积为 4 × 10⁻¹²。纯水中的摩尔溶解度为 s，忽略水的电离与副反应。',
+      (i) => {
+        if (!i)
+          return (
+            txt(180, 26, 'M(OH)₂　K_sp ＝ 4 × 10⁻¹²') +
+            badge(180, 85, 's', 'mol/L', 'slate', 84, 69) +
+            txt(180, 151, '纯水中溶解，忽略水的电离', edge) +
+            txt(180, 188, '求摩尔溶解度，换算为 mmol/L', pine)
+          )
+        return (
+          txt(180, 25, 'M(OH)₂(s) ⇌ M²⁺(aq) ＋ 2OH⁻(aq)') +
+          ion(73, 75, 'M²⁺', 80, 'azure') +
+          txt(141, 80, '＋', edge) +
+          ion(206, 75, 'OH⁻', 74, 'ochre') +
+          ion(291, 75, 'OH⁻', 74, 'ochre') +
+          dim(35, 108, 111, 108, blue) +
+          dim(170, 108, 327, 108, brick) +
+          txt(73, 135, 's', blue, 17) +
+          txt(248, 135, '2s', brick, 17) +
+          txt(180, 171, i === 1 ? 'K_sp ＝ s × (2s)² ＝ 4s³' : '4s³ ＝ 4 × 10⁻¹²', pine, 16) +
+          txt(
+            180,
+            207,
+            i === 1 ? 's 用 mol/L 表示' : 's ＝ 10⁻⁴ mol/L ＝ 0.10 mmol/L',
+            i === 1 ? edge : brick,
+            15
+          )
+        )
+      },
+      [
+        [
+          '由计量写浓度',
+          tex`每溶解一份 $\ce{M(OH)2}$ 产生一份 $\ce{M^2+}$ 和两份 $\ce{OH-}$。摩尔溶解度为 $s$，相应浓度分别为 $s$ 和 $2s$。`,
+        ],
+        [
+          '解方程并换单位',
+          tex`用 $\mathrm{mol/L}$ 代入，$4s^3=4\times10^{-12}$，所以 $s=10^{-4}\ \mathrm{mol/L}$。换成毫摩尔每升，数值乘 1000。`,
+        ],
+      ],
+      223
+    )
+
+    workFigure(
+      'C11-5_2',
+      '将等体积的 0.020 mol/L AgNO₃ 溶液与 0.040 mol/L NaCl 溶液混合，忽略络合。求平衡时的银离子浓度。',
+      (i) => {
+        if (!i)
+          return (
+            txt(180, 24, '两份溶液等体积混合') +
+            rep(2, (j) => {
+              const x = 89 + 182 * j
+              return (
+                deposit(x, 113, 100, 64, 'water') +
+                txt(x, 151, j ? 'NaCl' : 'AgNO₃', ink, 16) +
+                txt(x, 178, (j ? '0.040' : '0.020') + ' mol/L', edge)
+              )
+            }) +
+            txt(180, 86, '＋', edge, 19) +
+            txt(180, 214, 'AgCl　K_sp ＝ 1.8 × 10⁻¹⁰', pine)
+          )
+        if (i === 1)
+          return (
+            txt(180, 26, '总体积加倍　浓度 / (mol/L)') +
+            strip(
+              15,
+              49,
+              330,
+              [
+                ['阶段', 'Ag⁺', 'Cl⁻'],
+                ['混合前各自', '0.020', '0.040'],
+                ['混合瞬间', '0.010', '0.020'],
+              ],
+              [130, 100, 100],
+              (row, col) => row === 2 && col > 0,
+              33
+            ) +
+            txt(180, 179, 'Q ＝ 2.0 × 10⁻⁴ ＞ K_sp', pine, 16) +
+            txt(180, 211, 'AgCl 析出　Cl⁻ 有剩余', brick)
+          )
+        return (
+          txt(180, 23, 'AgCl(s) ⇌ Ag⁺(aq) ＋ Cl⁻(aq)') +
+          deposit(84, 135, 108, 82, 'water', '#fffef6') +
+          txt(248, 65, 'Cl⁻ 过量', edge) +
+          txt(248, 96, '0.020 − 0.010', ink) +
+          txt(248, 127, '＝ 0.010 mol/L', pine) +
+          txt(180, 177, 'c(Ag⁺) ≈ 1.8 × 10⁻¹⁰ ÷ 0.010', ink, 16) +
+          txt(180, 210, '≈ 1.8 × 10⁻⁸ mol/L', brick, 16)
+        )
+      },
+      [
+        [
+          '先算混合瞬间',
+          tex`等体积混合后，两种离子浓度各减半。$Q=0.010\times0.020>K_{\mathrm{sp}}$，氯化银析出，$\ce{Cl-}$ 过量。`,
+        ],
+        [
+          '用剩余氯离子',
+          tex`按计量剩余的 $\ce{Cl-}$ 约为 $0.010\ \mathrm{mol/L}$。用 $K_{\mathrm{sp}}$ 除以它得 $c(\ce{Ag+})\approx1.8\times10^{-8}\ \mathrm{mol/L}$，远小于过量氯离子浓度，近似合理。`,
+        ],
+      ],
+      229
+    )
+
+    function bounds(i) {
+      const limit = i === 3 ? 4.5 : 5
+      const x = (ph) => 47 + (ph - 2) * 65
+      const lower = x(3),
+        upper = x(limit)
+      const closed = (at, y) => o(at, y, 5, teal, ink, 1.2)
+      const open = (at, y) => o(at, y, 5, ivory, brick, 2.1)
+      return (
+        txt(180, 23, '25 °C　实心含端点，空心不含端点') +
+        rep(2, (j) =>
+          txt(180, 55 + 53 * j, j ? '保铜　pH ＜ ' + limit : '除铁　pH ≥ 3', j ? brick : pine, 15)
+        ) +
+        arrow(lower, 72, x(6) + 9, 72, teal, 3, 9) +
+        closed(lower, 72) +
+        arrow(upper, 125, x(2) - 10, 125, brick, 3, 9) +
+        open(upper, 125) +
+        arrow(30, 155, 326, 155, ink, 1.8, 8) +
+        rep(9, (j) => l(x(2 + j / 2), 151, x(2 + j / 2), 160, edge, j % 2 ? 1.2 : 1.8)) +
+        rep(5, (j) => txt(x(j + 2), 180, j + 2, edge, 14)) +
+        txt(340, 160, 'pH', edge, 14) +
+        dash(lower, 79, lower, 147, teal) +
+        dash(upper, 132, upper, 147, brick) +
+        (i === 1 ? '' : l(lower, 155, upper, 155, teal, 4) + closed(lower, 155) + open(upper, 155)) +
+        txt(180, 208, i === 1 ? '两条要求同时满足，取交集' : '3 ≤ pH ＜ ' + limit, pine, 16) +
+        txt(180, 234, i === 3 ? '初始 c(Cu²⁺) ＝ 0.10 mol/L' : '初始 c(Cu²⁺) ＝ 0.010 mol/L', edge, 14)
+      )
+    }
+    workFigure(
+      'C11-5_3',
+      '25 °C 下除去铁离子并保留铜离子。铁离子须降至 10⁻⁵ mol/L 或以下，氢氧化铜严格未饱和。再考虑铜离子初始浓度增加十倍。',
+      (i) => {
+        if (i) return bounds(i)
+        return (
+          txt(180, 23, '25 °C　K_w ＝ 10⁻¹⁴') +
+          strip(
+            12,
+            42,
+            336,
+            [
+              ['离子', 'Fe³⁺', 'Cu²⁺'],
+              ['初始浓度', '0.10', '0.010'],
+              ['氢氧化物', 'Fe(OH)₃', 'Cu(OH)₂'],
+              ['K_sp', '10⁻³⁸', '10⁻²⁰'],
+            ],
+            [108, 114, 114],
+            () => false,
+            30
+          ) +
+          txt(180, 187, '浓度单位 mol/L', edge, 14) +
+          txt(180, 215, '要求 c(Fe³⁺) ≤ 10⁻⁵ mol/L', pine) +
+          txt(180, 242, 'Cu(OH)₂ 严格未饱和', brick)
+        )
+      },
+      [
+        [
+          '求两个边界',
+          tex`除铁时 $c^3(\ce{OH-})\ge10^{-38}/10^{-5}$，故 $\mathrm{pH}\ge3$。保铜时 $0.010c^2(\ce{OH-})<10^{-20}$，故 $\mathrm{pH}<5$。浓度按 $\mathrm{mol/L}$ 代入。`,
+        ],
+        [
+          '读交集',
+          tex`除铁要求允许恰好降到限值，左端点取实心。保铜要求严格未饱和，右端点取空心。交集为 $3\le\mathrm{pH}<5$。`,
+        ],
+        [
+          '只改铜浓度',
+          tex`铜离子初始浓度提高十倍，允许的氢氧根浓度上限除以 $\sqrt{10}$。$\mathrm{pH}$ 上限降到 $4.5$，仍不含上限。除铁条件不受影响。`,
+        ],
+      ],
+      256
+    )
+
+    workFigure(
+      'C11-5_4',
+      '氯离子与溴离子的初始浓度均为 0.010 mol/L。逐滴加入硝酸银，求氯化银恰好饱和时残余溴离子的浓度。',
+      (i) => {
+        if (!i)
+          return (
+            txt(180, 24, '逐滴加入 AgNO₃ 溶液') +
+            droplet(77, 61, 'water', 1.05) +
+            deposit(77, 151, 102, 69, 'water') +
+            txt(237, 67, '初始 c(Cl⁻) ＝ c(Br⁻)', ink) +
+            txt(237, 95, '＝ 0.010 mol/L', edge) +
+            txt(237, 135, '忽略体积变化及络合', edge, 14) +
+            strip(
+              12,
+              172,
+              336,
+              [
+                ['沉淀', 'AgCl', 'AgBr'],
+                ['K_sp', '2.0 × 10⁻¹⁰', '5.0 × 10⁻¹³'],
+              ],
+              [80, 128, 128],
+              () => false,
+              30
+            )
+          )
+        if (i === 1)
+          return (
+            txt(180, 24, '各自刚饱和时的 c(Ag⁺)') +
+            strip(
+              11,
+              44,
+              338,
+              [
+                ['沉淀', 'AgBr', 'AgCl'],
+                ['mol/L', '5.0 × 10⁻¹¹', '2.0 × 10⁻⁸'],
+              ],
+              [84, 127, 127],
+              (row, col) => row && col === 1,
+              32
+            ) +
+            txt(180, 139, 'AgBr 先析出', pine, 16) +
+            txt(180, 171, 'AgCl 刚饱和时，Cl⁻ 还未被消耗', edge, 14) +
+            txt(180, 208, '此时 c(Ag⁺) ＝ 2.0 × 10⁻⁸ mol/L', brick, 15)
+          )
+        return (
+          txt(180, 23, 'AgCl 刚饱和，AgBr 固体已存在') +
+          deposit(78, 124, 98, 72, 'water', '#f3dea2', '#cfb376') +
+          txt(241, 63, 'AgBr(s) ⇌ Ag⁺ ＋ Br⁻') +
+          txt(241, 99, 'K_sp ＝ 5.0 × 10⁻¹³', pine) +
+          txt(78, 158, '浅黄色 AgBr', edge, 14) +
+          txt(180, 190, 'c(Br⁻) ＝ 5.0 × 10⁻¹³ ÷ (2.0 × 10⁻⁸)', ink, 15) +
+          txt(180, 221, '＝ 2.5 × 10⁻⁵ mol/L ＝ 25 μmol/L', brick, 16)
+        )
+      },
+      [
+        [
+          '判析出先后',
+          tex`初始浓度相同，溴化银对应的饱和银离子浓度更低，先析出。氯化银恰好饱和时，$c(\ce{Ag+})=2.0\times10^{-10}/0.010=2.0\times10^{-8}\ \mathrm{mol/L}$。`,
+        ],
+        [
+          '共用银离子浓度',
+          tex`此时已有 $\ce{AgBr}$ 固体。用它的溶度积除以同一份溶液中的 $c(\ce{Ag+})$，得 $2.5\times10^{-5}\ \mathrm{mol/L}$，换算为 $25\ \mathrm{\mu mol/L}$。`,
+        ],
+      ],
+      245
+    )
   }
 
   // Equal-energy orbitals within one subshell. A question mark denotes
@@ -751,6 +3422,1400 @@
         ],
       ],
       208
+    )
+  }
+
+  // Atoms are pixel pieces. Bond endpoints and orbital shapes retain their
+  // geometric coordinates. Colours supplement symbols and stroke patterns.
+  const sphereColour = {
+    H: 'slate',
+    B: 'sand',
+    C: 'slate',
+    N: 'azure',
+    O: 'clay',
+    F: 'jade',
+    Cl: 'jade',
+    S: 'ochre',
+  }
+  function bead(x, y, type, rad = type === 'H' ? 11 : 15) {
+    return group(
+      ball(x, y, rad, sphereColour[type] || 'iris') +
+        label(x, y + 4.8, type, ink, type === 'Cl' ? 13.4 : 14.5),
+      'data-atom="' + type + '"'
+    )
+  }
+  function electronPair(x, y, angle = 0) {
+    return g(x, y, ellipse(0, 0, 15, 8.6, lilac, plum) + dot(-5, 0, 3.4, plum) + dot(5, 0, 3.4, plum), angle)
+  }
+  function strand(a, b, order = 1, mode = '', color = edge) {
+    const [x, y] = a,
+      [u, v] = b,
+      theta = Math.atan2(v - y, u - x)
+    return group(
+      rep(order, (j) => {
+        const d = 6 * (j - (order - 1) / 2),
+          dx = -d * Math.sin(theta),
+          dy = d * Math.cos(theta)
+        const sigma = order === 3 ? j === 1 : j === 0
+        const mark = mode === 'all' || (mode === 'sigma' && sigma) || (mode === 'pi' && !sigma)
+        return l(x + dx, y + dy, u + dx, v + dy, mark ? brick : color, mark ? 3.5 : order > 1 ? 2.1 : 2.8)
+      }),
+      'data-bond-order="' + order + '"'
+    )
+  }
+  function linked(atoms, links, mode = () => '', focus = -1) {
+    return (
+      links.map(([j, k, n], i) => strand(atoms[j], atoms[k], n, mode(i, j, k))).join('') +
+      atoms
+        .map(([x, y, a, rad], j) => (j === focus ? o(x, y, 20, 'none', brick, 2) : '') + bead(x, y, a, rad))
+        .join('')
+    )
+  }
+
+  // Project three or four ideal domains, with depth cues on the nearer
+  // bonds. The inverted pyramid is rotated as a rigid body before drawing.
+  function molecularModel(
+    cx,
+    cy,
+    len,
+    center,
+    outer,
+    { pairs = 0, show = true, face = false, order = [], atomRadius = 13 } = {}
+  ) {
+    const d = outer.length + pairs
+    const dirs = Array.from({ length: d }, (_, j) => {
+      if (d === 3) return [...xy(0, 0, 1, [-90, 30, 150][j]), 0]
+      if (d === 2) return [j ? 1 : -1, 0, 0]
+      if (pairs === 2) {
+        const h = 1 / Math.sqrt(3),
+          b = Math.sqrt(2 / 3)
+        const [x, y, z] = [
+          [-b, h, 0],
+          [b, h, 0],
+          [0, -h, -b],
+          [0, -h, b],
+        ][j]
+        const a = (25 * Math.PI) / 180
+        return [x * Math.cos(a) + z * Math.sin(a), y, z * Math.cos(a) - x * Math.sin(a)]
+      }
+      const [x, z] = j === 3 ? [0, 0] : xy(0, 0, Math.sqrt(8) / 3, [198, 318, 78][j])
+      const y = j === 3 ? -1 : 1 / 3
+      const a = (13 * Math.PI) / 180
+      return [x, y * Math.cos(a) + z * Math.sin(a), z * Math.cos(a) - y * Math.sin(a)]
+    })
+    const pts = dirs.map(([u, v, z], i) => {
+      const bond = i < outer.length,
+        span = (bond ? 1 : 0.88) * len
+      return { x: cx + span * u, y: cy + span * v, bond, z }
+    })
+    const base = face
+      ? tint(
+          0.46,
+          f(
+            'M' +
+              pts
+                .slice(0, 3)
+                .map((q) => q.x + ' ' + q.y)
+                .join('L') +
+              'Z',
+            '#b5dfd9'
+          )
+        ) +
+        rep(3, (j) => {
+          const u = pts[j],
+            v = pts[(j + 1) % 3]
+          return dash(u.x, u.y, v.x, v.y, '#59877c', 1.5)
+        })
+      : ''
+    const sticks = pts
+      .map(({ x, y, z, bond }, j) => {
+        if (!bond) return show ? dash(cx, cy, x, y, plum, 1.7) : ''
+        if (order[j]) return strand([cx, cy], [x, y], order[j])
+        return (
+          l(cx, cy, x, y, ink, z > 0.48 ? 7 : 5) +
+          l(cx, cy, x, y, z > 0.48 ? '#68cfbc' : '#abc2c6', z > 0.48 ? 4 : 2.6)
+        )
+      })
+      .join('')
+    const pieces = pts
+      .map(({ x, y, z, bond }, j) =>
+        group(
+          bond ? bead(x, y, outer[j], Math.round(atomRadius + 2 * z)) : show ? electronPair(x, y) : '',
+          'data-domain="' + (bond ? 'bond' : 'lone') + '" data-direction="' + dirs[j].join(' ') + '"'
+        )
+      )
+      .join('')
+    return group(base + sticks + pieces + bead(cx, cy, center, 16), 'data-domains="' + d + '"')
+  }
+
+  function lightTable(x, y, w, h) {
+    return (
+      panel(x, y, w, h, 'sand', 5) +
+      crisp(
+        chip(x + 6, y + 6, w - 12, h - 12, ink) +
+          chip(x + 9, y + 9, w - 18, h - 18, '#e3f4e8') +
+          r(x + 9, y + 9, w - 18, 2, '#b2d7c8') +
+          r(x + 9, y + 11, 2, h - 20, '#c4eadc')
+      ) +
+      rep(4, (j) => screw(j % 2 ? x + w - 14 : x + 14, j >= 2 ? y + h - 14 : y + 14))
+    )
+  }
+
+  {
+    const hydrides = ['CH₄', 'NH₃', 'H₂O']
+    const shapes = ['正四面体形', '三角锥形', 'V 形']
+    // Keep the two models in the same projection when removing a marker.
+    const hydride = (cx, cy, len, index, show) =>
+      molecularModel(cx, cy, len, ['C', 'N', 'O'][index], Array(4 - index).fill('H'), {
+        pairs: index,
+        show,
+        face: index === 1,
+      })
+    function hydridePair(i) {
+      return (
+        desc(
+          hydrides[i] +
+            ' 的中心原子连接 ' +
+            (4 - i) +
+            ' 个 H，另有 ' +
+            i +
+            ' 对孤电子。右边只保留原子和成键方向。'
+        ) +
+        txt(90, 24, hydrides[i] + '　电子域') +
+        txt(270, 24, '只看原子') +
+        lightTable(7, 36, 163, 163) +
+        lightTable(190, 36, 163, 163) +
+        hydride(88, 125, 64, i, true) +
+        hydride(271, 125, 64, i, false) +
+        arrow(173, 117, 187, 117, pine, 2.6, 7) +
+        txt(90, 225, 4 - i + ' 个键 ＋ ' + i + ' 对孤电子', edge, 14) +
+        txt(270, 225, shapes[i], pine, 16) +
+        txt(180, 252, '按理想电子域方向投影，不能在图上量键角', edge, 14)
+      )
+    }
+    fieldFigure(
+      'C14-1',
+      '四个电子域中有几处连着原子',
+      tex`甲烷中四个 $\ce{C-H}$ 键沿正四面体的四个方向伸展。右图保留中心和外围原子，四个氢都在，所以仍是正四面体形。`,
+      hydridePair,
+      [
+        ['甲烷'],
+        [
+          '氨',
+          tex`氨分子中的氮有三对成键电子和一对孤电子。紫色双点占一个方向。三个氢构成底面，氮在底面之外，分子呈三角锥形。虚线只标记底面。`,
+        ],
+        [
+          '水',
+          tex`氧周围的四个方向中有两个由孤电子对占据。隐去紫色双点，两个 $\ce{O-H}$ 键仍成一定夹角，分子呈 V 形。三种分子的中心原子都可用 $\mathrm{sp}^3$ 杂化描述。`,
+        ],
+      ],
+      266
+    )
+
+    workFigure(
+      'C14-1_0',
+      '二氧化碳中碳原子与两个氧各形成双键，碳上没有孤电子对。',
+      (i) => {
+        const atoms = [
+          [62, 91, 'O', 18],
+          [180, 91, 'C', 18],
+          [298, 91, 'O', 18],
+        ]
+        return (
+          txt(180, 24, '从中心碳向外读　O=C=O') +
+          linked(
+            atoms,
+            [
+              [0, 1, 2],
+              [1, 2, 2],
+            ],
+            () => (i === 2 ? 'sigma' : '')
+          ) +
+          (i
+            ? rep(2, (j) => {
+                const sign = j ? 1 : -1
+                return (
+                  arrow(180 + sign * 23, 55, 180 + sign * 99, 55, teal, 2.4, 8) +
+                  txt(180 + sign * 59, 138, i === 1 ? (j ? '同指右侧氧' : '同指左侧氧') : '1 个成键域', pine)
+                )
+              })
+            : txt(180, 138, '每条短线表示一对共用电子', edge, 14)) +
+          txt(
+            180,
+            178,
+            ['成键电子域数　？', '去向按直接相连的原子区分', '2 个 σ 键，2 个成键电子域'][i],
+            i === 2 ? brick : ink,
+            15
+          )
+        )
+      },
+      [
+        ['合并方向', '同一个双键的两条线都通向同一个氧。数成键电子域时，两条线放在一起看。'],
+        [
+          '数成键域',
+          tex`每处 $\ce{C=O}$ 中有一个 $\sigma$ 键，对应一个成键电子域。碳无孤电子对，两个成键方向相反，分子呈直线形。`,
+        ],
+      ],
+      193
+    )
+
+    function modelSlots(x, y, lp, visible) {
+      return (
+        panel(x - 75, y - 19, 150, 38, 'slate', 4) +
+        crisp(chip(x - 70, y - 14, 140, 28, ink)) +
+        rep(4, (k) => {
+          const center = x - 50 + (100 * k) / 3
+          if (!visible) return o(center, y, 9, '#648387', '#9dbfc5', 1.3)
+          return k < 4 - lp ? bead(center, y, 'H', 11) : electronPair(center, y)
+        })
+      )
+    }
+    const columns = (draw) => split(180, 12, 178) + rep(2, (j) => draw(j, 90 + j * 180))
+    workFigure(
+      'C14-1_1',
+      '氨和水的中心原子周围均有四个电子域。比较各自的空间结构。',
+      (i) => {
+        return (
+          columns(
+            (j, cx) =>
+              txt(cx, 26, hydrides[j + 1], ink, 18) +
+              (i === 2
+                ? hydride(cx, 112, 73, j + 1, false)
+                : txt(cx, 68, '4 个电子域', edge) +
+                  modelSlots(cx, 106, j + 1, i === 1) +
+                  txt(cx, 156, '成键方向　' + (i ? 3 - j : '？'), edge)) +
+              txt(
+                cx,
+                184,
+                i === 2 ? shapes[j + 1] : '孤电子对　' + (i ? 1 + j : '？'),
+                i === 2 ? brick : pine
+              )
+          ) +
+          txt(
+            180,
+            219,
+            ['四个位置如何分配？', '紫色双点代表一对孤电子', '虚线标出 NH₃ 中三个氢所在的底面'][i],
+            edge,
+            14
+          )
+        )
+      },
+      [
+        [
+          '分配电子域',
+          tex`一个氢占一个成键方向。氨中氮连三个氢，余一对孤电子。水中氧只连两个氢，余两对孤电子。`,
+        ],
+        [
+          '看原子位置',
+          tex`氮与三个氢构成三角锥。氧与两个氢形成 V 形。两者的电子域都按四面体的方式分布，图为理想方向投影。`,
+        ],
+      ],
+      234
+    )
+
+    workFigure(
+      'C14-1_2',
+      '亚硫酸根与三氧化硫的硫原子各连接三个氧。比较两者的空间结构。',
+      (i) => {
+        if (i === 3)
+          return (
+            columns(
+              (j, cx) =>
+                txt(cx, 24, j ? 'SO₃' : 'SO₃²⁻', ink, 17) +
+                molecularModel(cx, 115, 67, 'S', ['O', 'O', 'O'], { pairs: j ? 0 : 1, face: !j }) +
+                txt(cx, 188, j ? '平面三角形' : '三角锥形', pine, 15)
+            ) + txt(180, 218, '实线只标 S—O 方向，省略外围孤电子对', edge, 14)
+          )
+        return (
+          txt(180, 23, '先数价电子，再看中心硫') +
+          strip(
+            14,
+            38,
+            332,
+            [
+              ['微粒', 'SO₃²⁻', 'SO₃'],
+              ['S 和 3 个 O', i ? '6 ＋ 3 × 6' : '？', i ? '6 ＋ 3 × 6' : '？'],
+              ['电荷修正', i ? '＋2' : '？', i ? '0' : '？'],
+              ['总价电子数', i ? '26' : '？', i ? '24' : '？'],
+              ['中心孤电子对', i === 2 ? '1 对' : '？', i === 2 ? '0 对' : '？'],
+            ],
+            [125, 101, 101],
+            (row, col) => col > 0 && i && row === i + 2,
+            29
+          ) +
+          txt(
+            180,
+            216,
+            [
+              '两个微粒都只有三个 S—O 方向',
+              '二价阴离子比中性分子多两个电子',
+              '三个氧分别计满 8 个电子，共用去 24 个',
+            ][i],
+            pine,
+            14
+          )
+        )
+      },
+      [
+        [
+          '修正电荷',
+          tex`先把一个硫和三个氧的价电子加起来，共 24 个。$\ce{SO3^2-}$ 还要加上两个电子，共 26 个。`,
+        ],
+        [
+          '分配给氧',
+          '三个氧之间不直接成键。先给每个氧计入八个电子，含与硫共用的电子对。亚硫酸根还剩两个电子归硫，三氧化硫没有剩余。',
+        ],
+        [
+          '定构型',
+          tex`$\ce{SO3^2-}$ 中心为三个成键域加一对孤电子，原子组成三角锥。$\ce{SO3}$ 只有三个成键域，四个原子共面，呈平面三角形。`,
+        ],
+      ],
+      233
+    )
+
+    function angleSlice(x, y, a) {
+      const left = 90 - a / 2,
+        right = 90 + a / 2
+      return group(
+        linked(
+          [
+            [x, y, 'N'],
+            [...xy(x, y, 75, left), 'H'],
+            [...xy(x, y, 75, right), 'H'],
+          ],
+          [
+            [0, 1],
+            [0, 2],
+          ]
+        ) + arc(x, y, 31, left, right, brick, 2.1),
+        'data-slice-angle="' + a + '"'
+      )
+    }
+    workFigure(
+      'C14-1_3',
+      '氨与氢离子形成铵根。比较氮的杂化、空间结构和键角，并说明成键方式。',
+      (i) => {
+        if (i === 0)
+          return (
+            badge(60, 53, 'NH₃', '氨', 'azure', 85, 64) +
+            badge(299, 53, 'NH₄⁺', '铵根', 'azure', 85, 64) +
+            arrow(117, 56, 243, 56, teal, 2.5, 9) +
+            txt(180, 39, '加入 H⁺', pine) +
+            strip(
+              24,
+              102,
+              312,
+              [
+                ['中心 N', '氨', '铵根'],
+                ['成键方向', '？', '？'],
+                ['孤电子对', '？', '？'],
+              ],
+              [120, 96, 96],
+              () => false,
+              30
+            ) +
+            txt(180, 222, 'H—N—H 键角怎样变化？', edge)
+          )
+        if (i === 1)
+          return (
+            txt(180, 27, '成键前　从氨中寻找可共用的电子对') +
+            linked(
+              [
+                [111, 106, 'N', 17],
+                [51, 106, 'H'],
+                [111, 54, 'H'],
+                [111, 158, 'H'],
+              ],
+              [
+                [0, 1],
+                [0, 2],
+                [0, 3],
+              ]
+            ) +
+            electronPair(147, 106, 90) +
+            arrow(165, 106, 242, 106, plum, 2.3, 9) +
+            o(276, 106, 26, ice, blue, 1.8) +
+            txt(276, 111, 'H⁺', blue, 17) +
+            txt(116, 192, '氮提供孤电子对', plum) +
+            txt(274, 192, '提供空轨道', blue) +
+            txt(180, 222, '箭头表示电子对的给出方向，键角未按比例', edge, 14)
+          )
+        if (i === 2)
+          return (
+            columns(
+              (j, cx) =>
+                txt(cx, 23, j ? 'NH₄⁺' : 'NH₃', ink, 17) +
+                molecularModel(cx, 119, 70, 'N', Array(3 + j).fill('H'), { pairs: 1 - j, face: !j }) +
+                txt(cx, 187, (j ? '正四面体形' : '三角锥形') + '　sp³', pine)
+            ) + txt(180, 222, '铵根中四个 N—H 键等价', edge)
+          )
+        return (
+          columns(
+            (j, cx) =>
+              txt(cx, 24, j ? 'NH₄⁺' : 'NH₃', ink, 17) +
+              angleSlice(cx, 74, j ? 109.47 : 107) +
+              txt(cx, 163, j ? '约 109.5°' : '约 107°', brick, 17) +
+              txt(cx, 190, j ? '无孤电子对' : '有一对孤电子', edge, 14)
+          ) + txt(180, 222, '各取一个 H—N—H 角，省去其他原子', pine, 14)
+        )
+      },
+      [
+        ['配位成键', tex`氨中氮有一对孤电子。电子对由氮提供，$\ce{H+}$ 提供空轨道，两者形成配位键。`],
+        [
+          '比较结构',
+          tex`形成新键后，一对孤电子转为一对成键电子。氮周围仍有四个电子域，杂化方式仍为 $\mathrm{sp}^3$。产物中四个 $\ce{N-H}$ 键等价。`,
+        ],
+        [
+          '比较键角',
+          tex`氨中孤电子对与成键电子对之间的排斥较强，$\ce{H-N-H}$ 键角被压小。铵根为正四面体形，键角约为 $109.5^\circ$。`,
+        ],
+      ],
+      237
+    )
+
+    workFigure(
+      'C14-1_4',
+      '由甲醛加氢得到甲醇。只比较碳原子周围的成键方向和局部空间结构。',
+      (i) => {
+        if (i === 2) {
+          const oxygenY = 117 - 68 * Math.cos((13 * Math.PI) / 180)
+          return (
+            columns(
+              (j, cx) =>
+                txt(cx, 23, j ? '甲醇' : '甲醛', ink, 17) +
+                (j
+                  ? l(cx, oxygenY, 314, 37, edge, 2.8) +
+                    bead(314, 37, 'H') +
+                    molecularModel(cx, 117, 68, 'C', ['H', 'H', 'H', 'O'])
+                  : molecularModel(cx, 117, 68, 'C', ['O', 'H', 'H'], { order: [2] })) +
+                txt(cx, 187, j ? '四面体形　sp³' : '平面三角形　sp²', pine, 15)
+            ) + txt(180, 222, '按理想方向作图，O—H 不计入碳的成键方向', edge, 14)
+          )
+        }
+        return (
+          columns(
+            (j, cx) =>
+              txt(cx, 26, j ? 'CH₃OH' : 'H₂C=O', ink, 17) +
+              txt(cx, 66, j ? '甲醇' : '甲醛', pine) +
+              (i
+                ? rep(j ? 4 : 3, (k) => {
+                    const x = cx + ((j ? 1.5 : 1) - k) * 37
+                    return (
+                      bead(x, 118, k === 0 ? 'O' : 'H', 13) +
+                      strand([x, 138], [x, 158], !j && !k ? 2 : 1, !j && !k ? 'all' : '')
+                    )
+                  })
+                : badge(cx, 121, 'C', '局部结构', 'slate', 96, 68)) +
+              txt(cx, 187, '成键方向　' + (i ? (j ? 4 : 3) : '？'), edge)
+          ) +
+          txt(
+            180,
+            222,
+            i ? '每组朝下的键线都连向同一个中心碳' : '加氢前后，碳周围分别是几个电子域？',
+            pine,
+            14
+          )
+        )
+      },
+      [
+        [
+          '只看邻原子',
+          tex`甲醛中 $\ce{C=O}$ 只给一个方向，与另两个 $\ce{C-H}$ 共三个方向。甲醇中的碳直接连三个氢和一个氧，羟基上的氢不直接连碳。`,
+        ],
+        [
+          '比较杂化',
+          tex`中心碳均无孤电子对。甲醛中碳有三个电子域，呈平面三角形，对应 $\mathrm{sp}^2$。甲醇中碳有四个电子域，呈四面体形，对应 $\mathrm{sp}^3$。`,
+        ],
+      ],
+      236
+    )
+  }
+
+  {
+    // Section through the lobes of a pair of orbitals. Bellies of lobes
+    // with matching sign overlap in the first two views. The third view
+    // rotates one p orbital in space and projects the pair obliquely.
+    function lobe(x, y, len, breadth, rotation, positive = true) {
+      const s = positive ? teal : plum,
+        fill = positive ? mint : '#cface5'
+      const q =
+        'M0 0 C' +
+        len * 0.53 +
+        ' ' +
+        -breadth * 1.54 +
+        ' ' +
+        len +
+        ' ' +
+        -breadth +
+        ' ' +
+        len +
+        ' 0 C' +
+        len +
+        ' ' +
+        breadth +
+        ' ' +
+        len * 0.53 +
+        ' ' +
+        breadth * 1.54 +
+        ' 0 0Z'
+      return g(x, y, tint(0.66, f(q, fill)) + p(q, s, 1.5), rotation)
+    }
+    function overlap(i) {
+      if (i === 3) {
+        const a = [
+          [89, 111, 'C'],
+          [187, 111, 'C'],
+          [276, 111, 'C'],
+          [40, 111, 'H'],
+          [89, 61, 'H'],
+          [89, 159, 'H'],
+          [187, 160, 'H'],
+          [316, 66, 'H'],
+          [316, 156, 'H'],
+        ]
+        const b = [
+          [0, 1],
+          [1, 2, 2],
+          [0, 3],
+          [0, 4],
+          [0, 5],
+          [1, 6],
+          [2, 7],
+          [2, 8],
+        ]
+        return (
+          txt(180, 25, '丙烯　CH₃—CH=CH₂') +
+          linked(a, b, () => 'sigma') +
+          txt(180, 200, '红线标出 6 个 C—H 和 2 个碳碳 σ 键', brick, 15) +
+          txt(180, 227, '双键剩下的部分计 1 个 π 键', edge, 14)
+        )
+      }
+      const u = i === 1 ? 151 : 135,
+        v = i === 1 ? 209 : 225,
+        cy = 106
+      const side = (cx, w, alpha) => lobe(cx, cy, w, 39, alpha) + lobe(cx, cy, w, 39, alpha + 180, false)
+      const lobes = !i
+        ? lobe(u, cy, 64, 29, 0) +
+          lobe(v, cy, 64, 29, 180) +
+          lobe(u, cy, 30, 14, 180, false) +
+          lobe(v, cy, 30, 14, 0, false)
+        : side(u, 71, -90) + side(v, i === 1 ? 71 : 55, i === 1 ? -90 : -34)
+      return (
+        lightTable(7, 5, 346, 198) +
+        dash(25, cy, 336, cy, gray, 1.6) +
+        lobes +
+        rep(2, (j) => bead(j ? v : u, cy, 'C', 12)) +
+        txt(52, cy - 12, '核间轴', edge, 14) +
+        (i === 2
+          ? txt(288, 177, '转过 90°', brick, 14)
+          : i === 1
+            ? rep(2, (k) => o(180, k ? 64 : 148, 16, 'none', brick, 1.8))
+            : o(180, cy, 20, 'none', brick, 2)) +
+        txt(
+          180,
+          230,
+          ['沿核间轴相向重叠，形成 σ 键', '两侧同时重叠，共形成 1 个 π 键', '右侧轨道绕核间轴转动后的斜投影'][
+            i
+          ],
+          pine,
+          15
+        )
+      )
+    }
+    fieldFigure(
+      'C14-2',
+      '两个相邻碳原子的轨道怎样重叠',
+      tex`以碳碳双键为例。两个杂化轨道都沿核间轴伸出，同相的部分相向重叠，形成一个 $\sigma$ 键。图中两种颜色表示轨道的不同相位，颜色不表示电荷。`,
+      overlap,
+      [
+        ['沿轴重叠'],
+        [
+          '侧向重叠',
+          tex`两个未参与杂化的 $p$ 轨道相互平行，分别在核间轴上下发生同相重叠。两个红圈标出的部分合在一起，构成一个 $\pi$ 键。`,
+        ],
+        [
+          '试着转动',
+          tex`设想右侧 $p$ 轨道绕核间轴转过 $90^\circ$。此时它与左边的轨道垂直，原来的侧向重叠消失。保持 $\pi$ 键时，双键两端无法自由旋转。`,
+        ],
+        [
+          '数丙烯的键',
+          tex`先补齐六个氢。相连的一对原子只给一个 $\sigma$ 键，共八个。双键另给一个 $\pi$ 键。红线只用于标记计数，不能据此确定电子云的空间位置。`,
+        ],
+      ],
+      242
+    )
+
+    workFigure(
+      'C14-2_0',
+      '乙炔分子为 H—C≡C—H。求每个分子中的 σ 键数。',
+      (i) => {
+        const a = [
+          [44, 88, 'H', 14],
+          [135, 88, 'C', 17],
+          [225, 88, 'C', 17],
+          [316, 88, 'H', 14],
+        ]
+        return (
+          txt(180, 25, '乙炔　H—C≡C—H') +
+          linked(
+            a,
+            [
+              [0, 1],
+              [1, 2, 3],
+              [2, 3],
+            ],
+            (j) => ((j !== 1 && i) || i === 2 ? 'sigma' : '')
+          ) +
+          (i
+            ? rep(3, (j) =>
+                txt(
+                  90 + 90 * j,
+                  137,
+                  i === 1 && j === 1 ? '待计' : '1 个 σ',
+                  i === 1 && j === 1 ? edge : brick
+                )
+              )
+            : txt(180, 137, '每条短线表示一对共用电子', edge, 14)) +
+          txt(
+            180,
+            177,
+            ['每个分子的 σ 键总数　？', '两端各有 1 个碳氢单键', '1 ＋ 1 ＋ 1 ＝ 3 个 σ 键'][i],
+            pine
+          )
+        )
+      },
+      [
+        ['数两端', '两个氢分别与相邻的碳形成单键，各计一个 σ 键。'],
+        [
+          '检查三键',
+          tex`剩下的一对碳原子之间有一个 $\sigma$ 键和两个 $\pi$ 键。因此每个乙炔分子有 $2+1=3$ 个 $\sigma$ 键。`,
+        ],
+      ],
+      193
+    )
+
+    workFigure(
+      'C14-2_1',
+      '丙烯腈为 CH₂=CH—C≡N。求每个分子中的 π 键数。',
+      (i) => {
+        const atoms = [
+          [69, 106, 'C'],
+          [150, 106, 'C'],
+          [231, 106, 'C'],
+          [312, 106, 'N'],
+          [26, 64, 'H'],
+          [26, 148, 'H'],
+          [150, 154, 'H'],
+        ]
+        return (
+          txt(180, 25, '丙烯腈　CH₂=CH—C≡N') +
+          linked(
+            atoms,
+            [
+              [0, 1, 2],
+              [1, 2],
+              [2, 3, 3],
+              [0, 4],
+              [0, 5],
+              [1, 6],
+            ],
+            (j) => (i && j !== 1 && j < 3 ? (i === 1 ? 'sigma' : 'pi') : '')
+          ) +
+          (i
+            ? rep(2, (j) =>
+                txt(j ? 272 : 110, 69, i === 1 ? '扣去 1 个 σ' : j ? '2 个 π' : '1 个 π', brick, 14)
+              )
+            : '') +
+          txt(
+            180,
+            195,
+            [
+              '每个分子的 π 键总数　？',
+              '先从每个多重键中扣去 1 个 σ 键',
+              '红线标出 π 键，合计 1 ＋ 2 ＝ 3 个',
+            ][i],
+            pine,
+            15
+          ) +
+          txt(180, 222, '平面结构式只表示连接和键数', edge, 14)
+        )
+      },
+      [
+        [
+          '先扣去 σ',
+          tex`单键只含 $\sigma$ 键。碳碳双键和碳氮三键中也各有一个 $\sigma$ 键，先把这两部分标出来。`,
+        ],
+        [
+          '合计 π',
+          tex`$\ce{C=C}$ 还剩一个 $\pi$ 键，$\ce{C#N}$ 还剩两个 $\pi$ 键。合计三个，不要漏掉与氮相连的三键。`,
+        ],
+      ],
+      236
+    )
+
+    // One possible configuration of the alcohol. The filled wedge projects
+    // toward the reader, the hashed wedge away. No product ratio is assumed.
+    function secButanol(y) {
+      const x = 180
+      return (
+        l(x, y, 102, y + 30, edge, 2.7) +
+        l(x, y, 258, y + 30, edge, 2.7) +
+        txt(81, y + 37, 'H₃C', ink, 17) +
+        txt(293, y + 37, 'CH₂CH₃', ink, 17) +
+        f('M180 ' + y + 'l34 -58 15 11Z', pine) +
+        rep(7, (j) => {
+          const d = 20 + 6.3 * j,
+            a = (4.5 * d) / 55
+          return l(
+            x - 0.72 * d - a,
+            y - 0.83 * d + 0.85 * a,
+            x - 0.72 * d + a,
+            y - 0.83 * d - 0.85 * a,
+            edge,
+            2
+          )
+        }) +
+        txt(128, y - 57, 'H', ink, 17) +
+        txt(234, y - 58, 'OH', pine, 17) +
+        o(x, y, 20, 'none', brick, 2) +
+        bead(x, y, 'C')
+      )
+    }
+
+    workFigure(
+      'C14-2_2',
+      '比较四种醇中碳原子连接的基团。找出含手性碳的结构。',
+      (i) => {
+        if (i === 2)
+          return (
+            txt(180, 25, '2-丁醇的一种空间排布') +
+            secButanol(119) +
+            txt(180, 197, '实楔形朝向读者，虚楔形背向读者', edge, 14) +
+            txt(180, 225, '圈内的碳连接四种不同的基团', brick)
+          )
+        return (
+          txt(180, 25, '逐一检查四种醇') +
+          strip(
+            10,
+            41,
+            340,
+            [
+              ['结构简式', '与羟基相连的碳'],
+              ['CH₂=CHCH₂OH', i ? '连 2 个 H' : '？'],
+              ['(CH₃)₃COH', i ? '连 3 个甲基' : '？'],
+              ['CH₃CH(OH)CH₃', i ? '连 2 个甲基' : '？'],
+              ['CH₃CH(OH)CH₂CH₃', i ? '继续看支链' : '？'],
+            ],
+            [201, 139],
+            (row, col) => i && col === 1 && row < 4 && row > 0,
+            30
+          ) +
+          txt(180, 224, i ? '其余碳或连有重复基团，或参与双键' : '哪种结构含手性碳原子？', pine, 14)
+        )
+      },
+      [
+        ['找重复基团', tex`参与双键的碳先排除。再检查四面体碳，若至少连着两个相同基团，它也不能是手性碳。`],
+        [
+          '沿支链再看',
+          tex`2-丁醇中与羟基相连的碳还连有氢、甲基和乙基。甲基与乙基虽都从碳开始，沿链继续看就能区分。因此该碳是手性碳。`,
+        ],
+      ],
+      239
+    )
+
+    function lactate(i) {
+      const atoms = [
+        [72, 110, 'C'],
+        [166, 110, 'C'],
+        [260, 110, 'C'],
+        [166, 63, 'O'],
+        [260, 63, 'O'],
+        [307, 110, 'O'],
+        [27, 110, 'H'],
+        [72, 63, 'H'],
+        [72, 156, 'H'],
+        [166, 156, 'H'],
+        [123, 48, 'H'],
+        [332, 147, 'H'],
+      ]
+      const bonds = [
+        [0, 1],
+        [1, 2],
+        [1, 3],
+        [2, 4, 2],
+        [2, 5],
+        [0, 6],
+        [0, 7],
+        [0, 8],
+        [1, 9],
+        [3, 10],
+        [5, 11],
+      ]
+      const labels = rep(3, (j) =>
+        txt(72 + j * 94, 196, i ? (j === 2 ? 'sp²' : 'sp³') : '碳 ' + (j + 1), pine, 16)
+      )
+      return (
+        txt(180, 23, '乳酸　CH₃CH(OH)C(=O)OH') +
+        linked(
+          atoms,
+          bonds,
+          (j) => (i === 3 ? 'sigma' : i === 2 && [0, 1, 2, 8].includes(j) ? 'all' : ''),
+          i === 2 ? 1 : -1
+        ) +
+        labels +
+        txt(
+          180,
+          229,
+          [
+            '图中已补全所有氢原子，只表示连接关系',
+            '成键方向数从左到右为 4、4、3',
+            '中间碳所连两端是甲基和羧基',
+            '11 个 σ 键用红线标出，另有 1 个 π 键',
+          ][i],
+          i === 3 ? brick : edge,
+          14
+        )
+      )
+    }
+    workFigure(
+      'C14-2_3',
+      '乳酸的三个碳自左向右编号。比较杂化，判断手性，统计 σ 键和 π 键。',
+      lactate,
+      [
+        [
+          '定杂化',
+          tex`前两个碳各有四个成键方向，均为 $\mathrm{sp}^3$ 杂化。羧基碳与同一个氧的双键只占一个方向，共三个方向，为 $\mathrm{sp}^2$ 杂化。`,
+        ],
+        [
+          '看中间碳',
+          tex`与中间碳直接相连的两个碳不等价。一侧是甲基，另一侧是羧基，再加氢和羟基，四种基团不同。中间碳是手性碳。`,
+        ],
+        [
+          '数键',
+          tex`与六个氢相连的键都计入 $\sigma$ 键。再加两处碳碳连接和三处碳氧连接，共 $6+2+3=11$ 个 $\sigma$ 键。羰基另有一个 $\pi$ 键。`,
+        ],
+      ],
+      244
+    )
+
+    function carbonyl(i) {
+      if (i === 3)
+        return (
+          txt(180, 24, '加氢产物的一种空间排布') +
+          secButanol(119) +
+          txt(180, 190, '羰基碳从平面三角形变为四面体形', edge, 14) +
+          txt(180, 222, 'σ 键 ＋2　　π 键 −1　　手性碳 ＋1', brick)
+        )
+      const y = 122
+      return (
+        txt(180, 24, i ? '加氢后　碳链连接不变' : '加氢前　CH₃COCH₂CH₃') +
+        l(83, y, 150, y, edge, 2.8) +
+        l(150, y, 247, y, edge, 2.8) +
+        txt(65, y + 6, 'H₃C', ink, 17) +
+        txt(284, y + 6, 'CH₂CH₃', ink, 17) +
+        strand([150, y], [150, 64], i ? 1 : 2) +
+        (i
+          ? strand([150, y], [150, 176], 1, 'all') +
+            strand([150, 64], [209, 54], 1, 'all') +
+            bead(150, 176, 'H') +
+            bead(209, 54, 'H')
+          : strand([222, 64], [270, 64]) +
+            bead(222, 64, 'H') +
+            bead(270, 64, 'H') +
+            txt(189, 69, '＋', ink, 17) +
+            txt(180, 181, '羰基加氢后怎样连接？', pine, 15)) +
+        bead(150, y, 'C') +
+        bead(150, 64, 'O') +
+        txt(
+          180,
+          224,
+          ['碳原子之间的单键保持不变', '红线标出新形成的两条单键', '原 C=O 中 1 个 σ 键保留，1 个 π 键消失'][
+            i
+          ],
+          i ? brick : edge,
+          14
+        )
+      )
+    }
+    workFigure(
+      'C14-2_4',
+      '丁酮的羰基加氢。比较加氢前后每个有机分子的键数和手性碳数。',
+      carbonyl,
+      [
+        [
+          '补入氢',
+          tex`分别在原羰基的碳和氧上加一个氢。有机分子新增 $\ce{C-H}$ 和 $\ce{O-H}$ 两个 $\sigma$ 键。比较对象不包括反应物中的氢气分子。`,
+        ],
+        [
+          '检查多重键',
+          tex`原来的 $\ce{C=O}$ 变为 $\ce{C-O}$，少了一个 $\pi$ 键。连接碳氧两原子的 $\sigma$ 键数不变。`,
+        ],
+        [
+          '检查手性',
+          tex`原羰基碳现在连有甲基、乙基、氢和羟基，成为手性碳。每个分子多两个 $\sigma$ 键、少一个 $\pi$ 键、多一个手性碳。图示一种构型。`,
+        ],
+      ],
+      237
+    )
+  }
+
+  {
+    // Arrowheads point toward the atom that attracts the shared electrons.
+    // Lengths are compared only for identical bonds on one molecule.
+    function dipole(a, b, span, color = blue, offset = 0) {
+      const [x, y] = a,
+        [u, v] = b
+      const n = Math.hypot(u - x, v - y),
+        dx = (u - x) / n,
+        dy = (v - y) / n
+      const cx = (x + u) / 2 - offset * dy,
+        cy = (y + v) / 2 + offset * dx
+      return group(
+        arrow(
+          cx - (span * dx) / 2,
+          cy - (span * dy) / 2,
+          cx + (span * dx) / 2,
+          cy + (span * dy) / 2,
+          color,
+          2.7,
+          8.6
+        ),
+        'data-vector="' + [span * dx, span * dy].join(' ') + '"'
+      )
+    }
+    const attraction = (a, b) => group(dash(...a, ...b, teal, 2.8, '4 5'), 'data-attraction="hydrogen"')
+    function carbonDioxide(x, y, d, arrows = true) {
+      const atoms = [
+        [x, y, 'C'],
+        [x - d, y, 'O'],
+        [x + d, y, 'O'],
+      ]
+      return (
+        linked(atoms, [
+          [0, 1, 2],
+          [0, 2, 2],
+        ]) +
+        (arrows
+          ? dipole(atoms[0], atoms[1], d * 0.57, blue, 23) + dipole(atoms[0], atoms[2], d * 0.57, blue, -23)
+          : '')
+      )
+    }
+    function waterAt(x, y, angle, d = 42, center = 'O', arrows = false) {
+      const a = center === 'S' ? 92 : 104.5
+      const m = [
+        [x, y, center],
+        [...xy(x, y, d, angle), 'H'],
+        [...xy(x, y, d, angle + a), 'H'],
+      ]
+      return (
+        linked(m, [
+          [0, 1],
+          [0, 2],
+        ]) + (arrows ? dipole(m[1], m[0], d * 0.51, blue, 15) + dipole(m[2], m[0], d * 0.51, blue, -15) : '')
+      )
+    }
+    function polarPair(i) {
+      const cx = 269,
+        cy = i ? 146 : 122
+      const up = [-142.25, -37.75],
+        dir = i ? up : [180, 0]
+      const tips = dir.map((a) => xy(cx, cy, 57, a))
+      const end = [tips[0][0] + tips[1][0] - cx, tips[0][1] + tips[1][1] - cy]
+      return (
+        desc('蓝色箭头指向吸引共用电子较强的一端。右侧把两支箭头的起点平移到同一点。') +
+        txt(91, 25, i ? '水　H₂O' : '二氧化碳　CO₂') +
+        txt(269, 25, '两支箭头合成') +
+        lightTable(6, 37, 168, 153) +
+        (i ? waterAt(91, 87, 37.75, 66, 'O', true) : carbonDioxide(91, 123, 56)) +
+        rep(2, (j) => arrow(cx, cy, ...tips[j], blue, 2.8, 9)) +
+        (i ? rep(2, (j) => dash(...tips[j], ...end, gray, 1.6)) + arrow(cx, cy, ...end, brick, 2.8, 9) : '') +
+        dot(cx, cy, 4.3, ink) +
+        txt(90, 214, i ? 'H—O—H 约 104.5°' : 'O=C=O　180°', edge, 14) +
+        txt(269, 214, i ? '合量指向氧一侧' : '合量为零', pine, 15) +
+        txt(180, 242, '蓝色箭头指向共用电子偏向的一端', edge, 14)
+      )
+    }
+    function waterAndEther(ether) {
+      const x = 83,
+        y = 111,
+        u = 228
+      return (
+        txt(180, 25, ether ? '水和二甲醚' : '两个水分子') +
+        attraction([x + 42, y], [u, y]) +
+        waterAt(x, y, 0) +
+        (ether
+          ? rep(2, (j) => {
+              const v = j ? 1 : -1
+              return l(u, y, u + 32, y + 40 * v, edge, 2.8) + txt(u + 51, y + 46 * v + 5, 'CH₃', ink, 17)
+            }) + bead(u, y, 'O')
+          : waterAt(u, y, -52.25)) +
+        electronPair(u - 22, y, 90) +
+        txt(84, 191, '提供 O—H', pine) +
+        txt(247, 191, '氧有孤电子对', plum) +
+        txt(180, 220, '点线表示氢键，双点只画出参与的一对孤电子', edge, 14)
+      )
+    }
+    fieldFigure(
+      'C14-3',
+      '从分子内部的极性键到两个分子间的氢键',
+      tex`二氧化碳中两个 $\ce{C=O}$ 的共用电子都偏向氧。分子呈直线形，两个等大的键偶极方向相反，整个分子没有极性。`,
+      (i) =>
+        i < 2 ? polarPair(i) : waterAndEther(i === 3) + txt(180, 244, '实线仅表示分子内的共价键', edge, 14),
+      [
+        ['直线形'],
+        [
+          'V 形',
+          tex`水中两个 $\ce{O-H}$ 键的共用电子都偏向氧。把蓝色箭头平移到同一起点，两侧分量抵消，向上的分量相加。水分子有极性。`,
+        ],
+        [
+          '水与水',
+          tex`此时再看分子间。一个水分子中与氧相连的氢，可以和另一个水分子中有孤电子对的氧形成氢键。沸腾要克服这种分子间作用。`,
+        ],
+        [
+          '水与醚',
+          tex`二甲醚中的氧有孤电子对，能接受水提供的氢键。纯二甲醚只有 $\ce{C-H}$，缺少常规氢键供体。`,
+        ],
+      ],
+      258
+    )
+
+    workFigure(
+      'C14-3_0',
+      '比较 CO₂、H₂O、NH₃、HCl。哪种分子含极性键但整体没有极性？',
+      (i) => {
+        if (i === 2)
+          return (
+            txt(180, 26, '二氧化碳　CO₂') +
+            carbonDioxide(180, 111, 108) +
+            txt(180, 164, '两个 C=O 的键偶极等大反向', blue) +
+            txt(180, 197, '含有极性键，整个分子没有极性', pine)
+          )
+        return (
+          txt(180, 24, '逐个检查各分子的空间结构') +
+          strip(
+            15,
+            41,
+            330,
+            [
+              ['分子', '结构', '偶极能否抵消'],
+              ['HCl', i ? '只有一个键' : '？', i ? '不能' : '？'],
+              ['H₂O', i ? 'V 形' : '？', i ? '不能' : '？'],
+              ['NH₃', i ? '三角锥形' : '？', i ? '不能' : '？'],
+              ['CO₂', '？', '？'],
+            ],
+            [73, 116, 141],
+            (r, c) => i && r && r < 4 && c === 2,
+            27
+          ) +
+          txt(180, 205, i ? '只剩 CO₂，检查两根键是否相背' : '判断整个分子是否有极性', edge, 14)
+        )
+      },
+      [
+        [
+          '排除三种',
+          tex`$\ce{HCl}$ 只有一个极性键。水呈 V 形，氨呈三角锥形，键偶极也都不能完全抵消。这三种分子均有极性。`,
+        ],
+        [
+          '核对直线形',
+          tex`在 $\ce{CO2}$ 中，共用电子都偏向氧。两个相同的氧位于碳的正对两侧，两个 $\ce{C=O}$ 的键偶极互相抵消。`,
+        ],
+      ],
+      220
+    )
+
+    function pairAt(y, center, far = false) {
+      const x = far ? 90 : 125,
+        u = far ? 279 : 235
+      return (
+        (center === 'O' && !far ? attraction([x + 38, y], [u, y]) : '') +
+        waterAt(x, y, 0, 38, center) +
+        waterAt(u, y, center === 'O' ? -52.25 : -46, 38, center)
+      )
+    }
+    workFigure(
+      'C14-3_1',
+      '水的沸点远高于硫化氢的沸点。比较这两种物质汽化时要克服的作用。',
+      (i) => {
+        if (!i)
+          return (
+            txt(180, 26, '相同外压下比较沸点') +
+            waterAt(87, 87, 37.75, 56) +
+            waterAt(273, 87, 44, 56, 'S') +
+            txt(87, 166, 'H₂O 较高', pine, 16) +
+            txt(273, 166, 'H₂S 较低', pine, 16) +
+            txt(180, 211, '实线标出分子内部的共价键', edge, 14)
+          )
+        return (
+          txt(180, 23, i === 1 ? '水分子相互远离' : '比较两种分子的缔合') +
+          txt(43, 74, i === 1 ? '汽化前' : 'H₂O') +
+          pairAt(69, 'O') +
+          txt(43, 163, i === 1 ? '汽化后' : 'H₂S') +
+          pairAt(158, i === 1 ? 'O' : 'S', i === 1) +
+          txt(180, 231, i === 1 ? '分子相互远离，分子内的 O—H 键仍在' : '点线表示水分子间的氢键', pine, 14)
+        )
+      },
+      [
+        ['看汽化过程', tex`汽化时分子彼此远离，需要克服分子间吸引。水分子内部的 $\ce{O-H}$ 共价键通常保留。`],
+        [
+          '比较分子间作用',
+          tex`水分子之间能形成较强的氢键。按高中常规模型，硫化氢分子间没有这种强氢键，分子间吸引较弱。所以水的沸点更高。`,
+        ],
+      ],
+      244
+    )
+
+    function alcoholPair() {
+      const atoms = [
+        [94, 109, 'O'],
+        [139, 109, 'H'],
+        [224, 109, 'O'],
+        [220, 64, 'H'],
+      ]
+      return (
+        txt(180, 25, '两个乙醇分子') +
+        l(75, 156, 94, 109, edge, 2.7) +
+        txt(55, 171, 'H₃C—CH₂', ink, 16) +
+        l(224, 109, 274, 129, edge, 2.7) +
+        txt(306, 136, 'CH₂CH₃', ink, 16) +
+        attraction(atoms[1].slice(0, 2), atoms[2].slice(0, 2)) +
+        linked(atoms, [
+          [0, 1],
+          [2, 3],
+        ]) +
+        electronPair(202, 109, 90) +
+        txt(180, 208, '点线表示分子间的 O—H···O 氢键', pine, 14)
+      )
+    }
+    workFigure(
+      'C14-3_2',
+      '乙醇与二甲醚互为同分异构体。比较两种纯物质的分子间作用与沸点。',
+      (i) => {
+        if (i === 1) return alcoholPair() + txt(180, 235, '每个乙醇分子都有 O—H 和氧的孤电子对', edge, 14)
+        if (i === 2) return waterAndEther(true) + txt(180, 245, '二甲醚缺少 O—H，纯二甲醚沸点较低', pine, 14)
+        return (
+          txt(180, 25, '同一分子式　C₂H₆O') +
+          txt(47, 91, '乙醇') +
+          txt(223, 91, 'CH₃—CH₂—O—H', ink, 18) +
+          txt(47, 157, '二甲醚') +
+          txt(223, 157, 'CH₃—O—CH₃', ink, 18) +
+          txt(180, 217, '比较纯物质，再考察与水分子的作用', edge, 14)
+        )
+      },
+      [
+        [
+          '乙醇与乙醇',
+          tex`乙醇分子有 $\ce{O-H}$ 和氧的孤电子对。两个乙醇分子之间能形成氢键，分子间吸引增强。`,
+        ],
+        [
+          '换成二甲醚',
+          tex`二甲醚有氧的孤电子对，可以接受水提供的氢键。它自身缺少 $\ce{O-H}$，纯二甲醚分子间不能像乙醇那样形成常规氢键，沸点较低。`,
+        ],
+      ],
+      258
+    )
+
+    // Show one resonance form of NO₂ so the H-bond acceptor is an
+    // oxygen atom, never the ring carbon or the nitrogen of the group.
+    function nitro(n, theta, sign) {
+      const u = xy(...n, 40, theta + sign * 60),
+        v = xy(...n, 40, theta - sign * 60)
+      const paint =
+        strand(n, u) +
+        strand(n, v, 2) +
+        label(n[0] + 3, n[1] + 5, 'N⁺', blue, 17) +
+        label(u[0] + 3, u[1] + 5, 'O⁻', brick, 17) +
+        label(v[0], v[1] + 5, 'O', brick, 17)
+      return { acceptor: u, paint }
+    }
+    function ringAt(x, y, radius, start) {
+      return inkBonds.ring(x, y, radius, [0, 2, 4], edge, edge, start)
+    }
+    function simpleRings() {
+      return (
+        rep(2, (j) => {
+          const cx = j ? 269 : 84,
+            y = 123,
+            dir = j ? 90 : -30
+          const at = (r, a) => xy(cx, y, r, a)
+          const [x, v] = at(76, dir)
+          return (
+            ringAt(cx, y, 37, -90) +
+            l(...at(37, -90), ...at(60, -90), edge, 2.4) +
+            txt(cx + 5, y - 65, 'OH', brick, 17) +
+            l(...at(37, dir), ...at(60, dir), edge, 2.4) +
+            txt(x + 6, v + 5, 'NO₂', blue, 16) +
+            txt(cx, 242, j ? '对位 · 分子间氢键' : '邻位 · 分子内氢键', pine, 15)
+          )
+        }) + txt(180, 24, '同温液态，忽略其他作用的差异')
+      )
+    }
+    function ortho() {
+      const at = (r, a) => xy(168, 177, r, a)
+      const donor = at(86, -120),
+        h = xy(...donor, 36, -47),
+        n = at(86, -60)
+      const { acceptor, paint } = nitro(n, -60, -1)
+      return (
+        txt(180, 23, '邻硝基苯酚　同一分子内') +
+        ringAt(168, 177, 42, -120) +
+        strand(at(42, -60), n) +
+        strand(at(42, -120), donor) +
+        strand(donor, h) +
+        attraction(h, acceptor) +
+        paint +
+        bead(...donor, 'O', 13) +
+        bead(...h, 'H') +
+        txt(180, 247, '羟基氢靠近同一个分子中的硝基氧', pine, 14)
+      )
+    }
+    function para() {
+      const a = (r, t) => xy(74, 148, r, t),
+        b = (r, t) => xy(258, 146, r, t)
+      const donor = a(64, -60),
+        h = xy(...donor, 30, 13),
+        n = b(64, 180)
+      const { acceptor, paint } = nitro(n, 180, 1)
+      const end = b(64, 0),
+        last = xy(...end, 34, 71)
+      return (
+        txt(180, 23, '对硝基苯酚　相邻分子间') +
+        ringAt(74, 148, 32, -60) +
+        ringAt(258, 146, 32, 0) +
+        strand(a(32, -60), donor) +
+        strand(donor, h) +
+        strand(a(32, 120), a(61, 120)) +
+        label(34, 210, 'O₂N', blue, 16) +
+        attraction(h, acceptor) +
+        strand(b(32, 180), n) +
+        paint +
+        strand(b(32, 0), end) +
+        strand(end, last) +
+        bead(...donor, 'O', 12) +
+        bead(...h, 'H', 10) +
+        bead(...end, 'O', 12) +
+        bead(...last, 'H', 10) +
+        txt(180, 247, '羟基氢与另一个分子中的硝基氧相近', pine, 14)
+      )
+    }
+    workFigure(
+      'C14-3_3',
+      '比较液态邻、对硝基苯酚的挥发性和氢键位置。',
+      (i) => {
+        if (!i) return simpleRings() + txt(180, 274, '哪一种更易挥发？', edge, 15)
+        if (i < 3)
+          return (i === 1 ? ortho() : para()) + txt(180, 274, '点线表示氢键，硝基只画一种共振式', edge, 14)
+        return (
+          txt(180, 24, '同温下，比较分子间的缔合') +
+          strip(
+            11,
+            50,
+            338,
+            [
+              ['异构体', '邻位', '对位'],
+              ['主要氢键', '分子内', '分子间'],
+              ['分子间缔合', '较弱', '较强'],
+              ['挥发性', '较强', '较弱'],
+            ],
+            [126, 106, 106],
+            (row, col) => row === 3 && col === 1,
+            33
+          ) +
+          txt(180, 221, '邻位分子中，部分供体和受体已被占用', pine, 15) +
+          txt(180, 252, '与水形成氢键的机会也可能减少', edge, 14)
+        )
+      },
+      [
+        [
+          '看邻位',
+          tex`两个取代基相邻，羟基氢能与同一分子中硝基的氧形成氢键。这样，一部分供体和受体已在分子内部配对。`,
+        ],
+        ['看对位', tex`两个取代基在苯环的相对两端。羟基氢更易与另一个分子的硝基氧形成氢键，增强分子间缔合。`],
+        [
+          '比较挥发性',
+          '按题设忽略其他作用的差异，邻位异构体的分子间作用较弱，较易挥发。分子内氢键还占用部分成键位点，可能减少它与水形成氢键的机会。',
+        ],
+      ],
+      289
+    )
+
+    function alkene(x, y, trans, stage) {
+      const centers = [x - 32, x + 32],
+        nodes = centers.map((u) => [u, y, 'C', 13]),
+        sticks = [[0, 1, 2]]
+      let arrows = ''
+      for (let j = 0; j < 2; j++)
+        for (let k = 0; k < 2; k++) {
+          const theta = j ? [300, 60][k] : [240, 120][k]
+          const chlorine = k === (trans && j ? 1 : 0)
+          const z = [...xy(centers[j], y, 58, theta), chlorine ? 'Cl' : 'H', chlorine ? 13 : 11]
+          sticks.push([j, nodes.length])
+          nodes.push(z)
+          if (stage) {
+            const push = (j ? 1 : -1) * (chlorine ? 1 : -1) * Math.sign(y - z[1]) * 11
+            arrows += chlorine ? dipole(nodes[j], z, 26, blue, push) : dipole(z, nodes[j], 21, teal, push)
+          }
+        }
+      return group(
+        linked(nodes, sticks) +
+          arrows +
+          (stage === 2
+            ? trans
+              ? o(x, y, 5, ivory, brick, 2)
+              : arrow(x, y - 8, x, y - 59, brick, 3, 9)
+            : ''),
+        'data-alkene="' + (trans ? 'trans' : 'cis') + '"'
+      )
+    }
+    workFigure(
+      'C14-3_4',
+      '顺式和反式 1,2-二氯乙烯均为平面分子。同类键的键偶极大小相等。',
+      (i) => {
+        return (
+          rep(2, (j) => {
+            const x = 90 + 180 * j
+            return (
+              txt(x, 24, j ? '反式' : '顺式') +
+              alkene(x, 109, !!j, i) +
+              txt(
+                x,
+                203,
+                i === 2
+                  ? j
+                    ? '成对抵消 · 非极性'
+                    : '合量向上 · 极性'
+                  : j
+                    ? 'Cl 在双键异侧'
+                    : 'Cl 在双键同侧',
+                i === 2 ? pine : edge,
+                14
+              )
+            )
+          }) +
+          split(180, 15, 190) +
+          txt(
+            180,
+            242,
+            [
+              '同类键的键偶极大小相等',
+              '箭头从 C 指向 Cl，从 H 指向 C',
+              '红圈为对称中心，红箭头仅表示合量方向',
+            ][i],
+            edge,
+            14
+          )
+        )
+      },
+      [
+        [
+          '标出方向',
+          tex`按共用电子偏向标箭头。$\ce{C-Cl}$ 的箭头朝向氯，$\ce{C-H}$ 的箭头朝向碳。碳碳双键的两个原子相同，不引入键偶极。`,
+        ],
+        [
+          '比较分量',
+          tex`反式分子中，双键中点是对称中心，同类键的偶极成对抵消。顺式中水平方向的分量抵消，垂直方向的分量同向叠加，所以顺式有极性，反式无极性。`,
+        ],
+      ],
+      256
     )
   }
 })()

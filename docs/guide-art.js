@@ -622,3 +622,113 @@ Object.assign(
     return { fen, linePart, chain, branch, wedge, hiddenBond, repeatUnit, ester }
   })()
 )
+// These small scenes are read twice, first to collect the data, then to
+// inspect a physical argument. The learner can always return to the first view.
+const studyInk = (() => {
+  const {
+    ink,
+    white,
+    edge,
+    light,
+    line,
+    ivory,
+    teal,
+    pine,
+    blue,
+    gray,
+    brick,
+    rust,
+    fog,
+    warm,
+    ice,
+    sun,
+    honey,
+    peach,
+    rep,
+    crisp,
+    r,
+    t,
+    l,
+    p,
+    f,
+    chip,
+    tag,
+    tint,
+    label,
+    shelf,
+    dash,
+    dim,
+    arrow,
+    grid,
+    ball,
+    panel,
+  } = islandInk
+  const { cloud, rail, wheel } = inkMachines
+  function read(id, title, answer, draw, height = 190) {
+    guideSteps(id, title, answer, draw, height)
+  }
+  const proof = (shown, pre, post, y = 172) => {
+    const value = shown ? post : pre
+    return chip(9, y - 18, 342, 28, shown ? fog : '#e9efed') + t(180, y + 1, value, shown ? pine : edge, 13.5)
+  }
+  const plain = (x, y, message, c = ink) => label(x, y, message, c, 13)
+  const scaleLine = (x, y, width, n, major = 1, c = edge) => {
+    return (
+      l(x, y, x + width, y, c, 1.5) +
+      rep(n + 1, (i) => {
+        const a = x + (i * width) / n
+        return l(a, y, a, y - (i % major ? 4 : 8), c, i % major ? 1.1 : 1.6)
+      })
+    )
+  }
+  const route = (rows, x = 22, y = 16, w = 316, h = 35) =>
+    rows
+      .map(
+        ([key, val, c = ink], j) =>
+          chip(x, y + j * h, w, h - 4, j % 2 ? ivory : '#e3f0ed') +
+          t(x + 11, y + j * h + h * 0.6, key, edge, 13, 'start') +
+          t(x + w - 12, y + j * h + h * 0.6, val, c, 13.5, 'end')
+      )
+      .join('')
+  const plot = (x, y, w, h, abscissa, ordinate, zero = y) => {
+    return (
+      grid(x, y - h, w, h, w / 10, h / 6, '#d9e9df') +
+      arrow(x - 5, zero, x + w + 14, zero, edge, 1.7, 7) +
+      arrow(x, y + 6, x, y - h - 12, edge, 1.7, 7) +
+      t(x - 4, y - h - 17, ordinate, ink, 13, 'start') +
+      t(x + w + 18, zero + 17, abscissa, ink, 13, 'end')
+    )
+  }
+  const velocity = (x, y, w, msg, c = teal) =>
+    arrow(x, y, x + w, y, c, 2.5, 9) + label(x + w / 2, y - 8, msg, c, 13)
+  const range = (x, y, u, msg, c = edge) => dim(x, y, u, y, c, 4.5) + label((x + u) / 2, y + 17, msg, c, 13)
+  const road = (y, x = 0, u = 360) =>
+    crisp(
+      r(x, y, u - x, 13, '#456572') +
+        r(x, y, u - x, 2, ink) +
+        rep(Math.floor((u - x) / 21), (j) => r(x + 6 + 21 * j, y + 7, 11, 2, ivory))
+    )
+  const railcar = (x, y, c = 'jade') =>
+    panel(x, y - 25, 52, 20, c) +
+    rep(3, (j) => chip(x + 6 + j * 13, y - 21, 10, 7, ice, 1)) +
+    rep(2, (j) => wheel(x + 11 + 29 * j, y - 4, 4.4)) +
+    r(x + 43, y - 16, 7, 5, sun)
+  const ghost = (body) => tint(0.4, body)
+  const measure = (x, y, u, v, color = gray) => dash(x, y, u, v, color, 1.3, '4 3')
+  const signal = (x, y, value, on = false) => tag(x, y, value, on ? brick : pine, 13, 0, on ? warm : fog)
+  return {
+    read,
+    proof,
+    scaleLine,
+    plain,
+    route,
+    plot,
+    velocity,
+    road,
+    range,
+    railcar,
+    ghost,
+    measure,
+    signal,
+  }
+})()

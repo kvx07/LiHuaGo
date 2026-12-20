@@ -50,13 +50,15 @@ const source = [
   'const handlers = Object.create(null)',
   read('illustration.js'),
   ...scripts.filter((s) => s.startsWith('ink-')).map(read),
+  read('bench-ink.js'),
+  read('bench-chemistry-kit.js'),
   read('guide-art.js'),
   ...scripts.filter((s) => s.startsWith('guide-sketch-')).map(read),
   read('journey.js').split('function diagnosticQuestions')[0],
   read('guide-memory.js'),
 ]
 const expose =
-  'curriculumGuide,handbook,subjects,skills,chapters,questions,guidePlates,guideIllustration,guidePracticeSet,mainChapters,guideStart'
+  'curriculumGuide,handbook,subjects,skills,chapters,questions,guidePlates,guideSolutions,guideIllustration,guidePracticeSet,mainChapters,guideStart'
 const {
   curriculumGuide,
   handbook,
@@ -65,6 +67,7 @@ const {
   chapters,
   questions,
   guidePlates,
+  guideSolutions,
   guideIllustration,
   guidePracticeSet,
   mainChapters,
@@ -97,7 +100,8 @@ for (const [field, fn] of Object.entries({
   const tuples = leaves.map(fn)
   assert.equal(tuples.length, new Set(tuples).size, field + ' is not unique')
 }
-const visible = new Set()
+const visible = new Set(),
+  solutions = new Set()
 assert.equal(Object.keys(guidePlates).length, leaves.length, 'missing illustrations')
 for (const [sub, pref, n, m, total] of [
   ['P', 'PB', 21, 85, 170],
@@ -179,6 +183,27 @@ for (const g of refs) {
     const geometry = svg.split('</title>')[1]
     assert(geometry.length > 100 && !visible.has(geometry), id + ' repeated illustration')
     visible.add(geometry)
+    const solved = guideSolutions[id]?.()
+    if (l.code === 'PB') assert(solved, id + ' needs an explanation figure')
+    if (solved) {
+      assert(
+        solved.includes('role="img" aria-label="') &&
+          solved.includes('<title>') &&
+          !/NaN|undefined|Infinity|<script/.test(solved),
+        id + ' solution'
+      )
+      const answerGeometry = solved.split('</title>')[1]
+      assert(
+        answerGeometry.length > 100 && !solutions.has(answerGeometry) && geometry !== answerGeometry,
+        id + ' duplicate solution'
+      )
+      assert.notEqual(
+        svg.split('</title>')[0],
+        solved.split('</title>')[0],
+        id + ' solution needs its own alt text'
+      )
+      solutions.add(answerGeometry)
+    }
     csv.push([
       subjects[sub],
       l.tag,
@@ -803,5 +828,7 @@ console.log(
   solved,
   'evaluated factors/values;',
   visible.size,
-  'distinct illustrations; all 47 chapter boundaries and index match'
+  'distinct illustrations;',
+  solutions.size,
+  'solution diagrams; all 47 chapter boundaries and index match'
 )
