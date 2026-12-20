@@ -3,6 +3,7 @@ const modeNames = {
   daily: '今日短练',
   chain: '跨章串联',
   lesson: '分阶训练',
+  mission: '独立闯关',
   diagnostic: '入岛诊断',
   chapter: '章节测试',
   stage: '阶段复习',

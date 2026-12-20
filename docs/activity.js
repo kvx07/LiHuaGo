@@ -3,6 +3,7 @@
 // have a dated log, so they are read directly and never mirrored here.
 const activityTypes = {
   exercise: ['分阶与组卷', '独立答对', 'pencil'],
+  mission: ['探索任务', '独立完成', 'compass'],
   sheet: ['原卷选择题', '完全答对', 'pencil'],
   guide: ['手册自测', '答对', 'book'],
   probe: ['条件判断与灯塔', '答对', 'beacon'],
@@ -144,6 +145,32 @@ function activeStudy() {
       run.keys.every((k) => topics.has(questions[k]?.s.id))
     )
   }
+  for (const [id, voyage] of Object.entries(db.voyages)) {
+    const s = bySkill[id],
+      mission = islandMissions[id]
+    if (!s || !mission || s.sub !== sub || !voyage.stage || !voyage.visited || voyage.shelved) continue
+    const cleared = tripCleared(s)
+    const place = voyage.stage,
+      key = place === 7 ? voyage.paper?.key : undefined
+    const record = tripTask(s, place, voyage.spot, key)
+    const pending =
+      record?.result === 'grading' || (record && !record.result && (record.value != null || record.hints))
+    if (!pending && cleared.length === 7) continue
+    // An accidental look at a map should not replace an existing study plan.
+    if (!pending && !cleared.length && !voyage.controls && !record?.tries) continue
+    const n = pending ? place : tripNext(s)
+    offer(
+      s.code,
+      '海岛探索',
+      s.name,
+      mission.title + ' · ' + tripSteps[n] + '，已完成 ' + cleared.length + ' / 7 步。',
+      'go:' + tripRoute(s, n, pending ? voyage.spot : undefined, pending ? key : undefined),
+      voyage.visited,
+      '继续探索',
+      topics.has(id)
+    )
+    tasks.at(-1).voyage = id
+  }
   if (r)
     offer(
       'book',
@@ -231,15 +258,25 @@ function activeStudy() {
 }
 function studyRows(list) {
   return list
-    .map((a) =>
-      btn(
+    .map((a) => {
+      const body = btn(
         `${pixelArt(a.art, 36)}<span><small>${esc(a.kind)}${a.within ? '' : ' · 原范围的进度'}</small><b>${esc(a.name)}</b>
       <small>${esc(a.desc)}</small></span>${icon('right', 16)}`,
         a.act,
         'log-action'
       )
-    )
+      return a.voyage
+        ? `<div class="log-outing">${body}${btn(icon('x', 18), 'shelveTrip:' + a.voyage, 'ico muted', `title="从接着上次中收起，保留学习记录" aria-label="收起${esc(a.name)}，保留学习记录"`)}</div>`
+        : body
+    })
     .join('')
+}
+handlers.shelveTrip = (id) => {
+  if (!db.voyages[id] || !islandMissions[id]) return
+  db.voyages[id].shelved = true
+  save()
+  render(false)
+  toast('已收起。进度还在，可从关卡地图继续。')
 }
 function correctionLinks(list) {
   return list

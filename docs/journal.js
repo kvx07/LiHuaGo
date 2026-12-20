@@ -32,7 +32,11 @@ function journalButton(key) {
       (has ? '我的笔记' : questions[key] ? '记下思路' : labNotes(key) ? '写下结论' : '写笔记'),
     'jot:' + key,
     'text journal-button' + (has ? ' noted' : ''),
-    'data-journal="' + esc(key) + '"'
+    'data-journal="' +
+      esc(key) +
+      '" aria-label="' +
+      (has ? '我的笔记' : questions[key] ? '记下思路' : labNotes(key) ? '写下结论' : '写笔记') +
+      '"'
   )
 }
 function journalText(key) {
@@ -53,6 +57,7 @@ function writeToJournal(key, value) {
   if ($('itemNoteSlot') && route === 'item' && readingOriginal?.key === key)
     $('itemNoteSlot').innerHTML = journalText(key)
   if ($('guideNote') && $('guideNote').dataset.key === key) $('guideNote').innerHTML = journalText(key)
+  if ($('roomMemo') && route === 'quest' && args[0] === key) $('roomMemo').innerHTML = roomMemo(bySkill[key])
   if ($('noteSlot') && route === 'lesson' && args[0] === key) $('noteSlot').innerHTML = journalText(key)
 }
 function editJournal(key, extra = '') {

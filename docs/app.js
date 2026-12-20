@@ -118,6 +118,7 @@ function closePop() {
 }
 function render(scroll = true) {
   pauseTime()
+  leaveHarbor()
   leaveCase()
   leaveSheet()
   leaveReading()
@@ -130,7 +131,9 @@ function render(scroll = true) {
   args = parts.slice(1)
   const [target, detail] = args
   let deep
-  if (route === 'lesson') deep = bySkill[target]?.sub
+  if (route === 'world') deep = target
+  if (route === 'arrival' || route === 'tailor') deep = detail
+  if (route === 'lesson' || route === 'quest') deep = bySkill[target]?.sub
   if (route === 'result') deep = db.reports.find((r) => String(r.date) === target)?.sub
   if (route === 'lab')
     deep =
@@ -150,6 +153,7 @@ function render(scroll = true) {
   const playing = route === 'run'
   const current =
     navs.find((v) => v[0] === route) ||
+    harborTitle(route, args) ||
     (route === 'log'
       ? ['log', '学习记录']
       : route === 'handbook'
@@ -177,41 +181,46 @@ function render(scroll = true) {
             ? '答题'
             : '训练结果'
     ) + ' · 理化岛'
+  const logo =
+    '<a href="#/home" class="logo" aria-label="理化岛"><span class="port-light" aria-hidden="true"><img src="mark.svg" width="36" height="36" alt=""><i></i></span><span>理化岛</span></a>'
   $('mast').innerHTML =
-    '<div class="wrap top"><a href="#/home" class="logo"><span class="port-light" aria-hidden="true"><img src="mark.svg" width="36" height="36" alt=""><i></i></span>理化岛</a>' +
-    (playing
-      ? '<span class="subtle"> /　' +
-        esc(subjects[db.subject]) +
-        '训练</span><div class="spacer"></div>' +
-        btn('保存并退出', 'leave', 'btn quiet')
-      : '<nav aria-label="主要功能">' +
-        navs
-          .map(
-            ([k, label]) =>
-              '<a href="#/' +
-              k +
-              '" ' +
-              (route === k ||
-              (['lesson', 'handbook', 'recite'].includes(route) && k === 'course') ||
-              (['pairs', 'sheet', 'item'].includes(route) && k === 'exams') ||
-              (route === 'cases' && k === 'review') ||
-              (['expedition', 'log'].includes(route) && k === 'home')
-                ? 'aria-current="page"'
-                : '') +
-              '>' +
-              waymark(k) +
-              '<span>' +
-              label +
-              '</span></a>'
-          )
-          .join('') +
-        '</nav><div class="spacer"></div><div class="subjects">' +
-        Object.keys(subjects)
-          .map((k) => btn(subjects[k], 'sub:' + k, '', 'aria-pressed="' + (k === db.subject) + '"'))
-          .join('') +
-        '</div>' +
-        btn(icon('settings', 22), 'settings', 'ico', 'aria-label="学习设置" title="学习设置"')) +
-    '</div>'
+    route === 'quest' && islandMissions[target]
+      ? tripMast(logo, bySkill[target])
+      : '<div class="wrap top">' +
+        logo +
+        (playing
+          ? '<span class="subtle"> /　' +
+            esc(subjects[db.subject]) +
+            '训练</span><div class="spacer"></div>' +
+            btn('保存并退出', 'leave', 'btn quiet')
+          : '<nav aria-label="主要功能">' +
+            navs
+              .map(
+                ([k, label]) =>
+                  '<a href="#/' +
+                  k +
+                  '" ' +
+                  (route === k ||
+                  (['lesson', 'handbook', 'recite', 'quest', 'world'].includes(route) && k === 'course') ||
+                  (['pairs', 'sheet', 'item'].includes(route) && k === 'exams') ||
+                  (route === 'cases' && k === 'review') ||
+                  (['expedition', 'log', 'arrival', 'tailor', 'honors'].includes(route) && k === 'home')
+                    ? 'aria-current="page"'
+                    : '') +
+                  '>' +
+                  waymark(k) +
+                  '<span>' +
+                  label +
+                  '</span></a>'
+              )
+              .join('') +
+            '</nav><div class="spacer"></div><div class="subjects">' +
+            Object.keys(subjects)
+              .map((k) => btn(subjects[k], 'sub:' + k, '', 'aria-pressed="' + (k === db.subject) + '"'))
+              .join('') +
+            '</div>' +
+            btn(icon('settings', 22), 'settings', 'ico', 'aria-label="学习设置" title="学习设置"')) +
+        '</div>'
   lightEmblem(route === 'home')
   $('foot').innerHTML =
     '<div class="wrap"><span>理化岛　 /　' +
@@ -271,15 +280,19 @@ handlers.sub = (k) => {
         ? 'lab/experiments/' + k
         : route === 'errors' && args[0]
           ? 'errors/' + args[0] + '/' + k
-          : route === 'lesson'
-            ? 'course'
-            : route === 'item'
-              ? 'exams/' + k
-              : ['expedition', 'pairs', 'sheet', 'cases', 'handbook', 'recite', 'log'].includes(route)
-                ? route + '/' + k
-                : navs.some((a) => a[0] === route)
-                  ? route
-                  : 'home',
+          : route === 'arrival' && args[0] === 'inspect'
+            ? 'arrival/inspect/' + k
+            : route === 'quest' || route === 'world'
+              ? 'world/' + k
+              : route === 'lesson'
+                ? 'course'
+                : route === 'item'
+                  ? 'exams/' + k
+                  : ['expedition', 'pairs', 'sheet', 'cases', 'handbook', 'recite', 'log'].includes(route)
+                    ? route + '/' + k
+                    : navs.some((a) => a[0] === route)
+                      ? route
+                      : 'home',
       true
     )
   }
@@ -348,12 +361,22 @@ function skillLine(s, i, showchapter = false) {
     ) +
     (s.custom
       ? ''
-      : btn(
-          '闯关' + icon('arrow', 15),
+      : '<div class="row-launch">' +
+        (islandMissions[s.id]
+          ? btn(
+              tripModes[tripMode()][0] + icon('right', 15),
+              'go:' + tripEntry(s),
+              'text faststart',
+              'aria-label="' + tripModes[tripMode()][0] + ' · ' + esc(s.name) + '"'
+            )
+          : '') +
+        btn(
+          (islandMissions[s.id] ? '练题' : '闯关') + icon('arrow', 15),
           'learn:' + s.id,
           'text faststart',
           'aria-label="直接闯关 · ' + esc(s.name) + '"'
-        )) +
+        ) +
+        '</div>') +
     '</div>'
   )
 }

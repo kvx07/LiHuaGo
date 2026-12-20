@@ -115,7 +115,11 @@ def run(browser,url):
     p.emulate_media(reduced_motion='reduce')
     assert not mark.evaluate("m=>m.getAnimations({subtree:true}).length")
     p.emulate_media(reduced_motion='no-preference')
-    p.evaluate("document.body.classList.add('still')")
+    # A pending media-query change can overwrite a manually injected CSS
+    # class. Pause through the stored user preference, as in the actual UI.
+    p.wait_for_function("islandMotion.enabled() && !document.body.classList.contains('still')")
+    p.evaluate("islandMotion.toggle()")
+    assert p.evaluate("db.motion==='pause' && document.body.classList.contains('still')")
     p.mouse.move(20,200)
     mark.hover()
     assert not mark.evaluate("m=>m.getAnimations({subtree:true}).length")

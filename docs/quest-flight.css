@@ -1,0 +1,343 @@
+.q-flight {
+  color: #173b42;
+  min-width: 0;
+  font-variant-numeric: tabular-nums;
+}
+.q-flight [hidden] {
+  display: none !important;
+}
+.q-flight-operation {
+  container-type: inline-size;
+}
+.q-flight-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.6fr) minmax(300px, 1fr);
+  align-items: start;
+  gap: clamp(16px, 2cqw, 28px);
+}
+.q-flight-view {
+  min-width: 0;
+  container-name: flight-bay;
+  container-type: inline-size;
+}
+.q-flight-screen {
+  position: relative;
+  aspect-ratio: 16/9;
+  overflow: hidden;
+  background-color: #477fae;
+  border-radius: 5px;
+}
+.q-flight-operation .q-flight-screen {
+  border-radius: 5px 5px 0 0;
+}
+.q-flight-screen canvas,
+.q-flight-screen > svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  position: absolute;
+  inset: 0;
+  image-rendering: pixelated;
+}
+.q-flight-screen > svg {
+  pointer-events: none;
+  image-rendering: auto;
+}
+.q-flight-poster {
+  image-rendering: pixelated;
+}
+.q-flight-tag {
+  font-size: 16px;
+  font-weight: 700;
+}
+@container flight-bay (min-width:365px) {
+  .q-flight-tag {
+    font-size: 14px;
+  }
+}
+@container flight-bay (min-width:475px) {
+  .q-flight-tag {
+    font-size: 12px;
+  }
+}
+.q-flight .q-flight-weather {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  padding: 6px;
+  min-width: 33px;
+  min-height: 33px;
+  background-color: #122b3dcc;
+  border: 1px solid #ffffff91;
+  border-radius: 3px;
+  color: white;
+  line-height: 1;
+}
+.q-flight .q-flight-weather:focus-visible {
+  outline-offset: 1px;
+  outline-color: #fff7ae;
+}
+.q-flight-meter {
+  background-color: #163b47;
+  color: #bce6e2;
+  border-top: 2px solid #437883;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  padding: 9px 0 10px;
+  border-radius: 0 0 5px 5px;
+  font-size: clamp(12px, 2.5cqw, 14px);
+  line-height: 1.42;
+  text-align: center;
+}
+.q-flight-meter > div + div {
+  border-left: 1px solid #4d737c;
+}
+.q-flight-meter b {
+  display: block;
+  font-size: clamp(13px, 3.5cqw, 18px);
+  color: #fffad9;
+  white-space: nowrap;
+}
+.q-flight-meter > div:last-child b {
+  color: #9ef8cb;
+}
+.q-flight .q-flight-foot {
+  margin: 8px 0 0;
+  color: #536b6e;
+  font-size: 13px;
+  line-height: 1.65;
+}
+.q-flight-reel {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 9px;
+}
+.q-flight-reel label {
+  display: flex;
+  gap: 8px;
+  min-width: 0;
+  white-space: nowrap;
+  align-items: center;
+  color: #37545b;
+  font-weight: 600;
+  font-size: 14px;
+  flex: 1;
+}
+.q-flight input[type='range'] {
+  cursor: pointer;
+  padding: 0;
+  display: block;
+  min-width: 0;
+  margin: 0;
+  width: 100%;
+  height: 36px;
+  accent-color: #027c6b;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  flex: 1;
+}
+.q-flight input[type='range']:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.q-flight-controls {
+  display: grid;
+  gap: 13px;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+}
+.q-flight .q-flight-controls p {
+  margin: 0;
+  color: inherit;
+  line-height: 1.65;
+}
+.q-flight-controls .q-flight-mast,
+.q-flight-knob > div {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  justify-content: space-between;
+}
+.q-flight-mast h3 {
+  color: #154355;
+  line-height: 1.45;
+  font-size: 19px;
+  margin: 0;
+}
+.q-flight-mast span {
+  color: #17695f;
+  font-weight: 700;
+  font-size: 14px;
+  white-space: nowrap;
+}
+.q-flight-knob {
+  display: grid;
+  gap: 5px;
+  padding-top: 10px;
+  border-top: 1px solid #ccdbd8;
+}
+.q-flight-knob label {
+  font-size: 15px;
+  font-weight: 600;
+  color: #305158;
+}
+.q-flight-knob output {
+  color: #035f55;
+  font-size: 21px;
+  line-height: 1.25;
+  font-weight: 750;
+}
+.q-flight-reel button,
+.q-flight-knob button,
+.q-flight-buttons button {
+  min-height: 42px;
+  background: #f2f7f1;
+  color: #16585b;
+  border: 1px solid #abc2b6;
+  border-bottom: 3px solid #98b5aa;
+  padding: 6px 13px;
+  border-radius: 5px;
+  font-size: 15px;
+  font-weight: 650;
+  line-height: 1.4;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+.q-flight-reel button,
+.q-flight-knob button {
+  font-size: 21px;
+  line-height: 1;
+  padding: 0;
+  min-width: 42px;
+}
+.q-flight-reel button {
+  min-height: 36px;
+  min-width: 36px;
+  font-size: 18px;
+}
+.q-flight-buttons {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.q-flight-buttons .q-flight-launch {
+  flex: 1;
+  background: #087769;
+  color: white;
+  border-color: #087769;
+  border-bottom-color: #164846;
+  min-width: max-content;
+}
+.q-flight-secondary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+}
+.q-flight-secondary button {
+  color: #075e57;
+  text-decoration: underline;
+  text-decoration-color: #7ab8a3;
+  text-underline-offset: 3px;
+  font-size: 14px;
+  font-weight: 600;
+  min-height: 34px;
+}
+.q-flight-secondary:not(:has(button:not([hidden]))) {
+  display: none;
+}
+.q-flight-feedback {
+  border-left: 3px solid #7c9c99;
+  background: #edf4f0;
+  padding: 9px 13px 10px;
+  font-size: 15px;
+  color: #2b4a4e;
+}
+.q-flight-feedback strong {
+  font-size: 15px;
+  display: block;
+  margin-bottom: 1px;
+}
+.q-flight-feedback[data-hit='true'] {
+  border-color: #168266;
+  background: #e6f6e9;
+  color: #154d3d;
+}
+.q-flight-feedback[data-hit='false'] {
+  border-color: #d17343;
+  background: #fff2de;
+  color: #66412d;
+}
+@media (hover: hover) {
+  .q-flight button:not(:disabled):hover {
+    filter: brightness(0.94);
+  }
+  .q-flight .q-flight-weather:hover {
+    background: #142b3d;
+  }
+}
+@container (max-width:740px) {
+  .q-flight-layout {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
+  }
+  .q-flight-controls {
+    gap: 10px;
+  }
+  .q-flight .q-flight-foot {
+    font-size: 12px;
+    margin-top: 6px;
+  }
+  .q-flight-controls .q-flight-mast {
+    gap: 6px;
+  }
+  .q-flight-mast h3 {
+    font-size: 17px;
+  }
+  .q-flight-knob label {
+    font-size: 14px;
+  }
+  .q-flight-knob output {
+    font-size: 19px;
+  }
+  .q-flight-buttons button {
+    padding: 7px 10px;
+    min-height: 44px;
+  }
+}
+
+.q-flight-board {
+  width: 100%;
+  max-width: 630px;
+  margin: 0 auto;
+  container-type: inline-size;
+  container-name: flight-board;
+}
+.q-flight-board svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 360/214;
+}
+.q-flight-chart text {
+  font-size: 13px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.q-flight-board figcaption {
+  color: #395a5d;
+  font-size: 14px;
+  margin: 8px 0 0;
+  line-height: 1.6;
+}
+@container flight-board (max-width:380px) {
+  .q-flight-board text {
+    font-size: 15px;
+  }
+  .q-flight-board figcaption {
+    font-size: 13px;
+  }
+}

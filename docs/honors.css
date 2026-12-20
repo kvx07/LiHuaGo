@@ -1,0 +1,274 @@
+.honor-header {
+  display: grid;
+  grid-template-columns: minmax(0, 1.13fr) minmax(0, 1fr);
+  align-items: stretch;
+  border-radius: 15px;
+  background: #fff;
+  border: 1px solid var(--line);
+  overflow: hidden;
+}
+.honor-picture {
+  position: relative;
+  align-self: stretch;
+  background: #1c2c40;
+}
+#honorDeck {
+  display: block;
+  width: 100%;
+  height: 100%;
+  position: absolute;
+  inset: 0;
+  image-rendering: pixelated;
+  object-fit: cover;
+  object-position: center 74%;
+}
+.honor-picture:before {
+  display: block;
+  content: '';
+  aspect-ratio: 300 / 148;
+}
+.honor-stats {
+  display: grid;
+  align-content: center;
+  padding: clamp(21px, 2.3vw, 42px) clamp(25px, 3vw, 49px);
+}
+.honor-id,
+.honor-title,
+.honor-mark,
+.honor-mark small,
+.honor-actions,
+.honor-title summary {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.honor-id {
+  color: #35625a;
+  font-weight: 600;
+  font-size: 16px;
+  min-height: 31px;
+}
+.honor-id span {
+  overflow-wrap: anywhere;
+}
+.honor-id .text {
+  width: 32px;
+  height: 32px;
+  justify-content: center;
+}
+.honor-stats h2 {
+  font-family: var(--serif);
+  font-size: 34px;
+  line-height: 1.58;
+  letter-spacing: 0.04em;
+  margin-bottom: 4px;
+}
+.honor-stats p {
+  font-size: 15px;
+  color: #2d514c;
+}
+.honor-stats progress {
+  width: 100%;
+  height: 7px;
+  margin: 21px 0 7px;
+}
+.honor-title {
+  gap: 12px;
+  margin: 34px 0 18px;
+  align-items: baseline;
+  flex-wrap: wrap;
+}
+.honor-title h1 {
+  font-size: 24px;
+}
+.honor-title > b {
+  font-weight: 500;
+  font-size: 16px;
+  color: var(--accent);
+}
+.honor-title details {
+  margin-left: auto;
+  font-size: 14px;
+  color: #51635f;
+}
+.honor-title summary {
+  width: fit-content;
+  cursor: pointer;
+  list-style: none;
+  gap: 6px;
+  color: var(--accent);
+  min-height: 38px;
+}
+.honor-title details[open] {
+  flex-basis: 100%;
+}
+.honor-title p {
+  max-width: 60em;
+  margin-top: 4px;
+}
+.honor-list {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+.honor-item {
+  border: 1px solid var(--line);
+  background: #fff;
+  border-radius: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 13px;
+  align-items: start;
+  padding: 21px 22px 13px;
+  min-width: 0;
+}
+.honor-item.unlocked {
+  border-color: #b2d3c3;
+}
+.honor-item.pinned {
+  background: #fcf7e9;
+  border-color: #d6c39b;
+}
+.honor-mark {
+  gap: 16px;
+}
+.honor-crest {
+  image-rendering: pixelated;
+  flex-shrink: 0;
+}
+.honor-mark h3 {
+  font-size: 18px;
+  font-weight: 650;
+  line-height: 1.55;
+}
+.honor-mark small {
+  font-variant-numeric: tabular-nums;
+  margin-top: 4px;
+  gap: 5px;
+}
+.unlocked .honor-mark small {
+  color: var(--accent);
+}
+.honor-item p {
+  line-height: 1.75;
+  font-size: 15px;
+  color: #415b57;
+}
+.honor-actions {
+  margin-top: auto;
+  justify-content: space-between;
+  width: 100%;
+  border-top: 1px solid #dce2dc80;
+  padding-top: 6px;
+  gap: 10px;
+}
+.honor-actions .text {
+  flex: none;
+  min-height: 38px;
+  gap: 4px;
+}
+.honor-actions [aria-pressed='true'] {
+  color: #825326;
+}
+.honor-example {
+  min-width: 0;
+}
+.honor-example .text {
+  color: #486963;
+  font-size: 13px;
+  width: 100%;
+}
+.honor-example .text span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.honor-example .text:hover {
+  color: var(--accent);
+}
+@media (max-width: 949px) {
+  .honor-list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .honor-stats h2 {
+    font-size: 30px;
+  }
+}
+@media (max-width: 672px) {
+  .honor-header {
+    display: block;
+  }
+  .honor-picture:before {
+    aspect-ratio: 2.4;
+  }
+  .honor-stats {
+    padding: 15px 19px 18px;
+  }
+  .honor-stats h2 {
+    font-size: 26px;
+  }
+  .honor-stats progress {
+    margin-top: 12px;
+  }
+  .honor-stats p {
+    font-size: 14px;
+  }
+  .honor-title {
+    margin: 20px 0 11px;
+    gap: 7px;
+  }
+  .honor-title h1 {
+    font-size: 20px;
+  }
+  .honor-title > b {
+    font-size: 14px;
+  }
+  .honor-list {
+    gap: 10px;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .honor-item {
+    padding: 15px 17px 6px;
+    gap: 8px;
+    display: grid;
+    grid-template-columns: 48px minmax(0, 1fr);
+    align-items: start;
+    column-gap: 14px;
+  }
+  .honor-mark {
+    display: contents;
+  }
+  .honor-mark > div {
+    display: flex;
+    gap: 7px 12px;
+    align-items: baseline;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    width: 100%;
+  }
+  .honor-mark .honor-crest {
+    width: 48px;
+    height: 54px;
+    grid-row: span 2;
+  }
+  .honor-mark h3 {
+    font-size: 17px;
+  }
+  .honor-item p {
+    font-size: 14px;
+  }
+  .honor-actions {
+    grid-column: 2;
+    padding-top: 1px;
+    min-width: 0;
+  }
+}
+@media (max-width: 390px) {
+  .honor-item {
+    padding: 12px 13px 6px;
+    gap: 5px 10px;
+  }
+  .honor-actions {
+    grid-column: 1/-1;
+  }
+}

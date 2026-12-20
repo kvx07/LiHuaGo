@@ -176,9 +176,7 @@ const chartRoutes = (() => {
     const h = (layer.height = st.canvas.height = Math.ceil(height / 2))
     const palette = seascapes[st.theme % seascapes.length]
     const sparkles = landscape(layer.getContext('2d'), w, h, points, palette, st.theme, cell)
-    const player = document.createElement('canvas')
-    player.width = player.height = 24
-    pixelArt.draw(player.getContext('2d'), 'player', 0, 0)
+    const player = dockArt.player(tripLook())
     ctx.imageSmoothingEnabled = false
     st.drawFrame = (t) => {
       st.time = t
@@ -192,7 +190,7 @@ const chartRoutes = (() => {
       // A small explorer stands on the selected island. Position always follows keyboard or tap.
       const [x, y] = points[st.selected]
       const offset = x < 32 ? 11 : -28
-      ctx.drawImage(player, x + offset, y - 14 + (t % 58 < 4 ? 1 : 0), 17, 17)
+      ctx.drawImage(player, x + offset, y - 17, 14, 20)
     }
     islandMotion.register(st.canvas, st.drawFrame)
   }

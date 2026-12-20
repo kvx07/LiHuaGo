@@ -2,7 +2,7 @@
 function hero(s, tip, tasks) {
   const sub = ss(),
     run = tasks.find((a) => a.within),
-    first = !hasStudied() && !run
+    first = !db.traveler.arrived && !hasStudied() && !run
   const finished = !run && complete(s)
   const heading = run
     ? run.name.length > 18
@@ -17,7 +17,7 @@ function hero(s, tip, tasks) {
   const desc = run
     ? run.desc
     : first
-      ? '先做 6 道短题，按学校进度找出最值得练的考点。'
+      ? '去港口接第一项任务，或用 6 道短题找到适合你的起点。'
       : finished
         ? '已独立完成当前范围的四阶训练。回顾旧题，或扩大范围尝试新关卡。'
         : tip.target
@@ -26,7 +26,7 @@ function hero(s, tip, tasks) {
   const buttons = run
     ? action(run.button, run.act) + btn(icon('list') + '全部记录', 'go:log/' + sub, 'text')
     : first
-      ? action('入岛诊断', 'diag') + btn(icon('map') + '自己选关', 'go:course', 'text')
+      ? action('开始探索', 'go:arrival') + btn(icon('target') + '入岛诊断', 'diag', 'text')
       : finished
         ? action('查看复习', 'go:review') + btn(icon('settings') + '调整范围', 'range', 'text')
         : tip.target
@@ -38,11 +38,14 @@ function hero(s, tip, tasks) {
             : tip.test
               ? action('再做这道真题', itemAct(tip.test)) +
                 btn(icon('book') + '看讲解', 'go:lesson/' + s.id, 'text')
-              : !done(s) && !db.seen[s.id]
-                ? action('看图学这一关', 'go:lesson/' + s.id) +
-                  btn(icon('play') + '直接闯关', 'learn:' + s.id, 'text')
-                : action('开始闯关', 'learn:' + s.id) +
+              : islandMissions[s.id]
+                ? action(tripLabel(s), 'go:' + tripEntry(s)) +
                   btn(icon('book') + '看讲解', 'go:lesson/' + s.id, 'text')
+                : !done(s) && !db.seen[s.id]
+                  ? action('看图学这一关', 'go:lesson/' + s.id) +
+                    btn(icon('play') + '直接闯关', 'learn:' + s.id, 'text')
+                  : action('开始闯关', 'learn:' + s.id) +
+                    btn(icon('book') + '看讲解', 'go:lesson/' + s.id, 'text')
   return (
     '<section class="hero"><canvas id="coast" aria-hidden="true"></canvas><div class="story">' +
     '<div class="eyebrow"><span class="signal"></span>' +
@@ -83,7 +86,9 @@ function mapCard(s, i, tip) {
     ) +
     '<div class="actions">' +
     btn('看讲解' + icon('book', 16), 'go:lesson/' + s.id, 'text') +
-    btn('闯关' + icon('arrow', 16), 'learn:' + s.id, 'btn') +
+    (islandMissions[s.id]
+      ? btn(tripModes[tripMode()][0] + icon('arrow', 16), 'go:' + tripEntry(s), 'btn')
+      : btn('闯关' + icon('arrow', 16), 'learn:' + s.id, 'btn')) +
     '</div></div></div>'
   )
 }
@@ -180,18 +185,7 @@ function nextExperiment(s) {
   )
 }
 function modelExample(s) {
-  const allowed = scopeTopics()
-  const matches = (it) => visibleExam(it, allowed) && it.ids.includes(s.id)
-  const pool = topicStats[s.id].items.filter(matches)
-  return (
-    pool.sort(
-      (a, b) =>
-        Number(b.ids[0] === s.id) - Number(a.ids[0] === s.id) ||
-        Number(!!examScenes[b.key]) - Number(!!examScenes[a.key]) ||
-        a.level - b.level ||
-        b.p.year - a.p.year
-    )[0] || fieldExamples.find(matches)
-  )
+  return examMatches(s, { strict: true, limit: 1 })[0]?.item
 }
 function sideQuest(s) {
   const n = nextExperiment(s)
@@ -236,6 +230,7 @@ pages.home = () => {
     sub = ss()
   $('app').innerHTML =
     hero(s, plan[0], tasks) +
+    harborLinks() +
     '<div class="split"><section>' +
     '<div class="rowhead"><h2>学习路线</h2>' +
     btn(
@@ -266,4 +261,15 @@ pages.home = () => {
       $('extraPath').innerHTML = sideQuest(lessons[i])
     }
   )
+}
+function harborLinks() {
+  const registered = !!db.traveler.arrived,
+    stats = honorStats()
+  const site = portFlags().filter(Boolean).length
+  return `<div class="harbor-links">
+      ${btn(`${dockArt.face(tripLook(), 34)}<span data-tex-skip>${esc(registered ? tripName() : '角色装扮')}</span>${stats.pin === undefined ? icon('pen', 14) : honorCrest(stats.pin, true, 21)}`, 'go:tailor', 'text harbor-owner', 'aria-label="编辑角色和称呼"')}
+      <span class="spacer"></span>
+      ${btn(`${pixelArt('map', 26)}<b>海岛探索</b>${site ? `<small>${site} / 4</small>` : ''}`, 'go:world/' + ss(), 'text')}
+      ${btn(icon('medal', 19) + '成就', 'go:honors', 'text')}
+    </div>`
 }

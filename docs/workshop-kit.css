@@ -1,0 +1,62 @@
+/* Model-driven apparatus for non-cinematic stations */
+.station-grid{
+  display:grid;grid-template-columns:minmax(0,1.18fr) minmax(0,1fr);
+  align-items:start;gap:clamp(24px,3vw,40px);
+}
+.station-grid>div{min-width:0}
+.station-art .artboard{margin:0;width:100%;max-width:none}
+.station-art .artboard svg[viewBox]:not(button svg){height:auto;width:100%;display:block;max-height:450px}
+.station-art [data-tile=art]{border-radius:9px;isolation:isolate}
+.station-art{position:sticky;top:18px;overflow-wrap:anywhere}
+.station-meters{
+  display:grid;grid-template-columns:repeat(2,minmax(0,1fr));padding:12px 16px;
+  color:#ecf6ea;background:#153841;border-radius:8px;gap:10px 24px;margin:12px 0 0;
+}
+.station-meters.single{grid-template-columns:100%}
+.station-meters>div{min-width:0;display:flex;align-items:baseline;gap:3px 12px;flex-wrap:wrap;justify-content:space-between}
+.station-meters dt{margin:0;font-size:14px;color:#d2e4dd;min-width:0}
+.station-meters dd{
+  margin:0;min-width:0;color:#ffdc95;font-size:17px;font-weight:600;
+  font-variant-numeric:tabular-nums;
+}
+.station-meters small{font-size:13px;font-weight:400;color:#deebe3}
+.station-meters small svg{margin:0 3px}
+.station-bookmarks,.station-submit,.station-slots fieldset>div,.station-diff{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.station-bookmarks{justify-content:space-between;margin-top:5px}
+.station-bookmarks button,.station-submit button.text{min-height:40px;gap:6px}
+.station-bookmarks button[aria-pressed=true]{color:#914623}
+.station-diff{font-size:14px;line-height:1.65;padding:10px 13px;background:#f1f4ec;border-radius:8px;gap:5px 17px}
+.station-diff>div{flex:1 0 100%;color:var(--accent)}
+.station-diff>span{min-width:0}
+.station-diff .changed{color:#8b4423}
+.station-diff .text{min-height:34px}
+.station-board{overflow-wrap:anywhere}
+.station-board h3{font-size:17px;line-height:1.8}
+.station-slots{display:grid;gap:17px;margin:18px 0;border-block:1px solid var(--line);padding:18px 0}
+.station-slots fieldset{padding:0;margin:0;border:0;min-inline-size:0;min-width:0}
+.station-slots legend{font-size:14px;font-weight:650;color:#426260;padding:0;margin:0 0 7px 0}
+.station-slots fieldset>div{align-items:stretch}
+.station-slots button{
+  flex:1 1 auto;min-width:50px;max-width:100%;overflow-wrap:anywhere;
+  border-radius:7px;border:1px solid #bccfc4;min-height:43px;padding:6px 12px;
+  font-size:15px;line-height:1.6;font-weight:500;background:#fff;color:var(--deep)
+}
+.station-slots button:hover{border-color:#5a9383;background:#f4faf3}
+.station-slots button[aria-pressed=true]{background:#e7f3e9;color:#0d544d;border-color:#126b61;box-shadow:inset 0 -2px #126b61}
+.station-submit{gap:16px}
+.station-submit .btn{flex:1;white-space:normal;min-width:min(180px,100%)}
+@media(max-width:880px){
+  .station-grid{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:20px}
+  .station-meters{gap:7px 12px;padding:9px 12px}
+  .station-meters>div{display:grid;gap:2px;grid-template-columns:100%}
+}
+@media(max-width:770px){
+  .station-grid{grid-template-columns:100%;gap:10px}
+  .station-art{position:static;margin:auto;max-width:min(580px,100%);width:100%}
+  .station-slots{gap:14px;padding:13px 0;margin:13px 0}
+  .station-board h3{font-size:16px}
+  .station-slots button{min-height:42px;padding:5px 9px;font-size:14px}
+  .station-meters dd{font-size:16px}
+  .station-meters dt,.station-bookmarks .text{font-size:13px}
+}
+@media(max-height:700px){.station-art{position:static}}

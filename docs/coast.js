@@ -338,8 +338,9 @@ function drawCoast(canvas, chemistry = false) {
   rect(0, 0, w, h, mist)
 
   // A few frames of the same explorer used on the map.
-  const walker = layer()
-  pixelArt.draw(walker.getContext('2d'), 'player', 0, 0)
+  const walker = dockArt.player(tripLook()),
+    blink = dockArt.player(tripLook(), 0, true)
+  const flags = portFlags()
   const ripples = Array.from({ length: 82 }, () => [248 + r(190), 108 + r(47), 2 + r(8), r(60)])
   const flock = [
     [319, 36],
@@ -438,9 +439,14 @@ function drawCoast(canvas, chemistry = false) {
       }
     }
     ctx.save()
-    ctx.translate(447, 84 + wave(1, 52))
+    if (flags[2]) {
+      rect(368, 135, 2, 8, navy)
+      rect(367, 134, 4, 4, orange)
+      rect(368, 134, 2, 3, paper)
+    }
+    ctx.translate(444, 77)
     ctx.scale(-1, 1)
-    ctx.drawImage(walker, 0, 0, 24, 24, 0, 0, 22, 22)
+    ctx.drawImage(t % 99 < 2 ? blink : walker, 0, 0, 28, 40, 0, 0, 20, 29)
     ctx.restore()
     ctx.drawImage(foreground, 0, 0)
   }

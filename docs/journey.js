@@ -295,7 +295,10 @@ function diagnosticBrief(r) {
         '</h2><p>' +
         esc(first.lead) +
         '</p></div></div><div class="actions">' +
-        action('看图学这一关', 'go:lesson/' + first.id) +
+        (islandMissions[first.id]
+          ? action(tripLabel(first), 'go:' + tripEntry(first)) +
+            btn('看图学这一关', 'go:lesson/' + first.id, 'btn')
+          : action('看图学这一关', 'go:lesson/' + first.id)) +
         btn('直接练习', 'learn:' + first.id, 'btn') +
         btn('看路线', 'go:home', 'text') +
         '</div>'

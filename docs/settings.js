@@ -265,6 +265,7 @@ handlers.restore = () =>
     for (const c of x.custom) ids.add(c.code + '-' + ++counts[c.code] + '_0')
     const modes = (r) => Object.hasOwn(modeNames, r.mode) && ['P', 'C'].includes(r.sub ?? x.subject)
     if (
+      !validVoyages(x) ||
       !validJournal(x, ids) ||
       !validRecall(x.memory) ||
       !validTreks(x.treks) ||

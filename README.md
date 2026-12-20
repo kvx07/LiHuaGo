@@ -1,8 +1,23 @@
 # 理化岛 LiHuaGo
 
-[打开学习台](https://kvx07.github.io/LiHuaGo/) · [课程目录](https://kvx07.github.io/LiHuaGo/#/course) · [真题库](https://kvx07.github.io/LiHuaGo/#/exams) · [实验室](https://kvx07.github.io/LiHuaGo/#/lab/experiments) · [复习计划](https://kvx07.github.io/LiHuaGo/#/review)
+[打开学习台](https://kvx07.github.io/LiHuaGo/) · [从港口出发](https://kvx07.github.io/LiHuaGo/#/arrival) · [课程目录](https://kvx07.github.io/LiHuaGo/#/course) · [真题库](https://kvx07.github.io/LiHuaGo/#/exams) · [实验室](https://kvx07.github.io/LiHuaGo/#/lab/experiments) · [复习计划](https://kvx07.github.io/LiHuaGo/#/review)
 
 面向高中物理、化学自学的中文像素闯关网页。先解决一个具体问题，再用原理解释、条件变式和跨章练习检验自己。支持电脑和手机，无需注册。
+
+## 海岛探索
+
+在[归航港](https://kvx07.github.io/LiHuaGo/#/world/P)点一处地标，动手试一次。第一次来可以给角色起名、选装扮、与同伴通话。音效默认关闭，序章随时可跳过。现场地图可点击站点、左右滑动，或用方向键和回车操作。
+
+| 现场 | 先动手 | 再想一个问题 |
+| --- | --- | --- |
+| [潮汐货站](https://kvx07.github.io/LiHuaGo/#/quest/P04-3) | 调传送带的方向与速度 | 物块刚停下时，为什么摩擦力仍可能存在？ |
+| [断桥投送](https://kvx07.github.io/LiHuaGo/#/quest/P05-2) | 调整释放点，把补给送上小车 | 小车动起来后，哪个量决定飞行时间？ |
+| [灯塔电源室](https://kvx07.github.io/LiHuaGo/#/quest/C06-2) | 选择电极、接好外电路和盐桥 | 为什么锌片上有铜析出，信号灯却不一定亮？ |
+| [恒温反应塔](https://kvx07.github.io/LiHuaGo/#/quest/C10-2) | 取样、调容积、观察反应前后 | 各物质浓度相等时，系统一定处于平衡吗？ |
+
+探索沿观察、操作、发现规律、推导、引导解题、独立训练和真题挑战前进。专注模式收起剧情，冲刺模式从独立作答开始。可自由切换，三种模式共享作答、草稿、提示和订正记录。真题挑战的两问为有出处的教学改编，原卷另计。点「选题依据与换题」可查看难度、前置条件和推荐理由。
+
+[能力成就](https://kvx07.github.io/LiHuaGo/#/honors)以实际完成的任务为依据。需要帮助的步骤会收到同伴的委托，回到错题本独立解出后消除。上次的笔记可在以后重访时打开。学习记录里可把暂不继续的探索收起，草稿保留。课堂设计参考[阶段试卷与教学资料](data/teaching-references.md)。
 
 ## 如何开始
 
@@ -62,6 +77,8 @@ GitHub Pages 从 main 分支的 docs 目录发布。浏览器端无需外部依�
 
 ```sh
 node tools/validate.mjs
+python3 tools/harbor.py
+python3 tools/art_inventory.py --check
 node tools/check_math.mjs
 node tools/check_models.mjs
 node tools/check_steps.mjs
@@ -88,6 +105,8 @@ python3 -m http.server 3000 --directory docs
 正文与选项中的公式使用原生 LaTeX（`$...$`、`$$...$$`，化学式用 mhchem `\ce{}`），由随站点离线分发的 KaTeX 排版。书写约定、动态渲染范围和兼容说明见[公式书写与渲染](docs/MATH.md)。`check_math.mjs` 用同一份 KaTeX 校验全部已迁移公式，浏览器端回归由 `math_ui.py` 覆盖。
 
 教学插图的实体采用像素画，坐标、矢量、化学现象颜色和刻度由题目数据控制。[平抛](https://kvx07.github.io/LiHuaGo/#/lesson/P05-2)、[晶胞均摊](https://kvx07.github.io/LiHuaGo/#/lesson/C15-2)、[酸碱滴定](https://kvx07.github.io/LiHuaGo/#/lesson/C11-4)等图解可以切换条件。部分手册题支持提交后对照题图和图解，例如[速度图像的面积](https://kvx07.github.io/LiHuaGo/#/handbook/P/PB113b)。图元、作答前后的边界和逐状态校验见[教学插图](docs/ART.md)。
+
+[插图覆盖清单](data/illustration-coverage.csv)逐项记录现有课程、练习、手册、真题解析、实验、对读和综合题。海岛探索的场景、改编题和原卷图片不计入重绘数。
 
 专项浏览器测试还包括 `mistakes.py` 错因反馈， `voyage.py` 图形与动画，`check_probes.py` 交互推演，`expedition.py` 灯塔挑战，`check_lab_art.py`、`lab_journal.py`、`lab_reports.py` 实验，`notebook.py` 错题本，`timed.py` 交卷，`revision.py` 复习，`results.py` 复盘，`storage.py` 存档与多标签页，`pairs.py` 真题对读，`archive.py` 逐题研读与检索，`sheets.py` 原卷作答与复习，`source_reader.py` 化学图文阅读和本机 PDF，`physics_reader.py` 物理原题联网抽查。用 `python3 tools/文件名.py` 启动，默认读取开发版。设置环境变量 `LIHUAGO_RELEASE=1` 可验证打包后的页面。
 

@@ -74,9 +74,16 @@ function lessonActions(s) {
   return (
     '<div class="actions">' +
     (run ? action('继续上一组', 'resume') : '') +
+    (islandMissions[s.id]
+      ? btn(icon('map') + tripLabel(s), 'go:' + tripEntry(s), run ? 'btn' : 'btn primary')
+      : '') +
     (run?.mode === 'lesson' && run.keys.includes(s.qs[0].key)
       ? ''
-      : btn('开始闯关' + icon('arrow'), 'learn:' + s.id, run ? 'btn' : 'btn primary')) +
+      : btn(
+          (islandMissions[s.id] ? '只做题' : '开始闯关') + icon('arrow'),
+          'learn:' + s.id,
+          run || islandMissions[s.id] ? 'btn' : 'btn primary'
+        )) +
     '</div>'
   )
 }
@@ -114,9 +121,11 @@ function featuredQuestions(s) {
   const a = topicStats[s.id],
     all = [...a.items, ...fieldExamples.filter((it) => it.ids.includes(s.id))]
   if (!all.length) return '<p class="muted">当前样本未记录这一考点，可先做上方例题和闯关练习。</p>'
-  const first = all.find((it) => it.ids[0] === s.id) || all[0]
+  const pick = examMatches(s, { items: all, limit: 1 })[0]
+  const first = pick.item
   return (
     questionCard(first, s.id) +
+    `<details class="lesson-reason"><summary>${icon('target', 15)} 为什么练这题</summary><p>${esc(pick.goal)}。${esc(pick.reason)}</p></details>` +
     (all.length > 1
       ? btn(
           '查看全部 ' + all.length + ' 道关联真题' + icon('right', 15),

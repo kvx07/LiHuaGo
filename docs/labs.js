@@ -750,7 +750,7 @@ function labExit(index) {
     function answer(k, first) {
       if (first) {
         logStudy('lab', k === task.key)
-        entry.test = { choice: k, tries: (entry.test?.tries || 0) + 1, day: today() }
+        entry.test = labAnswer(entry, task, k)
         save()
       }
       const out = container.querySelector('.forecast-reveal')

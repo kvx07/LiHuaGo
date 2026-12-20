@@ -1,0 +1,211 @@
+/* Station signage and shared dialogue */
+#app:is(.world, .arrival, .quest, .tailor, .honors) {
+  padding-top: 20px;
+  --dock-ink: #183540;
+  --dock-shade: #426078;
+  --dock-mist: #e6efeb;
+  --dock-tint: #fafaf5;
+  --dock-tea: #f8f1df;
+}
+.dock-portrait {
+  display: block;
+  object-fit: contain;
+  image-rendering: pixelated;
+  flex-shrink: 0;
+}
+.dock-portrait.flipped {
+  transform: scaleX(-1);
+}
+.trip-tools,
+.trip-modes,
+.trip-modes button,
+.trip-sound,
+.trip-from {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.trip-tools {
+  margin-bottom: 18px;
+  gap: 12px;
+  min-height: 42px;
+}
+.trip-modes {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 3px;
+  gap: 3px;
+  background: #edf1ed;
+}
+.trip-modes button {
+  font-size: 14px;
+  font-weight: 550;
+  gap: 7px;
+  justify-content: center;
+  border-radius: 6px;
+  color: #516863;
+  min-height: 32px;
+  padding: 3px 13px;
+}
+.trip-modes button[aria-pressed='true'] {
+  color: var(--deep);
+  background: #fff;
+  box-shadow: 0 1px 4px #153b301a;
+  font-weight: 650;
+}
+.trip-modes button:hover {
+  color: var(--accent);
+  background: #ffffff99;
+}
+.trip-loc {
+  font-size: 14px;
+  color: #4e615e;
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+}
+.trip-loc:before {
+  content: '';
+  height: 15px;
+  width: 1px;
+  background: #c6d1c9;
+}
+.trip-sound {
+  flex: none;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  color: #48615b;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+}
+.trip-sound[aria-pressed='true'] {
+  color: var(--accent);
+  background: #fff;
+  border-color: #a0c2b9;
+}
+.trip-sound:hover {
+  color: var(--deep);
+  background: #fff;
+}
+.trip-back {
+  min-height: 40px;
+}
+.trip-speech {
+  display: flex;
+  gap: 17px;
+  align-items: flex-start;
+  line-height: 1.72;
+}
+.trip-speech > div:last-child {
+  min-width: 0;
+}
+.trip-speech p {
+  font-size: 16px;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+.trip-from {
+  color: var(--accent);
+  font-size: 15px;
+  font-weight: 650;
+  margin-bottom: 4px;
+}
+.trip-from small {
+  font-weight: 500;
+  font-size: 13px;
+}
+.trip-face {
+  flex-shrink: 0;
+  align-self: flex-start;
+  display: grid;
+  justify-items: center;
+  align-items: end;
+  background: #dae9e2;
+  box-shadow: inset 0 0 0 1px #1a463709;
+  border-radius: 9px;
+  overflow: hidden;
+}
+.trip-face .dock-portrait {
+  margin: 4px 3px 0;
+}
+.trip-speech .actions {
+  margin-top: 15px;
+}
+@media (max-width: 700px) {
+  #app:is(.world, .arrival, .quest, .tailor, .honors) {
+    padding-top: 10px;
+  }
+  .trip-loc {
+    display: none;
+  }
+  .trip-tools {
+    gap: 6px;
+    margin-bottom: 12px;
+  }
+  .trip-back {
+    gap: 5px;
+  }
+  .trip-modes {
+    padding: 2px;
+    gap: 1px;
+  }
+  .trip-modes button {
+    font-size: 13px;
+    gap: 4px;
+    padding-inline: 8px;
+    min-height: 34px;
+  }
+  .trip-modes button svg {
+    width: 14px;
+  }
+  .trip-speech {
+    gap: 10px;
+  }
+  .trip-speech p {
+    font-size: 15px;
+  }
+  .trip-face .dock-portrait {
+    width: 42px;
+    height: 42px;
+  }
+  .trip-sound {
+    width: 36px;
+    height: 36px;
+  }
+}
+@media (max-width: 416px) {
+  .trip-modes button svg {
+    display: none;
+  }
+  .trip-modes button {
+    min-width: clamp(44px, 13vw, 54px);
+  }
+}
+@media (max-width: 354px) {
+  .trip-tools {
+    gap: 4px;
+  }
+  .trip-modes button {
+    padding-inline: 5px;
+  }
+}
+
+.log-outing {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.log-outing .log-action {
+  flex: 1;
+  min-width: 0;
+}
+.log-outing .ico {
+  width: 40px;
+  min-height: 40px;
+}
+.log-outing + :is(.log-action, .log-details, .log-outing),
+.log-action + .log-outing {
+  border-top: 1px solid #dfe7e3;
+}

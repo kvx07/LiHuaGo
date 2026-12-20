@@ -121,6 +121,7 @@ function closePop() {
 }
 function render(scroll = true) {
   pauseTime()
+  leaveHarbor()
   leaveCase()
   leaveSheet()
   leaveReading()
@@ -133,7 +134,9 @@ function render(scroll = true) {
   args = parts.slice(1)
   const [target, detail] = args
   let deep
-  if (route === 'lesson') deep = bySkill[target]?.sub
+  if (route === 'world') deep = target
+  if (route === 'arrival' || route === 'tailor') deep = detail
+  if (route === 'lesson' || route === 'quest') deep = bySkill[target]?.sub
   if (route === 'result') deep = db.reports.find((r) => String(r.date) === target)?.sub
   if (route === 'lab')
     deep =
@@ -153,6 +156,7 @@ function render(scroll = true) {
   const playing = route === 'run'
   const current =
     navs.find((v) => v[0] === route) ||
+    harborTitle(route, args) ||
     (route === 'log'
       ? ['log', '学习记录']
       : route === 'handbook'
@@ -180,41 +184,46 @@ function render(scroll = true) {
             ? '答题'
             : '训练结果'
     ) + ' · 理化岛'
+  const logo =
+    '<a href="#/home" class="logo" aria-label="理化岛"><span class="port-light" aria-hidden="true"><img src="mark.svg" width="36" height="36" alt=""><i></i></span><span>理化岛</span></a>'
   $('mast').innerHTML =
-    '<div class="wrap top"><a href="#/home" class="logo"><span class="port-light" aria-hidden="true"><img src="mark.svg" width="36" height="36" alt=""><i></i></span>理化岛</a>' +
-    (playing
-      ? '<span class="subtle"> /　' +
-        esc(subjects[db.subject]) +
-        '训练</span><div class="spacer"></div>' +
-        btn('保存并退出', 'leave', 'btn quiet')
-      : '<nav aria-label="主要功能">' +
-        navs
-          .map(
-            ([k, label]) =>
-              '<a href="#/' +
-              k +
-              '" ' +
-              (route === k ||
-              (['lesson', 'handbook', 'recite'].includes(route) && k === 'course') ||
-              (['pairs', 'sheet', 'item'].includes(route) && k === 'exams') ||
-              (route === 'cases' && k === 'review') ||
-              (['expedition', 'log'].includes(route) && k === 'home')
-                ? 'aria-current="page"'
-                : '') +
-              '>' +
-              waymark(k) +
-              '<span>' +
-              label +
-              '</span></a>'
-          )
-          .join('') +
-        '</nav><div class="spacer"></div><div class="subjects">' +
-        Object.keys(subjects)
-          .map((k) => btn(subjects[k], 'sub:' + k, '', 'aria-pressed="' + (k === db.subject) + '"'))
-          .join('') +
-        '</div>' +
-        btn(icon('settings', 22), 'settings', 'ico', 'aria-label="学习设置" title="学习设置"')) +
-    '</div>'
+    route === 'quest' && islandMissions[target]
+      ? tripMast(logo, bySkill[target])
+      : '<div class="wrap top">' +
+        logo +
+        (playing
+          ? '<span class="subtle"> /　' +
+            esc(subjects[db.subject]) +
+            '训练</span><div class="spacer"></div>' +
+            btn('保存并退出', 'leave', 'btn quiet')
+          : '<nav aria-label="主要功能">' +
+            navs
+              .map(
+                ([k, label]) =>
+                  '<a href="#/' +
+                  k +
+                  '" ' +
+                  (route === k ||
+                  (['lesson', 'handbook', 'recite', 'quest', 'world'].includes(route) && k === 'course') ||
+                  (['pairs', 'sheet', 'item'].includes(route) && k === 'exams') ||
+                  (route === 'cases' && k === 'review') ||
+                  (['expedition', 'log', 'arrival', 'tailor', 'honors'].includes(route) && k === 'home')
+                    ? 'aria-current="page"'
+                    : '') +
+                  '>' +
+                  waymark(k) +
+                  '<span>' +
+                  label +
+                  '</span></a>'
+              )
+              .join('') +
+            '</nav><div class="spacer"></div><div class="subjects">' +
+            Object.keys(subjects)
+              .map((k) => btn(subjects[k], 'sub:' + k, '', 'aria-pressed="' + (k === db.subject) + '"'))
+              .join('') +
+            '</div>' +
+            btn(icon('settings', 22), 'settings', 'ico', 'aria-label="学习设置" title="学习设置"')) +
+        '</div>'
   lightEmblem(route === 'home')
   $('foot').innerHTML =
     '<div class="wrap"><span>理化岛　 /　' +
@@ -274,15 +283,19 @@ handlers.sub = (k) => {
         ? 'lab/experiments/' + k
         : route === 'errors' && args[0]
           ? 'errors/' + args[0] + '/' + k
-          : route === 'lesson'
-            ? 'course'
-            : route === 'item'
-              ? 'exams/' + k
-              : ['expedition', 'pairs', 'sheet', 'cases', 'handbook', 'recite', 'log'].includes(route)
-                ? route + '/' + k
-                : navs.some((a) => a[0] === route)
-                  ? route
-                  : 'home',
+          : route === 'arrival' && args[0] === 'inspect'
+            ? 'arrival/inspect/' + k
+            : route === 'quest' || route === 'world'
+              ? 'world/' + k
+              : route === 'lesson'
+                ? 'course'
+                : route === 'item'
+                  ? 'exams/' + k
+                  : ['expedition', 'pairs', 'sheet', 'cases', 'handbook', 'recite', 'log'].includes(route)
+                    ? route + '/' + k
+                    : navs.some((a) => a[0] === route)
+                      ? route
+                      : 'home',
       true
     )
   }
@@ -351,12 +364,22 @@ function skillLine(s, i, showchapter = false) {
     ) +
     (s.custom
       ? ''
-      : btn(
-          '闯关' + icon('arrow', 15),
+      : '<div class="row-launch">' +
+        (islandMissions[s.id]
+          ? btn(
+              tripModes[tripMode()][0] + icon('right', 15),
+              'go:' + tripEntry(s),
+              'text faststart',
+              'aria-label="' + tripModes[tripMode()][0] + ' · ' + esc(s.name) + '"'
+            )
+          : '') +
+        btn(
+          (islandMissions[s.id] ? '练题' : '闯关') + icon('arrow', 15),
           'learn:' + s.id,
           'text faststart',
           'aria-label="直接闯关 · ' + esc(s.name) + '"'
-        )) +
+        ) +
+        '</div>') +
     '</div>'
   )
 }
@@ -466,6 +489,8 @@ const progressStore = (() => {
   }
   function protectedEntry(name, key) {
     return (
+      (name === 'voyages' && route === 'quest' && args[0] === key) ||
+      (name === 'traveler' && ['tailor', 'arrival'].includes(route)) ||
       (name === 'examWork' && route === 'item' && readingOriginal?.key === key) ||
       (name === 'sheets' && route === 'sheet' && liveSheet?.id === key) ||
       (name === 'cases' && route === 'cases' && args[1] === key) ||
@@ -1133,7 +1158,10 @@ function diagnosticBrief(r) {
         '</h2><p>' +
         esc(first.lead) +
         '</p></div></div><div class="actions">' +
-        action('看图学这一关', 'go:lesson/' + first.id) +
+        (islandMissions[first.id]
+          ? action(tripLabel(first), 'go:' + tripEntry(first)) +
+            btn('看图学这一关', 'go:lesson/' + first.id, 'btn')
+          : action('看图学这一关', 'go:lesson/' + first.id)) +
         btn('直接练习', 'learn:' + first.id, 'btn') +
         btn('看路线', 'go:home', 'text') +
         '</div>'
@@ -1471,9 +1499,182 @@ handlers.tour = () => {
        <div class="guide-range">${waymark('home', 23)}
        <span>${subjects[sub]} · ${esc(rangeName(sub, currentScope()))}</span></div>
        ${paths.map(([sprite, title, desc, act]) => btn(`${pixelArt(sprite, 36)}<span><b>${esc(title)}</b><small>${esc(desc)}</small></span>${icon('right', 16)}`, act, 'guide-choice')).join('')}
+       <details class="trip-tour">
+        <summary>${icon('map', 17)}探索、专注、冲刺怎么选？${icon('down', 15)}</summary>
+        ${Object.entries(tripModes)
+          .map(([k, [name, desc, svg]]) => `<p><b>${icon(svg, 16)} ${name}</b>　${desc}</p>`)
+          .join('')}
+        <p>三种模式共用同一份进度。点现场下方的步骤可以跳过剧情。用过提示的题要再独立做对一次。</p>
+        <div class="actions">${action('进入海岛', 'go:world/' + sub)}${btn('重看序章', 'go:arrival', 'text')}</div></details>
        <p>进度按学科保存在这个浏览器。换设备前，请先到学习设置导出进度。</p>
        </div>`
   )
+}
+;
+// exam-matching.js
+'use strict'
+// The paper ledger stays in publication order for archival views. A teaching
+// recommendation is a separate view, rebuilt from current evidence each time.
+function examMatches(s, { items, scope, strict = false, playable = false, limit } = {}) {
+  if (typeof s === 'string') s = bySkill[s]
+  if (!s || s.custom || bySkill[s.id] !== s) return []
+  const links = examLinks[s.id] || {}
+  const pool =
+    items ??
+    (playable
+      ? Object.values(links).map((x) => x.item)
+      : [...topicStats[s.id].items, ...fieldExamples.filter((it) => it.ids.includes(s.id))])
+  const allowed = scope instanceof Set ? scope : scopeTopics(s.sub, scope ?? currentScope(s.sub))
+  const pair = comparisons[s.id]
+  const previous = db.voyages?.[s.id]?.paper
+  const last = links[previous?.key]
+  const passed = !!(last && previous.drill && previous.variant)
+  const now = today()
+
+  // A correct answer after a hint, seeing a solution, and oral recall are
+  // deliberately weaker evidence than making the decision independently.
+  const basics = (skill) => skill.qs.slice(0, 2).every(won)
+  const gap = (q) => !won(q) && (missed(q) || stat(q).help || stat(q).obstacle?.skip)
+  const struggling = (skill) => skill.qs.slice(0, 2).some(gap)
+  const unresolved = db.probes[s.id]?.weak || db.pairs[s.id]?.weak
+  const solved = topicStats[s.id].items.some(
+    (item) =>
+      item.ids[0] === s.id && db.originals[item.key]?.correct && visibleExam(item, allowed)
+  )
+  const independent = done(s)
+  let target = 1
+  let evidence = '从一个关键判断开始，先练会自己找条件。'
+  if (struggling(s)) {
+    evidence = '前两道基础题还有一步没能独立完成，先换个情境练这一步。'
+  } else if (unresolved) {
+    evidence = '上次辨析还有错项，先重新判断适用条件。'
+  } else if (s.qs.slice(2).some(gap) || (s.transfer && gap(s.transfer))) {
+    target = basics(s) ? 2 : 1
+    evidence = '进阶练习还有一步需要订正，先把关键条件理清。'
+  } else if (complete(s)) {
+    target = 3
+    evidence = mastered(s)
+      ? '隔周换题也能独立答对，试试在陌生情境中自己选方法。'
+      : '四道分阶题都已独立答对，这次把几个条件连起来用。'
+  } else if (basics(s)) {
+    target = 2
+    evidence = '前两道分阶题已独立答对，这次再多走一步。'
+  } else if (solved) {
+    target = 2
+    evidence = '你已答对同一主考点的原卷题，换一份材料检验方法。'
+  } else if (independent) {
+    evidence = '已独立答对本关 ' + independent + ' 道分阶题，先补齐基础判断。'
+  }
+  if (passed && !struggling(s) && !unresolved && last.level >= target) {
+    target = Math.min(3, last.level + 1)
+    evidence = '上次两问都已独立完成，换份材料再验证一次。'
+  }
+
+  const results = []
+  const seen = new Set()
+  for (const item of pool) {
+    if (!item?.ids?.includes(s.id) || seen.has(item.key)) continue
+    seen.add(item.key)
+    const link = links[item.key]
+    if (playable && !link) continue
+    const outside = item.ids.filter((id) => !allowed.has(id)).map((id) => bySkill[id])
+    if (strict && outside.length) continue
+
+    // For a complete paper all co-tags count. The isolated task may require
+    // fewer skills. Never infer failure on every tag of a composite question.
+    const primary = item.ids[0] === s.id
+    const paired = pair?.tasks.find((task) => task.item === item)
+    const goal = link?.goal || paired?.caption || '找出题中用到「' + s.name + '」的条件'
+    const role = primary ? '主考点' : '关联考点'
+    const before = link?.prerequisites ?? [bySkill[lessonBefore[s.id]]].filter(Boolean)
+    const prerequisites = playable
+      ? before
+      : [...new Set([...before, ...item.ids.filter((id) => id !== s.id).map((id) => bySkill[id])])]
+    const needs = prerequisites.filter((skill) => !basics(skill))
+    const blocked = needs.some(struggling)
+    const level = playable ? link.level : item.level
+    // A multi-part question sometimes contains a self-contained early step.
+    // Respect the boundary of the actual exercise first. An intact paper
+    // within that boundary is still preferred to an extract at the same level.
+    const beyond = playable
+      ? !allowed.has(s.id) || before.some((skill) => !allowed.has(skill.id) && skill.code > s.code)
+      : outside.length > 0
+
+    const record = db.originals[item.key]
+    const error = primary && record?.correct === false
+    const due = primary && record?.due <= now
+    const repeat = playable && previous?.key === item.key
+    const passedHere = repeat && passed
+    const active = repeat && !passed
+    const review = error && !passedHere && level <= target && !blocked
+    const familiar = record?.correct || db.examStudy[item.key] === 2
+    // Prefer a precise, scoped objective and a manageable step before
+    // optimizing variety. Difficult past mistakes can wait for prerequisites.
+    const priority = [
+      Number(beyond),
+      Number(!active),
+      Number(!review),
+      Number(!primary && !link),
+      Number(blocked && level > 1),
+      Number(passedHere),
+      Math.abs(level - target),
+      Number(level > target),
+      Number(outside.length > 0),
+      Number(!link && !paired),
+      Number(!primary),
+      Number(!!item.p.extra),
+      Number(familiar && !due),
+      Number(!due && db.examStudy[item.key] !== 1),
+      needs.length,
+      outside.length,
+      item.ids.length,
+    ]
+
+    let reason = active && previous.started !== false
+      ? '上次这两问还没有全部独立答对，先接着练。'
+      : review
+        ? '原卷作答中这道题还待订正，先重做它最关键的一步。'
+        : evidence
+    if (!primary) reason += '原题主考「' + bySkill[item.ids[0]].name + '」，本关只练其中一个判断。'
+    if (needs.length) {
+      const need = needs.find(struggling) || needs[0]
+      reason += blocked
+        ? '「' + need.name + '」还有基础题待订正。'
+        : '不熟悉「' + need.name + '」时可以先复习。'
+    }
+    if (outside.length) {
+      reason += playable
+        ? '整题超出在学范围，这里只练独立改编的两问。'
+        : '整题超出在学范围，仅供研读。'
+    }
+    results.push({
+      item,
+      primary,
+      role,
+      goal,
+      target,
+      level,
+      ready: !needs.length && (playable || !outside.length),
+      prerequisites,
+      needs,
+      outside,
+      reason,
+      drill: link?.drill || null,
+      variant: link?.variant || null,
+      priority,
+    })
+  }
+
+  // Same result if the caller reverses the input list or hands us the
+  // year-sorted archive. Region and number are stable content identifiers.
+  results.sort((a, b) => {
+    for (let i = 0; i < a.priority.length; i++) {
+      const delta = a.priority[i] - b.priority[i]
+      if (delta) return delta
+    }
+    return a.item.p.region.localeCompare(b.item.p.region, 'zh') || a.item.num - b.item.num || a.item.key.localeCompare(b.item.key)
+  })
+  return results.slice(0, limit == null ? results.length : Math.max(0, limit))
 }
 ;
 // island-map.js
@@ -1655,9 +1856,7 @@ const chartRoutes = (() => {
     const h = (layer.height = st.canvas.height = Math.ceil(height / 2))
     const palette = seascapes[st.theme % seascapes.length]
     const sparkles = landscape(layer.getContext('2d'), w, h, points, palette, st.theme, cell)
-    const player = document.createElement('canvas')
-    player.width = player.height = 24
-    pixelArt.draw(player.getContext('2d'), 'player', 0, 0)
+    const player = dockArt.player(tripLook())
     ctx.imageSmoothingEnabled = false
     st.drawFrame = (t) => {
       st.time = t
@@ -1671,7 +1870,7 @@ const chartRoutes = (() => {
       // A small explorer stands on the selected island. Position always follows keyboard or tap.
       const [x, y] = points[st.selected]
       const offset = x < 32 ? 11 : -28
-      ctx.drawImage(player, x + offset, y - 14 + (t % 58 < 4 ? 1 : 0), 17, 17)
+      ctx.drawImage(player, x + offset, y - 17, 14, 20)
     }
     islandMotion.register(st.canvas, st.drawFrame)
   }
@@ -1755,6 +1954,7 @@ const chartRoutes = (() => {
 // have a dated log, so they are read directly and never mirrored here.
 const activityTypes = {
   exercise: ['分阶与组卷', '独立答对', 'pencil'],
+  mission: ['探索任务', '独立完成', 'compass'],
   sheet: ['原卷选择题', '完全答对', 'pencil'],
   guide: ['手册自测', '答对', 'book'],
   probe: ['条件判断与灯塔', '答对', 'beacon'],
@@ -1896,6 +2096,32 @@ function activeStudy() {
       run.keys.every((k) => topics.has(questions[k]?.s.id))
     )
   }
+  for (const [id, voyage] of Object.entries(db.voyages)) {
+    const s = bySkill[id],
+      mission = islandMissions[id]
+    if (!s || !mission || s.sub !== sub || !voyage.stage || !voyage.visited || voyage.shelved) continue
+    const cleared = tripCleared(s)
+    const place = voyage.stage,
+      key = place === 7 ? voyage.paper?.key : undefined
+    const record = tripTask(s, place, voyage.spot, key)
+    const pending =
+      record?.result === 'grading' || (record && !record.result && (record.value != null || record.hints))
+    if (!pending && cleared.length === 7) continue
+    // An accidental look at a map should not replace an existing study plan.
+    if (!pending && !cleared.length && !voyage.controls && !record?.tries) continue
+    const n = pending ? place : tripNext(s)
+    offer(
+      s.code,
+      '海岛探索',
+      s.name,
+      mission.title + ' · ' + tripSteps[n] + '，已完成 ' + cleared.length + ' / 7 步。',
+      'go:' + tripRoute(s, n, pending ? voyage.spot : undefined, pending ? key : undefined),
+      voyage.visited,
+      '继续探索',
+      topics.has(id)
+    )
+    tasks.at(-1).voyage = id
+  }
   if (r)
     offer(
       'book',
@@ -1983,15 +2209,25 @@ function activeStudy() {
 }
 function studyRows(list) {
   return list
-    .map((a) =>
-      btn(
+    .map((a) => {
+      const body = btn(
         `${pixelArt(a.art, 36)}<span><small>${esc(a.kind)}${a.within ? '' : ' · 原范围的进度'}</small><b>${esc(a.name)}</b>
       <small>${esc(a.desc)}</small></span>${icon('right', 16)}`,
         a.act,
         'log-action'
       )
-    )
+      return a.voyage
+        ? `<div class="log-outing">${body}${btn(icon('x', 18), 'shelveTrip:' + a.voyage, 'ico muted', `title="从接着上次中收起，保留学习记录" aria-label="收起${esc(a.name)}，保留学习记录"`)}</div>`
+        : body
+    })
     .join('')
+}
+handlers.shelveTrip = (id) => {
+  if (!db.voyages[id] || !islandMissions[id]) return
+  db.voyages[id].shelved = true
+  save()
+  render(false)
+  toast('已收起。进度还在，可从关卡地图继续。')
 }
 function correctionLinks(list) {
   return list
@@ -2276,7 +2512,7 @@ pages.log = (s, d) => {
 function hero(s, tip, tasks) {
   const sub = ss(),
     run = tasks.find((a) => a.within),
-    first = !hasStudied() && !run
+    first = !db.traveler.arrived && !hasStudied() && !run
   const finished = !run && complete(s)
   const heading = run
     ? run.name.length > 18
@@ -2291,7 +2527,7 @@ function hero(s, tip, tasks) {
   const desc = run
     ? run.desc
     : first
-      ? '先做 6 道短题，按学校进度找出最值得练的考点。'
+      ? '去港口接第一项任务，或用 6 道短题找到适合你的起点。'
       : finished
         ? '已独立完成当前范围的四阶训练。回顾旧题，或扩大范围尝试新关卡。'
         : tip.target
@@ -2300,7 +2536,7 @@ function hero(s, tip, tasks) {
   const buttons = run
     ? action(run.button, run.act) + btn(icon('list') + '全部记录', 'go:log/' + sub, 'text')
     : first
-      ? action('入岛诊断', 'diag') + btn(icon('map') + '自己选关', 'go:course', 'text')
+      ? action('开始探索', 'go:arrival') + btn(icon('target') + '入岛诊断', 'diag', 'text')
       : finished
         ? action('查看复习', 'go:review') + btn(icon('settings') + '调整范围', 'range', 'text')
         : tip.target
@@ -2312,11 +2548,14 @@ function hero(s, tip, tasks) {
             : tip.test
               ? action('再做这道真题', itemAct(tip.test)) +
                 btn(icon('book') + '看讲解', 'go:lesson/' + s.id, 'text')
-              : !done(s) && !db.seen[s.id]
-                ? action('看图学这一关', 'go:lesson/' + s.id) +
-                  btn(icon('play') + '直接闯关', 'learn:' + s.id, 'text')
-                : action('开始闯关', 'learn:' + s.id) +
+              : islandMissions[s.id]
+                ? action(tripLabel(s), 'go:' + tripEntry(s)) +
                   btn(icon('book') + '看讲解', 'go:lesson/' + s.id, 'text')
+                : !done(s) && !db.seen[s.id]
+                  ? action('看图学这一关', 'go:lesson/' + s.id) +
+                    btn(icon('play') + '直接闯关', 'learn:' + s.id, 'text')
+                  : action('开始闯关', 'learn:' + s.id) +
+                    btn(icon('book') + '看讲解', 'go:lesson/' + s.id, 'text')
   return (
     '<section class="hero"><canvas id="coast" aria-hidden="true"></canvas><div class="story">' +
     '<div class="eyebrow"><span class="signal"></span>' +
@@ -2357,7 +2596,9 @@ function mapCard(s, i, tip) {
     ) +
     '<div class="actions">' +
     btn('看讲解' + icon('book', 16), 'go:lesson/' + s.id, 'text') +
-    btn('闯关' + icon('arrow', 16), 'learn:' + s.id, 'btn') +
+    (islandMissions[s.id]
+      ? btn(tripModes[tripMode()][0] + icon('arrow', 16), 'go:' + tripEntry(s), 'btn')
+      : btn('闯关' + icon('arrow', 16), 'learn:' + s.id, 'btn')) +
     '</div></div></div>'
   )
 }
@@ -2454,18 +2695,7 @@ function nextExperiment(s) {
   )
 }
 function modelExample(s) {
-  const allowed = scopeTopics()
-  const matches = (it) => visibleExam(it, allowed) && it.ids.includes(s.id)
-  const pool = topicStats[s.id].items.filter(matches)
-  return (
-    pool.sort(
-      (a, b) =>
-        Number(b.ids[0] === s.id) - Number(a.ids[0] === s.id) ||
-        Number(!!examScenes[b.key]) - Number(!!examScenes[a.key]) ||
-        a.level - b.level ||
-        b.p.year - a.p.year
-    )[0] || fieldExamples.find(matches)
-  )
+  return examMatches(s, { strict: true, limit: 1 })[0]?.item
 }
 function sideQuest(s) {
   const n = nextExperiment(s)
@@ -2510,6 +2740,7 @@ pages.home = () => {
     sub = ss()
   $('app').innerHTML =
     hero(s, plan[0], tasks) +
+    harborLinks() +
     '<div class="split"><section>' +
     '<div class="rowhead"><h2>学习路线</h2>' +
     btn(
@@ -2540,6 +2771,17 @@ pages.home = () => {
       $('extraPath').innerHTML = sideQuest(lessons[i])
     }
   )
+}
+function harborLinks() {
+  const registered = !!db.traveler.arrived,
+    stats = honorStats()
+  const site = portFlags().filter(Boolean).length
+  return `<div class="harbor-links">
+      ${btn(`${dockArt.face(tripLook(), 34)}<span data-tex-skip>${esc(registered ? tripName() : '角色装扮')}</span>${stats.pin === undefined ? icon('pen', 14) : honorCrest(stats.pin, true, 21)}`, 'go:tailor', 'text harbor-owner', 'aria-label="编辑角色和称呼"')}
+      <span class="spacer"></span>
+      ${btn(`${pixelArt('map', 26)}<b>海岛探索</b>${site ? `<small>${site} / 4</small>` : ''}`, 'go:world/' + ss(), 'text')}
+      ${btn(icon('medal', 19) + '成就', 'go:honors', 'text')}
+    </div>`
 }
 ;
 // catalog.js
@@ -3120,6 +3362,15 @@ function recordedPlot(index, rows, print = false) {
 // A saved measurement contains text and typed controls only. No imported HTML.
 const labNotes = (key) => (/^lab-\d{1,2}$/.test(key) ? experimentsList[Number(key.split('-')[1])] : null)
 const labMemoKey = (index) => 'lab-' + index
+function labAnswer(entry, task, choice) {
+  const old = entry.test
+  return {
+    choice,
+    tries: (old?.tries || 0) + 1,
+    day: today(),
+    passed: !!old?.passed || old?.choice === task.key || choice === task.key,
+  }
+}
 function validBenches(benches) {
   if (benches === undefined) return true
   const map = (o) => o && typeof o === 'object' && !Array.isArray(o)
@@ -3156,6 +3407,7 @@ function validBenches(benches) {
         (b.test === undefined ||
           (map(b.test) &&
             [0, 1, 2].includes(b.test.choice) &&
+            (b.test.passed === undefined || typeof b.test.passed === 'boolean') &&
             Number.isSafeInteger(b.test.day) &&
             Number.isSafeInteger(b.test.tries))) &&
         Array.isArray(b.rows) &&
@@ -4076,7 +4328,7 @@ function labExit(index) {
     function answer(k, first) {
       if (first) {
         logStudy('lab', k === task.key)
-        entry.test = { choice: k, tries: (entry.test?.tries || 0) + 1, day: today() }
+        entry.test = labAnswer(entry, task, k)
         save()
       }
       const out = container.querySelector('.forecast-reveal')
@@ -11369,7 +11621,11 @@ function journalButton(key) {
       (has ? '我的笔记' : questions[key] ? '记下思路' : labNotes(key) ? '写下结论' : '写笔记'),
     'jot:' + key,
     'text journal-button' + (has ? ' noted' : ''),
-    'data-journal="' + esc(key) + '"'
+    'data-journal="' +
+      esc(key) +
+      '" aria-label="' +
+      (has ? '我的笔记' : questions[key] ? '记下思路' : labNotes(key) ? '写下结论' : '写笔记') +
+      '"'
   )
 }
 function journalText(key) {
@@ -11390,6 +11646,7 @@ function writeToJournal(key, value) {
   if ($('itemNoteSlot') && route === 'item' && readingOriginal?.key === key)
     $('itemNoteSlot').innerHTML = journalText(key)
   if ($('guideNote') && $('guideNote').dataset.key === key) $('guideNote').innerHTML = journalText(key)
+  if ($('roomMemo') && route === 'quest' && args[0] === key) $('roomMemo').innerHTML = roomMemo(bySkill[key])
   if ($('noteSlot') && route === 'lesson' && args[0] === key) $('noteSlot').innerHTML = journalText(key)
 }
 function editJournal(key, extra = '') {
@@ -11542,9 +11799,16 @@ function lessonActions(s) {
   return (
     '<div class="actions">' +
     (run ? action('继续上一组', 'resume') : '') +
+    (islandMissions[s.id]
+      ? btn(icon('map') + tripLabel(s), 'go:' + tripEntry(s), run ? 'btn' : 'btn primary')
+      : '') +
     (run?.mode === 'lesson' && run.keys.includes(s.qs[0].key)
       ? ''
-      : btn('开始闯关' + icon('arrow'), 'learn:' + s.id, run ? 'btn' : 'btn primary')) +
+      : btn(
+          (islandMissions[s.id] ? '只做题' : '开始闯关') + icon('arrow'),
+          'learn:' + s.id,
+          run || islandMissions[s.id] ? 'btn' : 'btn primary'
+        )) +
     '</div>'
   )
 }
@@ -11582,9 +11846,11 @@ function featuredQuestions(s) {
   const a = topicStats[s.id],
     all = [...a.items, ...fieldExamples.filter((it) => it.ids.includes(s.id))]
   if (!all.length) return '<p class="muted">当前样本未记录这一考点，可先做上方例题和闯关练习。</p>'
-  const first = all.find((it) => it.ids[0] === s.id) || all[0]
+  const pick = examMatches(s, { items: all, limit: 1 })[0]
+  const first = pick.item
   return (
     questionCard(first, s.id) +
+    `<details class="lesson-reason"><summary>${icon('target', 15)} 为什么练这题</summary><p>${esc(pick.goal)}。${esc(pick.reason)}</p></details>` +
     (all.length > 1
       ? btn(
           '查看全部 ' + all.length + ' 道关联真题' + icon('right', 15),
@@ -13668,6 +13934,365 @@ const inkBonds = (() => {
   return { polygon, skeleton, ring, bond, species, shells }
 })()
 ;
+// exam-mission-art.js
+'use strict'
+// A diagram belongs to an authored question, never to every use of the
+// original paper. Draw the given data first and add the reasoning only after
+// submission. Geometry uses model coordinates, sprites mark positions.
+const examMissionArt = (() => {
+  const {
+    ink, edge, light, line, white, ivory, gray, teal, mint, fog, blue, sea, ice,
+    brick, rust, peach, warm, honey, sun, plum, lilac, rep, p, l, o, r, g, f,
+    t, label, tag, dash, arrow, dim, vec, chip, curve, panel, tile, shelf,
+    ball, dot, split, tint, layer, pal, grid, axis,
+  } = islandInk
+  const { coast, pier, belt, spring, crate, auto, rail } = inkMachines
+  const { beaker, bench } = inkLab
+  const scenes = Object.create(null)
+  const register = (skill, key, draw) => {
+    const task = examLinks[skill]?.[key]
+    if (!task || scenes[key]?.[skill]) throw Error('核对真题挑战图号 ' + key)
+    ;(scenes[key] ||= Object.create(null))[skill] = draw
+  }
+  function picture(body, height = 184) {
+    return { body, height }
+  }
+
+  register('P04-3', 'P2024-北京-10', (v, solved) => {
+    const compare = (i) => {
+      const y = 61 + i * 78
+      const u = v ? [5, 8][i] : 1 + i
+      const length = u * (v ? 15 : 61)
+      return (
+        belt(42, y, 318, 16) +
+        crate(61, y, 38, 28, 'sand') +
+        label(61, y - 34, '静止', ink, 13) +
+        vec(95, y - 11, 95 + length, y - 11, v ? u + ' m/s' : i ? '2u' : 'u', 95 + length / 2, y - 21, blue) +
+        tag(285, y - 16,
+          solved ? (v ? '4 m/s' : i ? '用时 2t' : '用时 t') : v ? '末速？' : '用时？',
+          solved ? teal : brick, 14, 77, solved ? fog : warm)
+      )
+    }
+    return picture(compare(0) + compare(1) + (v
+      ? dim(42, 167, 318, 167) + label(180, 182, '两次均长 4 m', ink, 13)
+      : label(180, 176, solved ? '加速度相同，要增加的速度不同' : '同一个箱子 · 带面粗糙程度相同', edge, 13)), 190)
+  })
+  register('P04-3', 'P2024-安徽-4', (v, solved) => {
+    const slope =
+      belt(0, 0, 272, 20) +
+      crate(91, 0, 48, 32, 'sand') +
+      (v ? arrow(244, -14, 165, -14, blue) : arrow(151, -14, 230, -14, blue)) +
+      (v ? arrow(89, -16, 17, -16, brick, 2.7) : '') +
+      (v && solved ? arrow(89, -16, 137, -16, teal, 2.7) : '')
+    const stand = (x, y) => panel(x - 6, y, 12, 163 - y, 'slate') + rail(x - 17, 161, x + 17, 7)
+    return picture(
+      coast(169) +
+      stand(54, 151) + stand(275, 75) +
+      g(34, 143, slope, -19) +
+      tag(262, 24, v ? '带面匀速向下' : '带面匀速向上', blue) +
+      (v
+        ? tag(85, 25, '重力沿带 12 N', brick) +
+          tag(85, 49, '最大静摩擦力 10 N', edge, 13) +
+          tag(257, 135, solved ? '摩擦力向上 8 N' : '滑动摩擦力 8 N', teal, 13) +
+          (solved ? tag(210, 158, '合力沿带向下 4 N', brick, 13) : '')
+        : solved
+          ? chip(11, 7, 158, 65, white) + axis(32, 58, 141, 14) +
+            l(32, 58, 86, 26, brick, 2.6) + l(86, 26, 137, 26, teal, 2.6) +
+            dash(86, 26, 86, 58) + t(110, 49, '共速', ink, 12) +
+            tag(244, 145, '斜率从正值变成零', teal, 13)
+          : tag(83, 39, '从静止开始上行', ink) + tag(242, 142, '途中追上带速', teal))
+    )
+  })
+  register('P04-3', 'P2025-福建-8', (v, solved) => {
+    const body =
+      belt(29, 120, 331, 23) +
+      spring(102, 99, 240, 7, 10) +
+      crate(78, 120, 48, 36, 'sand', '甲') +
+      crate(270, 120, 60, 43, 'jade', '乙') +
+      label(78, 162, '1 kg') + label(270, 162, '2 kg') +
+      vec(36, 45, 108, 45, '2 m/s', 72, 32, blue) +
+      (v ? vec(252, 45, 270, 45, '0.5 m/s', 270, 32, blue) : label(270, 44, '静止', blue)) +
+      vec(121, 73, 121 + (v ? 108 : 36), 73, '带速 ' + (v ? 3 : 1) + ' m/s', 171, 60, teal) +
+      (solved ? arrow(78, 116, v ? 128 : 28, 116, brick, 3) +
+        arrow(270, 116, 320, 116, brick, 3) : '')
+    return picture(body + tag(177, 189,
+      solved ? v ? '两处摩擦力都向右' : '两处摩擦力反向、等大' : v ? '两块始终慢于带面' : '甲首次达到带速时，乙有多快？',
+      solved ? brick : edge, 13), 203)
+  })
+
+  function bike(x,y) {
+    return g(x,y,
+      o(-16,-9,8,'none',edge,2.3) + o(16,-9,8,'none',edge,2.3) +
+      p('M-16 -9L-8 -20L1 -9Z M1 -9L11 -20H-8M16 -9L10 -24h6',teal,2) +
+      p('M-8 -20l9 -7 6 2 5 2M-8 -20l10 3 -3 8',ink,3.4) +
+      p('M-8 -21l9 -6',brick,6) + ball(4,-32,5,'ochre')
+    )
+  }
+  register('P05-2', 'P2024-海南-3', (v, solved) => {
+    const x = v ? 59 : 66
+    const y = v ? 36 : 62
+    const h = v ? 110 : 44
+    const right = v ? [235,323] : [286]
+    const where = y + h
+    const landing = (X, index) =>
+      (solved || !v ? curve((u) => [x + (X - x) * u, y + h * u * u], 0, 1, index ? teal : brick, 2, 38, '5 3') : '') +
+      (solved ? dot(X,where,3,index ? teal : brick) : '')
+    return picture(
+      coast(188) +
+      (v ? panel(0, y-9,x,18,'slate') + panel(x-12, y-12,12,24,'azure') + ball(x,y,5) :
+        pier(0, y, x, 126) + bike(34,y)) +
+      pier(right[0], where, v ? 88 : 74, 188 - where) +
+      dash(x, y, x, where + (v ? 0 : 40)) +
+      vec(x, y, x+76, y, v ? '初速？' : '25 m/s', x+42, y-11, blue) +
+      right.map(landing).join('') +
+      (v ?
+        dim(44,y,44,where) + label(43,102,'1.25 m',ink) +
+        dash(44,where,right[0],where) +
+        dim(x,159,right[0],159) + label(140,155,'2 m') +
+        dim(x,179,right[1],179) + label(188,174,'3 m') +
+        (solved ? tag(271,29,'飞行 0.50 s',teal) : '') :
+        dash(x+76,y,right[0]+51,y) + dim(324,y,324,where) +
+        label(324,90,solved ? '5 m' : 'h？',brick) +
+        dash(right[0],where,right[0],146) + dim(x,141,right[0],141) +
+        label(176,135,'25 m') +
+        (solved ? tag(211,29,'用时 1 s', teal) : ''))
+    ,188)
+  })
+  register('P05-2', 'P2024-浙江（1月）-8', (v,solved) => {
+    const [x,y,h] = [48,28,v ? 144 : 140]
+    const end = v ? 192 : 290
+    const part = v ? 1/3 : Math.SQRT1_2
+    const mid = x + (end-x)*part
+    const lineY = y + h*part*part
+    const left = 2*mid - end
+    const pipe = panel(0, y-7,x,14,'slate') + panel(x-6,y-10,7,20,'azure')
+    const water = curve((q) => [x+(end-x)*q,y+h*q*q],0,1,sea,3) +
+      ball(mid,lineY,4,'azure') + ball(end,y+h,4,'azure')
+    return picture(
+      pipe + dash(x, y, 324, y) +
+      (v
+        ? dash(21,lineY,325,lineY) + dash(21,y+h,325,y+h) +
+          dim(306,y,306,y+h) + label(301,117,'1.80 m') +
+          dim(230,y,230,lineY) + label(230,18,'0.20 m') +
+          dash(mid,lineY,mid,157) + dash(end,y+h,end,154) +
+          dim(mid,157,end,157) + label((mid+end)/2,151,'1.20 m',brick) +
+          (solved ? label(156,66,'0.20 s',teal) + label(226,165,'0.60 s',teal) : '')
+        : shelf(0,y+h+3,360,9,'slate') +
+          p('M'+left+' '+lineY+'V'+(y+h)+'H'+end+'V'+lineY,edge,3,ice) +
+          dash(left,lineY,320,lineY) + dim(319,y,319,lineY) + dim(319,lineY,319,y+h) +
+          label(333,70,'h') + label(333,140,'h') + dash(mid,lineY,mid,y+h) +
+          dim(left,186,end,186) + label(mid,191,'D') +
+          label(mid+39,lineY-9,'桶口中心',teal,13) +
+          (solved ? dim(mid,152,end,152,brick) + label((mid+end)/2,165,'D/2',brick) +
+            tag(72,116,'桶内用时',teal) + tag(72,140,'t₂ − t₁',teal) +
+            label(mid-17,lineY+20,'t₁',teal) + label(end+14,y+h,'t₂',teal) : '')) +
+      water, v ? 190 : 202)
+  })
+  register('P05-2', 'P2022-重庆-14', (v,solved) => {
+    if (v) {
+      const X=102,Y=28,scale=16,x=X+6*scale,y=Y+9*scale
+      return picture(
+        coast(y) + pier(0,Y,X,y-Y) + rail(0,y,360,9) +
+        ball(X,Y,5) + arrow(X,Y,X+54,Y,blue,2.4) +
+        dash(X,Y,X,y) + dim(45,Y,45,y) + label(45,105,'9 m') +
+        dim(X,162,x,162) + label(150,156,'6 m') +
+        dash(x,y,x,Y) + arrow(x,y-34,x,y-76,teal) +
+        label(254,y-53,'2 m/s',teal) +
+        ball(x,y-32,7,'jade') + label(267,y-27,'球飞出这一刻',ink,13) +
+        (solved ? curve((u)=>[X+6*scale*u,Y+5*scale*u*u],0,1,brick,2,36,'5 2') +
+          dot(x,y-64,4,brick) + label(253,y-74,'1 s 后相遇',brick) :
+          tag(249,47,'目标已先走 1 s',teal))
+      ,188)
+    }
+    const H=138, x=57, y=25, a=x+H*2*Math.SQRT2/3, b=y+H/4
+    const frog = tile(x-18,y-19,[
+      '..00..00..','.05500550.','.05033050.','0033333330','0334444440','0333444400',
+      '.03333330.','0322222230','0000..0000'
+    ],pal('jade'),2)
+    return picture(
+      coast(y+H) + rail(0,y+H,360,10) + shelf(0,y,x,8) + frog +
+      curve((u)=>[x+(a-x)*u,y+H*u*u/4],0,1,teal,2.2,44,'5 3') +
+      arrow(a+H,y+H,a,b,plum,2) + ball(a+H,y+H,5,'iris') +
+      dot(a,b,4,brick) + label(a+13,b-13,'相遇',brick) +
+      dim(29,y,29,y+H) + label(28,100,'H') +
+      dash(a,b,a,y+H) + dim(a-16,b,a-16,y+H,gray) + label(a-45,118,'3H/4') +
+      label(a+102,b+30,'虫向左上飞',plum,13) +
+      (solved ? dash(x,y,a,y) + dim(a,y,a,b,teal) + label(a+26,y-3,'H/4',teal) +
+        dim(a,y+H+15,a+H,y+H+15,plum) + label(a+H/2,184,'H',plum)
+        : label(97,73,'蛙水平跳出',teal,13)),195)
+  })
+
+  // Wire arrows and liquid arrows have different colors and do not occupy
+  // the same path. The load remains a separate external-circuit element.
+  function load(x,y) {
+    return o(x,y,12,'#fff4ba',ink,1.6) +
+      p('M'+(x-8)+' '+(y-8)+'l16 16m0 -16l-16 16',edge,1.7)
+  }
+  function circuit(x,u,solved,reverse=false) {
+    const mid=(x+u)/2
+    const flow=(a,b)=>arrow(reverse?b:a,26,reverse?a:b,26,brick,3.4)
+    return (
+      p('M'+x+' 62V26H'+u+'V62',ink,2.7) + load(mid,26) +
+      (solved ? flow(x+8,mid-18)+flow(mid+18,u-8) +
+        label((x+mid)/2,18,'e⁻',brick) + label((mid+u)/2,18,'e⁻',brick) : '')
+    )
+  }
+  function dryCell(solved) {
+    return (
+      circuit(61,180,solved) +
+      p('M61 62V88H111',ink,2.7) +
+      panel(106,68,125,92,'slate') +
+      r(117,70,103,79,'#dce9e8') +
+      panel(132,71,73,68,['#393335','#56474c','#675f60','#827878','#9e9793','#ddd6bf']) +
+      rep(10,(i)=>r(138+((31*i)%57),80+((21*i)%50),4,3,'#3f3d41')) +
+      panel(171,48,18,86,['#222c31','#323e47','#454c4b','#5d6668','#808a88','#b7c9c2']) +
+      panel(165,43,30,9,'slate') +
+      l(184,61,263,61,gray) + label(296,66,'石墨棒') +
+      l(202,96,249,96,gray) + label(298,101,'含锰活性物质',edge,13) +
+      l(218,131,261,131,gray) + label(297,136,'电解质',edge,13) +
+      l(111,117,77,117,gray) + label(52,122,'锌筒') +
+      tag(180,180,solved ? '锌筒失电子，作负极' : '放电时，锌筒逐渐变薄',solved?brick:edge)
+    )
+  }
+  register('C06-2','C2024-北京-3',(v,solved)=>{
+    if (!v) return picture(dryCell(solved),195)
+    return picture(
+      circuit(50,310,solved,true) + bench(154,332,14) +
+      beaker(20,83,129,71,0.73,'water','',false) +
+      beaker(211,83,129,71,0.73,'ferrous','',false) +
+      inkLab.salt(122,122,238,55) +
+      [50,310].map((x,i)=>inkLab.strip(x-11,58,22,78)+tag(x,82,i?'乙':'甲',ink,13,22)).join('') +
+      label(180,89,'盐桥',teal,13) +
+      label(85,143,'Ag⁺ → Ag') + label(276,143,'Fe²⁺ → Fe³⁺') +
+      (solved ? vec(108,46,252,46,'电流',180,52,teal) + tag(86,183,'甲为正极') + tag(278,183,'乙为负极',brick) :
+        tag(180,183,'比较电子流向与常规电流方向',edge))
+    ,198)
+  })
+  register('C06-2','C2023-海南-8',(v,solved)=>{
+    if(v) {
+      return picture(
+        panel(15,31,82,94,'slate') + chip(26,62,60,32,ivory) + t(56,84,'Al',ink,19) +
+        [0,1,2].map((i)=>ball(274+25*(i%2),42+i*34,11,'rose') + ball(294+25*(i%2),42+i*34,11,'rose')).join('') +
+        label(279,139,'O₂') +
+        arrow(111,80,255,80,teal,2.8) + tag(183,72,solved?'0.120 mol e⁻':'电子转移',teal) +
+        label(182,112,'外电路',gray,13) +
+        tag(60,161,solved?'消耗 1.08 g':'消耗多少？',brick) +
+        tag(276,161,'0.030 mol 氧气',edge) +
+        label(56,18,'每个失 3e⁻',ink,13) + label(282,18,'每个得 4e⁻',ink,13)
+      )
+    }
+    return picture(
+      circuit(66,294,solved) + bench(153,332,14) +
+      beaker(25,76,310,77,0.72,'water','',false) +
+      inkLab.strip(50,58,32,77) +
+      panel(278,58,32,77,['#1b3238','#343d43','#46534f','#5c615c','#7f8d7e','#cad2c3']) +
+      tag(66,80,'铝片',ink) + tag(294,80,'石墨',ink) +
+      label(104,119,'Al',ink) +
+      label(180,137,'海水',blue) + label(235,118,'溶解氧',teal) +
+      (solved ? tag(88,181,'负极 · 氧化',brick) +
+        tag(256,181,'正极 · 产生 OH⁻',teal) : tag(180,181,'铝被氧化，溶解氧被还原',edge))
+    ,196)
+  })
+  register('C06-2','C2026-甘肃-12',(v,solved)=>{
+    if(v) return picture(
+      bench(149,330,15) +
+      beaker(24,63,312,86,0.82,'water','',false) +
+      panel(174,61,12,88,'slate') + rep(6,(i)=>r(174,68+i*13,12,4,ivory)) +
+      inkLab.strip(42,32,16,98) + arrow(50,33,50,8,brick) +
+      label(75,21,'e⁻',brick) + tag(114,55,'负极室',edge) + tag(253,55,'中间室',edge) +
+      label(111,98,'H₂ → 2H⁺',ink) +
+      label(251,98,'SO₄²⁻',blue) +
+      (solved ? vec(267,123,109,123,'SO₄²⁻',141,143,teal) : '') +
+      tag(180,180,solved?'迁入 0.30 mol 硫酸根':'隔膜只允许硫酸根通过',teal)
+    ,193)
+    return picture(
+      circuit(55,305,solved) + bench(150,330,15) +
+      beaker(25,77,310,73,0.78,'water','',false) +
+      r(211,94,115,52,'#f9d79c') +
+      inkLab.strip(46,58,18,76) + inkLab.strip(296,58,18,76) +
+      panel(141,75,8,75,'slate') + panel(211,75,8,75,'slate') +
+      label(93,67,'甲极') + label(267,67,'乙极') +
+      label(99,110,'尿素中氮',edge,13) + label(100,135,'−3 → 0',brick) +
+      label(180,118,'盐溶液',teal,13) +
+      label(260,110,'废水中铬',edge,13) + label(258,135,'+6 → +3',brick) +
+      tag(180,181,solved?'1 mol 氮气对应 2 mol 铬原子':'生成 1 mol 氮气时转移多少电子？',edge,13)
+    ,196)
+  })
+
+  // Numerical columns, unlike a molecule sketch, record amounts or
+  // concentrations. Exact masks distinguish givens from unknown quantities.
+  function ledger(title, header, rows, note, solved) {
+    const n = header.length
+    const cell = (row,col,value,explain=false) => {
+      const w = 282/n
+      const x = col===0 ? 40 : 74+(col-0.5)*w
+      const c = row===0 ? ivory : col===0 ? ink : value==='？' ? brick : explain ? teal : edge
+      return t(x,59+30*row,value,c,14,'middle',explain?680:580)
+    }
+    return picture(
+      panel(10,11,19,20,'slate') + r(14,16,11,2,ivory) + r(14,21,8,2,ivory) +
+      label(36,26,title,ink,14,'start') +
+      chip(6,39,348,28,ink) +
+      rep(3,(i)=>chip(6,69+i*30,348,28,i===2?fog:white)) +
+      rep(n,(i)=>l(74+282/n*i,69,74+282/n*i,155,line,1.4)) +
+      header.map((value,i)=>cell(0,i+1,value)).join('') +
+      rows.map((row,i)=>row.map((value,j)=>{
+        const hidden=Array.isArray(value)
+        return cell(i+1,j,hidden?(solved?value[0]:'？'):value,hidden && solved)
+      }).join('')).join('') +
+      label(180,179,solved?note:'问号表示需要补出的量',solved?teal:gray,13)
+    ,191)
+  }
+  register('C10-2','C2026-北京-12',(v,solved)=>ledger(
+    '物质的量（mol）', ['H₂','I₂','HI'],
+    v ? [
+      ['起始','2.0','1.0','0.40'],
+      ['变化',['−0.60'],['−0.60'],['+1.20']],
+      ['平衡',['1.40'],['0.40'],'1.60'],
+    ] : [
+      ['起始','1.0','1.0','0'],
+      ['变化',['−0.6'],['−0.6'],['+1.2']],
+      ['平衡',['0.4'],['0.4'],['1.2']],
+    ],v?'氢气转化率为 0.60 ÷ 2.0 = 30%':'消耗一份氢气，生成两份碘化氢',solved
+  ))
+  register('C10-2','C2024-江西-9',(v,solved)=>ledger(
+    '浓度（mol/L）',['X','Y','Z'],
+    v ? [
+      ['原平衡','0.60','0.40','0.40'],
+      ['加料','+1.0','+1.0','0'],
+      ['瞬间',['1.60'],['1.40'],['0.40']],
+    ] : [
+      ['起始','1.0','0','0'],
+      ['变化',['−0.40'],['+0.40'],['+0.40']],
+      ['平衡',['0.60'],'0.40',['0.40']],
+    ],v?'Q 的数值为 0.35，超过 K 的数值':'两种气态产物的浓度都要计入',solved
+  ))
+  register('C10-2','C2022-海南-16',(v,solved)=>ledger(
+    v ? '换算平衡浓度（V 以 L 计）' : '物质的量（mol）', ['CO₂','H₂','CH₄','H₂O'],
+    v ? [
+      ['n/mol','0.10','0.40','0.10','0.20'],
+      ['V/L',['20'],['20'],['20'],['20']],
+      ['c/(mol/L)',['0.005'],['0.020'],['0.005'],['0.010']],
+    ] : [
+      ['起始','0.10','0.40','0','0'],
+      ['变化',['−0.05'],['−0.20'],['+0.05'],['+0.10']],
+      ['平衡',['0.05'],['0.20'],'0.05',['0.10']],
+    ],v?'把算出的浓度代入，核对 K':'水为气态，四项都要先除以 10 L',solved
+  ))
+
+  return (item, variant = false, solved = false, skillId = '') => {
+    const bySkillId = scenes[item?.key]
+    const id = skillId || item?.ids.find((key)=>bySkillId?.[key])
+    const draw = bySkillId?.[id]
+    if (!draw) return ''
+    const task = examLinks[id][item.key][variant?'variant':'drill']
+    const {body, height} = draw(variant,solved)
+    if (!body) return ''
+    const raw = fieldPlate(task.caption + (solved ? ' · 解题图' : ' · 条件图'),body,height)
+    return typeof pixelFigures === 'undefined' ? raw : pixelFigures.transform(raw)
+  }
+})()
+;
 // solution-figures.js
 'use strict'
 // The same diagram is used by a fresh attempt, the paper worksheet, and
@@ -13737,6 +14362,1168 @@ handlers.showWork = (el) => {
   block.scrollIntoView({ block: 'center' })
   block.querySelector(':scope > .field-switch [aria-pressed=true]').focus({ preventScroll: true })
 }
+;
+// work-power.js
+'use strict'
+;(() => {
+  const {
+    ink,
+    edge,
+    gray,
+    light,
+    ivory,
+    white,
+    pine,
+    teal,
+    fog,
+    ice,
+    blue,
+    sea,
+    brick,
+    rust,
+    warm,
+    rep,
+    p,
+    l,
+    g,
+    crisp,
+    tint,
+    r,
+    dot,
+    t,
+    sub,
+    label,
+    tag,
+    chip,
+    arrow,
+    ball,
+    panel,
+    split,
+  } = islandInk
+
+  const { beaker, vessel, bubbles, bench, strip, clamp, salt, daniell, clear } = inkLab
+  const power = (a, b, show = false, y = 26) =>
+    p(`M${a} 48V${y}H${b}V48`, ink, 4) +
+    p(`M${a} 48V${y - 1}H${b}V48`, light, 1.3) +
+    (show ? arrow(a + 25, y, b - 25, y, rust, 2.6, 10) + label((a + b) / 2, y - 7, 'e⁻', brick, 15) : '')
+  const post = (x, tone, name, y = 48, h = 81) =>
+    strip(x - 16, y, 32, h, tone) + clamp(x, y - 8) + label(x, y + 23, name, ink, 14)
+  const sign = (x, positive = false) =>
+    tag(x, 49, positive ? '+' : '−', positive ? brick : teal, 16, 23, positive ? warm : fog)
+  const massRead = (x, y, val, clr = 'jade', w = 100) =>
+    panel(x - w / 2, y - 1, w, 28, clr) +
+    chip(x - w / 2 + 5, y + 4, w - 10, 17, ivory) +
+    t(x, y + 18, val, ink, 13.5)
+  const copper = (x, y, n = 1) => rep(n, (k) => ball(x + 18 * k, y, 8, 'clay'))
+  workFigure(
+    'C06-2_0',
+    '锌片与铜片浸在同一杯稀硫酸中，用金属导线连接。铜片表面产生气泡。',
+    (i) => {
+      return (
+        bench(149, 292, 34) +
+        vessel(180, 149, 246, 89, 0.7, 'acid', '', false) +
+        power(96, 264, !!i) +
+        post(96, 'slate', 'Zn') +
+        post(264, 'clay', 'Cu') +
+        bubbles(241, 122, 6, sea, 5) +
+        bubbles(288, 125, 7, sea, 5) +
+        t(166, 137, '稀硫酸', edge, 14) +
+        (i === 0
+          ? tag(279, 174, '铜片冒泡', blue, 13)
+          : sign(48) +
+            sign(312, true) +
+            arrow(110, 100, 140, 100, teal, 2.4) +
+            label(159, 105, 'Zn²⁺', teal) +
+            t(94, 182, 'Zn − 2e⁻ = Zn²⁺', pine, 14) +
+            (i === 2
+              ? arrow(205, 115, 245, 115, rust, 2.4) +
+                label(205, 103, 'H⁺', brick) +
+                label(302, 90, 'H₂', blue) +
+                t(270, 182, '2H⁺ + 2e⁻ = H₂↑', brick, 14)
+              : t(270, 182, '电子从导线到达', brick, 14)))
+      )
+    },
+    [
+      ['找失电子的一极', '锌原子失去电子，以 $\\ce{Zn^2+}$ 的形式进入溶液。电子沿外电路从锌片到铜片。'],
+      ['解释气泡', '铜片传导电子。溶液中的 $\\ce{H+}$ 在铜片表面得到电子，产生氢气。'],
+    ],
+    200
+  )
+  workFigure(
+    'C06-2_1',
+    '盐桥连通硫酸锌、硫酸铜两侧，锌溶解，铜析出。',
+    (i) => {
+      return (
+        daniell(true, 'Cu', 'Cu²⁺', ['test', 'e', 'ion'][i]) +
+        (i
+          ? rep(2, (j) => {
+              const x = j ? 262 : 98
+              return tag(x, 113, j ? '消耗' : '增加', j ? blue : teal, 12, 39)
+            }) +
+            t(93, 176, i === 1 ? 'Zn²⁺ 数量增加' : '阴离子补入', pine, 14) +
+            t(270, 176, i === 1 ? 'Cu²⁺ 数量减少' : '阳离子补入', brick, 14)
+          : t(92, 175, '锌逐渐溶解', edge, 14) + t(270, 175, '铜逐渐析出', edge, 14))
+      )
+    },
+    [
+      ['追踪金属离子', '锌侧生成 $\\ce{Zn^2+}$，铜侧消耗 $\\ce{Cu^2+}$。先分别判断哪一边会多出正电荷。'],
+      [
+        '补足电荷',
+        '锌侧要补入负电荷，盐桥里的阴离子向该侧移动。另一侧相应补入阳离子，两杯溶液都能维持电中性。',
+      ],
+    ],
+    193
+  )
+  workFigure(
+    'C06-2_2',
+    '外电路累计通过 0.30 mol 电子，铜沉积在铜片上。求铜片质量变化。',
+    (i) => {
+      if (!i)
+        return (
+          power(85, 265, false) +
+          beaker(206, 65, 118, 82, 0.67, 'cu', '', false) +
+          beaker(36, 65, 118, 82, 0.67, 'water', '', false) +
+          salt(126, 114, 234, 51) +
+          bench(147, 316, 22) +
+          post(85, 'slate', 'Zn') +
+          post(265, 'clay', 'Cu') +
+          arrow(103, 26, 250, 26, rust, 2.4) +
+          label(179, 17, '0.30 mol e⁻', brick) +
+          label(299, 134, 'Cu²⁺', blue) +
+          arrow(311, 110, 284, 110, teal) +
+          t(83, 179, 'M(Cu) = 64 g/mol', ink, 14) +
+          massRead(265, 163, '增重 ？', 'ochre', 110)
+        )
+      return (
+        t(78, 31, '溶液中', ink, 14) +
+        t(260, 31, '附着在电极上', ink, 14) +
+        chip(26, 44, 99, 99, ice) +
+        rep(3, (k) => ball(70, 64 + 30 * k, 11, 'azure') + t(99, 69 + 30 * k, '2+', blue, 13)) +
+        strip(263, 49, 27, 89, 'clay') +
+        rep(3, (k) => {
+          const y = 64 + 30 * k
+          return (
+            arrow(126, y, 234, y, gray, 1.8) +
+            rep(2, (n) => dot(163 + n * 20, y, 8, warm) + label(163 + n * 20, y + 4, 'e⁻', brick, 12)) +
+            copper(255, y)
+          )
+        }) +
+        tag(180, 31, '得电子', brick, 13, 65) +
+        (i === 1
+          ? t(71, 172, '1 mol Cu²⁺', blue) + t(178, 172, '2 mol e⁻', brick) + t(274, 172, '1 mol Cu', pine)
+          : t(62, 172, '0.15 mol', blue) +
+            t(163, 172, '0.30 mol', brick) +
+            massRead(276, 155, '+ 9.6 g', 'ochre', 112))
+      )
+    },
+    [
+      ['按电子数配对', '一个 $\\ce{Cu^2+}$ 结合两个电子，变成一个铜原子。图中每行表示一组配对。'],
+      [
+        '从物质的量到质量',
+        '析出铜的物质的量等于电子物质的量的一半，即 $0.15\\ \\mathrm{mol}$。乘铜的摩尔质量得 $9.6\\ \\mathrm g$。',
+      ],
+    ],
+    201
+  )
+  workFigure(
+    'C06-2_3',
+    '一部分锌通过外电路使铜析出，另一部分锌在本侧与氢离子反应。',
+    (i) => {
+      return (
+        strip(44, 58, 34, 68, 'slate') +
+        clamp(61, 50) +
+        tag(61, 99, 'Zn', ink, 14, 27) +
+        tag(60, 31, i ? '0.100 mol' : '耗锌 6.50 g', ink, 14, 97) +
+        p('M78 91H119V51H149 M119 91V143H149', edge, 2) +
+        dot(119, 91, 3.3, ink) +
+        rep(2, (k) => {
+          const y = 51 + 92 * k
+          return (
+            arrow(144, y, 210, y, k ? teal : rust, 2.5) +
+            label(175, y - 12, k ? '本侧' : '外电路', k ? pine : brick, 13)
+          )
+        }) +
+        panel(218, 34, 34, 36, 'clay') +
+        copper(224, 42, 2) +
+        copper(224, 58, 2) +
+        vessel(234, 163, 55, 43, 0.68, 'acid', '', false) +
+        strip(224, 110, 11, 41) +
+        bubbles(241, 148, 5, sea, 4.4) +
+        t(295, 39, '析出铜', brick, 14) +
+        t(293, 62, i ? '0.080 mol' : '5.12 g', brick, 14) +
+        t(296, 129, '生成 H₂', pine) +
+        t(296, 153, i === 2 ? '448 mL' : '体积 ？', pine) +
+        (i
+          ? label(179, 77, '0.080 mol', brick, 13) +
+            (i === 2 ? label(177, 171, '0.020 mol', teal, 13) : label(61, 157, '剩余的锌', teal, 13))
+          : '')
+      )
+    },
+    [
+      [
+        '先扣掉析铜用锌',
+        '析出 $0.080\\ \\mathrm{mol}$ 铜需 $0.160\\ \\mathrm{mol}$ 电子，恰由 $0.080\\ \\mathrm{mol}$ 锌提供。',
+      ],
+      [
+        '再看产氢支路',
+        '总耗锌减去用于析铜的量，才是直接参与产氢的锌。$0.020\\ \\mathrm{mol}$ 锌产生等物质的量的氢气，标准状况下为 $448\\ \\mathrm{mL}$。',
+      ],
+    ],
+    193
+  )
+  workFigure(
+    'C06-2_4',
+    '锌室和石墨室由仅能通过氯离子的隔膜分开，石墨室中铁离子转变为亚铁离子。',
+    (i) => {
+      return (
+        power(83, 277, !!i) +
+        beaker(30, 61, 300, 95, 0.73, 'water', '', false) +
+        crisp(
+          r(182, 87, 146, 63, '#ffe699') +
+            r(176, 59, 8, 96, ink) +
+            rep(10, (k) => r(177, 62 + k * 9, 6, 6, light))
+        ) +
+        bench(156, 322, 19) +
+        post(83, 'slate', 'Zn') +
+        post(277, [ink, '#243e46', '#324955', '#475756', '#718787', '#9ea4a2'], '石墨') +
+        label(126, 107, 'Zn²⁺', pine) +
+        label(232, 108, 'Fe³⁺', brick) +
+        label(232, 142, 'Fe²⁺', edge) +
+        arrow(232, 111, 232, 128, blue, 1.7, 6) +
+        (i === 2
+          ? arrow(210, 120, 147, 120, teal, 3) +
+            tag(180, 103, 'Cl⁻', teal, 14, 35) +
+            tag(180, 59, '0.080 mol', teal, 14, 92) +
+            t(180, 190, '每个 Zn²⁺ 需要两个 Cl⁻', pine)
+          : tag(180, 61, '只许 Cl⁻ 通过', ink, 13, 100) +
+            (i === 1
+              ? t(85, 188, '产生 0.040 mol Zn²⁺', pine, 13.5) +
+                t(270, 188, '消耗 0.080 mol Fe³⁺', brick, 13.5)
+              : t(180, 188, '已有 0.080 mol Fe³⁺ 被还原', ink)))
+      )
+    },
+    [
+      [
+        '先配电子',
+        '一个 $\\ce{Fe^3+}$ 变为 $\\ce{Fe^2+}$ 需一个电子。共转移 $0.080\\ \\mathrm{mol}$ 电子，锌室生成 $0.040\\ \\mathrm{mol}$ 的 $\\ce{Zn^2+}$。',
+      ],
+      [
+        '隔膜上配电荷',
+        '锌室每增加一个二价阳离子，就需要两个一价阴离子补偿。因此有 $0.080\\ \\mathrm{mol}$ 的 $\\ce{Cl-}$ 从石墨室迁入锌室。',
+      ],
+    ],
+    206
+  )
+  // The symbols below are counting aids, not molecular-radius measurements.
+  const ampoule = (x, y, w, h, fill = clear) =>
+    panel(x, y, w, h, 'slate') +
+    chip(x + 6, y + 6, w - 12, h - 12, fill, 3) +
+    crisp(
+      rep(4, (n) => r(x + (n % 2 ? w - 6 : 2), y + (n > 1 ? h - 6 : 2), 3, 3, light)) +
+        r(x + 8, y + 9, 2, h - 18, white) +
+        r(x + 16, y + 8, 32, 2, white)
+    ) +
+    strip(x + w * 0.4, y - 5, w * 0.2, 7, 'slate')
+  const diatom = (x, y, lhs, rhs = lhs, angle = 0) =>
+    g(x, y, l(-6, 0, 6, 0, ink, 4) + ball(-6, 0, 6, lhs) + ball(6, 0, 6, rhs), angle)
+  const iodine = (x, y, idx, a = 0) =>
+    diatom(x, y, idx === 1 ? 'iris' : 'azure', idx === 0 ? 'azure' : 'iris', a)
+  fieldFigure(
+    'C10-2',
+    '达到平衡后，分子还在反应吗？',
+    '恒温恒容下考察 $\\ce{H2(g) + I2(g) <=> 2HI(g)}$。每个双球符号代表同一物质的量。起初没有 $\\ce{HI}$，逆反应速率为零。',
+    (i) => {
+      const consumed = [0, 2, 3, 3][i],
+        qty = [5 - consumed, 5 - consumed, 2 * consumed]
+      const keys = qty.flatMap((k, type) => Array(k).fill(type))
+      return (
+        ampoule(14, 27, 187, 148) +
+        rep(10, (k) => {
+          const z = (k * 7 + i * 3) % 10
+          return iodine(
+            42 + (z % 5) * 32,
+            55 + Math.floor(z / 5) * 79 + (z % 2) * 13,
+            keys[k],
+            (k * 197 + i * 71) % 174
+          )
+        }) +
+        tag(
+          107,
+          105,
+          ['起始', '正向净反应', '达到平衡', '又过一段时间'][i],
+          i > 1 ? pine : ink,
+          13.5,
+          112,
+          i > 1 ? fog : ivory
+        ) +
+        rep(3, (j) => {
+          const y = 48 + 34 * j
+          return (
+            iodine(235, y, j) +
+            t(265, y + 5, ['H₂', 'I₂', 'HI'][j], ink) +
+            t(319, y + 5, qty[j], j === 2 ? brick : pine, 16)
+          )
+        }) +
+        t(319, 24, '份数', gray, 13) +
+        (i < 2
+          ? arrow(229, 146, 333, 146, teal, 2.6) + (i ? arrow(333, 160, 288, 160, rust, 2.6) : '')
+          : arrow(229, 146, 333, 146, teal, 2.6) + arrow(333, 160, 229, 160, rust, 2.6)) +
+        t(272, 187, i < 2 ? '正速率 > 逆速率' : '正速率 = 逆速率', ink, 13) +
+        t(104, 198, 'H₂ + I₂  ⇌  2HI', ink, 15)
+      )
+    },
+    [
+      ['起始'],
+      [
+        '反应中',
+        '若氢气净消耗了两份，碘蒸气也净消耗两份，碘化氢增加四份。此时逆反应已经开始。箭头长短示意同一时刻正、逆速率的大小关系。',
+      ],
+      [
+        '平衡时',
+        '正、逆反应速率相等。取平衡浓度计算 $K=\\dfrac{c^2(\\ce{HI})}{c(\\ce{H2})c(\\ce{I2})}=\\dfrac{6^2}{2\\times2}=9$。这里各物质的体积因子恰好约掉。',
+      ],
+      [
+        '平衡后',
+        '分子在运动，正、逆反应仍在进行。相同时间里生成的 $\\ce{HI}$ 与消耗的一样多，所以各组分的浓度不变。',
+      ],
+    ],
+    213
+  )
+  const rocks = (x, y, tone) =>
+    rep(16, (j) => {
+      const row = j < 7 ? 0 : j < 12 ? 1 : j < 15 ? 2 : 3,
+        start = [0, 7, 12, 15][row]
+      return g(x + (j - start + row) * 15, y - row * 10, panel(0, 0, 16, 11, tone), ((j * 31) % 17) - 8)
+    })
+  const carbon = (x, y, a) =>
+    g(x, y, ball(-12, 0, 6, 'clay') + ball(0, 0, 7, 'slate') + ball(12, 0, 6, 'clay'), a)
+  workFigure(
+    'C10-2_0',
+    '恒温密闭容器内，两种固体共存，上方气相中有二氧化碳。两堆固体用标识色区分。',
+    (i) => {
+      return (
+        ampoule(29, 21, 302, 140, i === 2 ? fog : clear) +
+        rep(6, (n) => carbon(69 + n * 44, 49 + 13 * (n % 2), (n * 67) % 180)) +
+        tag(173, 97, i === 2 ? 'c(CO₂)' : 'CO₂(g)', i === 2 ? pine : ink, 14, 82) +
+        tint(i ? 0.42 : 1, rocks(53, 138, 'slate') + rocks(199, 138, 'ochre')) +
+        t(106, 181, 'CaCO₃(s)', edge, 14) +
+        t(254, 181, 'CaO(s)', edge, 14) +
+        (i === 1
+          ? rep(2, (k) => tag(105 + k * 150, 131, '纯固体', ink, 13, 70))
+          : i === 2
+            ? tag(175, 130, 'K = c(CO₂)', pine, 14, 117)
+            : '')
+      )
+    },
+    [
+      [
+        '先看状态符号',
+        '只要两种纯固体仍在，改变它们的用量不改变各自的活度，表达式中不列这两项。图中颜色只区分两堆固体。',
+      ],
+      ['再看气相', '唯一留下的是生成物 $\\ce{CO2}$，计量数为 $1$，所以 $K=c(\\ce{CO2})$，不用取倒数。'],
+    ],
+    197
+  )
+  const rod = (x, y, n, color, w = 26, h = 16) => rep(n, (k) => panel(x + w * k, y, w - 2, h, color))
+  workFigure(
+    'C10-2_1',
+    '起始时反应物各两摩尔，平衡时生成物一摩尔。每格表示 0.50 mol。',
+    (i) => {
+      return (
+        t(112, 26, 'A + B  ⇌  2C', ink, 16) +
+        tag(285, 26, '2 L 恒容', edge, 13, 101) +
+        t(112, 55, '起始 / mol', edge, 13) +
+        t(270, 55, '平衡 / mol', edge, 13) +
+        split(188, 44, 120) +
+        rep(3, (j) => {
+          const y = 69 + j * 34,
+            tone = ['azure', 'jade', 'ochre'][j]
+          return (
+            t(21, y + 13, 'ABC'[j]) +
+            (j === 2 ? t(103, y + 13, '0', gray) : rod(52, y, 4, tone)) +
+            (j === 2
+              ? rod(223, y, 2, tone) + t(303, y + 13, '1', brick)
+              : i
+                ? rod(223, y, 3, tone) +
+                  tint(0.24, rod(301, y, 1, tone)) +
+                  (i === 1 ? arrow(313, y - 2, 313, y + 18, rust, 2) : t(314, y + 13, '−½', brick, 13))
+                : t(264, y + 13, '？', gray))
+          )
+        }) +
+        (i === 2 ? label(176, 189, 'A 消耗了原来的 1/4', pine) : t(180, 188, '每格表示 0.50 mol', ink, 13))
+      )
+    },
+    [
+      [
+        '按计量数倒推',
+        '生成两格 $\\ce C$，需要各消耗一格 $\\ce A$ 和 $\\ce B$。每格是 $0.50\\ \\mathrm{mol}$。',
+      ],
+      [
+        '用自己的起始量作分母',
+        '$\\ce A$ 起始有四格，反应掉一格，转化率为 $1/4=25\\%$。本题用物质的量求比值即可。',
+      ],
+    ],
+    207
+  )
+  const no2 = (x, y, a = 0) =>
+    g(x, y, ball(-8, 6, 5, 'clay') + ball(8, 6, 5, 'clay') + ball(0, 1, 6, 'azure'), a)
+  const n2o4 = (x, y, a = 0) => g(x, y, l(-7, 0, 7, 0, ink, 3) + no2(-6, 0, 90) + no2(6, 0, -90), a)
+  workFigure(
+    'C10-2_2',
+    '把两摩尔四氧化二氮充入两升容器，每份分子符号代表一摩尔，仅表示数量关系。',
+    (i) => {
+      return (
+        t(111, 26, 'N₂O₄(g) ⇌ 2NO₂(g)', ink, 15) +
+        tag(282, 26, '转化率 50%', pine, 14, 105) +
+        ampoule(17, 53, 133, 110) +
+        n2o4(59, 89, 18) +
+        n2o4(105, 125, -23) +
+        t(84, 184, '起始 2 L', edge, 14) +
+        arrow(159, 108, 199, 108, ink) +
+        ampoule(210, 53, 133, 110, i ? '#f8dfc9' : clear) +
+        (i ? n2o4(252, 91, -36) + no2(304, 93, 25) + no2(279, 133, 146) : t(276, 114, '？', edge, 21)) +
+        (i === 2
+          ? t(276, 184, '各自除以 2 L', edge, 13) +
+            tag(180, 213, '0.5 mol/L N₂O₄   ·   1 mol/L NO₂', pine, 14, 254, fog)
+          : t(276, 184, i ? '1 mol 和 2 mol' : '平衡 2 L', edge, 14) +
+            sub(180, 211, '一个分子符号代表 1 mol'))
+      )
+    },
+    [
+      [
+        '先算平衡量',
+        '转化的一份 $\\ce{N2O4}$ 生成两份 $\\ce{NO2}$。平衡时剩余 $1\\ \\mathrm{mol}$ 的 $\\ce{N2O4}$，有 $2\\ \\mathrm{mol}$ 的 $\\ce{NO2}$。',
+      ],
+      [
+        '把量换成浓度',
+        '两种物质的量都除以 $2\\ \\mathrm L$。分子中的浓度要平方，所以体积不能约掉。代入得 $K=1^2/0.5=2$。',
+      ],
+    ],
+    230
+  )
+  workFigure(
+    'C10-2_3',
+    '氢气和碘蒸气发生可逆反应，起始时没有碘化氢。',
+    (i) => {
+      return (
+        t(114, 24, 'H₂ + I₂  ⇌  2HI', ink, 16) +
+        tag(289, 24, 'K = 4', pine, 15, 72, fog) +
+        rep(3, (j) => {
+          const x = 91 + 103 * j
+          return iodine(x - 17, 51, j) + t(x + 14, 57, ['H₂', 'I₂', 'HI'][j])
+        }) +
+        rep(i === 1 ? 3 : 2, (k) => {
+          const y = 69 + k * 36
+          return (
+            chip(6, y, 346, 30, k === 0 ? ice : k === 1 && i === 1 ? warm : fog) +
+            t(27, y + 20, k === 0 ? '初始' : k === 1 && i === 1 ? '变化' : '平衡', edge, 13) +
+            rep(3, (j) => {
+              const x = 92 + 103 * j
+              if (i === 2)
+                return (
+                  rod(x - 31, y + 6, (k ? [1, 4, 4] : [3, 6, 0])[j], ['azure', 'iris', 'ochre'][j], 11, 18) +
+                  (!k && j === 2 ? t(x, y + 20, '0') : '')
+                )
+              return t(
+                x,
+                y + 20,
+                (!k
+                  ? ['1', '2', '0']
+                  : !i
+                    ? ['？', '？', '？']
+                    : k === 1
+                      ? ['−x', '−x', '+2x']
+                      : ['1 − x', '2 − x', '2x'])[j],
+                k === 1 && i === 1 ? brick : ink
+              )
+            })
+          )
+        }) +
+        (i === 2
+          ? t(179, 162, '每格 1/3 mol，共 9 格', edge) + t(180, 185, 'H₂ 消耗 2 格，HI 占 4 格', pine)
+          : t(180, 191, '表中物质的量单位为 mol', edge, 13))
+      )
+    },
+    [
+      ['列三段式', '设消耗 $x\\ \\mathrm{mol}$ 氢气。由 $K=4$ 得 $(2x)^2=4(1-x)(2-x)$，解得 $x=2/3$。'],
+      [
+        '两个分母',
+        '起始氢气三格，反应掉两格，转化率 $2/3$。平衡时碘化氢四格，全部气体九格，摩尔分数 $4/9$。',
+      ],
+    ],
+    207
+  )
+  workFigure(
+    'C10-2_4',
+    '比较反应 CO 与水蒸气生成二氧化碳和氢气时的初始投料与平衡量。每格代表 0.50 mol。',
+    (i) => {
+      const qty = i === 2 ? [3, 3, 1, 9] : [2, 2, 2, 10]
+      return (
+        tag(
+          178,
+          23,
+          i === 2 ? '平衡时   Q = K = 1' : i ? '起始时   Q = 5 > K' : '起始投料   K = 1',
+          i === 1 ? brick : pine,
+          14,
+          171,
+          i === 1 ? warm : fog
+        ) +
+        rep(4, (j) => {
+          const y = 41 + j * 32
+          return (
+            t(37, y + 15, ['CO', 'H₂O', 'CO₂', 'H₂'][j], ink, 14) +
+            rod(70, y, qty[j], j < 2 ? 'jade' : 'ochre', 21, 19) +
+            t(310, y + 15, (qty[j] / 2).toFixed(1), j < 2 ? teal : brick) +
+            (i
+              ? arrow(336, y + (j < 2 ? 19 : 0), 336, y + (j < 2 ? 0 : 19), j < 2 ? teal : rust, 1.9, 7)
+              : '')
+          )
+        }) +
+        l(13, 99, 345, 99, light, 1.2) +
+        (i
+          ? t(180, 193, i === 1 ? '净反应向左，CO 增多' : '消耗一格 CO₂，补上一格 CO', pine, 14)
+          : t(180, 193, '物质的量 / mol，每格 0.50 mol', edge, 13))
+      )
+    },
+    [
+      [
+        '先判方向',
+        '写出浓度商。反应前后气体计量数之和相同，体积因子约去，初始 $Q=1\\times5/(1\\times1)=5$，大于 $K$，反应逆向进行。',
+      ],
+      [
+        '再列变化量',
+        '设逆反应消耗 $x\\ \\mathrm{mol}$ 二氧化碳，得 $(1-x)(5-x)=(1+x)^2$，解得 $x=0.50$。一氧化碳增至 $1.50\\ \\mathrm{mol}$。',
+      ],
+    ],
+    209
+  )
+})()
+;
+// work-freight.js
+'use strict'
+;(() => {
+  const {
+    ink,
+    edge,
+    gray,
+    light,
+    ivory,
+    white,
+    pine,
+    teal,
+    mint,
+    fog,
+    blue,
+    brick,
+    rust,
+    peach,
+    warm,
+    sun,
+    rep,
+    p,
+    l,
+    g,
+    f,
+    crisp,
+    tint,
+    r,
+    bulb,
+    t,
+    label,
+    tag,
+    chip,
+    dash,
+    arrow,
+    vec,
+    dim,
+    brace,
+    grid,
+    axis,
+    curve,
+    arc,
+    ball,
+    panel,
+    split,
+  } = islandInk
+  const { coast, pier, rail, cart, crate, belt } = inkMachines
+
+  // Positions use the centre of the load, treated as a particle. The velocity
+  // graph and the chalk marks share one clock. Friction is drawn separately.
+  const quay = (y = 94, x = 32, u = 328, h = 26) =>
+    coast(y + 17) +
+    rep(3, (n) => {
+      const a = x + ((u - x) * n) / 2
+      return crisp(
+        panel(a - 8, y + h - 1, 16, 13, 'slate') +
+          r(a - 11, y + h + 8, 22, 4, ink) +
+          r(a - 8, y + h + 1, 16, 2, gray)
+      )
+    }) +
+    belt(x, y, u, h) +
+    rep(5, (k) => g(x + 19 + (k * (u - x - 32)) / 4, y + h / 2, f('M-3 -5h3l5 5 -5 5h-3l5 -5Z', ivory)))
+  const chalk = (x, y) => crisp(r(x - 2, y, 4, 5, sun) + r(x - 1, y + 1, 2, 2, white))
+  const speed = (x, y, v, text, clr = teal, scale = 17) =>
+    vec(x, y, x + v * scale, y, text, x + v * scale * 0.5, y - 8, clr)
+  const lift = (x, y, tone = 'ochre') =>
+    crate(x, y, 40, 30, tone) +
+    crisp(r(x - 4, y - 18, 8, 8, ivory) + r(x - 2, y - 17, 2, 6, ink) + r(x + 1, y - 16, 2, 4, gray))
+  const shadow = (x, y) => tint(0.37, lift(x, y, 'slate'))
+  function raceGraph() {
+    return (
+      grid(53, 33, 270, 125, 50, 25) +
+      axis(53, 158, 327, 22, 't/s', '', 163) +
+      t(10, 16, 'v/(m·s⁻¹)', ink, 13, 'start') +
+      t(42, 173, '0') +
+      t(40, 63, 4, blue) +
+      rep(2, (k) => t(53 + 100 * (k + 1), 176, k + 1)) +
+      l(53, 58, 319, 58, blue, 2.8) +
+      p('M53 158L253 58H319', rust, 2.3, 'none', '6 3') +
+      dash(253, 58, 253, 158, rust) +
+      bulb(253, 58, 4.4, rust) +
+      label(300, 49, '带', blue) +
+      label(103, 149, '箱', brick) +
+      tag(245, 22, '刚好共速', pine, 13, 89)
+    )
+  }
+  const timeX = (t) => 35 + 21 * (t <= 2 ? t * t : 4 * (t - 1))
+  fieldFigure(
+    'P04-3',
+    '同一时刻，箱子和带面各走了多远？',
+    '带速为 $4\\ \\mathrm{m/s}$，箱子由静止开始，加速度大小为 $2\\ \\mathrm{m/s^2}$。看黄线和箱子底面中点，起初两者对齐。',
+    (i) => {
+      const x = timeX(i),
+        mark = 35 + 84 * i
+      return (
+        quay(94, 35, 324, 21) +
+        lift(x, 94) +
+        chalk(mark, 94) +
+        (i
+          ? speed(x, 55, Math.min(4, i * 2), Math.min(4, i * 2) + ' m/s', rust)
+          : tag(48, 48, '静止', brick)) +
+        speed(39, 25, 4, '带 4 m/s', blue) +
+        tag(299, 24, `${i} s`, ink, 14, 63) +
+        (i < 2 ? vec(x, 88, x + 60, 88, '摩擦力', x + 72, 82, teal) : tag(54, 83, '摩擦力为零', teal, 13)) +
+        (i
+          ? dash(x, 97, x, 141, rust) +
+            dash(mark, 99, mark, 180, blue) +
+            arrow(35, 141, x, 141, rust) +
+            arrow(35, 180, mark, 180, blue)
+          : dash(35, 99, 35, 180, ink)) +
+        t(12, 146, '箱', brick) +
+        t(12, 184, '带', blue) +
+        t(x + 6, 146, `${(x - 35) / 21} m`, brick, 14, 'start') +
+        t(mark + 6, 184, `${(mark - 35) / 21} m`, blue, 14, 'start') +
+        (i >= 2 ? dim(x, 161, mark, 161, gray) + tag((x + mark) / 2, 166, '差 4 m', ink, 12.5, 51) : '')
+      )
+    },
+    [
+      ['轻放'],
+      [
+        '1 秒',
+        '带面比箱子快。向右的摩擦力使箱子加速。这一秒箱子走了 $1\\ \\mathrm m$，黄线已经向右移动 $4\\ \\mathrm m$。',
+      ],
+      [
+        '2 秒',
+        '速度刚相等时，箱子只走了 $4\\ \\mathrm m$，黄线却走了 $8\\ \\mathrm m$。两者在地面上的位置不同。',
+      ],
+      [
+        '3 秒',
+        '后面这一秒，两者都向右移动了 $4\\ \\mathrm m$。水平带匀速，箱子不再需要水平力，间距也不再改变。',
+      ],
+    ],
+    199
+  )
+  workFigure(
+    'P04-3_0',
+    '比较水平传送带上物块与带面的速度。上方两箭头表示对地速度。',
+    (i) => {
+      const x = i === 2 ? 182 : 104
+      return (
+        quay(108) +
+        lift(x, 108) +
+        speed(x, 66, i === 2 ? 4 : 6, '物块', rust, 20) +
+        speed(x, 31, 4, '带', blue, 20) +
+        (i === 1
+          ? vec(x, 101, x - 58, 101, '摩擦力', 50, 94, pine) +
+            tag(182, 169, '滑动时，物块相对带面向右运动', brick, 14, 242)
+          : i === 2
+            ? tag(180, 166, '此后可一起匀速运动', pine, 14, 205) + label(87, 87, '无水平外力', pine, 13)
+            : t(180, 167, '物块比带快，正在减速', ink))
+      )
+    },
+    [
+      ['谁滑得快', '物块相对带面向右滑，带面对物块的滑动摩擦力向左。'],
+      ['共速以后', '若撤去水平摩擦力，物块仍以带速匀速前进。没有相对滑动的趋势，静摩擦力为零。'],
+    ],
+    185
+  )
+  workFigure(
+    'P04-3_1',
+    '物块轻放在向右匀速运动的水平带上。黄线是放置点当时对应的带面标记。',
+    (i) => {
+      if (i === 1) return raceGraph()
+      const y = 89
+      return (
+        quay(y) +
+        (i ? shadow(42, y) : '') +
+        lift(i ? 170 : 42, y) +
+        chalk(i ? 298 : 42, y) +
+        speed(50, 30, 4, '带 4 m/s', blue, 24) +
+        (i
+          ? speed(170, 49, 4, '箱 4 m/s', rust, 24) +
+            rep(3, (j) => dash(42 + j * 128, 93, 42 + j * 128, 145, j === 2 ? blue : gray)) +
+            brace(42, 143, 170, '箱走了 4 m', brick) +
+            brace(170, 143, 298, '再差 4 m', blue) +
+            t(298, 78, '黄线', blue)
+          : tag(270, 30, 'μ = 0.2', ink, 14, 87) +
+            label(91, 68, '静止', brick) +
+            dash(42, 94, 42, 150, rust) +
+            arrow(42, 148, 311, 148, gray, 1.6, 8, '6 4') +
+            label(173, 166, '物块对地的位移为多少？'))
+      )
+    },
+    [
+      ['读交点', '斜率是 $\\mu g=2\\ \\mathrm{m/s^2}$。箱子的速度从零增加到带速，用时 $2\\ \\mathrm s$。'],
+      [
+        '比位移',
+        '箱子的位移等于图线下方三角形的面积，是 $4\\ \\mathrm m$。黄线匀速前进了 $8\\ \\mathrm m$。',
+      ],
+    ],
+    190
+  )
+  workFigure(
+    'P04-3_2',
+    '物块从左端滑上长九米的水平传送带。',
+    (i) => {
+      const y = 90,
+        x = i === 0 ? 36 : i === 1 ? 164 : 324
+      return (
+        quay(y, 36, 324, 23) +
+        (i ? shadow(36, y) : '') +
+        (i === 2 ? shadow(164, y) : '') +
+        lift(x, y) +
+        speed(38, 28, 6, '带 6 m/s', blue, 14) +
+        (i === 2
+          ? speed(x - 84, 50, 6, '离开 6 m/s', rust, 14)
+          : speed(x, 49, i ? 6 : 2, i ? '共速 6 m/s' : '2 m/s', rust, 14)) +
+        (i
+          ? dash(164, y + 1, 164, 146, rust) +
+            brace(36, 140, 164, '加速 4 m', brick) +
+            brace(164, 140, 324, '余下 5 m', teal) +
+            t(100, 181, '1 s', brick) +
+            t(244, 181, i === 2 ? '5/6 s' : '匀速段', teal)
+          : tag(275, 29, 'μ = 0.4', ink, 14, 89) + brace(36, 148, 324, '9 m', ink))
+      )
+    },
+    [
+      [
+        '能否共速',
+        '先算从 $2\\ \\mathrm{m/s}$ 加速到 $6\\ \\mathrm{m/s}$ 的位移，得 $4\\ \\mathrm m$，小于带长。此刻物块还在带上。',
+      ],
+      [
+        '接上匀速段',
+        '前段用去 $1\\ \\mathrm s$。后段将剩余路程 $5\\ \\mathrm m$ 除以带速。两段时间相加得 $1.83\\ \\mathrm s$。',
+      ],
+    ],
+    195
+  )
+  workFigure(
+    'P04-3_3',
+    '物块从右端向左滑上向右运动的传送带。物块的位置按质点标出。',
+    (i) => {
+      const y = 98,
+        x = [324, 151.2, 228, 324][i]
+      return (
+        quay(y, 36, 324, 22) +
+        (i > 0 && i < 3 ? shadow(324, y) : '') +
+        (i > 1 ? shadow(151.2, y) : '') +
+        (i > 2 ? shadow(228, y) : '') +
+        lift(x, y) +
+        speed(38, 28, 4, '带 4 m/s', blue, 18) +
+        (i === 0
+          ? speed(324, 54, -6, '物块 6 m/s', rust, 18) +
+            tag(187, 28, 'μ = 0.3', ink, 14, 79) +
+            brace(36, 152, 324, '10 m', ink)
+          : i === 1
+            ? tag(151, 55, '速度为零', brick, 14, 82) + vec(x, 91, x + 68, 91, '摩擦力', 224, 85, pine)
+            : i === 2
+              ? speed(x, 55, 4, '共速 4 m/s', rust, 18)
+              : speed(x - 72, 55, 4, '离开 4 m/s', rust, 18)) +
+        (i
+          ? dash(151.2, 101, 151.2, 170, gray) +
+            arrow(324, 143, 151.2, 143, rust) +
+            label(237, 136, '先向左走 6 m', brick, 13) +
+            (i === 1
+              ? brace(36, 152, 151.2, '还差 4 m', gray)
+              : arrow(151.2, 167, 228, 167, teal) +
+                label(189, 185, '8/3 m', teal, 13) +
+                (i === 3 ? arrow(228, 167, 324, 167, blue) + label(276, 185, '10/3 m', blue, 13) : ''))
+          : '')
+      )
+    },
+    [
+      [
+        '会冲出左端吗',
+        '向右的加速度是 $3\\ \\mathrm{m/s^2}$。经过 $2\\ \\mathrm s$，物块向左走了 $6\\ \\mathrm m$。没有离带，且此刻摩擦力仍向右。',
+      ],
+      ['从静止折返', '物块再加速 $4/3\\ \\mathrm s$ 才与带共速。这一段向右走了 $8/3\\ \\mathrm m$。'],
+      [
+        '回到右端',
+        '折返点距右端 $6\\ \\mathrm m$。最后匀速走 $6-8/3=10/3\\ \\mathrm m$，用时 $5/6\\ \\mathrm s$。三段用时相加得 $4.17\\ \\mathrm s$。',
+      ],
+    ],
+    200
+  )
+  workFigure(
+    'P04-3_4',
+    '箱子滑上传送带时与离开时的速率。两种带速下箱子入带速率相同。',
+    (i) => {
+      if (!i)
+        return (
+          quay(104) +
+          lift(37, 104) +
+          shadow(324, 104) +
+          speed(37, 63, 8, '滑上 8 m/s', rust, 12) +
+          speed(264, 63, 5, '离开 5 m/s', rust, 12) +
+          speed(114, 26, 4, '原带速 4 m/s', blue, 12) +
+          brace(37, 156, 324, '带长 L', ink)
+        )
+      const x = 235
+      return (
+        grid(59, 32, 250, 152, 44, 19) +
+        axis(59, 184, 325, 21, 't/s', '', 189) +
+        t(12, 16, 'v/(m·s⁻¹)', ink, 13, 'start') +
+        f('M59 32L235 89V184H59Z', warm) +
+        l(59, 32, x, 89, rust, 3) +
+        bulb(x, 89, 4.6, rust) +
+        dash(x, 89, x, 184, rust) +
+        dash(59, 89, x, 89, rust) +
+        t(46, 37, '8', brick) +
+        t(46, 94, '5', brick) +
+        label(281, 70, '离带', brick) +
+        t(x, 203, '1.5', ink) +
+        l(59, 108, 307, 108, blue, 2.3) +
+        t(46, 113, '4', blue) +
+        label(282, 102, '原带速', blue, 13) +
+        (i === 2
+          ? l(59, 127, 307, 127, teal, 2.3) +
+            t(46, 132, '3', teal) +
+            label(282, 146, '新带速', teal, 13) +
+            t(157, 25, '箱始终更快', brick)
+          : label(145, 150, '面积 9.75 m', brick, 14)) +
+        t(46, 201, '0', ink)
+      )
+    },
+    [
+      [
+        '先确认滑动',
+        '离带时箱速仍大于原带速，箱子一直减速。减速用时 $1.5\\ \\mathrm s$，图线下梯形的面积就是带长。',
+      ],
+      [
+        '再调低带速',
+        '新带速线还在箱速线下方。滑动摩擦力大小和方向都不变，减速过程不变，因此仍以 $5\\ \\mathrm{m/s}$ 离开。',
+      ],
+    ],
+    216
+  )
+  const track = (fun, i = 1) => curve(fun, 0, i, rust, 2.2, 48, '5 3')
+  const supply = (x, y, k = 1) =>
+    g(x, y, crate(0, 9, 25, 18, 'ochre') + crisp(r(-2, -5, 4, 10, ivory) + r(-5, -2, 10, 4, ivory)), 0, k)
+  const quad = (x, y) =>
+    g(
+      x,
+      y,
+      crisp(
+        rep(2, (j) => {
+          const a = j ? 24 : -24
+          return (
+            r(a - 14, -15, 28, 2, teal) +
+            r(a - 2, -17, 4, 8, ink) +
+            panel(a - 4, -12, 8, 8, 'slate') +
+            r(a - 3, -11, 6, 2, j ? sun : peach)
+          )
+        }) +
+          r(-25, -6, 50, 4, ink) +
+          r(-16, -6, 32, 1, light) +
+          panel(-13, -9, 26, 13, 'slate') +
+          r(-7, -8, 15, 7, ivory) +
+          r(7, -5, 4, 3, mint) +
+          r(-4, 3, 8, 4, ink) +
+          r(-2, 5, 4, 2, blue)
+      )
+    )
+  const stilt = (x, y, h) =>
+    crisp(
+      r(0, y, x, h, edge) +
+        r(0, y + 4, x - 4, h - 4, gray) +
+        r(0, y + 8, x - 12, h - 8, '#7b9390') +
+        rep(
+          Math.floor(h / 22),
+          (n) => r(x - 8, y + n * 22 + 10, 7, 5, light) + r(0, y + n * 22 + 14, x - 11, 2, edge)
+        )
+    ) + rail(0, y, x, 9)
+  workFigure(
+    'P05-2_0',
+    '甲水平抛出，乙由静止释放。两球从同一高度同时开始运动。',
+    (i) => {
+      if (i === 2)
+        return (
+          split(163, 18, 154) +
+          rep(2, (k) => {
+            const x = k ? 221 : 69
+            return (
+              t(x, 26, k ? '甲 · 平抛' : '乙 · 自由落体', ink) +
+              ball(x, 58, 8, k ? 'clay' : 'azure') +
+              arrow(x, 58, x, 150, blue, 2.6) +
+              label(x - 25, 108, 'gt', blue) +
+              (k
+                ? arrow(x, 58, x + 64, 58, teal, 2.6) +
+                  label(x + 33, 48, 'v₀', pine) +
+                  dash(x + 64, 58, x + 64, 150, teal) +
+                  dash(x, 150, x + 64, 150, blue) +
+                  arrow(x, 58, x + 64, 150, rust, 2.8) +
+                  label(304, 105, '合速度', brick, 13)
+                : '')
+            )
+          }) +
+          t(177, 185, '两球落地前一瞬的速度', ink)
+        )
+      const fall = (z) => [122 + 192 * z, 47 + 112 * z * z]
+      return (
+        coast(166) +
+        pier(0, 166, 360, 18) +
+        dash(29, 47, 330, 47) +
+        (i
+          ? track(fall) +
+            dash(52, 47, 52, 159, blue, 2) +
+            rep(3, (j) => {
+              const tau = (j + 1) / 3,
+                [x, y] = fall(tau)
+              return dash(52, y, x, y, gray) + ball(52, y, 6, 'azure') + ball(x, y, 6, 'clay')
+            }) +
+            tag(293, 83, '同一时刻', ink, 13)
+          : '') +
+        label(50, 26, '乙', blue) +
+        ball(52, 47, 7, 'azure') +
+        label(120, 26, '甲', brick) +
+        ball(122, 47, 7, 'clay') +
+        vec(130, 47, 210, 47, 'v₀', 174, 35, rust)
+      )
+    },
+    [
+      ['逐帧对齐', '两球竖直初速度都为零，加速度都是重力加速度。任取同一时刻，两球的高度都相同。'],
+      ['落地速率', '落地前两球的向下分速度都是 $gt$。甲还保留水平分速度 $v_0$，所以甲的合速度更大。'],
+    ],
+    198
+  )
+  workFigure(
+    'P05-2_1',
+    '补给箱从高二十米的平台水平飞出。用箱子中心标记运动位置，忽略箱子大小。',
+    (i) => {
+      const pos = (z) => [127 + 84 * z, 42 + 140 * z * z]
+      return (
+        coast(182) +
+        pier(0, 182, 360, 14) +
+        stilt(115, 51, 131) +
+        supply(127, 42) +
+        vec(143, 42, 218, 42, '6 m/s', 181, 30, rust) +
+        dash(127, 42, 127, 182, blue) +
+        dim(71, 42, 71, 182, ivory) +
+        tag(71, 112, '20 m', blue, 14, 52) +
+        (i
+          ? track(pos) +
+            ball(...pos(0.5), 4, 'ochre') +
+            bulb(...pos(1), 4.5, rust) +
+            dash(127, 77, 169, 77, gray) +
+            label(197, 76, '1 s', brick, 13) +
+            label(242, 171, '2 s', brick) +
+            (i === 1
+              ? dim(257, 42, 257, 77, blue) +
+                label(288, 64, '5 m', blue) +
+                dim(257, 77, 257, 182, blue) +
+                label(289, 134, '15 m', blue)
+              : brace(127, 205, 211, '12 m', brick) +
+                dash(211, 186, 211, 208, gray) +
+                dash(127, 182, 127, 208, gray) +
+                tag(272, 97, '每秒向右 6 m', pine, 13))
+          : tag(248, 144, '射程待求', ink))
+      )
+    },
+    [
+      [
+        '看落差',
+        '第 $1\\ \\mathrm s$ 内下落 $5\\ \\mathrm m$。下落高度与时间的平方成正比，落差为四倍时，时间变为两倍。',
+      ],
+      [
+        '算射程',
+        '竖直落下 $20\\ \\mathrm m$ 恰好用 $2\\ \\mathrm s$。用相同的飞行时间算水平位移，得 $12\\ \\mathrm m$。',
+      ],
+    ],
+    236
+  )
+  workFigure(
+    'P05-2_2',
+    '连续等时间间隔拍到的三个位置，第一帧不是抛出点。图中横、纵比例相同。',
+    (i) => {
+      const t0 = 62,
+        x0 = 64,
+        dx = 96,
+        frame = (z) => [x0 + z * dx, t0 + 16 * z * (2 + z)]
+      return (
+        chip(12, 9, 269, 204, '#e4f1ea') +
+        grid(16, 14, 256, 192, 16, 16, '#c0d9cc') +
+        rep(17, (k) => crisp(r(16 + k * 16, 10, 8, 3, edge) + r(16 + k * 16, 209, 8, 3, edge))) +
+        rep(2, (j) => {
+          const a = x0 + j * dx,
+            b = t0 + 16 * j * (2 + j)
+          return (
+            dash(a, b, a, 44, edge) +
+            brace(a, 39, a + dx, i === 2 ? '0.10 s' : '0.30 m', i === 2 ? teal : ink, -7) +
+            dash(a, b, 293, b, gray) +
+            dim(296, b, 296, b + 48 + j * 32, blue) +
+            label(325, b + 28 + 16 * j, ['0.15 m', '0.25 m'][j], blue, 13)
+          )
+        }) +
+        dash(256, 190, 256, 44, gray) +
+        dash(256, 190, 293, 190, gray) +
+        (i
+          ? track(frame, 2) +
+            (i === 1
+              ? l(293, 158, 276, 158, teal, 2) +
+                l(291, 110, 291, 158, teal, 4) +
+                l(291, 158, 291, 190, rust, 4) +
+                label(99, 176, '多落下 0.10 m', brick)
+              : vec(64, 62, 160, 62, '3 m/s', 108, 84, teal))
+          : '') +
+        rep(3, (j) => {
+          const [x, y] = frame(j)
+          return ball(x, y, 7, 'clay') + label(x - 15, y + 6, '甲乙丙'[j], ink, 13)
+        })
+      )
+    },
+    [
+      [
+        '比较相邻落差',
+        '把第一段落差平移到第二段。第二段多出的 $0.10\\ \\mathrm m$ 等于 $gT^2$，所以两帧相隔 $0.10\\ \\mathrm s$。',
+      ],
+      [
+        '回到水平方向',
+        '水平方向没有加速度。无论从哪帧开始，$0.10\\ \\mathrm s$ 都向右移动 $0.30\\ \\mathrm m$，初速度大小为 $3\\ \\mathrm{m/s}$。',
+      ],
+    ],
+    225
+  )
+  workFigure(
+    'P05-2_3',
+    '从斜面顶端水平抛出小球，斜面向右下方延伸。用球心代表质点。',
+    (i) => {
+      const at = (z) => [45 + 192 * z, 42 + 144 * z * z],
+        a = (180 * Math.atan(0.75)) / Math.PI
+      if (i === 2)
+        return (
+          split(178, 10, 182) +
+          t(87, 26, '顶端到落点', ink) +
+          t(260, 26, '碰前速度', ink) +
+          f('M27 67H155V163Z', fog) +
+          arrow(27, 67, 155, 67, teal) +
+          arrow(155, 67, 155, 163, blue) +
+          arrow(27, 67, 155, 163, rust, 2.5) +
+          label(91, 57, '9.6 m', teal) +
+          label(129, 105, '7.2 m', blue, 13) +
+          label(57, 122, '12 m', brick) +
+          arc(27, 67, 37, 0, a) +
+          label(75, 87, 'θ') +
+          arrow(202, 67, 282, 67, teal) +
+          arrow(282, 67, 282, 187, blue) +
+          arrow(202, 67, 282, 187, rust, 2.5) +
+          label(242, 57, '8 m/s', teal) +
+          label(319, 128, '12 m/s', blue, 13) +
+          arc(202, 67, 31, 0, 56.31) +
+          label(240, 92, 'α') +
+          t(88, 210, 'tan θ = 0.75', brick) +
+          t(265, 210, 'tan α = 1.5', brick)
+        )
+      return (
+        coast(204) +
+        f('M0 42H45L277 216H0Z', '#829d8e') +
+        f('M0 61H45L248 216H0Z', '#48685f') +
+        rep(6, (j) =>
+          crisp(r(2 + j * 17, 102 + j * 19, 37, 3, '#527970') + r(j * 17 + 15, 119 + j * 18, 14, 5, edge))
+        ) +
+        l(45, 42, 277, 216, ink, 2.5) +
+        ball(45, 42, 7, 'clay') +
+        vec(54, 42, 131, 42, '8 m/s', 91, 29, rust) +
+        label(94, 181, 'tan θ = 0.75', ivory, 14, 'middle', '#48685f') +
+        (i
+          ? track(at) +
+            dash(132, 42, 237, 42, teal) +
+            dash(237, 42, 237, 186, blue) +
+            dim(45, 14, 237, 14, edge) +
+            label(194, 20, '9.6 m', pine) +
+            label(279, 118, '7.2 m', blue) +
+            bulb(237, 186, 4.5, rust) +
+            label(288, 188, '1.2 s', brick) +
+            g(119, 132, t(0, 0, '12 m', ivory), a)
+          : arc(45, 42, 40, 0, a, edge) + label(99, 64, 'θ') + tag(252, 128, '落点在斜面上', ink))
+      )
+    },
+    [
+      [
+        '落点约束',
+        '从顶端到落点，竖直位移与水平位移之比是 $0.75$。设 $5t^2=0.75\\times 8t$，排除出发时刻，得 $t=1.2\\ \\mathrm s$。',
+      ],
+      [
+        '辨别两个角',
+        '位移三角形给出斜面距离 $12\\ \\mathrm m$。速度三角形用末速度分量，$\\tan\\alpha=v_y/v_x=12/8$，不能用斜面倾角代替。',
+      ],
+    ],
+    225
+  )
+  workFigure(
+    'P05-2_4',
+    '释放时小车在无人机正下方前方十二米。按小车位置标线计水平位移。车高可忽略，竖直比例压缩。',
+    (i) => {
+      const loc = (z) => [65 + 240 * z, 57 + 99 * z * z]
+      return (
+        coast(184) +
+        rail(0, 184, 360, 11) +
+        quad(65, 41) +
+        supply(65, 57, 0.84) +
+        speed(112, 32, i === 2 ? 8 : 4, i === 2 ? '8 m/s' : '无人机', rust, i === 2 ? 16 : 18) +
+        dash(65, 66, 65, 184, gray) +
+        dim(36, 57, 36, 184, blue) +
+        label(36, 125, '45 m', blue) +
+        (i
+          ? track(loc) +
+            ball(...loc(1 / 3), 4, 'ochre') +
+            ball(...loc(2 / 3), 4, 'ochre') +
+            rep(2, (k) => dash(145 + k * 80, loc((k + 1) / 3)[1], 145 + k * 80, 184, gray)) +
+            tag(279, 48, '飞行 3 s', pine) +
+            tint(0.35, cart(185, 184, 'slate', '', 0.73)) +
+            cart(305, 184, 'jade', '', 0.73) +
+            supply(305, 156, 0.86) +
+            dash(305, 155, 305, 203, rust) +
+            (i === 2 ? arrow(65, 229, 305, 229, rust) + label(185, 247, '补给包走了 24 m', brick) : '')
+          : cart(185, 184, 'jade', '', 0.73) + speed(185, 147, 4, '小车 4 m/s', teal, 16)) +
+        dash(65, 185, 65, 205, gray) +
+        dash(185, 185, 185, 205, gray) +
+        brace(65, 202, 185, '原距 12 m', ink) +
+        (i ? brace(185, 202, 305, '车走 12 m', pine) : '')
+      )
+    },
+    [
+      [
+        '先算车走多远',
+        '补给包自由下落 $45\\ \\mathrm m$ 用时 $3\\ \\mathrm s$。同一时间，小车已经向前驶出 $4\\times3=12\\ \\mathrm m$。',
+      ],
+      [
+        '对齐落点',
+        '补给包先要补上原来的距离，还要赶上这三秒小车走的距离。水平共飞 $24\\ \\mathrm m$，无人机速率为 $8\\ \\mathrm{m/s}$。',
+      ],
+    ],
+    259
+  )
+})()
 ;
 // exam-c-analysis.js
 'use strict'
@@ -19951,6 +21738,5682 @@ handlers.showWork = (el) => {
     ],
     190
   )
+})()
+;
+// work-structure.js
+'use strict'
+// The island laboratory notebooks. A question receives its own unannotated
+// view. Only a submitted attempt can add the working or the final result.
+;(() => {
+  const {
+    ink,
+    edge,
+    gray,
+    line,
+    ivory,
+    white,
+    pine,
+    teal,
+    mint,
+    fog,
+    ice,
+    blue,
+    sea,
+    brick,
+    orange,
+    warm,
+    honey,
+    sun,
+    plum,
+    lilac,
+    light,
+    rep,
+    p,
+    l,
+    o,
+    g,
+    f,
+    crisp,
+    group,
+    tint,
+    r,
+    t,
+    chip,
+    arrow,
+    dim,
+    curve,
+    ball,
+    panel,
+    shelf,
+    pixels,
+    pal,
+    tag,
+    dash,
+    grid,
+    xy,
+    arc,
+    bulb,
+    tile,
+    label,
+    split,
+    dot,
+    ellipse,
+  } = islandInk
+  const tex = String.raw
+  const txt = (x, y, text, color = ink, size = 15) => t(x, y, text, color, size, 'middle', 620)
+  const sup = (n) =>
+    String(n)
+      .split('')
+      .map((c) => (c === '-' ? '⁻' : '⁰¹²³⁴⁵⁶⁷⁸⁹'[+c]))
+      .join('')
+  const desc = (s) => '<desc>' + esc(s) + '</desc>'
+
+  // Recessed labels and brass retaining screws. The glyphs stay on the
+  // same coordinate system as the data, outside the pixel-snapped groups.
+  const screw = (x, y) =>
+    crisp(
+      r(x - 2, y - 2, 5, 5, ink) +
+        r(x - 1, y - 1, 3, 3, honey) +
+        r(x - 1, y, 3, 1, '#6f5037') +
+        r(x - 1, y - 1, 2, 1, '#fff2af')
+    )
+  const lcd = (cx, cy, w, msg, color = ink, size = 15) =>
+    crisp(chip(cx - w / 2, cy - 12, w, 24, color) + r(cx - w / 2 + 2, cy - 11, w - 4, 1, '#8ebdb1')) +
+    txt(cx, cy + 5, msg, ivory, size)
+  function badge(cx, cy, symbol, caption = '', color = 'slate', w = 70, h = 57) {
+    const [wall, lowlit, , flash, paper] = pal(color)
+    const left = cx - w / 2,
+      top = cy - h / 2
+    return (
+      panel(left, top, w, h, color, 4) +
+      crisp(
+        chip(left + 5, top + 5, w - 11, h - 11, wall) +
+          chip(left + 6, top + 6, w - 13, h - 13, ivory) +
+          r(left + 7, top + 6, w - 15, 2, paper) +
+          r(left + 7, top + 8, 3, h - 18, paper) +
+          r(left + w - 10, top + 7, 2, h - 15, flash) +
+          r(left + w - 12, top + h - 11, 2, 3, lowlit)
+      ) +
+      txt(cx, cy + (caption ? -5 : 6), symbol, wall, caption && h < 60 ? 17 : 19) +
+      (caption ? txt(cx, cy + 16, caption, wall, 14) : '')
+    )
+  }
+
+  function strip(x, y, width, rows, values, accent = () => false, height = 29) {
+    const total = values.reduce((a, b) => a + b, 0)
+    const widths = values.map((n) => (n * width) / total)
+    return rows
+      .map((row, i) => {
+        let at = x
+        return row
+          .map((item, j) => {
+            const w = widths[j],
+              emph = accent(i, j)
+            const even = i % 2 === 0
+            const bg = emph ? '#ffe9bf' : !i ? '#d5e7df' : even ? '#ebf3ee' : ivory
+            const text = emph ? '#923917' : !i ? pine : ink
+            const cell =
+              r(at, y + i * height, w, height, bg) +
+              r(at, y + (i + 1) * height - 1, w, 1, '#b5d4cb') +
+              txt(at + w / 2, y + (i + 0.5) * height + 5, item, text, 15)
+            at += w
+            return cell
+          })
+          .join('')
+      })
+      .join('')
+  }
+
+  // Equal-energy orbitals within one subshell. A question mark denotes
+  // missing information. A solved, empty orbital has no mark at all.
+  function rack(cx, y, n, e, w = 35, h = 37, emphasis = false) {
+    const dx = w + 3
+    const unknown = e == null
+    const count = (j) => (unknown ? null : Number(e > j) + Number(e > n + j))
+    const x0 = cx - ((n - 1) * dx) / 2
+    return group(
+      crisp(
+        chip(x0 - w / 2 - 3, y - 4, n * dx + 3, h + 8, ink, 3) +
+          r(x0 - w / 2 - 1, y - 2, n * dx - 1, h + 4, '#738f91')
+      ) +
+        rep(n, (j) => {
+          const x = x0 + j * dx,
+            q = count(j)
+          const mark = emphasis && q === 1
+          return group(
+            crisp(
+              r(x - w / 2, y, w, h, ink) +
+                r(x - w / 2 + 1.6, y + 1.6, w - 3.2, h - 3.2, mark ? '#ffedc5' : ivory) +
+                r(x - w / 2 + 2, y + 2, w - 4, 2, mark ? honey : '#c7dbd3')
+            ) +
+              (unknown
+                ? txt(x, y + h / 2 + 5, '？', gray, 16)
+                : q === 0
+                  ? ''
+                  : q === 1
+                    ? arrow(x, y + h - 6, x, y + 6, blue, 2.4, 8)
+                    : arrow(x - w * 0.17, y + h - 6, x - w * 0.17, y + 6, blue, 2.2, 7) +
+                      arrow(x + w * 0.17, y + 6, x + w * 0.17, y + h - 6, brick, 2.2, 7)),
+            'data-electrons="' + (unknown ? '?' : q) + '"'
+          )
+        }),
+      'data-orbitals="' + n + '"'
+    )
+  }
+
+  // A row of isolated transition-metal orbitals. Keep 4s separate from
+  // the five 3d boxes, with no claim about their relative energy.
+  const dsRack = (x, y, d, s, size = 31, highlight = false) =>
+    rack(x, y, 5, d, size, 36, highlight) + rack(x + 3 * (size + 3) + 15, y, 1, s, size, 36, highlight)
+  const dsHead = (x, y, size = 31) => txt(x, y, '3d', edge) + txt(x + 3 * (size + 3) + 15, y, '4s', edge)
+  function shellTabs(y, counts, active = -1) {
+    return rep(4, (i) => {
+      const center = 54 + 84 * i
+      return badge(
+        center,
+        y,
+        ['K', 'L', 'M', 'N'][i],
+        counts[i] === null ? '？' : counts[i] + ' e⁻',
+        i === active ? 'ochre' : 'slate',
+        72,
+        62
+      )
+    })
+  }
+
+  {
+    function iron(i) {
+      const d = [6, 6, 6, 5][i],
+        s = Math.max(0, 2 - i),
+        singles = 10 - d + (s === 1 ? 1 : 0)
+      const symbol = ['Fe', 'Fe⁺', 'Fe²⁺', 'Fe³⁺'][i]
+      return (
+        desc(symbol + ' 的 3d 轨道有 ' + d + ' 个电子，4s 轨道有 ' + s + ' 个。') +
+        badge(55, 42, symbol, 26 - i + ' e⁻', i ? 'azure' : 'sand', 81, 68) +
+        panel(106, 8, 240, 68, 'slate', 4) +
+        lcd(226, 29, 215, '[Ar] 3d' + sup(d) + (s ? ' 4s' + sup(s) : '')) +
+        crisp(
+          chip(118, 48, 215, 20, ink) +
+            rep(8, (k) => {
+              const lit = k < d + s,
+                x = 125 + k * 25
+              return (
+                r(x, 51, 22, 14, lit ? mint : '#557675') +
+                r(x + 2, 52, 16, 2, lit ? '#dcffe8' : '#779896') +
+                r(x + 18, 53, 2, 10, lit ? '#3cad96' : '#516b6b')
+              )
+            })
+        ) +
+        txt(180, 98, '每格亮灯表示 [Ar] 之外的一个电子', edge, 14) +
+        dsHead(145, 125, 39) +
+        dsRack(145, 138, d, s, 39, true) +
+        txt(180, 205, '3d 和 4s 共有 ' + singles + ' 个未成对电子', pine, 15)
+      )
+    }
+    fieldFigure(
+      'C13-1',
+      '从铁原子到孤立的铁离子',
+      tex`基态铁原子为 $[\mathrm{Ar}]\,3d^64s^2$。每个方框是一个轨道，每支箭头代表一个电子。五个 $3d$ 轨道先各占一个电子，第六个才配对。`,
+      iron,
+      [
+        ['Fe'],
+        [
+          'Fe⁺',
+          tex`失去第一个电子时，先从最外层 $4s$ 移去一个。$3d$ 中仍有四个未成对电子，$4s$ 新留下一个单电子。`,
+        ],
+        [
+          'Fe²⁺',
+          tex`再移去余下的一个 $4s$ 电子，得到 $[\mathrm{Ar}]\,3d^6$。现在 $4s$ 空着，只有 $3d$ 中还有四个未成对电子。`,
+        ],
+        [
+          'Fe³⁺',
+          tex`第三个电子才从 $3d$ 移去。孤立的基态 $\ce{Fe^3+}$ 为 $[\mathrm{Ar}]\,3d^5$，五个等能轨道各有一个自旋平行的电子。`,
+        ],
+      ],
+      220
+    )
+
+    workFigure(
+      'C13-1_0',
+      '氮原子基态电子排布为 1s² 2s² 2p³。用方框记录各轨道的占据情况。',
+      (i) => {
+        const mid = [42, 117, 251]
+        return (
+          badge(44, 42, 'N', '', 'jade', 58, 51) +
+          txt(209, 35, '基态原子　1s² 2s² 2p³', ink, 17) +
+          txt(209, 60, '一个方格对应一个轨道', edge, 14) +
+          rep(
+            3,
+            (j) =>
+              txt(mid[j], 94, ['1s', '2s', '2p'][j], edge, 16) +
+              rack(
+                mid[j],
+                107,
+                j === 2 ? 3 : 1,
+                !i ? null : j === 2 ? (i === 1 ? null : 3) : 2,
+                44,
+                43,
+                i === 2
+              )
+          ) +
+          txt(
+            180,
+            184,
+            [
+              '记录各轨道中的电子，再数单电子',
+              '1s、2s 各有一对自旋相反的电子',
+              '2p 三个轨道各有一支箭头，共 3 个',
+            ][i],
+            i === 2 ? brick : pine,
+            14
+          )
+        )
+      },
+      [
+        [
+          '排 1s、2s',
+          tex`每个 $s$ 能级只有一个轨道。同一格内两个电子自旋相反，$1s^2$ 和 $2s^2$ 都没有单电子。`,
+        ],
+        [
+          '数 2p',
+          tex`$2p^3$ 的三个电子先分占三个等能轨道，自旋平行。三个轨道都只出现一支箭头，故未成对电子数为 3。`,
+        ],
+      ],
+      199
+    )
+
+    workFigure(
+      'C13-1_1',
+      '铁的原子序数是 26。由基态铁原子得到基态孤立 Fe²⁺。',
+      (i) => {
+        const after = i === 2
+        const d = i ? 6 : null,
+          s = i ? (after ? 0 : 2) : null
+        const center = 143,
+          size = 39
+        return (
+          badge(54, 40, 'Fe', 'Z = 26', 'sand', 79, 63) +
+          arrow(105, 39, 251, 39, teal, 2.3, 9) +
+          txt(178, 25, '失去 2 e⁻', edge, 14) +
+          badge(301, 40, 'Fe²⁺', i ? '24 e⁻' : '？ e⁻', 'azure', 80, 63) +
+          dsHead(center, 102, size) +
+          dsRack(center, 115, d, s, size) +
+          (i === 1 ? r(261.5, 158, 45, 3, brick) : '') +
+          txt(
+            180,
+            186,
+            ['Fe²⁺　[Ar] 之外怎样排布？', 'Fe　[Ar] 3d⁶ 4s²', 'Fe²⁺　[Ar] 3d⁶，4s 已空'][i],
+            pine,
+            16
+          )
+        )
+      },
+      [
+        [
+          '从原子出发',
+          tex`先按 26 个电子写出铁原子的基态排布 $[\mathrm{Ar}]\,3d^64s^2$。成离子时先看最外层 $4s$。`,
+        ],
+        [
+          '移去两电子',
+          tex`两个 $4s$ 电子恰好都被移去，$3d$ 的占据情况保持不变。$\ce{Fe^2+}$ 为 $[\mathrm{Ar}]\,3d^6$，共有 $18+6=24$ 个电子。`,
+        ],
+      ],
+      201
+    )
+
+    workFigure(
+      'C13-1_2',
+      '铬和铜两种基态原子的原子序数分别为 24、29。比较未成对电子数。',
+      (i) => {
+        return (
+          dsHead(176, 24, 32) +
+          rep(2, (j) => {
+            const y = 37 + 72 * j,
+              d = j ? 10 : 5
+            return (
+              badge(46, y + 18, j ? 'Cu' : 'Cr', j ? 'Z = 29' : 'Z = 24', j ? 'sand' : 'iris', 69, 57) +
+              dsRack(176, y, i ? d : null, i ? 1 : null, 32, i === 2)
+            )
+          }) +
+          txt(
+            180,
+            183,
+            ['只比较 [Ar] 之外的电子', 'Cr 为 3d⁵ 4s¹，Cu 为 3d¹⁰ 4s¹', '未成对电子数相差 6 − 1 ＝ 5'][i],
+            i === 2 ? brick : pine,
+            15
+          )
+        )
+      },
+      [
+        ['核对基态', tex`铬和铜的 $4s$ 都只有一个电子。铬的 $3d^5$ 半充满，铜的 $3d^{10}$ 全充满。`],
+        ['只数单占格', tex`铬的五个 $3d$ 轨道和一个 $4s$ 轨道都单占。铜只有 $4s$ 轨道单占。相差 $6-1=5$。`],
+      ],
+      200
+    )
+
+    workFigure(
+      'C13-1_3',
+      '第四周期元素 X 的基态孤立 X³⁺ 为 [Ar] 3d⁵。比较 X²⁺、X³⁺。',
+      (i) => {
+        if (i < 2)
+          return (
+            txt(180, 25, '第四周期元素 X　孤立离子') +
+            strip(
+              15,
+              43,
+              330,
+              [
+                ['粒子', '电子数', '基态排布'],
+                ['X³⁺', i ? 23 : '？', '[Ar] 3d⁵'],
+                ['X²⁺', i ? 24 : '？', '？'],
+                ['X', i ? 26 : '？', '？'],
+              ],
+              [75, 82, 158],
+              (row, col) => i && col === 1 && row > 0,
+              31
+            ) +
+            txt(180, 197, i ? 'X 的核电荷数为 23 ＋ 3 ＝ 26' : '从正三价离子逐步补回电子', pine)
+          )
+        return (
+          txt(180, 24, 'Fe　[Ar] 3d⁶ 4s²') +
+          txt(172, 52, '3d 轨道', edge) +
+          txt(306, 52, '单电子', edge) +
+          rep(2, (j) => {
+            const y = 66 + 61 * j
+            return (
+              txt(42, y + 22, j ? 'Fe³⁺' : 'Fe²⁺') +
+              rack(172, y, 5, j ? 5 : 6, 37, 37, i === 3) +
+              txt(306, y + 22, i === 3 ? (j ? '5 个' : '4 个') : '？', i === 3 ? brick : edge)
+            )
+          }) +
+          txt(180, 198, i === 2 ? '两种离子的 4s 均为空' : '从 3d⁶ 失去一个电子后成为 3d⁵', pine, 14)
+        )
+      },
+      [
+        ['反推元素', tex`$\ce{X^3+}$ 含 $18+5=23$ 个电子。原子比三价阳离子多三个电子，原子序数为 26，即铁。`],
+        [
+          '写出排布',
+          tex`铁原子为 $[\mathrm{Ar}]\,3d^64s^2$。先失两个 $4s$ 电子得到 $\ce{Fe^2+}$，再失一个 $3d$ 电子得到 $\ce{Fe^3+}$。`,
+        ],
+        [
+          '比较单占',
+          tex`孤立基态 $\ce{Fe^2+}$ 的五格中有一格成对，余下四格单占。$\ce{Fe^3+}$ 刚好半充满，五格全都单占。`,
+        ],
+      ],
+      214
+    )
+
+    workFigure(
+      'C13-1_4',
+      '第四周期基态原子 X 的最外层、次外层电子数分别是 2、13。求元素和 X²⁺ 的单电子数。',
+      (i) => {
+        return (
+          txt(180, 24, '基态原子 · 从内到外的电子层') +
+          shellTabs(71, i ? [2, 8, 13, 2] : [null, null, 13, 2], i === 2 ? 2 : 3) +
+          (i === 2
+            ? txt(180, 129, 'Mn²⁺　[Ar] 3d⁵', pine, 16) +
+              rack(180, 143, 5, 5, 41, 36, true) +
+              txt(180, 206, '五个轨道各有一个电子', brick)
+            : txt(180, 141, i ? '原子序数 2 ＋ 8 ＋ 13 ＋ 2 ＝ 25' : 'K 层和 L 层还有多少电子？', pine) +
+              txt(180, 179, i ? 'Mn　第三层为 3s² 3p⁶ 3d⁵' : '第四周期　X → X²⁺', edge))
+        )
+      },
+      [
+        [
+          '补齐内层',
+          tex`第四周期基态原子的前两层有 2、8 个电子。总数为 25，对应锰。第三层的 13 个电子中有 $13-8=5$ 个在 $3d$。`,
+        ],
+        [
+          '移去最外层',
+          tex`锰的最外层为 $4s^2$。移去这两个电子，得到 $[\mathrm{Ar}]\,3d^5$。孤立基态 $\ce{Mn^2+}$ 有 5 个未成对电子。`,
+        ],
+      ],
+      221
+    )
+  }
+
+  {
+    // Successive ionisation energies, kJ/mol, rounded to nearest integer.
+    // Source for the plotted data: Royal Society of Chemistry, Periodic Table.
+    const values = [
+      [496, 4562, 6910, 9543],
+      [738, 1451, 7733, 10543],
+      [578, 1817, 2745, 11577],
+    ]
+    const level = ['I₁', 'I₂', 'I₃', 'I₄']
+    const first = ['Na', 'Mg', 'Al']
+    function levelBars(x, y, w, h, track, selected = -1) {
+      const y0 = y + h / 2
+      return (
+        rep(4, (j) => {
+          const cy = y0 + h * j,
+            a = track[j],
+            picked = j === selected
+          const length = (w * a) / 12000
+          return group(
+            (picked ? r(x - 35, cy - h / 2 + 1, w + 104, h - 2, '#ffedcc') : '') +
+              txt(x - 20, cy + 5, level[j], picked ? brick : edge) +
+              r(x, cy - 8, w, 16, '#dfeee7') +
+              r(x, cy - 8, length, 16, picked ? brick : teal) +
+              r(x, cy - 8, length, 2, picked ? orange : mint) +
+              txt(x + w + 36, cy + 5, a, picked ? brick : ink),
+            'data-ionisation="' + a + '"'
+          )
+        }) + l(x, y, x, y + 4 * h, ink, 1.45)
+      )
+    }
+    fieldFigure(
+      'C13-2',
+      '同一标度下看逐级电离能的突跃',
+      tex`气态钠原子先移去一个 $3s$ 电子，接着就要移去内层电子。第二级电离能明显升高。每道横条都从零开始，只表示本级的能量。`,
+      (i) =>
+        txt(180, 24, '逐级电离能 / (kJ/mol)　取近似值') +
+        badge(
+          53,
+          74,
+          first[i],
+          '3s' + sup(i ? 2 : 1) + (i === 2 ? '3p¹' : ''),
+          ['slate', 'jade', 'sand'][i],
+          82,
+          70
+        ) +
+        lcd(53, 139, 77, '第 ' + (i + 2) + ' 级') +
+        levelBars(139, 39, 134, 32, values[i], i + 1) +
+        txt(180, 196, '突跃之前已移走 ' + (i + 1) + ' 个最外层电子', pine),
+      [
+        ['钠'],
+        [
+          '镁',
+          tex`气态镁原子的最外层为 $3s^2$。移走两个电子后，第三次开始移去内层电子。要数的是突跃之前的级数。`,
+        ],
+        [
+          '铝',
+          tex`气态铝原子的最外层为 $3s^23p^1$。前三次移去的是外层电子，第四次才动到内层。比较三种元素的第一级，铝的 $I_1$ 比镁低。`,
+        ],
+      ],
+      212
+    )
+
+    function shellSketch(cx, cy, count) {
+      // Rings identify layers only. They do not model particle paths.
+      return (
+        rep(count, (k) =>
+          o(cx, cy, 11 + 10 * k, 'none', k === count - 1 ? blue : '#8fbab5', k === count - 1 ? 2 : 1.6)
+        ) +
+        ball(cx, cy, 7, 'clay') +
+        ball(cx + 11 + (count - 1) * 10, cy, 5, 'azure')
+      )
+    }
+    workFigure(
+      'C13-2_0',
+      '同一主族的金属元素。从上到下比较气态基态原子的第一电离能。',
+      (i) => {
+        if (!i)
+          return (
+            txt(180, 23, '同一主族中的金属元素') +
+            rep(
+              3,
+              (j) =>
+                badge(116, 57 + 54 * j, ['上', '中', '下'][j], '', 'jade', 67, 43) +
+                txt(236, 62 + 54 * j, 'I₁　？', edge, 16)
+            ) +
+            arrow(48, 42, 48, 182, teal, 2.2, 9) +
+            txt(180, 209, '从上往下读', pine)
+          )
+        if (i === 1)
+          return (
+            txt(180, 24, '以第ⅠA 族的三种金属为例') +
+            rep(3, (j) => {
+              const x = 58 + 120 * j
+              return (
+                shellSketch(x, 92, j + 2) + txt(x, 159, ['Li', 'Na', 'K'][j] + '　' + (2 + j) + ' 层', edge)
+              )
+            }) +
+            txt(180, 198, '圆圈表示电子层，仅标出最外层电子', pine, 14)
+          )
+        return (
+          txt(180, 24, '第一电离能 / (kJ/mol)　取近似值') +
+          rep(3, (j) => {
+            const y = 64 + j * 46,
+              a = [520, 496, 419][j]
+            return (
+              badge(50, y, ['Li', 'Na', 'K'][j], '', 'jade', 66, 42) +
+              r(99, y - 9, 178, 18, '#deebe7') +
+              r(99, y - 9, (178 * a) / 550, 18, teal) +
+              txt(309, y + 6, a, ink, 16)
+            )
+          }) +
+          l(99, 42, 99, 179, edge, 1.65) +
+          txt(180, 207, '同一主族自上而下，第一电离能总体减小', pine, 14)
+        )
+      },
+      [
+        [
+          '看电子层',
+          tex`例如从 $\ce{Li}$ 到 $\ce{Na}$ 再到 $\ce{K}$，电子层数逐渐增加，最外层电子离核更远，内层电子的屏蔽作用增强。图中未按原子半径比例绘制。`,
+        ],
+        [
+          '读变化',
+          tex`最外层电子一般较易移走，第一电离能总体减小。例中约由 $520$ 降到 $419\ \mathrm{kJ/mol}$。比较的是气态基态原子。`,
+        ],
+      ],
+      221
+    )
+
+    workFigure(
+      'C13-2_1',
+      '某第三周期主族元素的前四级电离能。每道横条从零开始，取近似值。',
+      (i) => {
+        return (
+          txt(180, 24, '逐级电离能 / (kJ/mol)　取近似值') +
+          levelBars(52, 39, 226, 30, values[1], i ? 2 : -1) +
+          (i === 2
+            ? rep(3, (j) => badge(88 + 92 * j, 192, first[j], '', j === 1 ? 'ochre' : 'slate', 72, 42)) +
+              txt(180, 239, '第ⅡA 族　Mg', brick)
+            : txt(180, 191, i ? '第 3 级突跃，前 2 级移走外层电子' : '第三周期　主族元素 X', pine) +
+              txt(180, 224, i ? '基态原子的最外层为 3s²' : '突跃出现在哪一级？', edge))
+        )
+      },
+      [
+        [
+          '读突跃',
+          tex`第二级约为 $1451$，第三级约为 $7733\ \mathrm{kJ/mol}$。第三级开始移去内层电子，说明最外层原有两个电子。`,
+        ],
+        ['定元素', tex`主族元素中，最外层为 $3s^2$ 的原子在第三周期第ⅡA 族。它是镁。`],
+      ],
+      253
+    )
+
+    workFigure(
+      'C13-2_2',
+      '比较镁、铝、硅三种元素基态原子失去第一个电子所需的最低能量。',
+      (i) => {
+        const names = ['Mg', 'Al', 'Si']
+        if (!i)
+          return (
+            txt(180, 26, '比较第一电离能 I₁') +
+            rep(3, (j) => {
+              const x = 67 + 113 * j
+              return (
+                badge(x, 78, names[j], '', 'slate', 76, 58) +
+                arrow(x, 113, x, 139, teal, 2, 8) +
+                txt(x, 163, names[j] + '⁺ ＋ e⁻', edge)
+              )
+            }) +
+            txt(180, 199, '都从气态基态原子出发', pine, 14)
+          )
+        if (i === 1)
+          return (
+            txt(119, 24, '3s') +
+            txt(253, 24, '3p') +
+            rep(3, (j) => {
+              const y = 37 + j * 52
+              return (
+                txt(46, y + 22, names[j], ink, 16) +
+                rack(119, y, 1, 2, 38, 34) +
+                rack(253, y, 3, j, 38, 34) +
+                r(j ? 194 : 99, y + 40, j ? 118 : 40, 2, brick)
+              )
+            }) +
+            txt(180, 209, '短线标出首先失去电子的能级', edge, 14)
+          )
+        return (
+          txt(180, 24, '第一电离能 / (kJ/mol)　取近似值') +
+          rep(3, (j) => {
+            const y = 60 + 46 * j,
+              value = [738, 578, 787][j]
+            return (
+              badge(54, y, names[j], '', 'slate', 66, 42) +
+              r(104, y - 9, 171, 18, '#deebe7') +
+              r(104, y - 9, (171 * value) / 810, 18, j === 1 ? brick : teal) +
+              txt(309, y + 5, value)
+            )
+          }) +
+          l(104, 40, 104, 175, edge, 1.6) +
+          txt(180, 205, 'I₁　Si ＞ Mg ＞ Al', pine, 16)
+        )
+      },
+      [
+        [
+          '找失电子的能级',
+          tex`镁要从全充满的 $3s$ 移去一个电子。铝和硅先失去较高能量的 $3p$ 电子，其中硅核电荷较大，对 $3p$ 电子束缚较强。`,
+        ],
+        [
+          '比较数值',
+          tex`铝的第一电离能比镁低。到硅时，第一电离能又明显上升，且超过镁。故从大到小依次为 $\ce{Si}$、$\ce{Mg}$、$\ce{Al}$。`,
+        ],
+      ],
+      222
+    )
+
+    workFigure(
+      'C13-2_3',
+      '第二周期相邻的 X、Y、Z 按原子序数递增排列，X 的 2p 能级半充满。',
+      (i) => {
+        if (i < 2)
+          return (
+            txt(180, 23, '第二周期　原子序数依次加 1') +
+            rep(3, (j) => {
+              const y = 40 + 51 * j
+              return (
+                txt(
+                  43,
+                  y + 22,
+                  [
+                    ['X', 'Y', 'Z'],
+                    ['N', 'O', 'F'],
+                  ][i][j],
+                  ink,
+                  17
+                ) +
+                rack(157, y, 3, i ? 3 + j : null, 41, 34) +
+                txt(288, y + 22, i ? '2p' + sup(j + 3) : j ? '2p ？' : '2p 半充满', pine, 15)
+              )
+            }) +
+            txt(180, 212, i ? '氧开始出现同一 2p 轨道内的电子对' : '比较 I₁ 与电负性的顺序', edge, 14)
+          )
+        return (
+          strip(
+            15,
+            12,
+            330,
+            [
+              ['元素', 'I₁ / (kJ/mol)', '电负性'],
+              ['N', 1402, '3.04'],
+              ['O', 1314, '3.44'],
+              ['F', 1681, '3.98'],
+            ],
+            [71, 146, 113],
+            (row, col) => col === 1 && row === 2,
+            32
+          ) +
+          txt(180, 170, 'I₁　F ＞ N ＞ O', brick, 16) +
+          txt(180, 207, '电负性　F ＞ O ＞ N', pine, 16)
+        )
+      },
+      [
+        [
+          '填 2p',
+          tex`三个 $2p$ 轨道都只占一个电子时为半充满。再逐个加电子，对应 $2p^3$、$2p^4$、$2p^5$，所以 X、Y、Z 依次为氮、氧、氟。`,
+        ],
+        [
+          '两种顺序',
+          tex`氮的 $2p$ 半充满，氧有同轨道成对电子的排斥，故氧的第一电离能低于氮。电负性衡量成键时吸引共用电子的能力，按鲍林标度由氮到氟逐渐增大。表中均取近似值。`,
+        ],
+      ],
+      227
+    )
+
+    workFigure(
+      'C13-2_4',
+      '第三周期主族元素 X 的第一电离能高于左右相邻元素，最高正化合价为 +5。判断简单氢化物。',
+      (i) => {
+        if (!i)
+          return (
+            txt(180, 24, '第三周期 · 相邻三种元素') +
+            rep(3, (j) =>
+              badge(60 + 120 * j, 76, ['左邻', 'X', '右邻'][j], '', j === 1 ? 'ochre' : 'slate', 76, 54)
+            ) +
+            txt(180, 136, 'I₁（左邻）＜ I₁（X）＞ I₁（右邻）', ink, 15) +
+            txt(180, 176, 'X 的最高正化合价为 ＋5', pine)
+          )
+        if (i === 1)
+          return (
+            txt(180, 24, '第三周期　最高正化合价 ＋5') +
+            badge(53, 81, 'P', '', 'ochre', 70, 52) +
+            txt(215, 58, '3p³', edge) +
+            rack(215, 72, 3, 3, 44, 42, true) +
+            txt(180, 154, 'I₁（Si）＜ I₁（P）＞ I₁（S）', pine, 15) +
+            txt(180, 184, '磷的 3p 能级半充满', edge, 14)
+          )
+        return (
+          txt(180, 24, '氢化物的电子式　只表示连接关系') +
+          txt(180, 96, 'P', ink, 21) +
+          txt(115, 96, 'H', ink, 21) +
+          txt(245, 96, 'H', ink, 21) +
+          txt(180, 158, 'H', ink, 21) +
+          rep(
+            2,
+            (j) =>
+              dot(175 + 10 * j, 61, 3.2, brick) +
+              dot(175 + 10 * j, 120, 3.2, teal) +
+              dot(147, 84 + 10 * j, 3.2, teal) +
+              dot(213, 84 + 10 * j, 3.2, teal)
+          ) +
+          txt(180, 193, '三个 P—H 键　PH₃', pine, 16)
+        )
+      },
+      [
+        [
+          '验半充满',
+          tex`由第三周期及最高正化合价 $+5$ 确定磷。磷为 $3s^23p^3$，半充满的 $3p$ 使其第一电离能高于两侧的硅和硫。`,
+        ],
+        [
+          '数成键电子对',
+          tex`磷原子有五个价电子，与三个氢原子形成三对共用电子，还留下一对孤电子。简单氢化物是 $\ce{PH3}$。`,
+        ],
+      ],
+      208
+    )
+  }
+})()
+;
+// work-organic.js
+'use strict'
+// Materials, organic chemistry and review. The zero frame of each
+// practice plate shows only the conditions supplied by that question.
+;(() => {
+  const {
+    ink,
+    edge,
+    gray,
+    light,
+    line,
+    ivory,
+    white,
+    pine,
+    teal,
+    mint,
+    fog,
+    ice,
+    blue,
+    brick,
+    warm,
+    honey,
+    sun,
+    plum,
+    rep,
+    p,
+    l,
+    o,
+    g,
+    f,
+    crisp,
+    r,
+    t,
+    label,
+    tag,
+    chip,
+    dash,
+    arrow,
+    dim,
+    xy,
+    ball,
+    panel,
+    shelf,
+    split,
+  } = islandInk
+  const {} = inkMachines
+  const { vessel, bubbles, droplet, glass, clear } = inkLab
+  const { ring, bond, species } = inkBonds
+  const paper = '#f5faf7',
+    night = '#143741'
+  const badge = (x, y, msg, w, col = pine, bg = fog, n = 14) => tag(x, y, msg, col, n, w, bg)
+  const subN = (n) => (n === 1 ? '' : String(n).replace(/\d/g, (i) => '₀₁₂₃₄₅₆₇₈₉'[i]))
+  const blueGlass = '#cff3f0'
+  const bolt = (x, y) =>
+    crisp(r(x - 2, y - 2, 5, 5, ink) + r(x - 1, y - 1, 3, 3, light) + r(x - 1, y - 1, 1, 1, white))
+  // A workbench case around a quantitative display, with an even interior
+  // and no perspective or texture underneath a measuring scale.
+  function consoleFace(x, y, w, h, hue = 'slate', bg = night) {
+    return (
+      panel(x, y, w, h, hue) +
+      crisp(
+        chip(x + 4, y + 4, w - 8, h - 8, ink) +
+          r(x + 6, y + 6, w - 12, h - 12, bg) +
+          r(x + 7, y + 6, w - 14, 2, bg === night ? '#315563' : '#b9d5cc')
+      )
+    )
+  }
+  function puck(x, y, n, col = 'jade', radius = 7, step = 16) {
+    return rep(n, (j) => ball(x + step * (j - (n - 1) / 2), y, radius, col))
+  }
+
+  // C16-1. Weighing modules are shared; the carbon, hydrogen and oxygen
+  // balances in the six plates are those of the individual samples.
+  {
+    const gasName = ['CO₂', 'H₂O', 'O₂']
+    const warmO = '#a34324'
+    function molecule(x, y, k) {
+      return g(
+        x,
+        y,
+        k === 0
+          ? bond(-19, 0, 19, 0, 2, edge, 5) +
+              ball(-21, 0, 10, 'clay') +
+              ball(21, 0, 10, 'clay') +
+              ball(0, 0, 10, 'slate')
+          : k === 1
+            ? p('M-17 10L0 -4L17 10', edge, 3) +
+              ball(0, -4, 11, 'clay') +
+              ball(-17, 10, 7, 'azure') +
+              ball(17, 10, 7, 'azure')
+            : bond(-10, 0, 10, 0, 2, edge, 5) + ball(-13, 0, 10, 'clay') + ball(13, 0, 10, 'clay')
+      )
+    }
+    function balance(x, y, kind, caption) {
+      return g(
+        x,
+        y,
+        molecule(0, -36, kind) +
+          panel(-48, -15, 96, 8, 'slate') +
+          r(-29, -8, 58, 10, edge) +
+          panel(-62, 0, 124, 41, kind ? 'azure' : 'jade') +
+          chip(-52, 6, 104, 27, night) +
+          t(0, 25, caption, ivory, 15) +
+          rep(2, (k) => bolt(k ? 57 : -57, 19)) +
+          badge(0, -61, gasName[kind], 69, kind ? blue : pine, kind ? ice : fog, 16)
+      )
+    }
+    function gases(co2, water, raw, legend) {
+      return (
+        badge(180, 23, raw, 292, edge, white, 14) +
+        balance(90, 115, 0, co2) +
+        balance(270, 115, 1, water) +
+        t(180, 187, legend, edge, 14)
+      )
+    }
+    function parts(total, carb, hydrogen, oxygen, limit, y) {
+      const colors = [teal, blue, warmO],
+        values = [carb, hydrogen, oxygen]
+      const vals = [Number(carb), Number(hydrogen), Number(oxygen)]
+      return g(
+        0,
+        y,
+        t(180, 0, '试样质量  ' + total + ' g', ink, 15) +
+          rep(3, (j) => {
+            const x = 22 + (vals.slice(0, j).reduce((a, b) => a + b, 0) * 316) / limit
+            const w = (316 * vals[j]) / limit
+            return (
+              crisp(r(x, 19, w, 22, colors[j]) + r(x + 1, 20, w - 2, 2, mint)) +
+              t(60 + j * 120, 68, ['碳', '氢', '氧'][j] + '  ' + values[j] + ' g', colors[j], 14)
+            )
+          })
+      )
+    }
+    function concept(i) {
+      if (i === 0)
+        return gases('4.4 g', '1.8 g', '3.0 g　含碳、氢、氧的试样完全燃烧', '产物分子模型仅用于核对原子数')
+      if (i === 1)
+        return (
+          rep(2, (k) => {
+            const x = k ? 270 : 90
+            return (
+              molecule(x, 34, k) +
+              t(x, 76, k ? '0.10 mol H₂O' : '0.10 mol CO₂', ink, 15) +
+              arrow(x, 87, x, 124, k ? blue : teal, 2) +
+              t(x + 16, 110, k ? '× 2' : '× 1', edge, 14, 'start') +
+              badge(x, 152, k ? '0.20 mol H' : '0.10 mol C', 137, k ? blue : pine, k ? ice : fog, 15) +
+              t(x, 186, k ? '氢  0.20 g' : '碳  1.20 g', ink, 16)
+            )
+          }) + split(180, 17, 174)
+        )
+      if (i === 2)
+        return (
+          parts('3.0', '1.2', '0.2', '1.6', 3, 28) +
+          rep(3, (j) => {
+            const x = 60 + 120 * j
+            return (
+              arrow(x, 110, x, 143, [teal, blue, warmO][j], 2) +
+              t(x + 8, 132, '÷ ' + [12, 1, 16][j], gray, 13, 'start') +
+              t(x, 166, ['0.10 mol', '0.20 mol', '0.10 mol'][j], ink, 15)
+            )
+          }) +
+          t(180, 198, '原子个数比　C ∶ H ∶ O = 1 ∶ 2 ∶ 1', edge, 14)
+        )
+      return (
+        rep(2, (j) => {
+          const x = 87 + 186 * j
+          return (
+            consoleFace(x - 72, 19, 144, 139, j ? 'jade' : 'slate', paper) +
+            t(x, 46, j ? '分子式' : '最简式', edge, 14) +
+            rep(3, (k) =>
+              puck(x, 70 + 25 * k, (1 + j) * [1, 2, 1][k], ['slate', 'azure', 'clay'][k], 8, 20)
+            ) +
+            t(x, 148, j ? 'C₂H₄O₂' : 'CH₂O', ink, 17) +
+            t(x, 187, j ? '相对分子质量 60' : '式量 30', ink, 14)
+          )
+        }) +
+        arrow(161, 95, 198, 95, teal, 2) +
+        t(180, 81, '×2', teal, 14)
+      )
+    }
+    fieldFigure(
+      'C16-1',
+      '追踪燃烧产物中的碳与氢',
+      '产物中碳和氢都来自试样。氧还可能来自助燃的氧气，不能把产物中所有的氧都算进试样。',
+      concept,
+      [
+        ['称产物'],
+        [
+          '换成原子',
+          String.raw`每个 $\ce{CO2}$ 分子含一个碳原子，每个 $\ce{H2O}$ 分子含两个氢原子。先换算物质的量，再求两种元素的质量。`,
+        ],
+        [
+          '求氧质量',
+          String.raw`试样只含三种元素，氧的质量为 $(3.0-1.2-0.2)\,\mathrm{g}=1.6\,\mathrm{g}$。条长按质量分配，再把质量分别除以相应摩尔质量。`,
+        ],
+        [
+          '定分子式',
+          String.raw`球只表示各类原子的个数。最简式 $\ce{CH2O}$ 的式量为 30，相对分子质量为 60，所以三种原子数都要乘 2。`,
+        ],
+      ],
+      212
+    )
+    workFigure(
+      'C16-1_0',
+      '由二氧化碳和水的质量追踪两种原子',
+      (i) => {
+        if (!i) return gases('8.8 g', '5.4 g', '仅含 C、H、O　完全燃烧', '比较试样分子中的碳、氢原子个数')
+        return (
+          rep(2, (k) => {
+            const x = 91 + 178 * k
+            return (
+              molecule(x, 29, k) +
+              t(x, 71, k ? '5.4 g H₂O' : '8.8 g CO₂', ink, 15) +
+              t(x, 99, k ? '÷ 18 g/mol' : '÷ 44 g/mol', edge, 14) +
+              badge(x, 131, k ? '0.30 mol H₂O' : '0.20 mol CO₂', 144, k ? blue : pine, k ? ice : fog) +
+              (i === 2 ? t(x, 164, k ? '0.60 mol H' : '0.20 mol C', k ? blue : teal, 15) : '')
+            )
+          }) +
+          split(180, 10, 155) +
+          t(180, 195, i === 1 ? '下一步改数原子，注意水中的下标' : '碳原子与氢原子的个数比为 1∶3', ink, 14)
+        )
+      },
+      [
+        [
+          '算产物的量',
+          String.raw`$8.8/44=0.20$，$5.4/18=0.30$。两行分别得到二氧化碳和水的物质的量，单位为 $\mathrm{mol}$。`,
+        ],
+        ['再数原子', String.raw`水中氢原子的物质的量还要乘 2。碳、氢原子个数比为 $0.20:(2\times0.30)=1:3$。`],
+      ],
+      211
+    )
+    workFigure(
+      'C16-1_1',
+      '六克试样的质量由哪些元素组成',
+      (i) => {
+        if (!i) return gases('8.8 g', '3.6 g', '试样 6.0 g　仅含 C、H、O', '燃烧时另有氧气参与')
+        return (
+          rep(2, (k) => {
+            const x = 90 + 180 * k
+            return (
+              badge(x, 27, k ? '3.6 g H₂O' : '8.8 g CO₂', 145, k ? blue : pine, k ? ice : fog) +
+              t(x, 62, k ? '氢占 2 / 18' : '碳占 12 / 44', edge, 15) +
+              t(x, 93, k ? '0.4 g 氢' : '2.4 g 碳', k ? blue : teal, 16)
+            )
+          }) +
+          split(180, 14, 84) +
+          (i === 2
+            ? parts('6.0', '2.4', '0.4', '3.2', 6, 129)
+            : consoleFace(21, 121, 318, 60) + t(180, 157, '试样质量 = 碳质量 + 氢质量 + 氧质量', ivory, 14))
+        )
+      },
+      [
+        [
+          '算碳和氢',
+          String.raw`由元素质量分数得碳质量 $8.8\times12/44=2.4\,\mathrm{g}$，氢质量 $3.6\times2/18=0.4\,\mathrm{g}$。`,
+        ],
+        [
+          '扣除已知量',
+          String.raw`条长表示各元素在试样中的质量。氧占剩余部分，即 $(6.0-2.4-0.4)\,\mathrm{g}=3.2\,\mathrm{g}$。`,
+        ],
+      ],
+      211
+    )
+    workFigure(
+      'C16-1_2',
+      '分子式与两种已知结构单元',
+      (i) => {
+        if (i === 2)
+          return (
+            badge(180, 28, '一种符合条件的结构', 188) +
+            ring(66, 108, 46, [0, 2, 4], ink, ink, 0) +
+            bond(112, 108, 131, 108) +
+            t(136, 113, 'CH₂', teal, 17, 'start') +
+            bond(169, 108, 190, 108) +
+            t(195, 113, 'CH₂', teal, 17, 'start') +
+            bond(228, 108, 253, 108) +
+            species(264, 108, 'C', ink, 17) +
+            bond(264, 98, 264, 70, 2, brick, 5) +
+            species(264, 59, 'O', brick, 17) +
+            bond(274, 108, 297, 108) +
+            t(302, 113, 'OH', ink, 17, 'start') +
+            p('M137 129V141H224V129', teal, 1.8) +
+            t(180, 186, '苯环外仍可有饱和亚甲基', teal, 15)
+          )
+        return (
+          badge(180, 24, 'C₉H₁₀O₂' + (i ? '　不饱和度为 5' : ''), i ? 220 : 139) +
+          ring(88, 102, 43, [0, 2, 4]) +
+          split(178, 41, 117) +
+          dash(204, 115, 215, 115, edge, 1.7) +
+          bond(216, 115, 252, 115) +
+          species(262, 115, 'C', ink, 17) +
+          bond(262, 104, 262, 75, 2, brick, 5) +
+          species(262, 63, 'O', brick, 17) +
+          bond(272, 115, 297, 115) +
+          t(303, 120, 'OH', ink, 16, 'start') +
+          t(88, 169, i ? '苯环占 4' : '苯环', teal, 15) +
+          t(268, 169, i ? '羰基占 1' : '羧基', brick, 15) +
+          t(180, 199, i ? '5 − 4 − 1 = 0' : '仅示已知单元，不表示二者直接相连', edge, 14)
+        )
+      },
+      [
+        [
+          '分配不饱和度',
+          String.raw`总不饱和度为 $(2\times9+2-10)/2=5$。苯环占 4，羧基中的碳氧双键占 1，没有余量。`,
+        ],
+        [
+          '构造例子',
+          String.raw`不能再增加环或双键。$\ce{C6H5CH2CH2COOH}$ 恰有九个碳，环外的饱和亚甲基不增加不饱和度。`,
+        ],
+      ],
+      215
+    )
+    workFigure(
+      'C16-1_3',
+      '由燃烧记录和水解片段推回链状有机物',
+      (i) => {
+        if (!i)
+          return gases(
+            '8.8 g',
+            '3.6 g',
+            '链状试样 4.4 g　相对分子质量 88',
+            '碱性水解后酸化，得到两种等碳数有机物'
+          )
+        if (i === 1)
+          return (
+            badge(180, 23, '4.4 g ÷（88 g/mol）= 0.050 mol', 275) +
+            rep(3, (j) => {
+              const x = 60 + 120 * j
+              return (
+                t(x, 61, ['碳', '氢', '氧'][j], [teal, blue, warmO][j], 16) +
+                t(x, 88, ['2.4 g', '0.4 g', '1.6 g'][j], ink, 15) +
+                t(x, 118, ['0.20 mol', '0.40 mol', '0.10 mol'][j], edge, 14) +
+                puck(x, 147, [4, 8, 2][j], ['slate', 'azure', 'clay'][j], 5.5, 13)
+              )
+            }) +
+            t(180, 185, '每分子含 4 个碳、8 个氢、2 个氧', ink, 14)
+          )
+        if (i === 2)
+          return (
+            badge(180, 27, 'C₄H₈O₂　不饱和度为 1', 218) +
+            rep(2, (j) => {
+              const x = 89 + j * 182
+              return (
+                puck(x, 72, 2, 'slate', 12, 32) +
+                arrow(x, 96, x, 122, teal, 2) +
+                t(x, 150, j ? 'CH₃CH₂OH' : 'CH₃COOH', ink, 17) +
+                t(x, 183, j ? '两个碳的醇' : '两个碳的酸', edge, 14)
+              )
+            }) +
+            dash(180, 48, 180, 192, gray, 1.7)
+          )
+        return (
+          t(180, 26, '乙酸乙酯', ink, 16) +
+          t(89, 83, 'H₃C', ink, 17, 'end') +
+          bond(95, 77, 126, 77) +
+          species(136, 77, 'C', ink, 17) +
+          bond(136, 67, 136, 49, 2, ink, 5) +
+          species(136, 39, 'O', ink, 16) +
+          bond(146, 77, 182, 77) +
+          t(188, 83, 'OCH₂CH₃', teal, 17, 'start') +
+          dash(164, 58, 164, 94, brick, 1.9) +
+          arrow(180, 97, 180, 137, teal, 2.1) +
+          t(199, 115, 'NaOH，加热', teal, 14, 'start') +
+          t(180, 167, 'CH₃COONa   +   CH₃CH₂OH', ink, 17) +
+          t(180, 197, '碱性水解得到盐，酸化后才得到羧酸', edge, 14)
+        )
+      },
+      [
+        [
+          '算分子式',
+          String.raw`由产物反推试样中的碳和氢，剩余 $1.6\,\mathrm{g}$ 为氧。各元素的物质的量除以试样的 $0.050\,\mathrm{mol}$，得到 $\ce{C4H8O2}$。`,
+        ],
+        [
+          '按碳数分开',
+          '链状物可水解成两个等碳数片段，结合两个氧和一个不饱和度，按羧酸酯判断。酸化后得到乙酸和乙醇。',
+        ],
+        [
+          '核对断键',
+          String.raw`沿虚线断键。碱性水解写成 $\ce{CH3COOCH2CH3 + NaOH ->[\Delta] CH3COONa + CH3CH2OH}$，生成乙酸钠而非游离乙酸。`,
+        ],
+      ],
+      211
+    )
+    workFigure(
+      'C16-1_4',
+      '完全燃烧时氧原子的两种来源',
+      (i) => {
+        return (
+          rep(2, (j) => {
+            const y = 19 + j * 86
+            return (
+              panel(10, y, 34, 61, j ? 'azure' : 'jade') +
+              rep(j ? 2 : 3, (k) =>
+                label(27, y + (j ? 25 : 17) + k * 19, (j ? '产物' : '反应物')[k], ink, 13)
+              ) +
+              rep(2, (k) => {
+                const x = 101 + 151 * k,
+                  idx = j * 2 + k
+                return (
+                  (idx
+                    ? g(x - 30, y + 23, molecule(0, 0, [0, 2, 0, 1][idx]), 0, 0.76)
+                    : g(
+                        x - 30,
+                        y + 20,
+                        crisp(
+                          panel(-12, -17, 24, 10, 'sand') +
+                            r(-10, -8, 20, 5, edge) +
+                            chip(-15, -4, 30, 23, edge) +
+                            r(-13, -2, 26, 18, '#f8db86') +
+                            r(-8, -2, 3, 16, ivory)
+                        )
+                      )) +
+                  t(x + 33, y + 16, ['试样', 'O₂', 'CO₂', 'H₂O'][idx], ink, 16) +
+                  t(x + 33, y + 38, ['0.10 mol', '0.40 mol', '0.30 mol', '0.30 mol'][idx], edge, 14) +
+                  (i
+                    ? t(
+                        x,
+                        y + 61,
+                        [i === 2 ? '氧 0.10 mol' : '氧 ？', '氧 0.80 mol', '氧 0.60 mol', '氧 0.30 mol'][idx],
+                        warmO,
+                        14
+                      )
+                    : '')
+                )
+              })
+            )
+          }) +
+          dash(14, 91, 346, 91, line, 1.7) +
+          t(
+            180,
+            195,
+            !i
+              ? '上方两种物质中的氧原子全部进入产物'
+              : i === 1
+                ? '产物合计含 0.90 mol 氧原子'
+                : '试样中的氧与试样的物质的量之比为 1∶1',
+            pine,
+            14
+          )
+        )
+      },
+      [
+        [
+          '清点氧原子',
+          String.raw`产物含氧原子 $(2\times0.30+0.30)\,\mathrm{mol}=0.90\,\mathrm{mol}$。氧气提供 $2\times0.40=0.80\,\mathrm{mol}$ 氧原子。`,
+        ],
+        [
+          '折合每分子',
+          String.raw`试样提供 $0.10\,\mathrm{mol}$ 氧原子，恰与试样的物质的量相等。每分子含一个氧原子。`,
+        ],
+      ],
+      211
+    )
+  }
+
+  // C16-2. The instrument displays integrated areas. It neither predicts
+  // chemical shifts nor equates the tallest line with the largest integral.
+  {
+    const accents = [teal, blue, plum]
+    function integral(x, y, w, values, legend) {
+      const span = (w - 26) / values.length,
+        max = Math.max(...values)
+      return (
+        consoleFace(x, y, w, 120, 'slate') +
+        rep(3, (j) => l(x + 15, y + 84 - j * 24, x + w - 15, y + 84 - j * 24, '#39636a', 1.2)) +
+        rep(values.length, (j) => {
+          const u = x + 13 + span * (j + 0.5),
+            h = (48 * values[j]) / max,
+            b = Math.min(span * 0.45, 43)
+          const tone = ['#6ce1c1', '#67c8f3', '#e1aff2'][j]
+          return (
+            crisp(
+              r(u - b / 2, y + 84 - h, b, h, tone) +
+                r(u - b / 2, y + 84 - h, b, 2, white) +
+                r(u - b / 2, y + 84 - h, 2, h - 1, mint)
+            ) +
+            t(u, y + 78 - h, values[j], ivory, 15) +
+            t(u, y + 105, legend[j], ivory, 14)
+          )
+        })
+      )
+    }
+    function record(formula, vals, note) {
+      return (
+        badge(180, 24, formula, 236) +
+        integral(40, 42, 280, vals, ['甲组', '乙组', '丙组']) +
+        t(180, 186, '柱高表示相对积分，不表示单条峰线的高度', edge, 13) +
+        t(180, 213, note, ink, 14)
+      )
+    }
+    function tert(x, y, tail, highlight = true) {
+      const c = highlight ? teal : ink
+      return g(
+        x,
+        y,
+        species(0, 0, 'C', ink, 17) +
+          t(-40, 5, 'H₃C', c, 16, 'end') +
+          bond(-34, 0, -10, 0) +
+          rep(2, (j) => {
+            const d = j ? 1 : -1
+            return bond(0, 10 * d, 0, 32 * d) + t(-5, 44 * d + 5, 'CH₃', c, 16, 'start')
+          }) +
+          bond(10, 0, 38, 0) +
+          (tail ? t(42, 5, tail, highlight ? blue : ink, 17, 'start') : '')
+      )
+    }
+    function field(i) {
+      if (!i)
+        return (
+          badge(180, 24, 'C₄H₁₀O　红外光谱局部示意', 232) +
+          consoleFace(15, 41, 330, 125, 'azure') +
+          p('M29 58V130H329', '#bdd4d6', 1.4) +
+          p(
+            'M31 65L65 64Q84 60 102 72C118 83 121 120 156 121C195 120 200 74 226 68L255 66L265 74L273 65L284 71L291 65L328 64',
+            '#80e8c3',
+            2.3
+          ) +
+          rep(4, (j) => t(45 + 89 * j, 151, 4000 - 500 * j, ivory, 13)) +
+          t(151, 87, 'O—H', sun, 14) +
+          t(180, 186, '横轴为波数 / cm⁻¹，纵轴为透过率', edge, 14) +
+          t(180, 211, '羟基吸收较宽，先保留醇类候选', teal, 14)
+        )
+      if (i === 1) return record('C₄H₁₀O　计入羟基氢', [9, 1], '大组对应 9 个氢，小组对应 1 个氢')
+      return (
+        badge(180, 22, '2-甲基-2-丙醇', 158) +
+        tert(169, 98, 'OH') +
+        t(77, 174, '9 个甲基氢', teal, 15) +
+        t(279, 174, '1 个羟基氢', blue, 15) +
+        t(180, 210, '三个等效甲基都连在同一个碳上', edge, 14)
+      )
+    }
+    fieldFigure(
+      'C16-2',
+      '由红外与氢谱筛选同分异构体',
+      '含一个氧且有羟基吸收，结合分子式可先排除醚。红外局部只能帮助辨认官能团，不能直接指出羟基位置。',
+      field,
+      [
+        ['看红外'],
+        ['分配积分', '按题设计入羟基氢，不考虑偶然重叠。十个氢按九比一分配，先找能提供九个等效氢的结构。'],
+        ['验对称性', String.raw`三个等效甲基提供九个氢。余下一个氢属于羟基，因此结构为 $\ce{(CH3)3COH}$。`],
+      ],
+      227
+    )
+    workFigure(
+      'C16-2_0',
+      '沿甲乙醚的氧原子比较两侧连接',
+      (i) => {
+        const y = i === 2 ? 35 : 76
+        return (
+          t(57, y + 6, 'H₃C', i ? teal : ink, 17) +
+          bond(78, y, 110, y) +
+          species(121, y, 'O', brick, 17) +
+          bond(133, y, 171, y) +
+          t(194, y + 6, 'CH₂', i === 2 ? blue : ink, 17) +
+          bond(217, y, 273, y) +
+          t(295, y + 6, 'CH₃', i ? plum : ink, 17) +
+          (!i
+            ? badge(180, 29, '甲乙醚', 108) +
+              t(180, 134, '忽略自旋耦合，比较各氢的连接环境', edge, 14) +
+              t(180, 175, '两个甲基分别连着什么原子？', ink, 14)
+            : i === 1
+              ? p('M57 53V37H121V53', teal, 1.9) +
+                p('M194 53V37H295V53', plum, 1.9) +
+                t(88, 129, '直接连氧', teal, 15) +
+                t(249, 129, '直接连碳', plum, 15) +
+                t(180, 179, '两个甲基不能互换', edge, 14)
+              : integral(25, 56, 310, [3, 2, 3], ['左甲基', '亚甲基', '右甲基']) +
+                t(180, 203, '每柱表示一组氢的积分', edge, 14))
+        )
+      },
+      [
+        ['看直接邻原子', '左端甲基与氧相连，右端甲基与碳相连。即使都是三个氢，两处也不能合并。'],
+        [
+          '按环境分组',
+          String.raw`再加上亚甲基，氢谱共三组。按图中的结构次序，积分比为 $3:2:3$，柱的位置不表示化学位移。`,
+        ],
+      ],
+      219
+    )
+    workFigure(
+      'C16-2_1',
+      '羰基吸收与单组氢谱信号',
+      (i) => {
+        if (!i)
+          return (
+            badge(180, 24, '分子式  C₃H₆O', 161) +
+            rep(2, (j) => {
+              const x = 17 + 173 * j
+              return (
+                consoleFace(x, 45, 153, 111, j ? 'jade' : 'slate') +
+                t(x + 77, 70, j ? '氢谱' : '红外', ivory, 15) +
+                (j
+                  ? l(x + 15, 133, x + 138, 133, light, 1.3) +
+                    p('M' + (x + 71) + ' 133l6 -49l6 49', '#85eeca', 2.2)
+                  : p('M' + (x + 17) + ' 91h35q11 0 14 23t13 22q12 0 14 -22t12 -23h29', sun, 2.2)) +
+                t(x + 77, 185, j ? '只有一组信号' : '有羰基吸收', ink, 14)
+              )
+            }) +
+            t(180, 214, '只示题给特征，未给出峰位数据', gray, 13)
+          )
+        if (i === 1)
+          return (
+            rep(2, (j) => {
+              const y = 69 + 97 * j
+              return (
+                badge(55, y + 5, j ? '丙酮' : '丙醛', 70) +
+                t(166, y + 5, j ? 'H₃C' : 'H₃CCH₂', ink, 16, 'end') +
+                bond(172, y, 198, y) +
+                species(208, y, 'C', ink, 17) +
+                bond(208, y - 10, 208, y - 33, 2, brick, 5) +
+                species(208, y - 44, 'O', brick, 16) +
+                bond(219, y, 248, y) +
+                t(254, y + 5, j ? 'CH₃' : 'H', j ? ink : blue, 16, 'start')
+              )
+            }) + t(180, 213, '两种都含羰基，还要比较氢环境', edge, 14)
+          )
+        return (
+          t(87, 86, 'H₃C', teal, 18) +
+          bond(111, 80, 170, 80) +
+          species(180, 80, 'C', ink, 18) +
+          bond(180, 69, 180, 41, 2, brick, 5) +
+          species(180, 30, 'O', brick, 17) +
+          bond(190, 80, 249, 80) +
+          t(272, 86, 'CH₃', teal, 18) +
+          p('M87 103V121H272V103', teal, 1.8) +
+          puck(180, 149, 6, 'jade', 8, 20) +
+          t(180, 193, '两个甲基等效，六个氢属于同一组', pine, 15)
+        )
+      },
+      [
+        ['先保留羰基', '丙醛与丙酮都满足羰基吸收。丙醛中醛基上的氢与乙基上的氢显然不等效。'],
+        ['核对氢谱', String.raw`丙酮 $\ce{CH3COCH3}$ 的两个甲基可以互换，六个氢只提供一组信号。`],
+      ],
+      228
+    )
+    workFigure(
+      'C16-2_2',
+      '芳香烃的两组氢谱积分',
+      (i) => {
+        if (!i) return record('芳香烃  C₈H₁₀', [3, 2], '积分大小之比为 3∶2')
+        if (i === 1)
+          return (
+            badge(180, 23, '十个氢按 3∶2 分配', 201) +
+            rep(2, (j) => {
+              const y = 74 + j * 69
+              return (
+                t(45, y + 5, j ? '乙组' : '甲组', j ? blue : pine, 15) +
+                puck(179, y, j ? 4 : 6, j ? 'azure' : 'jade', 11, 28) +
+                t(316, y + 5, (j ? 4 : 6) + ' 个', edge, 15)
+              )
+            }) +
+            t(180, 205, '考察两个甲基和四个环氢能否分别等效', ink, 14)
+          )
+        return (
+          ring(180, 102, 56, [0, 2, 4], ink, ink, 0) +
+          rep(6, (k) => {
+            const methyl = k % 3 === 0,
+              theta = k * 60,
+              [u, v] = xy(180, 102, 90, theta)
+            const c = methyl ? teal : blue
+            return (
+              bond(...xy(180, 102, 56, theta), ...xy(180, 102, 77, theta), 1, c) +
+              t(
+                u,
+                v + 6,
+                methyl ? (k ? 'H₃C' : 'CH₃') : 'H',
+                c,
+                17,
+                methyl ? (k ? 'end' : 'start') : 'middle'
+              )
+            )
+          }) +
+          t(180, 208, '对二甲苯　甲基氢 6 个，环氢 4 个', pine, 14)
+        )
+      },
+      [
+        ['换算氢数', '积分对应六个氢和四个氢。乙苯含有甲基、亚甲基和芳环氢，信号一定多于两组。'],
+        [
+          '比较环氢',
+          '对二甲苯的两个甲基等效，四个环氢也可通过对称变换互相对应。邻、间二甲苯的环氢都不能全归为一组。',
+        ],
+      ],
+      229
+    )
+    function smallEsters(i) {
+      if (!i) return record('链状酯  C₄H₈O₂', [3, 3, 2], '共三组，忽略裂分')
+      if (i === 1)
+        return (
+          badge(180, 25, '先检查甲酸酯', 165) +
+          species(66, 103, 'H', brick, 17) +
+          bond(77, 103, 119, 103) +
+          species(129, 103, 'C', ink, 17) +
+          bond(129, 92, 129, 62, 2, ink, 5) +
+          species(129, 51, 'O', ink, 16) +
+          bond(140, 103, 181, 103) +
+          species(192, 103, 'O', ink, 17) +
+          bond(203, 103, 247, 103) +
+          t(254, 108, 'C₃H₇', ink, 16, 'start') +
+          arrow(65, 152, 65, 119, brick, 2) +
+          t(86, 153, '独立的甲酸酯氢', brick, 14, 'start') +
+          t(180, 205, '三组实际氢数是 3、3、2，没有 1', edge, 15)
+        )
+      if (i === 2)
+        return (
+          rep(2, (j) => {
+            const y = 58 + 95 * j
+            return (
+              t(123, y + 5, j ? 'H₃CCH₂' : 'H₃C', ink, 16, 'end') +
+              bond(130, y, 157, y) +
+              species(167, y, 'C', ink, 17) +
+              bond(167, y - 10, 167, y - 27, 2, ink, 5) +
+              species(167, y - 38, 'O', brick, 16) +
+              bond(177, y, 209, y) +
+              t(215, y + 5, j ? 'OCH₃' : 'OCH₂CH₃', teal, 16, 'start') +
+              dash(193, y - 25, 193, y + 24, brick, 1.6) +
+              t(180, y + 37, j ? '水解所得醇为甲醇' : '水解所得醇为乙醇', edge, 14)
+            )
+          }) + t(180, 219, '两种候选都符合积分比', pine, 14)
+        )
+      return (
+        badge(180, 29, 'CH₃COOCH₂CH₃', 205, pine, fog, 17) +
+        arrow(180, 45, 180, 82, teal, 2) +
+        t(200, 69, '水解、酸化', edge, 14, 'start') +
+        t(110, 110, 'CH₃COOH', ink, 17) +
+        t(241, 110, 'CH₃CH₂OH', teal, 17) +
+        arrow(241, 123, 241, 163, teal, 2) +
+        t(218, 149, '催化氧化', edge, 14, 'end') +
+        t(241, 188, 'CH₃CHO', teal, 17) +
+        t(180, 219, '乙醛对应的醇必须是乙醇', edge, 14)
+      )
+    }
+    workFigure(
+      'C16-2_3',
+      '用氢谱和水解产物确定四碳酯',
+      smallEsters,
+      [
+        [
+          '排除甲酸酯',
+          String.raw`总氢数为八，三组积分已经给出各组实际氢数。甲酸酯的 $\ce{HCOO\bond{-}}$ 会单独贡献一个氢，与题设不符。`,
+        ],
+        [
+          '列出候选',
+          '酸、醇部分的碳数还可分为 2 与 2、3 与 1。乙酸乙酯和丙酸甲酯都有两组甲基氢和一组亚甲基氢。',
+        ],
+        ['追踪乙醛', '水解所得醇能氧化成乙醛，说明醇保留两个碳，因此只能选乙酸乙酯。'],
+      ],
+      233
+    )
+    workFigure(
+      'C16-2_4',
+      '由两组积分和醇的氧化情况判断酯的连接',
+      (i) => {
+        if (!i) return record('酯  C₆H₁₂O₂', [3, 1], '酸性水解所得醇可催化氧化为醛')
+        if (i === 1)
+          return (
+            badge(180, 25, '12 个氢分为 9 个和 3 个', 228) +
+            tert(134, 103, '其余部分') +
+            t(180, 187, '先寻找三个等效甲基构成的叔丁基', teal, 14) +
+            t(180, 214, '还需确定它属于酸的一侧还是醇的一侧', edge, 14)
+          )
+        if (i === 2)
+          return (
+            t(180, 27, '比较水解所得的醇', ink, 15) +
+            tert(89, 103, 'OH', false) +
+            split(191, 43, 122) +
+            t(275, 109, 'CH₃—OH', ink, 18) +
+            t(95, 183, '连氧碳没有氢', brick, 14) +
+            t(276, 183, '连氧碳有氢', teal, 14) +
+            t(180, 217, '只有甲醇能按题设氧化成醛', edge, 14)
+          )
+        return (
+          tert(132, 79, '') +
+          species(180, 79, 'C', ink, 17) +
+          bond(180, 69, 180, 47, 2, ink, 5) +
+          species(180, 36, 'O', ink, 17) +
+          bond(190, 79, 226, 79) +
+          t(231, 85, 'OCH₃', blue, 17, 'start') +
+          dash(208, 56, 208, 108, brick, 1.8) +
+          t(180, 157, '(CH₃)₃CCOOH  +  CH₃OH', ink, 16) +
+          arrow(245, 169, 245, 191, teal, 2) +
+          t(245, 213, 'HCHO', teal, 16) +
+          t(180, 205, '甲醇氧化', edge, 14, 'end')
+        )
+      },
+      [
+        ['分出九个氢', '总氢数按三比一分配。九个等效氢提示三个甲基连接同一个碳，另有独立的三个等效氢。'],
+        [
+          '对照两种醇',
+          '若为乙酸叔丁酯，水解得到叔丁醇。连氧的碳已经连着三个碳，没有氢，不能保持碳架氧化成醛。',
+        ],
+        [
+          '接回酯基',
+          String.raw`水解得到甲醇和 2,2-二甲基丙酸，原酯为 $\ce{(CH3)3CCOOCH3}$。甲醇氧化可生成甲醛。`,
+        ],
+      ],
+      230
+    )
+  }
+
+  // C16-3. The solvent density is unspecified in the extraction questions.
+  // Show the separated phases side by side unless the order is known.
+  {
+    function solids(x, y, n = 5) {
+      return g(
+        x,
+        y,
+        rep(n, (k) => {
+          const u = (k - (n - 1) / 2) * 10,
+            h = 10 + ((k * 7) % 6)
+          return crisp(
+            chip(u - 5, -h, 10, h, glass, 2) +
+              chip(u - 4, -h + 1, 8, h - 2, '#8eb5bc', 1) +
+              r(u - 3, -h + 2, 6, h - 5, '#e0f6f6') +
+              r(u - 3, -h + 1, 2, h - 4, white) +
+              r(u - 2, -h, 4, 3, white)
+          )
+        })
+      )
+    }
+    function stand(x, y, w = 126) {
+      return (
+        shelf(x - w / 2, y, x + w / 2, 8, 'sand') + rep(2, (j) => bolt(x + (j ? 1 : -1) * (w / 2 - 8), y + 4))
+      )
+    }
+    function lessons(i) {
+      if (i === 2) {
+        const w = 300
+        return (
+          badge(180, 25, '理论产量 8.0 g', 177) +
+          rep(2, (k) => {
+            const y = 75 + 65 * k,
+              v = k ? 5.4 : 6
+            return (
+              t(30, y - 11, k ? '纯产品  5.4 g' : '粗品  6.0 g', k ? teal : edge, 15, 'start') +
+              crisp(
+                r(30, y, w, 18, line) +
+                  r(30, y, (w * v) / 8, 18, k ? teal : edge) +
+                  r(31, y + 1, (w * v) / 8 - 2, 2, mint)
+              ) +
+              (k
+                ? r(30 + (w * 5.4) / 8, y, (w * 0.6) / 8, 18, honey) +
+                  t(329, y - 10, '杂质 0.6 g', brick, 14, 'end')
+                : '')
+            )
+          }) +
+          t(180, 203, '产率  5.4 ÷ 8.0 × 100% = 67.5%', pine, 15)
+        )
+      }
+      if (i === 1)
+        return (
+          rep(2, (j) => {
+            const x = 83 + j * 194
+            return (
+              vessel(x, 143, 89, 95, 0.71, 'water', j ? solids(45, 91, 6) : '') +
+              stand(x, 143) +
+              t(x, 28, j ? '冷却后' : '热溶液', ink, 15) +
+              t(x, 179, j ? '母液仍含目标物' : '目标物全部溶解', edge, 14)
+            )
+          }) +
+          arrow(139, 88, 217, 88, teal, 2) +
+          t(180, 73, '降温', teal, 14) +
+          t(180, 212, '收率计算要扣除留在母液中的部分', pine, 14)
+        )
+      return (
+        rep(2, (j) => {
+          const x = 86 + j * 188
+          return (
+            vessel(
+              x,
+              143,
+              93,
+              99,
+              0.79,
+              'water',
+              j ? r(2, 21, 89, 31, '#f7d188') + l(2, 52, 91, 52, edge, 1.5) : '',
+              false
+            ) +
+            stand(x, 143) +
+            t(x, 29, j ? '不互溶' : '完全互溶', ink, 15) +
+            t(x, 179, j ? '静置后可分层' : '同一个液相', edge, 14)
+          )
+        }) +
+        split(180, 13, 166) +
+        t(180, 212, '分液前确认目标物在哪一层，颜色仅作区分', pine, 13)
+      )
+    }
+    fieldFigure(
+      'C16-3',
+      '分离依据和产率的分母',
+      '互溶液体不能靠分液分开。若静置后分层，还要结合密度或题给现象确认水相，不能默认有机相在上。',
+      lessons,
+      [
+        ['看相态'],
+        ['看溶解度', '若目标物在水中的溶解度随温度降低而明显减小，冷却可析出晶体。晶体和母液要分开考虑。'],
+        [
+          '扣除杂质',
+          String.raw`粗品纯度为 $90\%$，纯产品质量为 $6.0\times90\%=5.4\,\mathrm g$。产率以理论产量为分母，图中两条满格都表示 $8.0\,\mathrm g$。`,
+        ],
+      ],
+      227
+    )
+    function still() {
+      // The water jacket falls to the right. Coolant enters at its lower
+      // end and leaves at the upper end, opposite the condensate flow.
+      return (
+        stand(180, 177, 348) +
+        panel(38, 146, 75, 31, 'sand') +
+        r(43, 151, 65, 7, night) +
+        r(51, 153, 49, 2, honey) +
+        panel(61, 160, 30, 11, 'slate') +
+        r(65, 164, 13, 3, mint) +
+        panel(13, 169, 47, 8, 'slate') +
+        r(25, 33, 6, 139, glass) +
+        r(26, 34, 2, 133, light) +
+        panel(20, 61, 44, 8, 'slate') +
+        p('M66 33V85A34 34 0 1 0 84 85V33Z', glass, 2, clear) +
+        f('M44 115H106A31.1 31.1 0 0 1 44 115Z', blueGlass) +
+        l(44, 115, 106, 115, edge, 1.3) +
+        bubbles(75, 135, 4) +
+        p('M70 46V86Q45 97 50 119', white, 3) +
+        panel(62, 29, 26, 10, 'sand') +
+        r(72, 6, 6, 44, glass) +
+        r(73.5, 8, 3, 41, white) +
+        r(74, 17, 1.8, 32, brick) +
+        o(75, 51, 3.4, brick, ink, 0.8) +
+        g(
+          83,
+          50,
+          crisp(
+            r(37, -14, 153, 29, glass) +
+              r(39, -12, 149, 25, '#8fd2e1') +
+              r(48, -26, 10, 15, glass) +
+              r(50, -26, 6, 17, '#8fd2e1') +
+              r(169, 12, 10, 16, glass) +
+              r(171, 10, 6, 18, '#8fd2e1')
+          ) +
+            r(0, -5, 215, 11, glass) +
+            r(-1, -3, 214, 7, clear) +
+            r(2, -2, 211, 2, white) +
+            arrow(68, 0, 104, 0, teal, 1.6, 6) +
+            arrow(155, -8, 126, -8, blue, 1.5, 5) +
+            arrow(53, -23, 53, -39, blue, 1.7, 6) +
+            arrow(174, 40, 174, 22, blue, 1.7, 6),
+          15
+        ) +
+        vessel(317, 177, 54, 45, 0.34, 'water', droplet(28, 21, 'water', 0.56), false) +
+        p('M290 106L318 114V139', glass, 11) +
+        p('M288 105L318 114V139', clear, 7) +
+        t(150, 22, '冷却水出口', blue, 13) +
+        t(224, 154, '冷却水入口', blue, 13) +
+        t(230, 49, '蒸气冷凝', teal, 14) +
+        t(180, 213, '加热、冷凝并收集馏分', pine, 14)
+      )
+    }
+    workFigure(
+      'C16-3_0',
+      '比较互溶性和沸点差异',
+      (i) => {
+        if (i === 2) return still()
+        return (
+          badge(180, 24, '受热稳定，不形成共沸物', 224) +
+          vessel(83, 150, 86, 96, 0.75, 'water', '', false) +
+          stand(83, 150) +
+          t(83, 184, i ? '无液层界面' : '两种液体互溶', ink, 14) +
+          consoleFace(176, 43, 164, 125, 'slate', paper) +
+          rep(2, (j) => {
+            const y = 74 + 63 * j
+            return (
+              l(242, y, 316, y, j ? blue : brick, 2.1) +
+              t(238, y + 5, j ? '低沸点' : '高沸点', j ? blue : brick, 14, 'end')
+            )
+          }) +
+          dim(289, 74, 289, 137, gray, 5) +
+          t(258, 188, '温差较大，示意', gray, 13) +
+          t(180, 215, i ? '利用挥发性差异，低沸组分更易进入蒸气' : '选择合适的分离方法', pine, 14)
+        )
+      },
+      [
+        [
+          '选分离依据',
+          '两液体互溶，没有可供分液的界面，也没有可过滤的固体。沸点相差很大，可以利用挥发性差异。',
+        ],
+        [
+          '核对蒸馏',
+          '蒸馏时低沸点组分更易进入蒸气，经冷凝成为液体后收集。冷凝管中的冷却水从低处进、高处出。',
+        ],
+      ],
+      231
+    )
+    workFigure(
+      'C16-3_1',
+      '每次用新鲜溶剂萃取水相中的溶质',
+      (i) => {
+        return (
+          badge(180, 23, '每次移走当时水相中溶质的 60%', 258) +
+          rep(3, (j) => {
+            const x = 56 + 124 * j,
+              known = j <= i
+            const w = [1, 0.4, 0.16][j] * 82
+            return (
+              vessel(x, 136, 70, 67, 0.7, 'water', '', false) +
+              stand(x, 136, 92) +
+              t(x, 54, ['萃取前', '第一次后', '第二次后'][j], ink, 14) +
+              (j ? arrow(x - 84, 100, x - 41, 100, teal, 1.8, 7) : '') +
+              (known
+                ? r(x - 41, 157, 82, 10, line) + r(x - 41, 157, w, 10, blue)
+                : dash(x - 41, 162, x + 41, 162, gray, 1.4)) +
+              t(x, 191, known ? ['2.0 g', '0.80 g', '0.32 g'][j] : '？', known ? blue : edge, 15)
+            )
+          }) +
+          t(180, 220, '只画水相，条长表示剩余溶质质量', edge, 14)
+        )
+      },
+      [
+        ['第一次后', String.raw`第一次萃取留下原量的 $40\%$。水相剩 $2.0\times0.40=0.80\,\mathrm g$。`],
+        [
+          '第二次后',
+          String.raw`第二次以 $0.80\,\mathrm g$ 为基数，剩 $0.80\times0.40=0.32\,\mathrm g$。两次剩余比例要相乘。`,
+        ],
+      ],
+      235
+    )
+    workFigure(
+      'C16-3_2',
+      '结晶前后，目标物去了哪里',
+      (i) => {
+        if (i === 2)
+          return (
+            badge(180, 23, '只跟踪起初的 9.0 g 目标物', 240) +
+            rep(2, (j) => {
+              const x = 80 + 200 * j
+              return (
+                (j ? vessel(x, 99, 80, 58, 0.69, 'water', '', false) : solids(x, 89, 7)) +
+                t(x, 128, j ? '母液中 1.8 g' : '晶体 7.2 g', j ? blue : pine, 14)
+              )
+            }) +
+            crisp(r(30, 148, 240, 22, teal) + r(270, 148, 60, 22, blue) + r(31, 149, 298, 2, mint)) +
+            t(180, 205, '回收率  7.2 ÷ 9.0 × 100% = 80%', pine, 14)
+          )
+        return (
+          badge(180, 23, i ? '冷却，水量保持 50 g' : '加热后恰好全溶', 203) +
+          vessel(94, 156, 122, 109, 0.81, 'water', i ? solids(61, 105, 9) : '', false) +
+          stand(94, 156, 147) +
+          rep(3, (j) => {
+            const y = 64 + 36 * j
+            return t(
+              182,
+              y,
+              (i
+                ? ['母液含目标物 1.8 g', '杂质仍在母液中', '晶体中无杂质']
+                : ['目标物 9.0 g', '可溶杂质 1.0 g', '水 50 g'])[j],
+              j === 0 ? teal : edge,
+              14,
+              'start'
+            )
+          }) +
+          t(180, 198, '冷却后每 100 g 水能溶解 3.6 g 目标物', edge, 14) +
+          t(180, 222, i ? '要从原有目标物中扣除母液里的部分' : '忽略蒸发和晶体夹带', pine, 14)
+        )
+      },
+      [
+        [
+          '先算母液',
+          String.raw`溶解度的分母是水的质量。$50\,\mathrm g$ 水在冷却后仍能溶解 $50\times3.6/100=1.8\,\mathrm g$ 目标物。`,
+        ],
+        [
+          '再算回收率',
+          String.raw`晶体中目标物为 $(9.0-1.8)\,\mathrm g=7.2\,\mathrm g$。分母取原来目标物的 $9.0\,\mathrm g$，不把杂质计入。`,
+        ],
+      ],
+      238
+    )
+    function rinse() {
+      return (
+        stand(96, 176, 155) +
+        panel(23, 168, 47, 8, 'slate') +
+        r(37, 42, 7, 126, glass) +
+        r(39, 43, 2, 124, light) +
+        panel(32, 75, 118, 7, 'slate') +
+        vessel(137, 176, 82, 53, 0.44, 'water', '', false) +
+        p('M43 48L97 106V147L104 143V106L158 48', glass, 2, clear) +
+        p('M54 53L100 100L148 53', edge, 1.45, ivory) +
+        solids(100, 87, 3) +
+        droplet(100, 41, 'water', 1.1) +
+        t(100, 21, '少量冷水', blue, 14) +
+        t(194, 69, '滤纸上留晶体', pine, 15, 'start') +
+        t(194, 109, '可溶盐随水洗去', edge, 14, 'start') +
+        t(194, 149, '减少苯甲酸溶解', edge, 14, 'start') +
+        t(180, 214, '洗涤后干燥，得到苯甲酸', pine, 14)
+      )
+    }
+    workFigure(
+      'C16-3_3',
+      '苯甲酸和中性杂质在两相间的去向',
+      (i) => {
+        if (i === 3) return rinse()
+        if (i === 2)
+          return (
+            badge(180, 25, '分液取水相', 140) +
+            vessel(76, 155, 100, 90, 0.7, 'water', '', false) +
+            vessel(284, 155, 100, 90, 0.7, 'water', solids(50, 86, 7), false) +
+            arrow(138, 107, 222, 107, teal, 2) +
+            t(180, 86, '酸化、冷却', teal, 14) +
+            t(76, 184, '苯甲酸钠溶液', blue, 14) +
+            t(284, 184, '析出苯甲酸', pine, 14) +
+            t(180, 216, '过滤分开晶体与母液', edge, 14)
+          )
+        if (i === 1)
+          return (
+            badge(180, 24, '碳酸氢钠溶液将酸转成盐', 232) +
+            rep(2, (j) => {
+              const x = 89 + 182 * j
+              return (
+                vessel(x, 141, 110, 81, 0.78, j ? 'water' : '#f5d999', '', false) +
+                stand(x, 141) +
+                t(x, 92, j ? '水相' : '有机相', ink, 14) +
+                label(x, 122, j ? '苯甲酸钠' : '中性杂质', ink, 15) +
+                t(x, 178, j ? '保留' : '分开', j ? teal : edge, 15)
+              )
+            }) +
+            t(180, 215, '分开表示两相，不假设密度大小', edge, 14)
+          )
+        return (
+          badge(180, 25, '有机溶剂与水不互溶', 201) +
+          vessel(79, 158, 102, 106, 0.76, '#f5d999', '', false) +
+          stand(79, 158) +
+          label(79, 108, '苯甲酸', ink, 14) +
+          label(79, 138, '中性杂质', ink, 14) +
+          t(158, 75, '苯甲酸钠易溶于水', pine, 15, 'start') +
+          t(158, 112, '中性杂质只溶于有机相', edge, 14, 'start') +
+          t(158, 151, '溶剂密度未给出', edge, 14, 'start') +
+          t(180, 210, '怎样让目标物和杂质分开？', pine, 14)
+        )
+      },
+      [
+        [
+          '转盐分离',
+          String.raw`用 $\ce{NaHCO3}$ 溶液将苯甲酸转成易溶于水的苯甲酸钠。反应放出 $\ce{CO2}$，要注意排气。静置分层，辨明并分出水层。`,
+        ],
+        ['酸化析晶', '水相用稀盐酸充分酸化，苯甲酸根转为难溶的苯甲酸。冷却后过滤，分离出晶体。'],
+        ['洗涤晶体', '用少量冷水洗去晶体表面可溶性盐。水温低、用量少，有利于减少苯甲酸因溶解而损失。'],
+      ],
+      232
+    )
+    workFigure(
+      'C16-3_4',
+      '洗涤乙酸乙酯时发生的损失',
+      (i) => {
+        if (i === 2)
+          return (
+            badge(180, 25, '饱和碳酸钠溶液短时洗涤', 242) +
+            vessel(
+              88,
+              166,
+              103,
+              116,
+              0.86,
+              'water',
+              r(2, 17, 99, 42, '#f6d894') + l(2, 59, 101, 59, edge, 1.45),
+              false
+            ) +
+            stand(88, 166) +
+            l(131, 89, 171, 81, edge, 1.6) +
+            l(130, 137, 171, 142, edge, 1.6) +
+            t(181, 85, '上层以乙酸乙酯为主', pine, 14, 'start') +
+            t(181, 135, '水相含乙酸钠', blue, 14, 'start') +
+            t(181, 157, '乙醇也进入水相', blue, 14, 'start') +
+            t(180, 213, '颜色区分两相，静置后及时分液保留上层', edge, 14)
+          )
+        if (i === 1)
+          return (
+            badge(180, 22, '强碱中长时间加热', 184, brick, warm) +
+            t(104, 90, 'H₃C', ink, 16, 'end') +
+            bond(111, 85, 148, 85) +
+            species(158, 85, 'C', ink, 16) +
+            bond(158, 75, 158, 58, 2, ink, 5) +
+            species(158, 47, 'O', ink, 16) +
+            bond(168, 85, 203, 85) +
+            t(207, 90, 'OCH₂CH₃', teal, 16, 'start') +
+            dash(186, 63, 186, 103, brick, 1.8) +
+            arrow(180, 106, 180, 137, brick, 2) +
+            t(197, 129, 'NaOH', brick, 14, 'start') +
+            t(180, 166, 'CH₃COONa  +  CH₃CH₂OH', ink, 17) +
+            t(180, 201, '目标酯发生水解，回收量下降', brick, 14)
+          )
+        return (
+          badge(180, 25, '原样品中乙酸乙酯为 8.8 g', 232) +
+          vessel(76, 146, 101, 94, 0.75, '#f6d894', '', false) +
+          stand(76, 146) +
+          label(76, 105, '乙酸乙酯', ink, 14) +
+          t(161, 75, '杂质为少量乙酸、乙醇', edge, 14, 'start') +
+          t(161, 111, '原方案用过量 NaOH', ink, 14, 'start') +
+          t(161, 146, '长时间加热洗涤', brick, 14, 'start') +
+          t(180, 203, '结果　乙酸乙酯严重损失', edge, 15)
+        )
+      },
+      [
+        ['定位损失', '过量强碱和长时间加热促进酯水解。消除乙酸的同时，目标物也被转化成了乙酸钠和乙醇。'],
+        [
+          '改进洗涤',
+          String.raw`饱和 $\ce{Na2CO3}$ 溶液能中和乙酸，乙醇向水相转移，乙酸乙酯在盐溶液中的溶解度较低。短时洗涤并及时分液可减少损失。`,
+        ],
+      ],
+      229
+    )
+  }
+})()
+;
+// work-reactions.js
+'use strict'
+// Concept views and answer-locked practice drawings for C01–09 and C12.
+// All coordinates are in a 360-unit viewport. Color in solution is evidence,
+// so labels and instrument marks use a separate palette from the chemistry.
+;(() => {
+  const {
+    ink,
+    edge,
+    gray,
+    light,
+    line,
+    ivory,
+    white,
+    pine,
+    teal,
+    mint,
+    fog,
+    ice,
+    blue,
+    sea,
+    brick,
+    orange,
+    rust,
+    peach,
+    warm,
+    honey,
+    sun,
+    plum,
+    lilac,
+    rep,
+    p,
+    l,
+    o,
+    g,
+    f,
+    crisp,
+    group,
+    tint,
+    r,
+    dot,
+    t,
+    label,
+    tag,
+    chip,
+    dash,
+    arrow,
+    dim,
+    grid,
+    curve,
+    arc,
+    pixels,
+    tile,
+    ball,
+    panel,
+    shelf,
+    split,
+  } = islandInk
+  const { vessel, tube, bubbles, sediment, volumetric, conical } = inkLab
+  const raw = String.raw
+  const steel = ['#14313c', '#2f5367', '#4e7b89', '#88b8bd', '#c3e4de', '#f3fffc']
+  const copper = ['#562c26', '#914734', '#bf6944', '#ea8d5b', '#ffc88b', '#ffeecc']
+  const ore = ['#4b2a25', '#7c3927', '#a4502c', '#c77544', '#f4ac69', '#f9d5a3']
+  const zinc = ['#29384e', '#4a647b', '#798b9f', '#9fbdc8', '#dde2e5', '#fff']
+  const pearl = ['#3f5b6a', '#89aabe', '#bacfd8', '#dfeff4', '#effffe', '#ffffff']
+  const graphite = ['#192736', '#2a4148', '#445862', '#6f8690', '#9eb0b1', '#d7e5e2']
+  const seaGlass = '#d6eff2'
+  const each = (items, fn) => items.map(fn).join('')
+  const cell = (x, y, w, text, color = ink, fill = white, size = 14) => tag(x, y, text, color, size, w, fill)
+  const caption = (y, text, color = edge, size = 13) => t(180, y, text, color, size)
+  const band = (y, text, focus = false) => cell(180, y, 334, text, focus ? pine : edge, focus ? fog : ice)
+  const period = (x, y, positive = true) =>
+    dot(x, y, 5, positive ? teal : brick) +
+    r(x - 3, y - 1, 6, 2, ivory) +
+    (positive ? r(x - 1, y - 3, 2, 6, ivory) : '')
+  function camera(x, y, w, h, body, base = '#ebf5ef') {
+    return panel(x, y, w, h, steel, 5) + chip(x + 5, y + 5, w - 10, h - 10, base, 3) + body
+  }
+  function pixelsBar(x, y, width, entries, h = 22) {
+    const total = entries.reduce((s, [value]) => s + value, 0)
+    let at = x
+    return each(entries, ([value, fill, text, fg]) => {
+      const w = (value * width) / total,
+        cx = at + w / 2
+      at += w
+      return r(at - w, y, w, h, fill) + (text ? t(cx, y + h / 2 + 5, text, fg || ink) : '')
+    })
+  }
+  function desk(y, from = 15, to = 345) {
+    return shelf(from, y, to, 8, 'slate') + rep(2, (i) => panel(i ? to - 20 : from + 6, y + 7, 14, 7, steel))
+  }
+  const cabinet = (x, y, w, h, fill = ice) => chip(x, y, w, h, fill, 4) + r(x + 3, y + 3, w - 6, 1, white)
+  const symbol = (x, y, z, c = teal) => label(x, y, z, c, 15)
+  const pad = (x, y, text, w, c = ink) =>
+    cell(x, y, w, text, c, c === brick ? warm : c === blue ? ice : c === pine ? fog : white)
+  const active = (x, y, w, name, stage) => pad(x, y, name, w, stage ? pine : ink)
+  function tally(x, y, n, total, palette = 'jade', size = 17, step = 20) {
+    return rep(total, (i) =>
+      i < n ? panel(x + i * step, y, size, size, palette) : chip(x + i * step, y, size, size, line)
+    )
+  }
+  function table(x, y, width, rows, highlight = -1) {
+    return each(rows, ([name, value], i) => {
+      const top = y + 27 * i
+      return (
+        chip(x, top, width, 24, i === highlight ? fog : i % 2 ? white : ice) +
+        t(x + 7, top + 17, name, edge, 14, 'start') +
+        t(x + width - 7, top + 17, value, i === highlight ? pine : ink, 14, 'end', 650)
+      )
+    })
+  }
+  const badge = (x, y, w, h, s, col = mint) =>
+    chip(x, y, w, h, ink, 3) + t(x + w / 2, y + h / 2 + 5, s, col, 15)
+  const arrowGap = (x, y, dx = 32, c = teal) => arrow(x, y, x + dx, y, c, 2, 7)
+
+  // C01 · Composition, transport and reaction evidence.
+  {
+    const gel = '#ea9650'
+    const pebble = (x, y, index) => ball(x, y, [3, 8, 14][index], ['jade', 'ochre', ore][index])
+    const chipIce = (x, y) =>
+      tile(
+        x,
+        y,
+        [
+          '..111111....',
+          '..15555311..',
+          '.1544444531.',
+          '15555555321.',
+          '13334443121.',
+          '14454334121.',
+          '14443324121.',
+          '14332223121.',
+          '1332223211..',
+          '.11111111...',
+        ],
+        ['', '#497e9c', '#78b5d3', '#9edbe3', '#d8f8fe', white],
+        1.8
+      )
+    function lightBox(x, y, sample, beam = true) {
+      const ray = sample && beam
+      return g(
+        x,
+        y,
+        camera(
+          0,
+          0,
+          160,
+          101,
+          r(7, 8, 146, 85, '#15303e') +
+            rep(3, (i) => r(8, 10 + 7 * i, 144, 2, '#193643')) +
+            r(66, 19, 67, 65, '#244456') +
+            r(66, 37, 67, 46, sample ? '#7e5137' : '#245364') +
+            r(68, 37, 63, 1, sample ? '#d69a6f' : '#639daf') +
+            (beam
+              ? shelf(11, 54, 42, 14, 'slate') +
+                panel(26, 51, 23, 20, 'slate') +
+                r(44, 53, 5, 15, edge) +
+                r(47, 57, 3, 7, honey)
+              : '') +
+            (ray
+              ? tint(0.25, r(66, 54, 67, 12, honey)) +
+                r(66, 58, 67, 4, '#ffc268') +
+                r(66, 59, 67, 2, '#fffbb4') +
+                rep(16, (i) => r(72 + ((13 * i) % 56), 48 + ((9 * i) % 24), 2, 2, i % 2 ? peach : sun))
+              : '') +
+            p('M60 18H66V80H68V84H131V80H133V18H139', '#a5cccf', 2) +
+            r(70, 22, 3, 22, '#bbdcd7') +
+            r(129, 24, 1, 52, '#a5cccf') +
+            r(70, 71, 3, 9, '#73b7bc') +
+            (beam ? r(142, 57, 3, 6, '#fff591') + panel(144, 47, 8, 26, 'slate') : ''),
+          '#15303e'
+        )
+      )
+    }
+    fieldFigure(
+      'C01-1',
+      '清澈的水里有什么',
+      raw`对分散系，按分散质粒径分类。图中直径用数字标出，粒子图只示意大小顺序。`,
+      (i) => {
+        if (i === 1)
+          return (
+            lightBox(13, 19, false) +
+            lightBox(187, 19, true) +
+            t(93, 142, '食盐水', blue) +
+            t(267, 142, '氢氧化铁胶体', brick) +
+            band(176, '从垂直于光束的方向看杯内的光路', true)
+          )
+        return (
+          caption(23, i ? '同一张理想滤膜，孔径 50 nm' : '分散质粒子直径举例') +
+          each(['溶液', '胶体', '浊液'], (s, j) => {
+            const x = 66 + j * 114,
+              pass = i && j !== 2
+            return (
+              cabinet(x - 51, 36, 102, 112, pass ? fog : ice) +
+              t(x, 56, ['0.5 nm', '12 nm', '800 nm'][j]) +
+              (i
+                ? panel(x - 44, 97, 32, 8, steel) +
+                  panel(x + 12, 97, 32, 8, steel) +
+                  (pass ? arrow(x, 70, x, 115, teal) : '')
+                : '') +
+              pebble(x, pass ? 128 : i ? 81 : 94, j) +
+              t(x, 168, s, edge, 15) +
+              t(
+                x,
+                189,
+                i ? (pass ? '通过' : '被截留') : ['小于 1 nm', '1～100 nm', '大于 100 nm'][j],
+                i && !pass ? brick : pine,
+                13
+              )
+            )
+          })
+        )
+      },
+      [
+        ['看粒径'],
+        ['看散射', '在暗处分别用同样的光束照射。在胶体中，胶粒散射光，使侧面可见明亮的光路。'],
+        [
+          '试滤膜',
+          raw`只考虑尺寸，$12\ \mathrm{nm}$ 的胶粒能通过孔径 $50\ \mathrm{nm}$ 的膜。滤液仍可能出现丁达尔效应。`,
+        ],
+      ],
+      203
+    )
+    workFigure(
+      'C01-1_0',
+      '冰和水、石灰水、空气、铁粉与铁锈',
+      (i) =>
+        caption(22, ['四份样品', '各自含哪些物质？', '按组成判别'][i]) +
+        desk(105, 13, 347) +
+        each(['冰和水', '澄清石灰水', '洁净空气', '铁粉和铁锈'], (s, j) => {
+          const x = 51 + 86 * j
+          return (
+            vessel(
+              x,
+              105,
+              60,
+              67,
+              j > 1 ? 0 : 0.68,
+              'water',
+              j === 0
+                ? chipIce(10, 19) + chipIce(31, 22)
+                : j === 2
+                  ? panel(-3, -5, 66, 7, steel) + r(1, 2, 58, 2, light)
+                  : j === 3
+                    ? sediment(4, 64, 52, 17, ore[3], ore[1]) +
+                      sediment(4, 64, 32, 19, graphite[2], graphite[0]) +
+                      r(42, 61, 7, 3, edge)
+                    : '',
+              false
+            ) +
+            t(x, 139, s, edge, 14) +
+            (i ? t(x, 164, ['H₂O', '水和溶质', 'N₂、O₂ 等', '铁和锈'][j], ink) : '') +
+            (i === 2 ? pad(x, 192, j ? '混合物' : '纯净物', 75, j ? edge : pine) : '')
+          )
+        }),
+      [
+        ['拆开组成', raw`石灰水有水和溶质，空气含氮气、氧气等。冰和水虽分上下两层，化学式都是 $\ce{H2O}$。`],
+        ['比较种类', '按物质种类判断。四份样品中，只有题设的冰水混合物只含一种物质。'],
+      ],
+      204
+    )
+    workFigure(
+      'C01-1_1',
+      '考查四条从单质到盐的转化路线',
+      (i) =>
+        each(['单质', '碱性氧化物？', '碱？', '盐？'], (s, j) => t([31, 117, 209, 305][j], 25, s, edge)) +
+        each(
+          [
+            ['Cu', 'CuO', 'Cu(OH)₂', 'CuSO₄'],
+            ['Na', 'Na₂O₂', 'NaOH', 'NaCl'],
+            ['Ca', 'CaO', 'Ca(OH)₂', 'CaCO₃'],
+            ['C', 'CO₂', 'H₂CO₃', 'Na₂CO₃'],
+          ],
+          (seq, j) => {
+            const y = 54 + j * 36
+            return (
+              each(seq, (z, k) => {
+                const x = [31, 117, 209, 305][k],
+                  bad = i && k === 1 && (j === 1 || j === 3),
+                  good = i === 2 && j === 2
+                return (
+                  cell(
+                    x,
+                    y,
+                    [42, 56, 76, 78][k],
+                    z,
+                    bad ? brick : good ? pine : ink,
+                    bad ? warm : good ? fog : white
+                  ) +
+                  (k === 3
+                    ? ''
+                    : arrowGap(
+                        [55, 146, 250][k],
+                        y - 5,
+                        [28, 22, 14][k],
+                        i === 2 && j === 0 && k === 1 ? brick : good ? teal : gray
+                      ))
+                )
+              }) + (j === 0 && i === 2 ? p('M151 42l12 14m0 -14l-12 14', brick, 2.5) : '')
+            )
+          }
+        ) +
+        (i ? band(195, i === 1 ? '先排查氧化物的类别' : '钙的路线依次用 O₂、H₂O、少量 CO₂', i === 2) : ''),
+      [
+        [
+          '先按类别筛选',
+          raw`$\ce{Na2O2}$ 是过氧化物，$\ce{CO2}$ 是酸性氧化物。两条路线都不符合第二项的要求。`,
+        ],
+        [
+          '再看能否一步实现',
+          raw`常规条件下，$\ce{CuO}$ 加水不能直接得到 $\ce{Cu(OH)2}$。钙经氧化、加水、通少量 $\ce{CO2}$ 可逐步到达目标。`,
+        ],
+      ],
+      209
+    )
+    workFigure(
+      'C01-1_2',
+      '依次通过孔径 200 nm 和 2 nm 的滤膜',
+      (i) =>
+        t(55, 23, '粒径 / nm', edge) +
+        t(159, 23, '200 nm', edge) +
+        t(260, 23, '2 nm', edge) +
+        cabinet(9, 34, 342, 124) +
+        rep(2, (k) =>
+          rep(4, (j) =>
+            panel(
+              153 + 101 * k,
+              34 + j * 38 - (j === 3 ? 2 : k * 4),
+              12,
+              j === 0 || j === 3 ? 12 : 12 + k * 8,
+              steel
+            )
+          )
+        ) +
+        each(['500', '30', '0.6'], (z, j) => {
+          const y = 58 + j * 38,
+            end = i ? (j === 0 ? 136 : i === 1 ? 207 : j === 1 ? 242 : 325) : 101
+          return (
+            t(45, y + 5, z) +
+            (i
+              ? arrow(82, y, end - 17 + j * 5, y, edge, 2, 6) +
+                (j < i ? l(end + 16 - j * 5, y - 11 + j * 4, end + 16 - j * 5, y + 11 - j * 4, brick, 3) : '')
+              : '') +
+            pebble(end, y, 2 - j)
+          )
+        }) +
+        caption(
+          184,
+          ['示意图，比较时以标注的数值为准', '第一张膜截留 500 nm 的粒子', '第二张膜截留 30 nm 的粒子'][i],
+          i ? pine : edge,
+          14
+        ),
+      [
+        [
+          '只拿滤液去下一步',
+          raw`$500>200$，这样的粒子留在第一张膜上。第二张膜只会遇到直径 $30$ 和 $0.6\ \mathrm{nm}$ 的粒子。`,
+        ],
+        ['看第二次截留', raw`$0.6<2<30$，所以第二张膜截留的粒子直径是 $30\ \mathrm{nm}$。`],
+      ],
+      197
+    )
+    workFigure(
+      'C01-1_3',
+      '氢氧化铁胶体混有少量食盐',
+      (i) => {
+        const gelDots = (x, y) =>
+          each(
+            [
+              [0, 0],
+              [31, 1],
+              [16, 16],
+              [5, 33],
+              [33, 36],
+            ],
+            ([dx, dy]) => ball(x + dx, y + dy, 6, ore)
+          )
+        if (!i)
+          return (
+            vessel(84, 148, 110, 102, 0.69, gel) +
+            desk(148, 17, 150) +
+            dim(114, 102, 173, 102, gray) +
+            camera(
+              172,
+              42,
+              157,
+              120,
+              gelDots(220, 74) +
+                gelDots(267, 98) +
+                period(203, 98) +
+                period(235, 62, false) +
+                period(247, 137) +
+                period(298, 76, false),
+              warm
+            ) +
+            caption(25, '样品与微观示意图') +
+            ball(189, 184, 6, ore) +
+            t(213, 189, '胶粒') +
+            period(256, 184) +
+            t(277, 189, 'Na⁺') +
+            period(308, 184, false) +
+            t(330, 189, 'Cl⁻')
+          )
+        return (
+          vessel(
+            107,
+            157,
+            171,
+            112,
+            0.79,
+            'water',
+            p('M67 11V18H57V84H60V87H113V84H116V18H106V11', steel[1], 2, gel) +
+              p('M65 9H108V15H65Z', edge, 2, white) +
+              gelDots(70, 32) +
+              (i === 1
+                ? arrow(61, 68, 36, 68, teal) +
+                  arrow(110, 42, 137, 42, brick) +
+                  period(30, 68) +
+                  period(143, 42, false)
+                : ''),
+            false
+          ) +
+          l(107, 52, 107, 30, gray, 2) +
+          t(107, 23, '半透膜袋', ink) +
+          desk(157, 10, 204) +
+          t(105, 195, '外液用蒸馏水', pine) +
+          (i === 1
+            ? t(276, 57, '离子扩散到袋外', blue) +
+              t(276, 90, '胶粒留在袋内', brick) +
+              pad(276, 137, '多次换水', 102, pine)
+            : arrow(184, 117, 243, 117, edge) +
+              tube(284, 158, 'water', 88, 36, 0.48) +
+              inkLab.droplet(284, 54) +
+              t(284, 32, 'AgNO₃ 溶液', edge) +
+              t(281, 195, '未见白色沉淀', pine))
+        )
+      },
+      [
+        [
+          '用膜分开',
+          '装入半透膜袋，浸在蒸馏水中。小离子可扩散到袋外，胶粒留在袋内。反复更换外液以保持浓度差。',
+        ],
+        [
+          '取样要等够时间',
+          raw`最后一次换水并充分渗析后，取外液加 $\ce{AgNO3}$ 溶液。未见白色沉淀支持 $\ce{Cl-}$ 已低于检出限。`,
+        ],
+      ],
+      209
+    )
+    workFigure(
+      'C01-1_4',
+      '泥沙和氢氧化铁胶粒共存的水样经过普通滤纸',
+      (i) => {
+        if (!i)
+          return (
+            caption(23, '过滤前后肉眼观察') +
+            desk(150) +
+            vessel(72, 150, 90, 90, 0.75, '#c49b65', sediment(4, 86, 82, 19, '#99623c', '#655539')) +
+            vessel(286, 150, 90, 90, 0.75, '#fae1ae') +
+            arrow(136, 104, 220, 104, teal) +
+            p('M144 58H212L188 83V93H178V83Z', edge, 2, white) +
+            p('M147 61H209L183 82Z', light, 2, ivory) +
+            t(178, 127, '普通滤纸', edge) +
+            t(72, 187, '含泥沙和胶粒', edge) +
+            t(286, 187, '滤液澄清', pine)
+          )
+        return (
+          caption(23, '暗处，垂直于同样的入射光束观察') +
+          lightBox(13, 36, false, i === 2) +
+          lightBox(187, 36, true, i === 2) +
+          t(93, 159, '蒸馏水', blue) +
+          t(267, 159, '滤液', brick) +
+          (i === 2
+            ? t(93, 186, '光路不明显', edge) + t(267, 186, '若有明亮光路', pine)
+            : caption(186, '保持容器、液量和观察条件相同'))
+        )
+      },
+      [
+        ['安排对照', '分别用同一束可见光照射蒸馏水和滤液，眼睛在与入射光垂直的方向观察。'],
+        [
+          '寻找反例',
+          '若滤液中出现明亮光路而蒸馏水中不明显，就能反驳原判断。胶粒可通过普通滤纸，能散射可见光。',
+        ],
+      ],
+      202
+    )
+  }
+
+  // Ion inventories use one tile per stated amount, never per elementary charge.
+  function mixer(x, y, name, amount, w = 98, col = 'water', inner = '', h = 68) {
+    return t(x, y - h - 14, name, ink, 15) + vessel(x, y, w, h, 0.7, col, inner) + t(x, y + 32, amount, edge)
+  }
+  function crystal(x, y, k = 2, dark = false) {
+    const glass = dark ? steel : pearl
+    return tile(
+      x,
+      y,
+      [
+        '.....000000......',
+        '...005555530.....',
+        '..0445444430.....',
+        '.05555443210.....',
+        '.04455321210.....',
+        '.04345213210.00..',
+        '.043442102100450.',
+        '.0433421020545430',
+        '.0434421044543220',
+        '.0433421054321110',
+        '.0323421043322110',
+        '..012211034422110',
+        '...0112102222110.',
+        '.....0000111100..',
+        '.........0000....',
+      ],
+      glass,
+      k
+    )
+  }
+  function microSalt(cx, y, free = false, k = 1) {
+    return g(
+      cx,
+      y,
+      each(
+        [
+          [-29, -14],
+          [-9, -14],
+          [11, -14],
+          [31, -14],
+          [-29, 11],
+          [-9, 11],
+          [11, 11],
+          [31, 11],
+        ],
+        ([x, z], i) => {
+          const plus = (i % 2 === 0) === i < 4
+          const u = x + (free ? [0, 6, 6, 7, -8, -7, 3, 7][i] : 0),
+            v = z + (free ? [5, -12, -4, 17, 11, -1, 4, 13][i] : 0)
+          return (
+            ball(u, v, plus ? 8 : 10, plus ? 'ochre' : 'azure') +
+            r(u - 4, v - 1, 8, 2, ink) +
+            (plus ? r(u - 1, v - 4, 2, 8, ink) : '')
+          )
+        }
+      ),
+      0,
+      k
+    )
+  }
+  {
+    const photo = (x, y, liq = false) =>
+      vessel(
+        x,
+        y,
+        124,
+        97,
+        0.81,
+        'water',
+        liq
+          ? t(41, 52, 'Na⁺', pine) +
+              t(81, 33, 'NO₃⁻', pine) +
+              sediment(5, 92, 115, 18, white, '#88a7ae') +
+              symbol(63, 84, 'AgCl', edge)
+          : '',
+        false
+      )
+    fieldFigure(
+      'C01-2',
+      '混合前后，哪些离子变了',
+      '两杯稀溶液中，各取等物质的量的硝酸银和氯化钠。先把可溶性盐拆写成离子。',
+      (i) => {
+        const net = i === 2
+        if (!i)
+          return (
+            t(90, 25, 'AgNO₃ 溶液', edge) +
+            t(270, 25, 'NaCl 溶液', edge) +
+            rep(2, (k) =>
+              vessel(
+                90 + 180 * k,
+                140,
+                125,
+                99,
+                0.79,
+                'water',
+                t(40, 75, k ? 'Cl⁻' : 'Ag⁺', brick, 16) + t(76, 46, k ? 'Na⁺' : 'NO₃⁻', pine, 16),
+                false
+              )
+            ) +
+            desk(140) +
+            symbol(180, 94, '+', edge) +
+            caption(184, '每个符号表示相同物质的量的离子')
+          )
+        return (
+          photo(85, 134, true) +
+          desk(134, 14, 155) +
+          t(85, 23, '混合后', edge) +
+          each(
+            [
+              ['Na⁺', 'Na⁺'],
+              ['NO₃⁻', 'NO₃⁻'],
+            ],
+            ([a, b], j) => {
+              const y = 52 + j * 32
+              return (
+                pad(214, y, a, 61, net ? gray : pine) +
+                arrowGap(248, y - 5, 32, gray) +
+                pad(315, y, b, 61, net ? gray : pine) +
+                (net ? l(193, y - 5, 336, y - 5, brick, 2) : '')
+              )
+            }
+          ) +
+          t(265, 26, net ? '约去旁观离子' : '比较反应前后', edge) +
+          pad(265, 131, 'Ag⁺ + Cl⁻ → AgCl↓', 162, brick) +
+          band(184, net ? '原子守恒，电荷总数均为 0' : '白色沉淀中有原来的银离子和氯离子', net)
+        )
+      },
+      [
+        ['拆写'],
+        ['沉淀', '银离子和氯离子生成难溶的氯化银。沉淀写化学式，不能拆回溶液中的自由离子。'],
+        ['约去', raw`钠离子、硝酸根离子在反应前后种类和数量都不变。约去后剩 $\ce{Ag+ + Cl- -> AgCl v}$。`],
+      ],
+      199
+    )
+    workFigure(
+      'C01-2_0',
+      '四份纯物质和它们的固态样品',
+      (i) => {
+        if (i === 2)
+          return (
+            t(86, 26, '氯化钠晶体', edge) +
+            t(274, 26, '溶于水后', edge) +
+            camera(17, 43, 137, 91, microSalt(85, 90, false, 1.35)) +
+            vessel(274, 142, 137, 108, 0.85, 'water', microSalt(68, 59, true, 1.08), false) +
+            arrow(161, 90, 197, 90, teal) +
+            t(86, 169, '离子位置固定', brick) +
+            t(274, 169, '离子能自由移动', pine)
+          )
+        return (
+          caption(25, i ? '电解质须是自身能电离的化合物' : '分别考查四种纯物质') +
+          desk(111) +
+          each(['蔗糖晶体', 'NaCl 晶体', '纯铜丝', '干冰'], (s, j) => {
+            const x = 51 + j * 86
+            let object =
+              j === 2
+                ? rep(
+                    6,
+                    (k) =>
+                      o(x - 12 + 5 * k, 88 - (k % 2) * 2, 20, 'none', copper[1], 4) +
+                      arc(x - 12 + 5 * k, 88 - (k % 2) * 2, 20, 190, 339, copper[4], 2)
+                  )
+                : j === 3
+                  ? g(
+                      x - 24,
+                      73,
+                      p('M0 0l17 -11h34l-17 11Z', pearl[0], 2, white) +
+                        p('M0 0h34v37H0Z', pearl[0], 2, pearl[3]) +
+                        p('M34 0l17 -11v36l-17 12Z', pearl[0], 2, pearl[2]) +
+                        r(4, 5, 25, 3, white) +
+                        r(4, 8, 4, 22, white)
+                    )
+                  : j === 1
+                    ? tile(
+                        x - 24,
+                        67,
+                        [
+                          '.....0000000....',
+                          '....055555550...',
+                          '...05544445550..',
+                          '..0554444455550.',
+                          '.000000000000310',
+                          '.054555455302310',
+                          '.055444445302310',
+                          '.054444345302310',
+                          '.054443345302310',
+                          '.054433345302310',
+                          '.05455545530230.',
+                          '.0533333333030..',
+                          '.033222222203...',
+                          '.00000000000....',
+                        ],
+                        pearl,
+                        3.1
+                      )
+                    : crystal(x - 27, 64, 3.2)
+            return (
+              object +
+              t(x, 147, s) +
+              (i ? t(x, 173, ['不电离', '含离子', '单质', '分子晶体'][j], j === 1 ? pine : edge) : '')
+            )
+          })
+        )
+      },
+      [
+        [
+          '先核对物质类别',
+          raw`铜是单质，蔗糖不电离。$\ce{CO2}$ 的水溶液能导电与生成的碳酸有关，不能说明 $\ce{CO2}$ 是电解质。`,
+        ],
+        ['再看离子能否移动', '氯化钠晶体中的离子位置固定。溶于水或熔化时，离子才可自由移动。'],
+      ],
+      187
+    )
+    workFigure(
+      'C01-2_1',
+      '四对酸和碱，目标净反应是氢离子和氢氧根生成水',
+      (i) =>
+        band(27, '目标　H⁺ + OH⁻ → H₂O') +
+        each(
+          [
+            ['稀硫酸', 'Ba(OH)₂ 溶液', '还生成沉淀'],
+            ['醋酸', 'NaOH 溶液', '保留弱酸'],
+            ['稀硝酸', 'KOH 溶液', '符合'],
+            ['稀盐酸', 'Cu(OH)₂ 固体', '保留固体'],
+          ],
+          ([a, b, c], j) => {
+            const y = 66 + j * 36,
+              known = (i > 0 && j % 2 === 1) || i === 2
+            return (
+              tube(25, y + 8, 'water', 25, 15, 0.45) +
+              t(84, y, a) +
+              t(131, y, '+', edge) +
+              tube(160, y + 8, 'water', 25, 15, j === 3 ? 0 : 0.45, j === 3 ? ball(0, -9, 6, 'azure') : '') +
+              t(222, y, b, ink, 13) +
+              (known ? cell(310, y, 81, c, j === 2 ? pine : brick, j === 2 ? fog : warm, 13) : '')
+            )
+          }
+        ),
+      [
+        [
+          '检查能否全拆',
+          raw`醋酸是弱酸，$\ce{Cu(OH)2}$ 是难溶固体。直接把它们拆写成离子都会改变反应的含义。`,
+        ],
+        [
+          '检查有无遗漏',
+          raw`稀硫酸和氢氧化钡溶液混合还生成 $\ce{BaSO4}$ 沉淀。只有稀硝酸和氢氧化钾溶液混合时，约去旁观离子恰好得到目标式。`,
+        ],
+      ],
+      199
+    )
+    workFigure(
+      'C01-2_2',
+      '氯化镁和氯化钠的混合水样中加入氢氧化钠',
+      (i) => {
+        if (!i)
+          return (
+            mixer(97, 138, '混合水样', 'MgCl₂　3 mmol', 138) +
+            t(97, 195, 'NaCl　2 mmol', edge) +
+            mixer(275, 138, '加入的溶质', 'NaOH　4 mmol') +
+            desk(138) +
+            arrow(214, 98, 177, 98, teal)
+          )
+        return (
+          caption(25, '每格代表 1 mmol 离子') +
+          each(
+            [
+              ['Mg²⁺', 3, 2],
+              ['OH⁻', 4, 4],
+              ['Na⁺', 6, 0],
+            ],
+            ([z, n, m], j) => {
+              const y = 57 + 39 * j
+              return (
+                t(47, y + 5, z, ink, 15) +
+                rep(
+                  n,
+                  (k) =>
+                    panel(
+                      87 + k * 24,
+                      y - 11,
+                      20,
+                      21,
+                      k < m ? 'slate' : j === 2 && k < 2 ? 'jade' : 'azure'
+                    ) + (k < m ? l(87 + k * 24, y + 10, 107 + k * 24, y - 12, brick, 2.5) : '')
+                ) +
+                (i === 2 ? pad(291, y + 5, '余 ' + (n - m) + ' 格', 91, n === m ? edge : pine) : '')
+              )
+            }
+          ) +
+          band(185, i === 1 ? '划去沉淀消耗的 Mg²⁺ 和 OH⁻' : '阳离子合计 7 格，即 7 mmol', i === 2)
+        )
+      },
+      [
+        [
+          '按反应比划去',
+          raw`$\ce{Mg^2+ + 2OH- -> Mg(OH)2 v}$。$4\ \mathrm{mmol}$ 氢氧根只能沉淀 $2\ \mathrm{mmol}$ 镁离子。`,
+        ],
+        [
+          '合计阳离子',
+          raw`$\ce{Na+}$ 来自两种溶质，共 $(2+4)\ \mathrm{mmol}$。再加剩余的 $1\ \mathrm{mmol}$ 镁离子，得到 $7\ \mathrm{mmol}$。`,
+        ],
+      ],
+      208
+    )
+    workFigure(
+      'C01-2_3',
+      '混合氢氧化钡和硫酸氢钠的稀溶液',
+      (i) => {
+        if (!i)
+          return (
+            mixer(89, 143, 'Ba(OH)₂', '2 mmol', 112) +
+            mixer(271, 143, 'NaHSO₄', '3 mmol', 112) +
+            desk(143) +
+            symbol(179, 106, '+', edge) +
+            caption(24, '两份溶质的物质的量不同')
+          )
+        return (
+          caption(23, '每格代表 1 mmol 离子') +
+          each(
+            [
+              ['Ba²⁺', 2, 2],
+              ['SO₄²⁻', 3, 2],
+              ['H⁺', 3, 3],
+              ['OH⁻', 4, 3],
+              ['Na⁺', 3, 0],
+            ],
+            ([z, n, m], j) => {
+              const y = 49 + j * 30
+              return (
+                t(47, y + 5, z) +
+                rep(
+                  n,
+                  (k) =>
+                    panel(88 + 24 * k, y - 11, 19, 19, k >= m ? 'jade' : j < 2 ? 'ochre' : 'azure') +
+                    (k < m && i > 1 ? l(88 + k * 24, y + 8, 107 + k * 24, y - 11, brick, 2.2) : '')
+                ) +
+                (i === 2
+                  ? t(295, y + 5, n === m ? '耗尽' : '余 ' + (n - m) + ' 格', n === m ? gray : pine)
+                  : j % 2
+                    ? ''
+                    : pad(
+                        269,
+                        y + (j === 4 ? 5 : 19),
+                        ['生成 BaSO₄', '', '生成 H₂O', '', '旁观离子'][j],
+                        112,
+                        j === 4 ? pine : edge
+                      ))
+              )
+            }
+          )
+        )
+      },
+      [
+        [
+          '分别找限量离子',
+          raw`沉淀按 $1:1$ 消耗 $\ce{Ba^2+}$ 和 $\ce{SO4^2-}$ 各 $2\ \mathrm{mmol}$。中和按 $1:1$ 消耗 $\ce{H+}$ 和 $\ce{OH-}$ 各 $3\ \mathrm{mmol}$。`,
+        ],
+        [
+          '合并并验电荷',
+          raw`$\ce{2Ba^2+ + 2SO4^2- + 3H+ + 3OH- -> 2BaSO4 v + 3H2O}$。剩余离子所带正负电荷相抵，$3=2\times1+1$。`,
+        ],
+      ],
+      192
+    )
+    workFigure(
+      'C01-2_4',
+      '氢氧化钙和碳酸氢钠的稀溶液，溶质等物质的量',
+      (i) => {
+        if (!i)
+          return (
+            caption(25, '溶质的物质的量之比') +
+            mixer(86, 144, 'Ca(OH)₂', '1 份', 112) +
+            mixer(274, 144, 'NaHCO₃', '1 份', 112) +
+            t(180, 114, '1 ∶ 1', ink, 16) +
+            desk(144)
+          )
+        return (
+          caption(23, '各取 1 份，追踪参与反应的离子') +
+          pad(49, 58, 'HCO₃⁻', 78) +
+          pad(49, 96, 'OH⁻', 78) +
+          p('M88 53H106V91H88', edge, 2) +
+          arrowGap(106, 72, 23) +
+          pad(172, 77, 'CO₃²⁻', 77, pine) +
+          pad(172, 117, 'Ca²⁺', 77) +
+          pad(49, 145, '另 1 份 OH⁻', 87, blue) +
+          t(173, 49, '同时生成水', edge, 13) +
+          (i === 2
+            ? p('M210 72H224V112H210', edge, 2) +
+              arrowGap(224, 92, 16) +
+              vessel(295, 130, 96, 76, 0.73, 'water', sediment(4, 72, 88, 17, white, steel[3]), false) +
+              t(295, 102, 'CaCO₃↓', ink) +
+              band(177, '剩余 OH⁻ 不计入净反应', true)
+            : '')
+        )
+      },
+      [
+        [
+          '先转化碳酸氢根',
+          raw`每份 $\ce{HCO3-}$ 只消耗一份 $\ce{OH-}$，生成一份 $\ce{CO3^2-}$ 和一份水。另一份 $\ce{OH-}$ 留在溶液中。`,
+        ],
+        [
+          '再合并沉淀反应',
+          raw`生成的碳酸根恰好沉淀全部钙离子。约去中间生成物，得 $\ce{Ca^2+ + OH- + HCO3- -> CaCO3 v + H2O}$。`,
+        ],
+      ],
+      191
+    )
+  }
+
+  function pipette(x, y, fill = 'water', k = 1, drop = true) {
+    const col = inkLab.wash(fill)
+    return g(
+      x,
+      y,
+      tile(
+        -6,
+        -48,
+        [
+          '..0000..',
+          '.044440.',
+          '04444330',
+          '04443330',
+          '04443330',
+          '04433320',
+          '04333220',
+          '03333220',
+          '.022220.',
+          '.000000.',
+          '..5555..',
+          '..5555..',
+        ],
+        ['#512b21', '#733826', '#89362b', '#c14c32', '#e97952', '#acc5cb'],
+        1.5
+      ) +
+        p('M-3 -32V-16L-1 -10V-6H1V-10L3 -16V-32Z', steel[0], 1.5, ivory) +
+        f('M-2 -25H2V-16L0 -11L-2 -16Z', col) +
+        r(-2, -30, 1, 12, white) +
+        (drop ? inkLab.droplet(0, 4, col, 0.73) : ''),
+      0,
+      k
+    )
+  }
+  function sedimentTube(x, y, color = 'water', ppt = false, w = 33, h = 75, frac = 0.59) {
+    const z = w / 2 - 2
+    return tube(
+      x,
+      y,
+      color,
+      h,
+      w,
+      frac,
+      ppt
+        ? f(`M${-z} ${-z - 5}H${z}v3a${z} ${z} 0 0 1 ${-2 * z} 0Z`, ppt === true ? white : ppt) +
+            sediment(-z, -z - 2, z * 2, 11, ppt === true ? white : ppt, '#829da1')
+        : ''
+    )
+  }
+  function rack(y, x = 20, u = 340, positions = []) {
+    return (
+      panel(x, y - 12, u - x, 12, steel) +
+      shelf(x - 5, y, u + 5, 6, 'sand') +
+      each(positions, (x) => r(x - 10, y - 9, 20, 5, steel[0]))
+    )
+  }
+  function filterMark(x, y, k = 1) {
+    return g(
+      x,
+      y,
+      p('M-28 -19H28L6 6V21H-6V6Z', edge, 2, seaGlass) +
+        p('M-24 -17H24L0 5Z', steel[3], 1, white) +
+        p('M-17 -13H17L0 2Z', light, 1.5, ivory) +
+        r(-3, 7, 2, 11, white),
+      0,
+      k
+    )
+  }
+  {
+    fieldFigure(
+      'C01-3',
+      '条件会改变检验结果',
+      '透过液体还能看清背后的花纹，这叫透明。显蓝色的硫酸铜溶液也可以透明。',
+      (i) => {
+        if (!i)
+          return (
+            desk(146) +
+            rep(2, (j) => {
+              const x = 91 + j * 178
+              return (
+                t(x, 27, j ? '硫酸铜溶液' : '氯化钠溶液', edge, 15) +
+                vessel(
+                  x,
+                  146,
+                  121,
+                  102,
+                  0.74,
+                  j ? 'cu' : 'water',
+                  rep(5, (k) => p(`M${24 + 16 * k} 14V89`, edge, 1.25)) +
+                    p('M18 57H101M18 74H101', edge, 1.25) +
+                    crisp(
+                      panel(43, 38, 27, 44, 'slate') +
+                        tile(
+                          47,
+                          46,
+                          [
+                            '....1....',
+                            '...111...',
+                            '..11211..',
+                            '.1122211.',
+                            '112232211',
+                            '.1122211.',
+                            '..11211..',
+                            '...111...',
+                            '....1....',
+                          ],
+                          ['', honey, sun, white],
+                          2
+                        )
+                    ),
+                  false
+                ) +
+                t(x, 181, j ? '透明，有色' : '透明，无色', j ? blue : edge)
+              )
+            })
+          )
+        if (i === 1)
+          return (
+            caption(24, '同样加碳酸氢钠溶液') +
+            rep(2, (j) => {
+              const x = 89 + 182 * j
+              return (
+                pipette(x, 78, 'water', 0.82) +
+                vessel(
+                  x,
+                  149,
+                  109,
+                  58,
+                  0.73,
+                  'water',
+                  j ? bubbles(34, 49, 6, sea, 6) + bubbles(72, 46, 6) : ''
+                ) +
+                t(x, 184, j ? '稀盐酸，放气' : '食盐水，不放气', j ? brick : edge)
+              )
+            }) +
+            desk(149)
+          )
+        return (
+          caption(24, '原样不含 Cl⁻，也可能出现白色沉淀') +
+          tube(60, 144, 'water', 78, 32) +
+          t(60, 174, '蒸馏水', ink) +
+          arrow(89, 97, 144, 97, teal) +
+          t(116, 79, '加盐酸', edge) +
+          tube(175, 144, 'water', 78, 32, 0.66, t(0, -18, 'Cl⁻', brick)) +
+          arrow(206, 97, 269, 97, teal) +
+          t(236, 79, '加 AgNO₃', edge) +
+          sedimentTube(303, 144, 'water', true) +
+          t(303, 174, 'AgCl', ink) +
+          t(175, 174, '引入 Cl⁻', brick)
+        )
+      },
+      [
+        ['看颜色'],
+        [
+          '补条件',
+          raw`在酸性溶液中，还要考虑 $\ce{H+}$。$\ce{HCO3- + H+ -> CO2 ^ + H2O}$，所以碳酸氢根不能在强酸中大量存在。`,
+        ],
+        [
+          '追来源',
+          raw`蒸馏水中先加盐酸，再加硝酸银，也会生成 $\ce{AgCl}$。判断原样成分时，必须排除试剂带入的离子。`,
+        ],
+      ],
+      199
+    )
+    workFigure(
+      'C01-3_0',
+      '无色透明溶液中四组待判断的离子',
+      (i) =>
+        band(26, '原溶液无色且透明') +
+        each(
+          [
+            ['Ba²⁺', 'K⁺', 'SO₄²⁻', 'Cl⁻'],
+            ['Cu²⁺', 'Na⁺', 'Cl⁻', 'NO₃⁻'],
+            ['Na⁺', 'K⁺', 'Cl⁻', 'NO₃⁻'],
+            ['Mg²⁺', 'Na⁺', 'OH⁻', 'Cl⁻'],
+          ],
+          (zs, j) => {
+            const y = 60 + j * 37,
+              known = i === 2 || (j === 1 && i)
+            return (
+              each(zs, (z, k) => {
+                const bad = known && j !== 2 && (k === 0 || (j !== 1 && k === 2))
+                return cell(
+                  36 + k * 58,
+                  y,
+                  53,
+                  z,
+                  bad ? brick : known && j === 2 ? pine : ink,
+                  bad ? warm : known && j === 2 ? fog : white
+                )
+              }) +
+              (known
+                ? sedimentTube(256, y + 9, j === 1 ? 'cu' : 'water', j === 0 || j === 3, 19, 30, 0.7) +
+                  t(310, y, ['BaSO₄↓', '有色', '可共存', 'Mg(OH)₂↓'][j], j === 2 ? pine : brick, 13)
+                : '')
+            )
+          }
+        ),
+      [
+        ['先排除有色离子', raw`含大量水合铜离子的水溶液显蓝色，清澈透明也不符合“无色”这一要求。`],
+        [
+          '再查成对反应',
+          raw`另外两组分别生成 $\ce{BaSO4}$、$\ce{Mg(OH)2}$ 沉淀。剩下的钠、钾、氯、硝酸根离子都无色，彼此不发生明显反应。`,
+        ],
+      ],
+      197
+    )
+    workFigure(
+      'C01-3_1',
+      '石蕊变红，氢离子浓度为每升 0.10 摩尔',
+      (i) => {
+        if (!i)
+          return (
+            caption(24, '观察石蕊溶液的颜色') +
+            t(181, 121, '紫色石蕊', edge) +
+            tube(72, 142, 'litmus', 85, 39, 0.66) +
+            arrow(118, 91, 243, 91, edge) +
+            t(181, 74, '遇水样', edge) +
+            tube(287, 142, 'red', 85, 39, 0.66) +
+            band(180, 'c(H⁺) = 0.10 mol/L')
+          )
+        return (
+          band(26, '先补入 H⁺，再看每组离子', true) +
+          each(
+            [
+              ['Na⁺、K⁺、CO₃²⁻', '酸消耗碳酸根'],
+              ['Fe²⁺、K⁺、NO₃⁻', '发生氧化还原'],
+              ['K⁺、Mg²⁺、Cl⁻', '可以大量共存'],
+              ['Ba²⁺、Na⁺、SO₄²⁻', '生成硫酸钡'],
+            ],
+            ([z, c], j) => {
+              const y = 62 + j * 36,
+                show = i === 2 || j < 2
+              return (
+                cell(93, y, 166, z, ink, white, 14) +
+                (show
+                  ? arrow(181, y - 5, 201, y - 5, j === 2 ? teal : rust, 2) +
+                    pad(275, y, c, 140, j === 2 ? pine : brick)
+                  : '')
+              )
+            }
+          )
+        )
+      },
+      [
+        [
+          '酸性改变判断',
+          raw`$\ce{CO3^2-}$ 被酸消耗。酸性条件下硝酸根能氧化 $\ce{Fe^2+}$，只查沉淀会漏掉这一组。`,
+        ],
+        [
+          '再查沉淀',
+          raw`$\ce{Ba^2+}$ 和 $\ce{SO4^2-}$ 生成沉淀。$\ce{K+}$、$\ce{Mg^2+}$、$\ce{Cl-}$ 与题设酸性条件相容，彼此也能大量共存。`,
+        ],
+      ],
+      197
+    )
+    workFigure(
+      'C01-3_2',
+      '四种可能的离子，取一百毫升水样加足量氯化钡',
+      (i) => {
+        if (!i)
+          return (
+            vessel(83, 144, 114, 96, 0.76, 'water') +
+            desk(144, 16, 149) +
+            t(83, 179, '100 mL 水样', ink) +
+            t(259, 27, '浓度 / (mol/L)', edge) +
+            table(175, 41, 166, [
+              ['Na⁺', '0.12'],
+              ['K⁺', '0.08'],
+              ['Cl⁻', '0.14'],
+              ['SO₄²⁻', '待求'],
+            ]) +
+            t(259, 179, '加足量 BaCl₂', edge)
+          )
+        return (
+          caption(24, '以 100 mL 水样为准，每格表示 1 mmol 电荷') +
+          each(
+            [
+              ['正', 12, 'Na⁺', 'K⁺'],
+              ['负', 14, 'Cl⁻', 'SO₄²⁻'],
+            ],
+            ([s, n, a, b], j) => {
+              const y = 47 + j * 55
+              return (
+                t(26, y + 16, s, ink) +
+                rep(20, (k) => panel(49 + k * 14.5, y, 13, 20, k < n ? 'azure' : j ? 'ochre' : 'jade')) +
+                t(49 + n * 7.25, y + 39, a, edge) +
+                t(49 + (n + 20) * 7.25, y + 39, b, edge)
+              )
+            }
+          ) +
+          band(180, i === 1 ? '硫酸根共提供 6 mmol 负电荷' : '3 mmol 硫酸根 → 3 mmol 硫酸钡', i === 2)
+        )
+      },
+      [
+        [
+          '配平正负电荷',
+          raw`每份样品中，钠、钾、氯离子各有 $12$、$8$、$14\ \mathrm{mmol}$。还需 $(12+8-14)\ \mathrm{mmol}$ 负电荷才能相抵。`,
+        ],
+        [
+          '区分电荷和离子',
+          raw`$1$ 个硫酸根带 $2$ 个单位负电荷，故有 $6/2=3\ \mathrm{mmol}$ 硫酸根。钡离子足量，生成 $3\ \mathrm{mmol}$ 硫酸钡。`,
+        ],
+      ],
+      196
+    )
+    workFigure(
+      'C01-3_3',
+      '依次加盐酸、氯化钡和硝酸银检验无色水样',
+      (i) => {
+        const fixed = i === 2
+        return (
+          caption(
+            23,
+            fixed ? '修正方案，图示对应三种离子都存在的情况' : '原方案试剂　待检 CO₃²⁻、SO₄²⁻、Cl⁻'
+          ) +
+          desk(144) +
+          each(fixed ? ['过量稀 HNO₃', '足量 Ba(NO₃)₂', 'AgNO₃'] : ['盐酸', 'BaCl₂', 'AgNO₃'], (z, j) => {
+            const x = [59, 170, 296][j],
+              bad = i === 1 && j < 2
+            return (
+              t(x, 49, z, bad ? brick : edge) +
+              (j === 0 && fixed
+                ? tube(x, 141, 'water', 73, 37, 0.6, bubbles(0, -12, 6))
+                : sedimentTube(x, 141, 'water', fixed && j > 0, 37, 73, 0.6)) +
+              (j < 2
+                ? fixed && j === 1
+                  ? filterMark(232, 95, 0.78) + t(231, 134, '过滤', pine, 13)
+                  : arrow(x + 29, 102, x + 78, 102, edge)
+                : '') +
+              (i
+                ? pad(
+                    x,
+                    178,
+                    fixed ? ['看气泡', '看沉淀', '检验滤液'][j] : bad ? '带入 Cl⁻' : '来源不明',
+                    96,
+                    fixed ? pine : brick
+                  )
+                : '')
+            )
+          })
+        )
+      },
+      [
+        [
+          '追踪氯离子',
+          raw`盐酸和 $\ce{BaCl2}$ 都带入 $\ce{Cl-}$。即使原样没有氯离子，最后仍能产生白色沉淀。`,
+        ],
+        [
+          '改变试剂并过滤',
+          raw`加过量稀硝酸，看是否放气。待放气结束，加足量硝酸钡，看是否有白色沉淀。过滤后向滤液加硝酸银，看是否有白色沉淀。三项依次检验碳酸根、硫酸根和氯离子。`,
+        ],
+      ],
+      197
+    )
+    workFigure(
+      'C01-3_4',
+      '一份无色溶液，先加足量盐酸放气，后加氯化钡生成沉淀',
+      (i) => {
+        if (i === 2)
+          return (
+            caption(24, '由阴离子倒推原样中的阳离子') +
+            pad(58, 66, 'CO₃²⁻', 88) +
+            pad(58, 109, 'SO₄²⁻', 88) +
+            p('M102 61H119V104H102', edge, 2) +
+            arrow(119, 83, 154, 83, brick) +
+            pad(190, 66, 'Ba²⁺', 69, brick) +
+            t(287, 66, '均不能共存', brick) +
+            pad(190, 109, 'K⁺', 69, pine) +
+            t(287, 109, '一定存在', pine) +
+            band(164, '试剂带入 Cl⁻，原样中是否含 Cl⁻ 未知')
+          )
+        return (
+          t(90, 26, '加足量稀盐酸', edge) +
+          t(270, 26, '再加 BaCl₂ 溶液', edge) +
+          tube(90, 143, 'water', 92, 46, 0.69, bubbles(-5, -13, 8) + bubbles(7, -22, 5)) +
+          sedimentTube(270, 143, 'water', true, 46, 92, 0.69) +
+          arrow(130, 100, 230, 100, teal) +
+          t(180, 83, '放气结束', edge) +
+          t(90, 174, i ? '有 CO₃²⁻' : '有气泡', i ? pine : ink) +
+          t(270, 174, i ? '有 SO₄²⁻' : '白色沉淀', i ? pine : ink)
+        )
+      },
+      [
+        [
+          '按顺序认现象',
+          raw`题设范围内，遇酸放气说明含碳酸根。待其除尽，再加钡盐仍有白色沉淀，说明含硫酸根。`,
+        ],
+        [
+          '反推阳离子',
+          raw`这两种阴离子都不能与 $\ce{Ba^2+}$ 大量共存。原样必须有 $\ce{K+}$ 才能保持电中性。两种试剂都引入氯离子，不能确认原样是否含它。`,
+        ],
+      ],
+      192
+    )
+  }
+
+  function electron(x, y, sz = 9) {
+    return ball(x, y, sz, 'ochre') + r(x - sz * 0.47, y - 1.1, 0.94 * sz, 2.2, ink)
+  }
+  function eGroup(x, y, n, step = 26, k = 8) {
+    return rep(n, (j) => electron(x + step * j, y, k))
+  }
+  function pair(x, y, color, R = 13) {
+    return g(x, y, ball(-R, 0, R, color) + ball(R, 0, R, color))
+  }
+  {
+    fieldFigure(
+      'C01-4',
+      '把两种电子得失对齐',
+      raw`沿着同种元素追踪化合价。一个铝原子变为 $\ce{Al^3+}$ 时失去三个电子。一个 $\ce{Cu^2+}$ 变成铜原子时得到两个电子。`,
+      (i) => {
+        if (i === 2)
+          return (
+            caption(23, '加入的铝全部转化成 Al³⁺') +
+            each(
+              [
+                ['铝原子', '0.15 mol', 2.5, 'slate'],
+                ['转移电子', '0.45 mol', 7.5, 'ochre'],
+                ['铜离子', '0.225 mol', 3.75, 'clay'],
+              ],
+              ([s, n, z, c], j) => {
+                const y = 54 + j * 42
+                return t(48, y + 4, s, ink) + panel(91, y - 11, 21 * z, 20, c) + t(299, y + 4, n, edge)
+              }
+            ) +
+            band(182, '失去和得到的是同一批电子，只数一边', true)
+          )
+        if (i === 1)
+          return (
+            caption(24, '最少能把几组凑成相同的电子数？') +
+            rep(
+              2,
+              (j) => pad(116 + 129 * j, 58, 'Al', 106, edge) + dim(63 + 129 * j, 74, 169 + 129 * j, 74, gray)
+            ) +
+            eGroup(73, 93, 6, 43, 10) +
+            rep(
+              3,
+              (j) =>
+                dim(64 + 86 * j, 113, 126 + 86 * j, 113, brick) + pad(95 + 86 * j, 140, 'Cu²⁺', 65, brick)
+            ) +
+            band(181, '2 个 Al 失去 6e⁻，3 个 Cu²⁺ 得到 6e⁻', true)
+          )
+        return (
+          caption(23, '每个变价原子对应多少个电子？') +
+          each(
+            [
+              ['Al', 'Al³⁺', 3, '失去', zinc],
+              ['Cu²⁺', 'Cu', 2, '得到', copper],
+            ],
+            ([a, b, n, z, c], j) => {
+              const y = 64 + 70 * j
+              return (
+                ball(39, y, 19, c) +
+                label(39, y + 5, a, ink) +
+                arrow(67, y, 125, y, edge) +
+                ball(155, y, 19, c) +
+                label(155, y + 5, b, ink) +
+                t(216, y + 5, z, edge) +
+                eGroup(260, y, n)
+              )
+            }
+          )
+        )
+      },
+      [
+        ['每个原子'],
+        ['配最小整数比', '把电子画在中间。上边每三个一组，下边每两个一组。最少画六个就能同时分完。'],
+        [
+          '按物质的量计算',
+          raw`$0.15\ \mathrm{mol}$ 铝失去 $0.45\ \mathrm{mol}$ 电子，能还原 $0.45/2=0.225\ \mathrm{mol}$ 铜离子。`,
+        ],
+      ],
+      197
+    )
+    workFigure(
+      'C01-4_0',
+      '锌与铜离子反应，生成锌离子和铜',
+      (i) => {
+        if (!i)
+          return (
+            band(28, 'Zn + Cu²⁺ → Zn²⁺ + Cu') +
+            each(['反应前', '锌过量，反应后'], (s, j) => {
+              const x = 80 + j * 200
+              return (
+                vessel(
+                  x,
+                  146,
+                  106,
+                  70,
+                  0.71,
+                  j ? 'water' : 'cu',
+                  inkLab.strip(40, -24, 24, 80, zinc) +
+                    (j
+                      ? sediment(39, 59, 26, 15, copper[2], copper[1]) +
+                        r(38, 29, 4, 22, copper[3]) +
+                        r(63, 25, 4, 32, copper[2])
+                      : ''),
+                  false
+                ) + t(x, 181, s)
+              )
+            }) +
+            desk(146) +
+            arrow(147, 105, 213, 105, teal)
+          )
+        return (
+          caption(24, '化合价') +
+          t(35, 61, '+2', edge) +
+          t(35, 135, '0', edge) +
+          rep(2, (j) => dash(59, 56 + j * 74, 330, 56 + j * 74, gray)) +
+          pad(94, 135, 'Zn', 59, pine) +
+          arrow(95, 114, 146, 73, teal) +
+          pad(154, 61, 'Zn²⁺', 60, pine) +
+          pad(217, 61, 'Cu²⁺', 61, brick) +
+          arrow(226, 73, 276, 114, brick) +
+          pad(283, 135, 'Cu', 61, brick) +
+          t(119, 163, '失去 2e⁻', pine) +
+          t(255, 163, '得到 2e⁻', brick) +
+          (i === 2 ? t(119, 188, '还原剂 Zn', pine) + t(255, 188, '氧化剂 Cu²⁺', brick) : '')
+        )
+      },
+      [
+        ['沿同种元素看升降', raw`锌由 $0$ 价升到 $+2$ 价，失电子。铜由 $+2$ 价降到 $0$ 价，得电子。`],
+        [
+          '判断两种反应物',
+          raw`锌被氧化，是还原剂。$\ce{Cu^2+}$ 被还原，是氧化剂。两种角色都要回到反应物中找。`,
+        ],
+      ],
+      202
+    )
+    workFigure(
+      'C01-4_1',
+      '酸性条件下高锰酸根变为二价锰，亚铁离子变为三价铁',
+      (i) => {
+        if (!i)
+          return (
+            caption(24, '足量稀硫酸中，两种元素发生变价') +
+            each(
+              [
+                ['MnO₄⁻', 'Mn²⁺', '0.02 mol'],
+                ['Fe²⁺', 'Fe³⁺', '待求'],
+              ],
+              ([a, b, z], j) => {
+                const y = 73 + j * 78
+                return (
+                  pad(70, y, a, 85) +
+                  t(70, y + 26, z, edge) +
+                  arrow(131, y - 5, 230, y - 5, teal) +
+                  pad(290, y, b, 85)
+                )
+              }
+            )
+          )
+        return (
+          t(66, 28, 'MnO₄⁻', ink) +
+          t(185, 28, 'Mn 的化合价', edge) +
+          t(300, 28, 'Mn²⁺', ink) +
+          pad(66, 62, '+7', 61, blue) +
+          arrow(105, 57, 260, 57, sea) +
+          pad(300, 62, '+2', 61, blue) +
+          t(47, 105, '得到', edge) +
+          eGroup(104, 100, 5, 38) +
+          (i === 1
+            ? band(165, 'Fe²⁺ → Fe³⁺，每个离子失去 1 个电子')
+            : rep(
+                5,
+                (j) =>
+                  arrow(104 + 38 * j, 131, 104 + 38 * j, 112, teal, 1.8, 6) +
+                  t(104 + 38 * j, 149, 'Fe²⁺', pine, 13)
+              ) + band(183, '0.02 × 5 = 0.10，消耗 0.10 mol Fe²⁺', true))
+        )
+      },
+      [
+        [
+          '从总电荷反推化合价',
+          raw`若锰为 $x$ 价，则 $x+4\times(-2)=-1$。由 $+7$ 价降至 $+2$ 价，每个高锰酸根得到五个电子。`,
+        ],
+        [
+          '把得失一一对上',
+          raw`每个 $\ce{Fe^2+}$ 只提供一个电子。消耗的 $\ce{Fe^2+}$ 和转移的电子等物质的量，均为 $0.10\ \mathrm{mol}$。`,
+        ],
+      ],
+      199
+    )
+    workFigure(
+      'C01-4_2',
+      '氯气全部转化为氯离子和氯酸根离子',
+      (i) => {
+        if (i === 2)
+          return (
+            caption(25, '按氯原子分成六个等份') +
+            rep(6, (j) => ball(55 + 50 * j, 77, 18, j === 5 ? 'ochre' : 'jade')) +
+            dim(37, 108, 273, 108, teal) +
+            dim(287, 108, 324, 108, brick) +
+            t(155, 136, 'Cl⁻ 占 5 份', pine) +
+            t(304, 136, '其余 1 份', brick, 13) +
+            band(174, '1.20 mol × 5/6 = 1.00 mol', true)
+          )
+        return (
+          t(85, 27, '0.60 mol Cl₂') +
+          pair(85, 91, 'jade', 21) +
+          t(85, 142, i ? '氯为 0 价' : '只示两种去向', edge) +
+          p('M132 91H160V53M160 91V133', edge, 2) +
+          arrowGap(160, 53, 54) +
+          arrowGap(160, 133, 54) +
+          pad(272, 58, 'Cl⁻', 81, i ? pine : ink) +
+          pad(272, 138, 'ClO₃⁻', 81, i ? brick : ink) +
+          (i ? t(272, 86, '−1 价，得 1e⁻', pine) + t(272, 166, '+5 价，失 5e⁻', brick) : '')
+        )
+      },
+      [
+        [
+          '分别跟踪两条去向',
+          raw`每个氯原子还原为 $\ce{Cl-}$ 得一个电子，氧化为 $\ce{ClO3-}$ 中的氯时失五个电子。得失相等，两者之比为 $5:1$。`,
+        ],
+        [
+          '先按原子总量分份',
+          raw`$0.60\ \mathrm{mol}$ 氯气含 $1.20\ \mathrm{mol}$ 氯原子。其中 $5/6$ 转化为氯离子，得到 $1.00\ \mathrm{mol}$。`,
+        ],
+      ],
+      191
+    )
+    workFigure(
+      'C01-4_3',
+      '酸性废水中用亚铁离子还原重铬酸根，杂质消耗投入量的百分之二十',
+      (i) => {
+        if (!i)
+          return (
+            mixer(93, 136, '酸性废水', 'Cr₂O₇²⁻　0.040 mol', 123, '#fca842') +
+            desk(136, 16, 169) +
+            t(263, 44, '投入 Fe²⁺', edge) +
+            pixelsBar(186, 62, 154, [
+              [4, light],
+              [1, peach],
+            ]) +
+            l(323, 90, 323, 109, edge) +
+            t(266, 132, '杂质消耗 20%', brick) +
+            t(264, 168, '产物含 Cr³⁺、Fe³⁺', edge)
+          )
+        if (i === 1)
+          return (
+            caption(24, '每个重铬酸根含 2 个变价的铬原子') +
+            rep(2, (j) => {
+              const x = 92 + 176 * j
+              return (
+                pad(x, 61, 'Cr　+6 → +3', 139, pine) +
+                dim(x - 42, 81, x + 42, 81, teal) +
+                eGroup(x - 34, 105, 3, 34, 10)
+              )
+            }) +
+            t(180, 144, '两个铬原子各得到 3 个电子', edge) +
+            band(179, '共需 6 个 Fe²⁺，每个提供 1 个电子')
+          )
+        if (i === 2)
+          return (
+            caption(24, '酸性条件下补齐氧和氢') +
+            t(86, 56, '反应物', edge) +
+            t(274, 56, '生成物', edge) +
+            each(
+              [
+                ['Cr₂O₇²⁻', '2Cr³⁺'],
+                ['6Fe²⁺', '6Fe³⁺'],
+                ['14H⁺', '7H₂O'],
+              ],
+              ([a, b], j) => {
+                const y = 86 + j * 31
+                return pad(86, y, a, 118, j === 2 ? blue : ink) + pad(274, y, b, 118, j === 2 ? blue : ink)
+              }
+            ) +
+            arrow(151, 112, 209, 112, gray) +
+            t(180, 180, '两侧电荷总数均为 +24', pine)
+          )
+        return (
+          caption(30, '投入的 Fe²⁺ 总量') +
+          dim(25, 50, 335, 50, edge) +
+          pixelsBar(
+            25,
+            67,
+            310,
+            [
+              [4, mint, '还原重铬酸根'],
+              [1, peach, '杂质'],
+            ],
+            30
+          ) +
+          t(149, 123, '80% 对应 0.240 mol', pine) +
+          t(304, 123, '20%', brick) +
+          band(172, '至少投入 0.240 mol ÷ 0.80 = 0.300 mol', true)
+        )
+      },
+      [
+        ['先配电子', raw`铬由 $+6$ 价降为 $+3$ 价。一个重铬酸根得到 $2\times3=6$ 个电子，需六个亚铁离子。`],
+        [
+          '再配原子和电荷',
+          raw`$\ce{Cr2O7^2- + 6Fe^2+ + 14H+ -> 2Cr^3+ + 6Fe^3+ + 7H2O}$。先用水配平氧，再用氢离子配平氢。`,
+        ],
+        [
+          '还原所需量与总投入量',
+          raw`有效用量为 $6\times0.040=0.240\ \mathrm{mol}$。这是总投入的 $80\%$，须除以 $0.80$。`,
+        ],
+      ],
+      198
+    )
+    workFigure(
+      'C01-4_4',
+      '过氧化氢分解，生成零点一八摩尔氧气',
+      (i) => {
+        if (!i)
+          return (
+            t(76, 28, 'H₂O₂', ink, 16) +
+            t(275, 28, 'O₂', ink, 16) +
+            conical(76, 135, 'water', 1.25, bubbles(-5, -10, 3) + bubbles(6, -7, 4)) +
+            bubbles(76, 81, 5) +
+            arrow(123, 94, 225, 94, edge) +
+            t(175, 76, '追踪氧气', edge) +
+            pair(275, 94, 'rose', 19) +
+            t(76, 166, '氧为 −1 价', edge) +
+            t(275, 166, '0.18 mol', edge)
+          )
+        return (
+          caption(25, '只跟踪转变为氧气的氧原子') +
+          pair(180, 78, 'rose', 24) +
+          rep(2, (j) => {
+            const x = 69 + 222 * j
+            return (
+              t(x, 67, '−1 价 → 0 价', edge) +
+              t(x, 105, '失去', pine) +
+              electron(x + 32, 100) +
+              arrow(160 + j * 40, 109, 160 + j * 40, 131, teal)
+            )
+          }) +
+          t(180, 152, '0.36 mol 氧原子', ink) +
+          (i === 2 ? band(185, '只数失去的一侧，共转移 0.36 mol 电子', true) : '')
+        )
+      },
+      [
+        [
+          '每个氧气分子有两个氧原子',
+          raw`$0.18\ \mathrm{mol}$ 氧气中有 $0.36\ \mathrm{mol}$ 氧原子。它们的化合价由 $-1$ 升到 $0$。`,
+        ],
+        [
+          '只计一侧',
+          raw`每个变为单质的氧原子失去一个电子，共失去 $0.36\ \mathrm{mol}$ 电子。变为水的氧原子得到的是同一批电子。`,
+        ],
+      ],
+      201
+    )
+  }
+})()
+;
+// work-mechanics.js
+'use strict'
+;(() => {
+  const {
+    ink,
+    edge,
+    gray,
+    line,
+    light,
+    ivory,
+    white,
+    pine,
+    teal,
+    mint,
+    fog,
+    ice,
+    blue,
+    sea,
+    brick,
+    orange,
+    rust,
+    peach,
+    warm,
+    honey,
+    sun,
+    plum,
+    lilac,
+    pal,
+    rep,
+    p,
+    l,
+    o,
+    ellipse,
+    g,
+    f,
+    crisp,
+    tint,
+    r,
+    dot,
+    bulb,
+    t,
+    label,
+    tag,
+    dash,
+    arrow,
+    dim,
+    grid,
+    curve,
+    xy,
+    arc,
+    arcArrow,
+    hatch,
+    pixels,
+    tile,
+    ball,
+    panel,
+  } = islandInk
+  const { cloud, coast, fir, pier, rail, wheel, cart, auto, crate, walker, spring, pulley, belt } =
+    inkMachines
+  const fmt = (n) => String(+n.toFixed(3)).replace('-', '−')
+  const sign = (n) => (n > 0 ? '+' : '') + fmt(n)
+  const rule = (X, Y, a, b, step, labels, c = ink) => {
+    let body = l(X(a), Y, X(b), Y, c, 1.6)
+    for (let n = a; n <= b + 1e-5; n += step) {
+      const mark = labels.includes(n)
+      body += l(X(n), Y - 2, X(n), Y + (mark ? 7 : 3), c, 1.3)
+      if (mark) body += t(X(n), Y + 22, fmt(n), c, 14)
+    }
+    return body
+  }
+  // Same coordinate functions for a plot's marks, curves and worked overlay.
+  function graph({
+    x1,
+    y1,
+    x0 = 0,
+    y0 = 0,
+    xt,
+    yt,
+    xname = 't (s)',
+    yname = 'v (m/s)',
+    left = 45,
+    right = 302,
+    top = 40,
+    bottom = 161,
+    header = 19,
+  }) {
+    const X = (n) => left + ((n - x0) / (x1 - x0)) * (right - left)
+    const Y = (n) => bottom - ((n - y0) / (y1 - y0)) * (bottom - top)
+    const axes =
+      xt
+        .map(
+          (n) =>
+            dash(X(n), top, X(n), bottom, line, 1.25) +
+            l(X(n), Y(0) - 2, X(n), Y(0) + 3, ink, 1.2) +
+            t(X(n), bottom + 21, fmt(n), ink, 14)
+        )
+        .join('') +
+      yt
+        .map(
+          (n) =>
+            dash(left, Y(n), right, Y(n), line, 1.25) +
+            l(X(0) - 2, Y(n), X(0) + 2, Y(n), ink, 1.2) +
+            t(left - 10, Y(n) + 5, fmt(n), ink, 14, 'end')
+        )
+        .join('') +
+      arrow(left - 3, Y(0), right + 10, Y(0), ink, 1.5, 7) +
+      arrow(X(0), bottom + 4, X(0), top - 12, ink, 1.5, 7) +
+      t(left - 33, header, yname, ink, 15, 'start') +
+      t(right + 15, Y(0) + 5, xname, ink, 14, 'start')
+    const trace = (pts, c = teal, width = 2.7, d = 'none') =>
+      p('M' + pts.map(([n, m]) => X(n) + ' ' + Y(m)).join(' L'), c, width, 'none', d)
+    const fill = (pts, c) => f('M' + pts.map(([n, m]) => X(n) + ' ' + Y(m)).join(' L') + 'Z', c)
+    const point = (n, m, c = brick) => o(X(n), Y(m), 4, c, white, 1.35)
+    return { X, Y, axes, trace, fill, point }
+  }
+
+  // Contact, deformation and restoring force.
+  {
+    const hanging = (x, a, b, c = teal, n = 8) => g(x, a, spring(0, 0, b - a, 7, n, c), 90)
+    const hook = (x, y) =>
+      rail(x - 28, y - 9, x + 28, 9) + panel(x - 8, y - 10, 16, 10, 'ochre') + bulb(x, y, 2.4, ink)
+    function balance({ up, upName, mg, n, k }) {
+      const body = panel(225, 91, 63, 26, 'clay') + r(234, 94, 6, 20, peach) + r(273, 94, 6, 20, peach)
+      const vector = (x, a, b, c, txt, y) =>
+        arrow(x, a, x, b, c, 2.9, 10) + dot(x, a, 2.5, c) + label(x, y, txt, c, 14)
+      return (
+        t(258, 21, '箱子受力  /  N', ink, 15) +
+        body +
+        (up > 0
+          ? vector(234, 99, 99 - up * k, blue, upName + ' ' + up, 41)
+          : t(223, 75, upName + ' 0', blue)) +
+        (n > 0
+          ? vector(279, 99, 99 - n * k, teal, '支持力 ' + n, 81 - n * k * 0.75)
+          : t(296, 75, '支持力 0', teal)) +
+        vector(257, 105, 105 + mg * k, brick, '重力 ' + mg, 124 + mg * k)
+      )
+    }
+    fieldFigure(
+      'P03-1',
+      '上提弹簧，桌面还托着箱子吗',
+      String.raw`箱重 $6\,\mathrm{N}$，弹簧原长 $10\,\mathrm{cm}$，劲度系数 $100\,\mathrm{N/m}$。从原长开始慢慢提上端，观察箱底。`,
+      (i) => {
+        const d = [0, 4, 6, 6][i],
+          b = i === 3 ? 146 : 158,
+          a = b - 26 - (10 + d) * 6
+        return (
+          rail(16, 158, 151, 11) +
+          panel(26, 15, 11, 143, 'slate') +
+          panel(22, a - 12, 93, 10, 'azure') +
+          rep(17, (j) => r(28, j * 8 + 20, j % 3 ? 4 : 7, 1.5, ivory)) +
+          hook(85, a) +
+          hanging(85, a, b - 26) +
+          crate(85, b, 54, 26, 'clay') +
+          dim(128, a, 128, b - 26, blue) +
+          label(128, (a + b - 26) / 2, 10 + d + ' cm', blue) +
+          t(84, 191, '上端升高 ' + [0, 4, 6, 8][i] + ' cm', edge) +
+          dash(168, 14, 168, 195, light) +
+          balance({ up: d, upName: '弹力', mg: 6, n: 6 - d, k: 7.6 })
+        )
+      },
+      [
+        ['原长'],
+        [
+          '开始拉伸',
+          String.raw`箱子还静止在桌面上。弹簧伸长 $4\,\mathrm{cm}$，向上拉力 $4\,\mathrm{N}$。还差的 $2\,\mathrm{N}$ 由桌面提供。`,
+        ],
+        ['恰好卸重', String.raw`伸长 $6\,\mathrm{cm}$，弹簧独自平衡重力。箱底刚好接触桌面，支持力已降到零。`],
+        [
+          '提离桌面',
+          String.raw`再慢慢上提 $2\,\mathrm{cm}$，箱子也升高 $2\,\mathrm{cm}$。重力没变，弹簧只需保持原有的 $6\,\mathrm{cm}$ 伸长量。`,
+        ],
+      ],
+      206
+    )
+    function desk(x, y) {
+      return (
+        rep(
+          2,
+          (j) =>
+            panel(x - 62 + 110 * j, y + 8, 14, 40, 'slate') +
+            panel(x - 64 + 110 * j, y + 40, 18, 10, 'azure') +
+            r(x - 59 + 110 * j, y + 14, 2, 17, light)
+        ) +
+        panel(x - 63, y + 11, 126, 8, 'slate') +
+        islandInk.shelf(x - 72, y, x + 72, 13)
+      )
+    }
+    workFigure(
+      'P03-1_0',
+      '静放在桌面上的木箱',
+      (i) => {
+        if (!i)
+          return (
+            coast(155, 360, false) +
+            pier(0, 155, 360, 16) +
+            desk(180, 105) +
+            crate(180, 105, 68, 46) +
+            walker(66, 155, 2.5) +
+            label(180, 44, '静止的木箱', ink, 15) +
+            t(180, 192, '桌面和箱底接触', ink, 15)
+          )
+        if (i === 1)
+          return (
+            desk(87, 102) +
+            t(86, 188, '桌面受力另画', edge) +
+            dash(174, 12, 174, 186, light) +
+            crate(259, 114, 68, 46) +
+            arrow(259, 91, 259, 38, teal, 3, 10) +
+            arrow(259, 91, 259, 144, brick, 3, 10) +
+            dot(259, 91, 3, ink) +
+            t(259, 27, '桌面对箱的支持力', teal) +
+            t(259, 166, '地球对箱的引力', brick) +
+            t(259, 188, '同一受力物体', ink)
+          )
+        return (
+          crate(93, 99, 68, 46) +
+          desk(267, 99) +
+          dash(11, 99, 345, 99, gray) +
+          arrow(93, 99, 93, 41, teal, 3, 11) +
+          dot(93, 99, 3, teal) +
+          arrow(267, 99, 267, 157, blue, 3, 11) +
+          dot(267, 99, 3, blue) +
+          t(93, 29, '桌面对箱的支持力', teal) +
+          t(267, 179, '箱对桌面的压力', blue) +
+          t(93, 133, '受力者是箱', ink) +
+          t(267, 68, '受力者是桌', ink)
+        )
+      },
+      [
+        ['只看箱子', '桌面对箱向上，地球对箱向下。这两个力都作用在箱子上，使箱子保持平衡。'],
+        [
+          '分开接触面',
+          '把接触面分开画，保留这对力。交换施力者和受力者，就得到木箱对桌面的压力，大小相等，方向相反。',
+        ],
+      ],
+      204
+    )
+    workFigure(
+      'P03-1_1',
+      '同一轻弹簧的原长与受拉后长度',
+      (i) => {
+        const X = (n) => 26 + 14 * n
+        if (i === 2) {
+          const { X, Y, axes, trace, point } = graph({
+            x1: 3.5,
+            y1: 7,
+            xt: [0, 1, 2, 3],
+            yt: [2, 4, 6],
+            bottom: 159,
+            right: 272,
+            xname: 'Δl (cm)',
+            yname: 'F (N)',
+          })
+          return (
+            axes +
+            trace([
+              [0, 0],
+              [3, 6],
+            ]) +
+            point(3, 6) +
+            label(114, 55, '斜率 2 N/cm', teal, 15) +
+            t(180, 204, '2 N/cm = 200 N/m', ink)
+          )
+        }
+        return (
+          panel(13, 25, 13, 114, 'slate') +
+          spring(X(0), 46, X(15), 10, 14, teal) +
+          spring(X(0), 110, X(18), 10, 14, blue) +
+          arrow(X(18), 110, 338, 110, brick, 2.7, 10) +
+          t(311, 99, '6 N', brick, 15) +
+          dot(X(18), 110, 3, blue) +
+          dot(X(15), 46, 3, teal) +
+          dash(X(15), 46, X(15), 154, teal) +
+          dash(X(18), 110, X(18), 154, blue) +
+          t(129, 25, '原长 15 cm', teal) +
+          t(145, 90, '受拉后 18 cm', blue) +
+          (i
+            ? r(X(15), 127, 42, 26, warm) +
+              dim(X(15), 140, X(18), 140, brick) +
+              label(258, 78, '伸长 3 cm', brick)
+            : '') +
+          rule(X, 154, 0, 20, 1, [0, 5, 10, 15, 18, 20]) +
+          t(321, 177, 'cm', edge, 14, 'start') +
+          (i ? t(180, 205, '3 cm = 0.03 m', brick, 15) : '')
+        )
+      },
+      [
+        [
+          '找形变量',
+          String.raw`把两次测量的左端对齐。横坐标的差值是弹簧的伸长量，$\Delta l=18\,\mathrm{cm}-15\,\mathrm{cm}$。`,
+        ],
+        [
+          '读斜率',
+          String.raw`在弹性限度内，$F=k\Delta l$。把伸长量换成米，得 $k=6/0.03=200\,\mathrm{N/m}$。`,
+        ],
+      ],
+      218
+    )
+    workFigure(
+      'P03-1_2',
+      '竖直弹簧两次挂码后静止的长度',
+      (i) => {
+        if (i === 2) {
+          const { X, Y, axes, trace, point } = graph({
+            x0: 0,
+            x1: 17,
+            y1: 3.5,
+            xt: [0, 10, 12, 16],
+            yt: [1, 2, 3],
+            right: 278,
+            xname: 'l (cm)',
+            yname: 'F (N)',
+          })
+          return (
+            axes +
+            trace([
+              [12, 1],
+              [16, 3],
+            ]) +
+            trace(
+              [
+                [10, 0],
+                [12, 1],
+              ],
+              brick,
+              2.7,
+              '5 2'
+            ) +
+            point(12, 1) +
+            point(16, 3) +
+            point(10, 0, blue) +
+            arrow(119, 122, X(10) - 3, Y(0) - 3, blue) +
+            label(105, 110, '零拉力点', blue) +
+            t(118, 58, '每 2 cm 差 1 N', teal, 15) +
+            t(180, 206, '长度轴截距为 10 cm', ink)
+          )
+        }
+        const anchor = (x, length, m, c) =>
+          hook(x, 22) +
+          hanging(x, 22, 22 + 7 * length, c, 12) +
+          panel(x - 18, 22 + 7 * length, 36, 8 + 6 * m, m === 1 ? 'azure' : 'clay') +
+          t(x, 51 + 7 * length + 6 * m, m + ' N', c, 15) +
+          dim(x - 35, 22, x - 35, 22 + 7 * length, c) +
+          label(x - 35, 22 + 3.5 * length, length + ' cm', c)
+        return (
+          rail(22, 11, 339, 10) +
+          anchor(100, 12, 1, blue) +
+          anchor(285, 16, 3, brick) +
+          (i
+            ? dash(123, 106, 265, 106, blue) +
+              dash(123, 134, 265, 134, brick) +
+              r(171, 106, 27, 28, warm) +
+              dim(184, 106, 184, 134, teal) +
+              t(182, 91, '相差 4 cm', teal) +
+              t(180, 201, '重力相差 2 N', ink)
+            : t(180, 201, '同一弹簧，分别挂码', ink))
+        )
+      },
+      [
+        [
+          '两次相减',
+          String.raw`两次静止时，弹力大小都等于砝码重力。用 $3-1=k(0.16-0.12)$ 消去未知原长，求得 $k=50\,\mathrm{N/m}$。`,
+        ],
+        [
+          '反推零点',
+          String.raw`从 $1\,\mathrm{N}$ 对应的 $12\,\mathrm{cm}$ 往回推，少挂 $1\,\mathrm{N}$，缩短 $2\,\mathrm{cm}$。零拉力时长 $10\,\mathrm{cm}$。`,
+        ],
+      ],
+      216
+    )
+    workFigure(
+      'P03-1_3',
+      '轻弹簧上端从原长位置缓慢升高 8 cm',
+      (i) => {
+        const lift = [0, 5, 8][i],
+          a = 84 - 7 * lift,
+          b = 168 - (i === 2 ? 21 : 0)
+        return (
+          rail(14, 168, 167, 10) +
+          panel(14, 13, 11, 155, 'slate') +
+          panel(19, a - 11, 83, 10, 'azure') +
+          hook(81, a) +
+          hanging(81, a, b - 30, blue, 7) +
+          crate(81, b, 58, 30, 'clay') +
+          label(81, b - 10, '2 kg', ink) +
+          dash(111, 84, 161, 84, gray) +
+          (i
+            ? dim(130, a, 130, 84, blue) +
+              label(139, (a + 84) / 2 + 5, lift + ' cm', blue) +
+              balance({ up: 20, upName: '弹力', mg: 20, n: 0, k: 2.3 }) +
+              (i === 2 ? dim(130, b, 130, 168, brick) + label(140, 162, '3 cm', brick) : '') +
+              t(181, 202, '弹簧伸长保持 5 cm', edge, 15)
+            : arrow(130, 84, 130, 28, brick, 2.8, 9) +
+              label(143, 61, '8 cm', brick) +
+              t(258, 51, '由原长开始', ink, 16) +
+              t(258, 89, 'k = 400 N/m', blue, 16) +
+              t(258, 123, '轻弹簧竖直', edge) +
+              t(258, 151, '上端缓慢上移', edge) +
+              t(180, 202, '箱子开始时静放在地面上', ink, 15))
+        )
+      },
+      [
+        [
+          '支持力降为零',
+          String.raw`箱子离地时，弹簧刚好拉得住 $20\,\mathrm{N}$。离地前箱子不动，上端升高量全用于拉长弹簧，需 $20/400=0.05\,\mathrm{m}$。`,
+        ],
+        [
+          '分配位移',
+          String.raw`缓慢提升，离地后弹簧仍伸长 $5\,\mathrm{cm}$。上端共升高 $8\,\mathrm{cm}$，下端与箱子共升高 $8-5=3\,\mathrm{cm}$。`,
+        ],
+      ],
+      218
+    )
+    workFigure(
+      'P03-1_4',
+      '两轻弹簧串联挂物，静止时总伸长 9 cm',
+      (i) => {
+        const joint = 98
+        return (
+          hook(69, 20) +
+          hanging(69, 20, joint, teal) +
+          hanging(69, joint, 158, blue) +
+          panel(61, joint - 4, 16, 8, 'ochre') +
+          crate(69, 184, 46, 26, 'sand') +
+          t(90, 64, '100 N/m', teal, 14, 'start') +
+          t(90, 137, '200 N/m', blue, 14, 'start') +
+          (!i
+            ? t(251, 69, '竖直串联', ink, 16) +
+              t(251, 105, '总伸长 9 cm', ink, 16) +
+              t(251, 143, '挂物后静止', edge)
+            : i === 1
+              ? dash(80, 98, 225, 98, gray) +
+                panel(230, 91, 28, 14, 'ochre') +
+                arrow(244, 91, 244, 40, teal, 2.8) +
+                arrow(244, 105, 244, 156, blue, 2.8) +
+                t(246, 25, '单看轻接头', ink, 15) +
+                t(258, 56, '上簧拉力', teal, 14, 'start') +
+                t(258, 149, '下簧拉力', blue, 14, 'start') +
+                t(245, 182, '两力等大', ink)
+              : t(252, 35, '各段伸长量', ink, 15) +
+                panel(177, 65, 108, 19, 'jade') +
+                t(292, 80, '6 cm', teal, 14, 'start') +
+                panel(177, 118, 54, 19, 'azure') +
+                t(238, 133, '3 cm', blue, 14, 'start') +
+                t(253, 174, '拉力均为 6 N', brick, 15)) +
+          t(180, 209, '左图为连接示意', gray, 13)
+        )
+      },
+      [
+        ['隔离接头', '轻接头没有可计的重力。两弹簧对接头的拉力平衡，两段传递的力相等，都等于重物的重力。'],
+        [
+          '分段伸长',
+          String.raw`同样的拉力下，$\Delta l=F/k$。两段伸长量之比为 $2:1$，上段伸长 $0.06\,\mathrm{m}$，故 $G=100\times0.06=6\,\mathrm{N}$。`,
+        ],
+      ],
+      222
+    )
+  }
+
+  {
+    const shoe = (x, y) =>
+      crate(x, y, 52, 29, 'ochre') +
+      panel(x - 27, y - 6, 54, 6, 'slate') +
+      rep(5, (j) => r(x - 22 + 10 * j, y - 2, 5, 1.7, ink))
+    fieldFigure(
+      'P03-2',
+      '逐渐加大水平拉力，静摩擦能跟到哪一步',
+      String.raw`滑块与台面间的最大静摩擦力为 $12\,\mathrm{N}$，滑动摩擦力为 $9\,\mathrm{N}$。从静止开始，没拉时没有水平运动趋势。`,
+      (i) => {
+        const F = [0, 8, 12, 16][i],
+          mu = i === 3 ? 9 : F,
+          x = i === 3 ? 126 : 101
+        const { X, Y, axes, point, trace } = graph({
+          x1: 17,
+          y1: 13,
+          xt: [0, 8, 12, 16],
+          yt: [4, i === 3 ? 9 : 8, 12],
+          left: 203,
+          right: 321,
+          xname: 'F',
+          yname: 'f (N)',
+          top: 54,
+          bottom: 158,
+        })
+        return (
+          rail(15, 120, 163, 9) +
+          panel(29, 129, 107, 11, 'slate') +
+          shoe(x, 120) +
+          (F
+            ? arrow(x, 89, x + F * 3, 89, brick, 2.5, 9) + arrow(x, 111, x - mu * 3, 111, teal, 2.8, 9)
+            : '') +
+          t(89, 37, '拉力 F = ' + F + ' N', brick, 15) +
+          t(89, 62, '摩擦 f = ' + mu + ' N', teal, 15) +
+          t(90, 174, ['静止', '静止', '即将滑动', '向右滑动'][i], ink, 16) +
+          t(305, 21, 'F 的单位为 N', edge, 13) +
+          axes +
+          (F
+            ? trace([
+                [0, 0],
+                [Math.min(12, F), Math.min(12, F)],
+              ]) + point(Math.min(12, F), Math.min(12, F), teal)
+            : '') +
+          (i === 3
+            ? trace(
+                [
+                  [12, 9],
+                  [16, 9],
+                ],
+                blue
+              ) + bulb(X(12), Y(9), 3.25, blue)
+            : '') +
+          point(F, mu, brick)
+        )
+      },
+      [
+        ['松手'],
+        [
+          '小力拉',
+          String.raw`小力拉而未动，静摩擦力向左，大小恰好为 $8\,\mathrm{N}$。最大值只是它能达到的上限。`,
+        ],
+        ['刚到上限', String.raw`拉力增至 $12\,\mathrm{N}$，滑块恰好仍能静止。静摩擦力已没有增大的余地。`],
+        [
+          '继续加力',
+          String.raw`超过上限，滑块向右滑动，摩擦力仍向左，大小改由 $\mu N$ 决定。图中空心点表示本次增力过程中该端点不取。`,
+        ],
+      ],
+      196
+    )
+    function beltView(y, sign) {
+      return (
+        panel(48, y + 22, 13, 19, 'slate') +
+        panel(299, y + 22, 13, 19, 'slate') +
+        rail(25, y + 40, 334) +
+        belt(41, y, 318, 26) +
+        rep(9, (j) => r(52 + 30 * j + sign, y, 12, 3, honey))
+      )
+    }
+    workFigure(
+      'P03-2_0',
+      '水平带面和小箱向右运动，小箱比带面慢',
+      (i) => {
+        if (!i)
+          return (
+            coast(147) +
+            beltView(106, 2) +
+            shoe(96, 106) +
+            arrow(96, 70, 170, 70, blue, 2.8) +
+            label(131, 58, '箱速', blue, 15) +
+            arrow(96, 35, 247, 35, teal, 2.8) +
+            label(170, 23, '带速', teal, 15) +
+            t(180, 187, '地面参考系', ink, 15)
+          )
+        return (
+          beltView(105, 2) +
+          shoe(169, 105) +
+          dash(169, 60, 169, 120, blue) +
+          dash(248, 60, 248, 121, teal) +
+          dot(169, 105, 3.6, blue) +
+          dot(248, 105, 3.6, teal) +
+          t(169, 55, '箱底点', blue) +
+          t(248, 55, '带面点', teal) +
+          arrow(248, 30, 169, 30, blue, 2.6, 9) +
+          t(208, 19, '相对带向左', blue) +
+          (i === 2 ? arrow(169, 98, 235, 98, brick, 3, 10) + label(255, 90, '摩擦', brick, 15) : '') +
+          t(180, 184, '最初两点重合，稍后比较位置', ink)
+        )
+      },
+      [
+        [
+          '跟着带面看',
+          '在箱底和带面上各标一点，开始时两点重合。经过同样短的时间，带面点走得更远，箱底点落在它左边。',
+        ],
+        ['判断受力', '箱底相对带面向左滑，带面对箱子的滑动摩擦力就向右。这个力让箱速增大，相对速度变小。'],
+      ],
+      201
+    )
+    workFigure(
+      'P03-2_1',
+      '静止箱子受 12 N 的水平拉力，最大静摩擦力 18 N',
+      (i) => {
+        if (i === 2) {
+          const { X, Y, axes, point, trace } = graph({
+            x1: 19,
+            y1: 19,
+            xt: [0, 6, 12, 18],
+            yt: [6, 12, 18],
+            left: 53,
+            right: 291,
+            xname: 'F (N)',
+            yname: 'f (N)',
+            top: 45,
+            bottom: 163,
+          })
+          return (
+            axes +
+            trace([
+              [0, 0],
+              [18, 18],
+            ]) +
+            point(18, 18, gray) +
+            point(12, 12) +
+            label(136, 59, '上限 18 N', edge, 15) +
+            label(246, 110, '实际 12 N', brick, 15)
+          )
+        }
+        return (
+          rail(19, 130, 340, 11) +
+          panel(34, 141, 287, 13, 'slate') +
+          shoe(179, 130) +
+          arrow(179, 112, 275, 112, brick, 2.9, 11) +
+          dot(179, 112, 3, brick) +
+          t(261, 98, '12 N', brick, 15) +
+          (i ? arrow(179, 112, 83, 112, teal, 2.9, 11) + t(104, 98, '静摩擦', teal, 15) : '') +
+          t(180, 42, '静止', ink, 18) +
+          t(180, 65, i ? '水平方向合力为零' : '最大静摩擦力 18 N', edge, 15) +
+          t(180, 184, i ? '两支箭头等长，方向相反' : '水平地面', ink)
+        )
+      },
+      [
+        ['只看水平方向', '箱子保持静止，静摩擦力向左平衡拉力。先按平衡求需要多大的静摩擦力。'],
+        [
+          '再查上限',
+          String.raw`需要的 $12\,\mathrm{N}$ 小于上限 $18\,\mathrm{N}$，静止可维持。图中红点对应实际摩擦力大小。`,
+        ],
+      ],
+      203
+    )
+    workFigure(
+      'P03-2_2',
+      '重 50 N 的箱子在水平地面上滑动，斜向上拉力 20 N',
+      (i) => {
+        const x = 137,
+          y = 116,
+          w = 86,
+          h = 41
+        if (i === 2)
+          return (
+            crate(165, 116, 74, 37, 'clay') +
+            arrow(165, 97, 165, 172, brick, 2.6, 9) +
+            arrow(151, 97, 151, 40, teal, 2.6, 9) +
+            arrow(180, 97, 180, 79, blue, 2.6, 8) +
+            t(165, 193, '重力 50 N', brick, 15) +
+            t(135, 28, '支持力 38 N', teal, 15) +
+            t(244, 71, '竖直分力 12 N', blue, 14) +
+            t(280, 122, '滑动摩擦力', ink, 14) +
+            t(280, 146, '9.5 N', teal, 18)
+          )
+        return (
+          rail(20, 157, 340, 10) +
+          panel(38, 167, 279, 14, 'slate') +
+          crate(x, 157, w, h, 'clay') +
+          dash(x, 116, 303, 116, gray) +
+          (i
+            ? dash(241, 38, 241, 116, blue) +
+              arrow(x, 116, x, 38, blue, 2.5, 9) +
+              dash(x, 38, 241, 38, gray) +
+              t(83, 79, '12 N', blue, 16)
+            : '') +
+          arrow(x, y, 241, 38, brick, 3, 10) +
+          arc(x, y, 38, -36.87, 0, brick, 1.6) +
+          label(186, 107, 'θ', brick, 16) +
+          label(176, 49, '20 N', brick, 16) +
+          dot(x, y, 3, ink) +
+          label(x, 143, '50 N', ink, 15) +
+          t(284, 94, 'sin θ = 0.6', edge, 14) +
+          t(180, 204, i ? '竖直方向没有加速度' : '动摩擦因数 0.25', ink, 15)
+        )
+      },
+      [
+        [
+          '向上分力',
+          String.raw`拉力与水平成 $\theta$ 角，向上的分量为 $20\sin\theta=12\,\mathrm{N}$，承担了部分重力。`,
+        ],
+        [
+          '从支持力求摩擦',
+          String.raw`只画竖直方向的力及分量。$N=50-12=38\,\mathrm{N}$。已知正在滑动，故 $f=\mu N=9.5\,\mathrm{N}$。`,
+        ],
+      ],
+      218
+    )
+    const slopeAngle = (-Math.atan(0.75) * 180) / Math.PI
+    workFigure(
+      'P03-2_3',
+      '斜面上的静止木块受平行斜面向上的拉力',
+      (i) => {
+        if (i === 2) {
+          const { X, Y, axes, point, trace } = graph({
+            x1: 13,
+            y1: 7.5,
+            y0: -7.5,
+            xt: [0, 6, 12.4],
+            yt: [-6.4, 6.4],
+            left: 61,
+            right: 293,
+            xname: 'F (N)',
+            yname: 'f (N)',
+            top: 44,
+            bottom: 174,
+          })
+          return (
+            r(X(0), Y(6.4), X(6) - X(0), Y(0) - Y(6.4), fog) +
+            r(X(6), Y(0), X(12.4) - X(6), Y(-6.4) - Y(0), warm) +
+            axes +
+            trace([
+              [0, 6],
+              [6, 0],
+            ]) +
+            trace(
+              [
+                [6, 0],
+                [12.4, -6.4],
+              ],
+              brick
+            ) +
+            point(6, 0, ink) +
+            point(0, 6, teal) +
+            point(12.4, -6.4, brick) +
+            label(251, 72, '上限 +6.4 N', teal) +
+            label(126, 144, '下限 −6.4 N', brick) +
+            t(249, 20, '沿斜面向上为正', ink)
+          )
+        }
+        if (i === 1) {
+          return (
+            g(
+              159,
+              99,
+              crate(0, 16, 62, 32, 'sand') +
+                arrow(0, 0, 0, -64, teal, 2.5, 9) +
+                arrow(0, 0, 0, 64, teal, 2.5, 9) +
+                arrow(0, 0, -48, 0, blue, 2.5, 9) +
+                dash(-48, 0, -48, 64, gray) +
+                dash(0, 64, -48, 64, gray),
+              slopeAngle
+            ) +
+            arrow(159, 99, 159, 179, brick, 2.7, 10) +
+            dot(159, 99, 3, ink) +
+            t(108, 33, '支持力 8 N', teal, 15) +
+            t(240, 162, '8 N', teal, 15) +
+            t(92, 135, '6 N', blue, 15) +
+            t(159, 198, '重力 10 N', brick, 15) +
+            t(264, 42, '重力分解', ink, 15) +
+            t(265, 71, '静摩擦上限', edge, 14) +
+            t(265, 94, '6.4 N', edge, 16)
+          )
+        }
+        return (
+          f('M55 186L267 27V186Z', '#d2e9e5') +
+          g(
+            55,
+            186,
+            rail(0, 0, 265) + crate(108, 0, 56, 29, 'sand') + arrow(136, -15, 228, -15, brick, 3, 11),
+            slopeAngle
+          ) +
+          arc(55, 186, 50, slopeAngle, 0, ink, 1.6) +
+          t(116, 173, 'θ', ink, 16) +
+          t(226, 29, 'F', brick, 16) +
+          t(66, 43, '木块重 10 N', ink, 15) +
+          t(221, 137, 'sin θ = 0.6', ink) +
+          t(221, 161, 'cos θ = 0.8', ink)
+        )
+      },
+      [
+        [
+          '沿面与垂面',
+          String.raw`重力沿面向下的分量为 $6\,\mathrm{N}$，压向斜面的分量为 $8\,\mathrm{N}$。支持力为 $8\,\mathrm{N}$，故静摩擦力大小不超过 $6.4\,\mathrm{N}$。`,
+        ],
+        [
+          '让摩擦带正负号',
+          String.raw`平衡需要 $f=6-F$。由 $|f|\le6.4$ 且 $F\ge0$ 得 $0\le F\le12.4\,\mathrm{N}$。拉力增大并越过 $6\,\mathrm{N}$ 时，摩擦由沿面向上变为沿面向下，临界点为零。`,
+        ],
+      ],
+      214
+    )
+    function book(x, y) {
+      return g(
+        x,
+        y,
+        panel(-41, -37, 82, 74, 'iris') +
+          crisp(
+            r(-36, -35, 7, 70, plum) +
+              r(-34, -34, 2, 68, '#bb88de') +
+              r(-29, 28, 68, 6, ivory) +
+              r(-29, 30, 64, 1, light) +
+              r(-29, 33, 64, 1, light) +
+              r(-15, -22, 38, 28, sun) +
+              r(-13, -20, 34, 24, ivory) +
+              r(-9, -15, 25, 3, edge) +
+              r(-5, -7, 16, 2, edge) +
+              r(-29, 23, 66, 2, plum)
+          )
+      )
+    }
+    workFigure(
+      'P03-2_4',
+      '两竖直夹板左右对称夹住一本重 12 N 的书',
+      (i) => {
+        const plates =
+          panel(119, 38, 20, 119, 'slate') +
+          panel(221, 38, 20, 119, 'slate') +
+          rep(2, (j) => g(j ? 241 : 65, 101, panel(0, -18, 54, 35, 'azure') + wheel(28, 0, 12, 'ochre')))
+        return (
+          (i ? tint(0.23, plates) : plates) +
+          book(180, 101) +
+          (i
+            ? arrow(180, 101, 180, 173, brick, 2.8, 10) +
+              (i === 1
+                ? arrow(180, 101, 180, 29, teal, 2.8, 10) + label(252, 49, '两侧摩擦力之和', teal)
+                : arrow(139, 101, 139, 65, teal, 2.7, 9) +
+                  arrow(221, 101, 221, 65, teal, 2.7, 9) +
+                  t(123, 50, '6 N', teal) +
+                  t(237, 50, '6 N', teal)) +
+              t(180, 194, '重力 12 N', brick, 15)
+            : t(180, 26, '竖直夹板', ink, 15) + t(180, 181, '书重 12 N，静止', ink, 15)) +
+          (i === 1
+            ? t(90, 24, '竖直方向', ink, 15)
+            : arrow(i ? 49 : 12, 101, i ? 139 : 64, 101, blue, 2.9, 10) +
+              arrow(i ? 311 : 348, 101, i ? 221 : 296, 101, blue, 2.9, 10) +
+              t(i ? 81 : 35, 88, i ? '15 N' : '挤压', blue) +
+              t(i ? 279 : 323, 88, i ? '15 N' : '挤压', blue))
+        )
+      },
+      [
+        [
+          '沿竖直方向平衡',
+          '书有下滑趋势，夹板两侧都能向上提供静摩擦力。静止时，两侧摩擦力之和要达到书的重力。',
+        ],
+        [
+          '两侧都到上限',
+          String.raw`两块板对书的压力大小均为 $N$，两侧的最大静摩擦力之和为 $2\times0.4N$。恰好不滑时等于 $12\,\mathrm{N}$，故每侧最小压力为 $15\,\mathrm{N}$。`,
+        ],
+      ],
+      212
+    )
+  }
+
+  {
+    function signal(x, y, k = 1) {
+      return g(
+        x,
+        y,
+        tile(
+          -13,
+          0,
+          [
+            '.....00......',
+            '....0220.....',
+            '....0220.....',
+            '...000000....',
+            '..03344430...',
+            '.0333333330..',
+            '011111111110.',
+            '.0555555550..',
+            '.0544444450..',
+            '.0544444450..',
+            '.0544444450..',
+            '.0555555550..',
+            '011111111110.',
+            '.0222222220..',
+            '..00000000...',
+          ],
+          pal('ochre'),
+          2
+        ),
+        0,
+        k
+      )
+    }
+    const anchor = (x, y) => panel(x - 9, y - 8, 18, 16, 'slate') + bulb(x, y, 3, ink)
+    const theta = (Math.atan(0.75) * 180) / Math.PI
+    fieldFigure(
+      'P03-3',
+      '调右绳的方向，怎样拉最省力',
+      String.raw`固定左绳方向，灯重 $10\,\mathrm{N}$。移动右端并调绳长，结点始终静止。两根绳的拉力首尾相接，合力竖直向上。`,
+      (i) => {
+        const a = i * theta,
+          T = [12.5, 8, 3.5][i],
+          F = [7.5, 6, 7.5][i]
+        const x = 300 - 4.8 * T,
+          y = 157 - 6.4 * T
+        const [u, v] = xy(91, 119, 94, -a)
+        return (
+          rail(13, 23, 68) +
+          panel(36, 33, 9, 21, 'slate') +
+          anchor(40, 51) +
+          l(40, 51, 91, 119, teal, 2.8) +
+          l(91, 119, u, v, brick, 2.8) +
+          anchor(u, v) +
+          l(91, 119, 91, 137, ink, 2) +
+          signal(92, 135, 1.4) +
+          dot(91, 119, 4, ink) +
+          (i ? dash(91, 119, 185, 119, gray) + arc(91, 119, 26, -a, 0, brick) : '') +
+          label(38, 86, '左绳', teal) +
+          label(145, 148, '右绳', brick) +
+          t(90, 201, '右端拉力 ' + F + ' N', brick, 15) +
+          dash(200, 16, 200, 194, light) +
+          dash(300, 157, 214, 42.33, gray) +
+          (i === 1 ? g(x, y, p('M0 9H9V0', ink, 1.55), -theta) : '') +
+          arrow(300, 157, x, y, teal, 2.9, 9) +
+          arrow(x, y, 300, 77, brick, 2.9, 9) +
+          arrow(300, 157, 300, 77, blue, 2.9, 9) +
+          dot(x, y, 3.3, ink) +
+          t(273, 31, '首尾相接', ink, 15) +
+          label(300, 62, '10 N', blue) +
+          t(273, 193, '左绳 ' + T + ' N', teal, 15)
+        )
+      },
+      [
+        ['水平拉'],
+        [
+          '拉到垂直',
+          String.raw`绿边的方向固定，合力的终点也固定。红边是从终点到绿边所在直线的线段，垂直时最短。此时右绳拉力为 $6\,\mathrm{N}$。`,
+        ],
+        [
+          '再向上拉',
+          String.raw`右绳继续上转，左绳拉力减小，右绳拉力却从最小值回升。两绳的拉力大小不能直接相加。`,
+        ],
+      ],
+      216
+    )
+    workFigure(
+      'P03-3_0',
+      '两个共点力分别为 4 N 和 7 N，方向可调',
+      (i) => {
+        const scale = 17
+        const start = 80,
+          center = start + scale * 7,
+          min = center - scale * 4,
+          max = center + scale * 4
+        if (i === 2)
+          return (
+            o(center, 105, scale * 4, 'none', light, 2) +
+            dash(start, 105, max + 12, 105, gray) +
+            arrow(start, 105, center, 105, blue, 2.9, 9) +
+            arrow(center, 105, center, 105 - scale * 4, teal, 2.9, 9) +
+            dot(start, 105, 3.2, ink) +
+            dot(min, 105, 3.2, brick) +
+            dot(max, 105, 3.2, brick) +
+            dim(start, 143, min, 143, brick) +
+            dim(start, 184, max, 184, brick) +
+            t((start + min) / 2, 136, '3 N', brick) +
+            label((start + max) / 2, 204, '11 N', brick) +
+            label(137, 80, '7 N', blue, 15) +
+            label(235, 71, '4 N', teal, 15) +
+            t(178, 22, '短箭头的终点绕圆移动', ink)
+          )
+        if (i === 1)
+          return rep(2, (j) => {
+            const y = 60 + 81 * j,
+              z = j ? min : max
+            return (
+              t(42, y + 5, j ? '反向' : '同向', ink, 15) +
+              arrow(start, y - 3, center, y - 3, blue, 2.9, 9) +
+              arrow(center, y + 3, z, y + 3, teal, 2.9, 9) +
+              t(111, y - 16, '7 N', blue) +
+              t((center + z) / 2, y - 14, '4 N', teal) +
+              arrow(start, y + 23, z, y + 23, brick, 2.9, 9) +
+              t(z + 9, y + 28, j ? '3 N' : '11 N', brick, 15, 'start')
+            )
+          })
+        return (
+          o(124, 125, 80, 'none', light, 1.5) +
+          arrow(124, 125, 264, 125, blue, 3, 10) +
+          arrow(124, 125, 76, 61, teal, 3, 10) +
+          anchor(124, 125) +
+          arcArrow(124, 125, 43, -126.87, -6, brick) +
+          t(45, 56, '4 N', teal, 15) +
+          t(278, 114, '7 N', blue, 15) +
+          label(230, 51, '夹角可调', brick, 15) +
+          label(230, 181, '同一作用点', ink, 15)
+        )
+      },
+      [
+        ['先画极端位置', '把两箭头首尾相接，合力从第一支的起点指向第二支的终点。同向最长，反向最短。'],
+        [
+          '检查所有方向',
+          String.raw`第二支箭头的终点沿圆移动，合力大小在 $|7-4|$ 到 $7+4$ 之间连续变化，含两端。$2\,\mathrm{N}$ 低于下限。`,
+        ],
+      ],
+      216
+    )
+    function suspension() {
+      const e = 69 * Math.sqrt(3)
+      return (
+        rail(25, 17, 335) +
+        panel(53, 26, 253, 8, 'slate') +
+        l(180 - e, 33, 180, 102, ink, 2.2) +
+        l(180 + e, 33, 180, 102, ink, 2.2) +
+        anchor(180 - e, 33) +
+        anchor(180 + e, 33) +
+        dash(180, 32, 180, 102, gray) +
+        arc(180, 102, 43, -150, -90, blue) +
+        arc(180, 102, 43, -90, -30, teal) +
+        label(146, 55, '60°', blue) +
+        label(214, 55, '60°', teal) +
+        dot(180, 102, 4, ink) +
+        signal(182, 102, 2.1)
+      )
+    }
+    workFigure(
+      'P03-3_1',
+      '两根绳对称悬挂一盏重 60 N 的灯，每根绳与竖直方向成 60°',
+      (i) => {
+        if (!i) return suspension() + t(180, 195, '灯重 60 N', ink, 16)
+        if (i === 1)
+          return (
+            dash(180, 36, 180, 105, gray) +
+            rep(2, (j) => {
+              const x = 180 + (j ? 1 : -1) * 43 * Math.sqrt(3),
+                c = j ? teal : blue
+              return (
+                dash(x, 62, x, 105, c) +
+                dash(180, 62, x, 62, c) +
+                arrow(180, 105, x, 62, c, 3, 10) +
+                arrow(180, 105, x, 105, c, 2.4, 8) +
+                t(x + (j ? 9 : -9), 50, 'T', c, 15)
+              )
+            }) +
+            arrow(180, 105, 180, 62, teal, 2.5, 9) +
+            arrow(180, 105, 180, 191, brick, 2.5, 9) +
+            dot(180, 105, 4, ink) +
+            label(180, 47, '各 30 N', teal, 15) +
+            label(239, 180, '60 N', brick, 15) +
+            t(180, 22, '水平方向相消', ink, 15)
+          )
+        return (
+          arrow(91, 141, 91 + 56 * Math.sqrt(3), 85, teal, 3, 10) +
+          dash(91, 85, 91 + 56 * Math.sqrt(3), 85, gray) +
+          arrow(91, 141, 91, 85, blue, 2.8, 9) +
+          dot(91, 141, 3, ink) +
+          arc(91, 141, 28, -90, -30, ink) +
+          label(114, 104, '60°', ink) +
+          label(61, 111, '30 N', blue, 15) +
+          label(183, 119, '60 N', teal, 15) +
+          t(176, 41, '单看右绳', ink, 16) +
+          t(274, 86, '竖直分量', edge, 14) +
+          t(274, 113, '占一半', edge, 15) +
+          t(180, 188, 'T cos 60° = 30 N', ink, 16)
+        )
+      },
+      [
+        [
+          '对称分担重力',
+          '两绳的拉力等大。水平分量抵消，竖直分量合起来才与灯的重力平衡，每根绳提供 30 N 的竖直分量。',
+        ],
+        [
+          '反求斜边',
+          String.raw`角度从竖直方向量起，拉力的竖直分量为 $T\cos60^\circ$。每根绳的拉力是 $30/0.5=60\,\mathrm{N}$。`,
+        ],
+      ],
+      210
+    )
+    const gauge = (x, y, a, hue, reading) =>
+      g(
+        x,
+        y,
+        crisp(r(0, -1, 13, 2, ink)) +
+          panel(10, -9, 68, 18, hue) +
+          crisp(
+            r(17, -6, 51, 12, ivory) +
+              rep(11, (j) => r(20 + 4 * j, -5, 1, j % 5 ? 4 : 7, ink)) +
+              r(19 + 8 * reading, -5, 2, 10, brick)
+          ) +
+          panel(77, -5, 12, 10, 'slate') +
+          bulb(94, 0, 5, edge),
+        a
+      )
+    workFigure(
+      'P03-3_2',
+      '两只测力计垂直牵拉橡皮条结点，示数分别为 3 N 和 4 N',
+      (i) => {
+        const x = 128,
+          y = 128,
+          u = 244,
+          v = 41
+        return (
+          l(56, 182, x, y, brick, 5) +
+          l(56, 182, x, y, peach, 1.7) +
+          anchor(56, 182) +
+          t(56, 206, '固定端', ink) +
+          (i === 2
+            ? dash(x, v, u, v, gray) +
+              dash(u, v, u, y, gray) +
+              arrow(x, y, u, y, teal, 2.5, 9) +
+              arrow(x, y, x, v, blue, 2.5, 9) +
+              arrow(x, y, u, v, brick, 3, 11) +
+              label(157, 72, '5 N', brick, 15) +
+              label(95, 79, '3 N', blue, 15) +
+              label(191, 151, '4 N', teal, 15) +
+              t(272, 25, '平行四边形对角线', ink)
+            : !i
+              ? gauge(x, y, -90, 'azure', 3) +
+                gauge(x, y, 0, 'jade', 4) +
+                p('M128 112h16v16', edge, 1.7) +
+                t(95, 78, '3 N', blue, 15) +
+                t(180, 159, '4 N', teal, 15) +
+                t(261, 71, '两次拉法', ink, 15) +
+                t(261, 95, '固定端不动', edge)
+              : gauge(x, y, -theta, 'clay', 5) +
+                dash(x, y, 265, 25, gray) +
+                label(255, 100, '一只测力计', ink, 15) +
+                t(262, 126, '记录方向和示数', edge)) +
+          bulb(x, y, 4.4, ink) +
+          t(107, 121, 'O', ink, 15) +
+          (i ? o(x, y, 10, 'none', brick, 1.4) + t(216, 192, '对准原结点 O', brick, 15) : '')
+        )
+      },
+      [
+        [
+          '固定等效条件',
+          '第一次标出结点 O 和两条拉线的方向。换一只测力计后，仍把结点拉到 O。橡皮条长度和方向都相同，弹力才相同。',
+        ],
+        [
+          '比较两个矢量',
+          String.raw`按同一比例画对角线，得到 $\sqrt{3^2+4^2}=5\,\mathrm{N}$。把大小和方向都与单只测力计的实测结果比较，允许实验误差。`,
+        ],
+      ],
+      220
+    )
+    workFigure(
+      'P03-3_3',
+      '缓慢向右拉起重 12 N 的小球，目标角满足 cos θ = 0.6',
+      (i) => {
+        if (i === 1)
+          return (
+            dash(121, 22, 121, 177, gray) +
+            arrow(121, 118, 49, 64, teal, 2.8, 10) +
+            arrow(121, 118, 193, 118, blue, 2.8, 10) +
+            arrow(121, 118, 121, 172, brick, 2.8, 10) +
+            dash(49, 64, 121, 64, gray) +
+            arrow(121, 118, 121, 64, teal, 2.4, 9) +
+            arc(121, 118, 31, -143.13, -90, ink) +
+            label(101, 83, 'θ', ink, 15) +
+            dot(121, 118, 4, ink) +
+            t(45, 46, 'T', teal, 16) +
+            label(166, 70, 'T cos θ', teal, 15) +
+            t(185, 141, '拉力', blue) +
+            t(120, 193, '12 N', brick, 15) +
+            t(271, 56, '目标位置', ink, 15) +
+            t(271, 94, '竖直分量', edge) +
+            t(271, 121, '平衡重力', edge)
+          )
+        if (i === 2) {
+          const { X, Y, axes, point, trace } = graph({
+            x1: 58,
+            y1: 21,
+            y0: 0,
+            xt: [0, 30, 53.13],
+            yt: [12, 18],
+            left: 46,
+            right: 299,
+            xname: 'θ (°)',
+            yname: 'T (N)',
+            top: 41,
+            bottom: 164,
+          })
+          const critical = (Math.acos(2 / 3) * 180) / Math.PI,
+            end = 90 - theta
+          const path = (a, b, c, d) =>
+            curve((z) => [X(z), Y(12 / Math.cos((z * Math.PI) / 180))], a, b, c, 2.5, 60, d)
+          return (
+            axes +
+            path(0, critical, teal) +
+            path(critical, end, brick, '3 2') +
+            point(critical, 18, teal) +
+            point(end, 20, brick) +
+            dash(X(critical), Y(18), X(critical), Y(0), teal) +
+            label(145, 44, '极限 18 N', teal) +
+            label(263, 25, '目标需 20 N', brick) +
+            t(180, 207, '虚线段超出轻绳承受范围', ink)
+          )
+        }
+        return (
+          rail(31, 17, 147) +
+          anchor(85, 30) +
+          dash(85, 30, 85, 174, gray) +
+          dash(85, 30, 197, 114, teal, 2) +
+          arc(85, 30, 46, theta, 90, ink) +
+          label(113, 92, 'θ', ink, 16) +
+          tint(0.55, ball(85, 170, 12, 'azure')) +
+          ball(197, 114, 12, 'clay') +
+          arrow(210, 114, 292, 114, brick, 2.9, 10) +
+          t(262, 102, '水平拉力', brick) +
+          t(85, 201, '起点', gray) +
+          t(197, 148, '目标位置', ink) +
+          t(242, 34, '绳最多承受 18 N', edge, 15) +
+          t(242, 62, '目标 cos θ = 0.6', edge)
+        )
+      },
+      [
+        [
+          '平衡投影',
+          String.raw`每个位置都近似平衡。水平力不承担重力，故 $T\cos\theta=12\,\mathrm{N}$。随角度增大，余弦减小，绳子要承受更大的拉力。`,
+        ],
+        [
+          '核对承载力',
+          String.raw`目标位置需 $12/0.6=20\,\mathrm{N}$，绳最多承受 $18\,\mathrm{N}$。在到达目标角之前，张力就已达到上限。`,
+        ],
+      ],
+      222
+    )
+    workFigure(
+      'P03-3_4',
+      '光滑滑轮两侧绳夹角为 120°，两端静悬相同重物',
+      (i) => {
+        const root3 = Math.sqrt(3)
+        if (i === 2) {
+          const h = 78,
+            u = (h * root3) / 2
+          return (
+            dash(180, 19, 180, 161, gray) +
+            rep(2, (j) => {
+              const x = 180 + (j ? u : -u)
+              return (
+                arrow(180, 55, x, 94, blue, 3, 10) + dash(x, 94, 180, 133, gray) + t(x, 115, '50 N', blue, 15)
+              )
+            }) +
+            arrow(180, 55, 180, 133, brick, 3, 10) +
+            arc(180, 55, 33, 30, 90, teal) +
+            label(206, 90, '60°', teal, 14) +
+            dot(180, 55, 4, ink) +
+            t(180, 28, '水平分量相消', ink, 15) +
+            label(180, 156, '合力 50 N', brick, 15) +
+            t(180, 195, '每段绳贡献 25 N 的向下分量', ink)
+          )
+        }
+        const y = 46 + (96 - 2.5) / root3 - 2.5 * root3
+        return (
+          rail(139, 10, 223) +
+          panel(174, 20, 12, 28, 'slate') +
+          pulley(180, 46, 15) +
+          arc(180, 46, 15, -120, -60, teal, 2.6) +
+          rep(2, (j) => {
+            const s = j ? 1 : -1,
+              x = 180 + s * 96,
+              z = x + 10 * s
+            return (
+              panel(x - 6, y - 25, 12, 27, 'slate') +
+              pulley(x, y, 10) +
+              arc(x, y, 10, j ? -60 : -180, j ? 0 : -120, teal, 2.6) +
+              l(180 + s * 7.5, 46 - 7.5 * root3, x + s * 5, y - 5 * root3, teal, 2.6) +
+              l(z, y, z, 148, teal, 2.6) +
+              panel(z - 20, 148, 40, 26, 'azure') +
+              t(z, 196, '50 N', blue, 15) +
+              (i
+                ? arrow(
+                    180 + s * 7.5,
+                    46 - 7.5 * root3,
+                    180 + s * (7.5 + 35 * root3),
+                    81 - 7.5 * root3,
+                    brick,
+                    2.8,
+                    10
+                  ) + label(180 + s * 81, 52, '50 N', brick, 15)
+                : t(x, 59, '导向', edge))
+            )
+          }) +
+          arc(180, 46 - 10 * root3, 61, 30, 150, ink) +
+          label(180, 113, '120°', ink, 16) +
+          t(180, 161, i ? '同绳等张力' : '静止', ink, 14)
+        )
+      },
+      [
+        [
+          '沿同一根绳找力',
+          String.raw`重物静止，绳的拉力大小为 $50\,\mathrm{N}$。轻绳通过光滑导向装置，张力大小不变。两段绳都沿切线拉中央滑轮。`,
+        ],
+        [
+          '沿角平分线合成',
+          String.raw`把两个力移到作用线的交点。每段绳与竖直向下成 $60^\circ$，所以合力大小为 $2\times 50\cos60^\circ=50\,\mathrm{N}$，竖直向下。`,
+        ],
+      ],
+      214
+    )
+  }
+})()
+;
+// work-fields.js
+'use strict'
+;(() => {
+  // These are the unassisted quiz plates and their successive overlays.
+  // All geometry and readouts are local to the relevant physics problem.
+  const {
+    ink,
+    edge,
+    gray,
+    light,
+    line,
+    ivory,
+    white,
+    pine,
+    teal,
+    mint,
+    fog,
+    ice,
+    blue,
+    sea,
+    brick,
+    orange,
+    rust,
+    peach,
+    warm,
+    honey,
+    sun,
+    plum,
+    lilac,
+    paint,
+    pal,
+    rep,
+    p,
+    l,
+    o,
+    ellipse,
+    g,
+    f,
+    crisp,
+    group,
+    tint,
+    r,
+    dot,
+    t,
+    sub,
+    bulb,
+    label,
+    tag,
+    dash,
+    arrow,
+    vec,
+    dim,
+    brace,
+    grid,
+    axis,
+    curve,
+    xy,
+    arc,
+    arcArrow,
+    pixels,
+    tile,
+    ball,
+    panel,
+    shelf,
+    split,
+    caption,
+    hatch,
+  } = islandInk
+  const tex = String.raw,
+    round = (n, d = 2) => String(+n.toFixed(d))
+  const sign = (n) => (n > 0 ? '+' + round(n) : n < 0 ? '−' + round(-n) : '0')
+  const degree = Math.PI / 180
+  function charge(x, y, v, a = 13) {
+    const shade = v > 0 ? 'clay' : v < 0 ? 'azure' : 'slate'
+    return (
+      ball(x, y, a, shade) +
+      (!v ? '' : dot(x, y, a * 0.62, pal(shade)[1]) + polarity(x, y, v, white, a * 0.36))
+    )
+  }
+  const polarity = (x, y, v, c = v > 0 ? brick : blue, a = 5) =>
+    l(x - a, y, x + a, y, c, 2.2) + (v > 0 ? l(x, y - a, x, y + a, c, 2.2) : '')
+  function pedestal(x, y, h) {
+    return (
+      panel(x - 6, y, 12, h, 'slate') +
+      crisp(r(x - 3, y + 2, 4, h - 5, ice) + r(x - 3, y + 2, 2, h - 7, white)) +
+      rep(2, (j) => panel(x - 10, y + h - 21 + 8 * j, 20, 6, 'azure')) +
+      panel(x - 24, y + h - 9, 48, 10, 'slate')
+    )
+  }
+  function metal(x, y, a, q = 0) {
+    return (
+      ball(x, y, a, 'slate') +
+      dot(x, y, a * 0.74, '#cae1de') +
+      (q ? polarity(x, y, q, q > 0 ? brick : blue, a * 0.31) : '')
+    )
+  }
+  function rod(x, y, q, angle = 0) {
+    return g(
+      x,
+      y,
+      panel(-104, -7, 38, 14, 'sand') +
+        panel(-81, -13, 81, 26, q > 0 ? 'clay' : 'azure') +
+        rep(4, (j) => polarity(-68 + j * 18, 0, q, white, 4.2)),
+      angle
+    )
+  }
+  function ground(x, y) {
+    return rep(3, (j) => l(x - 14 + 5 * j, y + 6 * j, x + 14 - 5 * j, y + 6 * j, ink, 2))
+  }
+
+  // P09 · Charge, forces and superposition
+  {
+    function shell(x, y, a) {
+      return (
+        o(x, y, a, gray, ink, 2.3) +
+        o(x, y, a - 3, '#9abec0', edge, 1) +
+        arc(x, y, a - 5, 202, 290, ivory, 3.2) +
+        o(x, y, a - 14, '#f8fffc', edge, 1.8)
+      )
+    }
+    function ringSigns(x, y, a, q, angles) {
+      return angles.map((angle) => polarity(...xy(x, y, a, angle), q, undefined, 3.8)).join('')
+    }
+    function enclosure(i) {
+      const x = 129,
+        y = 108,
+        grounded = i === 2
+      const angles = [45, 135, 225, 315]
+      let art = shell(x, y, 70)
+      if (i) {
+        art += charge(x, y, 1, 13) + ringSigns(x, y, 61, -1, angles)
+        art += rep(4, (j) => arrow(...xy(x, y, 20, j * 90), ...xy(x, y, 47, j * 90), brick, 1.8, 7))
+        if (!grounded)
+          art +=
+            ringSigns(x, y, 78, 1, angles) +
+            rep(4, (j) => arrow(...xy(x, y, 75, j * 90), ...xy(x, y, 99, j * 90), brick, 1.9))
+      } else art += caption(x, y + 5, '空腔')
+      if (grounded) art += p('M199 108H284V163', ink, 2.4) + ground(284, 163) + t(310, 148, '地')
+      art += t(278, 42, i ? '中心 +Q' : '中心无电荷', i ? brick : ink)
+      art += caption(278, 77, i ? '内壁 −Q' : '内壁不带电', i ? blue : ink)
+      art += caption(278, grounded ? 99 : 112, i === 1 ? '外壁 +Q' : '外壁不带电', i === 1 ? brick : ink)
+      if (!grounded) art += t(278, 154, '球壳绝缘', gray)
+      return art
+    }
+    fieldFigure(
+      'P09-1',
+      '封闭金属球壳内外，电荷各在哪里',
+      '没有外电场，起初球壳不带电，空腔里也没有电荷。静电平衡时，金属内部和空腔内的电场都为零。',
+      enclosure,
+      [
+        ['空球壳'],
+        [
+          '中心放正电荷',
+          tex`绝缘悬置 $+Q$，不接触内壁。金属内电场为零，内壁感应出 $-Q$，外壁有 $+Q$。空腔有了场源，腔内场强不再处处为零。`,
+        ],
+        [
+          '保持电荷并接地',
+          tex`球壳与大地连通，电子可从大地进入。内壁仍带 $-Q$，外壁在无外场时不带电。图中符号标明所在表面，不代表电荷深入金属。`,
+        ],
+      ],
+      216
+    )
+
+    workFigure(
+      'P09-1_0',
+      '带负电的棒靠近绝缘支架上的金属球，棒与球之间留有间隙。',
+      (i) => {
+        const x = 229,
+          y = 93
+        let art = shelf(35, 175, 331) + pedestal(x, 110, 65) + rod(141, y, -1) + metal(x, y, 53)
+        art +=
+          caption(80, 48, '带负电的棒', blue) +
+          t(128, 158, '绝缘支架', gray) +
+          l(167, 153, 215, 153, gray, 1.3)
+        if (!i) art += caption(x, 25, '原来中性')
+        if (i === 1)
+          art +=
+            charge(x - 24, y, -1, 9) +
+            arrow(x - 11, y, x + 30, y, blue, 2.5) +
+            caption(x, 25, '电子移动', blue)
+        if (i === 2) {
+          art += ringSigns(x, y, 61, 1, [143, 168, 192, 217]) + ringSigns(x, y, 61, -1, [-53, -17, 17, 53])
+          art += t(180, 25, '近端', brick) + t(279, 25, '远端', blue) + label(x, y + 5, '净电荷 0')
+        }
+        return art
+      },
+      [
+        [
+          '追踪电子',
+          '棒和电子都带负电。靠近时，球内自由电子受到排斥，向远离棒的一侧移动。箭头只描述建立平衡的过程。',
+        ],
+        [
+          '核对分布',
+          '近端电子减少而带正电，远端电子增多而带负电。棒没有接触球，支架又绝缘，球的总电荷仍为零。符号只表示表面分布。',
+        ],
+      ],
+      197
+    )
+    workFigure(
+      'P09-1_1',
+      '同一绝缘小球在电荷转移前后，开始呈电中性。',
+      (i) => {
+        let art =
+          t(65, 28, '原来') + t(294, 28, '后来') + ball(65, 85, 32, 'slate') + ball(294, 85, 32, 'ochre')
+        art += label(65, 91, '中性') + dot(294, 85, 15, ivory) + polarity(294, 85, 1, brick, 9)
+        art += arrow(109, 85, 245, 85, teal, 2.5) + caption(180, 66, '只转移电子', teal)
+        art += t(65, 144, '0 C') + t(276, 144, '+4.8 × 10⁻¹⁵ C', brick)
+        if (i)
+          art +=
+            charge(299, 51, -1, 8) +
+            arrow(309, 51, 337, 39, blue, 2.3) +
+            caption(180, 111, '每少一个就多 +e', blue)
+        art += i === 2 ? tag(180, 179, '失去 30 000 个电子', teal) : t(180, 179, 'e = 1.6 × 10⁻¹⁹ C', gray)
+        return art
+      },
+      [
+        ['看符号', tex`少了一个带 $-e$ 的电子，净电荷就增加 $e$。若失去 $N$ 个电子，电荷量为 $+Ne$。`],
+        ['数份数', tex`$N=4.8\times10^{-15}/(1.6\times10^{-19})=3.0\times10^4$。指数相减时注意负号。`],
+      ],
+      199
+    )
+    workFigure(
+      'P09-1_2',
+      '三只相同小金属球，依次接触再分开。图中只示电荷量，球间距不按比例。',
+      (i) => {
+        const values = [
+          [8, -2, 0],
+          [3, 3, 0],
+          [3, 1.5, 1.5],
+        ][i]
+        let art = caption(180, 22, ['起初 · 相距很远', '甲乙接触后分开', '乙丙接触后分开'][i])
+        art += rep(3, (j) => {
+          const x = 68 + 112 * j,
+            y = 89
+          return (
+            t(x, 52, '甲乙丙'[j]) +
+            shelf(x - 37, 154, x + 37, 7) +
+            pedestal(x, 100, 54) +
+            metal(x, y, 26, values[j]) +
+            t(x, 186, sign(values[j]) + ' nC', values[j] < 0 ? blue : values[j] ? brick : ink)
+          )
+        })
+        if (i) {
+          const x = 68 + 112 * (i - 1)
+          art += brace(x, 124, x + 112, i === 1 ? '共 +6 nC' : '共 +3 nC', teal)
+        }
+        return art
+      },
+      [
+        [
+          '先看甲乙',
+          tex`只对接触的甲乙求和，$8+(-2)=6$，单位为 nC。相同小球均分，各得 $+3\ \mathrm{nC}$。丙仍是零。`,
+        ],
+        [
+          '再看乙丙',
+          tex`甲已分开。乙把 $+3\ \mathrm{nC}$ 带入第二次接触，乙丙各得 $+1.5\ \mathrm{nC}$。三球最后的总电荷仍为 $+6\ \mathrm{nC}$。`,
+        ],
+      ],
+      200
+    )
+    workFigure(
+      'P09-1_3',
+      '带正电的棒在中性金属空壳外，壳上有一条可以断开的接地线。',
+      (i) => {
+        const x = 191,
+          y = 92,
+          linked = i === 1 || i === 3,
+          near = i < 2
+        let art = shell(x, y, 56) + p('M247 92H263M295 92H319V148', ink, 2.2) + ground(319, 148)
+        art += l(263, 92, 295, linked ? 92 : 65, ink, 2.4) + bulb(263, 92, 3.4, ink) + bulb(295, 92, 3.4, ink)
+        art += caption(281, 39, linked ? '接通' : '断开')
+        if (near) art += rod(115, 92, 1) + t(67, 53, '正电棒', brick)
+        else art += t(64, 80, '棒已移开', gray) + arrow(95, 104, 25, 104, gray, 2.1)
+        if (i === 1)
+          art +=
+            ringSigns(x, y, 64, -1, [123, 155, 180, 205, 237]) +
+            arrow(315, 115, 270, 115, blue, 2.3) +
+            t(285, 137, '电子', blue)
+        if (i === 2) art += ringSigns(x, y, 64, -1, [30, 90, 150, 210, 270, 330])
+        if (i === 3) art += arrow(269, 115, 314, 115, blue, 2.3) + t(285, 137, '回流', blue)
+        art += caption(x, y + 5, i ? 'E = 0' : '空腔', i ? teal : ink)
+        art += t(
+          180,
+          192,
+          ['空腔内没有电荷', '保持正电棒 · 接地', '先断地线 · 后移棒', '先移棒 · 仍接地'][i],
+          gray
+        )
+        return art
+      },
+      [
+        ['接地', '棒仍在，吸引电子从大地经导线进入金属壳。封闭空腔里没有电荷，静电平衡时腔内场强为零。'],
+        ['先断地线', '先断开地线，电子的出入通道被切断。移棒后多余的电子仍留在壳上，最终壳带负电。'],
+        [
+          '先移棒',
+          '保留接地通道再移棒，多余电子就能回到大地。重新平衡后断开地线，球壳为电中性。箭头表示回流过程。',
+        ],
+      ],
+      209
+    )
+    function scope(x, q) {
+      const span = q > 2 ? 28 : 14
+      return g(
+        x,
+        0,
+        p('M-29 91H29L39 106V157H-39V106Z', edge, 2, ice) +
+          crisp(r(-33, 109, 4, 30, white) + r(-2, 75, 4, 40, honey)) +
+          p(`M${-span} 145L0 114L${span} 145`, ink, 5) +
+          p(`M${-span} 145L0 114L${span} 145`, honey, 3) +
+          panel(-31, 85, 62, 9, 'sand') +
+          panel(-45, 154, 90, 8, 'slate') +
+          metal(0, 59, 18, q) +
+          t(0, 186, sign(q) + ' nC', q > 0 ? brick : blue)
+      )
+    }
+    workFigure(
+      'P09-1_4',
+      '甲乙两只相同验电器，连接前分别带正电和负电。中间是带绝缘柄的金属棒。',
+      (i) => {
+        const joined = i === 1
+        let art = scope(66, i ? 2 : 6) + scope(294, i ? 2 : -2) + t(66, 27, '甲') + t(294, 27, '乙')
+        art +=
+          panel(180 - 10, joined ? 10 : 9, 20, joined ? 47 : 23, 'sand') +
+          panel(82, joined ? 54 : 28, 196, 11, 'slate')
+        if (i === 0) art += t(180, 82, '待连接', gray)
+        if (i === 1) art += caption(180, 101, '总电荷 +4 nC', teal) + t(180, 132, '两边相同', teal)
+        if (i === 2)
+          art +=
+            arrow(253, 76, 107, 76, blue, 2.4) + t(180, 101, '电子净转移', blue) + tag(180, 132, '4 nC', blue)
+        return art
+      },
+      [
+        [
+          '平分总量',
+          tex`放在对称位置的两只相同验电器连通，达到静电平衡后电荷量相等。每只带 $(6-2)/2=+2\ \mathrm{nC}$。`,
+        ],
+        [
+          '核对方向',
+          tex`甲由 $+6$ 变为 $+2$，得到电子。乙由 $-2$ 变为 $+2$，失去电子。电子从乙到甲，转移电荷量的绝对值为 $4\ \mathrm{nC}$。`,
+        ],
+      ],
+      200
+    )
+  }
+
+  {
+    function forceScale(i) {
+      const d = i ? 111 : 55.5,
+        mag = i ? 22 : 88,
+        z = i === 2 ? -1 : 1
+      let art = caption(180, 24, ['同号 · 间距 r', '同号 · 间距 2r', '异号 · 间距 2r'][i])
+      art += grid(26, 130, 308, 22, 22, 22)
+      for (const s of [-1, 1]) {
+        const x = 180 + d * s
+        art +=
+          charge(x, 88, s < 0 ? 1 : z, 16) +
+          caption(x, 59, s < 0 ? '+q' : z > 0 ? '+2q' : '−2q', s < 0 || z > 0 ? brick : blue)
+        art +=
+          rep(i ? 2 : 5, (j) => l(x + s * z * 22 * j, 130, x + s * z * 22 * j, 152, light, 1.1)) +
+          dash(x, 108, x, 141) +
+          dot(x, 141, 3, ink)
+        art += arrow(x, 141, x + s * mag * z, 141, s < 0 ? brick : blue, 2.8, 9)
+        art += t(x + s * mag * z * 0.42, 174, i ? 'F / 4' : 'F', s < 0 ? brick : blue)
+      }
+      art += t(180, 194, '下方每格代表初始力的四分之一', gray, 13)
+      return art
+    }
+    fieldFigure(
+      'P09-2',
+      '移动一个点电荷，比较相互作用力',
+      tex`真空中，$+q$ 和 $+2q$ 相距 $r$。它们相互排斥，在同一直线上各自受力，大小都记为 $F$。下方把两力平移到同一排作比较。`,
+      forceScale,
+      [
+        ['距离 r'],
+        [
+          '拉开到 2r',
+          tex`两者电荷量不变。距离增为 2 倍，分母 $r^2$ 增为 4 倍，所以两力都减为原来的 $1/4$，方向不变。`,
+        ],
+        [
+          '让右侧带负电',
+          tex`只把右侧变为 $-2q$，两者相吸。大小仍由 $k|q_1q_2|/r_{\text{实际}}^2$ 决定，两个力作用于不同物体。`,
+        ],
+      ],
+      209
+    )
+    workFigure(
+      'P09-2_0',
+      '两点电荷的电荷量都加倍，间距也加倍。上下两排使用同一距离标度。',
+      (i) => {
+        let art = rep(2, (j) => {
+          const y = 50 + 81 * j,
+            d = 58 * (1 + j)
+          return (
+            metal(180 - d, y, 14) +
+            metal(180 + d, y, 14) +
+            t(180 - d, y - 22, j ? '2q₁' : 'q₁') +
+            t(180 + d, y - 22, j ? '2q₂' : 'q₂') +
+            brace(180 - d, y + 20, 180 + d, j ? '2r' : 'r')
+          )
+        })
+        if (i === 1) art += tag(180, 54, '乘积 ×4', teal) + tag(180, 135, '距离平方 ×4', brick)
+        if (i === 2)
+          art +=
+            rep(2, (j) => panel(144, 43 + 81 * j, 72, 14, 'jade')) + caption(180, 194, '力的大小相等', teal)
+        return art
+      },
+      [
+        ['看两个倍数', tex`电荷量乘积的绝对值乘 $2\times2$。两点之间的距离乘 2，距离平方就乘 $2^2$。`],
+        ['比较力', tex`新旧库仑力大小之比为 $4/4=1$。绿色等长条只比较大小，不预设电荷的正负。`],
+      ],
+      210
+    )
+    workFigure(
+      'P09-2_1',
+      '真空中两点电荷位于同一直线上，相距零点三零米。',
+      (i) => {
+        let art = charge(71, 94, 1, 20) + charge(289, 94, -1, 20)
+        art +=
+          caption(71, 45, i ? '+2 × 10⁻⁶ C' : '+2 μC', brick) +
+          caption(289, 45, i ? '−3 × 10⁻⁶ C' : '−3 μC', blue)
+        art += brace(71, 130, 289, '0.30 m')
+        if (i) art += arrow(94, 94, 166, 94, brick, 2.6) + arrow(266, 94, 194, 94, blue, 2.6)
+        if (i === 1) art += caption(180, 179, '距离平方 0.090 m²', teal)
+        if (i === 2)
+          art +=
+            caption(130, 77, '0.60 N', brick) +
+            caption(230, 77, '0.60 N', blue) +
+            caption(180, 179, '一对引力', teal)
+        return art
+      },
+      [
+        ['统一单位', tex`$1\ \mu\mathrm C=10^{-6}\ \mathrm C$。异号决定相吸，算大小时用电荷量乘积的绝对值。`],
+        [
+          '代入核对',
+          tex`$k|q_1q_2|=0.054\ \mathrm{N\cdot m^2}$，再除以 $0.090\ \mathrm{m^2}$，每个点电荷受力均为 $0.60\ \mathrm N$。`,
+        ],
+      ],
+      196
+    )
+    workFigure(
+      'P09-2_2',
+      '两个相同金属小球起初带异号电荷。接触后再放回原位。',
+      (i) => {
+        let art = rep(i ? 2 : 1, (j) => {
+          const y = i ? 59 + 95 * j : 93
+          let row =
+            metal(94, y, 17, 1) +
+            metal(266, y, 17, j ? 1 : -1) +
+            t(94, y - 25, j ? '+2 nC' : '+6 nC', brick) +
+            t(266, y - 25, j ? '+2 nC' : '−2 nC', j ? brick : blue)
+          row += brace(94, y + 23, 266, 'r')
+          if (i) row += t(180, y - 25, j ? '放回' : '起初', gray)
+          if (i === 2) {
+            row += j
+              ? arrow(74, y, 54, y, brick, 2.3) +
+                arrow(286, y, 306, y, brick, 2.3) +
+                t(180, y + 6, 'F / 3', brick)
+              : arrow(114, y, 174, y, teal, 2.3) +
+                arrow(246, y, 186, y, teal, 2.3) +
+                t(146, y - 11, 'F', teal)
+          }
+          return row
+        })
+        if (!i) art += caption(180, 174, '接触后回到相同间距', gray)
+        return art
+      },
+      [
+        [
+          '先均分',
+          tex`两球总量为 $+4\ \mathrm{nC}$，接触后各得 $+2\ \mathrm{nC}$。放回原位使比较时的距离相同。`,
+        ],
+        [
+          '再比较',
+          tex`异号变同号，变为斥力。电荷量乘积的绝对值由 12 变为 4，单位均为 $\mathrm{nC^2}$，力减至原来的 $1/3$。`,
+        ],
+      ],
+      211
+    )
+    workFigure(
+      'P09-2_3',
+      '左侧小球固定，两球等高。右球由与竖直方向成三十七度角的绝缘细线悬挂。',
+      (i) => {
+        const x = 246,
+          y = 121,
+          bx = 174,
+          by = 25
+        let art = panel(125, 12, 98, 13, 'sand') + dot(bx, by, 4, ink) + dash(bx, by, bx, 123)
+        art +=
+          l(bx, by, x, y, ink, 2) +
+          arc(bx, by, 37, Math.atan2(4, 3) / degree, 90, brick) +
+          label(194, 78, '37°', brick)
+        art += pedestal(65, y, 62) + charge(65, y, 1, 14) + t(65, 92, i === 2 ? '+0.90 μC' : '+Q', brick)
+        art += dash(82, y, x - 15, y, gray) + charge(x, y, 1, 14)
+        if (!i) art += caption(278, 64, '+1 μC', brick) + t(278, 89, '12 g') + brace(65, 196, x, '0.30 m')
+        if (i) {
+          art +=
+            arrow(x, y, x + 45, y, brick, 2.7, 9) +
+            arrow(x, y, x, y + 60, teal, 2.7, 9) +
+            arrow(x, y, x - 45, y - 60, blue, 2.7, 9)
+          art += dot(x, y, 3.5, ink)
+          art +=
+            label(i === 2 ? 309 : 303, 107, i === 2 ? '0.09 N' : 'F', brick) +
+            label(i === 2 ? 282 : 270, 179, i === 2 ? '0.12 N' : 'mg', teal)
+          art += label(247, 48, i === 2 ? 'T = 0.15 N' : 'T', blue)
+          if (i === 1) art += dash(x - 45, y - 60, x, y - 60, blue) + dash(x, y - 60, x, y - 6, blue)
+          if (i === 2) art += caption(164, 206, '水平分力与竖直分力之比为 3 ∶ 4', ink)
+        }
+        return art
+      },
+      [
+        [
+          '分解拉力',
+          tex`取悬球为对象，向左的拉力分量平衡斥力，向上的分量平衡重力。$F/(mg)=\tan37^\circ=0.75$，故 $F=0.09\ \mathrm N$。`,
+        ],
+        [
+          '求出两量',
+          tex`$Q=Fr^2/(kq)=+0.90\ \mu\mathrm C$。拉力大小为 $\sqrt{F^2+(mg)^2}=0.15\ \mathrm N$。力箭头长度按 $3:4:5$ 绘制。`,
+        ],
+      ],
+      220
+    )
+    workFigure(
+      'P09-2_4',
+      '上球固定并带负电，下球解除固定仍静止。两球电荷量的绝对值相等。',
+      (i) => {
+        let art = panel(65, 13, 101, 9, 'slate') + l(115, 22, 115, 39, ink, 2) + charge(115, 45, -1, 15)
+        art += dim(52, 45, 52, 139) + label(39, 96, 'r') + charge(115, 139, i === 2 ? 1 : 0, 15)
+        if (i !== 2) art += label(115, 144, '？')
+        art +=
+          t(228, 49, '上球 −1.0 μC', blue) +
+          t(231, 126, i === 2 ? '下球 +1.0 μC' : '下球 9.0 g', i === 2 ? brick : ink)
+        if (!i) art += t(231, 157, '电荷量大小相等', gray)
+        if (i) {
+          art +=
+            arrow(115, 122, 115, 77, brick, 2.6) +
+            arrow(115, 156, 115, 201, teal, 2.6) +
+            caption(139, 95, 'F', brick) +
+            caption(143, 183, 'mg', teal)
+          art += t(238, 87, 'F = 0.090 N', brick)
+        }
+        if (i === 2) art += caption(244, 171, 'r² = 0.10 m²', teal)
+        return art
+      },
+      [
+        [
+          '确定电性',
+          tex`下球的重力向下。静止需要电场力竖直向上，指向上球，所以两球异号。下球带正电，$mg=0.090\ \mathrm N$。`,
+        ],
+        [
+          '辨别平方',
+          tex`$r^2=kq^2/(mg)=0.10\ \mathrm{m^2}$。算出的是距离平方，取正平方根得到 $r=\sqrt{0.10}\ \mathrm m$。`,
+        ],
+      ],
+      219
+    )
+  }
+
+  {
+    function superposition(i) {
+      const x = 180,
+        y = 107
+      let art = caption(180, 22, ['两端同为正', '只改右端电性', '两端同为负'][i])
+      const direction = i === 0 ? [0, -72] : i === 1 ? [72, 0] : [0, 72]
+      for (const side of [-1, 1]) {
+        const q = side > 0 ? (i ? -1 : 1) : i === 2 ? -1 : 1
+        art += dash(x, y, x + side * 80, y + 80) + charge(x + side * 80, y + 80, q, 14)
+        art += t(x + side * 121, y + 85, q > 0 ? '+Q' : '−Q', q > 0 ? brick : blue)
+        art += arrow(x, y, x - 36 * side * q, y - 36 * q, side < 0 ? blue : plum, 2.5, 8)
+        art += dash(x - 36 * side * q, y - 36 * q, x + direction[0], y + direction[1], gray)
+      }
+      art += arrow(x, y, x + direction[0], y + direction[1], teal, 3.1, 10) + dot(x, y, 4, ink)
+      art += label(x - 19, y + (i === 2 ? -9 : 13), 'P')
+      art +=
+        label(55, 76, '左源场强', blue) + label(55, 101, '右源场强', plum) + label(55, 126, '合场强', teal)
+      return art
+    }
+    fieldFigure(
+      'P09-3',
+      '同一点的两个场强怎样相加',
+      'P 到左右两枚等量正电荷的距离相等。沿两条连线分别画出背离场源的场强，横向分量相消，合场强竖直向上。',
+      superposition,
+      [
+        ['两正'],
+        ['左正右负', '只把右边改为负电荷。它在 P 处的场强掉头，大小不变。现在竖直分量相消，合场强水平向右。'],
+        ['两负', '把两端都改为负电荷，两个分场强都指向各自的场源。与最初相比，合场强大小相同，方向相反。'],
+      ],
+      212
+    )
+    workFigure(
+      'P09-3_0',
+      '一条电场线在 P 处切线水平，箭头向右，微小的负电荷放在 P。',
+      (i) => {
+        let art = p('M25 153Q103 105 180 105T335 56', gray, 2.2) + arrow(99, 117, 131, 110, gray, 2.1)
+        art += dash(55, 105, 307, 105, gray) + charge(180, 105, -1, 13) + caption(180, 76, 'P')
+        if (!i) art += t(172, 168, '虚线是 P 处的切线', gray)
+        if (i) art += vec(196, 105, 284, 105, 'E', 240, 90, teal)
+        if (i === 1) art += caption(180, 166, '先读电场线方向', teal)
+        if (i === 2)
+          art +=
+            vec(164, 105, 76, 105, 'F', 124, 90, brick) + caption(180, 166, '负电荷 · 受力与场强反向', brick)
+        return art
+      },
+      [
+        ['先定场强', '电场线在该点的切线给出场强所在的直线。箭头朝右，说明场强方向水平向右。'],
+        ['再定电场力', tex`由 $\vec F=q\vec E$，当 $q<0$ 时，力的方向与场强相反。图中两种箭头只比较方向。`],
+      ],
+      190
+    )
+    workFigure(
+      'P09-3_1',
+      'P 点的两个场强分别向东和向北，每小格表示一百牛每库仑。',
+      (i) => {
+        const x = 99,
+          y = 169,
+          k = 35
+        let art =
+          grid(x, y - 4 * k, 3 * k, 4 * k, k, k) +
+          arrow(x, y, x + 3 * k, y, blue, 2.6) +
+          arrow(x, y, x, y - 4 * k, teal, 2.6)
+        art +=
+          dot(x, y, 3.5, ink) + t(x - 12, y + 16, 'P') + t(51, 87, '400 N/C', teal) + t(52, 64, '北', teal)
+        art += t(161, 193, '300 N/C', blue) + t(225, 174, '东', blue)
+        if (i) {
+          art +=
+            dash(x + 3 * k, y, x + 3 * k, y - 4 * k, teal, 1.7) +
+            dash(x, y - 4 * k, x + 3 * k, y - 4 * k, blue, 1.7) +
+            p(`M${x + 16} ${y}v-16h-16`, ink, 1.6)
+          art += arrow(x, y, x + 3 * k, y - 4 * k, brick, 2.8, 9)
+        }
+        if (i === 1) art += caption(273, 100, '对角线', brick)
+        if (i === 2) art += tag(277, 94, '500 N/C', brick) + caption(276, 125, '东北象限', gray)
+        return art
+      },
+      [
+        ['补平行四边形', '两支箭头共用起点，向东三格、向北四格。补成矩形，过 P 的对角线就是合场强。'],
+        [
+          '算对角线',
+          tex`两个分场强相互垂直，合场强大小为 $\sqrt{300^2+400^2}=500\ \mathrm{N/C}$。图上对角线正好长五格。`,
+        ],
+      ],
+      209
+    )
+    workFigure(
+      'P09-3_2',
+      '两枚正点电荷固定在相距三十厘米的两个位置，求直线上合场强为零的位置。',
+      (i) => {
+        const y = 84
+        let art = l(15, y, 345, y, gray, 1.5) + charge(63, y, 1, 14) + charge(297, y, 1, 14)
+        art += caption(63, 50, '+Q', brick) + caption(297, 50, '+4Q', brick)
+        if (!i) art += brace(63, 129, 297, '30 cm')
+        if (i === 1) {
+          art += rep(3, (j) => {
+            const x = [32, 180, 328][j]
+            return (
+              arrow(x, 119, x + (j === 0 ? -25 : 25), 119, blue, 2, 7) +
+              arrow(x, 139, x + (j === 2 ? 25 : -25), 139, plum, 2, 7) +
+              dot(x, 119, 2, ink) +
+              dot(x, 139, 2, ink)
+            )
+          })
+          art += caption(180, 178, '各区两场方向 · 只比较方向', gray)
+        }
+        if (i === 2) {
+          const x = 63 + 234 / 3
+          art +=
+            arrow(x, y, x + 46, y, blue, 2.5) +
+            arrow(x, y, x - 46, y, plum, 2.5) +
+            dot(x, y, 4, ink) +
+            t(x, 67, 'P')
+          art +=
+            brace(63, 120, x, '10 cm', blue) +
+            brace(x, 120, 297, '20 cm', plum) +
+            caption(180, 176, '两场大小相等、方向相反', teal)
+        }
+        return art
+      },
+      [
+        [
+          '分区看方向',
+          '蓝箭头来自左边的正电荷，紫箭头来自右边的正电荷。两点之外的两场同向，只有中间可能相消。',
+        ],
+        [
+          '再比距离',
+          tex`在中间取 P，两个分场强大小相等要求 $r_2/r_1=\sqrt{4}=2$。总长 $30\ \mathrm{cm}$，到左边的距离是 $10\ \mathrm{cm}$。`,
+        ],
+      ],
+      201
+    )
+    workFigure(
+      'P09-3_3',
+      '坐标轴上两枚固定点电荷。正电荷在原点，负电荷在右侧。',
+      (i) => {
+        const y = 80
+        let art =
+          arrow(14, y, 329, y, gray, 1.8) +
+          t(342, y + 5, 'x') +
+          charge(180, y, 1, 13) +
+          charge(290, y, -1, 13)
+        art +=
+          caption(180, 45, '+Q', brick) +
+          caption(290, 45, '−4Q', blue) +
+          t(180, 107, '0') +
+          t(290, 107, '0.30 m')
+        if (!i) art += caption(180, 169, '在整条 x 轴上寻找零场点', gray)
+        if (i === 1) {
+          art += rep(3, (j) => {
+            const x = [100, 228, 323][j]
+            return (
+              arrow(x, 126, x + (j === 0 ? -26 : 26), 126, brick) +
+              arrow(x, 153, x + (j === 2 ? -26 : 26), 153, blue) +
+              dot(x, 126, 2.4, ink) +
+              dot(x, 153, 2.4, ink)
+            )
+          })
+          art += caption(180, 190, '上排来自 +Q，下排来自 −4Q', gray)
+        }
+        if (i >= 2) {
+          const x = i === 2 ? 70 : 92
+          art += dot(70, y, 4, ink) + label(70, 59, '−0.30 m')
+          if (i === 2) art += brace(x, 122, 180, 'd') + brace(x, 159, 290, 'd + 0.30 m')
+          else {
+            art +=
+              charge(x, y, 1, 8) +
+              arrow(x, 135, x - 54 * (198 / 176) ** 2, 135, brick, 2.5) +
+              arrow(x, 135, x + 54, 135, blue, 2.5) +
+              dot(x, 135, 3.4, ink)
+            art +=
+              t(243, 140, '向左的场更强', brick) +
+              arrow(x, 175, x - 54 * ((198 / 176) ** 2 - 1), 175, teal, 2.8) +
+              t(167, 180, '合场向左', teal)
+          }
+        }
+        return art
+      },
+      [
+        [
+          '排除两区',
+          '两电荷之间，两场都向右。负电荷右侧，负电荷量的绝对值更大、距离又更小，向左的场占优。图中只标方向。',
+        ],
+        [
+          '算零场点',
+          tex`左侧 P 到原点的距离为 $d$。要使两场等大，须有 $d+0.30\ \mathrm m=2d$，故 $x=-0.30\ \mathrm m$。`,
+        ],
+        [
+          '微移检验',
+          tex`右移后 $d$ 变小，$d+0.30\ \mathrm m>2d$。负电荷的距离超过正电荷距离的两倍，向左的场更强，正试探电荷初始加速度向左。图中夸大微移量。`,
+        ],
+      ],
+      210
+    )
+    workFigure(
+      'P09-3_4',
+      '三枚相同正点电荷分别固定在正方形的三个顶点，中心为 O。',
+      (i) => {
+        const x = 126,
+          y = 106,
+          k = 72
+        let art = p(`M${x - k} ${y - k}h144v144h-144Z`, gray, 1.7)
+        for (const [u, v] of [
+          [-1, -1],
+          [1, 1],
+          [-1, 1],
+        ]) {
+          art += tint(i === 2 && u === v ? 0.4 : 1, charge(x + u * k, y + v * k, 1, 14))
+        }
+        art += dot(x + k, y - k, 4, gray) + t(x + k + 34, y - k + 5, '空顶点')
+        if (i === 1)
+          art +=
+            dash(x - k, y - k, x + k, y + k) +
+            arrow(x, y, x - 42, y - 42, blue, 2.6) +
+            arrow(x, y, x + 42, y + 42, plum, 2.6)
+        if (i === 2) art += dash(x - k, y + k, x + k, y - k) + arrow(x, y, x + 42, y - 42, teal, 2.8)
+        art += dot(x, y, 4, ink) + label(x - 21, y + 5, 'O')
+        art +=
+          t(273, 104, ['每枚产生', '这两场', '合场强'][i], gray) +
+          caption(273, 133, i === 1 ? '正好抵消' : '120 N/C', i === 2 ? teal : ink)
+        return art
+      },
+      [
+        ['先配对', '左上和右下两个顶点关于中心对称，电荷等量同号，在 O 的两个场强大小相等、方向相反。'],
+        [
+          '再看余项',
+          tex`左下的正电荷在 O 产生的场指向右上方空顶点。合场强大小就是这一项，等于 $120\ \mathrm{N/C}$。`,
+        ],
+      ],
+      209
+    )
+  }
 })()
 ;
 // field-solution.js
@@ -39627,6 +47090,7 @@ const modeNames = {
   daily: '今日短练',
   chain: '跨章串联',
   lesson: '分阶训练',
+  mission: '独立闯关',
   diagnostic: '入岛诊断',
   chapter: '章节测试',
   stage: '阶段复习',
@@ -51914,7 +59378,7 @@ const bookTips = [
   '还记得上次错在哪里吗？隔几天再试一次，看看能不能独立完成。',
   '收藏的题可以自由组卷。取消收藏不会清除答题记录。',
   '这些题上次用过提示。合上讲解，试试自己找出第一步。',
-  '来自变式、真题对读、综合题、灯塔、手册和实验追问。重新判断正确后移出这里，四阶成绩单独计算。',
+  '来自探索、变式、真题对读、综合题、灯塔、手册和实验追问。重新判断正确后移出这里，四阶成绩单独计算。',
   '记录课堂上的想法、做题时的提醒和实验结论。点开一条就能回到原处。',
 ]
 const bookBlanks = [
@@ -52056,7 +59520,7 @@ function savedNotices() {
   return list.sort((a, b) => b.day - a.day)
 }
 function pendingChecks() {
-  const list = [...pendingComparisons(), ...pendingCaseChecks(), ...pendingLeaves()]
+  const list = [...pendingComparisons(), ...pendingCaseChecks(), ...pendingLeaves(), ...tripCases()]
   for (const s of subSkills()) {
     const past = db.probes[s.id],
       m = changes[s.id]
@@ -52218,6 +59682,7 @@ function notebookPanel(entry) {
   const head = `<div class="folio-top">${pixelArt(entry.lab || entry.index !== undefined ? 'lab' + (entry.index ?? entry.key.split('-')[1]) : entry.code, 36)}
    <div><small>${esc(entry.kind)}${entry.q && !entry.q.s.custom ? ' · ' + (stages[entry.q.level] || '迁移') : ''}${entry.tag ? ' · ' + esc(entry.tag) : ''}</small>
    <h2>${esc(entry.title)}</h2></div>${entry.q ? star(entry.q) : ''}</div>`
+  if (entry.quest) return head + tripReminder(entry)
   if (errorTab < 4) return head + folioQuestion(entry)
   if (errorTab === 5)
     return (
@@ -52291,7 +59756,7 @@ function practiceButtons(list) {
 function viewNotebookPage(item) {
   const node = $('bookEntry')
   node.innerHTML = notebookPanel(item)
-  if (errorTab !== 4) return
+  if (errorTab !== 4 || item.quest) return
   const box = $('checkAgain')
   for (const b of box.querySelectorAll('[data-forecast]'))
     b.onclick = () => {
@@ -52304,7 +59769,7 @@ function viewNotebookPage(item) {
       else if (item.index !== undefined) {
         const log = labLog(item.index)
         logStudy('check', choice === item.task.key)
-        log.test = { choice, day: today(), tries: (log.test?.tries || 0) + 1 }
+        log.test = labAnswer(log, item.task, choice)
         save()
       } else probeRecord(changes[item.s.id], item.i, choice)
       const win = choice === item.task.key
@@ -53774,6 +61239,7 @@ handlers.restore = () =>
     for (const c of x.custom) ids.add(c.code + '-' + ++counts[c.code] + '_0')
     const modes = (r) => Object.hasOwn(modeNames, r.mode) && ['P', 'C'].includes(r.sub ?? x.subject)
     if (
+      !validVoyages(x) ||
       !validJournal(x, ids) ||
       !validRecall(x.memory) ||
       !validTreks(x.treks) ||
@@ -54595,6 +62061,12122 @@ handlers.applyBackup = () => {
     return out
   }
   window.pixelFigures = { transform: transformHTML, pixelizeSvg, version: 2 }
+})()
+;
+// voyage.js
+'use strict'
+// A voyage belongs to a topic, never to a view mode. The four graded
+// questions and the delayed transfer still use the ordinary exercise log.
+const islandMissions = Object.create(null)
+const islandCrew = {
+  pilot: ['领航员', '闻潮'],
+  belt: ['机械师', '岑舟'],
+  flight: ['测绘员', '云岫'],
+  cell: ['电气师', '林澈'],
+  tower: ['研究员', '陶宁'],
+}
+const islandSites = {
+  'P04-3': 'belt',
+  'P05-2': 'flight',
+  'C06-2': 'cell',
+  'C10-2': 'tower',
+}
+const tripModes = {
+  explore: ['探索', '走进现场，跟着同伴观察、动手、推导。', 'map'],
+  focus: ['专注', '收起剧情，直接接着上次的学习步骤。', 'book'],
+  sprint: ['冲刺', '先独立解题，再从卡住的地方回看原理。', 'bolt'],
+}
+const tripSteps = ['', '观察', '操作', '发现', '推导', '引导', '独立', '真题']
+const tripKeys = ['', 'observe', 'operate', 'discover', 'derive', 'guide', 'practice', 'challenge']
+const tripName = () => db.traveler.name || '见习员'
+const tripLook = () => (dockArt.validLook(db.traveler.look) ? db.traveler.look : dockArt.defaultLook)
+const tripMode = () => (Object.hasOwn(tripModes, db.traveler.mode) ? db.traveler.mode : 'explore')
+const tripNPC = (s) => islandSites[s.id] || islandMissions[s.id]?.crew || (s.sub === 'P' ? 'belt' : 'cell')
+const tripHint = (s) => islandCrew[tripNPC(s)][1]
+const tripSaved = (s) => db.voyages[s.id]
+const tripState = (s) => (db.voyages[s.id] ??= { tasks: {} })
+const tripQuestionKey = (n, i, paper = '') => n + '.' + i + (paper ? '@' + paper : '')
+const tripPapers = (s) => examLinks[s.id] || {}
+const tripTask = (s, n, i, paper) => tripSaved(s)?.tasks?.[tripQuestionKey(n, i, paper)]
+const tripCount = (s, n) =>
+  n === 6 ? s.qs.length : n === 7 ? 2 : islandMissions[s.id]?.[tripKeys[n]]?.steps?.length || 0
+function tripDone(s, n) {
+  const state = tripSaved(s)
+  if (n === 6) return complete(s)
+  if (!state) return false
+  if (n === 2) return !!state.operation
+  if (n === 7) return !!state.passedPaper
+  const count = tripCount(s, n)
+  return count > 0 && Array.from({ length: count }, (_, i) => tripTask(s, n, i)).every((t) => !!t?.passed)
+}
+function tripCleared(s) {
+  return Array.from({ length: 7 }, (_, i) => i + 1).filter((n) => tripDone(s, n))
+}
+function tripRepaired(s) {
+  // The operation repairs the physical site. Independent work proves the
+  // repair is reliable. Historical evidence survives a later revision.
+  return !!tripSaved(s)?.operation && s.qs.every((q) => stat(q).best)
+}
+function tripNext(s, mode = tripMode()) {
+  const v = tripSaved(s)
+  if (mode === 'sprint') return (s.transfer && due(s.transfer)) || !complete(s) ? 6 : 7
+  if (v?.stage && !tripDone(s, v.stage)) return v.stage
+  if (complete(s) && !v?.passedPaper && !v?.stage) return 7
+  for (let n = 1; n <= 7; n++) if (!tripDone(s, n)) return n
+  return s.transfer && due(s.transfer) ? 6 : 7
+}
+function tripRoute(s, n, step, challenge) {
+  return (
+    'quest/' +
+    s.id +
+    (n
+      ? '/' +
+        n +
+        (Number.isInteger(step)
+          ? '/' + (step + 1) + (challenge ? '/' + encodeURIComponent(challenge) : '')
+          : '')
+      : '')
+  )
+}
+function tripEntry(s) {
+  return tripRoute(s, tripMode() === 'explore' ? 0 : tripNext(s))
+}
+function tripLabel(s) {
+  if (tripMode() === 'sprint') return tripNext(s) === 7 ? '真题挑战' : '独立训练'
+  if (tripMode() === 'focus') return tripSaved(s)?.stage ? '继续学习' : '专注学习'
+  return tripSaved(s)?.stage ? '继续探索' : '探索闯关'
+}
+function harborTitle(route, args) {
+  if (route === 'quest') return [route, bySkill[args[0]]?.name || '探索闯关']
+  const label = { world: '海岛探索', arrival: '初次入岛', tailor: '航行档案', honors: '能力成就' }[route]
+  return label ? [route, label] : null
+}
+let closeHarbor
+function leaveHarbor() {
+  const drop = closeHarbor
+  closeHarbor = null
+  drop?.()
+}
+function tripNickname(raw) {
+  const clean = String(raw ?? '')
+    .normalize('NFC')
+    .replace(/[\u0000-\u001f\u007f-\u009f\u200b\u200e\u200f\u202a-\u202e\u2060-\u206f\ufeff]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+  const chars =
+    typeof Intl.Segmenter === 'function'
+      ? Array.from(new Intl.Segmenter('zh', { granularity: 'grapheme' }).segment(clean), (g) => g.segment)
+      : Array.from(clean)
+  let name = ''
+  for (const ch of chars.slice(0, 10)) {
+    if (name.length + ch.length > 40) break
+    name += ch
+  }
+  return name.trim()
+}
+function validVoyages(x) {
+  const map = (v) => !!v && typeof v === 'object' && !Array.isArray(v)
+  const natural = (v, n = 1e8) => Number.isSafeInteger(v) && v >= 0 && v <= n
+  const flag = (v) => v === undefined || typeof v === 'boolean'
+  const text = (v, n = 150) => typeof v === 'string' && v.length <= n
+  const a = x.traveler === undefined ? {} : x.traveler
+  if (
+    !map(a) ||
+    (a.name !== undefined && (!text(a.name, 40) || !a.name.trim() || tripNickname(a.name) !== a.name)) ||
+    (a.look !== undefined && !dockArt.validLook(a.look)) ||
+    (a.mode !== undefined && !Object.hasOwn(tripModes, a.mode)) ||
+    !flag(a.sound) ||
+    !flag(a.arrived) ||
+    (a.badge !== undefined && !natural(a.badge, 11)) ||
+    (a.reply !== undefined && !natural(a.reply, 2)) ||
+    (a.introSub !== undefined && !['P', 'C'].includes(a.introSub))
+  )
+    return false
+  if (x.voyages === undefined) return true
+  if (!map(x.voyages)) return false
+  return Object.entries(x.voyages).every(([id, v]) => {
+    if (
+      !Object.hasOwn(bySkill, id) ||
+      bySkill[id].custom ||
+      !Object.hasOwn(islandMissions, id) ||
+      !map(v) ||
+      !map(v.tasks) ||
+      !natural(v.stage ?? 0, 7) ||
+      !flag(v.shelved) ||
+      !natural(v.visited ?? 0, 1e15) ||
+      !natural(v.spot ?? 0, 15) ||
+      (v.controls !== undefined && (!map(v.controls) || JSON.stringify(v.controls).length > 1536))
+    )
+      return false
+    const op = v.operation
+    if (op !== undefined && (!map(op) || !natural(op.day) || !text(op.note) || !flag(op.solo))) return false
+    if (v.passedPaper !== undefined && !Object.hasOwn(examLinks[id] || {}, v.passedPaper)) return false
+    if (
+      v.paper !== undefined &&
+      (!map(v.paper) ||
+        !Object.hasOwn(examLinks[id] || {}, v.paper.key) ||
+        !flag(v.paper.started) ||
+        !flag(v.paper.drill) ||
+        !flag(v.paper.variant))
+    )
+      return false
+    return Object.entries(v.tasks).every(([key, r]) => {
+      const row = /^([134567])\.(\d{1,2})(?:@(.+))?$/.exec(key)
+      if (
+        !row ||
+        !map(r) ||
+        !natural(r.tries ?? 0) ||
+        !natural(r.attempt ?? 0) ||
+        !natural(r.day ?? 0) ||
+        !natural(r.hints ?? 0, 5) ||
+        (r.time !== undefined && (!Number.isFinite(r.time) || r.time < 0 || r.time > 86400)) ||
+        ![r.weak, r.passed, r.help, r.solo, r.revealed].every(flag) ||
+        (r.result !== undefined && !['wrong', 'correct', 'shown', 'grading'].includes(r.result)) ||
+        (r.value !== undefined && !text(r.value, 1600) && !natural(r.value, 12)) ||
+        (r.points !== undefined && (!Array.isArray(r.points) || !r.points.every((i) => natural(i, 12)))) ||
+        (r.order !== undefined &&
+          (!Array.isArray(r.order) || !r.order.every((i) => natural(i, 12)) || r.order.length > 12))
+      )
+        return false
+      const stage = +row[1],
+        spot = +row[2],
+        paper = row[3]
+      if (key !== tripQuestionKey(stage, spot, paper)) return false
+      if (stage === 7 ? !Object.hasOwn(examLinks[id] || {}, paper) || spot > 1 : !!paper) return false
+      const q = stage === 6 ? questions[id + '_' + spot] : undefined
+      const task =
+        stage === 7
+          ? examLinks[id][paper][spot ? 'variant' : 'drill']
+          : stage === 6
+            ? q
+            : islandMissions[id]?.[tripKeys[stage]]?.steps?.[spot]
+      if (!task) return false
+      const opts = q?.type === 'pick' ? q.ans : task.options
+      if (
+        r.order &&
+        (!opts ||
+          r.order.length !== opts.length ||
+          new Set(r.order).size !== opts.length ||
+          r.order.some((j) => j >= opts.length))
+      )
+        return false
+      if (
+        r.value !== undefined &&
+        (opts ? !natural(r.value, opts.length - 1) : !text(r.value, q?.type === 'written' ? 1600 : 96))
+      )
+        return false
+      if (r.result === 'grading' && (!r.points || q?.type !== 'written')) return false
+      if (
+        r.points &&
+        (q?.type !== 'written' ||
+          r.points.some((j) => j >= q.ans.points.length) ||
+          new Set(r.points).size !== r.points.length)
+      )
+        return false
+      return true
+    })
+  })
+}
+// No network, samples or background track. Create the audio graph only
+// after the first voluntary interaction and keep the envelope short.
+const harborSound = (() => {
+  let audio, bus
+  const motifs = {
+    tap: [[0, 880, 0.055]],
+    start: [
+      [0, 392, 0.16],
+      [0.105, 587.33, 0.17],
+      [0.21, 783.99, 0.24],
+    ],
+    good: [
+      [0, 587.33, 0.13],
+      [0.085, 783.99, 0.21],
+    ],
+    bad: [
+      [0, 392, 0.11],
+      [0.09, 329.63, 0.19],
+    ],
+    finish: [
+      [0, 392, 0.2],
+      [0.105, 493.88, 0.18],
+      [0.21, 587.33, 0.24],
+      [0.365, 880, 0.33],
+      [0.365, 783.99, 0.3],
+    ],
+  }
+  function mute() {
+    if (bus) bus.gain.setTargetAtTime(0, audio.currentTime, 0.01)
+  }
+  function play(name) {
+    if (!db.traveler.sound || !Object.hasOwn(motifs, name) || document.hidden) return
+    try {
+      const Context = window.AudioContext || window.webkitAudioContext
+      if (!Context) return
+      if (!audio) {
+        audio = new Context()
+        bus = audio.createGain()
+        bus.gain.value = 0.072
+        bus.connect(audio.destination)
+      }
+      if (audio.state === 'suspended') audio.resume().catch(() => {})
+      const now = audio.currentTime + 0.01
+      bus.gain.setTargetAtTime(0.072, now, 0.01)
+      for (const [at, hz, duration] of motifs[name]) {
+        const t = now + at,
+          osc = audio.createOscillator(),
+          amp = audio.createGain()
+        osc.type = 'triangle'
+        osc.frequency.value = hz
+        amp.gain.setValueAtTime(0.001, t)
+        amp.gain.linearRampToValueAtTime(0.82, t + 0.006)
+        amp.gain.exponentialRampToValueAtTime(0.001, t + duration)
+        osc.connect(amp).connect(bus)
+        osc.start(t)
+        osc.stop(t + duration + 0.01)
+      }
+    } catch {
+      /* A locked-down school browser can still run every activity. */
+    }
+  }
+  return { mute, play }
+})()
+glyphs.speaker = 'M3 9h4l5-4v14l-5-4H3z M16 8a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14'
+glyphs.silent = 'M3 9h4l5-4v14l-5-4H3z M16 10l5 5m-5 0 5-5'
+glyphs.medal = 'M6 14 4 22l5-2 3 2 3-2 5 2-2-8M19 9a7 7 0 1 1-14 0 7 7 0 0 1 14 0ZM10 9l1.5 1.5L15 7'
+function tripSound() {
+  const active = !!db.traveler.sound,
+    label = active ? '关闭音效' : '开启音效'
+  return btn(
+    icon(active ? 'speaker' : 'silent', 18),
+    'tripSound',
+    'trip-sound',
+    `title="${label}" aria-label="${label}" aria-pressed="${active}"`
+  )
+}
+handlers.tripSound = () => {
+  if (!window.AudioContext && !window.webkitAudioContext) return toast('当前浏览器不支持音效')
+  db.traveler.sound = !db.traveler.sound
+  if (db.traveler.sound) harborSound.play('start')
+  else harborSound.mute()
+  save()
+  for (const el of document.querySelectorAll('.trip-sound')) {
+    const focus = el === document.activeElement
+    const parent = el.parentElement
+    el.outerHTML = tripSound()
+    if (focus) parent.querySelector('.trip-sound')?.focus({ preventScroll: true })
+  }
+}
+function modeTabs() {
+  return `<div class="trip-modes" role="group" aria-label="学习模式，三种模式共用进度">${Object.entries(
+    tripModes
+  )
+    .map(([k, [name, desc, svg]]) =>
+      btn(
+        icon(svg, 16) + name,
+        'tripMode:' + k,
+        '',
+        `title="${esc(desc)}" aria-pressed="${tripMode() === k}"`
+      )
+    )
+    .join('')}</div>`
+}
+handlers.tripMode = (name) => {
+  if (!Object.hasOwn(tripModes, name) || name === tripMode()) return
+  db.traveler.mode = name
+  save()
+  harborSound.play('tap')
+  const s = bySkill[args[0]]
+  if (route === 'quest' && s && name === 'sprint' && !(+args[1] >= 6)) jump(tripRoute(s, tripNext(s)), true)
+  else if (route === 'quest' && s && !/^[1-7]$/.test(args[1]) && name === 'focus')
+    jump(tripRoute(s, tripNext(s)), true)
+  else render(false)
+  toast(tripModes[name][1])
+  document.querySelector(`[data-act="tripMode:${name}"]`)?.focus({ preventScroll: true })
+}
+function tripSpeak(npc, text, tail = '', extra = '') {
+  const [job, name] = islandCrew[npc]
+  return `<div class="trip-speech ${extra}"><div class="trip-face">${dockArt.face(npc, 58)}</div><div><div class="trip-from">${esc(name)}<small>${esc(job)}</small></div><p>${esc(text)}</p>${tail}</div></div>`
+}
+function tripToolbar(s) {
+  const target = s ? 'world/' + s.sub : 'home'
+  return `<div class="trip-tools">
+       ${btn(icon('back', 17) + (s ? '海岛' : '学习台'), 'go:' + target, 'text trip-back')}
+       ${s ? `<span class="trip-loc">${esc(islandMissions[s.id].title)}</span>` : ''}
+       <span class="spacer"></span>${modeTabs()}${tripSound()}
+       </div>`
+}
+function tripMast(logo, s) {
+  const back = btn(icon('back', 16) + '海岛', 'go:world/' + s.sub, 'text trip-back')
+  return `<div class="wrap top quest-mast">${logo}${back}<span class="trip-loc">${esc(islandMissions[s.id].title)}</span><span class="spacer"></span>${modeTabs()}${tripSound()}</div>`
+}
+;
+// harbor-landmarks.js
+'use strict'
+const islandPanorama = (() => {
+  const {
+    sheet,
+    paint,
+    random,
+    round,
+    mix,
+    range,
+    pineTree,
+    coast,
+    night,
+    outline,
+    slate,
+    silver,
+    beam,
+    surf,
+    mint,
+    foam,
+    orange,
+    red,
+    dark,
+    edge,
+    ivory,
+    copper,
+    cider,
+    shadow,
+    steel,
+    pine,
+    jade,
+    leaf,
+  } = shoreInk
+  const { lamp, wire, platform, dock, crate, rocks, bush, cottage, lighthouse, beacon, trawler, gulls } =
+    harborProps
+  const { sin, cos, PI, abs, floor, max, min } = Math
+  const copperLight = '#f8aa60',
+    deep = '#111c30',
+    salt = '#a8cab7',
+    ink = '#102036',
+    teal = '#31656e'
+  const keys = Object.keys(islandSites)
+  function crane(b, x, y, z, work) {
+    const { r, line, poly, pt } = b
+    function bar(x1, y1, x2, y2, n = 3) {
+      line(x1, y1, x2, y2, dark, n)
+      line(x1 + 0.5, y1, x2 + 0.5, y2, copper, n - 1)
+      line(x1, y1, x2, y2, copperLight)
+    }
+    for (const j of [-12, 11]) bar(x + j, y - 4, x + j * 0.34, y - z + 9, 4)
+    bar(x - 10, y - 29, x + 8, y - 29, 4)
+    line(x - 8, y - 4, x + 7, y - 28, edge, 2)
+    line(x + 8, y - 4, x - 7, y - 28, edge, 2)
+    for (let j = 0; j < 7; j++) {
+      r(x - 4, y - 9 - 4 * j, 7, 1, shadow)
+      pt(x - 4, y - 9 - 4 * j, cider)
+    }
+    bar(x - 5, y - 30, x - 4, y - z, 4)
+    bar(x + 3, y - 29, x + 3, y - z, 3)
+    r(x - 19, y - z + 3, 34, 9, night)
+    r(x - 19, y - z + 3, 34, 2, orange)
+    r(x - 18, y - z + 6, 18, 4, red)
+    r(x - 16, y - z + 6, 11, 1, cider)
+    r(x + 5, y - z - 3, 10, 13, night)
+    r(x + 5, y - z - 2, 9, 10, cider)
+    r(x + 6, y - z - 1, 7, 5, teal)
+    r(x + 7, y - z - 1, 4, 3, work ? ivory : silver)
+    r(x + 9, y - z - 1, 1, 5, edge)
+    r(x - 7, y - z - 15, 5, 19, dark)
+    r(x - 6, y - z - 15, 2, 17, cider)
+    line(x - 4, y - z - 13, x - 22, y - z + 4, shadow)
+    const reach = z - 1
+    wire(b, x - 5, y - z - 14, x + reach, y - z - 27, 2)
+    wire(b, x - 4, y - z - 15, x + 20, y - z - 12, 1)
+    const slope = (u) => y - z - round((u * 24) / reach)
+    for (let j = 0; j < reach; j += 5) {
+      const high = slope(j) - 4,
+        low = slope(j) + 1
+      const end = min(j + 5, reach)
+      line(x + j, j % 10 === 0 ? low : high, x + end, slope(end) + (j % 10 ? -0 : -4), copper, 2)
+    }
+    bar(x, y - z + 1, x + reach, slope(reach), 3)
+    bar(x - 1, y - z - 6, x + reach, slope(reach) - 6, 3)
+    r(x + reach - 2, slope(reach) - 7, 6, 10, dark)
+    r(x + reach - 1, slope(reach) - 6, 4, 6, orange)
+    pt(x + reach, slope(reach) - 4, ivory)
+    r(x - 10, y - z + 14, 21, 3, shadow)
+    r(x - 9, y - z + 14, 19, 1, cider)
+    for (let i = 0; i < 8; i++) r(x - 24 + i * 3, y - 3, 3, 3, i % 2 ? dark : beam)
+    lamp(b, x - 4, y - z - 20, work, 10)
+  }
+  function freight(b, x, y, z, work, t) {
+    const { r, line } = b
+    const sy = y - z - 21
+    const drop = work ? round(sin(t * 0.038) * 6) : 6
+    r(x - 2, sy, 1, z - 19 + drop, night)
+    r(x + 1, sy + 2, 1, z - 20 + drop, night)
+    r(x - 3, y - 45 + drop, 6, 5, dark)
+    r(x - 2, y - 45 + drop, 4, 3, work ? beam : cider)
+    line(x, y - 40 + drop, x - 6, y - 34 + drop, edge)
+    line(x, y - 40 + drop, x + 5, y - 34 + drop, edge)
+    crate(b, x - 7, y - 20 + drop, 14, work ? 'teal' : 'wood')
+  }
+  function flightBridge(b, x, y, s, work) {
+    const { line, r, poly } = b
+    const start = x - s,
+      end = x + s,
+      gap = round(s * 0.32)
+    for (const side of [-1, 1]) {
+      const a = x + s * side
+      r(a - 4, y, 9, 20, night)
+      r(a - 2, y, 3, 20, teal)
+      r(a - 5, y + 19, 11, 3, steel)
+      r(a - 3, y - 43, 6, 45, shadow)
+      r(a - 2, y - 43, 2, 41, copper)
+      r(a, y - 43, 1, 42, cider)
+      r(a - 4, y - 41, 8, 3, edge)
+      r(a - 4, y - 22, 8, 3, edge)
+      wire(b, a, y - 42, a + s * side, y - 2, 5, edge)
+      if (work) {
+        wire(b, a, y - 43, x, y - 12, 7, outline)
+        wire(b, a, y - 42, x, y - 11, 7, copperLight)
+        for (let j = 8; j < s; j += 7) {
+          const k = j / s
+          const sy = y - 41 + 31 * k + 28 * k * (1 - k)
+          r(a - side * j, sy, 1, y - sy, edge)
+        }
+      } else {
+        const reach = s * 0.48
+        wire(b, a, y - 43, a - reach * side, y + 4, 6, outline)
+        wire(b, a + 1, y - 44, a - reach * side + 1, y + 4, 6, copper)
+        r(a - 10 * side, y - 16, 1, 16, shadow)
+      }
+      lamp(b, a, y - 48, work, 9)
+    }
+    const span = (x, w) => {
+      platform(b, x, y, w, true)
+      for (let i = 2; i < w; i += 9) r(x + i, y - 5, 1, 6, edge)
+      r(x, y - 5, w, 1, edge)
+      r(x, y - 5, w - 1, 1, steel)
+      for (let i = 3; i < w; i += 4) r(x + i, y + 1, 2, 1, salt)
+    }
+    span(start - 15, s + 15 - gap)
+    span(x + gap, s + 15 - gap)
+    if (work) span(x - gap, 2 * gap)
+    else
+      for (const d of [-1, 1]) {
+        line(x + gap * d, y + 4, x + (gap - 6) * d, y + 9, shadow, 2)
+        line(x + gap * d, y + 5, x + (gap - 2) * d, y + 15, copper, 2)
+        r(x + (gap + 1) * d - 1, y - 7, 3, 7, red)
+        r(x + (gap + 1) * d - 1, y - 5, 3, 2, ivory)
+      }
+    r(x + s - 18, y - 9, 17, 9, outline)
+    r(x + s - 17, y - 8, 15, 4, teal)
+    r(x + s - 17, y - 7, 14, 2, surf)
+    for (const v of [x + s - 15, x + s - 6]) r(v, y - 2, 4, 4, night)
+    if (work) crate(b, x + s - 15, y - 8, 10)
+  }
+  function drone(b, x, y, t, work) {
+    const { r, line, pt } = b
+    if (work) x += round(sin(t * 0.024) * 14)
+    y += round(sin(t * 0.17))
+    r(x - 14, y, 29, 2, dark)
+    r(x - 5, y - 3, 11, 8, dark)
+    r(x - 4, y - 2, 9, 4, silver)
+    r(x - 3, y - 2, 7, 1, ivory)
+    r(x - 3, y, 7, 3, teal)
+    r(x - 1, y, 3, 2, work ? surf : beam)
+    for (const side of [-1, 1]) {
+      const u = x + 13 * side
+      r(u - 2, y - 3, 5, 5, outline)
+      r(u - 1, y - 2, 3, 2, side === 1 ? orange : surf)
+      r(u, y - 6, 1, 3, night)
+      const k = t % 3 === 0 ? 3 : 7
+      r(u - k, y - 6, k * 2, 1, shadow)
+      r(u + k - 2, y - 6, 2, 1, mint)
+      r(x + 4 * side, y + 2, 1, 4, shadow)
+    }
+    if (!work) {
+      r(x, y + 5, 1, 2, outline)
+      crate(b, x - 5, y + 17, 10, 'red')
+    }
+  }
+  function dome(b, x, y, z, work) {
+    const { r, line, oval, poly, pt, glow, clip } = b
+    const t = y - z
+    function pipe(x, y, n, h, c) {
+      r(x - 1, y - 1, n + 3, 6, outline)
+      r(x - 1, y - 1, 6, h + 1, outline)
+      r(x, y, n, 3, c)
+      r(x, y, 4, h, c)
+      r(x + 1, y + 1, 1, h - 1, copperLight)
+      r(x + 1, y + 1, n, 1, beam)
+      for (let j = 5; j < h; j += 11) {
+        r(x - 2, y + j, 7, 3, night)
+        r(x - 1, y + j, 6, 1, salt)
+      }
+    }
+    for (const dx of [-17, -9, 15]) {
+      const k = dx % 3 ? 10 : 4
+      r(x + dx, t - k, 6, z + k, dark)
+      r(x + dx + 1, t - k, 4, z + k, steel)
+      r(x + dx + 2, t - k, 2, z + k, silver)
+      r(x + dx - 1, t - k - 3, 8, 4, shadow)
+      r(x + dx - 1, t - k - 3, 8, 1, reed)
+      for (let j = 0; j < 3; j++) r(x + dx + 1, t - k + 3 + j * 8, 4, 3, red)
+    }
+    r(x - 4, t - 21, 2, 25, night)
+    r(x - 7, t - 17, 8, 2, shadow)
+    r(x - 10, t - 13, 14, 2, shadow)
+    r(x - 6, t - 9, 6, 6, dark)
+    lamp(b, x - 3, t - 26, work, 12)
+    pipe(x - 28, t + 27, 35, z - 24, copper)
+    r(x - 21, t + 10, 42, z - 10, dark)
+    r(x - 20, t + 11, 39, z - 12, steel)
+    r(x - 16, t + 12, 25, z - 13, teal)
+    r(x - 13, t + 13, 19, z - 15, outline)
+    for (let i = 0; i < 4; i++) {
+      r(x - 12 + i * 4, t + 15, 3, z - 23, work ? jade : '#506f80')
+      r(x - 12 + i * 4, t + 18, 2, z - 31, work ? mint : silver)
+    }
+    for (const c of [-18, 8, 15]) {
+      r(x + c, t + 10, 3, z - 12, shadow)
+      r(x + c, t + 10, 1, z - 12, reed)
+    }
+    const dome = t + 15
+    clip(x - 23, t - 8, 46, 24, () => {
+      oval(x, dome, 21, 21, dark)
+      oval(x, dome, 20, 20, '#2f5d6d')
+      oval(x - 4, dome, 15, 19, work ? '#3c978b' : '#487c80')
+      oval(x - 9, dome - 10, 7, 5, work ? surf : salt)
+      r(x - 11, t + 1, 6, 2, ivory)
+      r(x - 14, t + 4, 4, 1, mint)
+      for (let j = -20; j < 20; j += 10) line(x - 2, t - 4, x + j, dome, '#1e4957')
+      r(x - 19, t + 9, 38, 1, teal)
+      r(x - 17, t + 5, 33, 1, salt)
+      r(x - 8, t - 4, 15, 3, copper)
+      r(x - 6, t - 4, 12, 1, copperLight)
+    })
+    r(x - 23, dome, 46, 5, night)
+    r(x - 22, dome + 1, 44, 1, reed)
+    for (let i = 0; i < 11; i++) r(x - 21 + i * 4, dome + 3, 2, 1, i % 2 ? shadow : steel)
+    r(x - 23, y - 9, 46, 3, edge)
+    r(x - 22, y - 9, 44, 1, reed)
+    for (let i = 0; i < 4; i++) {
+      r(x - 8 + i * 5, y - 5, 3, 3, work ? beam : silver)
+      if (work) glow(x - 8 + i * 5, y - 4, 5, '#fa9e53', 0.26)
+    }
+    r(x - 22, y - 1, 44, 2, dark)
+    if (work) glow(x - 4, t + 28, 21, '#67e0b1', 0.22)
+  }
+  const reed = '#ce8a64'
+  function rush(b, x, y, height, t) {
+    const { r, pt, alpha } = b
+    alpha(0.8, () => {
+      for (let j = 0; j < 4; j++) {
+        const u = (t + j * 15) % 60
+        const offset = round(u * 0.106 + 1.5 * sin(u * 0.09))
+        const n = round(u * 0.049) + 1
+        alpha(0.8 * (1 - u / 60), () => {
+          r(x + offset, y - round(u * 0.41), n * 2, n + 1, '#f6e6ce')
+          r(x + offset - 1, y - round(u * 0.41) + 1, n + 1, n, ivory)
+        })
+      }
+    })
+  }
+  function headland(b, pal, x, y, w, h, seed = 789) {
+    const rand = random(seed)
+    rocks(b, x, y, w, h, pal, seed, x > b.w / 2 ? -1 : 1)
+    for (let j = 0; j < w * 0.18; j++) {
+      const offset = round((rand() - 0.5) * w)
+      const top = y + round(h * 0.59 * ((abs(offset) / w) * 2) ** 4)
+      const len = round(9 + rand() * max(6, h * 0.47))
+      if (j < w * 0.09) pineTree(b, x + offset, top, len, pal.trees[1], pal.trees[2], rand() * 2)
+      if (j % 2 === 0) bush(b, x + offset, top + 1, round(2 + rand() * 6), rand, pal)
+    }
+    for (let a = 0; a < w / 3; a++) {
+      const u = x - w * 0.46 + rand() * w * 0.91,
+        v = y + h + round(rand() ** 2 * h * 0.46)
+      b.r(u, v, 2 + rand() * 6, 1, pal.trees[0])
+    }
+  }
+  function frameQuay(b, pal, y, wide) {
+    const { r, line, poly, pt } = b
+    const w = wide ? b.w : b.w * 0.58,
+      rand = random(338)
+    for (let j = 0; j < w; j += 12) {
+      r(j, y, 12, b.h - y, shadow)
+      poly([j, y, j + 11, y, j + 9, b.h, j - 2, b.h], j % 36 === 0 ? '#704855' : '#5a3f4a')
+      r(j, y + 1, 11, 1, '#ba7555')
+      r(j + 2, y + 4, 1, 5, '#483245')
+      r(j + 7, y + 2, 2, 1, '#bf8262')
+    }
+    for (let i = -8; i < w; i += 44) {
+      if (i > 94 && i < w * 0.64) continue
+      const a = i + 44
+      if (a < w && !(a > 94 && a < w * 0.64)) wire(b, i, y - 13, a, y - 13, 6, copperLight)
+      r(i - 3, y - 18, 7, 19, dark)
+      r(i - 2, y - 17, 3, 17, shadow)
+      r(i - 2, y - 16, 1, 13, copper)
+      r(i - 4, y - 18, 9, 3, night)
+      r(i - 3, y - 19, 7, 1, reed)
+      for (const j of [-13, -11]) r(i - 4, y + j, 9, 1, reed)
+    }
+    platform(b, -3, y + 6, w + 5, true)
+    r(0, y + 12, w, 20, night)
+    for (const end of [0, 1]) {
+      if (!wide && end) break
+      const u = end ? b.w - 26 : 5
+      for (let j = 0; j < 5; j++) {
+        const n = 5 + round(rand() * 6)
+        bush(b, u + rand() * 25, y + round(rand() * 14), n, rand, pal)
+      }
+      if (!end) lamp(b, 36, y - 22, true, 14)
+    }
+  }
+  function layout(w, h) {
+    return [
+      [round(w * 0.128), round(h * 0.727)],
+      [round(w * 0.351), round(h * 0.605)],
+      [round(w * 0.628), round(h * 0.476)],
+      [round(w * 0.865), round(h * 0.683)],
+    ]
+  }
+  function build(w, h, state = {}) {
+    const conditions = state.flags || [0, 0, 0, 0]
+    const [crateOk, planeOk, lightOk, towerOk] = conditions
+    const total = conditions.reduce((a, b) => a + b, 0)
+    const tone = state.theme || (total >= 9 ? 'day' : total >= 2 ? 'amber' : 'storm')
+    const small = w < 470,
+      piers = layout(w, h)
+    const [[cargo, base], [bay, level], [lens, rock], [tank, pad]] = piers
+    const film = paint(sheet(w, h))
+    const p = coast(film, {
+      theme: tone,
+      seed: 17542,
+      horizon: round(h * 0.512),
+      sunX: 0.461,
+      sunY: small ? 0.49 : 0.56,
+      sunR: small ? 16 : round(h / 10),
+      city: false,
+    })
+    const { pal, sun } = p
+    const cliffs = paint(sheet(w, h)),
+      deck = paint(sheet(w, h))
+    const { r, line, poly, pt } = cliffs
+
+    const rand = random(490)
+    for (let i = 0; i < 17; i++) {
+      const x = rand() * w
+      if (abs(x - sun) < 26) continue
+      const t = 4 + rand() * 14
+      r(x, p.horizon - t, 2 + floor(rand() * 5), t, pal.ridge[4])
+      r(x + 1, p.horizon - 3, 1, 1, pal.flash)
+      if (i % 4 === 1) r(x + 1, p.horizon - t - 4, 1, t, pal.ridge[4])
+    }
+    const bridgeSize = round(w * 0.118)
+    headland(cliffs, pal, bay - bridgeSize - 8, level - 2, round(w * 0.092), 34, 221)
+    headland(cliffs, pal, bay + bridgeSize + 8, level + 1, round(w * 0.072), 21, 544)
+    flightBridge(cliffs, bay, level, bridgeSize, planeOk)
+    headland(cliffs, pal, lens, rock + 2, w * 0.172, round(h * 0.25), 120)
+    headland(cliffs, pal, lens + round(w * 0.076), rock + 16, round(w * 0.085), round(h * 0.22), 281)
+    const hut = lens - (small ? 16 : 32)
+    if (!small) cottage(cliffs, hut, rock, 23, 18, lightOk)
+    for (let i = 0; i < 4; i++) {
+      const top = rock + 6 + i * 6
+      line(lens + 1 + i * 6, top, lens + 9 + i * 6, top + 5, dark, 2)
+      r(lens + 8 + i * 6, top + 5, 5, 1, silver)
+      if (i === 2) lamp(cliffs, lens + 22, top, lightOk)
+    }
+    lighthouse(cliffs, lens + 4, rock, !!lightOk)
+    const end = round(w * 0.988)
+    headland(cliffs, pal, end, pad - 15, round(w * 0.24), round(h * 0.277), 707)
+    headland(cliffs, pal, tank, pad, round(w * 0.164), round(h * 0.2), 758)
+    const z = small ? 40 : 48
+    r(lens + 19, rock + 6, 3, 20, outline)
+    r(lens + 20, rock + 7, 1, 18, steel)
+    r(lens + 16, rock + 9, 9, 2, shadow)
+    r(lens + 19, rock + 9, 3, 1, ivory)
+    wire(cliffs, lens + 20, rock + 12, tank - 19, pad - z * 0.5, lightOk ? 8 : 15)
+    wire(cliffs, lens + 20, rock + 10, tank - 19, pad - z * 0.5 - 4, lightOk ? 6 : 12, steel)
+    for (let j = 0; j < 6; j++) {
+      const x = tank + round(w * 0.083) + round(rand() * w * 0.08)
+      pineTree(cliffs, x, pad - 6, 23 + round(rand() * 58), pal.trees[j % 2], pal.trees[2], -2)
+    }
+    if (!small) {
+      cottage(cliffs, tank + 23, pad - 4, 34, 24, !!towerOk, 1)
+      cottage(cliffs, tank - 46, pad + 6, 30, 20, !!towerOk, 2)
+    }
+    dome(cliffs, tank, pad, z, !!towerOk)
+    dock(cliffs, tank - round(w * 0.112), pad, round(w * 0.247), round(h * 0.21), true)
+    let m = 0
+    while (m < w * 0.2) {
+      const u = tank - round(w * 0.1) + m
+      r(u, pad - 6, 1, 6, night)
+      r(u, pad - 6, 8, 1, steel)
+      if (m % 24 === 0) lamp(cliffs, u, pad - 11, towerOk, 6)
+      m += 8
+    }
+    headland(cliffs, pal, round(w * 0.039), base - 16, round(w * 0.214), round(h * 0.254), 723)
+    const zc = small ? 42 : 55,
+      gear = cargo - (small ? 21 : 25)
+    for (let i = 0; i < 6; i++)
+      pineTree(cliffs, round(w * 0.04 * rand()), base - 12, 31 + rand() * 56, pal.trees[0], pal.trees[2], 2)
+    dock(cliffs, -3, base, round(w * 0.24), round(h * 0.15))
+    crane(cliffs, gear, base, zc, crateOk)
+    if (!small) {
+      cottage(cliffs, cargo - 63, base - 4, 42, 24, !!crateOk, 2)
+      cottage(cliffs, cargo - 83, base - 2, 38, 18, !!crateOk)
+    }
+    for (let j = 0; j < (small ? 2 : 4); j++)
+      crate(cliffs, gear - 24 + j * 14, base, 14, ['red', 'wood', 'teal', 'wood'][j])
+    crate(cliffs, gear - 24, base - 14, 12, 'teal')
+    for (let j = 0; j < 6; j++) {
+      const x = cargo - 11 + j * 6
+      r(x, base - 6, 8, 5, night)
+      r(x, base - 6, 7, 1, silver)
+      r(x + 2, base - 4, 2, 2, steel)
+    }
+    lamp(cliffs, cargo + round(w * 0.098), base - 6, crateOk, 10)
+    lamp(cliffs, cargo - 25, base - 15, crateOk, 12)
+    const prow = h - (state.arrival ? 16 : 8)
+    const ax = round(w * 0.39),
+      bx = round(w * 0.585)
+    if (state.arrival) frameQuay(deck, pal, prow, true)
+    for (const side of [0, 1]) {
+      const x = side ? w - 4 : 0
+      if (!small)
+        for (let j = 0; j < 4; j++) {
+          const sx = x + (side ? -1 : 1) * round(rand() * 21)
+          pineTree(deck, sx, h + 5, 41 + rand() * 47, deep, pal.trees[(j % 2) + 1])
+        }
+      for (let i = 0; i < (small ? 6 : 13); i++) {
+        const u = x + (side ? -1 : 1) * rand() * w * 0.083
+        const y = h + 2 - round((1 - (abs(x - u) / w) * 11) * 25)
+        bush(deck, u, y, 3 + floor(rand() * 7), rand, pal)
+      }
+    }
+    const faces = state.arrival
+      ? [
+          dockArt.player(state.look),
+          dockArt.player(state.look, 0, true),
+          dockArt.player('pilot'),
+          dockArt.player('pilot', 0, true),
+          dockArt.player('pilot', 0, false, 1),
+        ]
+      : null
+    const flies = Array.from({ length: 14 }, () => [
+      round(rand() * w),
+      h - round(rand() * h * 0.23),
+      round(rand() * 70),
+    ])
+    function scene(b, t) {
+      b.layer(film.cv)
+      p.shimmer(b, t)
+      gulls(b, t, sun - (small ? 29 : 51), p.cy - 14, 0.86, shadow)
+      b.layer(cliffs.cv)
+      beacon(b, lens + 4, rock - 60, t, lightOk)
+      freight(b, gear + zc, base, zc, crateOk, t)
+      drone(b, bay, level - 46, t, planeOk)
+      if (towerOk) rush(b, tank - 16, pad - z - 15, 16, t)
+      if (crateOk)
+        for (let j = 0; j < 6; j++) b.r(cargo - 11 + j * 6 + (floor(t / 2) % 6), base - 6, 2, 1, beam)
+      trawler(
+        b,
+        round(w * 0.442 + sin(t * 0.009) * w * 0.066),
+        round(h * (state.arrival ? 0.748 : 0.835) + sin(t * 0.16)),
+        1,
+        lightOk
+      )
+      if (!state.arrival && total >= 5) {
+        b.alpha(0.65, () => gulls(b, t + 40, w * 0.76, p.cy * 0.75, 0.65, pal.ridge[2]))
+      }
+      b.layer(deck.cv)
+      if (state.arrival) {
+        b.layer(faces[t % 73 < 2 ? 1 : 0], ax - 14, prow - 40)
+        b.layer(faces[t % 61 < 2 ? 3 : state.call ? 4 : 2], bx + 14, prow - 40, -1)
+      }
+      for (const [x, y, phase] of flies) {
+        const progress = (phase + t) % 95
+        if (progress > 45) continue
+        const u = round(x + sin(progress * 0.1) * 6),
+          v = y - floor(progress * 0.45)
+        if (x < w * 0.23 || x > w * 0.77) {
+          b.pt(u, v, progress > 8 && progress < 33 ? beam : copperLight)
+          if (progress > 14 && progress < 21) b.glow(u, v, 4, '#ffbe68', 0.34)
+        }
+      }
+    }
+    return { scene, piers, tone }
+  }
+  return { keys, build, layout }
+})()
+;
+// harbor-pier.js
+'use strict'
+function portFlags() {
+  return islandPanorama.keys.map((id) => {
+    const s = bySkill[id],
+      v = tripSaved(s)
+    if (!v?.operation) return 0
+    if (!tripRepaired(s)) return 1
+    return v.passedPaper ? 3 : 2
+  })
+}
+function portScene({ arrival = false, pins = false, label = '', caption = '', control = true } = {}) {
+  const desc = arrival
+    ? '薄暮中的码头。返航船停在港口，栈桥中间断开，山顶灯塔的窗户暗着。'
+    : '从左向右是货站、断桥、灯塔和反应塔。选择地点查看现场。'
+  return `<div class="port-scene${arrival ? ' prologue' : ''}">
+      <canvas id="dockView" width="560" height="222" role="img" aria-label="${esc(label || desc)}"></canvas>
+      ${caption ? `<div class="port-title">${caption}</div>` : ''}
+      ${pins ? '<div class="port-sites" id="portSites" role="group" aria-label="选择现场，可用左右方向键"></div>' : ''}
+      ${control ? islandMotion.control() : ''}
+    </div>`
+}
+function mountPort(options = {}) {
+  const cv = $('dockView'),
+    media = window.matchMedia('(max-width: 640px)')
+  let painter, panorama
+  function mount() {
+    const compact = media.matches
+    cv.width = compact ? 316 : 560
+    cv.height = compact ? 223 : 222
+    painter = dockArt.paint(cv)
+    panorama = islandPanorama.build(cv.width, cv.height, options)
+    islandMotion.drop(cv)
+    islandMotion.register(cv, (t) => panorama.scene(painter, t))
+    options.resize?.(panorama.piers, cv.width, cv.height)
+  }
+  mount()
+  media.addEventListener?.('change', mount)
+  return () => {
+    islandMotion.drop(cv)
+    media.removeEventListener?.('change', mount)
+  }
+}
+// The cabin and the miniature on its pass use exactly the same sprite.
+function buildCabin(cv) {
+  const {
+    sheet,
+    paint,
+    random,
+    coast,
+    night,
+    slate,
+    ivory,
+    red,
+    shadow,
+    beam,
+    cider,
+    copper,
+    pine,
+    silver,
+    dark,
+    edge,
+    foam,
+  } = shoreInk
+  const { lamp, wire, crate, platform, gulls } = harborProps
+  const { w, h, r, line, pt, oval, poly, layer, glow, alpha, clip, fade } = paint(cv)
+  const rand = random(3052)
+  const ocean = paint(sheet(172, 112))
+  coast(ocean, {
+    theme: 'amber',
+    city: false,
+    horizon: 69,
+    sunX: 0.34,
+    sunY: 0.48,
+    sunR: 10,
+    seed: 1922,
+    peaks: 2,
+  })
+  const frame = '#19283c',
+    wood = '#815444',
+    light = '#bf8058',
+    casing = '#355566',
+    brass = '#cea362',
+    blue = '#375160',
+    glaze = '#6b8985'
+  r(0, 0, w, h, frame)
+  for (let i = 0; i < w; i += 16) {
+    r(i + 2, 0, 14, h, casing)
+    r(i + 3, 0, 1, h, glaze)
+    r(i + 5, 0, 10, h, '#2b4354')
+    for (let j = 0; j < 20; j++) r(i + 5 + rand() * 8, rand() * h, 1, rand() * 12, blue)
+    for (const y of [18, 123]) r(i + 9, y, 1, 1, brass)
+  }
+  const x = 114,
+    y = 73
+  oval(x, y, 67, 67, frame)
+  oval(x, y, 65, 65, wood)
+  oval(x, y, 64, 64, light)
+  oval(x, y, 62, 62, '#485f68')
+  oval(x, y, 59, 59, dark)
+  const radius = 57
+  for (let j = -radius; j <= radius; j++) {
+    const dx = Math.round(Math.sqrt(radius * radius - j * j))
+    clip(x - dx, y + j, dx * 2 + 1, 1, () => layer(ocean.cv, x - 86, y - 55))
+  }
+  for (let j = 0; j < 20; j++) {
+    const px = x + Math.cos((j * Math.PI) / 10) * 62,
+      py = y + Math.sin((j * Math.PI) / 10) * 62
+    r(px - 1, py - 1, 3, 3, shadow)
+    r(px - 1, py - 1, 2, 2, brass)
+    pt(px - 1, py - 1, ivory)
+  }
+  for (const u of [-31, 31]) {
+    const v = x + u
+    r(v - 2, y - 48, 4, 97, frame)
+    r(v - 2, y - 48, 1, 97, wood)
+    r(v + 1, y - 48, 1, 97, casing)
+  }
+  r(x - 58, y - 7, 116, 4, frame)
+  r(x - 58, y - 7, 116, 1, wood)
+  alpha(0.2, () => {
+    poly([69, 45, 76, 38, 78, 38, 63, 60, 60, 61], ivory)
+    line(77, 45, 63, 64, ivory)
+    poly([161, 40, 166, 49, 150, 67, 150, 57], ivory)
+  })
+  for (let i = 0; i < 5; i++) {
+    const u = 4 + i * 14
+    if (i < 3) {
+      r(u, 93, 11, 31, frame)
+      r(u + 1, 94, 8, 30, wood)
+      r(u + 1, 95, 6, 21, copper)
+    }
+    r(u, 119, 14, 13, frame)
+  }
+  platform(paint(cv), -2, 125, w + 4)
+  for (let j = 0; j < 6; j++) {
+    const y = 133 + j * 7
+    r(0, y, w, 6, j < 2 ? '#865044' : '#523c42')
+    r(0, y, w, 1, j < 2 ? '#daa36b' : wood)
+    for (let k = 0; k < 8; k++) {
+      const u = rand() * w
+      r(u, y + 2, rand() * 16 + 2, 1, wood)
+      r(u, y, 1, 6, night)
+    }
+  }
+  const props = { r, line, pt, oval, glow, poly, alpha }
+  const lampX = 32
+  wire(props, -1, 1, 85, -1, 15, night)
+  wire(props, 154, -4, 240, 4, 18, night)
+  wire(props, 155, -4, 229, 1, 8, brass)
+  r(lampX, 3, 2, 31, night)
+  r(lampX - 4, 29, 10, 5, night)
+  poly([lampX - 12, 41, lampX - 4, 31, lampX + 6, 31, lampX + 14, 41], frame)
+  poly([lampX - 10, 39, lampX - 3, 32, lampX + 4, 32, lampX + 11, 39], copper)
+  r(lampX - 12, 40, 26, 2, wood)
+  r(lampX - 9, 42, 20, 1, brass)
+  r(lampX - 4, 43, 10, 6, beam)
+  r(lampX - 2, 43, 6, 5, ivory)
+  glow(lampX, 45, 31, '#ffb34b', 0.5)
+  alpha(0.14, () => poly([22, 43, 44, 43, 75, 125, -12, 125], beam))
+  platform(paint(cv), -3, 85, 56)
+  for (let i = 0; i < 7; i++) {
+    const sy = 77 - rand() * 9
+    r(i * 4 + 3, sy, 4, 84 - sy, [wood, '#2f7b78', red][i % 3])
+    r(i * 4 + 3, sy + 2, 3, 1, i % 2 ? ivory : beam)
+    r(i * 4 + 4, 82, 1, 1, silver)
+  }
+  r(36, 67, 9, 15, night)
+  r(37, 68, 7, 12, glaze)
+  r(38, 69, 2, 7, silver)
+  r(33, 73, 15, 12, night)
+  r(34, 74, 13, 10, casing)
+  r(34, 78, 13, 6, '#3e9b8b')
+  r(35, 75, 3, 5, '#cde8d6')
+  r(35, 65, 11, 3, wood)
+  crate(props, 7, 138, 24, 'teal')
+  crate(props, 24, 148, 21, 'wood')
+  crate(props, 186, 140, 23, 'red')
+  crate(props, 202, 146, 27, 'wood')
+  crate(props, 204, 119, 15, 'teal')
+  r(186, 33, 36, 45, frame)
+  r(188, 35, 32, 41, wood)
+  r(190, 37, 28, 37, light)
+  r(191, 38, 26, 35, '#e6bf82')
+  r(192, 40, 24, 26, '#d7d298')
+  oval(203, 51, 8, 10, '#7fa682')
+  oval(208, 58, 6, 3, '#7fa682')
+  for (let i = 0; i < 6; i++) pt(197 + i * 2, 44 + i * 3, wood)
+  r(203, 36, 3, 3, red)
+  r(192, 69, 16, 1, wood)
+  r(210, 69, 4, 1, wood)
+  r(178, 92, 50, 5, night)
+  r(178, 92, 50, 1, brass)
+  lamp(props, 193, 87, true, 12)
+  glow(101, 89, 57, '#ffe1a3', 0.15)
+  oval(x, 140, 33, 4, '#42303c')
+  return cv
+}
+function animateCostume(canvas, getLook) {
+  const b = dockArt.paint(canvas)
+  const scene = buildCabin(dockArt.sheet(b.w, b.h))
+  let look, poses, stamp
+  function update() {
+    look = getLook()
+    poses = [dockArt.player(look), dockArt.player(look, 0, true)]
+    stamp = -1
+  }
+  update()
+  function frame(t) {
+    const i = islandMotion.enabled() && t % 66 === 51 ? 1 : 0
+    if (stamp === i) return
+    stamp = i
+    b.layer(scene)
+    b.layer(poses[i], 72, 20, 1, 3)
+  }
+  islandMotion.register(canvas, frame)
+  return () => {
+    update()
+    frame(0)
+  }
+}
+;
+// arrival.js
+'use strict'
+const portCalls = {
+  P: {
+    id: 'P05-2',
+    name: '断桥',
+    intro:
+      '栈桥断了，补给箱得从空中送过去。先做次试投。飞行器沿水平方向匀速飞行，松开吊钩时，地面上的人会看到箱子怎么走？不计空气阻力。',
+    choices: ['一边向前飞，一边下落', '松手后就竖直下落', '沿水平方向一直飞'],
+    words: [
+      '对。松钩时箱子已经有水平速度，水平方向上没有力改变它。重力竖直向下，箱子下落得越来越快。',
+      '松钩只撤掉了吊力，箱子原有的水平速度还在。重力向下，箱子会向前落。',
+      '水平方向没有阻力，速度保持不变。竖直方向仍有重力，箱子会向前落。',
+    ],
+    follow: '试投点已标好。要把补给送上行驶的小车，还要把小车在这段时间里走的距离算进去。',
+  },
+  C: {
+    id: 'C06-2',
+    name: '灯塔',
+    intro:
+      '发信号的小灯没亮。我把锌片放进硫酸铜溶液，锌片上很快有了红色的铜。要把这个反应用来供电，先找出谁能提供电子。',
+    choices: ['锌原子', '铜离子', '硫酸根离子'],
+    words: [
+      '对。一个锌原子失去两个电子，变成锌离子。铜离子得到电子，成为金属铜。',
+      '红色的铜来自溶液中的铜离子。它需要得到电子，提供电子的是变成锌离子的锌原子。',
+      '硫酸根离子在这里没有得失电子。锌原子变成锌离子时失去电子，铜离子得到电子。',
+    ],
+    follow: '备用电源有了。下一步要让电子经过信号器，还得让两边溶液中的电荷保持平衡。',
+  },
+}
+function arrivalHead(sub) {
+  return `<div class="trip-tools arrival-tools">
+     ${btn(icon('back', 16) + '学习台', 'go:home', 'text trip-back')}
+     <span class="trip-loc">归航前夜</span><span class="spacer"></span>
+     ${tripSound()}${btn('跳过序章' + icon('right', 16), 'portSkip:' + sub, 'text')}</div>`
+}
+function introduceTraveler(sub) {
+  const a = db.traveler
+  if (!a.name) a.name = '见习员'
+  if (!a.look) a.look = { ...dockArt.defaultLook }
+  a.arrived = true
+  if (['P', 'C'].includes(sub)) db.subject = sub
+  save()
+}
+handlers.portSkip = (sub) => {
+  introduceTraveler(sub)
+  jump('world/' + ss())
+}
+pages.arrival = (act, k) => {
+  const sub = Object.hasOwn(portCalls, k) ? k : ss()
+  const message = portCalls[sub]
+  const s = bySkill[message.id]
+  const ready = act === 'ready',
+    inspect = act === 'inspect'
+  const actions = ['P', 'C'].map((subject) => {
+    const { id, name } = portCalls[subject]
+    return btn(
+      `${dockArt.face(islandSites[id], 36)}<span>去${name}<small>${subjects[subject]}</small></span>${icon('right', 16)}`,
+      'go:arrival/inspect/' + subject,
+      'port-path'
+    )
+  })
+  const caption = inspect ? '现场通话 · ' + message.name : ready ? '航行档案 · 已登记' : '序章 · 归航前夜'
+  const lead = inspect
+    ? message.intro
+    : ready
+      ? `${tripName()}，${message.follow}`
+      : '我是闻潮，今晚带你进港。暴风刚过，桥面断了，岸灯也不亮。补给船还在等我们的信号。你想先去哪里看看？'
+  const role = inspect ? islandSites[s.id] : 'pilot'
+  $('app').innerHTML =
+    arrivalHead(sub) +
+    `<section class="port-book">
+       ${portScene({ arrival: true, caption: `<h1>${esc(caption)}</h1>` })}
+       <div class="port-dialog">
+         ${tripSpeak(role, lead)}
+         <div id="pierChoices">
+          ${
+            inspect
+              ? `<div class="port-answers" role="group" aria-label="先预测，再看同伴的回应">
+            ${shuffle([0, 1, 2])
+              .map((j) => btn(esc(message.choices[j]), 'pierReply:' + sub + ':' + j, 'btn'))
+              .join('')}
+           </div><div id="pierFeedback" role="status"></div>`
+              : ready
+                ? `<div class="actions">${action('6 题入岛诊断', 'pierDiag:' + sub)}
+             ${btn('直接去' + message.name, 'go:' + tripEntry(s))}${btn('打开海岛地图', 'go:world/' + sub, 'text')}</div>`
+                : `<div class="port-answers">${actions.join('')}</div>`
+          }
+         </div>
+       </div></section>
+       <div class="port-skip"><small>${ready ? '可按学校进度选择诊断范围。示范关可自由体验。' : inspect ? '这次预测只用于对话，不计入成绩。' : '可以随时跳过剧情，所有学习记录通用。'}</small>
+          ${
+            ready
+              ? btn(icon('pen', 15) + '修改角色', 'go:tailor/first/' + sub, 'text')
+              : inspect
+                ? btn('直接登记角色' + icon('right', 15), 'go:tailor/first/' + sub, 'text')
+                : btn('直接做入岛诊断' + icon('right', 15), 'diag', 'text')
+          }</div>`
+  closeHarbor = mountPort({ arrival: true, call: !inspect, look: tripLook(), flags: [0, 0, 0, 0] })
+}
+handlers.pierReply = (sub, key, el) => {
+  if (!Object.hasOwn(portCalls, sub) || el.disabled) return
+  const item = portCalls[sub],
+    ok = +key === 0
+  db.traveler.reply = +key
+  db.traveler.introSub = sub
+  save()
+  for (const b of el.parentElement.children) {
+    b.disabled = true
+    if (b === el) b.classList.add('chosen')
+    if (b.dataset.act.endsWith(':0')) b.classList.add('right')
+  }
+  $('pierFeedback').innerHTML =
+    `<p>${icon(ok ? 'check' : 'bulb', 18)}<span>${esc(item.words[key])}</span></p>${action('登记角色', 'go:tailor/first/' + sub)}`
+  harborSound.play(ok ? 'good' : 'tap')
+  const target = $('pierFeedback').querySelector('button')
+  target.focus({ preventScroll: true })
+  target.scrollIntoView({ block: 'nearest' })
+}
+handlers.pierDiag = (sub) => {
+  introduceTraveler(sub)
+  scopeDialog(true, sub)
+}
+pages.tailor = (mode, k) => {
+  const first = mode === 'first',
+    sub = ['P', 'C'].includes(k) ? k : ss()
+  const show = first ? 'arrival/ready/' + sub : 'world/' + sub
+  const look = { ...tripLook() }
+  const names = { style: '发型', gear: '配饰', hair: '发色', skin: '肤色', coat: '外套' }
+  const swatch = {
+    hair: dockArt.hair.map((a) => a[2]),
+    skin: dockArt.skin.map((a) => a[2]),
+    coat: dockArt.coats.map((a) => a[2]),
+  }
+  $('app').innerHTML =
+    (first
+      ? arrivalHead(sub)
+      : `<div class="trip-tools">
+       ${btn(icon('back', 17) + '返回海岛', 'go:world/' + sub, 'text trip-back')}
+       <span class="spacer"></span>${tripSound()}</div>`) +
+    `<div class="stylist">
+        <div class="stylist-stage"><canvas id="tailorStage" width="228" height="166" role="img" aria-label="你的角色站在船舱的圆窗前"></canvas>
+        <div><span data-tex-skip id="sailorTag">${esc(tripName())}</span>${btn(icon('repeat', 16) + '随机搭配', 'mixLook', 'text')}</div>
+        </div>
+        <form id="styleForm">
+         <h1>${first ? '上船登记' : '航行档案'}</h1>
+         <label class="trip-name" for="captain">称呼 <small>最多 10 个字，留空用“见习员”</small></label>
+         <input name="captain" id="captain" maxlength="40" value="${db.traveler.name === '见习员' ? '' : esc(db.traveler.name || '')}" placeholder="见习员" autocomplete="off" spellcheck="false">
+         ${Object.entries(names)
+           .map(
+             ([key, title]) =>
+               `<fieldset class="${swatch[key] ? 'swatches' : 'style-choices'}">
+           <legend>${title}</legend><div>
+             ${dockArt.wardrobe[key]
+               .map(
+                 (label, j) => `<button type="button" data-palette="${key}" data-tone="${j}"
+                title="${esc(label)}" aria-label="${esc(label)}" aria-pressed="${look[key] === j}">${
+                  swatch[key]
+                    ? `<span style="--cloth:${swatch[key][j]}">${icon('check', 16)}</span>`
+                    : esc(label)
+                }</button>`
+               )
+               .join('')}
+           </div></fieldset>`
+           )
+           .join('')}
+         <p class="style-note">${icon('note', 16)}可以随时修改。角色和进度保存在当前浏览器。</p>
+         <div class="actions">
+           <button class="btn primary" type="submit">${first ? '登记并出发' : '保存角色'}${icon('arrow', 17)}</button>
+           ${first ? btn('沿用默认角色', 'portDefault:' + sub, 'text') : btn('取消', 'go:' + show, 'text')}
+         </div>
+       </form></div>`
+  const paint = animateCostume($('tailorStage'), () => look)
+  const form = $('styleForm'),
+    name = $('captain')
+  name.oninput = () => ($('sailorTag').textContent = tripNickname(name.value) || '见习员')
+  const update = () => {
+    for (const b of form.querySelectorAll('[data-palette]'))
+      b.setAttribute('aria-pressed', String(look[b.dataset.palette] === +b.dataset.tone))
+    $('tailorStage').setAttribute(
+      'aria-label',
+      Object.keys(names)
+        .map((k) => names[k] + '为' + dockArt.wardrobe[k][look[k]])
+        .join('，')
+    )
+    paint()
+    harborSound.play('tap')
+  }
+  for (const el of form.querySelectorAll('[data-palette]'))
+    el.onclick = () => {
+      look[el.dataset.palette] = Number(el.dataset.tone)
+      update()
+    }
+  $('app').querySelector('[data-act="mixLook"]').onclick = () => {
+    for (const [k, list] of Object.entries(dockArt.wardrobe))
+      look[k] = Math.floor(Math.random() * list.length)
+    update()
+  }
+  form.onsubmit = (event) => {
+    event.preventDefault()
+    db.traveler.name = tripNickname(name.value) || '见习员'
+    db.traveler.look = { ...look }
+    introduceTraveler(sub)
+    harborSound.play('start')
+    jump(show)
+  }
+}
+handlers.portDefault = (sub) => {
+  introduceTraveler(sub)
+  jump('arrival/ready/' + sub)
+}
+;
+// world.js
+'use strict'
+// The four landmarks are free destinations. The itinerary is computed
+// separately from the subject, selected chapters and active study evidence.
+const portNames = ['货站', '断桥', '灯塔', '反应塔']
+const portScience = ['传送带', '平抛运动', '原电池', '化学平衡']
+const portWorks = [
+  '货站的零件箱已经能平稳地交给下一条生产线了。',
+  '接收车拿到了补给，桥头的运送线重新开通了。',
+  '电源接通了。岸边的信号灯正在给小艇指路。',
+  '校准气样配好了。监测仪又能给船队报信了。',
+]
+function portMemory(s) {
+  const v = tripSaved(s),
+    site = islandMissions[s.id],
+    place = islandPanorama.keys.indexOf(s.id)
+  const first = () => {
+    if (db.traveler.introSub === s.sub && s.id === portCalls[s.sub]?.id && db.traveler.reply != null) {
+      if (s.sub === 'C')
+        return db.traveler.reply
+          ? '刚才我们发现锌原子能提供电子。怎样让电子绕道经过信号灯，点亮它？'
+          : '你在码头就认出了提供电子的锌。现在想办法让电子经过信号灯，再到另一极。'
+      return db.traveler.reply
+        ? '在码头试投时，箱子松开后还在向前飞。这里有一辆接收车也在动，你准备在哪里松钩？'
+        : '你在码头猜中了箱子的运动方向。这次接收车也在动，得提前多远松钩？'
+    }
+    return site.intro
+  }
+  if (!v) return first()
+  const open = tripCases(s.sub).find((e) => e.s === s)
+  if (open)
+    return `上次你在「${tripSteps[open.stage]}」这一步需要帮助。回到第 ${open.spot + 1} 问，独立答对就能完成我的委托。`
+  if (s.transfer && firstSeen(s) + 7 <= today() && !stat(s.transfer).attempts)
+    return '距离第一次练习已经过了一周。我带来一道新情境题，试试看，还能找出当时解题的关键吗？'
+  if (tripRepaired(s))
+    return (
+      (place >= 0 ? portWorks[place] : '设备已经恢复工作，独立训练也通过了。') +
+      (v.passedPaper
+        ? '你还独立做出了真题中的关键一步和变式。可以回到原卷，看这一步放在整题中的位置。'
+        : complete(s)
+          ? '四道题都能独立完成了。换到真实考场的题目里，试试能否认出同一个模型。'
+          : '还有一道题需要回头再看，先把容易混淆的条件分清。')
+    )
+  if (v.operation)
+    return (
+      (place >= 0 ? portWorks[place] : '设备已经恢复工作。') +
+      (done(s)
+        ? `四道训练题，你独立答对了 ${done(s)} 道。试试不看提示做完余下的题。`
+        : '现在想一想，操作时改变了什么，哪些量在这个过程中保持不变？')
+    )
+  if (Object.keys(v.controls || {}).length)
+    return '上次你调过的参数我保留着。换一个设置，比较两次读数有什么不同。'
+  if (v.stage && tripCleared(s).length) return `我们已经走过 ${tripCleared(s).length} 步。${site.brief}`
+  return first()
+}
+function portSelect(sub, requested, plan) {
+  if (Object.hasOwn(islandSites, requested)) return requested
+  const sites = islandPanorama.keys.filter((id) => bySkill[id].sub === sub)
+  const list = plan.map((r) => r.s.id).filter((id) => sites.includes(id))
+  const candidates = list.length ? list : sites
+  const recent = candidates
+    .filter((id) => db.voyages[id]?.visited && !tripRepaired(bySkill[id]))
+    .sort((a, b) => db.voyages[b].visited - db.voyages[a].visited)
+  const call = db.traveler.introSub === sub && portCalls[sub].id
+  return (
+    recent[0] ||
+    (candidates.includes(call) && !tripRepaired(bySkill[call]) && call) ||
+    candidates.find((id) => !tripRepaired(bySkill[id])) ||
+    candidates[0]
+  )
+}
+function portStatus(s) {
+  const f = portFlags()[islandPanorama.keys.indexOf(s.id)]
+  return ['待修复', '已运转', '已独立掌握', '已完成迁移'][f]
+}
+function portBrief(s) {
+  const site = islandMissions[s.id],
+    mode = tripMode()
+  const same = scopeContains(s.code, s.sub),
+    n = tripNext(s)
+  const tier = tripCleared(s).length
+  const name =
+    mode === 'explore'
+      ? '进入' + site.title
+      : mode === 'sprint'
+        ? n === 7
+          ? '真题挑战'
+          : '独立训练'
+        : '进入' + tripSteps[n]
+  const side = mode === 'explore' ? action(name, 'go:' + tripEntry(s)) : action(name, 'go:' + tripRoute(s, n))
+  const npc = tripNPC(s)
+  const dialogue = mode === 'explore'
+  const tag = dialogue ? `<span>${islandCrew[npc][1]}</span>` : ''
+  const mission = dialogue
+    ? portMemory(s)
+    : mode === 'sprint'
+      ? n === 7
+        ? '找出原题中的关键条件，再做一道变式。用时会显示在题目旁。'
+        : '先遮住提示，独立判断条件并计时。卡住时可随时回看推导。'
+      : `${site.brief.replace(/[。！]$/u, '')}。${s.lead}`
+  return `
+    <div class="port-call">
+     ${dialogue ? `<div class="trip-face">${dockArt.face(npc, 58)}</div>` : ''}
+     <div>
+      <div class="port-code">${tag}<span>${subjects[s.sub]} · ${esc(site.title)}</span>
+        <span>${tier ? tier + ' / 7 步' : portStatus(s)}</span>
+        ${same ? '' : '<small title="不改变推荐范围">范围外体验</small>'}
+      </div>
+      <h2>${esc(s.name)}</h2><p>${esc(mission)}</p>
+     </div>
+    </div>
+    <div class="port-do">${side}
+      ${btn(icon('book', 16) + '看知识讲解', 'go:lesson/' + s.id, 'text muted')}
+    </div>`
+}
+function portItinerary(plan) {
+  const list = plan.filter(({ s }) => islandMissions[s.id])
+  const available = list.filter(({ finished }) => !finished)
+  const choices = (available.length ? available : list).slice(0, 3)
+  const stops = choices
+    .map(({ s, badge }) => {
+      const mission = islandMissions[s.id],
+        v = tripSaved(s)
+      const f = tripCleared(s).length
+      return btn(
+        `${pixelArt(s.code, 42)}<span class="itinerary-label">
+       <b>${esc(s.name)}</b><small>${esc(mission.title)} · ${v?.stage && f ? f + ' / 7 步' : esc(badge)}</small>
+       </span>${icon('right', 16)}`,
+        'go:' + tripEntry(s),
+        'port-course'
+      )
+    })
+    .join('')
+  return `<section class="port-itinerary">
+     <div class="rowhead"><h2>${subjects[ss()]}航线</h2>
+      ${btn(esc(rangeName(ss(), currentScope())) + icon('down', 16), 'range', 'text')}
+     </div>
+     ${
+       stops
+         ? `<div class="port-courses">${stops}</div>`
+         : `<p>上方四处现场可自由探索。已选范围内的知识讲解和训练请从关卡地图进入。</p>`
+     }
+     <div class="port-skip">
+       ${btn('全部关卡' + icon('right', 15), 'go:course', 'text')}
+       ${btn(icon('target', 16) + '重新选起点', 'diag', 'text muted')}
+     </div>
+    </section>`
+}
+function portRepairs() {
+  const jobs = tripCases().filter((e) => scopeContains(e.code))
+  if (!jobs.length) return ''
+  return `<section class="port-jobs">
+      <div class="rowhead"><h2>错题委托 · ${jobs.length}</h2>
+       ${btn('查看错题本' + icon('right', 14), 'go:errors/checks/' + ss(), 'text muted')}
+      </div>
+      ${jobs
+        .slice(0, 2)
+        .map((e) =>
+          btn(
+            `${dockArt.face(tripNPC(e.s), 37)}
+      <span class="itinerary-label"><b>${esc(e.s.name)}</b>
+      <small>${tripHint(e.s)} · ${tripSteps[e.stage]}，第 ${e.spot + 1} 问</small></span>去重做${icon('arrow', 16)}`,
+            e.act,
+            'port-job'
+          )
+        )
+        .join('')}
+     </section>`
+}
+function portProfile() {
+  return `<div class="port-profile">
+      ${btn(`${dockArt.face(tripLook(), 38)}<b data-tex-skip>${esc(tripName())}</b>${icon('pen', 15)}`, 'go:tailor', 'text', 'title="修改角色"')}
+      <span class="spacer"></span>
+      ${btn(icon('play', 15) + '序章', 'go:arrival', 'text muted')}
+      ${btn(icon('medal', 18) + '成就', 'go:honors', 'text')}
+    </div>`
+}
+pages.world = (sub, requested) => {
+  const plan = lessonPlan(),
+    flags = portFlags()
+  let selected = portSelect(ss(), requested, plan)
+  const repaired = flags.filter(Boolean).length,
+    keys = islandPanorama.keys
+  const caption = `<h1>归航港</h1><span>修复 ${repaired} / 4</span>`
+  $('app').innerHTML =
+    tripToolbar() +
+    `
+      <section class="port-book">
+        ${portScene({ pins: true, caption })}
+        <div class="port-brief" id="portBrief" aria-live="polite">${portBrief(bySkill[selected])}</div>
+      </section>
+      ${portProfile()}
+      ${portRepairs()}
+      ${portItinerary(plan)}`
+  const area = $('portSites')
+  function choose(id, focus = false) {
+    const changed = id !== selected
+    selected = id
+    const buttons = area.querySelectorAll('[data-site]')
+    for (const el of buttons) {
+      const current = el.dataset.site === id
+      el.setAttribute('aria-pressed', String(current))
+      el.tabIndex = current ? 0 : -1
+      if (focus && current) el.focus({ preventScroll: true })
+    }
+    if (changed) {
+      $('portBrief').innerHTML = portBrief(bySkill[id])
+      harborSound.play('tap')
+      history.replaceState(null, '', '#/world/' + ss() + '/' + id)
+    }
+  }
+  function resize(piers, w, h) {
+    const on = area.contains(document.activeElement)
+    area.innerHTML = piers
+      .map(([x, y], j) => {
+        const id = keys[j],
+          s = bySkill[id]
+        return `<button type="button" data-site="${id}" class="port-locus ${flags[j] ? 'lit' : ''}"
+          aria-controls="portBrief" aria-label="${portNames[j]}，${esc(s.name)}，${portStatus(s)}"
+          style="left:${(x / w) * 100}%;top:${((y + (w < 500 ? 15 : 9)) / h) * 100}%">
+          <span>${flags[j] ? icon('check', 14) : ''}${portNames[j]}<small>${portScience[j]}</small></span>
+         </button>`
+      })
+      .join('')
+    choose(selected, on)
+  }
+  area.onclick = (e) => {
+    const button = e.target.closest('[data-site]')
+    if (button) choose(button.dataset.site)
+  }
+  area.onkeydown = (e) => {
+    if (e.metaKey || e.altKey || e.ctrlKey) return
+    const steps = { ArrowLeft: -1, ArrowRight: 1, a: -1, d: 1, A: -1, D: 1 }
+    const pos = keys.indexOf(selected)
+    const i =
+      e.key === 'Home'
+        ? 0
+        : e.key === 'End'
+          ? keys.length - 1
+          : steps[e.key]
+            ? (pos + steps[e.key] + keys.length) % keys.length
+            : -1
+    if (i >= 0) {
+      e.preventDefault()
+      choose(keys[i], true)
+    }
+  }
+  closeHarbor = mountPort({ flags, resize })
+}
+;
+// cavern.js
+'use strict'
+// A native 560-pixel stage with a shallower background scroll for small screens.
+const cavernArt = (() => {
+  const {
+    sheet,
+    paint,
+    random,
+    round,
+    mix,
+    coast,
+    palette,
+    pineTree,
+    night,
+    edge,
+    slate,
+    silver,
+    beam,
+    surf,
+    mint,
+    foam,
+    orange,
+    red,
+    dark,
+    ivory,
+    copper,
+    cider,
+    shadow,
+    steel,
+    pine,
+    jade,
+    leaf,
+  } = shoreInk
+  const { lamp, wire, crate, rocks, bush, platform, gulls, trawler } = harborProps
+  const { sin, cos, round: rnd, abs, floor, max, min, PI } = Math
+  const W = 560,
+    H = 188,
+    Y = 147
+  const ink = '#111c30',
+    taupe = '#83514a',
+    nut = '#5d393c',
+    gold = '#f6bf69',
+    aqua = '#66cfbb',
+    tin = '#48768a',
+    lead = '#36536b',
+    blue = '#20364c',
+    reed = '#879b87',
+    algae = '#1d5357'
+  const board = (w = W, h = H) => paint(sheet(w, h))
+  const numberOf = (id) =>
+    Number(id.slice(1, 3)) * 293 + Number(id.split('-')[1]) * 53 + (id[0] === 'P' ? 1 : 229)
+  const scenes = {
+    quarry: 'P03 P04 P06 P08 P14 P31 C03 C05 C24',
+    span: 'P01 P02 P05 P15 P16 P28 P33 C02 C22',
+    lens: 'P09 P10 P11 P12 P17 P18 P19 P20 P32 C06 C12',
+    glass: 'P23 P24 P25 C01 C09 C10 C11 C21 C25',
+    grove: 'C07 C08 C16 C17 C18 C19 C20',
+    stars: 'P07 P13 P21 P22 P26 P27 P29 P30 C04 C13 C14 C15 C23 C26',
+  }
+  function kind(s) {
+    return Object.keys(scenes).find((k) => scenes[k].split(' ').includes(s.code)) || 'span'
+  }
+  function disk(b, x, y, d, light = gold, mid = copper, border = ink) {
+    b.oval(x, y, d, d, border)
+    b.oval(x, y, d - 1, d - 1, mid)
+    b.oval(x, y - 1, d - 2, d - 2, light)
+    b.oval(x, y, d - 2, d - 2, border)
+    b.oval(x, y, round(d * 0.42), round(d * 0.42), mid)
+    b.pt(x - 1, y - 1, light)
+  }
+  function girder(b, x, y, u, v, g, light = tin, base = blue, lip = ink) {
+    const { line, r } = b
+    const h = abs(u - x) >= abs(v - y)
+    for (let i = 0; i < g; i++)
+      line(
+        x + (h ? 0 : i),
+        y + (h ? i : 0),
+        u + (h ? 0 : i),
+        v + (h ? i : 0),
+        !i ? light : i === g - 1 ? lip : base
+      )
+    for (const [a, b] of [
+      [x, y],
+      [u, v],
+    ]) {
+      r(a + (h ? 1 : 1), b + 1, 1, g > 4 ? 2 : 1, lip)
+    }
+  }
+  function pipe(b, x, y, u, v, d = 7, warm = true) {
+    const { r } = b
+    const h = y === v,
+      swatch = warm
+        ? [ink, taupe, cider, gold, cider, copper, taupe, nut, ink]
+        : [ink, lead, steel, silver, tin, steel, blue, slate, ink]
+    const stripe = (p, i, len, w, color) =>
+      h ? r(x + p, y + i, len, w, color) : r(x + i, y + p, w, len, color)
+    const len = h ? u - x : v - y
+    for (let i = 0; i < d; i++) stripe(0, i, len, 1, swatch[round((i * 8) / (d - 1))])
+    for (let j = 2; j < len - 1; j += 48) {
+      stripe(j, -1, 5, d + 2, ink)
+      for (let i = 0; i < d; i++) stripe(j + 1, i, 3, 1, swatch[round((i * 8) / (d - 1))])
+      stripe(j + 1, 1, 1, d - 3, warm ? cider : tin)
+      stripe(j + 3, 1, 1, d - 4, warm ? taupe : lead)
+    }
+  }
+  function chain(b, x, a, y, first = ink, second = tin) {
+    const { r, pt } = b
+    for (let j = a; j < y; j += 5) {
+      r(x, j, 1, 6, first)
+      r(x - 1, j, 3, 4, first)
+      pt(x - 1, j + 3, second)
+      pt(x - 1, j, second)
+    }
+  }
+  function shade(b, x, y, lit, color = gold) {
+    const { r, poly, pt, glow, alpha } = b
+    r(x - 2, y - 7, 5, 8, ink)
+    r(x - 3, y - 6, 7, 3, taupe)
+    poly([x - 9, y, x - 3, y - 4, x + 4, y - 4, x + 10, y], ink)
+    poly([x - 7, y, x - 3, y - 3, x + 3, y - 3, x + 7, y], copper)
+    r(x - 9, y, 19, 2, edge)
+    r(x - 7, y + 1, 15, 1, lit ? color : reed)
+    r(x - 4, y + 2, 9, 1, lit ? gold : steel)
+    if (lit) {
+      r(x - 2, y + 2, 5, 2, ivory)
+      glow(x, y + 2, 22, '#ffb557', 0.53)
+      alpha(0.07, () => poly([x - 7, y + 2, x + 7, y + 2, x + 40, 144, x - 40, 144], color))
+    }
+    pt(x - 2, y - 5, gold)
+  }
+  function railing(b, x, y, w, gap = 16, light = tin, base = slate) {
+    const { r, pt } = b
+    for (let v = x; v < x + w; v += gap) {
+      r(v, y - 14, 3, 17, base)
+      r(v, y - 14, 1, 15, light)
+      r(v - 1, y - 15, 5, 2, base)
+      pt(v, y - 15, silver)
+    }
+    r(x, y - 14, w, 2, base)
+    r(x, y - 14, w, 1, light)
+    r(x, y - 6, w, 1, base)
+  }
+  function lattice(b, x, y, w, h, n, c1 = shadow, c2 = slate) {
+    for (let k = 0; k < n; k++) {
+      const i = x + round((k * w) / n),
+        j = x + round(((k + 1) * w) / n)
+      girder(b, i, y, j, y + h, 2, c1, c2, c2)
+      girder(b, i, y + h, j, y, 2, c1, c2, c2)
+    }
+    b.r(x, y - 1, w + 2, 3, c2)
+    b.r(x, y + h, w + 2, 2, c2)
+    b.r(x, y - 1, w + 2, 1, c1)
+  }
+  function cog(b, cx, cy, d, a, color, edge) {
+    const { r, line, oval } = b
+    const teeth = round(d * 1.13)
+    for (let j = 0; j < teeth; j++) {
+      const rad = (j * 2 * PI) / teeth + a
+      const x = cos(rad),
+        y = sin(rad)
+      line(cx - 1 + x * (d - 1), cy - 1 + y * (d - 1), cx - 1 + x * (d + 1), cy - 1 + y * (d + 1), color, 3)
+      if (j % 3 === 0) line(cx - 1, cy - 1, cx - 1 + x * d, cy - 1 + y * d, color, 3)
+    }
+    oval(cx, cy, d, d, color)
+    oval(cx, cy, d - 4, d - 4, edge)
+    for (let j = 0; j < 6; j++) {
+      const rad = (j * PI) / 3 + a
+      line(cx - 1, cy - 1, cx - 1 + cos(rad) * (d - 3), cy - 1 + sin(rad) * (d - 3), color, 3)
+    }
+    oval(cx, cy, 4, 4, color)
+    r(cx - 1, cy - 1, 3, 3, edge)
+  }
+  function mineMouth(b, rand, x, y, scale, dir, color, pale) {
+    const { r, poly, pt } = b
+    const p = [x, y]
+    let u = x
+    for (let k = 0; k < 9; k++) {
+      const v = round((k * 0.09 + rand() * 0.24) * scale)
+      u = x + round((dir * scale * (k + 0.35 * Math.sin(k * 0.52))) / 8)
+      p.push(u, y + v)
+      if (rand() < 0.55) {
+        const h = round(rand() * 17) + 5
+        r(u, y + v - 5, 3 + rand() * 6, h, color)
+        r(u + 1, y + v - 3, 2, h, pale)
+        r(u + 1, y + v, 1, h * 1.2, color)
+      }
+    }
+    poly([...p, u, y - 5, x, y - 5], color)
+    for (let i = 2; i < p.length; i += 2) {
+      const v = p[i],
+        level = p[i + 1]
+      r(v - 2, level - 6, 3 + rand() * 3, 4, pale)
+      pt(v + 1, level - 1, pale)
+    }
+  }
+  function quarry(scene) {
+    const { sky, bg, fg, rand, lit, seed, back } = scene
+    const { r, line, pt, poly, glow, alpha, oval } = sky
+    const glowWindow = lit ? '#ffbd72' : '#ed8f5d'
+    sky.fade(0, 0, W, 85, '#162840', '#416276', 3)
+    sky.fade(0, 84, W, 80, '#416276', '#1f2d42', 4)
+    glow(280, 106, 155, glowWindow, 0.44)
+    // Recessed banks of furnaces and their water-powered drive wheels.
+    for (let x = -10; x < W; ) {
+      const h = 21 + floor(rand() * 69),
+        w = 9 + floor(rand() * 21)
+      r(x, 123 - h, w, h + 50, '#344759')
+      r(x + 1, 121 - h, w, 3, '#455f6a')
+      if (rand() < 0.6) {
+        r(x + 4, 113 - h, 4, h, '#3b5362')
+        r(x + 4, 115 - h, 4, 2, '#5b6f74')
+      }
+      for (let k = 0; k < 3; k++)
+        for (let j = 0; j < w - 4; j += 4)
+          if (rand() > 0.5) r(x + 2 + j, 127 - h + k * 8, 2, 4, k % 2 ? '#577586' : '#96a29b')
+      x += w + 1
+    }
+    alpha(0.33, () => {
+      for (let i = 0; i < 8; i++) {
+        const x = rand() * W
+        wire(sky, x, 36, x + 89, 9, 32)
+        wire(sky, x - 2, 39, x + 80, 6, 24)
+      }
+    })
+    for (let j = 0; j < 4; j++) {
+      const x = j * 150 + 58
+      oval(x, 87, 41, 34, '#23364b')
+      r(x - 41, 87, 83, 52, '#23364b')
+      oval(x, 91, 35, 31, '#465867')
+      oval(x, 95, 31, 31, '#603f42')
+      oval(x, 98, 30, 32, '#a25042')
+      r(x - 30, 98, 60, 29, '#a25042')
+      sky.clip(x - 29, 96, 58, 32, () => sky.fade(x - 29, 96, 58, 32, '#a25042', glowWindow, 3))
+      for (let i = -3; i <= 3; i++) r(x + i * 8, 63, 2, 66, '#513941')
+      r(x - 30, 90, 60, 3, '#513941')
+      for (let i = 0; i < 10; i++) {
+        const a = (PI * (i + 0.5)) / 10
+        line(x + cos(a) * 33, 91 - sin(a) * 31, x + cos(a) * 40, 91 - sin(a) * 37, '#273b4b', 3)
+      }
+      glow(x, 113, 53, glowWindow, 0.65)
+    }
+    const wheel = board(71, 71)
+    cog(wheel, 35, 35, 29, 0.45, '#24384b', '#774842')
+    for (const x of [145, 419]) {
+      r(x - 8, 38, 16, 110, '#284052')
+      r(x - 8, 39, 4, 110, tin)
+      r(x - 11, 48, 22, 2, '#1c344a')
+      back.push((b, t) => {
+        if (!lit) b.layer(wheel.cv, x - 35, 59)
+        else cog(b, x, 94, 29, t * 0.017, '#24384b', '#774842')
+      })
+    }
+    lattice(sky, 0, 44, W, 9, 25, '#556a73', '#243e52')
+    for (let x = 4; x < W; x += 32) {
+      r(x, 33, 2, 12, shadow)
+      pt(x + 1, 33, gold)
+    }
+    r(0, 36, W, 1, shadow)
+    const lip = lit ? '#526f7c' : '#36526a'
+    for (let j = 0; j < 3; j++) {
+      const depth = 18 - j * 9,
+        g = j === 0 ? 67 : j === 1 ? 64 : 61
+      mineMouth(bg, rand, 67 - j * 27, depth, g, -1, j === 0 ? blue : ink, lip)
+      mineMouth(bg, rand, 493 + j * 24, depth, g, 1, j === 0 ? blue : ink, lip)
+    }
+    bg.r(0, 0, W, 13, ink)
+    pipe(bg, 0, 3, 560, 3, 7, false)
+    for (const x of [-7, 108, 451, W - 13]) {
+      const a = x > 280 ? -1 : 1
+      girder(bg, x, 72, x + 74 * a, 4, 8, tin, blue)
+      girder(bg, x - 3, 0, x - 3, 150, 15, tin, blue)
+      girder(bg, x + 3, 3, x + 3, 150, 6, ink, lead, blue)
+      for (let j = 15; j < 147; j += 45) {
+        bg.r(x - 6, j, 20, 6, ink)
+        bg.r(x - 5, j + 1, 18, 2, tin)
+        bg.pt(x - 3, j + 1, silver)
+        bg.r(x + 9, j + 2, 3, 2, slate)
+      }
+    }
+    for (let i = 0; i < 3; i++) {
+      const x = 192 + i * 88
+      wire(bg, x, 12, x + 87, 9, 10 + i * 3, i === 1 ? copper : lead)
+    }
+    lattice(bg, 7, 23, W - 14, 9, 39, steel, blue)
+    bg.r(0, 32, W, 3, ink)
+    bg.r(0, 34, W, 1, copper)
+    for (const x of [43, 162, 397, 516]) {
+      const h = x < 80 || x > 480 ? 66 : 49
+      chain(bg, x, 33, h)
+      shade(bg, x, h, lit || x < 100 || x > 470)
+    }
+    // Move the hoist only when the learner has aligned both speeds.
+    const hook = board(58, 35)
+    for (const x of [8, 43]) disk(hook, x, 6, 5, silver, tin)
+    hook.r(2, 8, 49, 8, ink)
+    hook.r(3, 9, 47, 5, copper)
+    hook.r(4, 9, 46, 2, cider)
+    for (let j = 5; j < 49; j += 7) hook.line(j, 14, j + 3, 11, ink, 2)
+    hook.r(18, 13, 19, 12, ink)
+    hook.r(19, 14, 17, 9, taupe)
+    hook.r(19, 14, 8, 7, cider)
+    hook.r(21, 15, 3, 4, gold)
+    hook.r(22, 24, 12, 3, lead)
+    const box = board(36, 46)
+    box.r(15, 0, 6, 7, ink)
+    box.line(15, 5, 6, 15, ink, 2)
+    box.line(20, 5, 28, 15, ink, 2)
+    crate(box, 3, 45, 30, 'red')
+    box.r(11, 20, 14, 10, ivory)
+    box.r(12, 22, 4, 6, copper)
+    for (let i = 0; i < 3; i++) box.r(18, 22 + i * 2, 6, 1, nut)
+    const shift = seed % 7
+    scene.actors.push((b, t) => {
+      const x = lit ? round(279 - sin(t * 0.024) * 54) : 282 + shift
+      const y = lit ? round(65 - 8 * cos(t * 0.048)) : 68
+      b.r(x - 3, 38, 2, y - 38, ink)
+      b.r(x + 2, 38, 2, y - 38, ink)
+      b.layer(hook.cv, x - 27, 24)
+      b.layer(box.cv, x - 18, y)
+    })
+    for (const x of [0, 430]) {
+      pipe(bg, x, 101, x + 130, 101, 6)
+      pipe(bg, x, 108, x + 130, 108, 4, false)
+    }
+    // Dust catches the light without covering the learner's station.
+    const flecks = Array.from({ length: 46 }, () => [
+      round(rand() * W),
+      round(rand() * 96),
+      round(rand() * 80),
+    ])
+    back.push((b, t) => {
+      for (const [x, y, k] of flecks) {
+        const n = (t + k) % 109
+        if (n < 49) b.pt(x + sin(n * 0.16) * 3, 126 - y / 2 - floor(n * 0.6), n < 19 ? gold : cider)
+      }
+    })
+    railing(fg, 0, 131, W, 18, taupe, ink)
+    return scene
+  }
+
+  function flightRail({ bg, actors, lit }) {
+    const x0 = 229,
+      rail = 106,
+      rest = 21
+    const load = board(19, 19),
+      body = board(65, 24),
+      cart = board(47, 14)
+    crate(load, 0, 19, 19, 'red')
+    load.r(5, 4, 9, 11, '#f6dcad')
+    load.r(8, 5, 3, 8, red)
+    load.r(6, 8, 7, 3, red)
+    const { r, pt, line, poly } = body
+    r(7, 9, 52, 4, ink)
+    r(9, 10, 47, 1, silver)
+    for (const x of [9, 55]) {
+      r(x - 4, 7, 10, 7, ink)
+      r(x - 2, 5, 6, 2, edge)
+      r(x - 1, 2, 3, 4, blue)
+      r(x - 3, 8, 7, 2, orange)
+      r(x - 2, 8, 3, 1, beam)
+      r(x - 3, 11, 8, 2, tin)
+      r(x - 1, 11, 3, 1, silver)
+      const a = x < 30 ? 23 : 41
+      line(a, 13, a + (a < 30 ? -2 : 2), 20, ink, 2)
+      r(a + (a < 30 ? -5 : 0), 20, 7, 2, edge)
+      pt(a, 14, ivory)
+    }
+    poly([19, 8, 24, 4, 41, 4, 47, 10, 44, 16, 38, 19, 23, 18, 20, 15], ink)
+    poly([21, 9, 25, 5, 40, 5, 45, 10, 43, 14, 23, 14], steel)
+    r(26, 5, 13, 8, silver)
+    r(23, 9, 20, 3, silver)
+    r(26, 5, 13, 2, ivory)
+    r(35, 8, 8, 5, ink)
+    r(36, 9, 6, 3, algae)
+    r(36, 9, 4, 2, mint)
+    r(24, 14, 15, 3, taupe)
+    r(24, 14, 15, 1, orange)
+    r(27, 14, 3, 1, beam)
+    r(27, 17, 3, 1, steel)
+    r(31, 18, 3, 3, ink)
+    r(30, 21, 5, 2, steel)
+    for (const x of [8, 37]) disk(cart, x, 10, 3, silver, tin)
+    cart.r(1, 1, 44, 8, ink)
+    cart.r(2, 2, 40, 4, jade)
+    cart.r(2, 1, 41, 1, surf)
+    cart.r(27, 4, 11, 1, beam)
+    cart.r(4, 2, 5, 3, orange)
+    cart.r(0, 0, 46, 2, edge)
+    cart.r(2, 0, 41, 1, silver)
+    cart.r(17, 2, 4, 4, silver)
+    cart.r(18, 3, 2, 2, mint)
+    for (let x = 126; x <= 434; x += 8) bg.r(x, rail + 1, 6, 3, ink)
+    bg.r(126, rail, 314, 2, lead)
+    bg.r(126, rail, 314, 1, silver)
+    lattice(bg, 129, rail + 4, 308, 10, 18, tin, blue)
+    actors.push((b, t) => {
+      // Same release, 0.4 s wait and intercept as the second practice run.
+      const sec = lit ? (((t + 76) % 205) - 92) / 25 : 0
+      const x = x0 + 60 * sec,
+        car = x0 + 4 * (28.8 - 4 * max(0, sec - 0.4))
+      const finalY = rest + 23 + 4 * 12.8
+      const u = sec < 1.6 ? x : car,
+        y = rest + 23 + 20 * min(1.6, max(0, sec)) ** 2
+      b.layer(cart.cv, car - 23, finalY)
+      b.layer(body.cv, x - 32, rest - 18)
+      b.layer(load.cv, u - 9, y - 19)
+      for (const dx of [-23, 23]) {
+        const span = round(7 + 6 * cos(t * 1.3))
+        b.r(x + dx - span, rest - 16, 2 * span + 1, 1, edge)
+        b.r(x + dx - span, rest - 16, 3, 1, ivory)
+        b.r(x + dx + span - 3, rest - 16, 3, 1, silver)
+      }
+    })
+  }
+  function span(scene) {
+    const { sky, bg, back, actors, fg, rand, lit, seed, s } = scene
+    const { r, pt, line, poly } = bg
+    const mission = s.id === 'P05-2'
+    const theme = lit ? 'day' : mission ? 'amber' : seed % 3 ? 'storm' : 'moon'
+    const { pal, shimmer, sun, cy } = coast(sky, {
+      seed,
+      theme,
+      sunX: 0.64,
+      sunR: 15,
+      sunY: 0.365,
+      horizon: 84,
+      city: false,
+    })
+    back.push(shimmer, (b, t) => {
+      gulls(b, t, sun - 74, cy + 4, 0.85, pal.ridge[3])
+      if (!mission) trawler(b, round(260 + cos(t * 0.015) * 78), 100, 1, lit)
+    })
+    for (const [x, y, w, h] of [
+      [61, 68, 139, 48],
+      [488, 64, 172, 58],
+      [115, 87, 120, 48],
+      [466, 79, 123, 69],
+    ]) {
+      rocks(bg, x, y, w, h, pal, round(rand() * 238))
+      for (let i = 0; i < 6; i++)
+        pineTree(bg, x + (rand() - 0.5) * w * 0.64, y + 3, 12 + rand() * 23, pal.trees[1], pal.trees[2], -4)
+    }
+    for (const sign of [-1, 1]) {
+      const x = 280 + sign * 158,
+        x0 = sign === -1 ? -10 : 425,
+        deck = 82
+      girder(bg, x - 4, 16, x - 4, 141, 11, silver, blue)
+      girder(bg, x, 16, x, 140, 6, cider, taupe, nut)
+      girder(bg, x - 4, 105, x + sign * 45, deck, 7, tin, lead)
+      r(x - 7, 14, 17, 3, edge)
+      r(x - 6, 14, 15, 1, silver)
+      for (const j of [21, 43, 68, 96]) {
+        r(x - 6, j, 14, 4, ink)
+        r(x - 5, j + 1, 12, 1, tin)
+        pt(x - 2, j + 1, ivory)
+      }
+      line(x + 1, 13, x + 1, 4, blue)
+      lamp(bg, x + 1, 9, lit)
+      for (let j = 0; j < 6; j++) {
+        const dx = 16 + j * 17
+        const dd = dx / 150
+        const sy = 19 + dd * 63 + dd * (1 - dd) * 71
+        line(x + sign * dx, sy, x + sign * dx, deck, blue)
+      }
+      wire(bg, x, 19, x + 150 * sign, deck, 18, ink)
+      wire(bg, x, 20, x + 150 * sign, deck + 1, 18, taupe)
+      wire(bg, x - 3, 18, x + 153 * sign, deck + 8, 20, lead)
+      const end = x - 42 * sign
+      wire(bg, x + 3, 18, end, deck + 3, 12, blue)
+      wire(bg, x + 4, 20, end + 1, deck + 3, 11, copper)
+      wire(bg, x + 2, 21, end - 7 * sign, deck + 25, 25, blue)
+      railing(bg, x0, deck, 147, 13, silver, shadow)
+      platform(bg, x0, deck, 145, true)
+      lattice(bg, x0, deck + 7, 144, 8, 13, steel, shadow)
+      r(end - 2, deck - 12, 5, 13, ink)
+      r(end - 1, deck - 11, 3, 10, red)
+      r(end - 1, deck - 8, 3, 3, ivory)
+      r(end - 1, deck + 2, 2, 4, orange)
+      for (let j = 1; j < 6; j++) {
+        const u = end + sign * round(rand() * 16)
+        line(u, deck + 5, u - 3 * sign, deck + 10 + rand() * 8, shadow, 2)
+      }
+      const xx = 280 + sign * 239
+      girder(bg, xx - 3, 7, xx - 3, 151, 8, taupe, nut)
+      girder(bg, xx - 3, 20, xx - 3 + sign * 42, 0, 5, cider, copper)
+      r(xx - 6, 7, 13, 2, gold)
+      for (let y = 9; y < 142; y += 23) {
+        r(xx - 5, y, 12, 5, ink)
+        r(xx - 4, y + 1, 10, 2, steel)
+        pt(xx - 1, y + 1, foam)
+      }
+      for (let i = 0; i < 8; i++)
+        bush(fg, xx + rand() * 69 - 34, 122 + rand() * 12, 6 + rand() * 12, rand, pal)
+      wire(bg, xx, 13, x, 27, 20, ink)
+      wire(bg, xx, 13, x, 26, 19, cider)
+      for (let i = 1; i < 6; i++) {
+        const k = i / 6,
+          u = round(xx + (x - xx) * k),
+          v = round(13 + k * 14 + 80 * k * (1 - k))
+        const cloth = i % 2 ? red : '#418b96'
+        poly([u - 5, v - 1, u + 5, v, u + 3, v + 8, u - 1, v + 11, u - 4, v + 7], cloth)
+        r(u - 3, v + 2, 6, 1, i % 2 ? beam : mint)
+      }
+    }
+    if (mission) flightRail(scene)
+    else {
+      wire(bg, 120, 19, 438, 19, 53, shadow)
+      wire(bg, 120, 20, 438, 20, 53, cider)
+      for (let i = 0; i < 25; i++) {
+        const k = i / 24,
+          x = round(120 + 318 * k),
+          y = round(19 + 212 * k * (1 - k))
+        r(x, y + 2, 1, 80 - y, blue)
+        pt(x, y, ivory)
+      }
+      platform(bg, 134, 82, 294, true)
+      railing(bg, 132, 82, 301, 14, silver, slate)
+      lattice(bg, 131, 89, 302, 9, 21, tin, blue)
+      const tram = board(71, 30)
+      for (let x of [10, 22, 52, 62]) disk(tram, x, 27, 3, silver, steel)
+      tram.r(2, 6, 66, 20, ink)
+      tram.r(3, 9, 64, 15, copper)
+      tram.r(3, 8, 63, 9, ivory)
+      tram.r(3, 19, 63, 1, cider)
+      tram.r(8, 4, 50, 3, ink)
+      for (let k = 0; k < 7; k++) {
+        const x = k * 9 + 5
+        tram.r(x, 9, 7, 7, blue)
+        tram.r(x + 1, 10, 4, 5, lit ? gold : steel)
+        tram.pt(x + 1, 10, ivory)
+      }
+      tram.r(63, 19, 4, 3, beam)
+      tram.r(16, 2, 12, 3, slate)
+      actors.push((b, t) => b.layer(tram.cv, 246 + (lit ? ((t % 188) - 94) * 3 : 12), 52))
+    }
+    for (const x of [0, W - 41]) bush(fg, x + 20, 127, 20, rand, pal)
+    railing(fg, 2, 142, W, 22, silver, blue)
+    return scene
+  }
+
+  function portholes({ bg, sky, fg, back, seed, lit, rand }, aquaHall = false) {
+    const skyway = coast(sky, {
+      theme: aquaHall ? (lit ? 'amber' : 'moon') : lit ? 'amber' : 'storm',
+      seed,
+      horizon: 87,
+      sunR: 14,
+      sunX: aquaHall ? 0.287 : 0.715,
+      sunY: 0.36,
+      city: false,
+    })
+    back.push(skyway.shimmer, (b, t) => gulls(b, t, 196, 49, 0.59, skyway.pal.ridge[4]))
+    const { r, line, oval, clip, poly, pt, alpha } = bg
+    const outside = aquaHall ? '#315566' : '#5b4252',
+      wood = aquaHall ? '#386775' : '#805049'
+    r(0, 0, W, 12, ink)
+    for (let i = 0; i < 5; i++) {
+      const x = 56 + 112 * i,
+        y = 53
+      for (let j = 0; j < 112; j++) {
+        const a = abs(j - 56)
+        const v = y - Math.sqrt(max(0, 50 * 50 - a * a)) + (a >= 50 ? y : 5)
+        r(i * 112 + j, -2, 1, round(v), ink)
+        if (a < 50) {
+          r(i * 112 + j, v - 7, 1, 2, outside)
+          r(i * 112 + j, v - 4, 1, 1, wood)
+          r(i * 112 + j, v - 2, 1, 2, lead)
+        }
+      }
+      for (const u of [-32, 32]) {
+        r(x + u, 23, 3, 99, blue)
+        r(x + u, 23, 1, 89, tin)
+      }
+      r(x - 50, 43, 100, 3, blue)
+      r(x - 50, 43, 100, 1, steel)
+      for (let j = 0; j < 5; j++) {
+        const t = ((j + 0.5) * PI) / 5
+        line(x + cos(t) * 30, y - sin(t) * 30, x + cos(t) * 52, y - sin(t) * 50, blue, 2)
+      }
+      for (let j = 0; j < 58; j++) {
+        const a = (PI * j) / 57
+        r(x + 30 * cos(a), y - 30 * sin(a), 2, 2, blue)
+      }
+      girder(bg, x - 57, 0, x - 57, 146, 10, tin, blue)
+      r(x - 49, 0, 2, 118, steel)
+      for (let k = 0; k < 4; k++) {
+        const v = 13 + k * 28
+        r(x - 59, v, 14, 6, ink)
+        r(x - 58, v + 1, 12, 2, lead)
+        pt(x - 56, v + 1, silver)
+        r(x - 58, v + 4, 12, 1, copper)
+      }
+      for (let y = 63; y < 114; y += 16) {
+        r(x - 51, y, 102, 2, blue)
+        r(x - 51, y, 101, 1, tin)
+      }
+      alpha(0.085, () => {
+        poly([x - 42, 51, x - 24, 33, x - 17, 33, x - 42, 59], foam)
+        poly([x - 10, 93, x + 44, 37, x + 44, 45, x - 2, 93], foam)
+        line(x + 5, 94, x + 42, 56, mint, 2)
+      })
+    }
+    bg.r(0, 102, W, 36, blue)
+    for (let i = 0; i < 55; i++) bg.r(i * 11, 105, 8, 25, rand() < 0.6 ? slate : lead)
+    pipe(bg, 0, 99, W, 99, 6, !aquaHall)
+    pipe(bg, 0, 106, W, 106, 5, aquaHall)
+    for (const sign of [-1, 1]) {
+      const x = 280 + sign * 209
+      chain(bg, x, 0, 34)
+      shade(bg, x, 40, lit || sign === -1)
+      wire(bg, x, 4, x - sign * 70, -14, 22, ink)
+      wire(bg, x - 4, 4, x - sign * 70, 0, 26, copper)
+      pipe(bg, x + 34 * sign, -11, x + 34 * sign, 140, 12, !aquaHall)
+      disk(bg, x + 34 * sign + 6, 80, 10)
+      disk(bg, x + 34 * sign + 6, 80, 5, silver, steel)
+      const u = x + sign * 50
+      bg.r(u - 7, 63, 15, 64, ink)
+      bg.r(u - 6, 63, 11, 64, tin)
+      for (let i = 0; i < 6; i++) bg.r(u - 4, 69 + i * 5, 7, 3, i < 4 ? blue : gold)
+    }
+    railing(fg, 0, 137, W, 19, tin, blue)
+    return skyway.pal
+  }
+  function tank(b, x, y, w, h, c1, c2, liquid = true) {
+    const { r, pt, oval, line, poly, alpha } = b
+    const x0 = x - w / 2,
+      y0 = y - h
+    r(x0, y0, w, h, ink)
+    oval(x, y - 1, w / 2 - 1, 4, ink)
+    r(x0 + 1, y0, w - 3, h, steel)
+    r(x0 + 3, y0, w - 6, h, c1)
+    r(x0 + 4, y0 + 1, w - 12, h - 2, c2)
+    oval(x, y - 1, w / 2 - 3, 3, c1)
+    r(x0 + 2, y0, w - 4, liquid ? 7 : 2, tin)
+    if (liquid) {
+      r(x0 + 3, y0 + 4, w - 6, 1, silver)
+      r(x0 + 2, y0 + 6, w - 4, 1, foam)
+    }
+    oval(x, y0, w / 2, 3, ink)
+    oval(x, y0, w / 2 - 1, 2, silver)
+    oval(x, y0, w / 2 - 3, 1, lead)
+    r(x0 + 1, y0 + 2, 1, h - 3, silver)
+    r(x0 + w - 3, y0 + 1, 1, h - 3, reed)
+    alpha(0.38, () => {
+      r(x0 + 5, y0 + 3, 3, h - 6, foam)
+      r(x0 + 9, y0 + 3, 1, h * 0.6, foam)
+      poly([x0 + 6, y - 4, x0 + w - 9, y0 + 5, x0 + w - 5, y0 + 12, x0 + 12, y - 3], foam)
+    })
+    r(x0 + 4, y0 + 8, 1, 9, ivory)
+    r(x0 + 6, y0 + 9, 1, 4, foam)
+    line(x0 + 3, y - 2, x0 + 6, y + 1, foam)
+  }
+  function signal(scene) {
+    const { bg, lit, actors } = scene
+    const { r, pt, oval, line, glow, poly } = bg
+    // Separate colourless ZnSO4 and blue CuSO4 compartments. The bridge
+    // carries ions under the external circuit, never the signal current in the wire.
+    for (const sign of [-1, 1]) {
+      const x = 280 + sign * 44,
+        anode = sign < 0,
+        u = x + sign * 5,
+        leadX = 280 + sign * 9
+      tank(bg, x, 95, 50, 33, anode ? '#6596aa' : '#18668b', anode ? '#84b6b9' : '#329bc0')
+      r(u - 5, 48, 10, 39, ink)
+      r(u - 4, 49, 8, 37, anode ? steel : copper)
+      r(u - 4, 49, 5, 36, anode ? silver : cider)
+      r(u - 3, 50, 1, 25, anode ? foam : gold)
+      r(u - 6, 56, 12, 3, ink)
+      r(u - 5, 56, 9, 1, anode ? lead : red)
+      bg.alpha(0.45, () => r(u - 5, 68, 10, 22, anode ? surf : '#1b87b2'))
+      r(u - 2, 43, 4, 8, ink)
+      r(u - 1, 44, 2, 5, anode ? tin : orange)
+      const left = min(u, leadX),
+        d = abs(leadX - u)
+      r(left - 1, 35, d + 3, 3, ink)
+      r(left, 36, d + 1, 1, anode ? tin : orange)
+      r(u - 1, 35, 3, lit || !anode ? 11 : 4, ink)
+      r(u, 36, 1, lit || !anode ? 9 : 2, anode ? tin : orange)
+      if (anode && !lit) {
+        r(u - 2, 38, 5, 2, copper)
+        r(u - 1, 38, 3, 1, gold)
+      }
+      r(leadX - 1, 26, 3, 12, ink)
+      r(leadX, 27, 1, 10, anode ? tin : orange)
+      r(leadX - 2, 34, 5, 5, edge)
+      r(leadX - 1, 35, 3, 3, cider)
+    }
+    for (let i = 0; i < 7; i++) {
+      const c = [ink, tin, aqua, foam, mint, steel, ink][i]
+      const left = 249 + i,
+        v = 49 + i,
+        right = 311 - i
+      r(left, v + 4, 1, 29 - i, c)
+      r(right, v + 4, 1, 29 - i, c)
+      r(left + 4, v, right - left - 7, 1, c)
+      line(left, v + 4, left + 4, v, c)
+      line(right - 4, v, right, v + 4, c)
+    }
+    const lens = lit ? gold : steel
+    chain(bg, 280, -3, 9)
+    oval(280, 21, 15, 14, ink)
+    oval(280, 20, 13, 12, taupe)
+    oval(280, 21, 12, 11, gold)
+    oval(280, 21, 11, 10, blue)
+    oval(280, 21, 9, 8, lens)
+    oval(280, 21, 7, 7, lit ? ivory : tin)
+    oval(278, 18, 2, 2, lit ? foam : silver)
+    r(270, 11, 18, 2, ink)
+    r(272, 11, 14, 1, cider)
+    r(266, 29, 29, 3, ink)
+    r(268, 29, 24, 1, cider)
+    for (const x of [271, 289]) r(x, 14, 1, 14, nut)
+    for (const y of [17, 24]) r(271, y, 19, 1, lit ? '#dd9650' : steel)
+    if (lit) {
+      glow(280, 21, 32, '#ffe191', 0.53)
+      actors.push((b, t) => {
+        const k = 0.55 + 0.15 * sin(t * 0.07)
+        b.glow(280, 21, 25, '#ffc667', k)
+      })
+    }
+  }
+  function lens(scene) {
+    const { bg, actors, lit, s } = scene
+    portholes(scene, true)
+    const { r, line, oval, pt, glow } = bg
+    // Bronze winding drums remain behind the teaching apparatus.
+    for (const sign of [-1, 1]) {
+      const x = 280 + sign * 127
+      pipe(bg, x - 7, 2, x - 7, 118, 14, false)
+      for (let j = 0; j < 10; j++) {
+        const y = 52 + j * 5
+        r(x - 18, y, 36, 5, ink)
+        r(x - 16, y, 32, 4, nut)
+        r(x - 16, y, 28, 3, copper)
+        r(x - 14, y, 22, 1, cider)
+        r(x - 5, y, 10, 2, gold)
+        r(x - 14, y + 1, 4, 1, orange)
+      }
+      r(x - 20, 43, 40, 9, ink)
+      r(x - 17, 45, 34, 4, steel)
+      r(x - 17, 45, 34, 1, silver)
+      r(x - 19, 100, 39, 8, ink)
+      r(x - 18, 101, 36, 2, lead)
+      oval(x, 31, 16, 16, ink)
+      oval(x, 31, 14, 14, steel)
+      oval(x, 31, 13, 13, slate)
+      oval(x, 31, 11, 11, '#e2d7ad')
+      for (let j = 0; j < 9; j++) {
+        const a = (j * PI) / 8
+        r(x + cos(a) * 9, 31 - sin(a) * 9, 1, 2, j < 2 ? red : nut)
+      }
+      line(x, 34, x + sign * (lit ? 4 : -6), 25, red, 2)
+      oval(x, 34, 2, 2, lead)
+      wire(bg, x - 4, 10, 280 + sign * 71, -8, 22, blue)
+      wire(bg, x + 4, 10, 280 + sign * 67, -8, 26, ink)
+    }
+    if (s.id === 'C06-2') signal(scene)
+    else {
+      const x = 280,
+        y = 53
+      for (const v of [12, 65]) {
+        r(215, v, 130, 16, ink)
+        r(217, v + 2, 126, 10, tin)
+        for (let j = 0; j < 17; j++) {
+          r(223 + j * 7, v - 5, 3, 27, blue)
+          r(224 + j * 7, v - 4, 2, 26, cider)
+          r(224 + j * 7, v + 4, 1, 6, gold)
+        }
+      }
+      oval(x, y, 45, 45, ink)
+      oval(x, y, 43, 43, taupe)
+      oval(x, y, 41, 41, lead)
+      for (let j = 0; j < 15; j++) {
+        const t = (j * PI) / 7.5
+        r(x + 42 * cos(t), y + 42 * sin(t), 2, 2, ivory)
+      }
+      oval(x, y, 38, 38, ink)
+      oval(x, y, 36, 36, algae)
+      for (let j = 34; j > 6; j -= 5) {
+        oval(x, y, j, j, j < 14 ? mint : steel)
+        oval(x, y, j - 2, j - 2, lit ? jade : blue)
+      }
+      oval(x, y, 6, 6, lit ? beam : surf)
+      glow(x, y, 27, lit ? '#ffba49' : '#8dded1', 0.66)
+      actors.push((b, t) => {
+        const a = lit ? t * 0.035 : 0.38,
+          u = 34 * cos(a),
+          v = 34 * sin(a)
+        b.line(x - u, y - v, x + u, y + v, copper, 2)
+        b.oval(x, y, 4, 4, lit ? ivory : silver)
+        b.r(x - u - 2, y - v - 2, 5, 5, red)
+        b.r(x + u - 2, y + v - 2, 5, 5, steel)
+      })
+    }
+    return scene
+  }
+
+  function valve(b, x, y, d) {
+    const { r, oval, line } = b
+    oval(x, y, d, d, ink)
+    oval(x, y, d - 1, d - 1, copper)
+    oval(x, y, d - 2, d - 2, cider)
+    oval(x, y, d - 3, d - 3, ink)
+    for (let j = 0; j < 5; j++) {
+      const a = (j * 2 * PI) / 5
+      line(x - 1, y - 1, x - 1 + cos(a) * (d - 2), y - 1 + sin(a) * (d - 2), copper, 2)
+    }
+    oval(x, y, 3, 3, nut)
+    r(x - 1, y - 1, 3, 3, gold)
+  }
+  function vine(b, x, y, h, rand, cast = jade) {
+    const { r, pt } = b
+    for (let i = 0; i < h; i++) {
+      const u = x + sin(i * 0.22) * 1.4
+      r(u, y + i, 1, 1, pine)
+      if (i % 4 === 0) {
+        const side = rand() > 0.5 ? 1 : -1
+        r(u + side, y + i, 2, 2, cast)
+        pt(u + 2 * side, y + i - 1, rand() < 0.5 ? leaf : steel)
+        pt(u + side, y + i + 2, algae)
+      }
+    }
+    if (rand() > 0.68) {
+      r(x - 1, y + h - 3, 4, 4, copper)
+      r(x - 1, y + h - 3, 3, 3, cider)
+      pt(x, y + h - 3, gold)
+    }
+  }
+  function glass(scene) {
+    const { bg, fg, actors, lit, rand, s } = scene
+    const { r, pt, oval, poly, line, glow } = bg
+    const pal = portholes(scene, false)
+    const near = s.id === 'C10-2',
+      copperCase = near || s.sub === 'P'
+    for (const sign of [-1, 1]) {
+      const x = 280 + sign * 140
+      const v = sign === -1 ? 0 : 409
+      pipe(bg, v, 4, v + 151, 4, 7, true)
+      pipe(bg, v, 16, v + 151, 16, 5, false)
+      for (let j = 0; j < 10; j++) vine(bg, x + sign * round(rand() * 130), 0, 5 + rand() * 42, rand)
+      for (let j = 0; j < 12; j++) {
+        const u = x + sign * round(rand() * 127)
+        bush(fg, u, 121 + rand() * 15, round(rand() * 7 + 5), rand, pal)
+      }
+      pipe(bg, x - 5, 0, x - 5, 114, 10)
+      r(x - 15, 29, 31, 8, ink)
+      r(x - 14, 30, 28, 5, copper)
+      r(x - 12, 31, 17, 2, cider)
+      r(x - 9, 31, 7, 1, gold)
+      tank(bg, x, 94, 28, 57, '#376577', sign === 1 ? '#57ae9b' : '#6b97b7')
+      valve(bg, x, 25, 10)
+      const a = board(6, 6)
+      a.oval(3, 3, 2, 2, tin)
+      a.oval(3, 3, 1, 1, mint)
+      actors.push((b, t) => {
+        if (lit)
+          for (let i = 0; i < 6; i++) {
+            const phase = (i * 9 + t) % 69
+            if (phase < 43) b.layer(a.cv, x - 9 + ((i * 7) % 14) + sin(phase * 0.22), 86 - phase)
+          }
+      })
+      for (let j = 0; j < 3; j++) {
+        const y = 62 + j * 8,
+          u = 280 + sign * 74
+        pipe(bg, min(u, x) - 4, y, max(u, x) + 5, y, 4, j === 0)
+      }
+      const u = 280 + sign * 70
+      r(u - 11, 50, 23, 47, ink)
+      r(u - 9, 52, 19, 43, blue)
+      r(u - 9, 53, 17, 33, steel)
+      r(u - 8, 54, 15, 31, lead)
+      r(u - 5, 55, 10, 20, ink)
+      for (let j = 0; j < 4; j++) r(u - 4, 58 + j * 4, 7, 2, (lit ? j > 0 : j > 2) ? aqua : tin)
+      disk(bg, u, 82, 7, cider, steel)
+      pt(u + 1, 80, ivory)
+      chain(bg, u, 0, 39)
+      shade(bg, u, 41, lit)
+    }
+    if (copperCase) {
+      // At constant temperature, 4.0 to 2.4 L. The cylinder has a fixed
+      // cross-section. Light travels horizontally beneath both piston positions.
+      const piston = near && lit ? 53 : 29
+      pipe(bg, 276, 0, 276, 88, 11, false)
+      r(234, 20, 92, 81, ink)
+      r(236, 20, 88, 76, steel)
+      r(238, 21, 83, 75, lead)
+      r(242, 23, 76, 71, blue)
+      const c1 = near ? (lit ? '#793131' : '#964634') : '#3a8796'
+      const c2 = near ? (lit ? '#c3633a' : '#df8951') : '#74b9b9'
+      const y = piston + 6
+      bg.fade(244, y, 72, 95 - y, c1, c2, 2)
+      // The gas tint is uniform in the chamber. Highlights indicate the glass.
+      r(250, y, 56, 95 - y, c2)
+      r(265, y, 32, 95 - y, mix(c2, c1, 0.16))
+      r(277, 19, 8, piston - 15, steel)
+      r(277, 20, 3, piston - 15, silver)
+      r(246, piston - 2, 69, 8, ink)
+      r(247, piston, 66, 3, silver)
+      r(251, piston + 2, 32, 1, steel)
+      for (let j = 0; j < 9; j++) r(310, 29 + j * 8, 7 - (j % 2) * 3, 1, ivory)
+      bg.alpha(0.3, () => {
+        poly([253, 88, 298, 29, 307, 29, 260, 88], foam)
+        poly([265, 88, 308, 31, 310, 31, 268, 88], foam)
+        r(246, 27, 4, 61, mint)
+      })
+      for (const v of [15, 95]) {
+        r(230, v, 100, 9, ink)
+        r(232, v + 1, 96, 6, taupe)
+        r(232, v + 1, 94, 3, cider)
+        r(242, v + 1, 58, 1, gold)
+        for (let k = 0; k < 7; k++) {
+          r(236 + k * 14, v + 2, 4, 4, nut)
+          r(237 + k * 14, v + 2, 2, 2, ivory)
+        }
+      }
+      for (const x of [225, 318]) {
+        r(x, 76, 19, 13, ink)
+        r(x + 1, 78, 17, 9, steel)
+        r(x + 1, 78, 17, 1, silver)
+        r(x + 3, 82, 9, 2, lead)
+        if (lit) glow(x + 8, 82, 11, '#ffdd77', 0.28)
+      }
+      if (lit) {
+        r(242, 82, 77, 1, ivory)
+        r(240, 81, 4, 3, gold)
+        r(318, 81, 4, 3, gold)
+      }
+    } else {
+      const x = 280
+      chain(bg, x, 0, 24)
+      tank(bg, x, 94, 67, 55, '#236673', '#58b5b2')
+      r(241, 26, 78, 14, ink)
+      r(242, 27, 75, 8, steel)
+      r(244, 28, 69, 3, silver)
+      valve(bg, x, 27, 14)
+      for (let i = 0; i < 8; i++) r(300, 51 + i * 5, 7 - (i % 2) * 3, 1, foam)
+      for (let i = 0; i < 5; i++) bush(fg, x - 32 + rand() * 66, 105, 6, rand, pal)
+    }
+    return scene
+  }
+
+  function grove(scene) {
+    const { sky, bg, fg, rand, back, actors, lit, seed } = scene
+    const { pal, shimmer, sun, cy } = coast(sky, {
+      seed,
+      theme: lit ? 'day' : 'amber',
+      horizon: 94,
+      sunX: 0.409,
+      sunY: 0.47,
+      sunR: 19,
+      city: false,
+    })
+    back.push(shimmer, (b, t) => gulls(b, t, sun + 43, cy - 30, 0.71, pal.ridge[3]))
+    const { r, pt, poly, line, alpha } = bg
+    const canopy = {
+      ...pal,
+      trees: lit
+        ? ['#113549', '#195859', '#338767', '#92cc63']
+        : ['#123343', '#1a5055', '#347463', '#aca657'],
+    }
+    const far = { ...pal, trees: ['#1d4751', '#2a6262', '#447563', '#839767'] }
+    for (let i = 0; i < 23; i++) {
+      const x = rand() * W
+      pineTree(bg, x, 135, 15 + rand() * 54, far.trees[1], far.trees[2], rand() < 0.5 ? 3 : -5)
+      bush(bg, x, 116 + rand() * 19, 8 + rand() * 15, rand, far)
+    }
+    for (let j = 0; j < 2; j++) {
+      const x = 93 + j * 355,
+        d = j ? -1 : 1
+      // Ribbed canopy trees bracket a wide gap in the roof.
+      for (let k = 0; k < (j ? 4 : 6); k++) {
+        const u = x - 58 + rand() * 116
+        line(x, 77, u, rand() * 16 + 9, ink, 7)
+        line(x - 2, 74, u - 1, rand() * 10 + 6, taupe, 3)
+        line(u, 33, u + round(rand() * 30) * d, 0, blue, 4)
+      }
+      for (let y = 22; y < 154; y++) {
+        const u = x + round(sin(y * 0.04) * 5) * d
+        const radius = round(12 + (y / 150) ** 3 * 15)
+        r(u - radius, y, radius * 2, 1, ink)
+        r(u - radius + 4, y, radius * 0.94, 1, '#443043')
+        r(u - radius + 7, y, radius * 0.43, 1, nut)
+        if (y % 13 < 8) pt(u - radius + 6, y, lit ? cider : copper)
+        if (y % 23 === 0) r(u - 18, y, 14, 4, algae)
+      }
+      line(x - 4, 61, x + 74 * d, 18, ink, 8)
+      line(x - 2, 61, x + 79 * d, 16, nut, 4)
+      for (let k = 0; k < 35; k++) {
+        const u = x + (rand() - 0.5) * 180
+        const v = 17 + rand() * 21
+        bush(bg, u, v, 8 + rand() * 14, rand, canopy)
+        if (rand() < 0.33) vine(bg, u, v + 3, rand() * 50 + 12, rand)
+      }
+      for (let i = 0; i < 9; i++)
+        bush(bg, x + round(d * (i * 8 + 22)), 44 - round(i * 2), 5 + rand() * 4, rand, canopy)
+      lattice(bg, x - 70, 77, 140, 8, 14, copper, nut)
+      railing(bg, x - 70, 76, 140, 13, cider, nut)
+      for (let i = 0; i < 11; i++) bush(bg, x + 75 - rand() * 140, 89, 5 + rand() * 10, rand, canopy)
+      for (const u of [-32, 51]) {
+        const v = x + u
+        chain(bg, v, 41, 61)
+        shade(bg, v, 62, !lit)
+      }
+    }
+    for (let x = 0; x < W; ) {
+      bush(bg, x, 1, 9 + rand() * 14, rand, canopy)
+      if (rand() < 0.52) vine(bg, x, 8, rand() * 31 + 6, rand)
+      x += 10 + rand() * 9
+    }
+    const labX = 325
+    // A botanical archive on an old pneumatic lift.
+    for (const sign of [-1, 1]) {
+      chain(bg, labX + sign * 43, 0, 98)
+      girder(bg, labX + sign * 43, 21, labX + sign * 25, 40, 5, cider, copper)
+    }
+    platform(bg, labX - 53, 95, 106)
+    r(labX - 31, 38, 62, 57, ink)
+    r(labX - 30, 38, 60, 55, copper)
+    r(labX - 27, 42, 54, 51, algae)
+    r(labX - 25, 43, 50, 49, lit ? '#74af72' : '#467469')
+    r(labX, 21, 2, 69, blue)
+    for (let i = 0; i < 5; i++) {
+      const y = 88 - i * 8,
+        x = labX - 1 - i * 2
+      r(x, y - 6, 3, 10, algae)
+      const s = i % 2 ? -1 : 1
+      poly([x, y, x + 7 * s, y - 9, x + 15 * s, y - 12, x + 13 * s, y - 4], algae)
+      line(x, y, x + 13 * s, y - 11, leaf)
+      pt(x + 6 * s, y - 4, gold)
+    }
+    alpha(0.38, () => poly([labX - 23, 83, labX + 4, 42, labX + 10, 42, labX - 19, 86], foam))
+    for (const x of [labX - 28, labX + 27]) r(x, 40, 3, 52, steel)
+    for (let i = 0; i < 4; i++) {
+      const k = i * 3
+      r(labX - 34 + k, 37 - k, 68 - 2 * k, 4, i % 2 ? copper : taupe)
+      r(labX - 34 + k, 37 - k, 67 - 2 * k, 1, cider)
+    }
+    vine(bg, labX - 24, 36, 25, rand)
+    lamp(bg, labX + 20, 36, lit)
+    const specks = Array.from({ length: 39 }, () => [rand() * W, 42 + rand() * 85, rand() * 100])
+    actors.push((b, t) => {
+      for (const [x0, y, k] of specks) {
+        const u = sin((t + k) * 0.05)
+        if (u > 0.2) {
+          const x = x0 + sin(y + t * 0.021) * 8,
+            v = y + cos(t * 0.034 + k) * 8
+          b.r(x, v, 1, 2, ivory)
+          if (u > 0.7) b.glow(x, v, 5, '#fff799', 0.53)
+        }
+      }
+    })
+    for (let i = 0; i < 47; i++) bush(fg, rand() * W, 141, 7 + rand() * 12, rand, canopy)
+    return scene
+  }
+
+  function stars(scene) {
+    const { sky, bg, fg, rand, lit, s, seed, back, actors } = scene
+    const { shimmer, sun } = coast(sky, {
+      seed,
+      theme: 'moon',
+      horizon: 108,
+      sunX: 0.365 + rand() * 0.3,
+      sunY: 0.62,
+      sunR: 16,
+      city: false,
+    })
+    back.push(shimmer)
+    const { r, line, oval, poly, glow } = bg
+    const isAstronomy = ['P07', 'P21', 'P22', 'P28', 'P29'].includes(s.code)
+    for (let j = 0; j < 300; j++) {
+      const x = rand() * W,
+        y = rand() * 97
+      if (abs(x - sun) > 17 || y < 48) sky.pt(x, y, j % 5 > 1 ? '#7c8db2' : foam)
+    }
+    for (let i = -3; i <= 3; i++) {
+      const x = 280 + i * 85
+      girder(bg, x - 47, -5, x - 47, 121, 5, steel, blue)
+      girder(bg, x - 44, 37, x, 0, 4, tin, slate)
+      girder(bg, x + 38, 37, x - 5, -2, 4, tin, slate)
+      r(x - 42, 17, 81, 1, ink)
+      bg.alpha(0.1, () => poly([x - 32, 82, x + 17, 23, x + 26, 23, x - 28, 91], silver))
+    }
+    r(0, 0, W, 5, ink)
+    r(0, 4, W, 1, steel)
+    for (const side of [-1, 1]) {
+      const x = 280 + side * 198
+      lattice(bg, x - 92, 72, 172, 10, 12, tin, blue)
+      for (let j = 0; j < 5; j++) {
+        const u = x - 69 + j * 29
+        r(u, 102, 18, 22, edge)
+        r(u + 2, 104, 14, 17, blue)
+        for (let i = 0; i < 12; i++) {
+          const v = u + 3 + (i % 4) * 3,
+            w = 106 + floor(i / 4) * 5
+          r(v, w, 2, 2, rand() < 0.32 ? (lit ? mint : cider) : tin)
+        }
+      }
+      girder(bg, x - 9, 0, x - 9, 151, 19, tin, slate)
+      for (let j = 0; j < 8; j++) {
+        const y = 12 * j + 12
+        r(x - 10, y, 21, 5, ink)
+        r(x - 9, y + 1, 17, 1, steel)
+        bg.pt(x, y + 3, silver)
+      }
+      const u = x - side * 32
+      chain(bg, u, 0, 45)
+      shade(bg, u, 45, lit)
+      line(u, 87, u - 14, 112, ink, 3)
+      line(u, 86, u + 14, 112, ink, 3)
+      const tube = board(68, 33)
+      for (let j = 0; j < 42; j++) {
+        const x = j + 11,
+          y = round(24 - j * 0.42),
+          h = j < 8 ? 8 : j < 34 ? 12 : 17
+        tube.r(x, y - h / 2, 1, h, ink)
+        tube.r(x, y - h / 2 + 2, 1, h - 4, steel)
+        tube.r(x, y - h / 2 + 2, 1, 2, silver)
+        tube.r(x, y - h / 2 + 6, 1, 2, tin)
+        if (j === 8 || j === 33 || j === 34 || j === 39 || j === 40)
+          tube.r(x, y - h / 2, 1, h, j % 2 ? gold : taupe)
+      }
+      tube.r(10, 20, 5, 9, ink)
+      tube.r(11, 21, 2, 7, cider)
+      tube.oval(52, 7, 3, 8, ink)
+      tube.oval(52, 7, 2, 6, aqua)
+      disk(tube, 28, 24, 6)
+      bg.layer(tube.cv, u + side * 28, 61, -side)
+    }
+    const x = 280,
+      y = 53
+    for (const span of [42, 35]) {
+      line(x - span, y + 36, x - 8, y + 46, blue, 3)
+      line(x + span, y + 36, x + 8, y + 46, blue, 3)
+    }
+    r(x - 7, y + 32, 15, 73, blue)
+    r(x - 4, y + 32, 3, 72, copper)
+    r(x - 29, y + 51, 56, 9, edge)
+    const orbit = board(128, 104)
+    for (let i = 0; i < 3; i++) {
+      for (let j = 0; j < 380; j++) {
+        const angle = (i * PI) / 3 + 0.2,
+          u = cos(j * 0.017) * 50,
+          v = sin(j * 0.017) * (isAstronomy ? 24 : 14)
+        const dx = cos(angle) * u + sin(angle) * v,
+          dy = sin(angle) * u - cos(angle) * v
+        orbit.r(64 + dx - 1, 52 + dy - 1, 3, 3, nut)
+        orbit.pt(65 + dx, 51 + dy, j % 5 ? gold : ivory)
+      }
+    }
+    bg.layer(orbit.cv, x - 64, y - 52)
+    const radius = isAstronomy ? 24 : 13
+    oval(x, y, radius + 2, radius + 2, blue)
+    oval(x, y, radius, radius, lit ? jade : tin)
+    oval(x + 2, y + 2, radius - 3, radius - 3, lit ? surf : steel)
+    if (isAstronomy) {
+      poly(
+        [x - 21, y, x - 10, y - 8, x + 1, y - 6, x - 5, y + 4, x - 5, y + 12, x - 18, y + 5],
+        lit ? leaf : algae
+      )
+      poly(
+        [x + 10, y - 17, x + 21, y - 7, x + 12, y, x + 6, y + 12, x + 2, y + 3, x + 8, y - 5],
+        lit ? leaf : algae
+      )
+      line(x - 16, y - 13, x - 8, y - 18, mint, 2)
+    } else {
+      oval(x + 3, y - 2, 5, 5, lit ? foam : gold)
+      oval(x - 3, y + 5, 4, 4, lit ? cider : red)
+      oval(x - 6, y - 3, 3, 3, ivory)
+    }
+    glow(x, y, 42, lit ? '#92f1db' : '#70abcf', 0.3)
+    actors.push((b, t) => {
+      for (let i = 0; i < 3; i++) {
+        const a = (i * PI) / 3 + 0.2,
+          p = i * 4.2 + t * (lit ? 0.041 : 0.012)
+        const u = cos(p) * 50,
+          v = sin(p) * (isAstronomy ? 24 : 14)
+        const px = x + cos(a) * u + sin(a) * v,
+          py = y + sin(a) * u - cos(a) * v
+        b.oval(px, py, 4, 4, ink)
+        b.oval(px, py, 3, 3, i === 0 ? orange : i === 1 ? surf : gold)
+        b.pt(px - 1, py - 1, ivory)
+      }
+    })
+    railing(fg, 0, 132, W, 16, steel, blue)
+    return scene
+  }
+
+  function build(s, lit = false) {
+    const type = kind(s),
+      seed = numberOf(s.id)
+    const sky = board(),
+      bg = board(),
+      fg = board(),
+      back = [],
+      actors = []
+    const scene = { sky, bg, fg, rand: random(seed), back, actors, lit, type, seed, s }
+    const methods = { quarry, span, lens, glass, grove, stars }
+    methods[type](scene)
+    function draw(b, t, pan = 0) {
+      // The back wall always stays in sight, even from the very first landing.
+      const dist = W - b.w,
+        bias = round((pan - dist * 0.5) * 0.5 + dist * 0.5)
+      b.layer(sky.cv, -bias)
+      if (back.length) {
+        b.c.save()
+        b.c.translate(-bias, 0)
+        for (const fn of back) fn(b, t)
+        b.c.restore()
+      }
+      b.layer(bg.cv, -pan)
+      if (actors.length) {
+        b.c.save()
+        b.c.translate(-pan, 0)
+        for (const fn of actors) fn(b, t)
+        b.c.restore()
+      }
+      b.layer(fg.cv, -pan)
+    }
+    return { draw, type, seed }
+  }
+  return { build, kind, W, H, Y, disk, girder, pipe, chain, shade, cog, railing, lattice, board }
+})()
+;
+// cavern-props.js
+'use strict'
+const stationWalk = (() => {
+  const { board, disk, girder, pipe, railing, W, H, Y } = cavernArt
+  const {
+    random,
+    round,
+    mix,
+    night,
+    edge,
+    slate,
+    silver,
+    beam,
+    surf,
+    mint,
+    foam,
+    orange,
+    red,
+    dark,
+    ivory,
+    copper,
+    cider,
+    shadow,
+    steel,
+    pine,
+    jade,
+    leaf,
+  } = shoreInk
+  const { lamp, wire, bush, crate, platform } = harborProps
+  const { abs, min, max, sin, cos, floor, ceil } = Math
+  const ink = '#0e1a2b',
+    blue = '#233951',
+    lead = '#36536b',
+    brass = '#e49955',
+    gold = '#ffd375',
+    felt = '#1d6b70',
+    umber = '#553340',
+    wood = '#884c42',
+    sea = '#113944',
+    peacock = '#328681',
+    jadeLight = '#71c99e'
+  const u = (i) => i * 80 - 40
+  function table(b, x, y, w = 34, iron = false) {
+    const { r, pt } = b
+    for (const k of [-1, 1]) {
+      const a = x + k * floor(w * 0.43)
+      r(a - 2, y, 5, 17, ink)
+      r(a - 1, y, 2, 16, iron ? steel : wood)
+      pt(a - 1, y + 10, iron ? silver : gold)
+      r(a - 3, y + 13, 7, 3, ink)
+    }
+    const a = x - w / 2
+    r(a, y, w, 6, ink)
+    r(a + 1, y + 1, w - 2, 2, iron ? steel : copper)
+    r(a + 1, y + 1, w - 2, 1, iron ? surf : gold)
+    r(a + 3, y + 4, w - 6, 1, iron ? slate : wood)
+  }
+  function book(b, x, y, spread = false) {
+    const { r, pt, line, poly } = b
+    if (!spread) {
+      r(x - 8, y - 5, 16, 5, ink)
+      r(x - 7, y - 4, 14, 3, copper)
+      r(x - 4, y - 3, 11, 2, ivory)
+      r(x - 5, y - 4, 2, 3, gold)
+      return
+    }
+    for (const sign of [-1, 1]) {
+      const a = x + sign * 9
+      poly([a, y - 8, x, y - 6, x, y, a, y - 1], ink)
+      poly([a + sign, y - 7, x, y - 6, x, y - 1, a + sign, y - 2], cider)
+      line(a, y - 7, x, y - 5, ivory, 4)
+      for (let j = 0; j < 2; j++) line(a - sign * 2, y - 7 + j * 2, x + sign * 2, y - 6 + j * 2, '#bb8452')
+    }
+    r(x, y - 5, 1, 5, wood)
+    pt(x + 1, y - 4, beam)
+  }
+  function observation(b, x, y) {
+    const { r, line, oval } = b
+    for (let j = -1; j <= 1; j++) {
+      line(x - 2, y - 16, x + j * 12, y - 3, ink, 3)
+      line(x - 1, y - 15, x + j * 12 + 1, y - 3, j === 0 ? brass : silver)
+      r(x + j * 12 - 2, y - 2, 5, 2, ink)
+    }
+    for (let i = 0; i < 28; i++) {
+      const z = x - 13 + i,
+        v = round(y - 18 - i * 0.36),
+        w = i < 7 ? 5 : i < 21 ? 9 : 11
+      r(z, v - w / 2, 1, w, ink)
+      r(z, v - w / 2 + 1, 1, w - 2, i < 7 ? steel : wood)
+      r(z, v - w / 2 + 2, 1, 2, i < 7 ? silver : gold)
+      if ([7, 8, 20, 22, 25].includes(i)) r(z, v - w / 2, 1, w, i === 8 ? cider : ink)
+    }
+    disk(b, x, y - 16, 4)
+    r(x - 15, y - 21, 4, 7, ink)
+    r(x - 14, y - 20, 1, 5, silver)
+    oval(x + 14, y - 28, 3, 6, ink)
+    oval(x + 14, y - 28, 2, 4, peacock)
+    oval(x + 15, y - 29, 1, 2, mint)
+  }
+  function panel(b, x, y, lit, s) {
+    const { r, line, pt, poly, glow } = b
+    const paint = lit ? jadeLight : gold
+    r(x - 16, y - 5, 34, 5, ink)
+    r(x - 14, y - 10, 30, 8, shadow)
+    r(x - 17, y - 16, 36, 12, ink)
+    r(x - 15, y - 15, 31, 10, steel)
+    for (let j = 0; j < 6; j++) r(x - 12 + j * 3, y - 13, 1, 6, slate)
+    r(x + 7, y - 13, 7, 6, blue)
+    r(x + 8, y - 11, 5, 2, paint)
+    r(x - 20, y - 19, 41, 4, ink)
+    r(x - 18, y - 18, 37, 1, brass)
+    r(x - 14, y - 32, 23, 14, ink)
+    r(x - 13, y - 31, 21, 12, steel)
+    r(x - 12, y - 30, 16, 10, sea)
+    for (let i = 0; i < 13; i++) pt(x - 11 + i, y - 25 - round(2 * sin(i * 0.6)), paint)
+    r(x + 5, y - 28, 2, 2, paint)
+    r(x + 5, y - 24, 2, 3, ink)
+    r(x + 11, y - 21, 10, 3, ink)
+    const u = lit ? x + 19 : x + 13
+    line(x + 15, y - 20, u, y - 28, ink, 3)
+    line(x + 16, y - 20, u + 1, y - 27, silver)
+    r(u - 1, y - 29, 5, 5, ink)
+    r(u, y - 28, 3, 3, lit ? jadeLight : red)
+    pt(u + 1, y - 28, ivory)
+    if (lit) glow(x - 4, y - 25, 13, '#59f2cd', 0.43)
+  }
+  function lightTable(b, x, y, lit) {
+    const { r, line, pt, oval, poly, glow } = b
+    table(b, x, y - 16, 32, true)
+    r(x - 11, y - 20, 21, 4, ink)
+    r(x - 9, y - 19, 17, 2, steel)
+    r(x - 7, y - 23, 15, 4, ink)
+    r(x - 6, y - 22, 13, 2, cider)
+    oval(x, y - 31, 10, 9, ink)
+    oval(x, y - 31, 9, 8, lit ? gold : steel)
+    oval(x, y - 31, 7, 7, lit ? ivory : felt)
+    r(x - 6, y - 38, 5, 3, lit ? ivory : surf)
+    pt(x - 7, y - 35, ivory)
+    line(x - 2, y - 31, x - 1, y - 23, wood)
+    line(x + 3, y - 31, x + 1, y - 23, wood)
+    r(x - 2, y - 31, 6, 1, lit ? cider : gold)
+    if (lit) glow(x, y - 32, 22, '#ffc969', 0.47)
+    else glow(x, y - 32, 15, '#64e2dc', 0.24)
+  }
+  function chalkboard(b, x, y, sub, seed) {
+    const { r, line, pt } = b
+    for (const d of [-1, 1]) {
+      line(x + d * 9, y - 22, x + d * 14, y - 3, ink, 4)
+      line(x + d * 9 + 1, y - 18, x + d * 14 + 1, y - 2, brass)
+    }
+    r(x - 20, y - 38, 41, 30, ink)
+    r(x - 19, y - 37, 39, 28, copper)
+    r(x - 19, y - 37, 39, 1, gold)
+    r(x - 17, y - 35, 35, 23, sea)
+    r(x - 16, y - 34, 33, 21, '#185354')
+    r(x - 20, y - 11, 41, 3, ink)
+    r(x - 19, y - 11, 39, 1, brass)
+    r(x + 8, y - 13, 6, 2, ivory)
+    if (sub === 'C') {
+      for (let i = 0; i < 5; i++) {
+        r(x - 13, y - 31 + i * 4, 27, 1, steel)
+        r(x - 10, y - 29 + i * 4, 6, 1, i % 2 ? gold : ivory)
+        r(x + 3, y - 29 + i * 4, 4, 1, i % 2 ? ivory : gold)
+      }
+      r(x, y - 31, 1, 16, steel)
+    } else {
+      line(x - 12, y - 16, x + 13, y - 16, ivory)
+      line(x - 12, y - 31, x - 12, y - 15, ivory)
+      for (let j = 0; j < 5; j++) pt(x - 12 + j * 5, y - 15, ivory)
+      line(x - 10, y - 18, x - 2, y - 28, beam)
+      line(x - 2, y - 28, x + 6, y - 28, beam)
+      line(x + 6, y - 28, x + 12, y - 19, beam)
+      r(x - 3, y - 29, 3, 3, ivory)
+    }
+  }
+  function author(b, x, y) {
+    const { r, line, pt, oval } = b
+    table(b, x, y - 16, 36)
+    book(b, x - 5, y - 16, true)
+    r(x + 8, y - 22, 8, 6, ink)
+    r(x + 9, y - 21, 6, 2, steel)
+    r(x + 9, y - 18, 6, 1, silver)
+    oval(x + 18, y - 33, 4, 7, ink)
+    oval(x + 18, y - 33, 3, 6, surf)
+    line(x + 13, y - 23, x + 20, y - 38, ivory)
+    line(x + 17, y - 29, x + 21, y - 31, jade)
+    pt(x + 18, y - 34, foam)
+  }
+  function vault(b, x, y, lit) {
+    const { r, line, pt, oval, glow, poly } = b
+    oval(x, y - 26, 21, 22, ink)
+    oval(x, y - 26, 20, 21, wood)
+    oval(x, y - 26, 16, 19, brass)
+    oval(x, y - 26, 15, 17, ink)
+    r(x - 22, y - 27, 44, 27, ink)
+    if (lit) {
+      oval(x, y - 25, 14, 16, pine)
+      r(x - 14, y - 28, 29, 24, pine)
+      poly([x - 14, y - 9, x + 8, y - 36, x + 11, y - 33, x - 9, y - 6], jade)
+      r(x - 9, y - 7, 18, 2, surf)
+      glow(x, y - 15, 21, '#6de7b5', 0.55)
+    } else {
+      oval(x, y - 26, 14, 16, blue)
+      r(x - 14, y - 26, 29, 24, blue)
+      for (let i = -12; i < 14; i += 4) {
+        const h = 38 - abs(i / 2)
+        r(x + i, y - h, 2, h - 3, slate)
+      }
+      for (const h of [28, 10]) {
+        r(x - 14, y - h, 28, 3, ink)
+        r(x - 12, y - h, 24, 1, lead)
+      }
+    }
+    for (const d of [-1, 1]) {
+      const u = x + d * 19
+      r(u - 3, y - 29, 7, 27, wood)
+      r(u - 2, y - 28, 2, 26, brass)
+      for (const h of [31, 8]) {
+        r(u - 4, y - h, 10, 6, ink)
+        r(u - 3, y - h + 1, 8, 4, copper)
+        r(u - 3, y - h + 1, 8, 1, gold)
+      }
+      lamp(b, u, y - 22, lit)
+    }
+    disk(b, x, y - 43, 6, lit ? mint : gold, lit ? jade : copper)
+    r(x - 15, y - 3, 31, 2, steel)
+    r(x - 10, y - 3, 19, 1, silver)
+    poly([x, y - 28, x + 8, y - 20, x, y - 12, x - 8, y - 20], ink)
+    poly([x, y - 26, x + 6, y - 20, x, y - 14, x - 6, y - 20], lit ? jadeLight : cider)
+    line(x - 3, y - 20, x, y - 24, foam)
+    if (lit) glow(x, y - 20, 12, '#82efaf', 0.7)
+  }
+
+  function landing(b, wooden, rand, cleared) {
+    const { r, pt, line, glow, oval, poly } = b
+    r(0, Y, W, H - Y, ink)
+    for (let j = 0; j < 7; j++) {
+      const start = j * 80,
+        x = start + 40,
+        up = cleared.includes(j + 1)
+      for (let y = Y + 11; y < H; y += 7) {
+        const shade = wooden ? '#392c3a' : '#1c2b3d'
+        r(start, y, 79, 6, shade)
+        for (let i = 0; i < 6; i++)
+          r(start + rand() * 70, y + rand() * 5, 2 + rand() * 8, 1, i % 2 ? ink : wooden ? '#54373f' : blue)
+      }
+      for (const d of [-1, 1]) {
+        const v = x + d * 36
+        girder(b, v, Y + 7, v - d * 21, Y + 30, 4, wooden ? wood : slate, ink)
+        r(v - 2, Y + 8, 6, H - Y, ink)
+        r(v, Y + 8, 2, H - Y, wooden ? wood : slate)
+        r(v - 3, Y + 15, 8, 5, ink)
+        pt(v - 1, Y + 16, steel)
+      }
+      // Each inspection lamp is wired to the result of one actual activity.
+      const y = Y + 19
+      r(x - 23, y - 7, 46, 14, ink)
+      r(x - 23, y - 7, 46, 1, slate)
+      r(x - 26, y - 3, 52, 6, ink)
+      for (const sign of [-1, 1]) {
+        for (let k = 0; k < 3; k++) {
+          const v = x + sign * (12 + k * 4)
+          r(v - 1, y - 3, 2, 6, up ? jade : slate)
+          r(v - 1, y - 2, 1, 3, up ? surf : steel)
+        }
+      }
+      poly([x, y - 9, x + 10, y, x, y + 10, x - 10, y], up ? jade : slate)
+      poly([x, y - 7, x + 8, y, x, y + 8, x - 8, y], ink)
+      if (up) {
+        poly([x, y - 4, x + 5, y, x, y + 5, x - 5, y], jadeLight)
+        pt(x, y - 3, ivory)
+        glow(x, y, 14, '#6fffbf', 0.53)
+      } else r(x - 1, y - 2, 3, 4, steel)
+    }
+    platform(b, 0, Y, W, !wooden)
+    for (let j = 0; j < 128; j++) {
+      const x = round(rand() * W),
+        y = H - 4 + round(rand() * 6)
+      oval(x, y, rand() * 7, rand() * 4, ink)
+      if (j % 4 === 1) pt(x, y - 4, slate)
+    }
+  }
+  function build(s, { cleared = tripCleared(s), look = tripLook(), npc = tripNPC(s) } = {}) {
+    const { draw: scenery, type, seed } = cavernArt.build(s, cleared.includes(2))
+    const area = board()
+    const rand = random(seed + 1351)
+    const wooden = type === 'grove' || type === 'span'
+    landing(area, wooden, rand, cleared)
+    const place = (n) => u(n) + 11
+    const visitor = (n) => u(n) - (n === 7 ? 18 : 14)
+    const { oval, r, alpha, pt } = area
+    alpha(0.14, () => area.fade(0, 95, W, 52, '#102437', night, 4))
+    for (let j = 1; j <= 7; j++) oval(place(j), Y, 20, 2, ink)
+    observation(area, place(1), Y)
+    panel(area, place(2), Y, cleared.includes(2), s)
+    lightTable(area, place(3), Y, cleared.includes(3))
+    chalkboard(area, place(4), Y, s.sub, seed)
+    author(area, place(6), Y)
+    vault(area, place(7), Y, cleared.includes(7))
+    if (type === 'quarry') {
+      crate(area, 0, Y, 12, 'wood')
+      crate(area, 164, Y, 13, 'teal')
+      crate(area, 157, Y, 9, 'red')
+    }
+    const foliage = { trees: ['#14293b', '#234656', '#307064', '#a7b773'] }
+    if (type === 'span' || type === 'grove') {
+      for (const x of [1, 157, 159, 238, 400, 554]) bush(area, x, Y - 4, 7 + round(rand() * 3), rand, foliage)
+    }
+    for (let j = 1; j < 7; j++) {
+      const x = j * 80
+      r(x - 3, Y - 5, 6, 5, ink)
+      r(x - 2, Y - 5, 4, 1, steel)
+      pt(x - 1, Y - 3, ivory)
+    }
+    const human = [0, 1, 2, 3].map((i) => dockArt.player(look, i))
+    human.push(dockArt.player(look, 0, true))
+    const guide = [dockArt.player(npc), dockArt.player(npc, 0, true), dockArt.player(npc, 0, false, 1)]
+    const pointer = board(18, 14)
+    pointer.sprite(
+      1,
+      0,
+      [
+        '................',
+        '..NNNNNNNNNNNN..',
+        '..NYYYYYYYYYYN..',
+        '..NYWWWWWWWWYN..',
+        '...NNYYYYYYNN...',
+        '.....NYYYYN.....',
+        '......NYYN......',
+        '.......NN.......',
+      ],
+      { N: night, Y: gold, W: ivory }
+    )
+    function draw(b, t, x, n, pose = 0, dir = 1) {
+      const pan = round(max(0, min(W - b.w, x + 13 - b.w / 2)))
+      const center = (W - b.w) * 0.5
+      scenery(b, t, round(center + (pan - center) * 0.29))
+      b.layer(area.cv, -pan)
+      const guideX = place(5) - pan
+      const gx = guideX + 14
+      const poseGuide = n === 5 && !pose ? 2 : t % 56 === 1 ? 1 : 0
+      b.layer(guide[poseGuide], gx, Y - 40, -1)
+      if (cleared.includes(7)) {
+        for (let j = 0; j < 6; j++) {
+          const tick = (j * 11 + t) % 53
+          b.pt(place(7) - pan + round(cos(j * 12 + tick * 0.1) * 9), Y - tick, j % 2 ? mint : ivory)
+        }
+      }
+      const cx = round(x - pan)
+      b.oval(cx, Y, 12, 2, ink)
+      b.layer(human[pose || (t % 77 === 2 ? 4 : 0)], cx - 14 * dir, Y - 40, dir)
+      const target = u(n) - pan,
+        lampY = Y + 19
+      if (!cleared.includes(n)) b.r(target - 2, lampY - 2, 5, 5, gold)
+      b.glow(target, lampY, 15, cleared.includes(n) ? '#a4facd' : '#ffbe5d', 0.28)
+      b.r(target - 25, Y + 6, 50, 1, cleared.includes(n) ? surf : gold)
+      b.layer(pointer.cv, cx - 8, Y - 53 + round(sin(0.23 * t)))
+      return pan
+    }
+    return { draw, visitor }
+  }
+  return { build }
+})()
+;
+// dungeon.js
+'use strict'
+// Student-facing previews contain a question to investigate. They never
+// depend on a correct answer and don't affect scores or consume a hint.
+const roomNames = ['', '观察现场', '动手试验', '发现规律', '推导原理', '跟着做题', '独立训练', '真题挑战']
+const roomObjects = ['', '望远镜', '操作台', '信号灯', '黑板', '同伴', '书桌', '档案门']
+const roomVoices = {
+  'P04-3': [
+    '盯住箱底的白尖和带面上的黄标。两者碰到一起的那一刻，它们相对地面各往哪儿走？',
+    '交接时不能让零件箱打滑。你来定带速，试试能不能让箱子恰好在出口和带面一样快。',
+    '我留下了三次试送记录。把带速调高，出口处的箱速也会一直跟着提高吗？',
+    '先把皮带停在脑海里。木箱受到哪些力？再让皮带运动，看看哪一个力决定木箱速度的变化。',
+    '有人把皮带装反了。这次我们先找木箱会在哪里停下，再判断它能不能回到入口。',
+    '这次由你来分段。写清每段的起点、终点和受力，再决定用哪个公式。',
+    '考卷上未必会直接问“什么时候共速”。读题时先圈出决定运动分段的事件。',
+  ],
+  'P05-2': [
+    '飞行器要松钩了。你盯住补给箱，我盯住同一高度静止释放的蓝球，再比一比谁先落下。',
+    '接收车会在松钩后启动。把它的出发时刻也记在同一条时间轴上，再来调飞行速度。',
+    '这几张照片的拍摄间隔相同。分别比较水平方向和竖直方向的间距，能看出什么不同？',
+    '假如只能量出落差和初速度，怎样一步步得到着地点？先分清两个方向各自的受力。',
+    '开头几张照片丢了。用剩下的三帧，你能倒推出最初的抛出点吗？',
+    '画一条水平线作基准。留意题目给的是坐标、相邻位移，还是一段时间内的总位移。',
+    '原题换了飞行物和接收面。先辨认哪些运动仍满足平抛条件，再把方法移过去。',
+  ],
+  'C06-2': [
+    '把锌片放进硫酸铜溶液，锌片上却出现了红色固体。你能追到这些铜原子的来处吗？',
+    '把一次直接反应拆到两边去。让电子经过岸灯的信号器，还得让溶液里的电荷有路可走。',
+    '我把两支电极接上了电流表。你只改变两杯溶液之间的连接，看看指针能不能一直偏转。',
+    '一边金属变轻，一边变重。我们把两边的反应式并排写出，找一把共同的尺子。',
+    '备用电源换成了锌和银，电极位置也换了。试试看，哪条判断依据仍然管用？',
+    '别急着看金属的名字。先在草稿上标出发生氧化、还原的地方，再画电子和离子的路径。',
+    '陌生电池的反应会写在题干里。把总反应拆到两极，再读图找出载流粒子的去向。',
+  ],
+  'C10-2': [
+    '上一班记录说“颜色不变”。他们看到的是宏观现象，我们还要查清分子之间发生了什么。',
+    '把活塞调到合适的位置，等读数稳定，再送出校准气样。刚压缩完时的颜色会骗人。',
+    '两个探头记录的物质不同。直接比较屏幕上的数值，足够判断是否达到平衡吗？',
+    '表里只留了一项读数。你来列出起始量、变化量和平衡量，看看还能补齐哪些空格。',
+    '甲醇塔换了进料，起始时就有产物。先列清各物质的量，再让总压帮我们求反应进度。',
+    '先分清“起始量”“转化量”和“剩余量”。写分数前，看看题目把谁当成了分母。',
+    '卷面可能只给压强或浓度图。找出稳定的一段，再判断能从哪个读数推回物质的量。',
+  ],
+}
+function roomMark(s, n) {
+  if (n === 2) return tripDone(s, 2) ? '已调试' : '待操作'
+  const c = tripCount(s, n)
+  if (n === 6) return `${done(s)} / ${s.qs.length} 题`
+  if (n === 7) {
+    const v = tripSaved(s)
+    return v?.passedPaper
+      ? '已独立通过'
+      : v?.paper?.started
+        ? `${Number(!!v.paper.drill) + Number(!!v.paper.variant)} / 2 题`
+        : '换情境'
+  }
+  const ok = Array.from({ length: c }, (_, i) => !!tripTask(s, n, i)?.passed).filter(Boolean).length
+  return ok === c ? '已完成' : ok ? `${ok} / ${c} 问` : `共 ${c} 问`
+}
+function roomText(s, n, mission, issues) {
+  const v = tripSaved(s)
+  const level = mission[tripKeys[n]]
+  const proper = typeof level?.title === 'function' ? level.title() : level?.title
+  const status = roomMark(s, n),
+    title = n === 6 ? '自己把解法写出来' : n === 7 ? '从关键一步到陌生变式' : proper
+  const issue = issues.find((e) => e.stage === n)
+  const special = roomVoices[s.id]?.[n - 1]
+  const reminder = tripMode() === 'explore'
+  const standard = level?.lead || s.lead
+  const target = n === 7 && (tripPapers(s)[v?.paper?.key] || examMatches(s, { playable: true, limit: 1 })[0])
+  const actions =
+    n === 7 && target
+      ? btn(esc(examLabel(target.item)) + icon('right', 14), itemAct(target.item), 'text muted')
+      : ''
+  let voice = reminder
+    ? special ||
+      (n === 1
+        ? mission.intro
+        : n === 2
+          ? mission.brief
+          : n === 6
+            ? '我先把提示收起来。从识别条件到综合应用，共四道题。需要时可以随时回看讲解。'
+            : n === 7
+              ? '先在真题材料里找出决定解法的条件，再独立完成一个变式。最后回到原卷验证。'
+              : standard)
+    : n === 7
+      ? target?.goal || '找出原题条件，检验模型。'
+      : n === 2
+        ? mission.brief
+        : standard
+  if (reminder) {
+    if (issue)
+      voice = `上次这一步的第 ${issue.spot + 1} 问还需要独立重做。${special || '合上解法，先抓住一个能用的条件。'}`
+    else if (n === 2 && v?.operation)
+      voice = v.operation.note || '这套设备已经恢复工作了。想换一组参数再对照一次吗？'
+    else if (n === 6 && s.transfer && due(s.transfer) && !stat(s.transfer).attempts)
+      voice = '距离初次练习已过一周。我把新情境放在了第 5 题。先不翻笔记，看看能否把学过的方法用到这里。'
+    else if (n === 7 && v?.passedPaper) voice = portMemory(s)
+    else if (n === 1 && portCalls[s.sub]?.id === s.id && db.traveler.introSub === s.sub && !v?.stage)
+      voice = portMemory(s)
+  }
+  const lead = reminder ? tripSpeak(tripNPC(s), voice) : `<p>${esc(voice)}</p>`
+  const enter = issue
+    ? `重做第 ${issue.spot + 1} 问`
+    : tripDone(s, n)
+      ? n === 2
+        ? '再次操作'
+        : '回看' + tripSteps[n]
+      : ['', '观察现场', '动手试验', '找出规律', '开始推导', '跟着做题', '独立训练', '真题挑战'][n]
+  const subjectLine = title || roomNames[n]
+  const linked = issue ? issue.act : 'go:' + tripRoute(s, n)
+  return `<div class="room-prompt">
+      <div class="room-label"><span>第 ${n} 步　${roomNames[n]}</span><span>${status}</span></div>
+      <h2>${esc(subjectLine)}</h2>
+      ${lead}
+      </div>
+      <div class="room-launch">${action(enter, linked)}
+       ${actions || (n < 6 ? btn('直接做题' + icon('right', 16), 'go:' + tripRoute(s, 6), 'text muted') : btn(icon('back', 16) + '回看推导', 'go:' + tripRoute(s, 4), 'text muted'))}</div>`
+}
+function roomSummary(s, mission, cleared, issues) {
+  const issue = issues[0]
+  const v = tripSaved(s)
+  const week = s.transfer && due(s.transfer) && !stat(s.transfer).attempts
+  const note = db.journal[s.id]
+  const exam = v?.passedPaper && pastItems[v.passedPaper]
+  const pass = cleared.length === 7
+  const extra = issue
+    ? btn(icon('flag', 17) + `错题委托 · ${issues.length}` + icon('right', 14), issue.act, 'text')
+    : week
+      ? btn(icon('time', 17) + '隔周迁移题' + icon('right', 14), 'go:' + tripRoute(s, 6, 4), 'text')
+      : pass && exam
+        ? btn('检验原题' + icon('right', 14), itemAct(exam), 'text')
+        : ''
+  const name = pass ? '七步已走完' : cleared.includes(2) ? '设备已恢复' : '现场任务'
+  const site = islandPanorama.keys.indexOf(s.id)
+  const summary = pass
+    ? '你已完成本关七步。回到原题，在整道题中找出这些步骤。'
+    : cleared.includes(2)
+      ? (site >= 0 ? portWorks[site] : '已完成这次操作。') +
+        (complete(s) ? '四道独立训练已通过。' : '接着用独立训练检验方法。')
+      : mission.brief
+  return `<section class="room-summary">
+      <div><small>${icon(pass ? 'medal' : 'flag', 16)}${name}</small><p>${esc(summary)}</p></div>
+      ${extra || btn(icon('map', 17) + '回到关卡地图', 'go:course/' + s.code, 'text muted')}
+      </section>
+      <div id="roomMemo">${note ? roomMemo(s) : ''}</div>`
+}
+function roomMemo(s) {
+  const note = db.journal[s.id]
+  if (!note) return ''
+  return `<div class="room-note">
+      <small>${icon('note', 16)}${note.day < today() ? esc(dayStamp(note.day)) + ' 的你留下了一条提醒' : '刚才写下的笔记'}</small>
+      ${journalText(s.id)}</div>`
+}
+function questRoom(s, mission, selected) {
+  const cleared = tripCleared(s),
+    issues = tripCases(s.sub).filter((e) => e.s === s)
+  const visits = tripSaved(s)
+  let n = selected || tripNext(s),
+    pan = 0
+  if (!selected && issues.length && tripMode() === 'explore' && visits?.stage === issues[0].stage)
+    n = issues[0].stage
+  const controls = tripSteps
+    .slice(1)
+    .map((name, j) => {
+      const good = cleared.includes(j + 1)
+      return `<button type="button" role="tab" id="room${j + 1}" data-landing="${j + 1}" aria-controls="roomMessage"
+        aria-selected="${n === j + 1}" tabindex="${n === j + 1 ? 0 : -1}"
+        aria-label="${j + 1}，${roomObjects[j + 1]}，${roomNames[j + 1]}，${roomMark(s, j + 1)}"
+        class="${good ? 'cleared' : ''}"><i>${good ? icon('check', 14) : j + 1}</i><span>${name}</span></button>`
+    })
+    .join('')
+  $('app').innerHTML = `
+      <div class="quest-heading room-heading"><h1>${esc(s.name)}<small class="room-name"><span>${esc(mission.title)}</span>${cleared.length} / 7 步</small></h1>
+      <div>${islandMotion.control()}${journalButton(s.id)}${btn(icon('book', 16) + '<span>知识讲解</span>', 'go:lesson/' + s.id, 'text', 'aria-label="知识讲解"')}</div></div>
+      <section class="port-book room-book">
+        <div class="room-scene">
+          <canvas id="roomStage" role="img" aria-label="${esc(mission.title)}。从左到右依次为${roomObjects.slice(1).join('、')}。可用下方按钮选择。" width="560" height="188"></canvas>
+        </div>
+        <div class="room-tabs" role="tablist" aria-label="选择一步，回车进入">${controls}</div>
+        <div class="room-body" id="roomMessage" role="tabpanel" aria-live="polite" aria-labelledby="room${n}">${roomText(s, n, mission, issues)}</div>
+      </section>
+      <div class="room-keys">${icon('hand', 15)}<span>点选地点或左右滑动换站</span><span>方向键或 A / D 移动，回车进入。也可以直接点选地点。</span>
+       <span>所有步骤都能直接进入</span></div>
+      ${roomSummary(s, mission, cleared, issues)}`
+  const cv = $('roomStage'),
+    panel = $('roomMessage')
+  const tabs = [...document.querySelectorAll('[data-landing]')]
+  const scene = stationWalk.build(s, { cleared })
+  let target = scene.visitor(n),
+    x = target,
+    ctx,
+    last = -1,
+    move = 0,
+    dir = 1
+  function draw(t) {
+    const still = !islandMotion.enabled()
+    if (still) {
+      x = target
+      dir = 1
+    }
+    const dx = target - x
+    if (dx && t !== last) {
+      dir = dx < 0 ? -1 : 1
+      x += dir * min(abs(dx), max(13, ceil(abs(dx) * 0.235)))
+      move++
+      if (target === x) dir = 1
+    }
+    last = t
+    pan = scene.draw(ctx, t, x, n, target === x ? 0 : move % 4, dir)
+  }
+  function resize() {
+    const w = cv.getBoundingClientRect().width
+    const width = w < 460 ? 276 : w < 640 ? 336 : w < 780 ? 430 : 560
+    if (ctx && cv.width === width) return
+    cv.width = width
+    ctx = dockArt.paint(cv)
+    islandMotion.drop(cv)
+    islandMotion.register(cv, draw)
+  }
+  function enter() {
+    const start = panel.querySelector('.room-launch button')
+    if (start) start.click()
+  }
+  function select(k, focus = false) {
+    const j = Math.max(1, Math.min(7, k))
+    if (j !== n) {
+      n = j
+      target = scene.visitor(n)
+      move = 0
+      for (const [i, tab] of tabs.entries()) {
+        tab.setAttribute('aria-selected', String(i === n - 1))
+        tab.tabIndex = i === n - 1 ? 0 : -1
+      }
+      if (!islandMotion.enabled()) draw(last)
+      panel.setAttribute('aria-labelledby', 'room' + n)
+      panel.innerHTML = roomText(s, n, mission, issues)
+      history.replaceState(null, '', '#/' + tripRoute(s) + '/room/' + n)
+      harborSound.play('tap')
+    }
+    if (focus) tabs[n - 1].focus({ preventScroll: true })
+  }
+  function key(event) {
+    if (event.altKey || event.metaKey || event.ctrlKey || $('modal').open || event.defaultPrevented) return
+    if (
+      event.target.closest?.('input,select,textarea,button:not([data-landing]),a,summary,[contenteditable]')
+    )
+      return
+    const k = event.key
+    if (['ArrowRight', 'd', 'D'].includes(k)) select(n + 1, true)
+    else if (['ArrowLeft', 'a', 'A'].includes(k)) select(n - 1, true)
+    else if (k === 'Home') select(1, true)
+    else if (k === 'End') select(7, true)
+    else if (k === 'Enter' || k === ' ') {
+      if (!event.repeat) enter()
+    } else return
+    event.preventDefault()
+  }
+  for (const [i, tab] of tabs.entries())
+    tab.onclick = () => {
+      if (n === i + 1) enter()
+      else select(i + 1, true)
+    }
+  let tap
+  cv.onpointerdown = (e) => {
+    if (!e.isPrimary || e.button !== 0) return
+    tap = { x: e.clientX, y: e.clientY, id: e.pointerId }
+    cv.setPointerCapture?.(e.pointerId)
+  }
+  cv.onpointercancel = () => {
+    tap = null
+  }
+  cv.onpointerup = (e) => {
+    if (!tap || tap.id !== e.pointerId) return
+    const dx = e.clientX - tap.x,
+      dy = e.clientY - tap.y
+    tap = null
+    if (Math.abs(dy) > Math.max(26, Math.abs(dx))) return
+    if (Math.abs(dx) > 28) {
+      select(n + (dx < 0 ? 1 : -1))
+      return
+    }
+    const bounds = cv.getBoundingClientRect()
+    const x = pan + (cv.width * (e.clientX - bounds.left)) / bounds.width
+    const k = Math.floor(x / 80) + 1
+    if (k === n) enter()
+    else select(k)
+  }
+  resize()
+  const observer = typeof ResizeObserver === 'function' ? new ResizeObserver(resize) : null
+  observer?.observe(cv)
+  if (!observer) window.addEventListener('resize', resize)
+  document.addEventListener('keydown', key)
+  closeHarbor = () => {
+    islandMotion.drop(cv)
+    document.removeEventListener('keydown', key)
+    window.removeEventListener('resize', resize)
+    observer?.disconnect()
+  }
+}
+;
+// honor-art.js
+'use strict'
+// Twelve locally drawn emblems, each earned from a different kind of evidence.
+const honorCrest = (() => {
+  const { sheet, paint, colors } = dockArt
+  const { night, surf, foam, silver, beam, orange, red } = colors
+  const slate = '#254054',
+    gold = '#ffce74',
+    steel = '#548b95'
+  const ink = '#15283b',
+    sand = '#efbd6b',
+    bronze = '#b66941',
+    clay = '#7e433d',
+    paper = '#fff8d6',
+    copper = '#b35537',
+    blue = '#316880',
+    leaf = '#78d686',
+    wine = '#703a43',
+    sea = '#247f7c',
+    lime = '#94dfbe',
+    glass = '#8fd7e6',
+    moon = '#e4eddb',
+    teal = '#337769'
+  const cache = new Map()
+  function glyph(b, k) {
+    const { r, line, pt, oval, poly } = b
+    function cross(x, y, c, d = 2) {
+      r(x - d, y, d * 2 + 1, 1, c)
+      r(x, y - d, 1, d * 2 + 1, c)
+    }
+    function flag(x, y, c) {
+      r(x, y, 2, 15, sand)
+      pt(x, y - 1, paper)
+      poly([x + 2, y, x + 13, y + 3, x + 2, y + 7], c)
+      r(x + 2, y + 1, 3, 1, paper)
+    }
+    if (k === 0) {
+      oval(16, 15, 9, 9, sand)
+      oval(16, 15, 8, 8, ink)
+      oval(16, 15, 7, 7, teal)
+      for (const d of [-1, 1]) {
+        r(16, 15 + 6 * d, 1, 2, moon)
+        r(16 + 6 * d, 15, 2, 1, moon)
+      }
+      poly([10, 21, 13, 12, 22, 9, 18, 18], ink)
+      poly([10, 21, 14, 13, 18, 17], paper)
+      poly([14, 13, 22, 9, 18, 17], orange)
+      r(15, 14, 3, 3, ink)
+      pt(16, 15, sand)
+    }
+    if (k === 1) {
+      line(10, 20, 20, 10, ink, 4)
+      line(10, 20, 20, 10, glass, 3)
+      line(11, 21, 21, 11, paper)
+      oval(20, 11, 5, 5, glass)
+      oval(22, 9, 3, 3, ink)
+      line(21, 9, 23, 6, ink, 2)
+      oval(11, 21, 3, 3, blue)
+      oval(11, 20, 3, 3, glass)
+      r(10, 19, 2, 2, ink)
+      cross(10, 10, beam)
+      pt(22, 20, moon)
+    }
+    if (k === 2) {
+      flag(15, 6, orange)
+      poly([5, 23, 13, 14, 20, 14, 27, 23], glass)
+      poly([12, 16, 14, 14, 18, 14, 21, 17, 17, 18, 15, 17], paper)
+      poly([6, 23, 13, 18, 15, 20, 18, 17, 26, 23], teal)
+      r(6, 23, 21, 2, leaf)
+      pt(21, 9, sand)
+    }
+    if (k === 3) {
+      poly([6, 19, 8, 16, 21, 8, 25, 12, 11, 21, 6, 22], paper)
+      poly([11, 17, 19, 10, 23, 14, 12, 21], sand)
+      line(12, 18, 19, 12, bronze)
+      line(20, 10, 23, 13, red, 3)
+      r(6, 20, 2, 2, orange)
+      line(16, 21, 19, 23, leaf, 2)
+      line(19, 23, 24, 17, leaf, 2)
+      cross(9, 11, beam)
+    }
+    if (k === 4) {
+      r(15, 7, 2, 16, sand)
+      r(11, 22, 10, 2, sand)
+      r(6, 10, 20, 2, paper)
+      for (const x of [9, 22]) {
+        line(x, 11, x - 4, 17, silver)
+        line(x, 11, x + 4, 17, silver)
+        r(x - 4, 17, 9, 1, paper)
+        r(x - 3, 18, 7, 2, x === 9 ? orange : glass)
+      }
+      oval(16, 10, 2, 2, bronze)
+      pt(15, 9, beam)
+    }
+    if (k === 5) {
+      poly([13, 7, 19, 7, 19, 13, 25, 23, 23, 25, 8, 25, 7, 23, 13, 13], paper)
+      poly([14, 9, 18, 9, 18, 13, 23, 22, 22, 23, 10, 23, 9, 22, 14, 13], blue)
+      poly([10, 22, 13, 17, 20, 17, 23, 22, 22, 23, 11, 23], lime)
+      r(12, 7, 8, 2, glass)
+      cross(23, 9, beam)
+      pt(10, 12, foam)
+      pt(14, 19, paper)
+      r(16, 14, 2, 2, paper)
+    }
+    if (k === 6) {
+      for (const d of [-3, 0, 3]) {
+        const x = 16 + d * 2
+        r(x - 3, 13, 7, 9, ink)
+        r(x - 2, 14, 5, 7, d === 0 ? orange : surf)
+        r(x - 2, 14, 4, 1, foam)
+        r(x - 2, 20, 5, 1, steel)
+      }
+      line(6, 15, 11, 9, paper, 2)
+      line(12, 9, 20, 9, paper, 2)
+      line(17, 6, 21, 9, paper, 2)
+      line(17, 13, 21, 10, paper, 2)
+      r(7, 23, 18, 1, gold)
+    }
+    if (k === 7) {
+      r(9, 7, 14, 17, bronze)
+      r(9, 7, 12, 16, paper)
+      r(8, 6, 14, 3, sand)
+      r(8, 6, 12, 1, paper)
+      for (let i = 0; i < 3; i++) r(11, 11 + i * 3, i === 2 ? 3 : 7, 1, slate)
+      oval(21, 20, 5, 5, sea)
+      line(18, 19, 20, 21, paper, 2)
+      line(20, 21, 24, 17, paper, 2)
+    }
+    if (k === 8) {
+      r(10, 9, 12, 15, paper)
+      for (let j = 0; j < 12; j++) {
+        const x = j < 6 ? j : 11 - j
+        r(11 + x, 10 + j, 10 - 2 * x, 1, sea)
+      }
+      r(8, 7, 16, 3, bronze)
+      r(8, 7, 15, 2, sand)
+      r(8, 22, 16, 3, bronze)
+      r(8, 22, 16, 1, beam)
+      poly([11, 21, 16, 17, 21, 21], gold)
+      poly([13, 12, 19, 12, 16, 15], sand)
+      r(16, 15, 1, 5, beam)
+      cross(23, 13, moon, 1)
+    }
+    if (k === 9) {
+      for (const [x, y] of [
+        [9, 19],
+        [22, 19],
+        [16, 8],
+      ])
+        line(16, 15, x, y, moon, 2)
+      for (const [x, y, c] of [
+        [9, 20, surf],
+        [22, 20, orange],
+        [16, 8, gold],
+        [16, 15, paper],
+      ]) {
+        oval(x, y, 4, 4, ink)
+        oval(x, y, 3, 3, c)
+        pt(x - 1, y - 1, paper)
+      }
+      cross(7, 12, foam, 1)
+      cross(23, 11, foam, 1)
+    }
+    if (k === 10) {
+      r(13, 8, 7, 4, gold)
+      r(14, 8, 2, 4, paper)
+      poly([10, 9, 16, 4, 23, 9], orange)
+      r(11, 12, 11, 2, blue)
+      r(13, 13, 7, 9, paper)
+      r(12, 21, 9, 3, paper)
+      r(13, 15, 7, 3, red)
+      r(10, 23, 13, 1, blue)
+      for (let i = 0; i < 3; i++) {
+        r(6 + i * 2, 23 + i, 8, 1, surf)
+        r(18 + i, 23 + i, 6, 1, glass)
+      }
+      r(8, 10, 4, 1, beam)
+      r(21, 10, 5, 1, beam)
+    }
+    if (k === 11) {
+      oval(16, 15, 9, 9, surf)
+      oval(16, 15, 7, 7, blue)
+      poly([10, 11, 15, 9, 18, 10, 15, 13, 14, 17, 9, 14], leaf)
+      poly([18, 15, 22, 13, 21, 18, 17, 21], lime)
+      line(7, 20, 24, 9, bronze, 2)
+      line(7, 20, 24, 9, paper)
+      cross(9, 20, beam, 2)
+      cross(22, 10, beam, 3)
+    }
+  }
+  function make(k, earned) {
+    const cv = sheet(32, 36),
+      b = paint(cv)
+    const { r, pt, oval, line, poly } = b
+    const accent = [teal, blue, wine, copper][k % 4]
+    const shape = (x, y, c) => {
+      r(x + 6, y, 20, 30, c)
+      r(x + 3, y + 2, 26, 26, c)
+      r(x + 1, y + 5, 30, 20, c)
+    }
+    // A stepped brass rim and two stitched fabric tails.
+    poly([7, 22, 25, 22, 28, 35, 20, 32, 16, 36, 12, 32, 4, 35], ink)
+    poly([8, 25, 24, 25, 26, 33, 20, 30, 16, 34, 12, 30, 6, 33], accent)
+    r(9, 29, 2, 2, gold)
+    r(22, 29, 2, 2, gold)
+    shape(0, 1, ink)
+    shape(0, 0, ink)
+    for (const [d, c] of [
+      [0, bronze],
+      [1, sand],
+      [2, ink],
+    ]) {
+      r(7 + d, 1 + d, 18 - d * 2, 28 - d * 2, c)
+      r(4 + d, 3 + d, 24 - d * 2, 24 - d * 2, c)
+      r(2 + d, 6 + d, 28 - d * 2, 18 - d * 2, c)
+    }
+    r(10, 1, 11, 1, paper)
+    r(4, 3, 6, 1, paper)
+    oval(16, 15, 12, 12, accent)
+    oval(16, 15, 11, 11, ink)
+    oval(16, 16, 10, 10, slate)
+    for (const [x, y] of [
+      [5, 5],
+      [26, 5],
+      [5, 24],
+      [26, 24],
+    ]) {
+      pt(x, y, clay)
+      pt(x, y - 1, moon)
+    }
+    glyph(b, k)
+    if (!earned) {
+      const map = b.c.getImageData(0, 0, 32, 36)
+      const p = map.data
+      for (let i = 0; i < p.length; i += 4) {
+        const gray = p[i] * 0.22 + p[i + 1] * 0.66 + p[i + 2] * 0.12
+        p[i] = gray * 0.59 + 68
+        p[i + 1] = gray * 0.59 + 83
+        p[i + 2] = gray * 0.57 + 82
+      }
+      b.c.putImageData(map, 0, 0)
+    }
+    return cv.toDataURL()
+  }
+  return (k, earned = true, size = 62) => {
+    const code = k + (earned ? 0 : 20)
+    if (!cache.has(code)) cache.set(code, make(k, earned))
+    return `<img class="honor-crest" alt="" width="${size}" height="${Math.round(size * 1.125)}" src="${cache.get(code)}">`
+  }
+})()
+;
+// honors.js
+'use strict'
+// Distinguish the latest performance (used for review) from proof that
+// was obtained in a past session. Reopening a question never grants credit.
+const honorRanks = [
+  [0, '见习员'],
+  [1, '勘察员'],
+  [4, '测绘员'],
+  [12, '领航员'],
+  [28, '航线设计师'],
+  [60, '远航队长'],
+  [110, '首席领航员'],
+  [161, '全岛领航员'],
+]
+function honorStats() {
+  const known = skills.filter((s) => !s.custom)
+  const passed = known.filter((s) => s.qs.every((q) => stat(q).best))
+  const independent = (sub) => passed.filter((s) => s.sub === sub).length
+  const route = honorRanks.filter(([n]) => n <= passed.length).length - 1
+  const first = known.filter((s) => stat(s.qs[0]).best)
+  const ids = Object.keys(islandMissions)
+  const work = ids.filter((id) => db.voyages[id]?.operation?.solo)
+  const fixed = known
+    .flatMap((s) => [...s.qs, s.transfer].filter(Boolean))
+    .filter((q) => stat(q).corrected || (stat(q).miss > 0 && stat(q).independent))
+  const pairs = Object.keys(db.pairs).filter((id) => db.pairs[id].best === 3 && comparisons[id])
+  const labs = experimentsList
+    .map((_, i) => i)
+    .filter((i) => {
+      const test = db.benches[i]?.test
+      return db.practicalDone[i] && test && (test.passed || test.choice === benchChecks[i].key)
+    })
+  const matched = ids.filter((id) => !!db.voyages[id]?.passedPaper)
+  const papers = Object.keys(db.originals).filter(
+    (k) => pastItems[k] && db.originals[k].attempts > db.originals[k].miss
+  )
+  const week = known.filter(
+    (s) =>
+      s.transfer &&
+      (stat(s.transfer).spaced || (stat(s.transfer).independent && stat(s.transfer).day >= firstSeen(s) + 7))
+  )
+  const combined = Object.keys(db.cases).filter((k) => !!caseFiles[k] && db.cases[k].solo === 12)
+  const places = islandPanorama.keys.filter((id) => !!db.voyages[id]?.operation)
+  const both = Math.min(independent('P'), independent('C'))
+  const samples = [
+    [4, first, '读懂条件', '在 4 个不同考点，独立答对第 1 题。'],
+    [1, work, '独立调试', '不用操作提示，完成 1 处装置的调试。'],
+    [1, passed, '独立过关', '同一关的 4 道分阶题都曾独立答对。'],
+    [1, fixed, '订正有方', '将一道答错或跳过的训练题独立做对。'],
+    [1, pairs, '辨别模型', '在同一轮真题对读里，答对两道判断和最后的变式。'],
+    [1, labs, '实验求证', '完成一项实验模拟，并答对该实验的考场追问。'],
+    [1, matched, '迁移应用', '独立完成同一真题的关键一步和变式。两问均为教学改编。'],
+    [3, papers, '原卷实战', '在真题实战中，完整答对 3 道不同的原卷选择题。'],
+    [1, week, '隔周再会', '初练满 7 天后，独立答对同一考点的新情境题。'],
+    [1, combined, '跨章贯通', '在一组跨章综合题中，不用提示拿到全部 12 分。'],
+    [4, places, '归航港复明', '完成货站、断桥、灯塔和反应塔的 4 项操作。'],
+    [2, both, '理化并进', '物理、化学各有 2 个考点的 4 道分阶题都曾独立答对。'],
+  ]
+  const medals = samples.map(([total, values, title, desc], index) => {
+    const count = typeof values === 'number' ? values : values.length
+    return { index, total, values, title, desc, count, earned: count >= total }
+  })
+  const badge = typeof db.traveler.badge === 'number' ? medals[db.traveler.badge] : null
+  return {
+    medals,
+    route,
+    rank: honorRanks[route][1],
+    passed: passed.length,
+    first,
+    places,
+    independent,
+    earned: medals.filter((row) => row.earned).length,
+    pin: badge?.earned ? badge.index : undefined,
+  }
+}
+function honorAction(row, plan) {
+  const sub = ss(),
+    site = plan.map((a) => a.s).find((s) => islandMissions[s.id] && !tripSaved(s)?.operation?.solo)
+  const aim = plan.find(({ finished }) => !finished)?.s || plan[0].s
+  const learn = (s) => (islandMissions[s.id] ? 'go:' + tripRoute(s, 6) : 'learn:' + s.id)
+  const n = row.index
+  if (n === 0) {
+    const fresh = plan.find(({ s }) => !stat(s.qs[0]).best)?.s
+    return fresh ? ['练第一题', 'retry:' + fresh.qs[0].key] : ['选择关卡', 'go:course']
+  }
+  if (n === 1) return site ? ['去操作', 'go:' + tripRoute(site, 2)] : ['查看现场', 'go:world/' + sub]
+  if (n === 2) return ['练习本关', learn(aim)]
+  if (n === 3) return ['看错题本', 'go:errors/open/' + sub]
+  if (n === 4) return ['真题对读', 'go:pairs/' + sub]
+  if (n === 5) return ['进入实验室', 'go:lab/experiments/' + sub]
+  if (n === 6) {
+    const chosen = plan
+      .map((a) => a.s)
+      .find((s) => islandMissions[s.id] && Object.keys(tripPapers(s)).length && !tripSaved(s)?.passedPaper)
+    return chosen ? ['做变式', 'go:' + tripRoute(chosen, 7)] : ['查看现场', 'go:world/' + sub]
+  }
+  if (n === 7) return ['原卷选练', sheetAct('')]
+  if (n === 8) return ['复习日程', 'go:review']
+  if (n === 9) return ['跨章综合', 'go:cases/' + sub]
+  if (n === 10) return ['回到港口', 'go:world/' + sub]
+  return ['选择关卡', 'go:course']
+}
+function honorExample(row) {
+  const { values, index } = row
+  if (!row.count || index === 11) return ''
+  const link = (name, act) => btn(`<span>${esc(name)}</span>${icon('right', 14)}`, act, 'text')
+  const id = values[0]
+  if (index === 0 || index === 2 || index === 8) return link(id.name, 'go:lesson/' + id.id)
+  if (index === 1 || index === 10) return link(islandMissions[id].title, 'go:' + tripRoute(bySkill[id]))
+  if (index === 3) return link(id.s.name, 'go:lesson/' + id.s.id)
+  if (index === 4) return link(comparisons[id].title, 'go:pairs/' + id[0] + '/' + id)
+  if (index === 5) return link(experimentsList[id][1], 'go:lab/experiment/' + id)
+  if (index === 6) {
+    const item = pastItems[db.voyages[id].passedPaper]
+    return item ? link(examLabel(item), itemAct(item)) : ''
+  }
+  if (index === 7) return link(examLabel(pastItems[id]), itemAct(pastItems[id]))
+  if (index === 9) return link(caseFiles[id].title, casePath(caseFiles[id]))
+  return ''
+}
+function honorBar(stats) {
+  const next = honorRanks[stats.route + 1]
+  return `<section class="honor-header">
+      <div class="honor-picture"><canvas id="honorDeck" width="300" height="148" role="img" aria-label="你的角色和领航员在海港的栈桥上"></canvas>
+      ${islandMotion.control()}</div>
+      <div class="honor-stats">
+        <div class="honor-id"><span data-tex-skip>${esc(tripName())}</span>
+        ${stats.pin !== undefined ? honorCrest(stats.pin, true, 28) : ''}
+        ${btn(icon('pen', 16), 'go:tailor', 'text', 'aria-label="更改角色"')}</div>
+        <h2>${stats.rank}</h2>
+        <p>独立通过 ${stats.passed} 关　·　物理 ${stats.independent('P')}　化学 ${stats.independent('C')}</p>
+        <progress value="${stats.passed}" max="${next?.[0] || 161}" aria-label="角色成长"></progress>
+        <small>${next ? `再独立通过 ${next[0] - stats.passed} 关，成为${next[1]}` : '两科所有分阶训练都曾独立完成'}</small>
+      </div>
+    </section>`
+}
+function paintHonor(stats) {
+  const cv = $('honorDeck'),
+    b = dockArt.paint(cv)
+  const pic = islandPanorama.build(316, 223, {
+    arrival: true,
+    look: tripLook(),
+    call: true,
+    flags: portFlags(),
+  })
+  const film = dockArt.paint(dockArt.sheet(316, 223))
+  islandMotion.register(cv, (t) => {
+    pic.scene(film, t)
+    b.layer(film.cv, -8, -70)
+  })
+  closeHarbor = () => islandMotion.drop(cv)
+}
+function honorTile(row, stats, plan) {
+  const { index, earned, title, desc, total, count } = row
+  const pinned = stats.pin === index
+  const cta = earned ? null : honorAction(row, plan)
+  const evidence = earned ? honorExample(row) : ''
+  const state = earned
+    ? index === 11
+      ? `物理 ${stats.independent('P')} · 化学 ${stats.independent('C')}`
+      : [
+          '已达到',
+          '已调试',
+          '独立通过',
+          '已订正',
+          '已完成',
+          '已完成',
+          '已通过',
+          '答对',
+          '已通过',
+          '满分',
+          '已修复',
+        ][index] +
+        ' ' +
+        count +
+        ' ' +
+        ['关', '处', '关', '题', '组', '项', '关', '题', '关', '组', '处'][index]
+    : `${count} / ${total}`
+  return `<article class="honor-item${earned ? ' unlocked' : ''}${pinned ? ' pinned' : ''}">
+      <div class="honor-mark">${honorCrest(index, earned, 52)}
+       <div><h3>${esc(title)}</h3><small>${earned ? icon('check', 14) : ''}${state}</small></div>
+      </div>
+      <p>${esc(desc)}</p>
+      <div class="honor-actions">
+       ${
+         earned
+           ? btn(
+               icon('pin', 15) + (pinned ? '已佩戴' : '佩戴'),
+               'setCrest:' + index,
+               'text',
+               `aria-label="${pinned ? '摘下' : '佩戴'}${esc(title)}徽章" aria-pressed="${pinned}"`
+             )
+           : btn(cta[0] + icon('right', 14), cta[1], 'text muted')
+       }
+       ${evidence ? `<div class="honor-example">${evidence}</div>` : ''}
+      </div>
+    </article>`
+}
+handlers.setCrest = (id) => {
+  const stats = honorStats()
+  if (!stats.medals[+id]?.earned) return
+  if (stats.pin === +id) delete db.traveler.badge
+  else db.traveler.badge = +id
+  save()
+  harborSound.play('good')
+  render(false)
+  document.querySelector('[data-act="setCrest:' + id + '"]')?.focus({ preventScroll: true })
+}
+pages.honors = () => {
+  const stats = honorStats(),
+    plan = lessonPlan()
+  $('app').innerHTML = `<div class="lessontrail">
+      ${btn(icon('back', 17) + '学习台', 'go:home', 'text muted')}
+      ${btn(icon('map', 17) + '海岛探索', 'go:world/' + ss(), 'text')}</div>
+      ${honorBar(stats)}
+      <div class="honor-title"><h1>能力成就</h1><b>${stats.earned} / ${stats.medals.length}</b>
+        <details><summary>${icon('bulb', 16)}如何计算${icon('down', 14)}</summary>
+         <p>每关的 4 道分阶题都至少独立答对一次，就计入角色成长。看过提示的那次不算。纸笔题按得分点自评。两科共用一份档案。</p>
+         <p>成就保留已经取得的成绩。之后做错，复习日程仍会按最近的表现安排订正。重复刷同一题不会增加题数。</p></details>
+      </div>
+      <div class="honor-list">${stats.medals.map((r) => honorTile(r, stats, plan)).join('')}</div>`
+  paintHonor(stats)
+}
+;
+// quest.js
+'use strict'
+// Each stage is a deep link. A learner can go straight to practice or a
+// past paper and return to a single point of difficulty without losing work.
+function voyageNav(s, n) {
+  return `<div class="quest-heading"><h1>${esc(s.name)}</h1><div>
+      ${btn(icon('map', 16) + '<span>现场地图</span>', 'go:' + tripRoute(s), 'text', 'aria-label="现场地图" title="现场地图"')}
+      ${btn(icon('book', 16) + '<span>知识讲解</span>', 'go:lesson/' + s.id, 'text', 'aria-label="知识讲解" title="知识讲解"')}
+      ${journalButton(s.id)}
+    </div></div>
+    <div class="quest-stops" role="group" aria-label="学习步骤，可直接进入任一步">
+    ${tripSteps
+      .slice(1)
+      .map((name, i) => {
+        const step = i + 1,
+          done = tripDone(s, step)
+        return btn(
+          `<span>${done ? icon('check', 14) : step}</span>${name}`,
+          'go:' + tripRoute(s, step),
+          done ? 'stamped' : '',
+          `aria-label="第 ${step} 步，${name}${done ? '，已完成' : ''}" ${n === step ? 'aria-current="step"' : ''}`
+        )
+      })
+      .join('')}</div>`
+}
+function tripWhere(s, n, i) {
+  return `go:${tripRoute(s, n, i)}`
+}
+function tripStop(s, n, block) {
+  const person = tripNPC(s)
+  const heading = esc(typeof block.title === 'function' ? block.title() : block.title)
+  const lead = esc(block.lead)
+  return `<header class="quest-intro">
+      ${tripMode() === 'explore' ? `<div class="trip-face" title="${esc(islandCrew[person].join(' · '))}">${dockArt.face(person, 52)}</div>` : ''}
+      <div><h2>${heading}</h2>${lead ? `<p>${lead}</p>` : ''}</div>
+    </header>`
+}
+function markQuestSteps(s, n) {
+  const nav = document.querySelector('.quest-stops')
+  if (!nav) return
+  for (const [i, b] of [...nav.children].entries()) {
+    if (b.classList.contains('stamped') === tripDone(s, i + 1)) continue
+    const marked = b.classList.toggle('stamped')
+    b.setAttribute('aria-label', `第 ${i + 1} 步，${tripSteps[i + 1]}${marked ? '，已完成' : ''}`)
+    b.firstElementChild.innerHTML = marked ? icon('check', 14) : String(i + 1)
+  }
+}
+function stationAction(s, n) {
+  if (n === 7) return action('返回现场', 'go:' + tripRoute(s), 'map')
+  const name = n === 5 ? '独立训练' : n === 6 ? '真题挑战' : tripSteps[n + 1]
+  return action('下一步 · ' + name, tripWhere(s, n + 1))
+}
+function questOperation(s, mission) {
+  const block = mission.operate,
+    v = tripState(s),
+    mode = tripMode()
+  $('questPage').innerHTML = tripStop(s, 2, block) + `<div id="questDevice"></div><div id="questExit"></div>`
+  const el = $('questDevice'),
+    exit = $('questExit')
+  function end(focus = false) {
+    const success = v.operation
+    exit.innerHTML = `
+         <div class="quest-operation-exit ${success ? 'done' : ''}">
+         ${
+           success
+             ? `<div role="status">${icon('check', 20)}<span><b>${focus ? '任务完成' : '已完成操作'}</b>${success.note && !block.mount.spec ? `<small>${esc(success.note)}</small>` : ''}</span></div>${stationAction(s, 2)}`
+             : `<div>${icon('flag', 17)}<span>${esc(mission.brief)}</span></div>${btn('先看规律' + icon('right', 15), tripWhere(s, 3), 'text')}`
+         }
+         </div>`
+  }
+  end()
+  let alive = true,
+    finished = false
+  const active = () => alive && el.isConnected
+  const ctx = {
+    reduced: !islandMotion.enabled(),
+    active,
+    mode,
+    done: !!v.operation,
+    sound: (name) => {
+      if (active()) harborSound.play(name)
+    },
+    complete(note = '', help = false) {
+      if (!active() || finished) return
+      finished = true
+      v.operation = {
+        day: today(),
+        note: typeof note === 'string' ? note.slice(0, 120) : '',
+        solo: !help || !!v.operation?.solo,
+      }
+      logStudy('mission', !help, 1, s.sub)
+      save()
+      end(true)
+      markQuestSteps(s, 2)
+    },
+    saved: v.controls ? JSON.parse(JSON.stringify(v.controls)) : null,
+    save(obj) {
+      if (!active() || !obj || typeof obj !== 'object' || Array.isArray(obj)) return
+      const raw = JSON.stringify(obj)
+      if (raw.length > 1536 || raw === JSON.stringify(v.controls)) return
+      v.controls = JSON.parse(raw)
+      save()
+    },
+  }
+  const cleanup = block.mount(el, ctx)
+  closeHarbor = () => {
+    alive = false
+    if (typeof cleanup === 'function') cleanup()
+  }
+}
+function missionQuestion(q) {
+  return {
+    q,
+    prompt: q.text,
+    options: q.type === 'pick' ? q.ans : null,
+    answer: q.type === 'number' ? q.ans : undefined,
+    unit: q.unit,
+    decimals: q.decimals,
+    why: q.solution,
+    hints: [q.hint],
+    caption: stages[q.level] || '迁移',
+  }
+}
+function missionSet(s, n, request) {
+  if (n === 6) {
+    const transfer = s.transfer && firstSeen(s) + 7 <= today()
+    const qs = transfer ? [...s.qs, s.transfer] : s.qs
+    return {
+      title: '独立训练',
+      steps: qs.map(missionQuestion),
+      lead: transfer
+        ? '前四题检验本关，第五题是相隔至少一周的新情境。'
+        : '四道题从识别条件到独立应用。需要帮助时可以看提示，进度与分阶训练互通。',
+      figure: (i, done) => solvedGraphic(qs[i], done),
+    }
+  }
+  if (n !== 7) return islandMissions[s.id][tripKeys[n]]
+  const v = tripState(s)
+  let key = v.paper?.key
+  // A pinned source or an unfinished attempt is stable, even if the
+  // ranking changes. Starting a new round after two independent answers
+  // should offer the best remaining paper.
+  if (request && Object.hasOwn(tripPapers(s), request)) key = request
+  else if (v.paper?.drill && v.paper.variant && request === undefined)
+    key =
+      examMatches(s, { playable: true }).find((m) => {
+        if (m.item.key === v.paper.key) return false
+        return ![0, 1].every((j) => tripTask(s, 7, j, m.item.key)?.solo)
+      })?.item.key || key
+  const bound = key && Object.hasOwn(tripPapers(s), key)
+  const match = examMatches(s, { playable: true, items: bound ? [pastItems[key]] : undefined, limit: 1 })[0]
+  if (!match) return null
+  const { item, drill, variant } = match
+  if (v.paper?.key !== item.key)
+    v.paper = {
+      key: item.key,
+      started: !!(tripTask(s, n, 0, item.key)?.tries || tripTask(s, n, 1, item.key)?.tries),
+      drill: !!tripTask(s, n, 0, item.key)?.solo,
+      variant: !!tripTask(s, n, 1, item.key)?.solo,
+    }
+  return {
+    title: match.goal,
+    lead: '先做原题的关键一步，再换一个条件独立判断。两问为教学改编，原题成绩单独记录。',
+    match,
+    key: item.key,
+    steps: [drill, variant],
+    figure: (i, done) => figureFrame(examMissionArt(item, i === 1, done, s.id) || '', '放大挑战图示'),
+  }
+}
+function missionOrigin(s, block) {
+  if (!block.match) return ''
+  const { item, level, reason, needs, outside } = block.match
+  const options = examMatches(s, { playable: true }).filter((match) => match.item !== item)
+  return `<div class="quest-origin">
+      ${btn(icon('sheet', 16) + esc(examLabel(item)) + ' · 看原题' + icon('right', 14), itemAct(item), 'text')}
+      <details><summary>选题依据${options.length ? '与换题' : ''}${icon('down', 14)}</summary>
+      <p>${esc(reason)}</p>
+      ${needs.length ? `<div class="quest-links">${needs.map((a) => btn(icon('book', 15) + esc(a.name), 'go:lesson/' + a.id, 'text')).join('')}</div>` : ''}
+      <small>当前两问 · ${['', '基础判断', '模型应用', '综合迁移'][level]}${outside.length ? '　整题另含 ' + esc(outside.map((a) => a.name).join('、')) : ''}</small>
+      ${options.map((other) => btn(`<span>${esc(examLabel(other.item))} · ${['', '基础判断', '模型应用', '综合迁移'][other.level]}<small>${esc(other.goal)}</small></span>${icon('arrow', 16)}`, 'go:' + tripRoute(s, 7, 0, other.item.key), 'quest-swap')).join('')}</details>
+    </div>`
+}
+function tripTally(s, n, block, i) {
+  const q = block.steps[i].q
+  if (q) return won(q) ? 2 : stat(q).attempts ? 1 : 0
+  const row = tripTask(s, n, i, block.key)
+  if (!row) return 0
+  return (n === 7 ? row.solo : row.passed) ? 2 : row.tries ? 1 : 0
+}
+function tripResume(s, n, block, pref) {
+  const list = block.steps
+  if (Number.isInteger(pref) && pref >= 0 && pref < list.length) return pref
+  const v = tripState(s)
+  const underWay = (i) => tripTally(s, n, block, i) !== 2
+  if (v.stage === n && v.spot < list.length) {
+    const row = tripTask(s, n, v.spot, block.key)
+    if (row?.result === 'grading' || (!row?.result && (row?.value != null || row?.hints))) return v.spot
+  }
+  if (n === 6 && complete(s) && list.length === 5 && due(s.transfer)) return 4
+  if (v.stage === n && v.spot < list.length && underWay(v.spot)) return v.spot
+  if (n === 6 && tripMode() === 'sprint') {
+    const q = list.findIndex(({ q }) => missed(q) || stat(q).help || due(q))
+    if (q >= 0) return q
+    for (let j = list.length - 1; j >= 0; j--) if (underWay(j)) return j
+  }
+  return Math.max(
+    0,
+    list.findIndex((_, j) => underWay(j))
+  )
+}
+function tripIndex(s, n, block, i) {
+  if (block.steps.length <= 1) return ''
+  return `<div class="quest-index" role="group" aria-label="本步小题">${block.steps
+    .map((a, j) => {
+      const tally = tripTally(s, n, block, j),
+        name = n === 6 ? a.caption : n === 7 ? ['关键一步', '变式迁移'][j] : '第 ' + (j + 1) + ' 问'
+      return btn(
+        `${tally === 2 ? icon('check', 14) : ''}${esc(name)}`,
+        'go:' + tripRoute(s, n, j, block.key),
+        tally === 2 ? 'clear' : tally === 1 ? 'retry' : '',
+        `aria-label="${esc(name)}${['', '，待独立重试', '，已完成'][tally]}" aria-pressed="${j === i}"`
+      )
+    })
+    .join('')}</div>`
+}
+function missionTip(s, n, i) {
+  const entry = db.journal[s.id]
+  if (!entry || entry.day >= today()) return ''
+  return `<details class="quest-yesterday"><summary>${icon('note', 16)}${dayStamp(entry.day)} 的你留下了一条提醒${icon('down', 15)}</summary>
+      <p data-tex-skip>${esc(entry.text)}</p>${journalButton(s.id)}</details>`
+}
+function missionEmpty(s) {
+  const items = examMatches(s, { limit: 3 })
+  return (
+    tripStop(s, 7, {
+      title: '对照真题，找出解题入口',
+      lead: '先从题干里圈出能使用本关方法的条件，再到原卷中验证。',
+    }) +
+    (items.length
+      ? items
+          .map(({ item, goal, role }) =>
+            btn(
+              `<span>${esc(examLabel(item))} · ${role}<small>${esc(goal)}</small></span>${icon('arrow')}`,
+              itemAct(item),
+              'quest-swap'
+            )
+          )
+          .join('')
+      : blank('样本暂无对应原题', '可以先用本关综合题检验方法。', '独立训练', tripWhere(s, 6)))
+  )
+}
+pages.quest = (id, step, part, key) => {
+  const s = Object.hasOwn(bySkill, id) ? bySkill[id] : null
+  if (!s) return jump('course', true)
+  const mission = islandMissions[s.id]
+  if (!mission) return jump('lesson/' + id, true)
+  const n = /^[1-7]$/.test(step) ? +step : 0
+  if (!n) return questRoom(s, mission, step === 'room' && /^[1-7]$/.test(part) ? +part : 0)
+  // Choosing a free scene beyond school progress must leave the plan alone.
+  if (!db.scope[s.sub] && !scopeContains(s.code, s.sub)) db.scope[s.sub] = currentScope(s.sub)
+  const v = tripState(s)
+  let preferred
+  if (key) {
+    try {
+      preferred = decodeURIComponent(key)
+    } catch {
+      /* Use the saved source. */
+    }
+  }
+  const block = n !== 2 ? missionSet(s, n, preferred) : null
+  const i = block ? tripResume(s, n, block, Number(part) - 1) : 0
+  delete v.shelved
+  Object.assign(v, { stage: n, spot: i, visited: Date.now() })
+  // Keep an implicit 'continue' route stable when switching modes or
+  // reopening the page. A new visit from the map can choose another paper.
+  if (block && (!part || String(i + 1) !== part || (block.key && block.key !== preferred))) {
+    const path = tripRoute(s, n, i, block.key)
+    history.replaceState(history.state, '', '#/' + path)
+    args = path.split('/').slice(1)
+  }
+  save()
+  $('app').innerHTML =
+    voyageNav(s, n) + `<section class="quest-paper ${tripMode()} step${n}" id="questPage"></section>`
+  if (n === 2) return questOperation(s, mission)
+  if (!block) {
+    $('questPage').innerHTML = missionEmpty(s)
+    return
+  }
+  questSession(s, n, block, i)
+}
+function tripCases(sub = ss()) {
+  const tasks = []
+  for (const [id, v] of Object.entries(db.voyages)) {
+    const s = bySkill[id],
+      site = islandMissions[id]
+    if (!site || s.sub !== sub) continue
+    for (const [key, row] of Object.entries(v.tasks)) {
+      if (!row.weak) continue
+      const [part, paper] = key.split('@')
+      const [n, i] = part.split('.').map(Number)
+      if (n === 6) continue
+      const linked = paper ? tripPapers(s)[paper] : null
+      const block = site[tripKeys[n]]
+      const task = linked ? linked[i ? 'variant' : 'drill'] : block?.steps?.[i]
+      if (!task) continue
+      tasks.push({
+        key: id + '-' + key,
+        code: s.code,
+        day: row.day,
+        kind: '探索委托',
+        title: s.name,
+        s,
+        task,
+        note: linked
+          ? examLabel(linked.item) + ' · ' + task.caption
+          : typeof block.title === 'function'
+            ? block.title()
+            : block.title,
+        text: task.prompt,
+        quest: true,
+        stage: n,
+        spot: i,
+        source: paper,
+        act: 'tripRecover:' + id + ':' + key,
+      })
+    }
+  }
+  return tasks.sort((a, b) => b.day - a.day)
+}
+handlers.tripRecover = (id, key) => {
+  const s = bySkill[id]
+  const row = s && tripSaved(s)?.tasks?.[key]
+  if (!row) return
+  const [part, paper] = key.split('@'),
+    [n, i] = part.split('.').map(Number)
+  if (row.result && row.result !== 'grading') {
+    delete row.result
+    delete row.order
+    delete row.value
+    row.hints = 0
+    row.help = false
+    row.time = 0
+    save()
+  }
+  jump(tripRoute(s, n, i, paper))
+}
+function tripReminder(entry) {
+  const npc = tripNPC(entry.s)
+  const text = tripMode() === 'explore' ? tripSpeak(npc, entry.note) : `<h3>${esc(entry.note)}</h3>`
+  return `<div class="quest-commission">${text}
+      <p class="folio-stem">${esc(entry.text)}</p>
+      <p class="muted">回到现场看题图，独立答对后移出本页。</p>
+      <div class="actions">${action('回到这一步', entry.act)}${returnToSource(entry)}</div>
+    </div>`
+}
+;
+// quest-session.js
+'use strict'
+// The answer sheet is local to one task. Navigation, a new tab and a page
+// reload must never reshuffle an unfinished choice or erase use of a hint.
+function questSession(s, n, block, i) {
+  const v = tripState(s),
+    node = $('questPage'),
+    step = block.steps[i],
+    q = step.q
+  const key = tripQuestionKey(n, i, block.key)
+  const old = v.tasks[key]
+  // Ordinary practice and the island record the same question. A new
+  // due date or a more recent ordinary attempt closes the previous review
+  // without losing work that is still being edited or self-marked.
+  if (
+    q &&
+    old?.result &&
+    old.result !== 'grading' &&
+    (old.attempt !== stat(q).attempts || (old.day < today() && due(q)))
+  )
+    delete v.tasks[key]
+  const row = (v.tasks[key] ??= {})
+  const written = q?.type === 'written',
+    options = step.options,
+    unit = step.unit || ''
+  const numeric = !options && !written
+  const hints = step.hints || []
+  const mode = tripMode()
+  const gradeKey = step.key ?? 0
+  const final = () => ['correct', 'shown'].includes(row.result)
+  const reviewing = () => final() || row.result === 'grading'
+  const editable = () => !row.result
+  const answered = () =>
+    options
+      ? Number.isInteger(row.value) && row.value >= 0 && row.value < options.length
+      : written
+        ? true
+        : !!String(row.value ?? '').trim()
+  const canPass = () => (n !== 7 ? tripTally(s, n, block, i) === 2 : row.solo)
+  const cmd = (name, label, cls = 'btn', attr = '') =>
+    `<button type="button" class="${cls}" data-quest="${name}" ${attr}>${label}</button>`
+  function arrange() {
+    if (
+      options &&
+      (!Array.isArray(row.order) ||
+        row.order.length !== options.length ||
+        new Set(row.order).size !== options.length ||
+        row.order.some((a) => !Number.isInteger(a) || a < 0 || a >= options.length))
+    )
+      row.order = shuffle(options.map((_, j) => j))
+  }
+  arrange()
+  save()
+  const shape = () => (written ? '纸笔自评' : options ? '单项选择' : '数值填空')
+  let clockId, started
+  function seconds() {
+    return Math.max(
+      0,
+      Math.min(86400, (Number(row.time) || 0) + (started == null ? 0 : (performance.now() - started) / 1000))
+    )
+  }
+  function timeLabel() {
+    const display = $('questClock')
+    if (display) display.textContent = elapsed(seconds())
+  }
+  function pause() {
+    if (started != null) {
+      row.time = Math.round(seconds() * 10) / 10
+      started = null
+    }
+    clearInterval(clockId)
+  }
+  function start() {
+    if (!editable() || document.hidden || started != null) return
+    started = performance.now()
+    if (mode === 'sprint') clockId = setInterval(timeLabel, 1000)
+  }
+  function visibility() {
+    if (document.hidden) {
+      pause()
+      save()
+    } else start()
+  }
+  function drawing() {
+    if (q || n === 7) return block.figure(i, reviewing())
+    const raw = typeof block.figure === 'function' ? block.figure(i, reviewing()) : block.figure
+    return figureFrame(raw || '')
+  }
+  function input() {
+    if (options)
+      return `<div class="quest-choices" role="group" aria-label="选择答案">${row.order
+        .map((a, j) => {
+          const chosen = row.value === a,
+            letter = 'ABCDEFGH'[j]
+          const ok = reviewing() && a === gradeKey,
+            err = row.result && chosen && a !== gradeKey
+          const tone = ok ? 'right' : err ? 'wrong' : chosen ? 'selected' : ''
+          return cmd(
+            'pick' + j,
+            `<b>${letter}</b><span>${esc(options[a])}</span>${ok ? icon('check', 18) : err ? icon('x', 17) : ''}`,
+            'quest-choice ' + tone,
+            `aria-pressed="${chosen}" aria-keyshortcuts="${letter} ${j + 1}"${!editable() ? ' disabled' : ''}`
+          )
+        })
+        .join('')}</div>`
+    if (written) {
+      if (reviewing())
+        return `<div class="quest-rubric">
+          ${row.value ? `<div class="quest-script"><small>你的作答</small><p data-tex-skip>${esc(row.value)}</p></div>` : ''}
+          <b>${final() ? '得分点核对' : '逐项核对，勾选自己写出的得分点'}</b>
+          ${q.ans.points
+            .map(
+              (text, j) => `<label>
+            <input type="checkbox" value="${j}" ${row.points?.includes(j) ? 'checked' : ''} ${final() ? 'disabled' : ''}>
+            <span>${esc(text)}</span></label>`
+            )
+            .join('')}
+          </div>`
+      return `<label class="quest-written">
+          <textarea id="questField" aria-label="写下推理过程" rows="5" maxlength="1600" placeholder="写下你的推理，也可以在纸上完成。">${esc(row.value)}</textarea>
+          <small>下一步对照得分点自评，确认后再记录成绩。</small></label>`
+    }
+    return `<div class="quest-number"><input id="questField" aria-label="填写数值${unit ? '，单位为 ' + esc(unit) : ''}" inputmode="text" type="text" autocomplete="off" spellcheck="false" maxlength="96"
+            placeholder="输入数值或分数" value="${esc(row.value)}" ${!editable() ? 'readonly' : ''}>${unit ? `<span>${esc(unit)}</span>` : ''}</div>`
+  }
+  function readAhead() {
+    if (!row.hints || reviewing()) return ''
+    return `<div class="quest-hints" id="questHints" tabindex="-1">
+       ${hints
+         .slice(0, row.hints)
+         .map((text, j) => `<p><b>${['提示一', '提示二', '提示三'][j] || '提示'}</b>${esc(text)}</p>`)
+         .join('')}</div>`
+  }
+  function hintButton() {
+    if (!(hints.length > (row.hints || 0))) return ''
+    const text = row.hints ? '再给一步' : '提示'
+    return cmd(
+      'hint',
+      icon('bulb', 17) + `${text}${hints.length > 1 ? ` ${row.hints || 0}/${hints.length}` : ''}`,
+      'text'
+    )
+  }
+  function feedback() {
+    if (!row.result || row.result === 'grading') return ''
+    const correct = row.result === 'correct'
+    const explain =
+      row.result === 'wrong'
+        ? options
+          ? step.feedback?.[row.value]
+          : step.feedback
+        : options
+          ? step.feedback?.[gradeKey]
+          : null
+    const explanation = step.why || step.explanation
+    const success = reviewing() && correct
+    const verdict = success
+      ? row.help
+        ? '在提示下答对了'
+        : written
+          ? '自评已达标'
+          : '独立答对'
+      : row.result === 'shown'
+        ? '对照解法'
+        : written
+          ? '还有遗漏'
+          : row.result === 'wrong'
+            ? '再检查一步'
+            : '对照答案'
+    const fixed =
+      reviewing() && numeric
+        ? `<div class="quest-number-key">参考值　<b>${esc(step.answer)} ${esc(unit)}</b></div>`
+        : ''
+    const reason =
+      typeof explain === 'string' && explain !== explanation
+        ? explain
+        : !reviewing()
+          ? numeric
+            ? '核对题目要求的单位，检查是否把中间量当成了结果。'
+            : '先回到题干，核对你用到的条件。'
+          : ''
+    return `<div role="status" class="quest-feedback ${success ? 'success' : 'rethink'}" id="questFeedback" tabindex="-1">
+        <b>${icon(success ? 'check' : 'bulb', 17)}${verdict}</b>${fixed}
+        ${reason ? `<p>${esc(reason)}</p>` : ''}
+        ${reviewing() && explanation ? `<p>${esc(explanation)}</p>` : ''}
+      </div>`
+  }
+  function footer() {
+    const back = cmd('retry', icon('repeat', 15) + '独立重做', 'text')
+    const reveal = cmd('show', '看解法', 'text muted')
+    if (row.result === 'wrong')
+      return `<div class="quest-response">${cmd('adjust', '再试一次' + icon('undo', 16), 'btn primary')}${hintButton()}${reveal}</div>`
+    if (row.result === 'grading')
+      return `<div class="quest-response">${cmd('assess', '确认自评' + icon('check', 17), 'btn primary')}${cmd('show', '未作答，看解法', 'text muted')}</div>`
+    if (!final())
+      return `<div class="quest-response">${cmd('answer', written ? '写完了，核对得分点' : '检查答案', 'btn primary', answered() ? '' : 'disabled')}${hintButton()}${!written ? reveal : ''}</div>`
+    const tail = i === block.steps.length - 1
+    const remedial = block.steps.findIndex((_, j) => tripTally(s, n, block, j) !== 2)
+    const next =
+      tail && remedial < 0
+        ? stationAction(s, n)
+        : tail && remedial === i
+          ? cmd('retry', icon('repeat', 16) + '遮住解法重做', 'btn primary')
+          : action(
+              tail ? '补练第 ' + (remedial + 1) + ' 题' : n === 7 ? '变式迁移' : '下一题',
+              'go:' + tripRoute(s, n, tail ? remedial : i + 1, block.key)
+            )
+    const alternative =
+      tail && remedial === i
+        ? n < 7
+          ? btn('先到' + tripSteps[n + 1] + icon('right', 14), tripWhere(s, n + 1), 'text')
+          : btn('返回现场', 'go:' + tripRoute(s), 'text')
+        : back
+    return (
+      `<div class="quest-response">${next}${alternative}${q ? journalButton(q.key) : ''}</div>` +
+      (q && !won(q) ? correction(q) : '') +
+      (n === 7 && tail ? examDebrief(s, block) : '')
+    )
+  }
+  function showError(text) {
+    const el = $('questError')
+    el.textContent = text
+    $('questField')?.focus()
+  }
+  function responseHTML() {
+    const extra = n === 6 ? star(q) : ''
+    const name = n === 7 ? step.caption : shape()
+    return `<div class="quest-type"><small>${esc(name)}</small><span class="spacer"></span>
+       ${mode === 'sprint' ? `<span class="quest-timer">${icon('time', 15)}<span id="questClock">${elapsed(seconds())}</span></span>` : ''}${extra}</div>
+       <h3 tabindex="-1" id="questPrompt">${esc(step.prompt)}</h3>
+       ${input()}<p role="alert" id="questError"></p>
+       ${readAhead()}${feedback()}${footer()}`
+  }
+  function revealFocus(id) {
+    const target = $(id)
+    if (!target) return
+    target.focus({ preventScroll: true })
+    const rect = target.getBoundingClientRect()
+    if (rect.bottom > innerHeight - 82 || rect.top < 0) target.scrollIntoView({ block: 'center' })
+  }
+  function draw(focus) {
+    const art = drawing()
+    node.innerHTML = `
+        ${tripStop(s, n, block)}${missionOrigin(s, block)}
+        ${tripIndex(s, n, block, i)}
+        <div class="quest-columns${art ? '' : ' text-only'}">
+         ${art ? `<div class="quest-illustration">${art}${missionTip(s, n, i)}</div>` : ''}
+         <div class="quest-tutor">${responseHTML()}</div>
+        </div>`
+    markQuestSteps(s, n)
+    if (focus) revealFocus(focus)
+    start()
+  }
+  function note(ok, skipped, assess = false) {
+    if (final() || (row.result === 'grading' && !assess && !skipped)) return
+    pause()
+    const help = !!row.help
+    const solo = ok && !help
+    const logged = row.result === 'wrong'
+    const result = ok ? 'correct' : skipped || assess ? 'shown' : 'wrong'
+    if (!logged) {
+      row.day = today()
+      row.tries = (row.tries || 0) + 1
+      row.solo = !!row.solo || solo
+      row.passed = !!row.passed || ok
+      row.weak = !solo
+      if (q) {
+        const response = skipped ? '' : options ? String(options[row.value]) : String(row.value || '')
+        row.attempt = (stat(q).attempts || 0) + 1
+        record(q, ok, help, seconds(), 'mission', {
+          attempt: row.attempt,
+          skip: skipped,
+          response: response.slice(0, 1600),
+          points: written && !skipped ? row.points || [] : [],
+        })
+      } else logStudy('mission', solo, 1, s.sub)
+      if (n === 7) {
+        v.paper.started = true
+        v.paper[i ? 'variant' : 'drill'] = row.solo
+        if (v.paper.drill && v.paper.variant) v.passedPaper = block.key
+      }
+    }
+    row.result = result
+    if (skipped) row.revealed = true
+    save()
+    if (!logged)
+      harborSound.play(ok ? (canPass() && i === block.steps.length - 1 ? 'finish' : 'good') : 'bad')
+    draw('questFeedback')
+  }
+  function answer() {
+    if (!editable() || !answered()) return
+    if (written) {
+      pause()
+      row.result = 'grading'
+      row.points = []
+      save()
+      draw('questPrompt')
+      return
+    }
+    if (numeric && !Number.isFinite(parseNumber(row.value, unit)))
+      return showError('请输入有效数值，如 1.5、3/2 或 1.5×10^3。单位写在框外。')
+    const ok = options
+      ? row.value === gradeKey
+      : grade({ type: 'number', ans: step.answer, unit, decimals: step.decimals }, row.value)
+    note(ok, false)
+  }
+  function retry(adjust) {
+    pause()
+    delete row.result
+    row.time = 0
+    if (adjust) row.help = true
+    else {
+      row.help = false
+      row.hints = 0
+      delete row.order
+      arrange()
+    }
+    if (!adjust || options) delete row.value
+    delete row.points
+    save()
+    draw('questPrompt')
+    if (numeric) $('questField')?.select()
+  }
+  function hint() {
+    if (reviewing() || !(hints.length > (row.hints || 0))) return
+    row.hints = (row.hints || 0) + 1
+    row.help = true
+    save()
+    draw('questHints')
+  }
+  function choose(j) {
+    if (!editable() || !options || row.order[j] == null) return
+    row.value = row.order[j]
+    save()
+    node.querySelectorAll('.quest-choice').forEach((el, k) => {
+      el.classList.toggle('selected', k === j)
+      el.setAttribute('aria-pressed', String(k === j))
+    })
+    node.querySelector('[data-quest="answer"]').disabled = false
+    harborSound.play('tap')
+  }
+  function click(e) {
+    const b = e.target.closest('[data-quest]')
+    if (!b || b.disabled) return
+    const name = b.dataset.quest
+    if (name.startsWith('pick')) choose(+name.slice(4))
+    else if (name === 'answer') answer()
+    else if (name === 'assess' && row.result === 'grading') note(grade(q, row.points), false, true)
+    else if (name === 'retry') retry(false)
+    else if (name === 'adjust') retry(true)
+    else if (name === 'hint') hint()
+    else if (name === 'show') note(false, true)
+  }
+  function change(e) {
+    if (e.target.id === 'questField' && editable()) {
+      row.value = e.target.value
+      node.querySelector('[data-quest="answer"]').disabled = !answered()
+      $('questError').textContent = ''
+      save()
+    } else if (e.target.type === 'checkbox' && row.result === 'grading') {
+      row.points = [...node.querySelectorAll('.quest-rubric input:checked')].map((el) => +el.value)
+      save()
+    }
+  }
+  function shortcut(e) {
+    if (
+      e.defaultPrevented ||
+      e.isComposing ||
+      e.repeat ||
+      $('modal').open ||
+      e.ctrlKey ||
+      e.metaKey ||
+      e.altKey
+    )
+      return
+    const typing = e.target.closest?.('input,textarea,select,[contenteditable]')
+    if (e.key === 'Enter' && numeric && typing?.id === 'questField') {
+      e.preventDefault()
+      answer()
+    } else if (!typing && options && editable() && /^[1-8a-h]$/i.test(e.key)) {
+      e.preventDefault()
+      choose(
+        'ABCDEFGH'.indexOf(e.key.toUpperCase()) < 0 ? +e.key - 1 : 'ABCDEFGH'.indexOf(e.key.toUpperCase())
+      )
+    } else if (
+      e.key === 'Enter' &&
+      !typing &&
+      editable() &&
+      answered() &&
+      !e.target.closest?.('button,a,summary')
+    ) {
+      e.preventDefault()
+      answer()
+    }
+  }
+  node.addEventListener('click', click)
+  node.addEventListener('input', change)
+  document.addEventListener('visibilitychange', visibility)
+  document.addEventListener('keydown', shortcut)
+  window.addEventListener('pagehide', visibility)
+  closeHarbor = () => {
+    pause()
+    if (db.voyages[s.id] === v && !row.result) save()
+    node.removeEventListener('click', click)
+    node.removeEventListener('input', change)
+    document.removeEventListener('visibilitychange', visibility)
+    document.removeEventListener('keydown', shortcut)
+    window.removeEventListener('pagehide', visibility)
+  }
+  draw()
+}
+function examDebrief(s, block) {
+  const v = tripState(s)
+  const match = block.match
+  const ready = v.paper?.drill && v.paper?.variant
+  const next = examMatches(s, { playable: true }).find((a) => a.item !== match.item)
+  return `<div class="quest-followup">
+      <b>${ready ? '两问都已独立通过' : '还需脱离提示再做一次'}</b>
+      <p>${ready ? '回到卷面，试着把刚才的判断写成完整的得分步骤。' : '把刚才用到的条件说给自己听，想想少了哪一句就不能这样做。'}</p>
+      ${btn('研读原题' + icon('right', 16), itemAct(match.item), 'text')}
+      ${next && ready ? btn('换一份材料' + icon('repeat', 16), 'go:' + tripRoute(s, 7, 0, next.item.key), 'text') : ''}
+    </div>`
+}
+;
+// workshop-kit.js
+'use strict'
+  // A small apparatus has an integer selector for each independent variable.
+  // The topic supplies the model, artwork, readouts and a test of the goal.
+  // A pinned reading remains available for a controlled comparison.
+  function harborWorkshop(spec){
+    const {controls,goal,picture,meters,check,pass,hints=[],submit='检验方案'}=spec
+    const initial=()=>controls.map(c=>c.start??0)
+    const valid=v=>Array.isArray(v)&&v.length===controls.length&&
+      controls.every(({labels},i)=>Number.isInteger(v[i])&&v[i]>=0&&v[i]<labels.length)
+    const label=(v,j)=>controls[j].labels[v[j]]
+    const button=(key,caption,cls='',extra='')=>
+       `<button type="button" class="${cls}" data-station="${key}" ${extra}>${caption}</button>`
+    function mount(root,ctx){
+      const saved=ctx.saved||{}
+      const read=v=>meters?meters(v).map(([name,amount])=>[String(name),String(amount)]):[]
+      let v=valid(saved.v)?saved.v.slice():initial()
+      let pinned=valid(saved.pinned)?saved.pinned.slice():null
+      let level=Number.isInteger(saved.level)&&saved.level>=0&&saved.level<=hints.length?saved.level:0
+      let done=!!(ctx.done&&saved.done&&check(v)===true),response=done?true:null
+      function persist(){
+        ctx.save({v,pinned,level,done})
+      }
+      function rows(entries,old){
+        if(!entries.length)return ''
+        return `<dl class="station-meters${entries.length===1?' single':''}">
+          ${entries.map(([name,value],i)=>{
+            const from=old?.[i]?.[0]===name?old[i][1]:null
+            return `<div><dt>${esc(name)}</dt>
+            <dd>${from!=null&&from!==value?`<small>${esc(from)} ${icon('arrow',12)}</small>`:''}${esc(value)}</dd></div>`
+          }).join('')}
+        </dl>`
+      }
+      root.innerHTML=`<div class="station-grid">
+        <div class="station-art">
+          <div data-tile="art"></div>
+          <div data-tile="meters" aria-live="polite" aria-atomic="true"></div>
+          <div class="station-bookmarks">
+            ${button('pin',icon('pin',15)+'<span>固定读数</span>','text','aria-pressed="false"')}
+            ${button('reset',icon('undo',15)+'恢复初始','text')}
+          </div>
+          <div data-tile="baseline"></div>
+        </div>
+        <div class="station-board">
+          <h3>${esc(goal)}</h3>
+          <div class="station-slots">
+            ${controls.map(({name,labels},i)=>`<fieldset><legend>${esc(name)}</legend>
+              <div data-axis="${i}">${labels.map((value,j)=>button('set.'+i+'.'+j,esc(value),'','aria-pressed="false"')).join('')}</div></fieldset>`).join('')}
+          </div>
+          <div class="station-submit">
+             ${button('test',esc(submit),'btn primary')}
+             ${hints.length?button('cue',icon('bulb',16)+'<span></span>','text'):''}
+          </div>
+          <div data-tile="result" role="status"></div>
+          <div data-tile="hints"></div>
+        </div>
+      </div>`
+      const tile=k=>root.querySelector(`[data-tile="${k}"]`)
+      const el=k=>root.querySelector(`[data-station="${k}"]`)
+      function feedback(){
+        const good=typeof pass==='function'?()=>pass(v):()=>pass
+        tile('result').innerHTML=response==null?'':`<div class="quest-feedback ${done?'success':'rethink'}">
+           <b>${icon(done?'check':'eye',17)}${done?'方案可行':'再看一次现象'}</b>
+           <p>${esc(done?good():response)}</p></div>`
+        if(hints.length){
+          el('cue').lastElementChild.textContent=`提示 ${level}/${hints.length}`
+          el('cue').disabled=level===hints.length||done
+          tile('hints').innerHTML=level&&!done?`<div class="quest-hints" role="status">${hints.slice(0,level).map((t,i)=>`<p><b>${i+1}</b>${esc(t)}</p>`).join('')}</div>`:''
+        }
+        el('test').disabled=done
+      }
+      function display(){
+        for(const [a,c] of controls.entries()){
+          for(let j=0;j<c.labels.length;j++)el('set.'+a+'.'+j).setAttribute('aria-pressed',String(v[a]===j))
+        }
+        tile('art').innerHTML=figureFrame(picture(v,done),'放大装置与读数')
+        const current=read(v)
+        tile('meters').innerHTML=rows(current,pinned&&read(pinned))
+        el('pin').lastElementChild.textContent=pinned?'取消对照':current.length?'固定读数':'记下设置'
+        el('pin').setAttribute('aria-pressed',String(!!pinned))
+        if(pinned){
+          const changed=v.filter((value,j)=>value!==pinned[j]).length
+          tile('baseline').innerHTML=`<div class="station-diff"><div>
+            <b>对照组</b>${changed?'　改变了 '+changed+' 项':'　再改变一项观察差异'}</div>
+            ${controls.map(({name},i)=>`<span class="${pinned[i]===v[i]?'':'changed'}">${esc(name)}　${esc(label(pinned,i))}</span>`).join('')}
+            ${button('back','用这组设置'+icon('undo',14),'text')}</div>`
+        }else tile('baseline').innerHTML=''
+        feedback()
+      }
+      function handle(event){
+        const control=event.target.closest('[data-station]')
+        if(!control||control.disabled||!ctx.active())return
+        const [key,a,b]=control.dataset.station.split('.')
+        if(key==='test'){
+          response=check(v)
+          done=response===true
+          if(done)ctx.complete(typeof pass==='function'?pass(v):pass,level>0)
+          ctx.sound(done?'good':'bad')
+          display()
+          persist()
+          const target=tile('result')
+          if(target.getBoundingClientRect().bottom>innerHeight)target.scrollIntoView({block:'nearest'})
+          return
+        }
+        if(key==='cue'){
+          level=Math.min(level+1,hints.length)
+          persist()
+          feedback()
+          tile('hints').scrollIntoView({block:'nearest'})
+          return
+        }
+        if(key==='pin'){
+          pinned=pinned?null:v.slice()
+        }else{
+          if(key==='set'){
+            if(v[+a]===+b)return
+            v[+a]=+b
+          }else if(key==='back'&&pinned){
+            v=pinned.slice()
+          }else if(key==='reset'){
+            v=initial()
+            pinned=null
+            if(done||ctx.done)level=0
+          }else return
+          done=false
+          response=null
+        }
+        ctx.sound('tap')
+        display()
+        persist()
+        if(key==='back')el('pin').focus({preventScroll:true})
+      }
+      function keydown(event){
+        const current=event.target.closest('[data-axis]')
+        if(!current||!['ArrowLeft','ArrowRight','Home','End'].includes(event.key))return
+        const {children}=current
+        const i=[...children].indexOf(event.target)
+        if(i<0)return
+        event.preventDefault()
+        const last=children.length-1
+        const k=event.key==='Home'?0:event.key==='End'?last:Math.min(last,Math.max(0,i+(event.key==='ArrowLeft'?-1:1)))
+        children[k].focus({preventScroll:true})
+        children[k].click()
+      }
+      root.addEventListener('click',handle)
+      root.addEventListener('keydown',keydown)
+      display()
+      return ()=>{
+        root.removeEventListener('click',handle)
+        root.removeEventListener('keydown',keydown)
+      }
+    }
+    mount.spec=spec
+    return mount
+  }
+;
+// quest-belt.js
+'use strict'
+;(() => {
+  const {
+    ink,
+    gray,
+    line,
+    teal,
+    brick,
+    white,
+    blue,
+    pine,
+    rep,
+    crisp,
+    g,
+    p,
+    f,
+    r,
+    t,
+    label,
+    l,
+    dash,
+    arrow,
+    dot,
+    o,
+    dim,
+  } = islandInk
+  const fmt = (n) => String(+n.toFixed(2)).replace('-', '−')
+  const svg = (title, body, h, w = 360) =>
+    `<svg xmlns="http://www.w3.org/2000/svg" data-pxf="1" data-ink="scene" role="img" aria-label="${esc(title)}" viewBox="0 0 ${w} ${h}"><title>${esc(title)}</title>${body}</svg>`
+  const plate = (title, body, h = 188) => `<div class="q-belt q-belt-plate">${svg(title, body, h)}</div>`
+
+  // Along a fixed horizontal belt, with A the origin and right positive.
+  // Model the first boundary the box actually hits. In particular a formal
+  // solution x(tc) inside [0,L] may lie AFTER the box has already left at B.
+  function crossing(v0, u, L = 6, mu = 0.2) {
+    const a = Math.sign(u - v0) * mu * 10
+    const tc = a ? (u - v0) / a : 0
+    const xc = ((v0 + u) * tc) / 2
+    const turn = u < 0 && v0 * v0 < -2 * a * L ? -v0 / a : null
+    const edge = turn === null ? L : 0
+    const first = u > 0 ? xc > L : turn === null || xc < 0
+    const end = first
+      ? edge === 0
+        ? (-2 * v0) / a
+        : (2 * L) / (v0 + Math.sqrt(v0 * v0 + 2 * a * L))
+      : tc + (edge - xc) / u
+    function sample(time) {
+      const t = Math.min(end, Math.max(0, time))
+      const s = Math.min(t, tc)
+      const v = v0 + a * s
+      const x = ((v0 + v) * s) / 2 + (t - s) * u
+      // Relative velocity has one sign all the way to common speed.
+      return { t, v, x, travel: u * t, slip: Math.abs(x - u * t), sliding: t < tc }
+    }
+    return { v0, u, L, a, tc, xc, turn, end, edge, first, sample }
+  }
+  const rig = (back, motor) => (back ? crossing(4, -motor) : crossing(1, motor))
+
+  const observe = {
+    title: '白尖和黄标，谁会跑在前面',
+    lead: String.raw`木箱以 $1\ \mathrm{m/s}$ 向右滑上水平带，带面向右匀速运动，速度为 $3\ \mathrm{m/s}$。刚接触时，箱底的白色尖角正对着带上的黄标。`,
+    figure: (i, done) => look(done),
+    steps: [
+      {
+        prompt: '想象自己坐在黄标上。刚接触时，你看见木箱往哪边滑？',
+        options: ['向左滑', '向右滑', '与黄标一起走'],
+        feedback: [
+          '黄标向右跑得更快。白尖落到它左边了。',
+          '站在码头上确实看见箱子向右。现在你也在向右走，而且比箱子快。',
+          '箱子和黄标只是起点重合。它们起初的速度一样吗？',
+        ],
+        hints: [
+          '盯住带上的黄标。很短的一段时间里，谁向右走得更远？',
+          '站在黄标上看，箱相对带的速度等于箱对地的速度减去带对地的速度。',
+          String.raw`取向右为正，$v_{\text{箱对带}}=(1-3)\ \mathrm{m/s}$。先看结果的正负。`,
+        ],
+        why: String.raw`看半秒后的记录，黄标已领先。向右为正，箱相对带的初速度为 $-2\ \mathrm{m/s}$。滑动摩擦力阻碍接触面的相对滑动，所以带给箱子向右的力，能让箱子加速。`,
+      },
+    ],
+  }
+  const operate = {
+    title: '给货站校准带速',
+    lead: '速度的大小和方向都相同，才叫共速。选好带速后再放箱，每次试送中带速保持不变。',
+    mount,
+  }
+  const discover = {
+    title: '带跑得更快，箱子就更快吗',
+    lead: String.raw`查看同一只箱子的试送记录。水平带长 $6\ \mathrm{m}$，箱子从 A 端以 $1\ \mathrm{m/s}$ 向右滑入。三次只改变向右的带速。`,
+    figure: (i, done) => (i ? limitPlot(done) : marks(done)),
+    steps: [
+      {
+        prompt: String.raw`带速为 $3\ \mathrm{m/s}$。第 $1\ \mathrm{s}$ 末，要判断箱子是否到达 B，应拿哪个量和带长比？`,
+        options: [
+          String.raw`箱子对地走的 $2\ \mathrm{m}$`,
+          String.raw`黄标对地走的 $3\ \mathrm{m}$`,
+          String.raw`箱子与黄标相距的 $1\ \mathrm{m}$`,
+        ],
+        feedback: [
+          'B 固定在码头上。站在地面看箱子，才能判断它离 B 还有多远。',
+          '黄标到了哪里，只能告诉你这段时间带面走了多远。',
+          '这是这段时间的相对滑动路程。设想箱子已经跟带同速，间距不再变，箱子却仍在靠近出口。',
+        ],
+        hints: [
+          '先分清谁在动。B 会跟着黄标一起跑吗？',
+          '用同一个参照物确定箱子和 B 的位置。',
+          '以地面上的 A 为原点，B 的坐标是带长，箱子的坐标看白尖的投影。',
+        ],
+        why: String.raw`箱子离 B 还差 $(6-2)\,\mathrm{m}=4\,\mathrm{m}$。这次箱子相对带只向一个方向滑，滑动路程等于两者对地位移之差的绝对值。求这段时间的摩擦热，就用这个 $1\,\mathrm{m}$。`,
+      },
+      {
+        prompt: String.raw`带速 $5\ \mathrm{m/s}$ 时，箱子在 B 恰好共速。改为 $7\ \mathrm{m/s}$，箱子到 B 时的速率是多少？`,
+        options: [
+          String.raw`仍为 $5\ \mathrm{m/s}$`,
+          String.raw`增至 $7\ \mathrm{m/s}$`,
+          String.raw`大于 $5$，小于 $7\ \mathrm{m/s}$`,
+        ],
+        feedback: [
+          '两次在到 B 之前都没有停止滑动，箱子的加速度和位移相同。',
+          '带速是箱子要追上的速度。出口固定，留给箱子加速的距离有限。',
+          '想让箱子在同样长的带上加速到更大的末速，需要更大的加速度。调高带速改变了哪一个力？',
+        ],
+        hints: [
+          '两次试送的第一秒，箱速图线的斜率一样。升高带速时，压力变了吗？',
+          String.raw`相对滑动时，滑动摩擦力的大小是 $\mu N$，与速度差的大小无关。`,
+          String.raw`在 $5\ \mathrm{m/s}$ 那次到 B 之前，箱速始终小于两种带速。比较两次的加速度和起点。`,
+        ],
+        why: String.raw`两次滑动摩擦力相同，箱子沿同一条速度图线运动，相同时间走到 B。区别在于后一趟到 B 仍落后带面 $2\ \mathrm{m/s}$，这段带上没有共速点。`,
+      },
+    ],
+  }
+  const derive = {
+    title: '从受力算出共速位置',
+    lead: String.raw`换用长 $10\ \mathrm m$、向右匀速 $4\ \mathrm{m/s}$ 的水平带。$2\ \mathrm{kg}$ 木箱从左端以 $2\ \mathrm{m/s}$ 向右滑入，只受重力和带的接触力，动摩擦因数 $\mu=0.10$，$g=10\ \mathrm{m/s^2}$。`,
+    figure: (i, done) => [forces, area, branches, slope][i](done),
+    steps: [
+      {
+        prompt: '刚滑上时，箱子加速度的方向和大小是什么？',
+        options: [
+          String.raw`向右，$1\ \mathrm{m/s^2}$`,
+          String.raw`向左，$1\ \mathrm{m/s^2}$`,
+          String.raw`向右，$2\ \mathrm{m/s^2}$`,
+        ],
+        feedback: [
+          '箱子比带慢，向右的滑动摩擦力使它加速。',
+          '箱子对地向右，对带却向左滑。摩擦力阻碍的是后一种运动。',
+          String.raw`$2\ \mathrm N$ 是摩擦力的大小。由牛顿第二定律，合力还要除以质量才得到加速度。`,
+        ],
+        hints: [
+          '只画箱子。竖直方向没有加速度，支持力多大？',
+          String.raw`$N=mg$，滑动摩擦力大小 $f=\mu N$。箱子正相对带往哪边滑？`,
+          String.raw`水平方向只有摩擦力。用 $|a|=f/m$，再看它指向哪边。`,
+        ],
+        why: String.raw`取向右为正。竖直方向 $N=mg=20\,\mathrm N$，水平方向 $ma=\mu mg$，两边约去质量得 $a=\mu g=1\,\mathrm{m/s^2}$。如果箱子比带快，摩擦力和加速度都反向。`,
+      },
+      {
+        prompt: '先假设带足够长。箱子从滑上到第一次共速，对地移动了多少米？',
+        answer: 6,
+        unit: 'm',
+        feedback: '看箱速图线与时间轴围成的面积。带速乘时间会把箱子没赶上的那一块也算进去。',
+        hints: [
+          '先找到箱速线与带速线的交点。交点的横坐标告诉你加速了多久。',
+          String.raw`记带速为 $u$。由 $u=v_0+at$ 得 $t_*=(u-v_0)/a$。`,
+          String.raw`匀变速阶段的平均速度是 $\dfrac{v_0+u}{2}$，把它乘上 $t_*$。`,
+        ],
+        why: String.raw`箱速从 $2$ 增到 $4\ \mathrm{m/s}$，用时 $2\ \mathrm s$。梯形面积给出 $x_*=3\times2\,\mathrm m=6\,\mathrm m$。一般地，把 $t_*=(u-v_0)/a$ 代入 $x_*=\dfrac{v_0+u}{2}t_*$，可得 $u^2-v_0^2=2ax_*$。`,
+      },
+      {
+        prompt: String.raw`箱子在 $6\ \mathrm m$ 处与带共速。余下 $4\ \mathrm m$ 怎么走？`,
+        options: ['摩擦力为零，随带匀速', '摩擦力仍向右，继续加速', '摩擦力改向左，逐渐减速'],
+        feedback: [
+          '假设箱子随带匀速，所需水平合力正好为零。',
+          '共速后接触面之间已经没有相对滑动，原来的滑动摩擦力不能沿用。',
+          '两者此刻同速，带又没有减速。什么力会让箱子有向前滑的趋势？',
+        ],
+        hints: [
+          '带速恒定，如果箱子跟着带走，它的加速度是多少？',
+          '共速后要重新画受力图。重力和支持力有没有水平分量？',
+          String.raw`先假设随带运动，求出所需静摩擦力 $f_{\text{需}}=ma_{\text{带}}$。`,
+        ],
+        why: String.raw`匀速只需要零合力，静摩擦力可以为零。余程用时 $\dfrac{4\,\mathrm m}{4\,\mathrm{m/s}}=1\,\mathrm s$，总计 $3\,\mathrm s$。若带长恰为 $6\,\mathrm m$ 就没有匀速段。更短则把实际带长代进匀变速公式求末速。`,
+      },
+      {
+        prompt: '换成匀速上行的斜带，箱子放上时已与带同速。只受重力和带的接触力，能否随带走取决于什么？',
+        options: [
+          String.raw`最大静摩擦力能否达到 $mg\sin\theta$`,
+          '只要共速，之后就不再需要摩擦力',
+          String.raw`滑动摩擦力是否恰好等于 $mg\sin\theta$`,
+        ],
+        feedback: [
+          '上行速度恒定时，静摩擦力需要沿带向上平衡重力的下滑分力。',
+          '水平带上重力没有沿带分量。把带倾斜后，重力在沿带方向也有分量了。',
+          '若能保持共速，接触面之间就没有相对滑动。此时要检查静摩擦力能不能满足需要。',
+        ],
+        hints: [
+          '先假设箱子能跟带匀速上行，沿带合力应为多少？',
+          String.raw`重力沿带向下的分量为 $mg\sin\theta$，哪一个力能平衡它？`,
+          '所需静摩擦力的大小由运动状态确定，比较它和静摩擦力的上限。',
+        ],
+        why: String.raw`若 $f_{\mathrm{s,max}}\ge mg\sin\theta$，可随带匀速，实际静摩擦力为 $mg\sin\theta$。若上限不够，箱子会相对带向下滑。共速只是检查下一段受力的时刻。`,
+      },
+    ],
+  }
+  const guide = {
+    title: '倒行的皮带能把箱子送回来吗',
+    lead: String.raw`水平带 AB 长 $10\,\mathrm m$，上表面向左匀速 $2\,\mathrm{m/s}$。箱子从 A 向右以 $6\,\mathrm{m/s}$ 冲入，视为质点，只受重力和带的接触力，动摩擦因数 $\mu=0.20$，$g=10\,\mathrm{m/s^2}$。`,
+    figure: (i, done) => [opposed, rest, returnPlot, shortBelt][i](done),
+    steps: [
+      {
+        prompt: '下面哪个判断足以说明，箱子会在到达 B 之前折返？',
+        options: [
+          String.raw`从冲入到速度为零，箱子只走了 $9\,\mathrm m$`,
+          String.raw`假设带足够长，共速时箱子离 A 只有 $8\,\mathrm m$`,
+          '带面一直向左，箱子一定能退回来',
+        ],
+        feedback: [
+          '向右走得最远时，箱子对地速度正好为零。此时它还在带上。',
+          '这是可能的共速位置。箱子也许早已越过这个位置，在更右边冲出了带端。',
+          '摩擦力向左可以减速，还得有足够长的带面才能让它停下来。',
+        ],
+        hints: [
+          '想找最靠右的位置。箱子在哪个瞬间不再向右走？',
+          String.raw`用地面作参照，向右为正。相对滑动时 $a=-\mu g$。`,
+          String.raw`先用 $0-v_0^2=2ax_{\text{停}}$，再比较 $x_{\text{停}}$ 和 AB 的长度。`,
+        ],
+        why: String.raw`$a=-2\,\mathrm{m/s^2}$，经过 $3\,\mathrm s$ 箱速降为零，最远位置 $x_{\text{停}}=9\,\mathrm m$。它还差 $1\,\mathrm m$ 才到 B，可以继续分析回程。`,
+      },
+      {
+        prompt: '箱子对地速度刚降到零的瞬间，带对箱子的摩擦力怎样？',
+        options: ['仍向左', '瞬间为零', '立即改向右'],
+        feedback: [
+          '箱子对地静止的一瞬，带面仍在向左运动。',
+          '要判断是否还有滑动，应比较箱子的速度和带面的速度。',
+          '反向的是箱子对地的速度。箱子相对带面的速度也反向了吗？',
+        ],
+        hints: [
+          '想象箱底刚停下，带上的黄标正在往哪边跑？',
+          '用箱对地速度减去带对地速度，两个速度都要带符号。',
+          String.raw`$v_{\text{箱对带}}=[0-(-2)]\,\mathrm{m/s}$。摩擦力阻碍相对滑动。`,
+        ],
+        why: String.raw`箱子仍相对带向右滑。它从向右减速到向左加速，摩擦力始终向左，直到共速。因此可以用同一个 $a=-2\,\mathrm{m/s^2}$ 跨过折返点。`,
+      },
+      {
+        prompt: '从箱子在 A 端滑上带到它回到 A 端，共用多少秒？',
+        answer: 8,
+        unit: 's',
+        feedback: '把每一段的起止速度和位置标出来。特别检查共速时箱子离 A 还有多远。',
+        hints: [
+          '折返点和共速点是两个位置。先求共速时刻，再算匀速回程。',
+          String.raw`从滑上算起，共速前 $v=6-2t$，$x=6t-t^2$。各量用国际单位制。`,
+          String.raw`令 $v=-2\,\mathrm{m/s}$，算出共速时刻和位置。剩下的距离除以带速大小，别漏掉前面已经用去的时间。`,
+        ],
+        why: String.raw`第 $4\,\mathrm s$ 末共速，此时 $x=6\times4-4^2=8$，单位为米。之后匀速返回还要 $8/2=4$ 秒，共用 $8\,\mathrm s$。时间轴上方的面积是去程位移。下方的面积取负，恰好抵消它。`,
+      },
+      {
+        prompt: String.raw`检修把带长缩到 $8.5\,\mathrm m$，其余条件不变。现在箱子离带时的速率是多少？保留两位小数。`,
+        answer: 1.41,
+        unit: 'm/s',
+        decimals: 2,
+        feedback: '先判定从哪一端离开。位移公式如果有两个时间根，想想箱子在第二个时刻还在不在带上。',
+        hints: [
+          '重新比较新带长和原来向右能走的最远距离。',
+          '若先到 B 就从 B 离开，之前始终受向左的滑动摩擦力。',
+          String.raw`在最后接触的位置用 $v^2-v_0^2=2aL$，先看速度平方的单位。`,
+        ],
+        why: String.raw`$8.5<9$，箱子先从 B 冲出。$v=\sqrt{6^2-4\times8.5}\,\mathrm{m/s}\approx1.41\,\mathrm{m/s}$。若解位移方程，两根中只取较早的。较晚那根要求箱子越过 B 后仍被带拉回来。`,
+      },
+    ],
+  }
+  islandMissions['P04-3'] = {
+    title: '潮汐货站',
+    brief: '调好带速，让零件箱恰在出口与带共速。',
+    intro: '风暴打乱了货站的调速器。第一批灯塔零件还在船上，得先用木箱试送，把交接速度校准。',
+    observe,
+    operate,
+    discover,
+    derive,
+    guide,
+  }
+
+  // A tick at x is the fixed-ground coordinate, never the travel of the belt.
+  const snapshots = []
+  function look(done) {
+    const i = done ? 1 : 0
+    const at = rig(false, 3).sample(i / 2)
+    if (!snapshots[i]) {
+      const canvas = document.createElement('canvas')
+      tidePort(canvas)(at.x, at.travel, at.t)
+      snapshots[i] = canvas.toDataURL()
+    }
+    const scene = done ? '半秒后，白尖留在黄标左侧' : '箱底白尖与带上黄标刚好对齐'
+    const readings = done
+      ? [
+          [at.x, '白尖', brick],
+          [at.travel, '黄标', teal],
+        ]
+      : [
+          [1, '箱速', brick],
+          [3, '带速', teal],
+        ]
+    const body =
+      t(48, 42, done ? '半秒后' : '刚接触', ink, 17) +
+      l(95, 9, 95, 61, line, 1.5) +
+      readings
+        .map(([n, name, color], j) => {
+          const y = 22 + 27 * j,
+            x = 155,
+            to = x + n * (done ? 85 : 43)
+          return (
+            t(119, y + 6, name, color, 16) +
+            (j
+              ? r(141, y - 5, 9, 10, '#ffb310') + r(143, y - 5, 5, 6, '#ffda4c')
+              : f('M139 16H151L145 28Z', ink) + f('M142 18H148L145 24Z', white)) +
+            arrow(x, y, to, y, color, 3, 10) +
+            t(293, y + 6, fmt(n) + (done ? ' m' : ' m/s'), color, 17, 'start')
+          )
+        })
+        .join('')
+    const description = done
+      ? '半秒内白尖向右走了 0.75 米，黄标向右走了 1.50 米'
+      : '地面看到木箱向右每秒 1 米，带面向右每秒 3 米'
+    const image = `<image href="${snapshots[i]}" width="384" height="154" style="image-rendering:pixelated"/>`
+    return `<div class="q-belt q-belt-plate">${svg(scene + '。' + description, image + g(0, 154, body), 226, 384)}</div>`
+  }
+
+  let sprite = ''
+  function crate(x, y, k = 1) {
+    if (!sprite) box((...a) => (sprite += r(...a)), 0, 0)
+    return g(x, y, crisp(sprite), 0, k)
+  }
+  function rail(x, y, w) {
+    const n = Math.max(2, Math.round(w / 17))
+    return crisp(
+      r(x, y, w, 18, ink) +
+        r(x, y + 3, w, 11, '#416477') +
+        rep(n - 1, (i) => {
+          const u = x + ((i + 1) * w) / n
+          return inkMachines.wheel(u, y + 9, 5.5) + r(u - 4, y + 1, 8, 2, '#90d0be')
+        }) +
+        inkMachines.wheel(x, y + 9, 9, 'ochre') +
+        inkMachines.wheel(x + w, y + 9, 9, 'ochre')
+    )
+  }
+  function marks(done) {
+    const q = rig(false, 3).sample(1)
+    const start = 31,
+      w = 294,
+      k = w / 6,
+      x = start + q.x * k,
+      u = start + q.travel * k
+    const span = (a, b, y, text, color) => dim(a, y, b, y, color) + t(221, y + 5, text, color, 14.5, 'start')
+    return plate(
+      done
+        ? '放箱一秒后，白尖走了 2 米，离 B 还有 4 米。黄标已经向右走了 3 米。'
+        : '试送一秒时，箱底白尖在 2 米处，黄标在 3 米处。A 和 B 固定在地面上。',
+      rail(start, 64, w) +
+        crate(x, 64) +
+        t(start, 48, 'A', ink, 17) +
+        t(start + w, 48, 'B', ink, 17) +
+        t(180, 20, '带速 3 m/s · 放箱 1 s 后', ink, 15) +
+        r(u - 4, 64, 8, 5, '#ffc02b') +
+        r(u - 2, 64, 4, 3, '#fffbc3') +
+        dash(x, 68, x, 157, '#ad674e', 1.5) +
+        dash(u, 72, u, 185, teal, 1.5) +
+        rep(
+          7,
+          (i) =>
+            l(start + i * k, 83, start + i * k, 89, gray, 1.3) +
+            label(start + i * k, 104, i === 6 ? '6 m' : String(i), ink, 14)
+        ) +
+        span(start, x, 125, '白尖走了 2 m', done ? brick : ink) +
+        span(start, u, 152, '黄标走了 3 m', teal) +
+        span(x, u, 179, '两者相距 1 m', blue) +
+        (done ? dim(x, 28, start + w, 28, brick) + label(234, 49, '还差 4 m', brick, 15) : ''),
+      198
+    )
+  }
+  function limitPlot(done) {
+    function run(j) {
+      const m = rig(false, j ? 7 : 5)
+      const x = (t) => 34 + 48 * t,
+        y = (v) => 154 - 15 * v
+      const b = !j || done ? 2 : 1
+      return (
+        t(89, 21, `带速 ${m.u} m/s`, teal, 15) +
+        rep(3, (i) => {
+          const v = 3 + i * 2
+          return dash(x(0), y(v), x(2), y(v), line, 1) + t(24, y(v) + 5, String(v), gray, 14, 'end')
+        }) +
+        t(24, y(1) + 5, '1', gray, 14, 'end') +
+        arrow(x(0), y(0), 164, y(0), ink, 1.4, 7) +
+        arrow(x(0), y(0), x(0), 29, ink, 1.4, 7) +
+        t(26, y(0) + 13, '0', gray, 14, 'end') +
+        t(45, 41, 'v (m/s)', ink, 14, 'start') +
+        t(173, 174, 't (s)', ink, 14, 'end') +
+        dash(x(0), y(m.u), x(2.2), y(m.u), teal, 2.3, '6 3') +
+        rep(b, (i) => dash(x(i + 1), y(0), x(i + 1), y(m.sample(i + 1).v), line, 1.5)) +
+        rep(2, (i) => t(x(i + 1), 171, String(i + 1), gray, 14)) +
+        l(x(0), y(1), x(b), y(m.sample(b).v), brick, 2.8) +
+        rep(b + 1, (i) => o(x(i), y(m.sample(i).v), 3.5, brick, white, 1)) +
+        t(66, 143, '箱速', brick, 14) +
+        (b === 1 ? t(133, 95, '？', brick, 23) : '')
+      )
+    }
+    return plate(
+      done
+        ? '两次箱速线相同，第 2 秒末都达到 5 米每秒。'
+        : '带速为 5 和 7 米每秒时的箱速。第一秒两条箱速线相同。',
+      run(0) + l(180, 12, 180, 174, line, 1.4) + g(180, 0, run(1)),
+      184
+    )
+  }
+
+  function forces(done) {
+    const cx = 257,
+      cy = 94
+    return plate(
+      done
+        ? '箱子竖直方向二力平衡，水平滑动摩擦力向右。力箭头只标方向。'
+        : '木箱以每秒 2 米向右滑上每秒 4 米的带面。把木箱单独拿出来分析受力。',
+      t(87, 22, '地面看速度', ink, 15) +
+        rail(21, 113, 133) +
+        crate(49, 113, 1.12) +
+        arrow(49, 65, 85, 65, brick, 2.6) +
+        t(64, 55, '箱 2 m/s', brick, 15) +
+        arrow(49, 145, 121, 145, teal, 2.6) +
+        t(82, 165, '带 4 m/s', teal, 15) +
+        dash(173, 16, 173, 171, line) +
+        t(265, 22, '隔离木箱', ink, 15) +
+        (done
+          ? arrow(cx, cy, cx, 38, teal) +
+            t(cx + 12, 45, 'N', teal, 16, 'start') +
+            arrow(cx, cy, cx, 150, ink) +
+            t(cx + 12, 151, 'mg', ink, 16, 'start') +
+            arrow(cx, cy, 306, cy, brick) +
+            t(304, 80, '摩擦力', brick, 15) +
+            dot(cx, cy, 4, ink) +
+            t(266, 177, '力箭头只标方向', gray, 13.5)
+          : crate(cx, 116, 1.55) + t(cx, 144, '2 kg', ink, 16) + t(cx, 167, 'μ = 0.10', gray, 15))
+    )
+  }
+
+  function area(done) {
+    const x = 48,
+      b = 285,
+      bottom = 150
+    return plate(
+      done
+        ? '箱速与时间轴之间的梯形分成两部分，分别对应四米和二米，位移总计六米。'
+        : '箱速从每秒 2 米均匀增加到带速每秒 4 米，求这段时间内的位移。',
+      t(13, 21, 'v (m/s)', ink, 15, 'start') +
+        (done ? r(x, 100, b - x, 50, '#fbdfa4') + f(`M${x} 100 L${b} 50 V100Z`, '#ffc58a') : '') +
+        dash(x, 100, b, 100, gray, 1.2) +
+        dash(x, 50, 322, 50, teal, 2.4, '6 4') +
+        t(112, 43, '带速', teal, 15) +
+        arrow(x, bottom, 334, bottom, ink, 1.6) +
+        arrow(x, 155, x, 29, ink, 1.6) +
+        t(324, 173, 't (s)', ink, 14) +
+        rep(3, (i) => t(32, bottom - i * 50 + 5, String(i * 2), ink, 15)) +
+        dash(b, 50, b, bottom, gray, 1.2) +
+        l(x, 100, b, 50, brick, 3) +
+        dot(b, 50, 4, brick) +
+        label(129, 69, '箱速', brick, 15) +
+        t(b, 171, done ? '2' : '?', brick, 16) +
+        (done
+          ? t(162, 131, '4 m', ink, 16) + t(245, 88, '2 m', ink, 15)
+          : t(168, 131, '对地位移？', gray, 16))
+    )
+  }
+  function branches(done) {
+    const A = 31,
+      k = 29.6,
+      x = A + 6 * k,
+      B = A + 10 * k
+    if (!done)
+      return plate(
+        '木箱在 6 米处共速，剩余 4 米。判断木箱后续的受力和运动。',
+        t(A, 79, 'A', ink, 16) +
+          t(B, 79, 'B', ink, 16) +
+          rail(A, 97, B - A) +
+          crate(x, 97, 1.2) +
+          t(x, 28, '此刻与带同速', teal, 16) +
+          arrow(x + 29, 70, B - 12, 70, teal) +
+          t(281, 56, '4 m/s', teal, 15) +
+          dim(A, 138, x, 138, brick) +
+          dim(x, 138, B, 138, teal) +
+          t((x + A) / 2, 162, '已走 6 m', brick, 16) +
+          t((x + B) / 2, 162, '还剩 4 m', teal, 16)
+      )
+    const x0 = 21,
+      k0 = 19
+    return plate(
+      '同样的上带速度、带速和摩擦因数。4 米先到出口，6 米恰好共速，10 米先共速再匀速。',
+      t(x0 + 6 * k0, 20, '共速需要 6 m', teal, 15) +
+        rep(3, (i) => {
+          const y = 54 + i * 58,
+            n = [4, 6, 10][i],
+            u = x0 + n * k0
+          return (
+            rail(x0, y, n * k0) +
+            crate(u, y, 0.78) +
+            label(237, y - 4, `带长 ${n} m`, ink, 14, 'start') +
+            t(237, y + 17, ['离带时仍在滑', '恰在出口共速', '先共速再匀速'][i], i ? teal : brick, 15, 'start')
+          )
+        }) +
+        dash(x0 + 6 * k0, 24, x0 + 6 * k0, 193, teal, 1.7, '4 3'),
+      202
+    )
+  }
+  function slope(done) {
+    const angle = 26,
+      k = (angle * Math.PI) / 180,
+      z = 57,
+      s = Math.sin(k),
+      c = Math.cos(k)
+    const x = 257,
+      y = 93
+    const ux = x - z * c * s,
+      uy = y - z * c * c,
+      vx = x + z * s * c,
+      vy = y - z * s * s
+    return plate(
+      done
+        ? '若匀速随带上行，支持力与向上的静摩擦力的合力恰好平衡重力。'
+        : '向右上方匀速运动的倾斜传送带，物体初始与带同速。判断保持共速的条件。',
+      g(24, 141, rail(0, 0, 155) + crate(56, 0, 1.1) + arrow(86, -14, 149, -14, teal, 2.5), -angle) +
+        t(100, 46, '匀速上行', teal, 16) +
+        dash(31, 157, 176, 157, gray, 1.4) +
+        islandInk.arc(31, 157, 57, -angle, 0) +
+        t(106, 147, 'θ', ink, 17) +
+        dash(193, 18, 193, 170, line) +
+        t(275, 21, '若保持共速', ink, 15) +
+        dash(208, y + (49 * s) / c, 326, y - (69 * s) / c, gray, 1.2) +
+        arrow(x, y, ux, uy, teal) +
+        t(219, 40, 'N', teal, 16) +
+        (done
+          ? dash(vx, vy, x, y - z, gray, 1.1) +
+            dash(ux, uy, x, y - z, gray, 1.1) +
+            arrow(x, y, vx, vy, brick) +
+            t(311, 59, '静摩擦', brick, 14.5)
+          : t(292, 53, '还需什么力？', gray, 14.5)) +
+        arrow(x, y, x, y + z, ink) +
+        dot(x, y, 4, ink) +
+        t(x + 12, y + z, 'mg', ink, 16, 'start')
+    )
+  }
+  const left = 35,
+    span = 290
+  function opposed(done) {
+    const x = done ? left + span * 0.9 : left
+    return plate(
+      done
+        ? '箱子从 A 向右走到 9 米处速度减为零，B 在 10 米处。'
+        : '带向左每秒 2 米。箱子从左端以每秒 6 米向右滑入。先判断能否折返。',
+      rail(left, 100, span) +
+        crate(x, 100, 1.1) +
+        (done
+          ? dim(left, 44, x, 44, brick) +
+            t((x + left) / 2, 32, '向右 9 m', brick, 16) +
+            t(x, 32, 'v = 0', brick, 16)
+          : arrow(x, 46, 215, 46, brick, 2.7) + t(128, 34, '箱 6 m/s', brick, 16)) +
+        arrow(218, 83, 158, 83, teal, 2.6) +
+        t(190, 69, '带 2 m/s', teal, 15) +
+        dim(left, 141, left + span, 141) +
+        t(left, 164, 'A', ink, 16) +
+        t(left + span, 164, 'B', ink, 16) +
+        t(180, 164, '10 m', ink, 16)
+    )
+  }
+  function rest(done) {
+    return plate(
+      done ? '箱子相对带面仍向右滑，滑动摩擦力继续向左。' : '折返的一瞬木箱对地静止，皮带仍向左运动。',
+      t(180, 22, '折返的一瞬', ink, 16) +
+        rail(38, 88, 284) +
+        crate(176, 88, 1.25) +
+        t(224, 70, '箱速 0', brick, 16, 'start') +
+        (done ? arrow(149, 68, 96, 68, brick) + t(113, 56, '摩擦力', brick, 15) : '') +
+        arrow(176, 130, 106, 130, teal) +
+        t(95, 135, '带对地', teal, 15, 'end') +
+        t(189, 135, '−2 m/s', teal, 15, 'start') +
+        t(95, 171, '箱对带', blue, 15, 'end') +
+        (done
+          ? arrow(176, 166, 246, 166, blue) + t(257, 171, '+2 m/s', blue, 15, 'start')
+          : t(176, 170, '？', blue, 16))
+    )
+  }
+  function returnPlot(done) {
+    const m = crossing(6, -2, 10)
+    const x = (t) => 42 + t * 33,
+      y = (v) => 129 - v * 15
+    const corner = x(m.tc),
+      end = x(m.end),
+      turn = x(m.turn),
+      out = y(m.u)
+    return plate(
+      done
+        ? '箱速在 3 秒时为零，4 秒时达到负 2 米每秒，随后保持匀速至第 8 秒末回到 A。'
+        : '前三秒箱速由每秒 6 米减到零，图线到达时间轴。补全之后的图线。',
+      (done
+        ? f(`M42 39 L${turn} 129 H42Z`, '#ffda9b') +
+          f(`M${turn} 129 L${corner} ${out} H${end} V129Z`, '#b4e7db')
+        : '') +
+        t(13, 20, 'v (m/s)', ink, 15, 'start') +
+        arrow(42, 176, 42, 27, ink, 1.5) +
+        arrow(37, 129, 338, 129, ink, 1.5) +
+        t(28, 44, '6', ink, 15) +
+        t(27, 132, '0', ink, 15) +
+        t(24, 164, '−2', ink, 15) +
+        t(338, 90, 't (s)', ink, 15, 'end') +
+        dash(42, out, 326, out, teal, 2.3, '6 3') +
+        t(81, 185, '带速', teal, 15) +
+        t(137, 70, '箱速', brick, 15) +
+        t(turn + 5, 118, '3', ink, 15) +
+        (done
+          ? dash(corner, 129, corner, out, gray, 1.2) +
+            dash(end, 129, end, out, gray, 1.2) +
+            p(`M42 39 L${corner} ${out} H${end}`, brick, 3) +
+            t(corner, 116, '4', ink, 15) +
+            t(end, 116, '8', ink, 15) +
+            t(77, 111, '9 m', brick, 15) +
+            t(244, 150, '−9 m', pine, 15)
+          : l(42, 39, turn, 129, brick, 3) + t(210, 151, '？', brick, 21)),
+      195
+    )
+  }
+  function shortBelt(done) {
+    const L = 8.5,
+      at = left + (span * L) / 10,
+      x = left + span * 0.9
+    if (!done)
+      return plate(
+        '只把 B 向左移，带长从 10 米变为 8.5 米。其他条件不变。',
+        t(18, 30, '原传送带', gray, 15, 'start') +
+          rail(left, 48, span) +
+          t(322, 30, '10 m', gray, 15, 'end') +
+          dash(x, 68, x, 161, gray) +
+          t(333, 108, '9 m', gray, 15, 'end') +
+          t(67, 108, '拆短后', ink, 15, 'start') +
+          rail(left, 129, at - left) +
+          crate(left, 129, 0.86) +
+          dim(left, 162, at, 162, teal) +
+          t(left, 182, 'A', ink, 15) +
+          t(at, 182, 'B', ink, 15) +
+          t(161, 182, '8.5 m', teal, 15),
+        192
+      )
+    const m = crossing(6, -2, L),
+      X = (t) => 53 + 53 * t,
+      y = (x) => 169 - 14 * x
+    const a = X(m.end),
+      b = X(6 - m.end)
+    return plate(
+      '短带在第一次达到 8.5 米时结束，虚线为假设带足够长时的延长图线。第二个时间根不适用。',
+      t(14, 19, 'x (m)', ink, 15, 'start') +
+        arrow(53, 171, 53, 25, ink, 1.6) +
+        arrow(48, 169, 336, 169, ink, 1.6) +
+        t(332, 190, 't (s)', ink, 14, 'end') +
+        dash(53, y(L), 320, y(L), gray, 1.2) +
+        t(42, y(L) + 5, '8.5', gray, 15, 'end') +
+        t(41, 175, '0', gray, 15, 'end') +
+        p(`M53 169 Q${X(2)} ${y(12)} ${X(4)} ${y(8)} l53 28`, gray, 2, 'none', '4 4') +
+        p(`M53 169 Q${X(m.end / 2)} ${y(3 * m.end)} ${a} ${y(L)}`, brick, 3) +
+        dot(a, y(L), 4, brick) +
+        o(b, y(L), 4, white, gray, 1.3) +
+        t(a - 22, 32, '实际离带', brick, 15) +
+        t(b + 29, 32, '舍去此根', gray, 15) +
+        dash(a, y(L) + 6, a, 169, brick) +
+        dash(b, y(L) + 6, b, 169, gray) +
+        t(a, 189, fmt(m.end), brick, 14) +
+        t(b, 189, fmt(6 - m.end), gray, 14) +
+        label(210, 127, '虚线假设带足够长', gray, 14),
+      199
+    )
+  }
+
+  function meter() {
+    return svg(
+      '固定在地面的刻度。A 为零点，B 在 6 米处，白色指针标记箱底中心。',
+      r(0, 0, 384, 38, '#14263b') +
+        rep(13, (i) => {
+          const x = 36 + 26 * i
+          return (
+            l(x, 1, x, i % 2 ? 4 : 9, '#98bec7', 1.35) +
+            (i % 2 ? '' : t(x, 29, i === 0 ? 'A·0 m' : i === 12 ? 'B·6 m' : String(i / 2), '#e9f4eb', 16))
+          )
+        }) +
+        `<path data-qb="pointer" d="M-6 7L0 0L6 7Z" fill="#fffde6"/>`,
+      38,
+      384
+    )
+  }
+
+  // Velocity is linear and position quadratic during sliding. A quadratic
+  // Bezier whose horizontal control point is at half-time is exact here.
+  function plot(m, position) {
+    const Y = 156,
+      H = 116,
+      W = 264
+    const X = (t) => 45 + (W * t) / m.end
+    const max = position ? m.L : Math.max(m.v0, m.u)
+    const min = position ? 0 : Math.min(0, m.u)
+    const y = (v) => Y - (H * (v - min)) / (max - min)
+    const at = m.sample(Math.min(m.tc, m.end))
+    const zero = y(0),
+      bend = X(at.t),
+      right = X(m.end)
+    const path = position
+      ? `M45 ${zero} Q${X(at.t / 2)} ${y((m.v0 * at.t) / 2)} ${bend} ${y(at.x)} L${right} ${y(m.edge)}`
+      : `M45 ${y(m.v0)} L${bend} ${y(at.v)} H${right}`
+    const ticks = position ? [0, 2, 4, 6] : [...new Set([0, m.v0, m.u])]
+    const times = Array.from({ length: Math.ceil(m.end) }, (_, i) => i).filter((i) => right - X(i) > 37)
+    const section = position ? '' : `<path data-qb="shade" fill="#ffdc8c" opacity=".78"/>`
+    const legend = position
+      ? t(12, 23, 'x (m)', ink, 16, 'start') + t(329, 23, '箱子离 A 的距离', ink, 15, 'end')
+      : t(12, 23, 'v (m/s)', ink, 16, 'start') +
+        l(126, 18, 150, 18, brick, 3) +
+        t(159, 23, '箱速', brick, 15, 'start') +
+        dash(213, 18, 237, 18, teal, 2.6, '6 3') +
+        t(246, 23, '带速', teal, 15, 'start')
+    return {
+      html: svg(
+        position
+          ? '木箱的位置随时间的变化。横轴为时间，纵轴为到 A 的距离。'
+          : '箱速和带速随时间变化的图线。已扫过的两线之间的面积是相对滑动路程。',
+        legend +
+          ticks
+            .map(
+              (v) =>
+                dash(45, y(v), right, y(v), line, 1.2) +
+                t(33, y(v) + (v === 0 && min === 0 ? 17 : 5), fmt(v), ink, 14, 'end')
+            )
+            .join('') +
+          [...times, m.end]
+            .map(
+              (n) =>
+                dash(X(n), Y, X(n), 40, line, 1.2) +
+                (n === 0 && min === 0 ? '' : t(X(n), 180, fmt(n), ink, 14))
+            )
+            .join('') +
+          section +
+          arrow(45, 160, 45, 29, ink, 1.5) +
+          arrow(39, zero, 339, zero, ink, 1.5) +
+          t(346, zero + 5, 't (s)', ink, 14, 'start') +
+          (position ? '' : dash(45, y(m.u), right, y(m.u), teal, 4.6, '7 4')) +
+          p(path, brick, 2.6) +
+          `<path data-qb="cursor" stroke="${ink}" stroke-dasharray="3 3" stroke-width="1.5"/><circle data-qb="dot" r="4.5" fill="${brick}" stroke="white" stroke-width="1.6"/>`,
+        192,
+        384
+      ),
+      draw(q, state) {
+        const x = X(state.t)
+        q('cursor').setAttribute('d', `M${x} 40V156`)
+        q('dot').setAttribute('cx', x)
+        q('dot').setAttribute('cy', y(position ? state.x : state.v))
+        if (!position)
+          q('shade').setAttribute('d', `M45 ${y(m.u)} H${Math.min(x, bend)} V${y(state.v)} L45 ${y(m.v0)}Z`)
+      },
+    }
+  }
+
+  const tips = [
+    [
+      '到 B 时若箱子仍比带慢，说明带速太大。若箱子早早跟上了，试着提高带速。',
+      String.raw`箱子比带慢时，向右的滑动摩擦力使它加速。$ma=\mu mg$，所以 $a=2\,\mathrm{m/s^2}$。`,
+      String.raw`记带速为 $u$。恰在 B 追上，箱子就要一直加速到 B。把 $v_0=1\,\mathrm{m/s}$ 和 $L=6\,\mathrm m$ 代入 $u^2=v_0^2+2aL$。`,
+    ],
+    [
+      '先找最靠右的位置。箱子停下时，带还在向左，所以箱子还能向左加速。',
+      String.raw`始终取向右为正。停下前 $a=-2\,\mathrm{m/s^2}$，由 $0-v_0^2=2ax$ 求出最远位置。`,
+      String.raw`箱子在距 A 端 $4\,\mathrm m$ 处折返。回程向左加速 $1\,\mathrm m$ 后要与带同速，用 $u^2=2|a|\times1\,\mathrm m$ 求带速大小。`,
+    ],
+  ]
+  function verdict(m) {
+    if (m.u > 0) {
+      if (m.first)
+        return [
+          false,
+          '到 B 时还在滑',
+          String.raw`箱速只有 $${fmt(m.sample(m.end).v)}\,\mathrm{m/s}$，没追上 $${m.u}\,\mathrm{m/s}$ 的带面。带长不变，试着降低带速。`,
+        ]
+      if (m.tc === m.end)
+        return [
+          true,
+          '交接成功',
+          String.raw`用时 $2\,\mathrm s$，箱速刚好从 $1$ 增至 $5\,\mathrm{m/s}$。打开速度图，看看两条线在哪里相遇。`,
+        ]
+      if (m.tc === 0)
+        return [
+          false,
+          '刚入带就已共速',
+          '箱和带从一开始就一样快，全程都没有滑动。提高带速，给箱子留出追赶的过程。',
+        ]
+      return [
+        false,
+        '共速太早',
+        String.raw`距 A 端 $${fmt(m.xc)}\,\mathrm m$ 就已共速，还剩 $${fmt(m.L - m.xc)}\,\mathrm m$ 匀速路程。调高带速，让箱子多追一段。`,
+      ]
+    }
+    if (m.first)
+      return [
+        false,
+        '回到 A 还在滑',
+        String.raw`箱子折返后，回到 A 时速率只有 $4\,\mathrm{m/s}$，比带慢。把向左的带速调小，留出匀速段。`,
+      ]
+    if (m.tc === m.end)
+      return [false, '回到 A 才共速', '回程用完了全部距离才追上带面。降低带速，让箱子更早转为匀速。']
+    if (m.xc === 3)
+      return [
+        true,
+        '回收成功',
+        String.raw`箱子在 $4\,\mathrm m$ 处折返，在 $3\,\mathrm m$ 处与带共速，再匀速回到 A。折返时摩擦力仍向左。`,
+      ]
+    return [
+      false,
+      m.xc > 3 ? '回程共速太早' : '回程共速太晚',
+      String.raw`最后 $${fmt(m.xc)}\,\mathrm m$ 匀速。${m.xc > 3 ? '调大' : '调小'}向左的带速，让箱子在折返后${m.xc > 3 ? '多' : '少'}加速一段。`,
+    ]
+  }
+  function mount(root, ctx) {
+    const saved = ctx.saved
+    const read = (n, max, defaultValue) => (Number.isInteger(n) && n >= 1 && n <= max ? n : defaultValue)
+    const motors = [read(saved?.forward, 7, 3), read(saved?.reverse, 7, 4)]
+    // A finished calibration can be retried without its previous worked
+    // setting or hints. Keep unfinished trials intact across reloads.
+    if (ctx.done && motors[0] === 5) motors[0] = 3
+    const hints = [ctx.done ? 0 : read(saved?.hint, 3, 0), read(saved?.extraHint, 3, 0)]
+    let order = saved?.back === true ? 1 : 0
+    let m,
+      time = 0,
+      frame = 0,
+      begun = false,
+      finished = false,
+      credited = false,
+      chart = null
+    const btn = (id, label, extra = '') => `<button type="button" data-qb="${id}" ${extra}>${label}</button>`
+    root.innerHTML = `<div class="q-belt q-belt-console">
+      <div class="qb-layout">
+        <div class="qb-main">
+          <div data-qb="scene">
+            <canvas role="img" aria-label="水平传送带与木箱，按箱底白尖读取位置"></canvas>
+            ${meter()}
+          </div>
+          <div data-qb="plot" hidden></div>
+          <div class="qb-readings">
+            ${[
+              ['t', '时间'],
+              ['x', '距 A'],
+              ['v', '箱速'],
+              ['force', '接触状态'],
+            ]
+              .map(([k, name]) => `<div><span>${name}</span><b data-qb="${k}"></b></div>`)
+              .join('')}
+          </div>
+        </div>
+        <div class="qb-controls">
+          <div class="qb-orders" role="group" aria-label="选择试送任务">
+            ${btn('forward', '正向交货')}${btn('back', '反向加练')}
+          </div>
+          <div class="qb-goal" data-qb="goal"></div>
+          <div class="qb-drive">
+            <div class="qb-speed"><span data-qb="direction"></span><output data-qb="motor"></output></div>
+            <div class="qb-line">
+              ${btn('less', '−', 'aria-label="减小带速"')}
+              <input type="range" aria-label="带速大小" min="1" max="7" step="1" data-qb="setting">
+              ${btn('more', '＋', 'aria-label="增大带速"')}
+            </div>
+          </div>
+          <div class="qb-actions">
+            ${btn('launch', '放箱')}${btn('skip', '直接验收')}${btn('hint', '看提示')}
+          </div>
+          <div data-qb="result" role="status"></div>
+          <div class="qb-hints" data-qb="hints" aria-live="polite" hidden></div>
+        </div>
+          <div class="qb-review" data-qb="review" hidden>
+            <div class="qb-seek">
+              ${btn('zero', '起点')}
+              <input type="range" aria-label="回看运动时刻" min="0" max="1000" step="1" value="0" data-qb="seek">
+              ${btn('end', '到端')}
+            </div>
+            <div class="qb-views" data-qb="views" role="group" aria-label="切换记录图" hidden>
+              ${btn('port', '货站')}${btn('velocity', '速度图')}${btn('position', '位置图')}
+            </div>
+            <div class="qb-moments" data-qb="moments" hidden>
+              ${btn('turn', '看折返')}${btn('sync', '看共速')}
+              <span data-qb="note"></span>
+            </div>
+            <details class="qb-heat" data-qb="heat" hidden>
+              <summary>看懂阴影，算摩擦热</summary>
+              <p>${String.raw`看很短的一小段时间。两条线的高度差是相对速率 $|v-u|$，乘以这段时间，就得到这段的相对滑动路程。把这些小块面积加起来，就是阴影面积。`}</p>
+              <p data-qb="heat-example"></p>
+            </details>
+          </div>
+      </div>
+    </div>`
+    const ui = root.querySelector('.q-belt')
+    const q = (name) => ui.querySelector(`[data-qb="${name}"]`)
+    const write = (name, value) => {
+      const el = q(name)
+      if (el.textContent !== value) el.textContent = value
+    }
+    const hide = (name, value) => {
+      const el = q(name)
+      if (el.hidden !== value) el.hidden = value
+    }
+    const press = (name, flag) => q(name).setAttribute('aria-pressed', String(flag))
+    const paint = tidePort(ui.querySelector('canvas'))
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)')
+    const reduced = () => ctx.reduced || reduce.matches
+    const save = () =>
+      ctx.save({ forward: motors[0], reverse: motors[1], back: !!order, hint: hints[0], extraHint: hints[1] })
+    function draw() {
+      const at = m.sample(time)
+      if (chart) chart.draw(q, at)
+      else {
+        paint(at.x, at.travel, at.t, m.u < 0, at.t === m.end ? verdict(m)[0] : null)
+        q('pointer').setAttribute('transform', `translate(${36 + 52 * at.x} 0)`)
+      }
+      write('t', at.t.toFixed(2) + ' s')
+      write('x', at.x.toFixed(2) + ' m')
+      write('v', fmt(at.v) + ' m/s')
+      write(
+        'force',
+        at.sliding
+          ? m.a > 0
+            ? '摩擦向右'
+            : '摩擦向左'
+          : time === m.end && time === m.tc
+            ? '恰共速'
+            : '摩擦为零'
+      )
+      q('seek').value = Math.round((at.t / m.end) * 1000)
+      q('seek').setAttribute(
+        'aria-valuetext',
+        at.t.toFixed(2) +
+          ' 秒，距 A 端 ' +
+          at.x.toFixed(2) +
+          ' 米，箱速 ' +
+          fmt(at.v) +
+          ' 米每秒，' +
+          q('force').textContent
+      )
+      if (finished)
+        write(
+          'note',
+          chart && q('velocity').getAttribute('aria-pressed') === 'true'
+            ? '相对滑动 ' + fmt(at.slip) + ' m'
+            : at.t === m.turn
+              ? '速度为零，仍有摩擦'
+              : at.sliding
+                ? '仍有相对滑动'
+                : at.t === m.tc
+                  ? '刚好共速'
+                  : '随带匀速'
+        )
+    }
+    function view(key) {
+      for (const name of ['port', 'position', 'velocity']) press(name, key === name)
+      chart = key === 'port' ? null : plot(m, key === 'position')
+      hide('heat', key !== 'velocity')
+      if (key === 'velocity') {
+        const slip = m.sample(m.end).slip
+        q('heat-example').innerHTML = slip
+          ? String.raw`以全程为例，相对滑动路程为 $${fmt(slip)}\,\mathrm m$。若箱子质量为 $1\,\mathrm{kg}$，滑动摩擦力为 $2\,\mathrm N$，所以 $Q=\mu mg s_{\text{相对}}=${fmt(2 * slip)}\,\mathrm J$。`
+          : '这次箱子从开始就跟带匀速运动，图线完全重合，没有滑动摩擦生热。'
+      }
+      hide('scene', !!chart)
+      hide('plot', !chart)
+      q('plot').innerHTML = chart?.html || ''
+      draw()
+    }
+    function buttons() {
+      write(
+        'launch',
+        reduced()
+          ? time === m.end
+            ? '重置试送'
+            : '放箱验收'
+          : frame
+            ? '暂停'
+            : time === m.end
+              ? '重播'
+              : begun
+                ? '继续'
+                : '放箱'
+      )
+      hide('skip', reduced() || time === m.end)
+      write('skip', begun ? '跳到带端' : '直接验收')
+      hide('review', !begun)
+      hide('views', !finished)
+      hide('moments', !finished)
+      hide('turn', m.turn === null)
+      hide('sync', m.first || m.tc === 0 || m.tc === m.end)
+    }
+    function stop() {
+      cancelAnimationFrame(frame)
+      frame = 0
+    }
+    function feedback() {
+      if (finished) return
+      finished = true
+      const [ok, title, explain] = verdict(m)
+      q('result').className = ok ? 'qb-success' : 'qb-again'
+      q('result').innerHTML =
+        `<b>${title}</b><p>${explain}${ok && order && !credited && !ctx.done ? ' 切回正向交货，完成主任务。' : ''}</p>`
+      ctx.sound(ok ? 'good' : 'bad')
+      if (ok && !order && !credited) {
+        credited = true
+        save()
+        ctx.complete('正向交货验收通过。木箱第一次与带共速，恰好到达 B 端。', !!hints[0])
+      }
+    }
+    function seek(t) {
+      stop()
+      time = t
+      begun = true
+      if (time === m.end) feedback()
+      buttons()
+      draw()
+    }
+    function launch() {
+      if (frame) {
+        ctx.sound('tap')
+        stop()
+        buttons()
+        return
+      }
+      if (reduced()) {
+        if (time !== m.end) return seek(m.end)
+        ctx.sound('tap')
+        reset()
+        return
+      }
+      if (time === m.end) time = 0
+      const start = performance.now(),
+        from = time
+      begun = true
+      function tick(now) {
+        if (!ui.isConnected || !ctx.active()) return stop()
+        if (document.hidden || reduced()) {
+          stop()
+          buttons()
+          return
+        }
+        time = from + Math.max(0, now - start) / 1000
+        if (time >= m.end) return seek(m.end)
+        draw()
+        frame = requestAnimationFrame(tick)
+      }
+      frame = requestAnimationFrame(tick)
+      buttons()
+      ctx.sound('start')
+    }
+    function showHints() {
+      const n = hints[order]
+      write('hint', ['看提示', '再提示', '看列式', '收起提示'][n])
+      q('hints').innerHTML = tips[order]
+        .slice(0, n)
+        .map((s) => `<p>${s}</p>`)
+        .join('')
+      hide('hints', !n)
+    }
+    function reset() {
+      stop()
+      q('heat').open = false
+      time = 0
+      begun = finished = false
+      const motor = motors[order]
+      m = rig(order, motor)
+      q('setting').value = motor
+      q('setting').setAttribute('aria-valuetext', `向${order ? '左' : '右'} ${motor} 米每秒`)
+      write('direction', order ? '带面向左 ←' : '带面向右 →')
+      write('motor', motor + ' m/s')
+      q('less').disabled = motor === 1
+      q('more').disabled = motor === 7
+      q('result').className = ''
+      q('result').textContent = ''
+      view('port')
+      buttons()
+    }
+    function select(n) {
+      order = n
+      press('forward', !order)
+      press('back', !!order)
+      q('goal').innerHTML =
+        `<b>${order ? '回程恰从中点开始匀速，退回 A 端。' : '让木箱恰在 B 端第一次与带共速。'}</b>
+        <p>${String.raw`木箱从 A 端以 $${order ? 4 : 1}\,\mathrm{m/s}$ 向右滑上水平带。带长 $6\,\mathrm m$，动摩擦因数 $\mu=0.20$，$g=10\,\mathrm{m/s^2}$。`}</p>
+        <p>向右为正，木箱视为质点。按白尖读位置，忽略空气阻力。</p>`
+      showHints()
+      reset()
+    }
+    function adjust(value) {
+      motors[order] = value
+      reset()
+    }
+    q('setting').oninput = (e) => adjust(+e.target.value)
+    q('setting').onchange = () => {
+      save()
+      ctx.sound('tap')
+    }
+    const actions = {
+      forward: () => {
+        if (order) {
+          select(0)
+          save()
+        }
+      },
+      back: () => {
+        if (!order) {
+          select(1)
+          save()
+        }
+      },
+      less: () => {
+        adjust(motors[order] - 1)
+        save()
+      },
+      more: () => {
+        adjust(motors[order] + 1)
+        save()
+      },
+      launch,
+      skip: () => {
+        const focus = document.activeElement === q('skip')
+        seek(m.end)
+        if (focus) q('launch').focus({ preventScroll: true })
+      },
+      zero: () => seek(0),
+      end: () => seek(m.end),
+      sync: () => seek(m.tc),
+      turn: () => seek(m.turn),
+      port: () => view('port'),
+      velocity: () => view('velocity'),
+      position: () => view('position'),
+      hint: () => {
+        if (hints[order] === 3) {
+          hide('hints', !q('hints').hidden)
+          write('hint', q('hints').hidden ? '看提示' : '收起提示')
+        } else {
+          hints[order]++
+          showHints()
+          save()
+        }
+      },
+    }
+    for (const [name, fn] of Object.entries(actions))
+      q(name).onclick = () => {
+        if (!['launch', 'skip', 'end'].includes(name)) ctx.sound('tap')
+        fn()
+      }
+    q('seek').oninput = (e) => {
+      const t = m.end * (+e.target.value / 1000)
+      // Snap within a hundredth of a second so that rounded speeds cannot
+      // suggest co-motion just before friction actually switches off.
+      const at = [m.turn, m.tc, m.end].find((v) => v !== null && v <= m.end && Math.abs(t - v) < 0.01)
+      seek(at ?? t)
+    }
+    q('seek').onkeydown = (e) => {
+      const dt = {
+        ArrowRight: 0.05,
+        ArrowUp: 0.05,
+        ArrowLeft: -0.05,
+        ArrowDown: -0.05,
+        PageUp: 0.5,
+        PageDown: -0.5,
+      }[e.key]
+      if (typeof dt === 'number') {
+        e.preventDefault()
+        const target = Math.min(m.end, Math.max(0, time + dt))
+        seek(Math.abs(target - m.end) < 1e-9 ? m.end : Math.round(target * 1e6) / 1e6)
+      }
+    }
+    function pause() {
+      if (reduced() || document.hidden) stop()
+      buttons()
+    }
+    document.addEventListener('visibilitychange', pause)
+    reduce.addEventListener?.('change', pause)
+    select(order)
+    return () => {
+      stop()
+      reduce.removeEventListener?.('change', pause)
+      document.removeEventListener('visibilitychange', pause)
+    }
+  }
+
+  // The crate is a point mass. Use the same sprite in diagrams and animation.
+  function box(r, x, Y) {
+    const steel = '#3c5970',
+      glint = '#8dc1be',
+      ink = '#14263b',
+      dark = '#203952',
+      shine = '#fffbdb'
+    const y = Y - 31
+    r(x - 19, y, 38, 31, '#311f2b')
+    r(x - 17, y + 2, 34, 28, '#b35a26')
+    r(x - 16, y + 2, 32, 21, '#ed882d')
+    for (let i = 0; i < 3; i++) {
+      r(x - 16, y + 4 + i * 7, 32, 5, '#ffad36')
+      r(x - 16, y + 3 + i * 7, 31, 1, '#ffe289')
+      r(x - 14 + i * 7, y + 6 + i * 7, 8, 1, '#fa9335')
+    }
+    for (const u of [-13, 9]) {
+      r(x + u - 1, y + 1, 6, 27, '#713528')
+      r(x + u, y + 1, 4, 27, '#ce6c2a')
+      r(x + u, y + 1, 2, 26, '#ffb845')
+      for (const d of [3, 23]) r(x + u + 1, y + d, 2, 2, '#814528')
+    }
+    r(x - 7, y + 6, 14, 14, '#94372a')
+    r(x - 6, y + 6, 12, 13, '#fff1ba')
+    for (const u of [-4, 1]) {
+      r(x + u + 1, y + 8, 2, 7, ink)
+      r(x + u, y + 9, 4, 2, ink)
+    }
+    r(x - 4, y + 16, 9, 1, ink)
+    for (const u of [-18, 11]) {
+      r(x + u, y + 1, 7, 3, steel)
+      r(x + u, y + 1, 7, 1, glint)
+      r(x + u, y + 26, 7, 3, dark)
+    }
+    r(x - 7, y + 24, 14, 7, ink)
+    for (let i = 0; i < 5; i++) r(x - 5 + i, y + 26 + i, 10 - i * 2, 1, shine)
+  }
+  // Side elevation. One logical pixel is 1/52 m along the calibrated rail.
+  // Draw all scenery once. Rollers, belt paint and the load use the same clock.
+  function tidePort(canvas) {
+    const w = 384,
+      h = 154,
+      A = 36,
+      B = 348,
+      Y = 125
+    canvas.width = w
+    canvas.height = h
+    const still = document.createElement('canvas')
+    still.width = w
+    still.height = h
+    let c = still.getContext('2d')
+    const r = (x, y, a, b, color) => {
+      c.fillStyle = color
+      c.fillRect(Math.round(x), Math.round(y), a, b)
+    }
+    const line = (x, y, x1, y1, col, k = 1) => {
+      const n = Math.max(1, Math.abs(x1 - x), Math.abs(y1 - y))
+      for (let i = 0; i <= n; i++) r(x + ((x1 - x) * i) / n, y + ((y1 - y) * i) / n, k, k, col)
+    }
+    const circle = (x, y, z, col) => {
+      for (let j = -z; j <= z; j++) {
+        const a = Math.floor(Math.sqrt((z + 0.25) ** 2 - j * j))
+        r(x - a, y + j, a * 2 + 1, 1, col)
+      }
+    }
+    let seed = 2104
+    const rnd = (n) => Math.floor(((seed = (1664525 * seed + 1013904223) >>> 0) / 2 ** 32) * n)
+    const ink = '#14263b',
+      dark = '#203952',
+      steel = '#3c5970',
+      glint = '#8dc1be',
+      lamp = '#ffeb93'
+    const shine = '#fffbdb',
+      red = '#bb4941',
+      rust = '#903d37',
+      fire = '#f28648'
+    // Dusk through the sea arch.
+    ;['#7e87bd', '#9d93be', '#c7a0bc', '#e4a1ab', '#feae92', '#ffc583', '#ffdb94', '#ffe6ae'].forEach(
+      (col, i) => {
+        r(0, i * 10, w, 10, col)
+        for (let j = 0; j < 14; j++) r(rnd(w), i * 10 - rnd(3), rnd(27) + 3, 1, col)
+      }
+    )
+    const sunX = 173
+    circle(sunX, 59, 24, '#ffd174')
+    circle(sunX, 59, 21, '#ffe897')
+    circle(sunX, 59, 19, '#fff9c4')
+    for (const [x, y, d] of [
+      [24, 35, 72],
+      [115, 28, 46],
+      [182, 35, 105],
+      [83, 54, 82],
+      [170, 58, 45],
+      [80, 17, 38],
+      [245, 16, 91],
+    ]) {
+      for (let j = 0; j < d; j += 4) {
+        const a = Math.max(
+          0,
+          Math.round(
+            ((Math.sin(j * 0.09) + 0.7 * Math.sin(j * 0.28) + 1.7) * Math.sin((j * Math.PI) / d) * d) / 27
+          )
+        )
+        r(x + j, y - a, 4, a + 1, y < 44 ? '#ffc6a2' : '#ffdc99')
+      }
+      r(x - 5, y + 1, d + 10, 1, '#fff0b7')
+      r(x + 6, y + 3, (d / 2) | 0, 1, '#ffdc99')
+    }
+    for (let j = 0; j < 3; j++) {
+      for (let x = 0; x < w; x += 2) {
+        const y =
+          79 +
+          j * 6 -
+          Math.round(
+            Math.abs(x - 171) * 0.16 + 6 * Math.sin(x * 0.074 + 1 + j * 2) + 2 * Math.sin(0.3 * x) + rnd(3)
+          )
+        if (y < 82) r(x, y, 2, 82 - y, ['#e69f8a', '#b57c8a', '#866f8e'][j])
+      }
+    }
+    r(0, 81, w, 35, '#6f95ac')
+    r(0, 81, w, 3, '#edb399')
+    r(0, 95, w, 19, '#50889e')
+    for (let i = 0; i < 195; i++) {
+      r(rnd(w), 82 + rnd(28), rnd(14) + 2, 1, ['#ffc69b', '#b9c2c1', '#5e7898'][rnd(3)])
+    }
+    for (let j = 0; j < 27; j += 2) {
+      const d = Math.round((27 - j) * 0.72)
+      r(sunX - d + rnd(8), 81 + j, 2 * d + 4, 1, j < 13 ? '#fff7be' : '#ffd08e')
+      r(sunX - d - rnd(8), 81 + j, 6, 1, '#ffe39d')
+    }
+    // Offshore breakwater, lighthouse and mooring details.
+    for (let x = 0; x < 139; x += 2) {
+      const y =
+        66 + Math.floor(x * 0.1 + 3 * Math.sin(0.16 * x) - rnd(3) - Math.max(0, 10 - Math.abs(x - 112) * 0.7))
+      r(x, y, 2, 87 - y, '#404969')
+      r(x, y, 2, rnd(4) + 1, '#697285')
+    }
+    r(107, 40, 9, 25, '#ffd9b0')
+    r(107, 40, 4, 25, '#b3a3aa')
+    for (const y of [41, 52]) {
+      r(107, y, 9, 5, '#e3634c')
+      r(107, y, 4, 5, '#a9444c')
+    }
+    r(104, 39, 15, 3, dark)
+    r(106, 32, 11, 7, dark)
+    r(108, 33, 7, 5, lamp)
+    r(110, 33, 2, 5, shine)
+    r(105, 30, 13, 2, rust)
+    for (let i = 0; i < 4; i++) r(106 + i, 29 - i, 11 - 2 * i, 1, fire)
+    r(111, 21, 1, 6, dark)
+    r(112, 21, 6, 2, '#da5743')
+    r(112, 23, 4, 1, '#da5743')
+    r(97, 56, 10, 9, '#dfa48b')
+    r(96, 55, 11, 2, red)
+    for (const x of [100, 112]) r(x, 59, 2, 5, dark)
+    // The tug with a red hull.
+    for (let j = 0; j < 5; j++) r(207 + j, 84 + j, 49 - j * 2, 1, j < 2 ? '#cf594a' : '#383e5e')
+    r(216, 75, 19, 9, '#fcdeb2')
+    r(217, 71, 15, 4, '#f8ccb2')
+    r(216, 70, 17, 2, dark)
+    r(220, 65, 5, 6, red)
+    r(220, 65, 5, 2, dark)
+    r(230, 57, 1, 14, dark)
+    r(231, 59, 7, 2, red)
+    for (let x = 219; x < 232; x += 5) r(x, 73, 3, 3, steel)
+    r(216, 82, 19, 2, fire)
+    for (const x of [237, 245]) r(x, 78, 7, 6, x === 237 ? '#3b7992' : '#b57157')
+    for (let i = 0; i < 8; i++) r(206 + rnd(28), 90 + rnd(8), rnd(20) + 2, 1, '#405979')
+    // Lattice port crane and unloaded hook.
+    const beam = (x, y, u, v, k = 5) => {
+      line(x - 1, y - 1, u - 1, v - 1, dark, k + 2)
+      line(x, y, u, v, '#aa5549', k)
+      line(x, y, u, v, '#ff9a56', 2)
+    }
+    for (let i = 0; i < 6; i++) {
+      line(290, 56 + i * 8, 310, 64 + i * 8, steel, 2)
+      line(310, 56 + i * 8, 290, 64 + i * 8, steel, 2)
+    }
+    beam(288, 53, 280, 105)
+    beam(311, 53, 321, 105)
+    beam(284, 78, 318, 78, 3)
+    line(236, 15, 299, 2, dark)
+    line(332, 34, 299, 2, dark)
+    beam(298, 2, 300, 46, 3)
+    beam(235, 15, 323, 41, 4)
+    beam(232, 24, 292, 47, 4)
+    for (let i = 0; i < 6; i++) {
+      line(236 + 10 * i, 24 + 4 * i, 242 + 10 * i, 18 + 3 * i, rust, 2)
+      line(242 + 10 * i, 18 + 3 * i, 247 + 10 * i, 28 + 4 * i, rust, 2)
+    }
+    r(276, 38, 18, 15, dark)
+    r(278, 40, 13, 12, fire)
+    r(279, 40, 10, 7, steel)
+    r(279, 40, 8, 2, '#ffc68b')
+    r(284, 41, 1, 7, rust)
+    r(280, 51, 44, 7, dark)
+    r(281, 52, 42, 3, fire)
+    r(316, 39, 15, 13, steel)
+    for (let i = 0; i < 3; i++) r(318, 41 + 4 * i, 11, 1, dark)
+    for (const x of [236, 241]) r(x, 25, 1, 21, dark)
+    r(235, 45, 8, 6, dark)
+    r(236, 46, 6, 3, fire)
+    r(238, 51, 2, 4, dark)
+    r(239, 54, 4, 2, dark)
+    r(242, 52, 2, 3, dark)
+    // Cargo stacks. Narrow metal ridges catch the western light.
+    const bin = (x, y, pal) => {
+      r(x, y, 31, 15, dark)
+      r(x + 1, y + 1, 29, 13, pal[0])
+      for (let j = 0; j < 7; j++) {
+        r(x + j * 4 + 3, y + 2, 2, 11, pal[1])
+        r(x + j * 4 + 2, y + 2, 1, 11, pal[2])
+      }
+      r(x + 1, y + 1, 29, 1, pal[2])
+      r(x + 3, y + 4, 6, 3, '#dcb599')
+    }
+    const palettes = [
+      ['#a24e4a', '#69394c', '#dc7552'],
+      ['#2a6372', '#254c65', '#528384'],
+      ['#bc7e55', '#7e5156', '#edad71'],
+    ]
+    for (const [x, y, k] of [
+      [20, 94, 0],
+      [53, 94, 1],
+      [69, 79, 2],
+      [86, 94, 0],
+      [268, 95, 0],
+      [299, 95, 2],
+      [330, 95, 1],
+      [307, 80, 1],
+      [338, 80, 0],
+      [334, 65, 2],
+    ])
+      bin(x, y, palettes[k])
+    // Overhanging rock, gantry support, cables and mining lamps.
+    for (const side of [0, 1]) {
+      c.save()
+      if (side) {
+        c.translate(w, 0)
+        c.scale(-1, 1)
+      }
+      for (let j = 0; j < 2; j++) {
+        const col = j === 0 ? '#3b4562' : '#223550'
+        for (let x = 0; x < (side ? 60 : 118); x += 3) {
+          const y = Math.floor(
+            (side ? 22 : 46) + Math.max(0, 40 - x) * 1.1 - x * 0.55 - j * 12 + rnd(5) + 2 * Math.sin(x * 0.3)
+          )
+          if (y >= 0) {
+            r(x, 0, 3, y, col)
+            if (rnd(2)) r(x, y, 3, rnd(8), '#3d5269')
+          }
+        }
+      }
+      r(0, 0, 10, 113, dark)
+      r(5, 0, 2, 112, steel)
+      r(10, 0, 3, 112, ink)
+      for (let j = 0; j < 6; j++) {
+        r(0, j * 20, 15, 4, ink)
+        r(1, j * 20, 12, 1, steel)
+        r(9, j * 20 + 2, 2, 2, glint)
+      }
+      line(13, 54, 56, 11, ink, 5)
+      line(16, 54, 59, 11, steel, 2)
+      r(8, 8, 61, 6, ink)
+      r(9, 9, 59, 1, steel)
+      r(58, 10, 2, 18, ink)
+      r(54, 25, 10, 3, ink)
+      r(56, 28, 6, 5, lamp)
+      r(57, 29, 3, 4, shine)
+      r(54, 33, 10, 1, ink)
+      for (let x = 11; x < 60; x++) r(x, 13 + Math.floor(8 * Math.sin(((x - 11) * Math.PI) / 48)), 1, 1, ink)
+      c.restore()
+    }
+    // Small quartz teeth on the seaward lip of the arch.
+    for (const [x, y, h] of [
+      [68, 0, 12],
+      [73, 0, 17],
+      [79, 0, 7],
+      [321, 0, 5],
+    ]) {
+      r(x, y, 4, h - 3, '#25898f')
+      r(x, y, 2, h - 4, '#53c0bd')
+      r(x + 1, y + h - 3, 2, 3, '#90ebd4')
+    }
+    // Deck and pedestal.
+    r(0, 111, w, 43, dark)
+    r(0, 111, w, 3, '#6c697a')
+    for (let j = 0; j < 16; j++) {
+      r(j * 26, 114, 24, 3, steel)
+      r(j * 26, 117, 1, 8, ink)
+      r(j * 26 + 5, 121, rnd(15) + 3, 1, steel)
+      if (j > 4 && j < 10) r(j * 26, 112, rnd(21), 1, '#f4b480')
+    }
+    r(0, 124, w, 30, ink)
+    for (const x of [0, 358]) {
+      r(x, 118, 26, 26, ink)
+      r(x + 1, 119, 24, 24, steel)
+      r(x + 2, 120, 22, 4, lamp)
+      for (let i = 0; i < 3; i++) line(x + 3 + i * 8, 119, x + i * 8, 122, dark, 2)
+      for (let i = 0; i < 5; i++) r(x + 6, 127 + 3 * i, 11, 2, dark)
+    }
+    const midY = Y + 13
+    r(A, Y, B - A, 27, ink)
+    r(A, Y + 1, B - A, 25, steel)
+    r(A, Y + 5, B - A, 17, dark)
+    for (const x of [A, B]) {
+      circle(x, midY, 14, ink)
+      circle(x, midY, 12, steel)
+      circle(x, midY, 10, dark)
+      circle(x, midY, 9, '#cf6538')
+      circle(x, midY, 7, '#ffb450')
+      circle(x, midY, 5, ink)
+      circle(x, midY, 3, glint)
+    }
+    for (let j = 0; j < 12; j++) {
+      const x = A + 24 + j * 24
+      circle(x, midY, 8, ink)
+      circle(x, midY, 7, steel)
+      circle(x, midY, 5, glint)
+      circle(x, midY, 3, dark)
+      r(x - 1, midY - 1, 2, 2, ink)
+      if (j < 11) r(x + 10, midY - 3, 4, 6, steel)
+    }
+    c = canvas.getContext('2d', { alpha: false })
+    return (x, travel, t, back = false, status = null) => {
+      c.drawImage(still, 0, 0)
+      // The loading-bay light comes on only when the active test finishes.
+      const receiver = back ? 8 : 375
+      r(receiver - 6, 91, 13, 28, ink)
+      r(receiver - 5, 92, 11, 25, steel)
+      for (let i = 0; i < 2; i++) {
+        const lit = status !== null && Number(status) === i
+        circle(receiver, 98 + i * 12, 5, ink)
+        circle(receiver, 98 + i * 12, 3, lit ? (i ? '#45fca9' : '#ffac36') : dark)
+        r(receiver - 1, 96 + i * 12, 2, 1, lit ? shine : steel)
+      }
+      for (let i = 0; i < 3; i++) {
+        const u = Math.round(135 + i * 14 + 1.4 * t),
+          v = 34 + (i % 2) * 5 - i * 3
+        const dy = Math.round(Math.sin(6 * t + i) * 1.5 + 1)
+        line(u - 4, v - dy, u, v, steel)
+        line(u, v, u + 4, v - dy, steel)
+      }
+      for (let i = 0; i < 6; i++) {
+        const u = Math.round(162 + i * 5 + Math.sin(t * 3 + i) * 4)
+        r(u, 84 + 3 * i, 3, 1, shine)
+      }
+      const d = Math.round(travel * 52)
+      const phase = ((d % 24) + 24) % 24
+      for (let j = -1; j < 14; j++) {
+        const a = A + j * 24 + phase,
+          b = B - j * 24 - phase
+        for (let col = 0; col < 12; col++) {
+          if (a + col >= A && a + col < B) r(a + col, Y + 1, 1, 3, col < 2 ? '#defaf0' : '#80bcb8')
+          if (b - col >= A && b - col < B) r(b - col, Y + 23, 1, 3, '#5b848f')
+        }
+      }
+      for (let j = 0; j <= 13; j++) {
+        const rad = !j || j === 13 ? 7 : 4,
+          theta = d / (rad + 4)
+        for (let i = 0; i < 2; i++) {
+          const a = theta + i * Math.PI
+          r(A + j * 24 + Math.cos(a) * rad - 0.5, midY + Math.sin(a) * rad - 0.5, 2, 2, ink)
+        }
+      }
+      if (d >= 0 && d <= B - A) {
+        r(A + d - 5, Y, 10, 6, ink)
+        r(A + d - 4, Y, 8, 6, '#ffab17')
+        r(A + d - 3, Y, 6, 3, '#fff363')
+      }
+      box(r, Math.round(A + 52 * x), Y)
+    }
+  }
+})()
+;
+// quest-flight.js
+'use strict'
+;(() => {
+  // Position is measured from the release point, rightwards and downwards.
+  // Both the scene and the worked figures use the same metre and second.
+  const g = 10,
+    h = 12.8,
+    end = Math.sqrt((2 * h) / g),
+    period = end / 4
+  const throwX = 74,
+    throwY = 50,
+    scale = 9
+  const X = (x) => throwX + scale * x,
+    Y = (y) => throwY + scale * y
+  const freeFall = (t) => (g * t * t) / 2
+  const number = (n, d = 2) => String(+n.toFixed(d))
+  const tex = String.raw
+  const missions = [
+    {
+      title: '试投校准',
+      task: tex`接收车停在释放点水平前方 $19.2\ \mathrm{m}$ 处。调好飞行器的速度，让箱心对准车心。`,
+      initial: 10,
+      x: 19.2,
+      speed: 0,
+      delay: 0,
+      hints: [
+        '先看蓝球。球和箱都没有向下的初速度，可以用球的下落时间给箱子计时。',
+        tex`从落差求时间，$12.8=\dfrac12\times10\times t^2$，取正根。`,
+        tex`两者都用 $1.6\ \mathrm{s}$。要水平前进 $19.2\ \mathrm{m}$，每秒得前进多少米？`,
+      ],
+    },
+    {
+      title: '接应补给',
+      task: tex`松钩时，车在释放点水平前方 $28.8\ \mathrm{m}$ 处。它先停 $0.4\ \mathrm{s}$，随即以 $4\ \mathrm{m/s}$ 向左匀速行驶。让箱心对准车心。`,
+      initial: 12,
+      x: 28.8,
+      speed: -4,
+      delay: 0.4,
+      hints: [
+        '落差没变，先确定箱子何时到达接收面。想一想，车是在这段时间里一直行驶吗？',
+        tex`飞行时间为 $1.6\ \mathrm{s}$，车只行驶 $1.6-0.4=1.2\ \mathrm{s}$。车朝释放点靠近，箱子要飞的距离会变短。`,
+        tex`向右为正。接收时车和箱的水平位置相同，故 $1.6v_0=28.8-4\times1.2$。`,
+      ],
+    },
+    {
+      title: '加练 · 反调发车时间',
+      task: tex`锁定飞行器速度为 $14\ \mathrm{m/s}$。车在水平前方 $18.4\ \mathrm{m}$ 处等候，启动后以 $4\ \mathrm{m/s}$ 向右匀速行驶。设定松钩后等多久才发车。`,
+      initial: 0.4,
+      x: 18.4,
+      speed: 4,
+      v: 14,
+      hints: [
+        '车开得越早，接收时它离释放点越远。这次先算箱子能飞多远。',
+        tex`箱子在 $1.6\ \mathrm{s}$ 内水平前进 $14\times1.6\ \mathrm{m}$。减去车的起始位置，就知道车需要跑多远。`,
+        tex`设等候时间为 $d$，车只开 $1.6-d$ 秒。列式 $14\times1.6=18.4+4(1.6-d)$。`,
+      ],
+    },
+  ]
+  const flight = (index, setting, t) => {
+    const run = missions[index]
+    const v = run.v ?? setting,
+      delay = run.delay ?? setting
+    const x = v * t,
+      y = freeFall(t),
+      car = run.x + run.speed * Math.max(t - delay, 0)
+    const error = x - car
+    return { t, x, y, car, v, delay, error, hit: t === end && Math.abs(error) < 1e-8 }
+  }
+  const strokePath = (d, color, width = 1.4, dash = '', extra = '') =>
+    `<path d="${d}" stroke="${color}" stroke-width="${width}" fill="none" ${dash ? `stroke-dasharray="${dash}"` : ''} ${extra}/>`
+  const line = (x, y, u, v, ...style) => strokePath(`M${x},${y}L${u},${v}`, ...style)
+  function arrow(x, y, u, v, color, width = 1.7, length = 6) {
+    const a = Math.atan2(v - y, u - x)
+    const ex = u - length * Math.cos(a),
+      ey = v - length * Math.sin(a)
+    const half = length * 0.55,
+      dx = half * Math.sin(a),
+      dy = half * Math.cos(a)
+    return (
+      line(x, y, ex, ey, color, width) +
+      `<path d="M${u},${v} L${ex - dx},${ey + dy} L${ex + dx},${ey - dy} Z" fill="${color}"/>`
+    )
+  }
+  const circle = (x, y, r, fill, color = 'none', width = 1.5) =>
+    `<circle cx="${x}" cy="${y}" r="${r}" stroke="${color}" stroke-width="${width}" fill="${fill}"/>`
+  const hudInk = '#142e43',
+    hudLight = '#fffacb'
+  const label = (x, y, s, ink = hudLight) =>
+    `<text x="${x}" y="${y + 5}" fill="${ink}" text-anchor="middle" class="q-flight-tag" stroke="${hudInk}" stroke-width="4" stroke-linejoin="round" paint-order="stroke">${s}</text>`
+  const outlined = (d, color, dash = '', width = 1.7) =>
+    strokePath(d, hudInk, width + 2, dash) + strokePath(d, color, width, dash)
+  const svgAttrs = 'data-ink="scene" data-pxf="1"'
+  // These are schematic point markers. The Bézier control point gives the exact
+  // curve x = vt, y = gt²/2 at every fraction of an interval, including pause.
+  function lineOfFlight(s) {
+    // Stop just short of the package icon to leave its cross or target visible.
+    const u = Math.max(0, 1 - 10 / Math.hypot(scale * s.x, 2 * scale * s.y))
+    return `M${throwX},${throwY}Q${X((u * s.x) / 2)},${throwY} ${X(u * s.x)},${Y(u * u * s.y)}`
+  }
+  function sceneMarks(index, s, observe = false) {
+    const { t, x, y, v, car, delay } = s
+    const sx = X(x),
+      sy = Y(y),
+      cx = X(car),
+      cy = Y(h)
+    const { speed } = missions[index]
+    let marks = ''
+    if (t === 0) {
+      if (observe) {
+        marks += label(41, 77, '静止释放', '#b6fbff') + label(139, 36, '水平飞行')
+        marks += arrow(87, 50, 146, 50, hudInk, 4, 9)
+      } else {
+        marks += outlined(`M${throwX},62V${cy}m-5,0h10`, hudLight, '4 3', 1.3)
+        marks += label(111, 106, '12.8 m')
+        const dx = 3 * v
+        marks += arrow(86, 50, 86 + dx, 50, hudInk, 4, 9) + label(129, 33, `${number(v)} m/s`)
+      }
+      if (speed === 0) marks += label(cx, 137, '接收车', '#9ffbdd')
+      else {
+        const sign = Math.sign(speed)
+        marks += label(cx, 110, delay === 0 ? '立即发车' : `先停 ${number(delay)} s`, '#ffffff')
+        marks += label(cx, 131, `向${sign < 0 ? '左' : '右'} ${Math.abs(speed)} m/s`, '#9ffbdd')
+        marks +=
+          arrow(cx - sign * 20, 146, cx + sign * 20, 146, hudInk, 5, 9) +
+          arrow(cx - sign * 20, 146, cx + sign * 20, 146, '#9ffbdd', 2, 5)
+      }
+      marks += `<path d="M${cx - 6},151h12l-6,8Z" stroke="${hudInk}" stroke-width="2" fill="#9ffbdd"/>`
+    } else {
+      if (sy - throwY > 7) marks += outlined(`M48,${throwY}V${sy - 7}`, '#acf5ff', '3 3', 1.4)
+      marks += outlined(lineOfFlight(s), hudLight, '', 2)
+      marks += outlined(`M55,${sy}H${sx - 9}`, '#f5fdf9', '4 3', 1.1)
+      for (let i = 0; i * period < t; ++i) {
+        const a = i * period,
+          py = Y(freeFall(a))
+        if (Math.hypot(X(v * a) - sx, py - sy) > 12) marks += circle(X(v * a), py, 3.25, '#ffcc5f', hudInk)
+        if (sy - py > 9) marks += circle(48, py, 2.9, '#acf5ff', hudInk)
+      }
+      if (observe) {
+        marks += outlined(`M${sx},45V${sy - 8}`, hudLight, '3 3', 1.3)
+        marks += label((sx + 48) / 2, sy + 16, '同一高度', '#b6fbff')
+      } else if (t === end) {
+        const delta = X(x * Math.sqrt(1 - 31 / scale / h)) - cx
+        const shift = s.hit ? 8 : Math.abs(delta) < 32 ? (delta > 0 ? -33 : 33) : 0
+        marks += outlined(
+          `M${cx},${cy - (s.hit ? 11 : 5)}l${shift * 0.65},${s.hit ? -9 : -15}`,
+          '#aeffe5',
+          '',
+          2
+        )
+        marks += label(
+          cx + shift,
+          cy - 31,
+          s.hit ? (index ? '已接收' : '已对准') : '车心',
+          s.hit ? '#abffcd' : '#aeffe5'
+        )
+      }
+    }
+    const d = `M${throwX},192v13 M${throwX},199H${cx} M${cx},192v13`
+    if (!observe) marks += outlined(d, hudLight, '', 1.4) + label((throwX + cx) / 2, 199, `${number(car)} m`)
+    return marks
+  }
+  function observation(_, done) {
+    const canvas = document.createElement('canvas'),
+      scene = flightScene(canvas)
+    const s = flight(0, 12, done ? 0.8 : 0)
+    scene({ x: X(s.x), y: Y(s.y), goal: X(s.car), deck: Y(h) })
+    const alt = done
+      ? '松钩后，箱子仍在飞行器正下方，箱心与蓝球球心等高。'
+      : '蓝球静止挂在左侧支架上，飞行器带着箱子从同一高度向右平飞，接收车在右下方。'
+    // The shared annotation tool clones the SVG, so keep the bay inside it.
+    return `<div class="q-flight q-flight-view"><div class="q-flight-screen">
+      <svg ${svgAttrs} viewBox="0 0 384 216" role="img" aria-label="${alt}">
+        <title>${alt}</title>
+        <image class="q-flight-poster" href="${canvas.toDataURL()}" width="384" height="216"/>
+        ${sceneMarks(0, s, true)}</svg></div></div>`
+  }
+
+  // Static scenery is painted once. Only the instruments, craft and water need a frame clock.
+  let bay
+  function flightScene(canvas) {
+    const W = 384,
+      H = 216
+    canvas.width = W
+    canvas.height = H
+    let c,
+      seed = 531
+    const pick = (n) => Math.floor(((seed = (Math.imul(1664525, seed) + 1013904223) >>> 0) / 4294967296) * n)
+    const box = (x, y, w, h, color) => {
+      c.fillStyle = color
+      c.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h))
+    }
+    const stroke = (x, y, u, v, color, w = 1) => {
+      const n = Math.max(1, Math.ceil(Math.max(Math.abs(x - u), Math.abs(y - v))))
+      for (let i = 0; i <= n; ++i) box(x + ((u - x) * i) / n, y + ((v - y) * i) / n, w, w, color)
+    }
+    const oval = (x, y, rx, ry, color) => {
+      for (let j = -ry; j <= ry; ++j) {
+        const a = Math.round(rx * Math.sqrt(1 - (j * j) / (ry + 0.3) ** 2))
+        box(x - a, y + j, 2 * a + 1, 1, color)
+      }
+    }
+    // Integer scanlines keep the silhouette crisp when scaled.
+    const poly = (color, ...p) => {
+      const ys = p.filter((_, i) => i % 2)
+      for (let y = Math.min(...ys); y <= Math.max(...ys); ++y) {
+        const ends = []
+        for (let i = 0, j = p.length - 2; i < p.length; j = i, i += 2) {
+          const a = p[i + 1],
+            b = p[j + 1]
+          if (a > y !== b > y) ends.push(Math.round(p[i] + ((p[j] - p[i]) * (y - a)) / (b - a)))
+        }
+        ends.sort((a, b) => a - b)
+        for (let k = 0; k + 1 < ends.length; k += 2) box(ends[k], y, ends[k + 1] - ends[k] + 1, 1, color)
+      }
+    }
+    const sky = '#fff6cf',
+      cream = '#fffbe2',
+      pale = '#ffdf9d',
+      pink = '#ffad76',
+      russet = '#ba4d3e'
+    const dark = '#17283e',
+      jet = '#233853',
+      blue = '#395371',
+      steel = '#5a8596',
+      ice = '#adddce',
+      white = '#ecf7e8'
+    const fern = '#105165',
+      pine = '#126864',
+      leaf = '#188b6d',
+      mint = '#4abb76',
+      lime = '#a5db70'
+    const sea = 126,
+      sun = 222
+    const halo = (x, y, r, start, end) => {
+      const g = c.createRadialGradient(x, y, 0, x, y, r)
+      g.addColorStop(0, start)
+      g.addColorStop(1, end)
+      box(x - r, y - r, r * 2, r * 2, g)
+    }
+    if (!bay) {
+      bay = document.createElement('canvas')
+      bay.width = W
+      bay.height = H
+      c = bay.getContext('2d', { alpha: false })
+      const bands = (y, ...colors) => {
+        let from = y
+        for (let i = 0; i < colors.length; i += 2) {
+          box(0, from, W, colors[i] - from, colors[i + 1])
+          from = colors[i]
+        }
+      }
+      bands(
+        0,
+        9,
+        '#4284be',
+        18,
+        '#4d9cc9',
+        28,
+        '#63b4d8',
+        38,
+        '#77c9e3',
+        49,
+        '#91dbe4',
+        60,
+        '#b2e4dd',
+        73,
+        '#d5ebd3',
+        91,
+        '#ffe4b6',
+        109,
+        '#ffd4a3',
+        sea,
+        '#ffc5a1'
+      )
+      halo(sun, 62, 116, '#fff9cdce', '#fff5aa00')
+      oval(sun, 63, 25, 25, '#fff7b958')
+      oval(sun, 63, 21, 21, '#fff7b9a0')
+      oval(sun, 63, 19, 19, '#fffce0')
+      for (const [x, y, w] of [
+        [164, 46, 38],
+        [177, 44, 11],
+        [129, 54, 44],
+        [153, 57, 13],
+        [240, 57, 34],
+        [215, 70, 60],
+        [184, 67, 28],
+        [166, 78, 63],
+      ])
+        box(x, y, w, 1, '#fffde1ae')
+      function cloud(x, y, puffs, back = false) {
+        const shadow = back ? '#ffdaad' : '#b6d7e2',
+          light = back ? '#fff4d3' : '#fff8df',
+          middle = back ? '#ffe9bd' : '#e6ecdf'
+        let left = 0,
+          right = 0
+        // Build the cloud top once, then break up its underside with shelves.
+        for (const [a, b, r] of puffs) {
+          oval(x + a, y - b - r * 0.45, r + 2, r, light)
+          left = Math.min(left, a - r)
+          right = Math.max(right, a + r)
+        }
+        for (const [a, b, r] of puffs) {
+          const above = Math.ceil(r * 0.74),
+            side = a < 0 ? 2 : -2
+          oval(x + a + side, y - b - r * 0.18, r, above, middle)
+          box(x + a - r, y - b, 2 * r, b + 1, middle)
+          oval(x + a + side * 2, y - b * 0.54 + r * 0.1, r, Math.ceil(above * 0.66), shadow)
+        }
+        box(x + left - 2, y, right - left + 6, 2, middle)
+        box(x + left, y + 2, right - left, 3, shadow)
+        for (let i = 0; i < Math.ceil((right - left) / 7); i++) {
+          const w = 4 + pick(22),
+            d = pick(7) - 2
+          box(x + left + pick(right - left) - 6, y + d, w, 1, d >= 4 ? light : middle)
+        }
+        box(x + left - 12, y + 1, 23, 1, light)
+        box(x + right - 5, y, 18, 1, light)
+      }
+      cloud(-8, 49, [
+        [0, 8, 20],
+        [19, 3, 12],
+        [15, 12, 11],
+        [31, 4, 7],
+        [42, 0, 4],
+      ])
+      cloud(355, 33, [
+        [-73, 0, 3],
+        [-53, 2, 7],
+        [-38, 6, 10],
+        [-23, 6, 15],
+        [-7, 10, 19],
+        [7, 23, 17],
+        [30, 16, 24],
+      ])
+      cloud(
+        126,
+        74,
+        [
+          [-24, 1, 4],
+          [-12, 4, 7],
+          [0, 10, 13],
+          [11, 2, 9],
+          [24, 2, 6],
+          [31, 0, 4],
+        ],
+        true
+      )
+      cloud(
+        280,
+        78,
+        [
+          [-34, 0, 4],
+          [-21, 4, 9],
+          [-9, 7, 12],
+          [9, 15, 14],
+          [31, 12, 20],
+          [56, 8, 11],
+        ],
+        true
+      )
+      cloud(143, 22, [
+        [-14, 0, 3],
+        [-5, 2, 5],
+        [4, 1, 4],
+        [11, 0, 3],
+      ])
+      box(185, 30, 13, 1, '#d0eaef')
+      box(181, 32, 5, 1, '#d0eaef')
+      box(215, 30, 40, 1, '#afdfee')
+      box(225, 28, 12, 1, '#aeddec')
+      box(247, 37, 40, 1, '#d1f4ed')
+      box(271, 39, 25, 1, '#d1f4ed')
+      box(191, 83, 65, 1, cream)
+      box(218, 85, 29, 1, cream)
+      box(201, 87, 10, 1, sky)
+
+      const ridge = (base, color, p, rough = 2) => {
+        for (let i = 2; i < p.length; i += 2) {
+          const [x, y, u, v] = p.slice(i - 2, i + 2)
+          let bump = 0
+          for (let a = x; a < u; a++) {
+            const f = (a - x) / (u - x)
+            bump = Math.max(-rough, Math.min(rough, bump + pick(3) - 1))
+            const top = Math.round(y + (v - y) * f + bump * Math.sin(Math.PI * f))
+            box(a, top, 1, base - top, color)
+          }
+        }
+      }
+      ridge(
+        sea,
+        '#e3b5aa',
+        [
+          0, 110, 89, 99, 138, 85, 151, 90, 173, 81, 182, 83, 192, 94, 201, 89, 208, 95, 213, 93, 222, 101,
+          232, 97, 246, 98, 254, 94, 259, 94, 268, 87, 293, 91, 384, 87,
+        ]
+      )
+      ridge(
+        sea,
+        '#cfaaab',
+        [
+          0, 90, 118, 87, 145, 92, 154, 85, 173, 99, 193, 96, 204, 105, 214, 101, 219, 101, 223, 105, 231,
+          107, 240, 102, 248, 105, 262, 102, 292, 74, 384, 87,
+        ]
+      )
+      ridge(
+        sea,
+        '#919ec0',
+        [
+          0, 60, 88, 76, 119, 90, 127, 100, 134, 91, 144, 90, 162, 105, 174, 99, 185, 109, 195, 109, 201, 112,
+          212, 110, 231, 118, 252, 109, 274, 103, 292, 102, 339, 60, 384, 74,
+        ]
+      )
+      // Daylight catches the right face of the west ridge and left face of the east ridge.
+      ridge(
+        sea,
+        '#768dcc',
+        [
+          0, 79, 49, 49, 65, 64, 71, 61, 79, 76, 95, 65, 102, 73, 111, 80, 114, 85, 128, 95, 133, 100, 152,
+          104, 157, 100, 166, 111, 177, 112, 197, 119, 206, 120, 213, 125,
+        ]
+      )
+      poly(
+        '#a3b2cd',
+        94,
+        65,
+        101,
+        71,
+        115,
+        83,
+        132,
+        97,
+        149,
+        104,
+        118,
+        99,
+        110,
+        94,
+        105,
+        93,
+        99,
+        84,
+        98,
+        78,
+        93,
+        75
+      )
+      poly(
+        '#bdbed5',
+        78,
+        77,
+        96,
+        63,
+        102,
+        71,
+        114,
+        83,
+        123,
+        90,
+        109,
+        84,
+        102,
+        80,
+        99,
+        74,
+        92,
+        79,
+        94,
+        74,
+        84,
+        83,
+        90,
+        73
+      )
+      poly(
+        '#efe2ce',
+        80,
+        76,
+        91,
+        66,
+        96,
+        63,
+        103,
+        71,
+        109,
+        75,
+        102,
+        73,
+        100,
+        71,
+        99,
+        72,
+        96,
+        68,
+        90,
+        73,
+        93,
+        68
+      )
+      poly(
+        '#637eb4',
+        0,
+        67,
+        50,
+        70,
+        63,
+        85,
+        79,
+        86,
+        79,
+        80,
+        89,
+        76,
+        82,
+        90,
+        91,
+        86,
+        93,
+        82,
+        103,
+        100,
+        132,
+        113,
+        145,
+        117,
+        137,
+        104,
+        168,
+        117,
+        167,
+        126,
+        0,
+        126
+      )
+      ridge(
+        sea,
+        '#7488ba',
+        [
+          227, 126, 247, 121, 259, 113, 273, 106, 279, 95, 288, 100, 301, 76, 309, 79, 321, 62, 326, 65, 330,
+          57, 339, 52, 355, 68, 363, 65, 384, 79,
+        ]
+      )
+      poly(
+        '#9daac9',
+        234,
+        124,
+        259,
+        112,
+        274,
+        105,
+        279,
+        95,
+        288,
+        99,
+        302,
+        75,
+        309,
+        80,
+        321,
+        62,
+        326,
+        64,
+        331,
+        56,
+        339,
+        52,
+        325,
+        77,
+        333,
+        73,
+        326,
+        86,
+        310,
+        96,
+        303,
+        95,
+        308,
+        88,
+        299,
+        91,
+        289,
+        107,
+        274,
+        112
+      )
+      poly(
+        '#d0cbcf',
+        287,
+        102,
+        301,
+        74,
+        309,
+        79,
+        320,
+        62,
+        326,
+        64,
+        332,
+        54,
+        341,
+        52,
+        332,
+        64,
+        329,
+        63,
+        318,
+        82,
+        320,
+        72,
+        307,
+        85,
+        302,
+        81
+      )
+      poly(
+        '#ffe3bb',
+        308,
+        79,
+        321,
+        60,
+        325,
+        63,
+        331,
+        54,
+        339,
+        51,
+        352,
+        62,
+        338,
+        55,
+        326,
+        68,
+        323,
+        66,
+        316,
+        75,
+        320,
+        65
+      )
+      ridge(
+        sea,
+        '#577aa9',
+        [
+          200, 126, 219, 125, 246, 122, 256, 115, 285, 108, 296, 101, 312, 94, 324, 91, 341, 69, 366, 78, 384,
+          63,
+        ]
+      )
+      for (const [x, y, w] of [
+        [129, 105, 34],
+        [157, 103, 47],
+        [146, 108, 32],
+        [189, 111, 36],
+        [207, 112, 9],
+        [244, 99, 39],
+        [255, 102, 42],
+        [253, 104, 12],
+        [292, 80, 23],
+        [70, 85, 32],
+      ])
+        box(x, y, w, 1, '#ffe4c680')
+      bands(
+        sea,
+        127,
+        '#e6d6c0',
+        130,
+        '#abd4cc',
+        136,
+        '#75c7ce',
+        142,
+        '#5cbacf',
+        149,
+        '#49b4c7',
+        155,
+        '#39a7c2',
+        165,
+        '#2d9bb8',
+        174,
+        '#298eb3',
+        183,
+        '#2281a5',
+        198,
+        '#1c7198',
+        H,
+        '#215a83'
+      )
+      for (let i = 0; i < 710; i++) {
+        const x = pick(W),
+          y = sea + pick(H - sea),
+          w = 1 + pick(3 + Math.floor((y - sea) / 9))
+        box(x, y, w, 1, ['#71e5d73d', '#bffff344', '#09508c31'][pick(3)])
+      }
+      for (let i = 0; i < 205; i++) {
+        const y = sea + pick(H - sea),
+          r = Math.floor(14 + (y - sea) * 0.36)
+        box(sun + pick(r) - pick(r), y, 1 + pick(12), 1, y < 142 ? '#fff6ce' : '#fff0bbac')
+      }
+      function sail(x, y, n) {
+        box(x - 7 * n, y, 14 * n, n, fern)
+        box(x - 5 * n, y + n, 9 * n, n, steel)
+        box(x, y - 13 * n, 1, 13 * n, jet)
+        poly(cream, x - n, y - 12 * n, x - n, y - 1, x - 6 * n, y - 1)
+        poly(pale, x + n, y - 10 * n, x + n, y - 1, x + 6 * n, y - 1)
+        box(x - 7 * n, y + 2 * n, 14 * n, 1, white)
+        box(x - 3 * n, y + 3 * n, 4 * n, 1, ice)
+      }
+      sail(199, 146, 1)
+      function pineTree(x, y, h, col, lit) {
+        box(x, y - h, 1, h, col)
+        for (let j = 0; j < 4; j++) {
+          const top = y - h + Math.round(h * j * 0.16)
+          const span = Math.round(h * (0.32 + 0.025 * j))
+          for (let k = 0; k < span; ++k) {
+            const a = Math.round((0.24 + j * 0.07) * k) + (k > 1 ? pick(2) : 0)
+            box(x - a, top + k, 2 * a + 1, 1, col)
+            if (lit && k > 1) box(x + (x < sun ? a - 1 : -a), top + k, 1 + pick(2), 1, lit)
+          }
+        }
+      }
+      // Layered cliffs reach into the water at successively lower shorelines.
+      ridge(
+        137,
+        '#4668a0',
+        [0, 70, 57, 81, 91, 95, 119, 92, 128, 101, 135, 102, 149, 119, 169, 122, 179, 129, 183, 135]
+      )
+      ridge(134, '#40769e', [253, 134, 262, 126, 272, 124, 281, 116, 303, 114, 333, 94, 366, 89, 384, 91])
+      poly(
+        '#5c94b1',
+        119,
+        92,
+        130,
+        102,
+        144,
+        106,
+        148,
+        115,
+        170,
+        121,
+        182,
+        133,
+        171,
+        129,
+        162,
+        126,
+        162,
+        131,
+        153,
+        126,
+        142,
+        121,
+        134,
+        109,
+        128,
+        106
+      )
+      poly(
+        '#5788ad',
+        255,
+        132,
+        282,
+        118,
+        303,
+        115,
+        323,
+        104,
+        302,
+        121,
+        290,
+        121,
+        276,
+        132,
+        274,
+        126,
+        265,
+        132
+      )
+      for (let i = 0; i < 40; ++i) {
+        const x = 132 + pick(44)
+        pineTree(x, Math.round(108 + (x - 132) * 0.56), 4 + pick(5), '#5079a0')
+        pineTree(x + 132, Math.round(126 - (x - 132) * 0.34), 3 + pick(6), '#477396')
+      }
+      for (const [x, y] of [
+        [153, 137],
+        [249, 134],
+        [270, 136],
+        [124, 139],
+      ]) {
+        box(x, y, 31, 1, ice)
+        box(x + 7, y + 2, 10, 1, '#94d9cf')
+        box(x + 20, y + 1, 6, 1, '#ace9da')
+      }
+
+      function bushes(x, y, w, h, dark, light, specks) {
+        for (let i = 0; i < w; ++i) {
+          const a = x + pick(w),
+            b = y - pick(h)
+          box(a, b, pick(5) + 1, 3 + pick(3), dark)
+          box(a, b, 2 + pick(4), 1, light)
+        }
+        for (let i = 0; i < w * 0.7; ++i)
+          box(x + pick(w), y - h + pick(h), 1 + pick(2), 1, pick(5) ? light : specks)
+      }
+      seed = 386
+      const cobalt = '#315181',
+        moss = '#237687',
+        seaGrass = '#47aaa0',
+        mist = '#70cac0'
+      poly(
+        '#31558c',
+        0,
+        91,
+        64,
+        91,
+        78,
+        103,
+        117,
+        108,
+        127,
+        119,
+        127,
+        127,
+        134,
+        135,
+        139,
+        154,
+        150,
+        158,
+        150,
+        164,
+        0,
+        164
+      )
+      poly('#3b77a1', 129, 129, 133, 132, 139, 155, 151, 160, 150, 163, 136, 162, 128, 150)
+      poly(cobalt, 84, 110, 108, 114, 108, 130, 114, 124, 117, 140, 127, 146, 134, 162, 87, 164)
+      poly('#437ba0', 118, 113, 126, 115, 130, 129, 127, 128, 128, 135, 119, 131)
+      for (let i = 0; i < 22; ++i) {
+        const x = 89 + pick(30),
+          y = 112 + pick(45)
+        box(x, y, pick(3) + 1, pick(9) + 1, pick(3) ? '#357097' : '#2e5b92')
+      }
+      for (let i = 0; i < 46; ++i) {
+        const x = 60 + pick(67)
+        pineTree(
+          x,
+          Math.round(96 + (x - 60) * 0.32),
+          5 + pick(17),
+          pick(2) ? '#2b648a' : '#275b80',
+          '#438e98'
+        )
+      }
+      pineTree(71, 104, 35, cobalt, moss)
+      pineTree(83, 107, 26, cobalt, moss)
+      bushes(63, 105, 35, 6, moss, seaGrass, mist)
+      bushes(105, 112, 17, 5, moss, seaGrass, mist)
+      bushes(124, 133, 8, 2, moss, seaGrass, mist)
+      bushes(107, 153, 15, 5, moss, seaGrass, mist)
+      // Stream tumbles off the western escarpment.
+      poly('#55b8c2', 91, 108, 102, 107, 106, 116, 105, 146, 109, 160, 89, 160, 95, 146, 96, 113)
+      box(95, 110, 5, 47, '#7cddd3')
+      box(99, 111, 2, 40, '#abead9')
+      box(103, 117, 1, 24, '#b9eee4')
+      box(95, 114, 1, 8, '#d1f6da')
+      box(91, 108, 11, 2, ice)
+      box(97, 113, 1, 35, white)
+      for (let i = 0; i < 15; ++i)
+        box(94 + pick(12), 112 + pick(35), 1, pick(8) + 1, pick(2) ? '#b7ffec' : '#48a8bd')
+      for (let i = 0; i < 36; i++) {
+        const x = 98 + pick(20) - pick(20),
+          y = 158 + pick(4)
+        oval(x, y, 2 + pick(6), 2 + pick(4), i % 2 ? '#88d7d3' : '#bbe7d9')
+      }
+      box(85, 163, 69, 1, ice)
+      box(115, 165, 27, 1, mist)
+      // A distant outpost on the lee side of the bay.
+      poly(
+        '#395e88',
+        261,
+        149,
+        274,
+        145,
+        277,
+        138,
+        284,
+        138,
+        291,
+        129,
+        299,
+        128,
+        309,
+        112,
+        316,
+        109,
+        322,
+        102,
+        346,
+        100,
+        384,
+        84,
+        384,
+        150
+      )
+      for (let i = 0; i < 46; i++) {
+        const x = 293 + pick(90)
+        pineTree(x, Math.round(136 - (x - 293) * 0.57), 6 + pick(14), '#345e88', '#488ca1')
+      }
+      for (const [x, y, w, h] of [
+        [266, 146, 8, 3],
+        [278, 140, 9, 9],
+        [289, 134, 13, 10],
+        [302, 131, 13, 9],
+        [316, 121, 11, 13],
+        [332, 118, 11, 7],
+      ]) {
+        box(x, y, w, h, '#86b8b5')
+        box(x + Math.round(w * 0.62), y, Math.ceil(w * 0.4), h, steel)
+        poly('#b97e69', x - 1, y, x + 2, y - 3, x + w - 3, y - 3, x + w + 1, y + 1, x - 1, y + 1)
+        box(x + 1, y + 2, 2, 3, cobalt)
+        if (w > 9) box(x + 5, y + 2, 2, 3, sky)
+      }
+      box(304, 118, 5, 15, ice)
+      box(308, 118, 2, 15, '#87acae')
+      box(303, 116, 8, 3, cobalt)
+      box(304, 111, 6, 5, pale)
+      poly(russet, 302, 111, 307, 106, 311, 111, 311, 112, 302, 112)
+      box(306, 104, 1, 3, cobalt)
+      bushes(285, 147, 38, 6, moss, seaGrass, mist)
+      box(255, 150, 60, 1, ice)
+      box(264, 152, 16, 1, '#90e2d1')
+      for (let i = 0; i < 22; ++i)
+        box(275 + pick(42), 151 + pick(8), 1 + pick(7), 1, pick(4) ? '#5287a4' : '#a2d5c7')
+      poly(
+        '#294d79',
+        312,
+        151,
+        323,
+        129,
+        335,
+        125,
+        337,
+        115,
+        353,
+        113,
+        359,
+        96,
+        384,
+        95,
+        384,
+        176,
+        302,
+        176,
+        306,
+        169
+      )
+      poly(
+        '#32749a',
+        299,
+        170,
+        304,
+        157,
+        310,
+        156,
+        320,
+        130,
+        325,
+        125,
+        324,
+        138,
+        318,
+        139,
+        317,
+        154,
+        322,
+        151,
+        318,
+        165,
+        307,
+        171
+      )
+      for (let i = 0; i < 18; ++i) {
+        const x = 317 + pick(66)
+        pineTree(x, 140 - pick(17), 8 + pick(28), pick(2) ? '#19577b' : '#216683', '#428f92')
+      }
+      bushes(312, 143, 20, 6, moss, seaGrass, mist)
+      bushes(305, 164, 17, 5, moss, seaGrass, mist)
+
+      for (const [x, y, w] of [
+        [37, 96, 32],
+        [41, 131, 35],
+        [51, 146, 27],
+      ]) {
+        poly('#264a79', x, y, x + w, y + 8, x + w + 5, y + 28, x - 8, y + 30)
+        for (let k = 0; k < 11; k++) {
+          const a = x + pick(w),
+            b = y + pick(18)
+          box(a, b, 1 + pick(4), 3 + pick(15), pick(3) ? '#315483' : '#213f70')
+        }
+        bushes(x - 2, y + 3, w, 4, fern, pine, leaf)
+        for (let a = 0; a < 8; a++) box(x + pick(w), y + 5, 1, pick(12), moss)
+      }
+      // A broken span below the remaining service rail.
+      function bridge(end) {
+        const timber = '#9d5849',
+          amber = '#db894f',
+          sand = '#ffc478'
+        for (let x = 36; x < end - 18; x += 20) {
+          stroke(x, 186, x + 18, 200, dark, 3)
+          stroke(x, 200, x + 18, 185, dark, 3)
+          stroke(x, 200, x + 18, 185, timber)
+          box(x - 2, 183, 5, 17, dark)
+          box(x - 1, 184, 2, 13, amber)
+          box(x + 1, 184, 1, 13, timber)
+        }
+        box(12, 198, end - 27, 5, dark)
+        box(12, 198, end - 27, 1, timber)
+        box(25, 179, end - 21, 10, dark)
+        box(31, 181, end - 30, 4, timber)
+        box(31, 181, end - 30, 1, sand)
+        for (let x = 25; x < end; x += 7) {
+          box(x, 178, 6, 3, dark)
+          box(x, 178, 5, 2, pick(3) ? sand : amber)
+          box(x + 2, 184, 2, 1, dark)
+        }
+        for (let y = 0; y < 2; ++y) {
+          box(27, 164 + y * 6, end - 32, 2, dark)
+          box(27, 164 + y * 6, end - 32, 1, amber)
+        }
+        for (let x = 28; x < end; x += 16) {
+          box(x, 161, 4, 19, dark)
+          box(x + 1, 161, 2, 16, timber)
+          box(x + 2, 161, 1, 16, sand)
+          box(x, 161, 4, 2, ice)
+        }
+        stroke(end - 6, 165, end + 2, 171, dark, 2)
+        stroke(end + 3, 172, end, 186, dark)
+        stroke(end - 11, 184, end - 3, 207, dark, 5)
+        stroke(end - 9, 186, end, 207, timber, 3)
+        stroke(end - 7, 186, end + 1, 203, sand)
+        for (let i = 0; i < 30; ++i) {
+          const x = end + 3 + Math.floor(6 * Math.sin(i / 8))
+          box(x, 187 + i, 1, 2, dark)
+          if (i % 5 === 2) box(x - 1, 187 + i, 3, 2, jet)
+        }
+      }
+      bridge(102)
+      c.save()
+      c.translate(W, 0)
+      c.scale(-1, 1)
+      bridge(74)
+      c.restore()
+      function bank(tall) {
+        const gray = '#365370',
+          moss = '#327169'
+        const top = tall ? 86 : 142
+        poly(jet, 0, top, 27, top, 31, top + 18, 27, top + 49, 36, 148, 36, 186, 49, 184, 54, 216, 0, 216)
+        box(10, top, 9, 93, gray)
+        for (let i = 0; i < 65; ++i) {
+          const x = pick(26),
+            y = top + pick(190 - top)
+          box(x, y, 2 + pick(4), 2 + pick(18), pick(3) ? jet : dark)
+        }
+        for (let i = 0; i < 6; i++) {
+          const y = top + Math.round(((155 - top) * i) / 6)
+          const x = 24 + pick(6)
+          box(x, y, 6 + pick(6), 13 + pick(14), dark)
+          box(x + 4, y, 3, 8 + pick(6), moss)
+          box(x, y, 7, 2, steel)
+          bushes(x - 6, y, 11, 4, fern, leaf, lime)
+        }
+        for (const [x, y, w] of [
+          [2, 149, 21],
+          [20, 165, 19],
+          [4, 178, 19],
+          [13, 201, 40],
+        ]) {
+          box(x, y, w, 24, dark)
+          box(x, y, w, 3, gray)
+          box(x + 5, y + 1, w - 7, 2, moss)
+          bushes(x, y - 2, w, 4, fern, leaf, lime)
+          for (let j = 0; j < 7; j++) {
+            box(x + pick(w), y, 1, 1 + pick(9), pine)
+            box(x + pick(w), y + 5, 1, 1 + pick(6), jet)
+          }
+        }
+      }
+      bank(true)
+      c.save()
+      c.translate(W, 0)
+      c.scale(-1, 1)
+      bank(false)
+      c.restore()
+      for (const [x, y, h] of [
+        [12, 86, 68],
+        [22, 89, 44],
+        [15, 96, 33],
+        [363, 142, 53],
+        [373, 141, 82],
+        [352, 144, 54],
+      ])
+        pineTree(x, y, h, fern, leaf)
+      bushes(0, 85, 32, 10, pine, mint, lime)
+      bushes(342, 142, 40, 8, pine, mint, lime)
+      // The catch rail is distinct from the broken road behind it.
+      box(15, 175, 357, 3, dark)
+      box(15, 175, 357, 1, steel)
+      box(16, 173, 357, 1, white)
+      for (let x = 18; x < 369; x += 14) {
+        box(x, 173, 4, 6, dark)
+        box(x, 173, 3, 1, ice)
+        box(x + 2, 175, 1, 3, steel)
+      }
+      for (const x of [31, 347]) {
+        box(x - 6, 157, 12, 29, dark)
+        box(x - 4, 159, 8, 25, blue)
+        box(x - 2, 157, 3, 23, steel)
+        box(x - 7, 156, 14, 5, dark)
+        box(x - 5, 157, 10, 2, pale)
+        box(x - 3, 161, 6, 4, jet)
+        box(x - 2, 162, 4, 2, pink)
+        box(x - 2, 178, 4, 4, ice)
+        box(x - 1, 179, 2, 2, dark)
+      }
+      function beacon(x, y) {
+        // Tapered signal tower, shelter and a split gallery.
+        box(x - 18, y - 6, 40, 10, dark)
+        box(x - 16, y - 5, 38, 4, steel)
+        poly(dark, x - 6, y - 54, x + 6, y - 54, x + 13, y - 5, x - 13, y - 5)
+        poly('#9fbec4', x - 5, y - 49, x + 5, y - 49, x + 11, y - 6, x - 11, y - 6)
+        poly('#f6ebcf', x - 5, y - 48, x + 1, y - 48, x + 1, y - 6, x - 10, y - 6)
+        poly('#f37843', x - 6, y - 39, x + 6, y - 39, x + 8, y - 29, x - 8, y - 29)
+        poly('#b8463e', x + 2, y - 39, x + 6, y - 39, x + 8, y - 29, x + 2, y - 29)
+        box(x - 8, y - 51, 17, 5, dark)
+        box(x - 9, y - 51, 19, 2, blue)
+        box(x - 10, y - 52, 21, 2, dark)
+        box(x - 9, y - 52, 19, 1, ice)
+        box(x - 6, y - 64, 13, 12, dark)
+        box(x - 5, y - 62, 11, 9, blue)
+        box(x - 4, y - 62, 8, 7, steel)
+        box(x - 4, y - 62, 2, 7, ice)
+        box(x - 8, y - 65, 17, 2, dark)
+        poly(
+          dark,
+          x - 8,
+          y - 65,
+          x - 6,
+          y - 69,
+          x - 2,
+          y - 72,
+          x + 2,
+          y - 72,
+          x + 6,
+          y - 69,
+          x + 8,
+          y - 65,
+          x + 8,
+          y - 63,
+          x - 8,
+          y - 63
+        )
+        poly(russet, x - 6, y - 65, x - 4, y - 69, x, y - 71, x + 5, y - 68, x + 7, y - 64, x - 6, y - 64)
+        poly(pink, x - 6, y - 65, x - 4, y - 69, x, y - 70, x - 2, y - 64, x - 6, y - 64)
+        box(x, y - 80, 1, 10, dark)
+        box(x - 1, y - 78, 3, 2, cream)
+        box(x - 9, y - 57, 1, 5, dark)
+        box(x + 9, y - 57, 1, 5, dark)
+        box(x - 9, y - 58, 19, 1, dark)
+        box(x - 4, y - 35, 3, 5, jet)
+        box(x - 4, y - 34, 2, 3, pale)
+        box(x - 6, y - 22, 4, 7, jet)
+        box(x - 5, y - 21, 2, 4, ice)
+        box(x + 1, y - 19, 7, 13, dark)
+        box(x + 2, y - 18, 5, 12, russet)
+        box(x + 2, y - 18, 2, 12, pink)
+        box(x + 2, y - 17, 4, 3, sky)
+        box(x + 5, y - 12, 1, 1, sky)
+        box(x + 8, y - 27, 15, 21, jet)
+        box(x + 9, y - 25, 14, 18, '#7398a5')
+        box(x + 8, y - 29, 16, 5, dark)
+        box(x + 9, y - 28, 16, 2, russet)
+        box(x + 9, y - 28, 16, 1, pink)
+        for (let a = 0; a < 2; a++) {
+          box(x + 11 + 6 * a, y - 20, 5, 6, jet)
+          box(x + 12 + 6 * a, y - 19, 3, 4, sky)
+        }
+      }
+      beacon(362, 153)
+      // The reference ball drops from a separate arm at the release height.
+      stroke(1, 85, 20, 37, dark, 2)
+      stroke(18, 77, 32, 53, jet, 2)
+      stroke(18, 78, 32, 54, ice)
+      box(15, 74, 13, 8, dark)
+      box(16, 75, 11, 6, blue)
+      for (let i = 0; i < 3; i++) box(18 + 3 * i, 77, 2, 2, sky)
+      box(17, 32, 8, 42, dark)
+      box(18, 31, 6, 51, steel)
+      box(19, 32, 2, 50, blue)
+      box(22, 36, 2, 46, ice)
+      stroke(22, 60, 43, 36, dark, 3)
+      stroke(22, 59, 43, 35, pale, 2)
+      box(14, 32, 38, 6, dark)
+      box(15, 32, 36, 1, white)
+      box(15, 33, 35, 2, steel)
+      box(16, 28, 10, 13, jet)
+      box(17, 29, 8, 10, dark)
+      box(18, 30, 6, 7, pink)
+      box(19, 31, 5, 5, sky)
+      box(46, 38, 5, 6, dark)
+      box(47, 38, 2, 5, white)
+      for (const [x, y, h] of [
+        [6, 158, 63],
+        [1, 157, 78],
+        [11, 187, 40],
+        [377, 178, 36],
+        [382, 185, 58],
+        [13, 205, 28],
+        [362, 214, 36],
+      ])
+        pineTree(x, y, h, dark, pine)
+      for (const [x, y, w] of [
+        [-5, 157, 25],
+        [0, 187, 31],
+        [367, 168, 22],
+        [346, 160, 13],
+        [347, 200, 38],
+        [4, 211, 49],
+        [330, 213, 58],
+      ]) {
+        bushes(x, y, w, 11, fern, leaf, mint)
+        bushes(x, y - 4, w, 6, pine, mint, lime)
+        for (let i = 0; i < w / 4; ++i) {
+          const a = x + pick(w),
+            b = y - 10 + pick(10)
+          box(a, b, 2, 2, pink)
+          box(a + 1, b - 1, 2, 1, sky)
+        }
+      }
+      for (const x of [5, 30, 41, 335, 361, 377, 6, 37, 360, 379]) {
+        const y = 216 - pick(10)
+        oval(x, y, 12, 6, dark)
+        stroke(x, y, x - 5, y - 9, jet, 2)
+      }
+    }
+    function drone(x, y, frame) {
+      x = Math.round(x)
+      for (const side of [-1, 1]) {
+        const axle = x + side * 17
+        stroke(x + side * 4, y - 2, axle - 1, y - 4, dark, 3)
+        stroke(x + side * 4, y - 2, axle, y - 4, steel)
+        const r = [10, 7, 2, 8][frame % 4]
+        box(axle - r, y - 9, 2 * r + 1, 2, dark)
+        box(axle - r + 1, y - 9, r - 1, 1, white)
+        box(axle - 1, y - 10, 3, 6, jet)
+        box(axle - 3, y - 7, 7, 6, dark)
+        box(axle - 2, y - 6, 5, 4, steel)
+        box(axle - 2, y - 6, 5, 2, white)
+        box(axle - 2, y - 3, 5, 1, side === -1 ? pink : '#65fedb')
+        stroke(x + side * 6, y + 3, x + side * 10, y + 8, dark, 2)
+        box(x + side * 10 - 2, y + 8, 6, 2, jet)
+        box(x + side * 10 - 2, y + 8, 5, 1, white)
+      }
+      oval(x, y, 11, 6, dark)
+      box(x - 8, y - 4, 16, 9, blue)
+      box(x - 8, y - 4, 16, 7, russet)
+      box(x - 7, y - 5, 13, 5, pink)
+      box(x - 6, y - 5, 12, 2, pale)
+      box(x - 3, y - 6, 8, 1, cream)
+      box(x - 9, y - 2, 19, 3, white)
+      box(x - 9, y + 1, 18, 1, ice)
+      box(x - 8, y - 2, 4, 3, russet)
+      box(x - 7, y - 2, 2, 2, pink)
+      box(x - 4, y + 3, 10, 2, jet)
+      box(x + 1, y - 4, 7, 6, dark)
+      box(x + 3, y - 2, 7, 5, dark)
+      box(x + 2, y - 3, 4, 4, steel)
+      box(x + 3, y - 3, 3, 3, '#6ae4ed')
+      box(x + 3, y - 3, 2, 1, white)
+      box(x + 7, y - 1, 2, 2, ice)
+      box(x - 2, y + 5, 5, 5, dark)
+      box(x - 1, y + 6, 3, 3, steel)
+      box(x - 4, y + 9, 9, 2, dark)
+      box(x - 3, y + 9, 7, 1, pale)
+    }
+    function cargo(x, y, live) {
+      x = Math.round(x)
+      y = Math.round(y)
+      box(x - 7, y - 7, 15, 15, dark)
+      box(x - 8, y - 6, 17, 13, dark)
+      box(x - 6, y - 6, 13, 13, russet)
+      box(x - 6, y - 6, 12, 11, '#f48335')
+      box(x - 6, y - 6, 13, 2, pale)
+      box(x - 6, y - 3, 1, 6, pale)
+      box(x - 2, y - 6, 5, 13, '#ffc24c')
+      box(x - 2, y - 6, 4, 3, cream)
+      box(x - 4, y - 4, 9, 9, live ? '#bb4937' : '#e77028')
+      if (live) {
+        box(x - 1, y - 3, 3, 7, cream)
+        box(x - 3, y - 1, 7, 3, cream)
+      } else {
+        box(x - 2, y - 3, 5, 7, jet)
+        box(x - 3, y - 2, 7, 5, jet)
+        box(x - 1, y - 1, 3, 3, cream)
+      }
+      for (const i of [-1, 1]) {
+        box(x + i * 6 - 1, y - 6, 3, 2, blue)
+        box(x + i * 6 - 1, y + 5, 3, 2, jet)
+        box(x + i * 6 - 1, y - 6, 2, 1, ice)
+        box(x + i * 6 - 1, y + 5, 2, 1, white)
+      }
+    }
+    function trolley(x, y, lit) {
+      x = Math.round(x)
+      y = Math.round(y)
+      for (const i of [-1, 1]) {
+        const z = x + i * 9
+        oval(z, y + 10, 5, 5, dark)
+        oval(z, y + 10, 3, 3, steel)
+        box(z - 1, y + 9, 3, 3, jet)
+        box(z - 1, y + 9, 2, 1, white)
+        box(x + i * 16 - 2, y - 1, 5, 12, dark)
+        box(x + i * 16 - 1, y, 3, 7, leaf)
+        box(x + i * 16 - 2, y - 2, 5, 4, dark)
+        box(x + i * 16 - 1, y - 1, 3, 2, lit ? '#69ffb5' : pale)
+      }
+      box(x - 15, y + 6, 31, 5, dark)
+      box(x - 13, y + 7, 27, 2, white)
+      box(x - 13, y + 9, 27, 1, leaf)
+      box(x - 17, y + 12, 35, 9, dark)
+      box(x - 16, y + 13, 33, 7, '#0f8c85')
+      box(x - 16, y + 13, 33, 1, '#6ce6b3')
+      box(x - 14, y + 19, 30, 1, fern)
+      box(x - 18, y + 14, 3, 5, blue)
+      box(x + 16, y + 14, 3, 5, blue)
+      for (const i of [-1, 1]) for (let j = 0; j < 2; ++j) box(x + i * (8 + 4 * j) - 1, y + 15, 2, 3, jet)
+      box(x - 5, y + 13, 11, 7, jet)
+      box(x - 4, y + 14, 9, 5, dark)
+      box(x - 2, y + 15, 5, 3, lit ? '#40ffc5' : pink)
+      box(x - 1, y + 15, 3, 1, white)
+    }
+    const paint = ({
+      x = 74,
+      y = 50,
+      goal = 246.8,
+      deck = 165.2,
+      live = false,
+      lit = false,
+      frame = 0,
+    } = {}) => {
+      c.drawImage(bay, 0, 0)
+      for (const [a, b, j] of [
+        [171, 37, 0],
+        [182, 43, 2],
+        [197, 39, 5],
+      ]) {
+        const cx = a + (Math.floor(frame / 8) % 39),
+          cy = b + Math.round(1.5 * Math.sin((frame + j) / 7))
+        const dy = [-2, -1, -1, 1, 2, 1, -1, -2][(frame + j) % 8]
+        stroke(cx - 3, cy + dy, cx, cy, blue)
+        stroke(cx, cy, cx + 3, cy + dy, blue)
+        box(cx - 1, cy, 3, 1, blue)
+      }
+      for (let i = 0; i < 32; i++) {
+        const a = 131 + ((83 * i) % 156),
+          b = 148 + ((17 * i) % 66)
+        const phase = (frame + 7 * i) % 36
+        if (phase < 8) box(a + Math.floor(phase / 2), b, 6 - Math.abs(phase - 4), 1, ice)
+      }
+      for (let i = 0; i < 3; ++i) box(96 + i * 3, 113 + ((i * 9 + frame * 2) % 33), 1, 4, white)
+      if (lit) {
+        for (let a = 46; a < 345; a += 14) box(a + 1, 174, 3, 2, '#86fdc0')
+        halo(362, 95, 32, '#ffd671b7', '#ffc85a00')
+        box(357, 91, 11, 8, pale)
+        box(358, 92, 9, 5, cream)
+      }
+      box(363, 74, 1, 1, cream)
+      for (let j = 0; j < 13; j++) {
+        const offset = Math.round(Math.sin(j / 4 + frame * 0.3))
+        box(363 + j, 74 + offset, 1, j < 8 ? 5 : 4, lit ? mint : russet)
+        box(363 + j, 74 + offset, 1, 1, lit ? lime : pink)
+      }
+      trolley(goal, deck, lit)
+      drone(x, 32, frame)
+      box(40, 170, 17, 4, dark)
+      box(41, 170, 15, 2, ice)
+      box(42, 172, 12, 1, steel)
+      oval(48, Math.round(y), 6, 6, dark)
+      oval(48, Math.round(y), 5, 5, '#0d76ae')
+      oval(48, Math.round(y) - 1, 4, 3, '#34dbfe')
+      box(45, y - 3, 3, 2, white)
+      box(45, y + 3, 6, 1, '#1170c5')
+      cargo(x, y, live)
+    }
+    c = canvas.getContext('2d', { alpha: false })
+    return paint
+  }
+
+  function report(index, s) {
+    if (s.hit) {
+      return [
+        [
+          '校准完成',
+          tex`球和箱都用 $1.6\ \mathrm{s}$。这段时间里，箱子以 $12\ \mathrm{m/s}$ 向右前进了 $19.2\ \mathrm{m}$。`,
+        ],
+        [
+          '东岸已收到补给',
+          tex`车只行驶 $1.2\ \mathrm{s}$，向左走了 $4.8\ \mathrm{m}$。箱子和车都到了释放点前方 $24\ \mathrm{m}$ 处。`,
+        ],
+        [
+          '反向接应成功',
+          tex`车先等 $0.6\ \mathrm{s}$，再往右开 $1.0\ \mathrm{s}$。接收时两者的水平位置都是 $22.4\ \mathrm{m}$。`,
+        ],
+      ][index]
+    }
+    const short = s.error < 0
+    const miss = `箱心偏${short ? '左' : '右'} ${number(Math.abs(s.error))} m`
+    if (index === 2)
+      return [
+        miss,
+        short
+          ? '车开得太早，已经跑到了箱子前面。延长等候时间试试。'
+          : '箱子已经越过车心。早一点发车，车就能向右多走一段。',
+      ]
+    if (index === 1) {
+      if (s.v === 18)
+        return [miss, tex`箱子正好落在车的出发处。松钩后车又向左走了 $4.8\ \mathrm{m}$，要把车的位移算进去。`]
+      if (s.v === 14)
+        return [
+          miss,
+          tex`车没有开满 $1.6\ \mathrm{s}$。开头 $0.4\ \mathrm{s}$ 在等候，实际向左走的距离更短。`,
+        ]
+      if (s.v === 12)
+        return [miss, '这是试投时的落点。接收车从更远处出发，虽然向左开，接收时仍在试投点右侧。']
+    }
+    return [
+      miss,
+      tex`下落都用 $1.6\ \mathrm{s}$。${short ? '加快' : '减慢'}平飞速度，让箱子在同样时间里${short ? '多' : '少'}走 $${number(Math.abs(s.error))}\ \mathrm{m}$。`,
+    ]
+  }
+  const opIcon = {
+    start: 'M4 5h14v4H4zm5 5h4v5h4l-6 6-6-6h4zm10-7h2v8h-2z',
+    pause: 'M6 4h4v16H6zm8 0h4v16h-4z',
+    play: 'M6 3v18l14-9z',
+    next: 'M3 10h12l-5-5 2-2 9 9-9 9-2-2 5-5H3z',
+  }
+  const icon = (name) =>
+    `<svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="currentColor"><path d="${opIcon[name]}"/></svg>`
+  function mount(root, ctx) {
+    const previous = ctx.saved || {}
+    let calibrated = ctx.done || previous.calibrated === true
+    let assisted = previous.assisted === true,
+      complete = !!ctx.done
+    let index =
+      previous.index === 2 && complete ? 2 : calibrated && (previous.index !== 0 || complete) ? 1 : 0
+    const bounds = () => (index === 2 ? [0, 1.6, 0.2] : [6, 18, 1])
+    function valid(n) {
+      const [min, max, step] = bounds()
+      return Number.isFinite(n) && min <= n && n <= max && Math.abs(n / step - Math.round(n / step)) < 1e-6
+    }
+    const restoring = previous.index === index && valid(previous.setting)
+    let setting = restoring ? previous.setting : complete && index === 1 ? 15 : missions[index].initial
+    let attempted = restoring ? previous.attempted === true : complete && index === 1
+    const landedHit = () => attempted && flight(index, setting, end).hit
+    if (index === 1 && !complete && landedHit()) attempted = false
+    if (index === 0 && landedHit()) calibrated = true
+    let current = flight(index, setting, attempted ? end : 0),
+      hints = 0
+    let running = false,
+      playing = false,
+      frame = 0,
+      raf = null,
+      last = 0,
+      sceneTime = 0,
+      onscreen = true
+    const prefer = window.matchMedia('(prefers-reduced-motion: reduce)')
+    const reduced = () => ctx.reduced || prefer.matches
+    let motion = !reduced() && ctx.mode === 'explore'
+    const signal = new AbortController()
+    const watch = { signal: signal.signal }
+    root.innerHTML = `<div class="q-flight q-flight-operation">
+      <div class="q-flight-layout">
+        <div class="q-flight-view">
+          <div class="q-flight-screen">
+            <canvas aria-label="断桥侧视图，蓝球从支架上自由落下，飞行器向右平飞并同步释放箱子。下方显示同一时刻的测量值。" role="img"></canvas>
+            <svg ${svgAttrs} viewBox="0 0 384 216" aria-hidden="true"></svg>
+            <button class="q-flight-weather" type="button" data-flight="motion"></button>
+          </div>
+          <div class="q-flight-meter">
+            ${['经过时间', '箱子前进', '共同下落', '车的位置'].map((title, i) => `<div>${title}<b data-flight="m${i}"></b></div>`).join('')}
+          </div>
+          <div class="q-flight-reel" data-flight="reel" hidden>
+            <button type="button" data-flight="back" aria-label="退回上一个描点时刻">−</button>
+            <label>逐帧回看<input type="range" min="0" max="80" step="1" value="0" data-flight="timeline" aria-label="松钩后经过时间"></label>
+            <button type="button" data-flight="forward" aria-label="前进到下一个描点时刻">+</button>
+          </div>
+          <p class="q-flight-foot">以释放点为原点，向右为正。图标仅标位置，每隔 0.4 s 描点，读数保留两位小数。</p>
+        </div>
+        <div class="q-flight-controls">
+          <div class="q-flight-mast">
+            <h3 data-flight="title"></h3>
+            <span data-flight="phase"></span>
+          </div>
+          <p data-flight="task"></p>
+          <div class="q-flight-knob">
+            <div><label for="flightSetting" data-flight="name"></label><output for="flightSetting" data-flight="value"></output></div>
+            <div><button type="button" data-flight="less">−</button>
+              <input id="flightSetting" type="range" data-flight="setting">
+              <button type="button" data-flight="more">+</button>
+            </div>
+          </div>
+          <div class="q-flight-buttons">
+            <button class="q-flight-launch" type="button" data-flight="launch"></button>
+            <button type="button" data-flight="skip" hidden>直达落点</button>
+            <button type="button" data-flight="hint" aria-controls="flightHint"></button>
+          </div>
+          <div id="flightHint" class="q-flight-feedback" data-flight="tip" role="status" hidden></div>
+          <div class="q-flight-feedback" data-flight="message" role="status" hidden></div>
+          <div class="q-flight-secondary">
+            <button type="button" data-flight="again" hidden>重看投放</button>
+            <button type="button" data-flight="load" hidden>已校准，装载补给箱</button>
+            <button type="button" data-flight="swap" hidden></button>
+          </div>
+        </div>
+      </div>
+    </div>`
+    const body = root.firstElementChild
+    const ui = Object.fromEntries(
+      Array.from(body.querySelectorAll('[data-flight]'), (n) => [n.dataset.flight, n])
+    )
+    const scene = flightScene(body.querySelector('canvas'))
+    const marks = body.querySelector('.q-flight-screen>svg')
+    function save() {
+      ctx.save({ index, setting, attempted, calibrated, assisted })
+    }
+    function art() {
+      const { x, y, car, hit } = current
+      scene({
+        x: X(x),
+        y: Y(y),
+        goal: X(car),
+        deck: Y(h),
+        live: index === 1,
+        lit: (index === 1 && hit) || index === 2,
+        frame,
+      })
+    }
+    function show(t) {
+      current = flight(index, setting, t)
+      art()
+      marks.innerHTML = sceneMarks(index, current)
+      const { x, y, car } = current
+      for (const [i, n] of [t, x, y, car].entries()) {
+        const value = `${n.toFixed(2)} ${i ? 'm' : 's'}`
+        if (ui['m' + i].textContent !== value) ui['m' + i].textContent = value
+      }
+      ui.timeline.value = Math.round(t * 50)
+      ui.timeline.setAttribute('aria-valuetext', `${t.toFixed(2)} 秒`)
+      ui.back.disabled = t <= 0
+      ui.forward.disabled = t >= end
+    }
+    function toggle(button) {
+      const text = motion ? '暂停风景动画' : '开启风景动画'
+      button.hidden = reduced() || ctx.mode !== 'explore' || running
+      button.innerHTML = icon(motion ? 'pause' : 'play')
+      button.setAttribute('aria-label', text)
+      button.title = text
+    }
+    function reflect() {
+      const [min, max] = bounds()
+      const bonus = index === 2
+      const hit = landedHit()
+      const launch = running
+        ? playing
+          ? ['pause', '暂停投放']
+          : ['play', '继续投放']
+        : hit && index === 0
+          ? ['next', '装载补给箱']
+          : ['start', attempted ? '重新投放' : index === 0 ? '同步试投' : bonus ? '模拟投放' : '投放补给箱']
+      body.dataset.phase = String(index)
+      body.dataset.state = running ? (playing ? 'playing' : 'paused') : attempted ? 'landed' : 'ready'
+      ui.setting.disabled = running
+      ui.less.disabled = running || setting === min
+      ui.more.disabled = running || setting === max
+      ui.setting.value = setting
+      ui.value.textContent = `${number(setting)} ${bonus ? 's' : 'm/s'}`
+      ui.setting.setAttribute('aria-valuetext', `${number(setting)} ${bonus ? '秒' : '米每秒'}`)
+      ui.launch.innerHTML = icon(launch[0]) + launch[1]
+      ui.skip.hidden = !running
+      ui.hint.hidden = running || hit
+      ui.hint.textContent = hints === 3 ? '收起提示' : hints ? '下一条提示' : '给点提示'
+      ui.hint.setAttribute('aria-expanded', String(hints > 0))
+      ui.reel.hidden = running || !attempted
+      ui.again.hidden = running || reduced() || index !== 0 || !hit
+      ui.load.hidden = running || index !== 0 || hit || !calibrated
+      ui.swap.hidden = running || !complete
+      ui.swap.textContent = bonus ? '返回接应' : '加练发车时刻'
+      toggle(ui.motion)
+      ui.message.hidden = !attempted || running
+      ui.tip.hidden = !hints || running || hit
+    }
+    function review(s) {
+      const [title, explanation] = report(index, s)
+      ui.message.dataset.hit = String(s.hit)
+      ui.message.innerHTML = `<strong>${title}</strong><p>${explanation}</p>`
+    }
+    function prepare() {
+      const run = missions[index]
+      const [min, max, step] = bounds()
+      const title = index === 2 ? '发车前等候' : '水平初速度'
+      ui.title.textContent = run.title
+      ui.phase.textContent = ['1 / 2', '2 / 2', '选做'][index]
+      ui.task.textContent = run.task
+      ui.name.textContent = title
+      ui.less.setAttribute('aria-label', '减少' + title)
+      ui.more.setAttribute('aria-label', '增加' + title)
+      Object.assign(ui.setting, { min, max, step })
+      show(attempted ? end : 0)
+      if (attempted) review(current)
+      reflect()
+    }
+    function adjust(n) {
+      n = +n.toFixed(2)
+      if (running || !valid(n) || n === setting) return
+      setting = n
+      attempted = false
+      show(0)
+      reflect()
+    }
+    function switchTask(next) {
+      index = next
+      setting = missions[index].initial
+      attempted = false
+      hints = 0
+      prepare()
+      save()
+      ctx.sound('tap')
+      ui.setting.focus({ preventScroll: true })
+    }
+    function finish() {
+      running = false
+      playing = false
+      show(end)
+      const first = !attempted
+      attempted = true
+      if (current.hit && index === 0) calibrated = true
+      review(current)
+      save()
+      if (first) ctx.sound(current.hit ? (index === 1 ? 'finish' : 'good') : 'bad')
+      const won = index === 1 && current.hit && !complete
+      if (won) complete = true
+      reflect()
+      if (won) ctx.complete('完成定点试投，给延迟发车的接收车送达补给。', assisted)
+    }
+    function pause() {
+      playing = false
+      reflect()
+      refresh()
+    }
+    function advance(now) {
+      raf = null
+      if (!ctx.active() || !body.isConnected) return
+      if (playing) {
+        // Sample absolute elapsed time on the same grid as the replay slider.
+        const next = Math.floor((now - last) / 20) / 50
+        if (next >= end) finish()
+        else if (next > current.t) {
+          if (motion) frame++
+          show(next)
+        }
+      } else if (motion && now - sceneTime >= 95) {
+        sceneTime = now
+        frame++
+        art()
+      }
+      refresh()
+    }
+    function refresh() {
+      if (signal.signal.aborted || document.hidden || !onscreen || (!playing && (!motion || running))) {
+        if (raf !== null) cancelAnimationFrame(raf)
+        raf = null
+      } else if (raf === null) raf = requestAnimationFrame(advance)
+    }
+    function launch() {
+      if (playing) {
+        pause()
+        return
+      }
+      if (!running) {
+        running = true
+        show(0)
+        save()
+        ctx.sound('start')
+      }
+      if (reduced()) {
+        finish()
+        return
+      }
+      playing = true
+      last = performance.now() - 1000 * current.t
+      reflect()
+      refresh()
+    }
+    function seek(t) {
+      if (running || !attempted) return
+      show(Math.max(0, Math.min(end, t)))
+    }
+    function pressed(which) {
+      const [, , step] = bounds()
+      if (which === 'motion') {
+        motion = !motion
+        reflect()
+        refresh()
+      } else if (which === 'skip' && running) finish()
+      else if (which === 'launch' || which === 'load' || which === 'again') {
+        if (
+          !running &&
+          index === 0 &&
+          calibrated &&
+          (which === 'load' || (which === 'launch' && landedHit()))
+        )
+          switchTask(1)
+        else launch()
+      } else if (which === 'swap' && !running && complete) switchTask(index === 2 ? 1 : 2)
+      else if (which === 'back') seek((Math.ceil(current.t / period - 1e-7) - 1) * period)
+      else if (which === 'forward') seek((Math.floor(current.t / period + 1e-7) + 1) * period)
+      else if (which === 'less' || which === 'more') {
+        adjust(setting + (which === 'less' ? -step : step))
+        save()
+      } else if (which === 'hint') {
+        ctx.sound('tap')
+        hints = (hints + 1) % 4
+        assisted = true
+        ui.tip.innerHTML = hints
+          ? `<strong>提示 ${hints} / 3</strong><p>${missions[index].hints[hints - 1]}</p>`
+          : ''
+        reflect()
+        save()
+      }
+    }
+    body.addEventListener(
+      'click',
+      (event) => {
+        const button = event.target.closest('button[data-flight]')
+        if (button && !button.disabled) pressed(button.dataset.flight)
+      },
+      watch
+    )
+    ui.setting.addEventListener('input', () => adjust(+ui.setting.value), watch)
+    ui.setting.addEventListener('change', save, watch)
+    ui.timeline.addEventListener('input', () => seek(+ui.timeline.value / 50), watch)
+    document.addEventListener(
+      'visibilitychange',
+      () => {
+        if (document.hidden && playing) pause()
+        refresh()
+      },
+      watch
+    )
+    prefer.addEventListener?.(
+      'change',
+      () => {
+        if (reduced()) {
+          motion = false
+          if (running) finish()
+        }
+        reflect()
+        refresh()
+      },
+      watch
+    )
+    const observer =
+      typeof IntersectionObserver === 'undefined'
+        ? null
+        : new IntersectionObserver((entries) => {
+            if (signal.signal.aborted) return
+            onscreen = entries[0].isIntersecting
+            if (!onscreen && playing) pause()
+            refresh()
+          })
+    observer?.observe(body)
+    prepare()
+    refresh()
+    return () => {
+      signal.abort()
+      observer?.disconnect()
+      refresh()
+    }
+  }
+
+  // The measuring notebook uses the same colours for quantities throughout.
+  // A dot or a package marks its centre. All curves and projections are to scale.
+  const ink = '#183c49',
+    blue = '#066b98',
+    red = '#a6451f',
+    green = '#056955',
+    rule = '#829ea4'
+  const ice = '#a2e8fb',
+    cream = '#fff2c7',
+    mint = '#91fad9',
+    chalk = '#e3f0f5',
+    steel = '#7095aa'
+  const note = (x, y, s, c = ink, anchor = 'middle') =>
+    `<text x="${x}" y="${y + 4.5}" fill="${c}" text-anchor="${anchor}">${s}</text>`
+  function plate(alt, art, caption, film = false) {
+    const bg = film ? '#153248' : '#f0f7f5'
+    const marks = film ? strokePath('M11 26V11H26M334 11H349V26M349 188V203H334M26 203H11V188', steel, 2) : ''
+    return `<figure class="q-flight q-flight-board">
+      <svg ${svgAttrs} class="q-flight-chart" viewBox="0 0 360 214" role="img" aria-label="${alt}">
+        <title>${alt}</title>
+        <rect width="360" height="214" rx="5" fill="${bg}"/>${marks}${art}</svg>
+      <figcaption>${caption}</figcaption></figure>`
+  }
+  function parcel(x, y, k = 1) {
+    return `<g transform="translate(${x},${y}) scale(${k})" shape-rendering="crispEdges">
+      <path fill="#172e44" d="M-7 -7h14v1h1v12h-1v1h-14v-1h-1v-12h1z"/>
+      <path fill="#b44e31" d="M-6 -6h12v12h-12z"/>
+      <path fill="#ff8a33" d="M-6 -6h11v10h-11z"/>
+      <path fill="#ffe0a4" d="M-6 -6h12v2h-12zM-6 -3h1v5h-1z"/>
+      <path fill="#ffbf4c" d="M-2 -6h4v12h-4z"/>
+      <path fill="#9f402e" d="M-4 -4h8v8h-8z"/>
+      <path fill="#fff2c7" d="M-1 -3h2v2h2v2h-2v2h-2v-2h-2v-2h2z"/>
+      <path fill="#a0d9e8" d="M-7 -6h3v2h-3zM4 -6h3v2h-3zM-7 4h3v2h-3zM4 4h3v2h-3z"/>
+    </g>`
+  }
+  const spanX = (x, u, y, c = rule) => strokePath(`M${x},${y - 4}v8m0,-4H${u}m0,-4v8`, c, 1.25)
+  const spanY = (x, y, v, c = rule) => strokePath(`M${x - 4},${y}h8m-4,0V${v}m-4,0h8`, c, 1.25)
+  const trace = (x, y, u, v, c, width = 2.1, dash = '', controlY = y) =>
+    strokePath(`M${x},${y}Q${(x + u) / 2},${controlY} ${u},${v}`, c, width, dash)
+  const arc = (x, y, a, b, r, c) =>
+    strokePath(
+      `M${x + r * Math.cos(a)},${y + r * Math.sin(a)}A${r},${r} 0 0 1 ${x + r * Math.cos(b)},${y + r * Math.sin(b)}`,
+      c,
+      1.6
+    )
+  function calibration(done) {
+    const x = 67,
+      y = 33,
+      k = 10.8,
+      v = 12
+    const endX = x + v * end * k
+    let art = line(45, y, 45, y + k * h, blue, 1.1, '3 2') + spanX(x, endX, 184)
+    art += note(36, 15, '蓝球', blue) + note(89, 15, '箱子', red) + note(211, 15, '每隔 0.4 s')
+    let dots = ''
+    for (let i = 0; i <= 4; i++) {
+      const t = period * i,
+        px = x + v * t * k,
+        py = y + k * freeFall(t)
+      art += line(45, py, done ? 292 : px, py, rule, 0.95, '3 2') + line(px, py, px, 184, rule, 1, '3 3')
+      dots += circle(45, py, 3.45, '#b9eaff', blue, 1.2) + parcel(px, py, 0.84)
+      art += note(px, 199, number(v * t), red)
+      if (i === 0) continue
+      art += note(23, py, number(freeFall(t)), blue)
+      if (done) {
+        const prev = freeFall((i - 1) * period),
+          y0 = y + k * prev
+        art +=
+          spanY(292, y0, py, green) +
+          note(320, (y0 + py) / 2 - (i === 1 ? 5 : 0), (freeFall(t) - prev).toFixed(1), green)
+      }
+    }
+    if (done) art += trace(x, y, endX, y + k * h, red, 1.75)
+    return plate(
+      '从松钩开始每隔 0.4 秒拍摄。箱子累计前进 4.8、9.6、14.4、19.2 米。球和箱依次下落 0.8、3.2、7.2、12.8 米。',
+      art + dots,
+      done
+        ? '右侧括号标出每一段的下落距离。图中距离单位为米。'
+        : '下方读累计水平距离，左侧读累计下落距离。单位为米。'
+    )
+  }
+  function descent(done) {
+    const y = 64,
+      k = 9,
+      level = y + h * k,
+      t = 1.2
+    let art =
+      line(179, 14, 179, level, rule, 1, '3 3') +
+      line(10, level, 350, level, ink, 1.8) +
+      note(180, 198, '接收面')
+    for (const i of [0, 1]) {
+      const x = 26 + 175 * i,
+        z = x + 12 * k,
+        r = y + i * 2 * k,
+        px = x + 12 * t * k,
+        dy = freeFall(t) + i * 2 * t
+      const c = i ? red : blue
+      art += note(91 + 175 * i, 16, i ? '乙 · 下降时松钩' : '甲 · 平飞时松钩', c)
+      art += note(x + 58, 46, '12 m/s', ink) + arrow(x, y, z, y, ink)
+      if (i) art += arrow(z, y, z, r, red) + note(z, 99, '2 m/s', red)
+      if (done) {
+        art += trace(x, y, px, y + k * dy, c, 2, '', y + i * t * k)
+        art += line(x, y + k * dy, px, y + k * dy, c, 1, '4 3') + parcel(px, y + k * dy)
+        art += note(x + 57, y + k * dy + 15, `${number(dy)} m`, c)
+      }
+      art += parcel(x, y)
+    }
+    return plate(
+      '两次从同一高度松钩，都有向右每秒 12 米的速度。乙还有向下每秒 2 米的速度。' +
+        (done ? '经过 1.2 秒，甲下落 7.2 米，乙下落 9.6 米。' : ''),
+      art,
+      done
+        ? '松钩后 1.2 秒的画面。两箱前进的距离相等，乙箱落得更低。'
+        : '箭头表示松钩瞬间的速度分量。两次落差均为 12.8 米。'
+    )
+  }
+  function forces(done) {
+    const x = 35,
+      y = 47,
+      u = 246.2,
+      v = 187.8,
+      px = (x + u) / 2,
+      py = y + (v - y) / 4
+    let art = trace(x, y, u, v, rule, 1.7, '5 4')
+    art += line(15, v, 344, v, ink, 2) + note(299, 171, '接收面')
+    art += note(81, 24, '初速度 v₀', blue) + arrow(x, y, 123, y, blue, 2.3) + parcel(x, y, 1.25)
+    art +=
+      arrow(272, 31, 320, 31, ink) + arrow(272, 31, 272, 79, ink) + note(332, 31, 'x') + note(272, 91, 'y')
+    art += note(px + 33, py - 25, '松钩后') + parcel(px, py, 1.85)
+    if (done) art += arrow(px, py, px, py + 78, red, 2.4, 8) + note(px - 38, py + 52, 'G = mg', red)
+    return plate(
+      '箱子向右做平抛运动。坐标正方向向右、向下。' + (done ? '松钩后，仅有重力作用在箱子上。' : ''),
+      art,
+      done
+        ? '空中受力图只画重力。向右的初速度描写松钩时的运动。'
+        : '虚线标出箱心的轨迹。只考虑箱子离开挂钩后、接触车之前的运动。'
+    )
+  }
+  function area(done) {
+    const x = 54,
+      y = 177,
+      u = 274,
+      v = 45
+    let art = done ? `<path d="M${x},${y}H${u}V${v}Z" fill="#c1e8d7"/>` : ''
+    art += arrow(x, y, 321, y, ink) + arrow(x, y, x, 15, ink)
+    art += line(x, v, u, v, rule, 1.25, '4 3') + line(u, v, u, y, rule, 1.25, '4 3')
+    art += line(x, y, u, v, blue, 2.7) + circle(u, v, 4.1, blue)
+    art += note(x - 15, y + 10, 'O') + note(x - 18, 22, 'vᵧ') + note(x - 18, v, 'gt', blue)
+    art += note(u, y + 18, 't') + note(320, y + 18, '时间') + note(139, 91, '斜率 g', blue)
+    if (done) {
+      art += line(x, (y + v) / 2, u, (y + v) / 2, green, 1.35, '5 3')
+      art +=
+        note(97, (y + v) / 2 + 14, '平均值', green) +
+        note(28, (y + v) / 2, 'gt/2', green) +
+        note(211, 144, '下落距离', green)
+    }
+    return plate(
+      '竖直速度从零开始随时间均匀增加，时刻 t 达到 gt。' + (done ? '速度图线与时间轴围成三角形。' : ''),
+      art,
+      done
+        ? '匀加速运动中，首末速度的平均值等于这段时间的平均速度。'
+        : '从松钩开始计时，竖直向下为正。蓝线表示竖直分速度随时间的变化。'
+    )
+  }
+  function inverse(done) {
+    const x = 61,
+      y = 39,
+      k = 9.75,
+      u = x + k * 19.2,
+      v = y + k * h
+    let art = trace(x, y, u, v, blue) + line(x, y, x, 184, rule, 1, '3 3') + line(35, v, 329, v, ink, 1.5)
+    art += spanY(35, y, v) + note(20, (y + v) / 2, 'h') + spanX(x, u, 184) + note((x + u) / 2, 199, 'x')
+    art += line(u, v, u, 184, rule, 1, '3 3') + note(291, v - 21, '车心')
+    art += arrow(x, y, x + 72, y, ink, 2) + note(x + 39, 21, done ? '12 m/s' : 'v₀', blue)
+    if (done) {
+      for (let i = 1; i <= 4; i++) {
+        const t = i * period,
+          px = x + k * 12 * t,
+          py = y + k * freeFall(t)
+        art += line(x, py, px, py, rule, 1, '3 3') + line(px, py, px, 181, rule, 1, '3 3')
+        art += circle(x, py, 3.3, '#a2ecff', blue) + circle(px, py, 3.3, '#ffc24c', red)
+      }
+      art += note(264, 63, '同用 1.6 s', green)
+    }
+    art += parcel(x, y) + parcel(u, v)
+    return plate(
+      '从释放点平抛至车心。箱心下落 h，同时水平前进 x。',
+      art,
+      done
+        ? '代回试投数据。下落 12.8 米的时间，正是水平前进 19.2 米的时间。'
+        : '接收面水平，车静止。已知落差和水平距离，反推水平初速度。'
+    )
+  }
+  function angles(done) {
+    const x = 31,
+      y = 32,
+      u = 205,
+      v = 148,
+      m = (u + x) / 2
+    const a = Math.atan((v - y) / (u - x)),
+      b = Math.atan((2 * (v - y)) / (u - x))
+    let art = trace(x, y, u, v, rule, 1.8, '4 3') + line(x, v, 319, v, rule, 1.25)
+    art += line(x, y, u, y, rule, 1, '4 3') + line(u, y, u, v, rule, 1, '4 3')
+    art += arrow(x, y, u, v, blue, 2.1, 7) + note(87, 89, '位移', blue)
+    art += arrow(u, v, u + 36, v + 48, red, 2.3, 7) + note(295, 189, '瞬时速度', red)
+    art += arc(u, v, Math.PI, Math.PI + a, 41, blue) + note(146, 130, 'α', blue)
+    art += arc(u, v, 0, b, 32, red) + note(249, 169, 'β', red)
+    if (done) {
+      art += line(m, y, u, v, red, 1.65, '4 2') + circle(m, y, 3.5, red)
+      art +=
+        line((x + m) / 2, y - 5, (x + m) / 2, y + 5, ink) + line((u + m) / 2, y - 5, (u + m) / 2, y + 5, ink)
+      art += note(m, 15, '中点', red)
+    }
+    art += circle(x, y, 3.6, ink) + note(x - 13, y, 'O') + circle(u, v, 3.4, ink) + note(u + 15, v - 12, 'P')
+    return plate(
+      'O 为抛出点。位移沿 OP，和水平线夹角为 α。P 点的瞬时速度沿轨迹切线，和水平线夹角为 β。' +
+        (done ? '切线反向延长，与过 O 的水平线交于水平距离的中点。' : ''),
+      art,
+      done
+        ? '把速度反向延长到抛出点的水平线。两个直角三角形同高，水平边相差一倍。'
+        : '从 O 到 P 看位移，在 P 点沿切线看速度。两个角都相对水平线测量。'
+    )
+  }
+
+  // A second launch, recorded by a camera whose first few frames are missing.
+  // In the cropped view there is deliberately no origin or absolute time.
+  const frameTime = 0.2,
+    firstTime = 0.4,
+    cameraSpeed = 8
+  function strobe(i, done) {
+    if (i === 2) return velocityTriangle(done)
+    if (i === 3 && done) return restoreOrigin()
+    const x = 60,
+      y = 51,
+      k = 48,
+      dx = frameTime * cameraSpeed * k
+    const points = Array.from({ length: 3 }, (_, j) => [
+      x + j * dx,
+      y + k * (freeFall(firstTime + j * frameTime) - freeFall(firstTime)),
+    ])
+    const [[ax, ay], [bx, by], [cx, cy]] = points
+    let art = ''
+    for (const [j, [px, py]] of points.entries()) {
+      art += line(px, py, px, 31, steel, 1, '3 3') + line(px, py, 271, py, steel, 1, '3 3')
+      if (!j) continue
+      const [prevX, prevY] = points[j - 1]
+      art += spanX(prevX, px, 31, ice) + note((prevX + px) / 2, 17, '1.60 m', ice)
+      art += spanY(271, prevY, py, cream) + note(307, (prevY + py) / 2, j === 1 ? '1.00 m' : '1.40 m', cream)
+    }
+    if (i === 1 && done) {
+      // The chord AC and the tangent through B have the same slope.
+      art += trace(ax, ay, cx, cy, steel, 1.3, '', ay + k * g * firstTime * frameTime)
+      art +=
+        line(ax, ay, cx, cy, ice, 1.8, '5 3') + line(ax, by - (cy - ay) / 2, cx, by + (cy - ay) / 2, mint, 2)
+      art += note(78, 143, 'AC 与 B 点', mint) + note(78, 163, '切线平行', mint)
+    }
+    if (i === 3) {
+      art += note(67, 129, '抛出点', chalk) + note(67, 150, '未拍到', chalk)
+    }
+    for (const [j, [px, py]] of points.entries()) {
+      art += parcel(px, py, 0.9) + note(px + (j === 2 ? 15 : -15), py + (j === 2 ? -12 : 12), 'ABC'[j], cream)
+    }
+    if (i > 0 || done) art += note(180, 196, '相邻两帧间隔 0.20 s', chalk)
+    return plate(
+      '相邻三帧 A、B、C。两段水平距离都是 1.60 米，竖直下落距离先为 1.00 米，后为 1.40 米。' +
+        (i === 1 && done ? '弦 AC 与 B 点的切线平行。' : ''),
+      art,
+      i === 1 && done
+        ? '连接 A、C。匀变速运动中，这段的平均速度等于中间时刻 B 的瞬时速度。'
+        : '相机固定。图中只标出箱心的位置，三次曝光的时间间隔相等。',
+      true
+    )
+  }
+  function velocityTriangle(done) {
+    const x = 77,
+      y = 57,
+      k = 18,
+      u = x + k * cameraSpeed,
+      v = y + k * g * (firstTime + frameTime)
+    let art = arrow(x, y, u, y, ice, 2) + arrow(u, y, u, v, cream, 2)
+    art += arrow(x, y, u, v, mint, 2.35, 8) + circle(x, y, 4, cream) + note(x - 18, y, 'B', cream)
+    art += note((x + u) / 2, 36, done ? '8 m/s' : '水平分速度', ice)
+    art += note(u + 43, (y + v) / 2, '6 m/s', cream)
+    art += note(101, 124, 'B 点速度', mint)
+    art += arc(x, y, 0, Math.atan((v - y) / (u - x)), 43, chalk) + note(x + 57, y + 18, 'β', chalk)
+    art += strokePath(`M${u - 9},${y}v9h9`, chalk, 1.2)
+    art += note(180, 193, done ? 'tan β = 6 ÷ 8 = 0.75' : '每 0.20 s 水平前进 1.60 m', chalk)
+    return plate(
+      'B 点的速度按水平和竖直方向分解。向下的分速度为每秒 6 米。' +
+        (done ? '向右的分速度为每秒 8 米，速度偏角的正切为 0.75。' : ''),
+      art,
+      '图中三个箭头都表示速度。速度与水平线的夹角为 β。',
+      true
+    )
+  }
+  function restoreOrigin() {
+    const x = 38,
+      y = 44,
+      k = 37
+    let art = trace(x, y, x + 4 * frameTime * cameraSpeed * k, y + k * freeFall(4 * frameTime), ice, 1.85)
+    art +=
+      spanX(x, x + firstTime * cameraSpeed * k, 24, cream) +
+      note(x + (firstTime * cameraSpeed * k) / 2, 11, '3.20 m', cream)
+    for (let j = 0; j <= 4; j++) {
+      const t = j * frameTime,
+        px = x + k * cameraSpeed * t,
+        py = y + k * freeFall(t)
+      if (j === 2) art += line(px, 25, px, py, cream, 1.3, '3 3')
+      if (j === 1) {
+        art += circle(px, py, 3.5, steel)
+        continue
+      }
+      art += line(px, py, px, 179, steel, 1, '3 3') + parcel(px, py)
+      art += note(px + (j ? 15 : -12), py - 15, 'O ABC'[j], cream)
+      art += note(px, 192, `${number(t)} s`, ice)
+    }
+    return plate(
+      '补回抛出点 O。A、B、C 对应松钩后 0.4、0.6、0.8 秒。从 O 到 A 水平前进 3.20 米。',
+      art,
+      '从 O 开始计时，A 已是两个时间间隔之后的画面。',
+      true
+    )
+  }
+
+  const observe = {
+    title: '松钩后，箱子往哪儿走',
+    lead: '飞行器向右匀速平飞，松钩时不给箱子额外的推力。同一高度的蓝球同时从静止释放，忽略空气阻力。',
+    figure: observation,
+    steps: [
+      {
+        prompt: '站在岸上看，接触接收面之前，箱子会怎样运动？',
+        options: [
+          '向右下方沿曲线运动，始终和蓝球等高',
+          '失去牵引就竖直落下，始终和蓝球等高',
+          '先水平飞一段再下落，起初比蓝球高',
+        ],
+        hints: [
+          '看松钩前一瞬，箱子相对岸边有没有向右的速度？',
+          '松钩只撤去挂钩的拉力。箱子保留原来的速度，同时受到重力。',
+          '比较球和箱的竖直初速度与竖直加速度。水平方向又有什么力能把箱子刹停？',
+        ],
+        feedback: [
+          '箱子保留向右的速度，同时和蓝球一起加速下落。',
+          '撤掉牵引不能把原有的水平速度突然变成零。设想坐在飞行器上看和站在岸上看的区别。',
+          '松钩时竖直速度为零，但重力一直存在。即使时间很短，箱子也已经下落了一小段。',
+        ],
+        why: '箱子和蓝球在竖直方向的起点、初速度、加速度都相同，每一刻的高度就相同。若飞行器继续原速平飞，箱子还会一直在它的正下方。',
+      },
+    ],
+  }
+  const operate = {
+    title: '调好速度，接住补给',
+    lead: tex`飞行器向右匀速平飞，松钩时同步释放静止的蓝球。从同一高度下落 $12.8\ \mathrm{m}$ 到接收面，忽略空气阻力，取 $g=10\ \mathrm{m/s^2}$。`,
+    mount,
+  }
+  const discover = {
+    title: '按相同的时间间隔读图',
+    lead: tex`先看一次水平试投。相机在松钩时拍第一帧，以后每隔 $0.4\ \mathrm{s}$ 拍一帧，忽略空气阻力，取 $g=10\ \mathrm{m/s^2}$。`,
+    figure: (i, done) => (i ? descent(done) : calibration(done)),
+    steps: [
+      {
+        prompt: '把四段时间逐段比较，箱子在两个方向上分别走了多远？',
+        options: [
+          tex`水平各走 $4.8\ \mathrm{m}$，下落距离之比为 $1:3:5:7$`,
+          tex`水平各走 $4.8\ \mathrm{m}$，下落距离之比为 $1:4:9:16$`,
+          tex`水平距离和下落距离都一段比一段长`,
+        ],
+        feedback: [
+          '每段水平距离相等，每段下落距离按相同的差值增加。',
+          '这个比例来自每一帧离起点的落差。要看第二段单独落了多少，先减去第一段的落差。',
+          '图上相邻箱心间的斜距离在增大。只看它们在水平方向的投影，相邻间距怎样变？',
+        ],
+        hints: [
+          '读图时分两次看。先只看下方的横坐标，再只看左边的下落距离。',
+          '相邻两帧的位置读数相减，就得到这一段走的距离。',
+          tex`头两段分别下落 $0.8\ \mathrm{m}$ 和 $(3.2-0.8)\ \mathrm{m}$。把每段的结果都除以 $0.8\ \mathrm{m}$。`,
+        ],
+        why: tex`四段分别下落 $0.8\ \mathrm{m}$、$2.4\ \mathrm{m}$、$4.0\ \mathrm{m}$ 和 $5.6\ \mathrm{m}$，每段比前一段多 $1.6\ \mathrm{m}$。从竖直初速度为零的时刻开始等时取段，才得到这组奇数比。`,
+      },
+      {
+        prompt: tex`甲、乙两箱同时松钩，水平速度相同。乙箱松钩时还以 $2\ \mathrm{m/s}$ 向下运动。谁先到同一接收面？`,
+        options: ['乙先到', '同时到', '甲先到'],
+        feedback: [
+          '乙在竖直方向已有向下的初速度，经过同样的时间会多落一段。',
+          '相同的重力加速度保证竖直速度的增加量相同。两箱松钩时的竖直速度相同吗？',
+          '比较同一时刻的竖直速度。乙一开始就在向下运动，两者受到的重力加速度又相同。',
+        ],
+        hints: [
+          '只看松钩瞬间箭头的竖直分量。',
+          '竖直方向上，甲从静止开始，乙带着向下的速度开始。',
+          tex`同样经过 $t$ 秒，两箱因重力多走的距离相同，乙还要加上初速度带来的 $2t$ 米。`,
+        ],
+        why: tex`向下为正。甲的落差是 $\tfrac12gt^2$，乙的是 $2t+\tfrac12gt^2$。乙做斜抛运动，不能直接套用平抛的下落时间。`,
+      },
+    ],
+  }
+
+  const derive = {
+    title: '用同一段时间连接两个方向',
+    lead: tex`从水平抛出的一刻计时，水平向右和竖直向下为正。初速度大小为 $v_0$，重力加速度为 $g$，忽略空气阻力。`,
+    figure: (i, done) => [forces, area, inverse, angles][i](done),
+    steps: [
+      {
+        prompt: tex`箱子离开挂钩后只受重力。经过 $t$ 时间，两个方向的分速度怎样变？`,
+        options: [tex`$v_x=v_0$，$v_y=gt$`, tex`$v_x=0$，$v_y=gt$`, tex`$v_x=v_0$，$v_y=v_0+gt$`],
+        feedback: [
+          '水平合力为零，水平速度不变。竖直加速度为重力加速度。',
+          '水平合力为零，只能说明水平加速度为零。松钩时箱子已经在向右运动。',
+          '把初速度投影到两条坐标轴上。水平抛出的箱子，竖直初速度是多少？',
+        ],
+        hints: [
+          '先把向右的速度箭头与重力箭头分开。',
+          tex`由 $F=ma$，两个方向的加速度分别是 $0$ 和 $g$。`,
+          tex`各自用 $v=v_{\text{初}}+at$。两个方向的初速度分别为 $v_0$ 和 $0$。`,
+        ],
+        why: tex`水平没有力让箱子变速，所以 $x=v_0t$。竖直方向由 $mg=ma_y$ 得 $a_y=g$，下落的快慢与质量无关。`,
+      },
+      {
+        prompt: tex`到时刻 $t$，竖直分速度从零增至 $gt$。怎样用图线下面的面积求下落距离？`,
+        options: [
+          tex`按三角形算，$y=\tfrac12gt^2$`,
+          tex`用末速度乘时间，$y=gt^2$`,
+          tex`用初速度乘时间，$y=0$`,
+        ],
+        feedback: [
+          '把每一小段的竖直速度乘上这段时间，累加起来就是图线下方的面积。',
+          '这样相当于从松钩时就一直以末速度下落。图线下方只占这个长方形的一部分。',
+          '竖直分速度只有在松钩瞬间为零，随后每一小段时间都有下落。',
+        ],
+        hints: [
+          '看整段图线，从原点到末点，竖直速度一直在增加。',
+          '在速度随时间变化的图上，底边是所用时间，高是末速度。',
+          tex`也可先取平均速度 $\bar v_y=\dfrac{0+gt}{2}$，再乘以时间。`,
+        ],
+        why: tex`水平距离用水平匀速运动算。竖直下落距离用平均速度算。合起来就是 $x=v_0t$，$y=\tfrac12gt^2$，两式共用同一个 $t$。`,
+      },
+      {
+        prompt: tex`箱子恰好落到静止的车心。已知落差 $h$ 和水平距离 $x$，怎样反求初速度大小？`,
+        options: [
+          tex`$v_0=x\sqrt{\dfrac{g}{2h}}$`,
+          tex`$v_0=x\sqrt{\dfrac{2g}{h}}$`,
+          tex`$v_0=\sqrt{x^2+h^2}\sqrt{\dfrac{g}{2h}}$`,
+        ],
+        feedback: [
+          '落差确定飞行时间，水平距离除以这段时间就得到初速度。',
+          tex`查一下从 $h=\tfrac12gt^2$ 解出的 $t^2$。两边同乘 $2$ 时，哪一边出现 $2h$？`,
+          '起点到终点的直线距离除以总时间，给出平均速度的大小。这里只要水平方向的速度。',
+        ],
+        hints: [
+          '先把图中竖直那一段距离单独拿出来，能不能只用它求时间？',
+          tex`由 $h=\tfrac12gt^2$，取正根 $t=\sqrt{2h/g}$。`,
+          tex`把这段时间代入 $v_0=x/t$，注意根号中分子、分母的位置。`,
+        ],
+        why: tex`反过来，已知初速度时，可以把 $t=x/v_0$ 代入竖直位移公式，得到轨迹 $y=\dfrac{g}{2v_0^2}x^2$。要判断能否越过障碍，就算飞到障碍正上方时已下降多少。`,
+      },
+      {
+        prompt: tex`图中位移与水平线夹角为 $\alpha$，瞬时速度与水平线夹角为 $\beta$。任意空中点 $P$ 都满足哪条关系？`,
+        options: [tex`$\tan\beta=2\tan\alpha$`, tex`$\beta=2\alpha$`, tex`$\tan\beta=\tan\alpha$`],
+        feedback: [
+          '水平方向速度始终相同，竖直方向的末速度是平均速度的两倍。',
+          tex`斜率加倍不等于角度加倍。若 $\alpha=45^\circ$，角度加倍会让速度竖直向下，这与水平分速度不变矛盾。`,
+          '从抛出点连到 P 是位移方向，P 点的切线才是此刻的速度方向。',
+        ],
+        hints: [
+          '位移看从起点到 P 的直线。瞬时速度看轨迹在 P 的切线。',
+          tex`两个角的正切分别是 $y/x$ 和 $v_y/v_x$。`,
+          tex`将 $\dfrac{gt^2/2}{v_0t}$ 和 $\dfrac{gt}{v_0}$ 分别约分，再比较两个比值。`,
+        ],
+        why: tex`$\tan\alpha=\dfrac{gt}{2v_0}$，$\tan\beta=\dfrac{gt}{v_0}$。图上把速度反向延长，交点恰在水平距离的中点。遇到“垂直撞击”，应拿切线去对准接触面的法线。`,
+      },
+    ],
+  }
+  const guide = {
+    title: '从三帧残片找回抛出点',
+    lead: tex`固定相机只留下另一次平抛的连续三帧 $A$、$B$、$C$，其中 $A$ 已在抛出之后。相邻两帧时间间隔相同，忽略空气阻力，取 $g=10\ \mathrm{m/s^2}$。`,
+    figure: strobe,
+    steps: [
+      {
+        prompt: tex`设相邻两帧间隔为 $T$。两段下落距离依次为 $1.00\ \mathrm{m}$ 和 $1.40\ \mathrm{m}$，怎样求 $T$？`,
+        options: [
+          tex`$gT^2=(1.40-1.00)\ \mathrm{m}$`,
+          tex`$\tfrac12gT^2=1.00\ \mathrm{m}$`,
+          tex`$gT^2=(1.40+1.00)\ \mathrm{m}$`,
+        ],
+        hints: [
+          'A 是相机留下的第一个位置。箱子经过 A 时，竖直速度已经不为零。',
+          tex`两段下落距离分别为 $v_{yA}T+\tfrac12gT^2$ 和 $v_{yB}T+\tfrac12gT^2$。`,
+          tex`相减可消掉相同的二次项，再用 $v_{yB}-v_{yA}=gT$。`,
+        ],
+        feedback: [
+          '两段的起始竖直速度相差一个时间间隔内的速度增加量。',
+          '这个式子要求 A 点的竖直速度为零。真正的抛出点已经在相机画面之外。',
+          '两段相加得到从 A 到 C 的总落差，其中仍含 A 点未知的竖直速度。',
+        ],
+        why: tex`两段落差之差为 $(v_{yB}-v_{yA})T=gT^2$。于是 $T=\sqrt{0.40/10}\ \mathrm{s}=0.20\ \mathrm{s}$。这个方法不需要知道抛出点。`,
+      },
+      {
+        prompt: tex`已知 $T=0.20\ \mathrm{s}$。求经过 $B$ 时竖直分速度的大小。`,
+        answer: 6,
+        unit: 'm/s',
+        hints: [
+          '从 A 到 C 一共经历两个时间间隔。B 恰在这段时间的中间。',
+          '竖直方向是匀变速运动，中间时刻的速度等于整段的平均速度。',
+          tex`用 A 到 C 的总落差 $(1.00+1.40)\ \mathrm{m}$ 除以 $2T$。`,
+        ],
+        feedback:
+          '只取 AB 或 BC 的落差除以一个时间间隔，算到的是那一段的平均速度。请选一段以 B 为中间时刻的过程。',
+        why: tex`两端的竖直速度分别比 $v_{yB}$ 小和大 $gT$，平均后正好是 $v_{yB}$。于是 $v_{yB}=\dfrac{2.40}{0.40}\ \mathrm{m/s}=6.0\ \mathrm{m/s}$。`,
+      },
+      {
+        prompt: tex`在 $B$ 点，竖直分速度大小为 $6.0\ \mathrm{m/s}$。求此时速度与水平线夹角的正切值。`,
+        answer: 0.75,
+        unit: '',
+        decimals: 2,
+        hints: [
+          '只看 B 点的速度。先用相邻两帧的水平距离求水平分速度。',
+          tex`$v_x=\dfrac{1.60}{0.20}\ \mathrm{m/s}$，水平方向没有加速度。`,
+          tex`求比值 $v_{yB}/v_x$。夹角从水平线量起。`,
+        ],
+        feedback: 'BC 的斜率代表这段的平均速度方向。请取 B 点的竖直分速度，除以同一时刻的水平分速度。',
+        why: tex`$v_x=8.0\ \mathrm{m/s}$，所以 $\tan\beta=6/8=0.75$。还可用弦 $AC$ 的斜率 $2.40/3.20$ 核对。`,
+      },
+      {
+        prompt: tex`水平速度为 $8.0\ \mathrm{m/s}$，$B$ 点向下的速度为 $6.0\ \mathrm{m/s}$。抛出点到 $A$ 的水平距离是多少？`,
+        answer: 3.2,
+        unit: 'm',
+        hints: [
+          '在真正的抛出点，哪个方向的速度为零？',
+          tex`由 $v_{yB}=gt_B$ 得到从抛出到 B 的时间，A 比 B 早 $0.20\ \mathrm{s}$。`,
+          tex`所求距离为 $v_x(t_B-T)$，用初速度找回缺失的水平距离。`,
+        ],
+        feedback: '先用竖直速度把时钟拨回抛出时刻。注意所得时间到 B 为止，还要退回一帧才到 A。',
+        why: tex`从抛出到 $B$ 用时 $6/10=0.60$ 秒，到 $A$ 用时 $0.40$ 秒，所以 $x_A=8.0\times0.40\ \mathrm{m}=3.20\ \mathrm{m}$。检验时把 $A$、$B$ 的落差相减，恰好是 $1.00\ \mathrm{m}$。`,
+      },
+    ],
+  }
+  islandMissions['P05-2'] = {
+    title: '断桥投送',
+    brief: '调好平飞速度，把补给送到断桥下的接收车上。',
+    intro: '风暴冲断了东岸的桥面，药箱还停在海湾这侧。先用空箱试投，再让沿桥下轨道驶来的接收车接住药箱。',
+    observe,
+    operate,
+    discover,
+    derive,
+    guide,
+  }
+})()
+;
+// quest-cell.js
+'use strict'
+// The same displacement reaction, first in one beaker and then in two half-cells.
+// All quantities and diagrams below describe discharge. No competing reactions.
+;(() => {
+  const observe = {
+    title: '红色的铜从哪里来',
+    lead: '把一小块锌片浸入硫酸铜溶液。过了一会儿，锌片表面析出红色的铜，溶液的蓝色变浅。',
+    figure: (i, done) => trialFigure(done),
+    steps: [
+      {
+        prompt: '如果用这个反应供电，哪种粒子要从外电路接收电子？',
+        options: [
+          String.raw`溶液中的 $\ce{Cu^2+}$`,
+          String.raw`锌片中的 $\ce{Zn}$ 原子`,
+          String.raw`溶液中的 $\ce{SO4^2-}$`,
+        ],
+        hints: [
+          '盯住新析出的红色固体。反应前，铜元素在哪儿？',
+          String.raw`原来溶液中的 $\ce{Cu^2+}$ 变成了电中性的铜原子。`,
+          '电子带负电。带两个单位正电荷的离子变成中性原子，需要得到还是失去电子？',
+        ],
+        feedback: [
+          '铜元素的化合价从 +2 降到 0。每个铜离子得到两个电子。',
+          String.raw`锌片溶解时，锌原子变为 $\ce{Zn^2+}$。形成带正电的离子时，锌失去了电子。`,
+          '蓝色变浅，说明溶液中的铜离子减少。硫酸根离子在这个反应中没有得失电子。',
+        ],
+        why: String.raw`直接接触时，$\ce{Cu^2+}$ 在锌片表面就能得到电子，电子不必经过用电器。试着把锌和铜离子分开，让电子绕道去做功。`,
+      },
+    ],
+  }
+
+  const operate = {
+    title: '让岸边的信号灯闪起来',
+    lead: '用锌和铜离子的反应组装一节原电池。信号器能升压、储能，接反时会自动切断电路。',
+    mount,
+  }
+
+  const discover = {
+    title: '有了导线，为什么还要盐桥',
+    lead: '两支电极始终通过电流表相连。保持其他条件相同，只改变两杯溶液之间的连接，等指针稳定后再比较。',
+    figure: (i, done) => (i ? balanceFigure(done) : testFigure(done)),
+    steps: [
+      {
+        prompt: '玻璃棒和盐桥都能跨过杯沿。为什么只有装上盐桥才能维持电流？',
+        options: [
+          '盐桥里有能移动的离子，可以补偿两杯溶液中电荷的变化',
+          '盐桥把锌片放出的电子直接送进右杯溶液',
+          '盐桥提供铜离子，使铜极附近的蓝色保持不变',
+        ],
+        hints: [
+          '三次实验中，金属导线都接好了。缺少的是两杯溶液之间的通路。',
+          String.raw`盐桥的凝胶里含有 $\ce{KNO3}$，有能移动的 $\ce{K+}$ 和 $\ce{NO3-}$。`,
+          '金属靠自由电子导电。电解质溶液中，哪些带电粒子能定向移动？',
+        ],
+        feedback: [
+          '离子在盐桥中定向移动，构成内电路的一部分。',
+          '电子沿金属导线传递。盐桥里没有让自由电子穿过两杯溶液的金属通路。',
+          String.raw`盐桥里装的是硝酸钾，不能补充 $\ce{Cu^2+}$。随着放电，右杯的蓝色会变浅。`,
+        ],
+        why: '若两杯间没有离子通路，电荷稍有积累就会阻碍电子继续转移，电流很快趋近于零。单液原电池中，两极浸在同一份电解质溶液里，可以不用盐桥。',
+      },
+      {
+        prompt: String.raw`放电时，$\ce{KNO3}$ 盐桥里的两种离子主要向哪边迁移？`,
+        options: [
+          String.raw`$\ce{NO3-}$ 向锌极，$\ce{K+}$ 向铜极`,
+          String.raw`$\ce{NO3-}$ 向铜极，$\ce{K+}$ 向锌极`,
+          String.raw`两种离子都向 $\ce{Cu^2+}$ 浓度降低的一侧`,
+        ],
+        hints: [
+          '暂时不考虑盐桥。锌片溶解和铜离子消耗，分别使哪杯溶液里的正电荷增加、哪杯减少？',
+          String.raw`左杯生成 $\ce{Zn^2+}$，右杯消耗 $\ce{Cu^2+}$。两杯中的硫酸根离子都没有参加电极反应。`,
+          '要维持电中性，产生阳离子的一侧需要补入负电荷，消耗阳离子的一侧需要补入正电荷。',
+        ],
+        feedback: [
+          '左侧生成锌离子，阴离子向左迁移。右侧消耗铜离子，阳离子向右迁移。',
+          String.raw`若再把 $\ce{K+}$ 送到产生 $\ce{Zn^2+}$ 的一侧，这边溶液的正电荷会更多。`,
+          '右杯少的是正电荷。若等量移入两种一价离子，正、负电荷正好相抵，不能补偿这种变化。',
+        ],
+        why: '判断离子流向，先看电极反应使附近溶液增加或减少哪种电荷。电极的正、负号表示两极电势的相对高低。两杯溶液整体都保持近似电中性。',
+      },
+    ],
+  }
+
+  const derive = {
+    title: '从电子守恒推出两极的质量变化',
+    lead: '只考虑锌被氧化、铜离子被还原这一对反应。把电极反应式写出来，检查原子数和电荷是否分别守恒。',
+    figure: (i, done) => (i < 2 ? electrodeFigure(i, done) : countingFigure(done)),
+    steps: [
+      {
+        prompt: String.raw`锌原子进入溶液成为 $\ce{Zn^2+}$。锌极的反应式和极性应怎样写？`,
+        options: [
+          String.raw`负极，$\ce{Zn -> Zn^2+ + 2e-}$`,
+          String.raw`正极，$\ce{Zn -> Zn^2+ + 2e-}$`,
+          String.raw`负极，$\ce{Zn^2+ + 2e- -> Zn}$`,
+        ],
+        hints: [
+          '锌片变薄。反应式左边应是锌原子，还是溶液中的锌离子？',
+          String.raw`一个锌原子电中性，生成的 $\ce{Zn^2+}$ 带两个单位正电荷。把失去的电子写在生成物一边。`,
+          '放电时，向外电路提供电子的电极是负极。',
+        ],
+        feedback: [
+          '锌失去电子，发生氧化反应。式子右边的总电荷为零，与左边相等。',
+          '反应式正确。电子从锌片进入外电路，放电时提供电子的这一极是负极。',
+          '你写的是锌离子得到电子、析出锌的过程。这会使锌片增重，与观察相反。',
+        ],
+        why: String.raw`锌的化合价由 $0$ 升到 $+2$。试题中也常写成 $\ce{Zn - 2e- -> Zn^2+}$。两种写法都表示每个锌原子失去两个电子。`,
+      },
+      {
+        prompt: '电子沿导线到达铜片。铜片增重，铜极上发生了什么反应？',
+        options: [
+          String.raw`$\ce{Cu^2+ + 2e- -> Cu}$`,
+          String.raw`$\ce{Cu -> Cu^2+ + 2e-}$`,
+          String.raw`$\ce{Cu^2+ + e- -> Cu}$`,
+        ],
+        hints: [
+          '蓝色变浅说明溶液中的铜离子被消耗。铜片增加的质量来自析出的铜。',
+          '在得到电子的反应中，把电子放在反应物一边。',
+          String.raw`式子右边的 $\ce{Cu}$ 不带电。左边要用多少个电子抵消 $\ce{Cu^2+}$ 所带的电荷？`,
+        ],
+        feedback: [
+          '铜离子在铜片表面得到两个电子，发生还原反应。铜片是正极。',
+          '这个反应会消耗铜片，并使蓝色加深。这里铜片上有新的铜析出。',
+          '检查电荷。一个铜离子只得到一个电子，净电荷仍为 +1。',
+        ],
+        why: String.raw`铜片导电，真正得到电子的是溶液中的 $\ce{Cu^2+}$。两式相加，消去电子，得到总反应 $\ce{Zn + Cu^2+ -> Zn^2+ + Cu}$。原电池把自发氧化还原反应释放的部分化学能转化为电能。`,
+      },
+      {
+        prompt: String.raw`锌铜原电池按 $\ce{Zn + Cu^2+ -> Zn^2+ + Cu}$ 放电，析出的铜全部附着在铜片上。若锌片减轻 $0.65\ \mathrm{g}$，铜片增重多少？取 $M(\ce{Zn})=65\ \mathrm{g/mol}$，$M(\ce{Cu})=64\ \mathrm{g/mol}$。`,
+        answer: 0.64,
+        unit: 'g',
+        hints: [
+          '先把锌片减少的质量除以锌的摩尔质量。',
+          String.raw`$1\ \mathrm{mol}$ 锌失去 $2\ \mathrm{mol}$ 电子。这些电子能让多少摩尔铜离子变成铜？`,
+          String.raw`两式中电子的系数相同。先用 $0.65\div 65$ 求析出铜的物质的量，再乘以铜的摩尔质量。`,
+        ],
+        feedback: '电子得失数相等，消耗的锌和析出的铜物质的量也相等。注意两种金属的摩尔质量不同。',
+        why: String.raw`消耗 $0.010\ \mathrm{mol}$ 锌，转移 $0.020\ \mathrm{mol}$ 电子，析出 $0.010\ \mathrm{mol}$ 铜。铜片增重 $0.010\times64\ \mathrm{g}=0.64\ \mathrm{g}$。若有锌直接与其他物质反应，就要扣除这部分锌。`,
+      },
+    ],
+  }
+
+  const guide = {
+    title: '换电极、换位置，判据还成立吗',
+    lead: String.raw`前三问研究备用锌银电池，放电时发生 $\ce{Zn + 2Ag+ -> Zn^2+ + 2Ag}$。最后换一种电池，检验判断正负极的方法。`,
+    figure: (i, done) => (i === 3 ? alkalineFigure(done) : silverFigure(i, done)),
+    steps: [
+      {
+        prompt: '放电时，金属导线中电子的定向移动方向与电流方向分别怎样？',
+        options: ['电子从右向左，电流从左向右', '电子从左向右，电流从右向左', '电子和电流都从右向左'],
+        hints: [
+          '先从总反应中找化合价升高的元素，再去图中定位它所在的电极。',
+          String.raw`$\ce{Zn -> Zn^2+ + 2e-}$。锌片在图的右边。`,
+          '电子从负极经外电路移向正极。金属导线中，规定的电流方向与电子定向移动的方向相反。',
+        ],
+        feedback: [
+          '右侧锌极发生氧化，电子沿外电路移向左侧银极。',
+          '试着遮住左右位置，先判断谁提供电子。这次锌片在右边。',
+          '电子带负电。电流方向按正电荷定向移动的方向规定。',
+        ],
+        why: '先判断得失电子，再把方向标回图中。左右位置可以交换，放电时负极氧化、正极还原的关系不变。',
+      },
+      {
+        prompt: String.raw`若有 $\ce{KCl}$ 和 $\ce{KNO3}$ 两种盐桥，已知氯化银难溶于水。选哪一种？其中的 $\ce{K+}$ 主要向哪里迁移？`,
+        options: [
+          String.raw`选 $\ce{KNO3}$，向左侧银极迁移`,
+          String.raw`选 $\ce{KCl}$，向左侧银极迁移`,
+          String.raw`选 $\ce{KNO3}$，向右侧锌极迁移`,
+        ],
+        hints: [
+          '盐桥两端都浸在溶液里，接触处的离子可以相遇。先检查有没有干扰反应。',
+          String.raw`$\ce{Ag+}$ 与 $\ce{Cl-}$ 可能在盐桥口生成沉淀。再看放电时哪侧在消耗阳离子。`,
+          String.raw`$\ce{K+}$ 的迁移要能补偿 $\ce{Ag+}$ 得电子析出银带来的电荷变化。`,
+        ],
+        feedback: [
+          '硝酸钾不干扰两极反应。左侧消耗银离子，盐桥阳离子主要向左侧迁移。',
+          String.raw`离子流向判断正确。即使 $\ce{Cl-}$ 主要向锌极迁移，盐桥左端的 $\ce{Cl-}$ 仍能与 $\ce{Ag+}$ 接触。`,
+          '盐桥选对了。右侧锌片溶解，溶液中正电荷有增多的趋势，再移入钾离子会怎样？',
+        ],
+        why: String.raw`选盐桥要检查它与两侧溶液接触时是否反应。这里要避开 $\ce{Ag+ + Cl- -> AgCl v}$。选定盐桥后，再由电极反应判断离子迁移的方向。`,
+      },
+      {
+        prompt: String.raw`两极没有副反应，锌片减轻 $1.30\ \mathrm{g}$，析出的银全部附着在银片上。银片增重多少？取 $M(\ce{Zn})=65\ \mathrm{g/mol}$，$M(\ce{Ag})=108\ \mathrm{g/mol}$。`,
+        answer: 4.32,
+        unit: 'g',
+        hints: [
+          '把质量换成物质的量，再读总反应中的系数。',
+          String.raw`每个锌原子失去两个电子，每个 $\ce{Ag+}$ 只得到一个电子。`,
+          String.raw`银片增重的数值为 $(1.30\div 65)\times 2\times 108$。`,
+        ],
+        feedback: '先算消耗锌的物质的量。原来一个铜离子接收的电子，现在需要几个银离子来接收？',
+        why: String.raw`消耗 $0.0200\ \mathrm{mol}$ 锌，转移 $0.0400\ \mathrm{mol}$ 电子，析出 $0.0400\ \mathrm{mol}$ 银。增重 $0.0400\times108\ \mathrm{g}=4.32\ \mathrm{g}$。若题目问溶液质量变化，还要考虑离子的迁入和迁出。`,
+      },
+      {
+        prompt: String.raw`另取镁片、铝片组成原电池，电解质为氢氧化钠溶液。放电时铝溶解生成 $\ce{[Al(OH)4]-}$，镁片表面有氢气逸出。假设镁本身不反应，哪一极是负极？`,
+        options: ['铝极，铝元素的化合价升高', '镁极，金属活动性顺序中镁排在铝前', '镁极，气体一定在负极生成'],
+        hints: [
+          '注意电解质已经换成了碱溶液。',
+          String.raw`$\ce{[Al(OH)4]-}$ 中铝元素为 $+3$ 价。铝的化合价怎样变化？`,
+          '发生氧化反应的一极才是放电负极。析出氢气时，水中的氢从 +1 价变为 0 价。',
+        ],
+        feedback: [
+          '铝由 0 价变为 +3 价，失去电子。铝极是负极。',
+          '金属活动性顺序可以作参考。题设已说明，在这种介质中镁本身没有被氧化。',
+          '这里的气泡是水在镁片表面得到电子产生的氢气。这是还原反应。',
+        ],
+        why: String.raw`在题设条件下，铝失去电子，水在镁片上发生 $\ce{2H2O + 2e- -> H2 ^ + 2OH-}$。电极材料、反应介质和实际现象都要看，不能只按金属活动性顺序判定负极。`,
+      },
+    ],
+  }
+
+  islandMissions['C06-2'] = {
+    title: '灯塔电源室',
+    brief: '组装锌铜原电池，恢复岸边的低功耗信号灯',
+    intro:
+      '风暴切断了岸边的电缆，返航的小艇还在等靠岸信号。电源室里留下两种金属和两杯溶液，能不能用它们发出灯光？',
+    observe,
+    operate,
+    discover,
+    derive,
+    guide,
+  }
+
+  // Observation and reasoning plates. Keep the givens layer separate from each
+  // solution layer, including the description a screen reader will announce.
+  function plate(name, drawing, h = 204) {
+    return `<div class="q-cell-plate">${fieldSvg(name, drawing, h, 360, '#fbfaf1')}</div>`
+  }
+  const silver = ['#2e4057', '#6b7e93', '#a9bbca', '#cddbe4', '#e4eef4', '#fff']
+  const zinc = ['#233b4a', '#4a667d', '#7890a2', '#9cb3be', '#cedfe4', '#f5ffff']
+  const copper = ['#603432', '#943e28', '#c35e38', '#f08f53', '#ffc383', '#fff0c3']
+
+  function bench(y) {
+    const { r, crisp, rep, ink, edge, white, shelf } = islandInk
+    return crisp(
+      r(17, y - 3, 326, 4, '#e3dfc8') +
+        shelf(8, y, 352, 10, 'sand') +
+        rep(2, (i) => {
+          const x = i ? 317 : 27
+          return (
+            r(x, y, 16, 10, ink) +
+            r(x + 1, y + 1, 14, 7, edge) +
+            r(x + 1, y + 1, 14, 2, '#95b8bb') +
+            r(x + 7, y + 4, 2, 2, white)
+          )
+        })
+    )
+  }
+  function metal(x, y, w, h, color) {
+    const { r, crisp, tint } = islandInk
+    return (
+      inkLab.strip(x - w / 2, y, w, h, color) +
+      crisp(
+        tint(0.58, r(x - w / 2 + 4, y + 3, w / 5, h - 6, color[4]) + r(x + 2, y + 4, 2, h - 9, color[4])) +
+          r(x - w / 2 + 1, y + 2, w / 2, 1, color[5])
+      )
+    )
+  }
+  function trialFigure(done) {
+    const { caption, t, crisp, r, rep, arrow, tag, ink, brick, blue, pine, gray, tint } = islandInk
+    return plate(
+      '锌片浸入蓝色的硫酸铜溶液，过一段时间，锌片表面析出红色固体，蓝色变浅。' +
+        (done ? '铜离子得到电子，生成铜。' : ''),
+      caption(89, 22, '刚浸入') +
+        caption(271, 22, '静置一段时间') +
+        bench(147) +
+        rep(2, (k) => {
+          const x = k ? 271 : 89
+          return (
+            inkLab.vessel(x, 147, 117, 86, 0.72, k ? '#b9e3f5' : '#4facdf', '', true) +
+            metal(x, 36, 32, 95, zinc) +
+            t(x, 55, 'Zn', ink, 15, 'middle', 700) +
+            tint(0.16, r(x - 15, 86, 30, 44, '#417ba5')) +
+            (k
+              ? crisp(
+                  rep(17, (i) => {
+                    const y = 90 + 2.4 * i
+                    const left = x - 15 - ((i * 7) % 5),
+                      width = 32 + ((i * 5) % 6)
+                    return (
+                      r(left, y, width, 3, copper[1]) +
+                      r(left + 2, y, width - 5, 3, copper[2]) +
+                      rep(5, (j) =>
+                        r(
+                          left + 1 + ((8 * j + 3 * i) % 26),
+                          y + ((i + j) % 2),
+                          2 + ((i * j) % 6),
+                          2,
+                          copper[1 + ((i * 7 + j) % 4)]
+                        )
+                      )
+                    )
+                  })
+                )
+              : '')
+          )
+        }) +
+        arrow(158, 97, 202, 97, gray, 2.8, 10) +
+        t(89, 178, '硫酸铜溶液', blue) +
+        t(271, 178, '红色固体附着', brick) +
+        (done
+          ? tag(180, 204, 'Cu²⁺ + 2e⁻ → Cu', pine, 15, 178, '#dcf2e7')
+          : t(180, 204, '同一烧杯，溶液的蓝色变浅', ink, 14)),
+      218
+    )
+  }
+
+  function wire(x, u, top, bottom, color) {
+    const { p } = islandInk
+    const s = `M${x} ${bottom}V${top + 4}l4 -4H${u - 4}l4 4V${bottom}`
+    return p(s, '#122e3b', 4) + p(s, color || '#688892', 1.5)
+  }
+
+  function meter(x, y, on) {
+    const { ink, r, p, rep, panel, crisp, chip, l } = islandInk
+    return (
+      panel(x - 17, y - 12, 34, 26, 'slate') +
+      crisp(chip(x - 13, y - 9, 26, 18, '#fff4ce', 2) + r(x - 3, y + 5, 6, 3, ink)) +
+      rep(5, (j) => {
+        const a = (j - 2) * 0.48
+        return l(
+          x + 11 * Math.sin(a),
+          y + 5 - 11 * Math.cos(a),
+          x + 9 * Math.sin(a),
+          y + 5 - 9 * Math.cos(a),
+          ink,
+          1
+        )
+      }) +
+      p(`M${x} ${y + 5}l${on ? '7 -10' : '-9 -7'}`, '#a33824', 2)
+    )
+  }
+
+  function testFigure(done) {
+    const { ink, edge, rep, p, caption, t, pine, tag, split, fog } = islandInk
+    return plate(
+      '左杯为锌片和硫酸锌溶液，右杯为铜片和硫酸铜溶液。两杯之间不连接或搭玻璃棒，指针稳定后都不偏转。搭硝酸钾盐桥，指针持续偏转。' +
+        (done ? '需要离子通路。' : ''),
+      split(120, 8, 147) +
+        split(240, 8, 147) +
+        rep(3, (i) => {
+          const x = 60 + i * 120
+          return (
+            caption(x, 22, ['不连接', '玻璃棒', '硝酸钾盐桥'][i], i === 2 ? pine : ink) +
+            wire(x - 40, x + 40, 48, 78) +
+            meter(x, 48, i === 2) +
+            inkLab.vessel(x - 30, 128, 40, 47, 0.7, '#edf6f5', '', false) +
+            inkLab.vessel(x + 30, 128, 40, 47, 0.7, 'cu', '', false) +
+            metal(x - 40, 69, 11, 52, zinc) +
+            metal(x + 40, 69, 11, 52, copper) +
+            (i === 2
+              ? inkLab.salt(x - 21, 108, x + 21, 30)
+              : i
+                ? p(`M${x - 21} 108V82q0 -4 4 -4h34q4 0 4 4v26`, '#3b6677', 7) +
+                  p(`M${x - 21} 108V82q0 -4 4 -4h34q4 0 4 4v26`, '#cadce4', 4)
+                : '') +
+            t(x, 151, i === 2 ? '持续偏转' : '无偏转', i === 2 ? pine : edge, 14, 'middle', 650)
+          )
+        }) +
+        t(180, 178, '左杯  Zn、ZnSO₄ 溶液　右杯  Cu、CuSO₄ 溶液', ink, 14) +
+        (done
+          ? tag(180, 202, '盐桥让离子能够迁移', pine, 14, 168, fog)
+          : t(180, 202, '三组的外电路相同', edge, 14)),
+      217
+    )
+  }
+
+  function twoCups(ag) {
+    const { ink, t, panel, chip, crisp } = islandInk
+    const a = ag ? silver : zinc,
+      b = ag ? zinc : copper
+    return (
+      bench(148) +
+      wire(54, 306, 30, 64) +
+      panel(148, 17, 64, 28, 'slate') +
+      crisp(chip(152, 20, 56, 20, '#fff6d5')) +
+      t(180, 35, ag ? '用电器' : '电流表', ink, 14) +
+      inkLab.vessel(83, 148, 126, 73, 0.75, '#eef7f6', '', false) +
+      inkLab.vessel(277, 148, 126, 73, 0.75, ag ? '#eef7f6' : 'cu', '', false) +
+      metal(54, 56, 30, 78, a) +
+      metal(306, 56, 30, 78, b) +
+      inkLab.clamp(54, 49) +
+      inkLab.clamp(306, 49) +
+      t(54, 81, ag ? 'Ag' : 'Zn', ink, 15, 'middle', 700) +
+      t(306, 81, ag ? 'Zn' : 'Cu', ink, 15, 'middle', 700) +
+      inkLab.salt(119, 119, 241, 50)
+    )
+  }
+
+  function balanceFigure(done) {
+    const { ink, t, edge, pine, brick, arrow, label } = islandInk
+    return plate(
+      '硝酸钾盐桥连接两杯。左侧锌片生成锌离子，右侧铜离子被消耗。' +
+        (done ? '硝酸根离子向左迁移，钾离子向右迁移。' : ''),
+      twoCups(false) +
+        t(180, 58, 'KNO₃ 盐桥', ink, 14) +
+        t(82, 179, 'Zn²⁺ 增多', pine, 15) +
+        t(278, 179, 'Cu²⁺ 减少', brick, 15) +
+        arrow(67, 127, 100, 127, pine, 2.3, 8) +
+        arrow(259, 127, 291, 127, brick, 2.3, 8) +
+        label(88, 116, 'Zn²⁺', pine, 14) +
+        label(272, 116, 'Cu²⁺', brick, 14) +
+        (done
+          ? arrow(173, 69, 120, 69, pine, 2.6) +
+            arrow(187, 69, 240, 69, brick, 2.6) +
+            label(151, 94, 'NO₃⁻', pine, 15) +
+            label(212, 94, 'K⁺', brick, 15)
+          : t(180, 101, 'K⁺', edge, 15) + t(180, 128, 'NO₃⁻', edge, 15)) +
+        t(180, 204, done ? '补偿正电荷的变化，维持电中性' : '哪一种离子补偿左杯的电荷变化？', edge, 14),
+      220
+    )
+  }
+
+  function electrodeFigure(cu, done) {
+    const { t, label, tag, rep, arrow, ball, ink, brick, pine, blue, edge, fog, warm, crisp, chip } =
+      islandInk
+    const x = cu ? 282 : 78
+    const name = cu ? '铜' : '锌'
+    const reaction = cu ? 'Cu²⁺ + 2e⁻ → Cu' : 'Zn → Zn²⁺ + 2e⁻'
+    return plate(
+      (cu ? '铜片表面有铜析出，溶液中的铜离子减少。' : '锌片逐渐溶解，溶液中出现更多锌离子。') +
+        (done ? (cu ? '铜离子在正极得到两个电子。' : '锌在负极失去两个电子。') : ''),
+      t(x, 23, name + '片 ' + (cu ? 'Cu' : 'Zn'), ink, 16, 'middle', 650) +
+        t(360 - x, 23, (cu ? 'CuSO₄' : 'ZnSO₄') + ' 溶液', ink, 15) +
+        crisp(
+          chip(18, 39, 324, 104, cu ? '#b4e4f9' : '#e3f0ed', 4) +
+            chip(cu ? 221 : 18, 39, 121, 104, cu ? '#efd2b9' : '#d2dfe1', 4)
+        ) +
+        rep(4, (j) =>
+          rep(3, (k) => ball(cu ? 242 + 27 * j : 118 - 27 * j, 63 + 27 * k, 13, cu ? copper : zinc))
+        ) +
+        ball(cu ? 97 : 263, 89, 15, cu ? 'azure' : 'slate') +
+        label(cu ? 97 : 263, 63, cu ? 'Cu²⁺' : 'Zn²⁺', blue, 15) +
+        arrow(cu ? 119 : 137, 90, cu ? 224 : 239, 90, blue, 2.7, 10) +
+        t(180, 117, cu ? '铜析出' : '锌溶解', ink, 14) +
+        (done
+          ? label(180, 80, cu ? '得到 2e⁻' : '失去 2e⁻', brick, 15) +
+            tag(180, 169, reaction, cu ? brick : pine, 16, 189, cu ? warm : fog) +
+            t(180, 199, cu ? '正极发生还原反应' : '负极发生氧化反应', ink, 15)
+          : t(180, 169, cu ? '铜片增重，蓝色变浅' : '锌片变薄，锌离子增多', ink, 15) +
+            t(180, 199, '电极表面局部示意，粒子大小不按比例', edge, 13)),
+      216
+    )
+  }
+
+  function countingFigure(done) {
+    const { ink, t, arrow, rep, brick, pine, edge, caption, ball, label } = islandInk
+    return plate(
+      '左边的锌片减轻 0.65 克。每个锌原子失去两个电子，一个铜离子得到两个电子。' +
+        (done ? '铜片增重 0.64 克。' : '求铜片增重。'),
+      caption(65, 24, '消耗锌') +
+        caption(180, 24, '转移电子') +
+        caption(295, 24, '析出铜') +
+        ball(65, 67, 23, zinc) +
+        label(65, 73, 'Zn', ink, 16) +
+        ball(295, 67, 23, copper) +
+        label(295, 73, 'Cu', ink, 16) +
+        rep(2, (i) => ball(161 + 38 * i, 67, 15, 'ochre') + label(161 + 38 * i, 72, 'e⁻', ink, 15)) +
+        t(120, 75, '∼', edge, 28) +
+        t(241, 75, '∼', edge, 28) +
+        t(65, 115, '1 mol', ink, 16) +
+        t(180, 115, '2 mol', ink, 16) +
+        t(295, 115, '1 mol', ink, 16) +
+        rep(3, (i) => arrow(65 + 115 * i, 127, 65 + 115 * i, 147, edge, 1.8, 6)) +
+        t(65, 169, done ? '0.010 mol' : '？', ink, 15) +
+        t(180, 169, done ? '0.020 mol' : '？', ink, 15) +
+        t(295, 169, done ? '0.010 mol' : '？', ink, 15) +
+        t(65, 199, '减 0.65 g', pine, 15, 'middle', 650) +
+        t(295, 199, done ? '增 0.64 g' : '增多少克？', brick, 15, 'middle', 650),
+      216
+    )
+  }
+
+  function silverFigure(i, done) {
+    const { ink, edge, t, arrow, pine, brick, label } = islandInk
+    const reveal = i > 0 || done
+    return plate(
+      '银片浸在左杯硝酸银溶液中，锌片浸在右杯硝酸锌溶液中，两杯以盐桥连接。' +
+        (reveal ? '电子从右向左，电流从左向右。' : '') +
+        (i > 1 || (i === 1 && done) ? '硝酸钾盐桥的钾离子向左迁移。' : '') +
+        (i === 2 ? (done ? '银片增重 4.32 克。' : '锌片减轻 1.30 克。') : ''),
+      twoCups(true) +
+        (reveal
+          ? arrow(139, 30, 71, 30, pine, 2.7, 9) +
+            t(104, 20, 'e⁻', pine, 15) +
+            arrow(221, 30, 289, 30, brick, 2.7, 9) +
+            t(255, 20, 'I', brick, 15) +
+            t(32, 63, '+', brick, 21) +
+            t(328, 63, '−', pine, 21)
+          : t(105, 20, '？', edge, 16) + t(255, 20, '？', edge, 16)) +
+        t(180, 57, i === 1 && !done ? '盐桥待选' : i === 0 ? '盐桥' : 'KNO₃ 盐桥', ink, 14) +
+        label(91, 120, 'Ag⁺', edge, 15) +
+        label(270, 120, 'Zn²⁺', edge, 15) +
+        t(83, 178, 'AgNO₃ 溶液', ink, 15) +
+        t(277, 178, 'Zn(NO₃)₂ 溶液', ink, 15) +
+        (i > 1 || (i === 1 && done)
+          ? arrow(172, 69, 121, 69, pine, 2.5) + label(145, 94, 'K⁺', pine, 15)
+          : '') +
+        (i === 2
+          ? t(83, 204, done ? '增 4.32 g' : '增多少克？', brick, 15) + t(277, 204, '减 1.30 g', pine, 15)
+          : t(180, 204, i ? '盐桥两端均与溶液接触' : '放电时的外电路', edge, 14)),
+      220
+    )
+  }
+
+  function alkalineFigure(done) {
+    const { t, ink, brick, pine, edge, arrow, label } = islandInk
+    return plate(
+      '镁片和铝片浸在同一杯氢氧化钠溶液里，镁片表面有氢气，铝片溶解。' + (done ? '铝作负极，镁作正极。' : ''),
+      bench(153) +
+        wire(82, 278, 33, 60) +
+        meter(180, 33, true) +
+        inkLab.vessel(180, 153, 290, 76, 0.78, '#e8f5f3', '', false) +
+        metal(82, 60, 34, 79, silver) +
+        metal(278, 60, 34, 79, zinc) +
+        inkLab.clamp(82, 53) +
+        inkLab.clamp(278, 53) +
+        t(82, 85, 'Mg', ink, 16, 'middle', 650) +
+        t(278, 85, 'Al', ink, 16, 'middle', 650) +
+        inkLab.bubbles(109, 139, 7) +
+        inkLab.bubbles(55, 137, 6) +
+        label(136, 113, 'H₂', pine, 15) +
+        label(214, 124, '铝溶解', edge, 14) +
+        arrow(260, 118, 240, 118, edge, 2, 7) +
+        t(180, 183, 'NaOH 溶液', ink, 15) +
+        (done
+          ? arrow(267, 33, 210, 33, pine, 2.5) +
+            t(238, 22, 'e⁻', pine, 15) +
+            arrow(151, 33, 94, 33, pine, 2.5) +
+            t(123, 22, 'e⁻', pine, 15) +
+            t(82, 207, '正极 · 还原', brick, 15) +
+            t(278, 207, '负极 · 氧化', pine, 15)
+          : t(180, 207, '已知镁本身不参与反应', edge, 14)),
+      222
+    )
+  }
+
+  // The two leads are independent paths; an intact-looking wire alone must
+  // never start the indicator. All coordinates on the workbench share this grid.
+  const W = 360,
+    H = 236
+  const X = [0, 62, 298]
+  const leadRoute = [
+    [62, 72],
+    [62, 56],
+    [64, 51],
+    [70, 46],
+    [76, 44],
+    [112, 44],
+    [126, 48],
+    [139, 48],
+  ]
+  const wireTo = (positive, side) => {
+    const normal = positive ? side === 2 : side === 1
+    if (positive && !normal)
+      return [
+        [221, 48],
+        [221, 61],
+        [215, 75],
+        [207, 81],
+        [145, 81],
+        [132, 78],
+        [82, 51],
+        [73, 49],
+        [67, 51],
+        [62, 58],
+        [62, 72],
+      ]
+    const points = normal
+      ? leadRoute
+      : [
+          [298, 72],
+          [298, 57],
+          [292, 50],
+          [283, 48],
+          [271, 49],
+          [251, 56],
+          [213, 72],
+          [163, 72],
+          [147, 65],
+          [139, 55],
+          [139, 48],
+        ]
+    return positive ? points.map(([x, y]) => [W - x, y]).reverse() : points
+  }
+  const circuit = (s) => {
+    const pair = s.z === 1 && s.c === 2
+    const wired = pair && s.m === 1 && s.p === 2
+    const live = wired && s.b === 2
+    return { pair, live, reverse: pair && s.m === 2 && s.p === 1 }
+  }
+
+  function paintRoom(canvas) {
+    canvas.width = W
+    canvas.height = H
+    const view = canvas.getContext('2d', { alpha: false })
+    const { round, abs, sqrt, sin, cos, max, min } = Math
+    const black = '#131e30',
+      deep = '#192c40',
+      navy = '#243a4c',
+      steel = '#365366',
+      ivory = '#fff5d3',
+      amber = '#efac57',
+      ochre = '#b96834',
+      brown = '#663c39',
+      plum = '#443044'
+    let c = view,
+      seed = 87101
+    const roll = (n) => Math.floor(((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296) * n)
+    const layer = (draw) => {
+      const out = document.createElement('canvas')
+      out.width = W
+      out.height = H
+      c = out.getContext('2d')
+      draw()
+      c = view
+      return out
+    }
+    function rect(x, y, w, h, col) {
+      c.fillStyle = col
+      c.fillRect(round(x), round(y), round(w), round(h))
+    }
+    function line(x, y, u, v, col, width = 1) {
+      const n = max(1, abs(u - x), abs(v - y))
+      const a = Math.floor(width / 2)
+      for (let i = 0; i <= n; i++)
+        rect(x + ((u - x) * i) / n - a, y + ((v - y) * i) / n - a, width, width, col)
+    }
+    function path(points, col, width = 1) {
+      for (let i = 1; i < points.length; i++) line(...points[i - 1], ...points[i], col, width)
+    }
+    function oval(x, y, w, h, col) {
+      for (let j = -h; j <= h; j++) {
+        const dx = round(w * sqrt(1 - (j / (h + 0.3)) ** 2))
+        rect(x - dx, y + j, 2 * dx + 1, 1, col)
+      }
+    }
+    function stepped(x, y, w, h, col, k = 2) {
+      rect(x + k, y, w - 2 * k, h, col)
+      rect(x, y + k, w, h - 2 * k, col)
+    }
+    function halo(x, y, r, col) {
+      const fill = c.createRadialGradient(x, y, 0, x, y, r)
+      fill.addColorStop(0, col)
+      fill.addColorStop(1, col.slice(0, 7) + '00')
+      rect(x - r, y - r, 2 * r, 2 * r, fill)
+    }
+    function shading(y, h, stops) {
+      const paint = c.createLinearGradient(0, y, 0, y + h)
+      stops.forEach((col, i) => paint.addColorStop(i / (stops.length - 1), col))
+      rect(0, y, W, h, paint)
+    }
+    function bolt(x, y, light = amber) {
+      stepped(x - 2, y - 2, 5, 5, black, 1)
+      rect(x - 1, y - 1, 3, 3, ochre)
+      rect(x - 1, y - 1, 3, 1, light)
+      rect(x - 1, y, 1, 1, light)
+    }
+    function framed(x, y, w, h, face = steel, rim = '#86adad', side = navy) {
+      stepped(x, y, w, h, black)
+      stepped(x + 1, y + 1, w - 2, h - 2, side)
+      stepped(x + 2, y + 2, w - 5, h - 5, face, 1)
+      rect(x + 3, y + 1, w - 6, 1, rim)
+      rect(x + 1, y + 3, 1, h - 6, rim)
+    }
+
+    // Sunset harbour. The tower and the moving boat are unpowered scenery.
+    function harbour() {
+      shading(0, 68, ['#263966', '#735d8a', '#d58182', '#ffbc76', '#ffe2a7'])
+      for (let i = 0; i < 22; i++) {
+        const x = roll(W) - 18,
+          y = 8 + roll(49),
+          w = 10 + roll(39)
+        const color = y < 26 ? '#4840698f' : '#99567188'
+        rect(x, y, w, 1 + roll(2), color)
+        rect(x + 8, y - 2, w * 0.45, 2, color)
+        rect(x - 3, y + 2, w * 0.6, 1, '#ffcb9380')
+      }
+      halo(304, 29, 59, '#ffb362bf')
+      oval(304, 29, 12, 12, '#ffdf92')
+      oval(304, 28, 11, 11, ivory)
+      rect(287, 34, 17, 1, '#ffc480')
+      rect(300, 39, 22, 1, '#ffe2ab')
+      for (let i = 0; i < 17; i++) {
+        const x = roll(W)
+        const y = 6 + roll(20)
+        rect(x, y, 1, 1, '#ffe4b9ae')
+      }
+      for (let i = 0; i < 3; i++) {
+        for (let x = 0; x < W; x += 2) {
+          const y = round(54 + 5 * i - 8 * cos(0.037 * x + 2 * i) - 3 * sin(0.111 * x + 1.4 * i) + roll(3))
+          if (y < 68) rect(x, y, 2, 69 - y, ['#b97479', '#845874', '#525070'][i])
+        }
+      }
+      shading(67, 22, ['#c78280', '#715d80', '#345474'])
+      rect(0, 67, W, 1, '#ffc597')
+      for (let i = 0; i < 370; i++) {
+        const x = roll(W),
+          y = 68 + roll(18)
+        rect(
+          x,
+          y,
+          1 + roll(9),
+          1,
+          abs(x - 302) < 4 + roll(18) ? '#ffd680' : ['#f4a87c88', '#624c7a91', '#ffe1ac80'][roll(3)]
+        )
+      }
+      for (let x = 0; x < 112; x += 2) {
+        const y = round(74 - 17 * max(0, 1 - abs(x - 30) / 48) - 2 * cos(0.22 * x) + roll(3))
+        rect(x, y, 2, 76 - y, '#383c58')
+        if (roll(3) === 0) rect(x, y, 2, 3, '#5c475e')
+      }
+      // A masonry lighthouse, with the light in its lantern room still dark.
+      for (let i = 0; i < 30; i++) {
+        const r = 4 + Math.floor(i / 11)
+        rect(30 - r, 30 + i, 2 * r + 1, 1, deep)
+        const paint = i >= 9 && i < 17
+        rect(31 - r, 30 + i, 2 * r - 1, 1, paint ? '#b74643' : '#c6aca0')
+        rect(31, 30 + i, r - 1, 1, paint ? '#f9724b' : '#ffddb1')
+      }
+      rect(28, 52, 3, 8, navy)
+      rect(30, 34, 2, 4, navy)
+      rect(30, 48, 2, 2, navy)
+      rect(23, 29, 15, 2, deep)
+      rect(24, 28, 13, 1, steel)
+      rect(26, 21, 9, 7, black)
+      rect(27, 22, 3, 5, steel)
+      rect(31, 22, 3, 5, '#515a6c')
+      rect(24, 20, 13, 2, deep)
+      rect(26, 18, 9, 2, '#b34b41')
+      rect(28, 16, 5, 2, deep)
+      rect(30, 12, 1, 5, deep)
+      for (let i = 0; i < 4; i++) {
+        const x = 42 + i * 12,
+          y = 57 + 2 * i
+        rect(x, y, 12, 8, '#343c55')
+        rect(x + 8, y + 2, 1, 3, '#f39561')
+        rect(x + 2, y - 2, 7, 2, '#593b50')
+        rect(x + 4, y - 4, 3, 3, '#593b50')
+      }
+      for (const [x, y] of [
+        [72, 26],
+        [82, 22],
+        [64, 20],
+      ]) {
+        path(
+          [
+            [x - 4, y - 2],
+            [x - 2, y - 2],
+            [x, y],
+            [x + 2, y - 2],
+            [x + 4, y - 2],
+          ],
+          '#54384d'
+        )
+      }
+      halo(303, 73, 29, '#ffb3515b')
+    }
+    function boat(x, y, on) {
+      rect(x - 18, y + 5, 28, 1, '#f5c197aa')
+      rect(x - 5, y + 7, 11, 1, '#f5c1976b')
+      rect(x - 11, y, 22, 2, deep)
+      rect(x - 9, y + 2, 16, 2, plum)
+      rect(x - 11, y, 20, 1, '#e66945')
+      rect(x - 6, y - 5, 11, 5, navy)
+      rect(x - 4, y - 4, 3, 2, on ? '#fff6b1' : steel)
+      rect(x + 1, y - 4, 2, 2, on ? '#fff6b1' : steel)
+      rect(x - 7, y - 6, 13, 1, ivory)
+      rect(x - 1, y - 16, 1, 10, deep)
+      rect(x - 1, y - 15, 5, 2, '#ea5745')
+      line(x - 1, y - 10, x + 8, y, navy)
+      if (on) halo(x - 2, y - 2, 8, '#ffb54899')
+    }
+    function cabin() {
+      rect(0, 86, W, 74, '#1e3246')
+      for (const edge of [0, 119, 231, 350]) {
+        rect(edge, 0, 10, 88, deep)
+        rect(edge + 1, 0, 2, 87, steel)
+        rect(edge + 8, 0, 1, 87, brown)
+        for (const y of [13, 69]) bolt(edge + 5, y)
+      }
+      for (const x of [10, 241]) {
+        for (let i = 0; i < 6; i++) {
+          rect(x, 6 + i * 2, 12 - 2 * i, 2, deep)
+          rect(x + 97 + 2 * i, 6 + i * 2, 12 - 2 * i, 2, deep)
+        }
+        rect(x, 83, 109, 2, '#ffc279')
+        rect(x, 85, 109, 2, brown)
+        for (const dx of [9, 91]) {
+          line(x + dx, 8, x + dx - 9, 29, '#fff4cc18', 4)
+          line(x + dx + 4, 9, x + dx - 5, 30, '#fff4cc20')
+        }
+      }
+      rect(0, 0, W, 6, black)
+      rect(0, 1, W, 2, '#55434a')
+      rect(0, 6, W, 1, '#a3614d')
+      rect(0, 87, W, 7, navy)
+      rect(0, 87, W, 1, '#7a9091')
+      rect(0, 91, W, 2, black)
+      for (let x = -12; x < W; x += 32) {
+        rect(x, 94, 30, 60, '#284558')
+        rect(x + 2, 94, 1, 60, '#3d6070')
+        rect(x + 27, 94, 3, 60, '#23394b')
+        for (let i = 0; i < 6; i++) rect(x + 3 + roll(23), 98 + roll(38), 1, roll(7), '#46647681')
+      }
+      for (const x of [0, 333]) {
+        framed(x, 99, 27, 54)
+        for (let i = 0; i < 7; i++) {
+          rect(x + 6, 106 + i * 5, 15, 3, deep)
+          rect(x + 6, 109 + i * 5, 15, 1, '#749398')
+        }
+      }
+      rect(0, 149, W, 4, black)
+      rect(0, 149, W, 1, '#59747e')
+      rect(0, 153, W, 54, '#996049')
+      for (let y = 153; y < 205; y += 13) {
+        rect(0, y, W, 1, '#d18b54')
+        rect(0, y + 11, W, 2, '#653f3b')
+        for (let j = 0; j < 34; j++) {
+          rect(roll(W), y + 1 + roll(9), 2 + roll(20), 1, roll(2) ? '#a86c51' : '#8a5445')
+        }
+      }
+      rect(0, 206, W, 30, black)
+      rect(0, 206, W, 2, '#ebad67')
+      rect(0, 208, W, 3, '#75453d')
+      rect(0, 212, W, 23, '#4f3540')
+      for (let i = 0; i < 130; i++)
+        rect(roll(W), 212 + roll(22), 1 + roll(22), 1, roll(2) ? '#603c3e' : '#432e3b')
+      for (const x of [87, 273]) {
+        oval(x + 3, 190, 79, 13, '#311d3580')
+        stepped(x - 73, 174, 146, 28, deep, 5)
+        stepped(x - 72, 174, 144, 25, '#547079', 5)
+        stepped(x - 67, 177, 134, 20, '#243d50', 4)
+        rect(x - 67, 199, 134, 1, '#82a6a7')
+        framed(x - 63, 209, 126, 25, '#f9e4b4', '#fff0bf', '#b17c4b')
+        for (const dx of [-54, 53]) bolt(x + dx, 221)
+      }
+      for (const x of [3, 163, 341]) {
+        framed(x, 207, 16, 29)
+        bolt(x + 8, 216)
+        bolt(x + 8, 228)
+      }
+      framed(182, 207, 16, 29)
+      bolt(190, 216)
+      bolt(190, 228)
+    }
+    const background = layer(() => {
+      harbour()
+      cabin()
+    })
+
+    // Low-power signalling module. The dial is qualitative; this isn't a
+    // measurement of the cell voltage or a lamp directly across a single cell.
+    function moduleBox(live) {
+      framed(121, 5, 118, 77, '#3e5865', '#8aabb1', deep)
+      framed(124, 8, 112, 70, '#427276', '#93bea7', '#275360')
+      for (const x of [130, 229]) for (const y of [14, 71]) bolt(x, y)
+      for (const x of [140, 215]) {
+        for (let i = 0; i < 4; i++) rect(x, 15 + i * 4, 6, 2, '#254858')
+      }
+      framed(153, 27, 54, 36, '#bf7b41', '#ffd888', brown)
+      stepped(157, 30, 46, 28, '#302d3c')
+      stepped(158, 31, 44, 25, '#fbd9a3')
+      stepped(159, 33, 42, 23, '#fff1cb', 1)
+      for (let i = -5; i <= 5; i++) {
+        const a = i * 0.218
+        const v = i % 5 ? 16 : 14
+        line(
+          180 + 18 * sin(a),
+          53 - 18 * cos(a),
+          180 + v * sin(a),
+          53 - v * cos(a),
+          i === 5 ? '#b6462b' : navy
+        )
+      }
+      const a = live ? 0.67 : -1.08
+      line(180, 53, 180 + 16 * sin(a), 53 - 16 * cos(a), '#ba4231', 2)
+      oval(180, 53, 3, 3, deep)
+      rect(179, 51, 2, 2, '#69838a')
+      rect(160, 65, 40, 7, deep)
+      for (const x of [139, 221]) {
+        const red = x > 180
+        oval(x, 49, 12, 12, deep)
+        oval(x, 48, 11, 11, '#794d3d')
+        oval(x, 47, 11, 11, '#e6a353')
+        oval(x, 47, 9, 9, red ? '#912e2c' : black)
+        oval(x, 47, 8, 8, red ? '#c83f2b' : navy)
+        rect(x - 4, 40, 7, 1, red ? '#ff9871' : '#668d91')
+      }
+      // A small caged amber lamp; the cap stays visible when charged.
+      framed(162, 20, 36, 7, '#82543e', '#ffc45a', brown)
+      stepped(168, 1, 24, 21, deep, 4)
+      stepped(170, 2, 20, 18, '#915243', 4)
+      stepped(171, 3, 18, 15, '#b06444', 4)
+      rect(173, 7, 3, 8, '#e59055')
+      rect(175, 5, 5, 2, '#efbd79')
+      rect(169, 13, 22, 1, deep)
+      rect(179, 2, 2, 18, '#594147')
+      rect(167, 18, 26, 3, black)
+      rect(169, 18, 22, 1, '#ffe6ad')
+    }
+    function indicator(on, f) {
+      const size = on ? (f === null ? 5 : Math.floor((f % 38) / 6)) : 0
+      for (let i = 0; i < 5; i++) rect(162 + 7 * i, 66, 6, 4, i < size ? '#95ffd0' : '#345460')
+      if (!on) return
+      const glow = f === null ? 1 : max(0, 1 - abs((f % 38) - 32) / 5)
+      if (glow <= 0) return
+      c.globalAlpha = glow
+      halo(180, 12, 49, '#ffd06fdd')
+      stepped(170, 3, 20, 15, amber, 3)
+      stepped(172, 4, 16, 13, '#fff992', 2)
+      stepped(175, 6, 10, 10, '#fffdec')
+      rect(170, 13, 20, 1, '#cd8439')
+      rect(179, 3, 2, 15, '#e4a447')
+      rect(168, 18, 24, 1, '#ffe272')
+      for (const x of [-1, 1]) {
+        line(180 + 16 * x, 8, 180 + 28 * x, 6, '#ffe7ae')
+        line(180 + 16 * x, 13, 180 + 23 * x, 14, ivory)
+      }
+      c.globalAlpha = 1
+    }
+
+    function cable(positive, side) {
+      const points = wireTo(positive, side)
+      path(points, black, 7)
+      path(points, positive ? '#963a37' : '#315267', 5)
+      path(
+        points.map(([x, y]) => [x, y - 1]),
+        positive ? '#ff8654' : '#84b2b4',
+        2
+      )
+      const x = positive ? 221 : 139
+      oval(x, 48, 9, 9, positive ? '#861f20' : black)
+      oval(x, 47, 8, 8, positive ? '#c44131' : '#1a3646')
+      rect(x - 4, 40, 8, 1, positive ? '#fb9467' : '#7ebaba')
+    }
+    function clip(x, positive) {
+      const main = positive ? '#d95335' : '#345968'
+      const light = positive ? '#ffad66' : '#87b8b7'
+      framed(x - 5, 70, 10, 21, '#a88960', ivory, brown)
+      framed(x - 10, 68, 21, 15, main, light, positive ? '#812f34' : black)
+      rect(x - 6, 71, 1, 9, light)
+      rect(x - 4, 71, 1, 9, light)
+      bolt(x + 4, 75)
+      rect(x - 2, 84, 3, 4, ivory)
+    }
+
+    // A neutral backing makes the zinc sulfate visibly colourless. Only the
+    // copper side fades. Surface sheen and glass refraction sit above the solids.
+    function jar(x, blue, amount) {
+      const azure = `rgb(${81 + amount * 15},${172 + amount * 6},${226 + amount * 2})`
+      const liquid = blue ? azure : '#f1f5f2'
+      const mid = blue ? '#4478ac' : '#9bbabb'
+      const rim = blue ? '#58aee2' : '#c9dddc'
+      oval(x, 190, 66, 9, deep)
+      oval(x, 189, 64, 8, '#84a8b2')
+      oval(x, 187, 62, 8, mid)
+      rect(x - 66, 111, 133, 79, deep)
+      rect(x - 64, 111, 129, 79, '#8bafba')
+      rect(x - 62, 111, 125, 79, '#445d70')
+      rect(x - 58, 111, 117, 78, '#396071')
+      rect(x - 52, 111, 105, 78, '#39556a')
+      oval(x, 111, 67, 8, '#b6dae0')
+      oval(x, 112, 65, 7, '#537989')
+      oval(x, 112, 61, 6, '#223e51')
+      rect(x - 22, 103, 48, 1, '#d4f9ff')
+      rect(x - 34, 103, 9, 1, ivory)
+      rect(x - 62, 128, 125, 60, mid)
+      oval(x, 186, 61, 7, liquid)
+      rect(x - 61, 128, 123, 58, liquid)
+      rect(x - 60, 130, 6, 57, '#1e537217')
+      rect(x + 50, 130, 10, 57, '#1e53721a')
+      rect(x + 55, 127, 4, 57, '#1e53722b')
+      oval(x, 128, 61, 7, rim)
+      oval(x, 128, 59, 6, liquid)
+      rect(x - 21, 122, 44, 1, '#efffff85')
+      rect(x + 31, 124, 15, 1, ivory)
+      rect(x - 57, 126, 9, 1, ivory)
+      rect(x - 35, 193, 66, 1, '#ffffff7c')
+      rect(x - 31, 194, 27, 1, '#adf4ff93')
+    }
+
+    function plateMetal(x, isCu, amount, direct) {
+      const [ink, side, body, face, light, glint] = isCu ? copper : zinc
+      const top = 79
+      stepped(x - 16, top, 33, 104, ink, 2)
+      rect(x - 15, top + 1, 30, 101, side)
+      rect(x - 15, top + 1, 28, 99, body)
+      rect(x - 14, top + 1, 25, 98, face)
+      rect(x - 14, top + 2, 3, 97, light)
+      rect(x - 14, top + 1, 25, 1, glint)
+      rect(x - 10, top + 2, 1, 95, glint)
+      rect(x + 8, top + 1, 3, 97, body)
+      rect(x + 4, top + 1, 1, 97, light)
+      for (let j = 0; j < 5; j++) {
+        rect(x - 8, 114 + j * 2, 5 + j * 2, 2, light)
+      }
+      if (!isCu && amount) {
+        // Slightly irregular recession of the *immersed* part of the zinc.
+        for (let j = 0; j < 18; j++) {
+          const d = round(amount * 0.42) + (j % 3)
+          rect(x - 16, 129 + j * 3, d, 3, '#f1f5f2')
+          rect(x - 16 + d, 129 + j * 3, 1, 3, side)
+          rect(x + 17 - d, 129 + j * 3, d, 3, '#f1f5f2')
+          rect(x + 17 - d, 129 + j * 3, 1, 3, side)
+        }
+      }
+      if (direct || (isCu && amount)) {
+        const depth = direct ? 4 : amount
+        for (let j = 0; j < 18; j++) {
+          const w = round(depth * 0.45) + ((j * 5) % 3)
+          const y = 130 + j * 3
+          rect(x - 15 - w, y, 30 + 2 * w, 3, copper[1])
+          rect(x - 13 - w, y, 27 + 2 * w, 3, copper[2])
+          for (let k = 0; k < 6; k++)
+            rect(
+              x - 14 - w + ((3 * j + 7 * k) % 28),
+              y + (k % 2),
+              2 + ((j + k) % 4),
+              2,
+              copper[2 + (((j * 5 + k * 3) % 7) % 3)]
+            )
+        }
+        rect(x - 13, 183, 29, 2, copper[1])
+        rect(x - 9, 184, 19, 1, copper[3])
+      }
+      rect(x - 10, 130, 20, 50, isCu || direct ? '#3275ab33' : '#c9eef330')
+    }
+
+    function front(x) {
+      // The meniscus runs behind the metal at the back and across it at the front.
+      for (let i = -64; i <= 64; i++) {
+        const arc = sqrt(1 - (i / 64) ** 2)
+        const y = 111 + round(8 * arc)
+        rect(x + i, y - 1, 1, 3, '#4e748997')
+        rect(x + i, y - 1, 1, 1, '#daf9ffc0')
+        if (abs(i) < 61) rect(x + i, 128 + 7 * arc, 1, 1, '#dcfdff94')
+      }
+      rect(x - 64, 112, 1, 75, '#f4fffb')
+      rect(x - 61, 116, 2, 67, '#adf3faca')
+      rect(x - 57, 120, 4, 36, '#f8ffffa8')
+      rect(x - 57, 161, 3, 18, '#f8ffff9c')
+      rect(x + 60, 117, 3, 58, '#d3fcff88')
+      rect(x + 64, 114, 1, 74, '#bdd9dd')
+      rect(x + 57, 120, 1, 11, '#e2fcffb8')
+      rect(x + 60, 180, 2, 7, ivory)
+      rect(x - 49, 193, 9, 1, '#d8fcff')
+      rect(x - 58, 190, 8, 1, '#d8fcff')
+      rect(x - 56, 115, 12, 1, ivory)
+      rect(x - 31, 117, 7, 1, '#c8eced')
+      rect(x + 25, 117, 16, 1, ivory)
+      // Spouts face away from the central bridge.
+      const sign = x < 180 ? -1 : 1
+      for (let i = 0; i < 6; i++) {
+        const pos = x + sign * (65 + i)
+        rect(pos, 109 - i / 2, 2, 4, '#79a6b2')
+        rect(pos, 109 - i / 2, 2, 1, ivory)
+      }
+      for (let j = 0; j < 7; j++) {
+        const w = j % 2 ? 5 : 10
+        const pos = x + sign * 52 - (sign > 0 ? w : 0)
+        rect(pos, 138 + j * 7, w, 1, '#31536cbe')
+        rect(pos, 139 + j * 7, w, 1, '#ffffff90')
+      }
+    }
+    const arch = [
+      [119, 159],
+      [119, 102],
+      [121, 99],
+      [126, 95],
+      [234, 95],
+      [239, 99],
+      [241, 102],
+      [241, 159],
+    ]
+    function bridge(filled) {
+      const size = filled ? 15 : 9
+      path(arch, deep, size + 4)
+      path(arch, '#73a0af', size + 1)
+      path(arch, filled ? '#e3faf0' : '#82b0bf', size - 3)
+      path(
+        arch.map(([x, y]) => [x - 1, y - 1]),
+        filled ? '#a0dece' : '#9dc8dc',
+        size - 6
+      )
+      path(
+        arch.map(([x, y]) => [x - 3, y - 3]),
+        '#f3ffff',
+        2
+      )
+      if (!filled) return
+      for (const x of [119, 241]) {
+        rect(x - 7, 151, 15, 16, '#806349')
+        rect(x - 6, 151, 13, 14, '#ead6a6')
+        rect(x - 6, 151, 12, 2, ivory)
+        rect(x - 3, 153, 1, 2, '#976342')
+        rect(x + 3, 155, 2, 2, '#976342')
+        rect(x - 4, 159, 3, 2, '#c69571')
+        rect(x + 2, 160, 2, 2, '#c69571')
+        rect(x - 5, 162, 10, 2, '#be9768')
+      }
+    }
+
+    const sparks = Array.from({ length: 24 }, () => [245 + roll(100), 68 + roll(15), 1 + roll(6), roll(30)])
+    let assembly, state
+    function prepare(s) {
+      state = s
+      assembly = layer(() => {
+        moduleBox(s.live)
+        for (const side of [1, 2]) {
+          const x = side === 1 ? 87 : 273
+          const direct = side === 2 && s.z === 2
+          jar(x, side === 2, direct ? 5 : s.extent)
+          if (s.z === side || s.c === side) plateMetal(X[side], s.c === side, direct ? 0 : s.extent, direct)
+        }
+        if (s.b) bridge(s.b === 2)
+        front(87)
+        front(273)
+        if (s.m) {
+          cable(false, s.m)
+          clip(X[s.m], false)
+        }
+        if (s.p) {
+          cable(true, s.p)
+          clip(X[s.p], true)
+        }
+      })
+    }
+
+    // Symbols encode direction, not flux or a literal transit through the device.
+    function stream(points, t, col, interval = 23, radius = 2) {
+      let d = t % interval
+      for (let i = 1; i < points.length; i++) {
+        const [x, y] = points[i - 1],
+          [u, v] = points[i]
+        const a = Math.hypot(u - x, v - y)
+        while (d < a) {
+          const px = x + ((u - x) * d) / a,
+            py = y + ((v - y) * d) / a
+          oval(px, py, radius + 1, radius + 1, black)
+          oval(px, py, radius, radius, col)
+          rect(px - 1, py - 1, 2, 1, ivory)
+          d += interval
+        }
+        d -= a
+      }
+    }
+    function draw(frame) {
+      const f = frame ?? 17
+      view.drawImage(background, 0, 0)
+      for (const [x, y, w, phase] of sparks) {
+        if ((phase + f) % 30 < 10) rect(x, y, w, 1, ivory)
+      }
+      boat(318 + round(5 * sin(f / 70)), 74 + round(0.6 * cos(f / 8)), state.live)
+      view.drawImage(assembly, 0, 0)
+      indicator(state.live, frame)
+      if (state.live && state.trace === 1) {
+        stream([[62, 65], ...leadRoute.slice(1, -1)], f * 2, '#ffe565')
+        stream([...wireTo(true, 2).slice(1, -1), [298, 65]], f * 2, '#ffe565')
+        stream(
+          [
+            [170, 95],
+            [126, 95],
+            [119, 102],
+            [119, 150],
+          ],
+          f,
+          '#54e3c4',
+          39,
+          3
+        )
+        stream(
+          [
+            [190, 95],
+            [234, 95],
+            [241, 102],
+            [241, 150],
+          ],
+          f,
+          '#ff914c',
+          43,
+          3
+        )
+        stream(
+          [
+            [77 - state.extent / 3, 149],
+            [106, 149],
+          ],
+          f,
+          '#a8bfd2',
+          36,
+          3
+        )
+        stream(
+          [
+            [253, 149],
+            [282 - state.extent / 3, 149],
+          ],
+          f,
+          '#92f0ff',
+          36,
+          3
+        )
+      }
+    }
+    return { prepare, draw }
+  }
+
+  function benchLabels(s) {
+    const { t, label, chip, arrow } = islandInk
+    const ivory = '#fff8d9',
+      ink2 = '#1f3245',
+      red = '#a73822',
+      green = '#0a655d'
+    const flow = s.live && s.trace
+    const particles = flow === 1
+    const current = flow === 2
+    let alt = '左杯为无色硫酸锌溶液，右杯为蓝色硫酸铜溶液。'
+    let body =
+      t(87, 227, 'ZnSO₄ 溶液', ink2, 15, 'middle', 700) +
+      t(273, 227, 'CuSO₄ 溶液', ink2, 15, 'middle', 700) +
+      t(180, 49, 'A', ink2, 10, 'middle', 600) +
+      t(139, 53, '−', ivory, 18, 'middle', 700) +
+      t(221, 53, '+', ivory, 18, 'middle', 700)
+    for (const side of [1, 2]) {
+      const material = s.z === side ? 'Zn' : s.c === side ? 'Cu' : ''
+      const pole = s.m === side ? '负端' : s.p === side ? '正端' : ''
+      alt +=
+        (side === 1 ? '左' : '右') +
+        '杯' +
+        (material ? (material === 'Zn' ? '装了锌片' : '装了铜片') : '没有电极') +
+        (pole ? '，接信号器' + pole : '') +
+        '。'
+      if (material) body += t(X[side], 106, material, ink2, 15, 'middle', 700)
+    }
+    alt += ['两杯未跨接。', '搭了玻璃棒。', '硝酸钾盐桥浸入两杯。'][s.b]
+    if (s.z === 2) alt += '锌片表面附着红色的铜，蓝色变浅。'
+    if (s.live) alt += '电流表持续偏转，信号灯闪烁。'
+    else alt += '没有持续电流，信号灯不亮。'
+    if (s.extent) alt += '锌片变薄，铜片上析出铜，右杯蓝色变浅。'
+    if (s.b && !particles) body += t(180, 147, s.b === 2 ? 'KNO₃' : '玻璃棒', '#ddfffc', 15, 'middle', 650)
+    if (flow) {
+      const sign = particles ? 'e⁻' : 'I'
+      for (const x of [94, 266]) {
+        const dx = particles ? 11 : -11
+        body +=
+          chip(x - 26, 17, 52, 20, ink2, 2) +
+          t(x - 13, 32, sign, ivory, 16, 'middle', 700) +
+          arrow(x + 10 - dx, 27, x + 10 + dx, 27, '#ffe066', 2.5, 8)
+      }
+      if (particles) {
+        body +=
+          chip(128, 106, 46, 31, ivory) +
+          chip(186, 106, 46, 31, ivory) +
+          arrow(167, 113, 134, 113, green, 2.5, 8) +
+          arrow(193, 113, 226, 113, red, 2.5, 8) +
+          t(151, 133, 'NO₃⁻', green, 15, 'middle', 650) +
+          t(209, 133, 'K⁺', red, 15, 'middle', 650) +
+          arrow(79, 158, 107, 158, ink2, 2.5) +
+          arrow(253, 158, 278 - s.extent / 2, 158, ink2, 2.5) +
+          label(99, 181, 'Zn²⁺', ink2, 15) +
+          label(260, 181, 'Cu²⁺', ink2, 15)
+        alt +=
+          '电子经外电路从锌极移向铜极。锌生成锌离子，铜离子在铜片上还原。盐桥中硝酸根离子向左，钾离子向右。'
+      }
+      if (current) {
+        body += arrow(146, 95, 214, 95, green, 3, 11) + t(180, 123, 'I', ivory, 16, 'middle', 700)
+        alt += '外电路电流从铜极流向锌极，盐桥中的电流从锌极一侧流向铜极一侧。'
+      }
+    }
+    return `<svg class="q-cell-labels" data-ink="scene" data-pxf="1" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(alt)}"><title>${esc(alt)}</title>${body}</svg>`
+  }
+
+  const tools = {
+    z: '锌片',
+    c: '铜片',
+    m: '负端夹',
+    p: '正端夹',
+    d: '玻璃棒',
+    b: '硝酸钾盐桥',
+  }
+  const plateKey = (k) => k === 'z' || k === 'c'
+  const leadKey = (k) => k === 'm' || k === 'p'
+  const partInstalled = (s, k) => (k === 'd' ? s.b === 1 : k === 'b' ? s.b === 2 : !!s[k])
+  function toolIcon(k) {
+    const { ink, t, p, panel, g } = islandInk
+    let img
+    if (plateKey(k))
+      img =
+        metal(16, 2, 25, 29, k === 'c' ? copper : zinc) +
+        t(16, 22, k === 'c' ? 'Cu' : 'Zn', ink, 14, 'middle', 700)
+    else if (leadKey(k)) {
+      const pos = k === 'p'
+      img =
+        p('M9 1H13L16 4V9', ink, 4) +
+        panel(11, 17, 10, 14, 'ochre') +
+        panel(4, 6, 24, 18, pos ? 'clay' : 'slate') +
+        t(16, 20, pos ? '+' : '−', ink, 16, 'middle', 700)
+    } else
+      img =
+        k === 'b'
+          ? g(1, 3, inkLab.salt(9, 34, 34, 28), 0, 0.72)
+          : p('M5 27V10L9 6H23L27 10V27', ink, 8) + p('M5 27V10L9 6H23L27 10V27', '#b6cfd6', 5)
+    return `<svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true" data-pxf="1">${img}</svg>`
+  }
+  function rack() {
+    return [
+      ['电极', 'z', 'c'],
+      ['导线', 'm', 'p'],
+      ['跨接', 'd', 'b'],
+    ]
+      .map(
+        ([name, ...keys]) =>
+          `<div class="q-cell-row" role="group" aria-label="${name}"><b>${name}</b>${keys
+            .map(
+              (k) =>
+                `<button type="button" data-part="${k}"><span class="q-cell-sprite">${toolIcon(k)}</span><span>${tools[k]}</span></button>`
+            )
+            .join('')}</div>`
+      )
+      .join('')
+  }
+  function stage() {
+    return String.raw`<div class="q-cell">
+      <div class="q-cell-space">
+        <div class="q-cell-room" role="group" aria-label="信号灯电源装配台">
+          <canvas aria-hidden="true"></canvas><div class="q-cell-overlay"></div>
+          <button type="button" data-cup="1"></button>
+          <button type="button" data-cup="2"></button>
+        </div>
+        <div class="q-cell-bar">
+          <button type="button" data-motion></button>
+          <button type="button" data-reset>${icon('repeat', 16)}重新组装</button>
+        </div>
+      </div>
+      <section class="q-cell-panel" aria-label="电源室操作">
+        <div class="q-cell-report" role="status" aria-live="polite" aria-atomic="true">
+          <h3 tabindex="-1"></h3><p></p>
+        </div>
+        <div class="q-cell-assembly">
+          ${rack()}
+          <div class="q-cell-tutor">
+            <button type="button" data-tip></button><p role="status" hidden></p>
+          </div>
+        </div>
+        <div class="q-cell-test" hidden>
+          <div class="q-cell-trace" role="group" aria-label="观察角度">
+            <button type="button" data-trace="0">看实物</button>
+            <button type="button" data-trace="1">跟踪粒子</button>
+            <button type="button" data-trace="2">标电流</button>
+          </div>
+          <p class="q-cell-key"></p>
+          <div class="q-cell-cuts">
+            <button type="button" data-cut="b"></button>
+            <button type="button" data-cut="m"></button>
+          </div>
+          <div class="q-cell-account">
+            <div class="q-cell-time">
+              <strong>累计转移电子 <output data-total></output></strong>
+              <button type="button" data-film></button>
+            </div>
+            <input type="range" min="0" max="16" step="2" value="0" aria-label="累计转移电子的物质的量">
+            <div class="q-cell-masses">
+              <span>锌片 <output data-loss></output></span>
+              <span>铜片 <output data-gain></output></span>
+            </div>
+          </div>
+        </div>
+      </section>
+      <details class="q-cell-notes">
+        <summary>装置说明与实验条件</summary>
+        <p>信号器内有低压升压电路和储能电容，间歇点亮一盏小灯。在 $25\ ^\circ\mathrm{C}$ 时，锌铜原电池的标准电动势约为 $1.10\ \mathrm V$。实际带负载时端电压会降低。表针只表示有无持续电流，电源接反时保护电路断开。</p>
+        <p>两杯溶液各 $20\ \mathrm{mL}$，初始浓度均为 $0.50\ \mathrm{mol/L}$。盐桥里装有硝酸钾凝胶。两电极材料和盐桥内的电解质充足，忽略副反应、体积变化和溶液互混。取 $M(\ce{Zn})=65\ \mathrm{g/mol}$，$M(\ce{Cu})=64\ \mathrm{g/mol}$。</p>
+        <p>放电演示压缩了时间，$1\ \mathrm{mmol}=10^{-3}\ \mathrm{mol}$。粒子动画表示定向移动的方向，数量和速度不按比例。金属厚度变化经过放大。真实实验须由教师指导，含铜、锌的废液应分类回收。</p>
+      </details>
+      <div class="q-cell-ghost" aria-hidden="true" hidden></div>
+    </div>`
+  }
+
+  function restore(raw, done) {
+    const blank = { z: 0, c: 0, m: 0, p: 0, b: 0, extent: 0, trace: 1, level: 0, hinted: false, test: false }
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw) || raw.v !== 1)
+      return done ? { ...blank, z: 1, c: 2, m: 1, p: 2, b: 2, test: true } : blank
+    const s = { ...blank }
+    for (const k of ['z', 'c', 'm', 'p', 'b', 'extent', 'trace', 'level']) {
+      const max = k === 'extent' ? 8 : k === 'level' ? 3 : 2
+      if (!Number.isInteger(raw[k]) || raw[k] < 0 || raw[k] > max) return blank
+      s[k] = raw[k]
+    }
+    s.hinted = raw.hinted === true || s.level > 0
+    const { pair, live } = circuit(s)
+    if ((s.z && s.z === s.c) || (s.m && s.m === s.p) || (!pair && (s.m || s.p))) return blank
+    s.test = !!done && (live || (raw.test === true && pair && s.p === 2 && s.m !== 2 && s.b !== 1))
+    if (!s.test) s.extent = 0
+    if (live && !done) s.b = 0
+    return s
+  }
+
+  function nextTool(s) {
+    if (s.test) return ''
+    if (s.z === 2) return 'z'
+    if (s.c === 1) return 'c'
+    if (!s.z) return 'z'
+    if (!s.c) return 'c'
+    if (!s.m) return 'm'
+    if (!s.p) return 'p'
+    return s.m === 2 ? 'm' : ''
+  }
+
+  function report(s, selected) {
+    const { pair, reverse, live } = circuit(s)
+    if (s.test) {
+      if (live) return ['信号灯已恢复供电', '小艇亮灯回应了。试着断开一条通路，比较指针稳定后的情况。', 'ok']
+      if (!s.b && !s.m) return ['两条通路都断了', '把盐桥插回去，只保留外电路断开。再看电流表的指针。']
+      if (!s.b) return ['移走了盐桥', '导线仍接着，但两杯之间的离子通路已断。电流很快趋近于零。']
+      return ['松开了负端夹', '盐桥仍在，但电子不能沿导线到达铜片。电流也无法维持。']
+    }
+    if (s.z === 2)
+      return [
+        '锌片表面析出了铜',
+        '锌直接把电子交给了铜离子。试着把锌片放到另一杯，模拟器会自动换用新的锌片和溶液。',
+        'warn',
+      ]
+    if (s.c === 1)
+      return ['这杯里没有铜离子', '铜不能从硫酸锌溶液里置换出锌。试着把铜片移到含铜离子的那一杯。', 'warn']
+    if (plateKey(selected)) {
+      const title = !s.z && !s.c ? '把两种金属放入合适的溶液' : pair ? '调整金属片' : '接着放入另一块金属片'
+      return [title, `已选${tools[selected]}。点杯中的标记放入，或把金属片拖到烧杯上。`]
+    }
+    if (reverse)
+      return [
+        '两个线夹接反了',
+        '信号器有防反接保护。选中一个线夹，移到另一块金属片，再接回剩下的线夹。',
+        'warn',
+      ]
+    if (leadKey(selected))
+      return ['给信号器接线', `已选${tools[selected]}。点电极接上，或把线夹拖到金属片上。`]
+    if (s.b === 1)
+      return ['玻璃棒架好了，灯却不亮', '玻璃棒不能传导电流。换一种器件，把两杯溶液也连通。', 'warn']
+    return ['外电路接好了，灯还没亮', '两杯溶液彼此分离。选一种器件，跨接两杯溶液。']
+  }
+
+  // A new task starts without an open hint. A prior request for help still
+  // belongs to this attempt even when the learner closes the hint.
+  function checkpoint(s) {
+    if (!circuit(s).pair) return 0
+    return s.m === 1 && s.p === 2 ? 2 : 1
+  }
+  const clues = [
+    [
+      '找出含铜离子的那杯溶液。还记得锌片浸进去会怎样吗？',
+      '把锌和铜离子分开，避免电子在锌片表面直接转移。',
+      '左杯是硫酸锌溶液，插入锌片。右杯含有铜离子，放入铜片。',
+    ],
+    [
+      '先找出哪种金属失去电子，再定正、负极。',
+      '锌原子生成锌离子时失去电子。放电时，向外电路提供电子的是负极。',
+      '把负端夹接到锌片，把正端夹接到铜片。',
+    ],
+    [
+      '导线连接了两片金属。再看两杯溶液之间能否传递电荷。',
+      '电解质靠离子定向移动导电。比较两个跨接件，哪一个含有能移动的离子？',
+      '在两杯之间装上硝酸钾盐桥，让凝胶中的离子能够迁移。',
+    ],
+  ]
+
+  function mount(root, ctx) {
+    root.innerHTML = stage()
+    const box = root.querySelector('.q-cell')
+    const one = (sel) => box.querySelector(sel)
+    const all = (sel) => Array.from(box.querySelectorAll(sel))
+    const scene = one('.q-cell-room')
+    const room = paintRoom(one('canvas'))
+    const gauge = one('input[type=range]')
+    const ghost = one('.q-cell-ghost')
+    const media = window.matchMedia('(prefers-reduced-motion: reduce)')
+    let s = restore(ctx.saved, ctx.done),
+      selected = nextTool(s)
+    let disposed = false,
+      visible = true,
+      paused = ctx.reduced,
+      cursor = 0,
+      frame = 0,
+      request = 0,
+      last = 0
+    let running = false,
+      askedHere = false,
+      dragging = null,
+      swallow = false
+    const active = () => !disposed && ctx.active() && box.isConnected
+    const saveInput = () => ctx.save({ v: 1, ...s })
+
+    function totals() {
+      gauge.value = String(2 * s.extent)
+      const total = `${2 * s.extent} mmol`
+      gauge.setAttribute('aria-valuetext', total)
+      one('[data-total]').textContent = total
+      one('[data-loss]').textContent = `${s.extent ? '减 ' : ''}${((65 * s.extent) / 1000).toFixed(3)} g`
+      one('[data-gain]').textContent = `${s.extent ? '增 ' : ''}${((64 * s.extent) / 1000).toFixed(3)} g`
+    }
+
+    function targets() {
+      const valid = !!selected && !s.test
+      scene.dataset.action = plateKey(selected) ? 'plate' : leadKey(selected) ? 'lead' : ''
+      for (const button of all('[data-cup]')) {
+        button.hidden = !valid
+        if (!valid) continue
+        const side = +button.dataset.cup,
+          left = side === 1
+        const dest = left ? '左杯硫酸锌溶液' : '右杯硫酸铜溶液'
+        const same = s[selected] === side
+        const action = plateKey(selected) ? (same ? '取下' : '放入') : same ? '取下' : '接上'
+        const label = action + tools[selected]
+        button.innerHTML = `<span>${plateKey(selected) ? label : (same ? '取下' : '接') + (selected === 'm' ? '负端夹' : '正端夹')}</span>`
+        button.setAttribute(
+          'aria-label',
+          dest + (plateKey(selected) ? '' : left ? '的锌片' : '的铜片') + '，' + label
+        )
+      }
+    }
+    function controls() {
+      one('[data-motion]').innerHTML = paused ? icon('play', 16) + '播放动画' : icon('pause', 16) + '暂停动画'
+      one('[data-film]').innerHTML = running
+        ? icon('arrow', 16) + '跳到最后'
+        : paused
+          ? icon('eye', 16) + (s.extent === 8 ? '看放电前' : '看放电后')
+          : icon('play', 16) + (s.extent ? '重播放电' : '演示放电')
+    }
+
+    function draw() {
+      const data = { ...s, ...circuit(s) }
+      room.prepare(data)
+      room.draw(paused ? null : frame)
+      one('.q-cell-overlay').innerHTML = benchLabels(data)
+    }
+
+    function update() {
+      const { pair, live } = circuit(s)
+      const [title, text, mode = ''] = report(s, selected)
+      one('.q-cell-report').dataset.tone = mode
+      one('.q-cell-report h3').innerHTML =
+        icon(mode === 'warn' ? 'undo' : mode === 'ok' ? 'bolt' : 'hand', 19) + title
+      one('.q-cell-report p').textContent = text
+      one('.q-cell-test').hidden = !s.test
+      one('.q-cell-assembly').hidden = s.test
+      for (const b of all('[data-part]')) {
+        const k = b.dataset.part
+        const placed = partInstalled(s, k)
+        const name = tools[k]
+        b.disabled = leadKey(k) && !pair
+        b.dataset.fit = placed ? 'yes' : 'no'
+        b.setAttribute('aria-pressed', String(selected === k))
+        b.setAttribute(
+          'aria-label',
+          placed
+            ? name + (k === 'b' || k === 'd' ? '，点击取下' : s[k] === 1 ? '，已装在左杯' : '，已装在右杯')
+            : name
+        )
+      }
+      targets()
+      const tip = one('.q-cell-tutor p')
+      tip.hidden = !s.level
+      tip.textContent = clues[checkpoint(s)][s.level - 1] || ''
+      one('[data-tip]').innerHTML = icon('bulb', 16) + (s.level === 3 ? '收起提示' : `提示 ${s.level} / 3`)
+      for (const b of all('[data-trace]'))
+        b.setAttribute('aria-pressed', String(s.trace === +b.dataset.trace))
+      one('.q-cell-key').textContent = live
+        ? [
+            '拖动下方滑块，比较两极质量和溶液颜色。',
+            '电子沿外电路从锌极移向铜极。盐桥中两种离子的迁移方向相反。',
+            '箭头表示电流方向。外电路中，电流方向与电子定向移动的方向相反。',
+          ][s.trace]
+        : '当前没有持续电流，两极的质量不再变化。'
+      one('[data-cut=b]').textContent = s.b ? '拔出盐桥' : '插回盐桥'
+      one('[data-cut=m]').textContent = s.m ? '断开导线' : '接回导线'
+      one('[data-film]').disabled = gauge.disabled = !live
+      box.dataset.power = live ? 'on' : 'off'
+      controls()
+      totals()
+      draw()
+    }
+
+    function startTest() {
+      s.test = true
+      selected = ''
+      frame = 31
+      update()
+      saveInput()
+      ctx.complete('锌片接负端，铜片接正端，硝酸钾盐桥连通两杯溶液。岸边的信号灯恢复供电。', s.hinted)
+      ctx.sound('finish')
+      const bounds = scene.getBoundingClientRect()
+      if (bounds.top < -40 && bounds.height < innerHeight - 120) scene.scrollIntoView({ block: 'start' })
+    }
+
+    function place(k, side, keyboard) {
+      if (!active() || s.test) return
+      const prior = checkpoint(s)
+      if (plateKey(k) || leadKey(k)) {
+        if (leadKey(k) && !circuit(s).pair) return
+        if (plateKey(k)) s.m = s.p = 0
+        const other = { z: 'c', c: 'z', m: 'p', p: 'm' }[k]
+        if (s[other] === side) s[other] = 0
+        s[k] = s[k] === side ? 0 : side
+      } else {
+        const bridge = k === 'b' ? 2 : 1
+        s.b = s.b === bridge ? 0 : bridge
+      }
+      if (checkpoint(s) !== prior) s.level = 0
+      if (circuit(s).live) {
+        startTest()
+        if (keyboard && active()) one('.q-cell-report h3').focus({ preventScroll: true })
+        return
+      }
+      selected = nextTool(s)
+      update()
+      saveInput()
+      const warning = one('.q-cell-report').dataset.tone === 'warn'
+      ctx.sound(warning ? 'bad' : plateKey(k) && partInstalled(s, k) ? 'good' : 'tap')
+      if (keyboard && !selected) one('[data-part=d]').focus({ preventScroll: true })
+    }
+
+    function motion() {
+      const canRun = active() && visible && !document.hidden && !paused
+      if (canRun && !request) request = requestAnimationFrame(tick)
+      if (!canRun && request) {
+        cancelAnimationFrame(request)
+        request = 0
+      }
+    }
+    function tick(time) {
+      request = 0
+      if (!active()) return
+      if (time - last >= 80) {
+        last = time
+        frame++
+        if (running && frame - cursor >= 10) {
+          cursor = frame
+          s.extent++
+          if (s.extent === 8) {
+            running = false
+            controls()
+            saveInput()
+          }
+          totals()
+          draw()
+        } else room.draw(frame)
+      }
+      motion()
+    }
+    function pause(value) {
+      paused = value
+      controls()
+      motion()
+    }
+    function reduced(event) {
+      if (event.matches) pause(true)
+    }
+    function slide() {
+      if (!active() || !circuit(s).live) return
+      running = false
+      s.extent = Number(gauge.value) / 2
+      controls()
+      totals()
+      draw()
+    }
+    function use(event) {
+      const button = event.target.closest('button')
+      if (!active() || !button || button.disabled) return
+      if (swallow && event.detail) return
+      const keyboard = event.detail === 0
+      const d = button.dataset
+      if (d.part) {
+        if (d.part === 'b' || d.part === 'd') {
+          place(d.part, 0, keyboard)
+          return
+        }
+        selected = d.part
+        if (keyboard) {
+          targets()
+          one('[data-cup="1"]').focus()
+        }
+      } else if (d.cup && selected) {
+        place(selected, +d.cup, keyboard)
+        return
+      } else if ('motion' in d) {
+        pause(!paused)
+        ctx.sound('tap')
+        return
+      } else if ('reset' in d) {
+        running = false
+        const { level, hinted } = s
+        s = restore(null, false)
+        if (!ctx.done || askedHere) {
+          s.level = level
+          s.hinted = hinted
+        }
+        selected = nextTool(s)
+      } else if ('tip' in d) {
+        s.level = (s.level + 1) % 4
+        askedHere = s.hinted = true
+      } else if (d.cut) {
+        running = false
+        const key = d.cut
+        s[key] = s[key] ? 0 : key === 'b' ? 2 : 1
+        if (circuit(s).live) frame = 31
+      } else if ('trace' in d) {
+        s.trace = +d.trace
+      } else if ('film' in d && circuit(s).live) {
+        if (running || paused) {
+          s.extent = s.extent === 8 ? 0 : 8
+          running = false
+        } else {
+          s.extent = 0
+          cursor = frame
+          running = true
+        }
+      } else return
+      ctx.sound('tap')
+      update()
+      saveInput()
+    }
+    function dragStart(event) {
+      swallow = false
+      if (event.button !== 0 || !event.isPrimary || !active()) return
+      const b = event.target.closest('[data-part]')
+      if (!b || b.disabled || s.test) return
+      if (event.pointerType === 'touch' && !event.target.closest('.q-cell-sprite')) return
+      dragging = { id: event.pointerId, k: b.dataset.part, x: event.clientX, y: event.clientY }
+      b.setPointerCapture(event.pointerId)
+    }
+    function hit(event) {
+      const b = scene.getBoundingClientRect()
+      const x = (event.clientX - b.left) / b.width,
+        y = (event.clientY - b.top) / b.height
+      if (x < 0 || x > 1 || y < 0 || y > 1) return 0
+      if (dragging.k === 'd' || dragging.k === 'b') return 3
+      return x < 0.5 ? 1 : 2
+    }
+    function dragMove(event) {
+      if (!dragging || event.pointerId !== dragging.id) return
+      const { k, x, y } = dragging
+      if (!swallow && Math.hypot(event.clientX - x, event.clientY - y) < 7) return
+      if (!swallow) {
+        swallow = true
+        ghost.hidden = false
+        ghost.innerHTML = toolIcon(k)
+      }
+      ghost.style.transform = `translate(${event.clientX - 24}px,${event.clientY - 43}px)`
+      scene.dataset.over = String(hit(event))
+    }
+    function dragEnd(event) {
+      if (!dragging || event.pointerId !== dragging.id) return
+      const k = dragging.k
+      const where = hit(event)
+      dragging = null
+      ghost.hidden = true
+      delete scene.dataset.over
+      if (swallow && where && event.type === 'pointerup') place(k, where, false)
+    }
+    box.addEventListener('click', use)
+    box.addEventListener('pointerdown', dragStart)
+    box.addEventListener('pointermove', dragMove)
+    box.addEventListener('pointerup', dragEnd)
+    box.addEventListener('pointercancel', dragEnd)
+    box.addEventListener('lostpointercapture', dragEnd)
+    gauge.addEventListener('input', slide)
+    gauge.addEventListener('change', saveInput)
+    document.addEventListener('visibilitychange', motion)
+    media.addEventListener?.('change', reduced)
+    const observer =
+      typeof IntersectionObserver === 'undefined'
+        ? null
+        : new IntersectionObserver((entries) => {
+            visible = entries[entries.length - 1].isIntersecting
+            motion()
+          })
+    observer?.observe(scene)
+    update()
+    motion()
+    return () => {
+      disposed = true
+      observer?.disconnect()
+      document.removeEventListener('visibilitychange', motion)
+      media.removeEventListener?.('change', reduced)
+      motion()
+      box.remove()
+    }
+  }
+})()
+;
+// quest-equilibrium.js
+'use strict'
+// C10-2 · The light beam crosses the cylinder horizontally. Its path stays
+// fixed when the piston moves. Every trace and swatch uses the same gas model.
+;(() => {
+  const reaction = String.raw`$\ce{2NO2(g) <=> N2O4(g)}$`
+  const initial = 0.16,
+    chamber = 4,
+    K = 150
+  const scale = 0.1 // Reverse rate coefficient per unit of model time.
+  const endTime = 6
+  const crossing = Math.log(4.5) / (7 * scale)
+
+  // Let a = [NO₂], b = [N₂O₄], c = a + 2b. A single gas-phase reaction,
+  // no side reactions or condensation. The rate laws are model assumptions.
+  // a' = scale · (c − a − 2Ka²); the ratio of distances to its two roots
+  // decays exponentially. Use the positive root directly for "充分久".
+  function sample(volume, time, fromBalance = false) {
+    const c = initial / volume
+    const s = Math.sqrt(1 + 8 * K * c)
+    const hi = (2 * c) / (1 + s),
+      lo = -(1 + s) / (4 * K)
+    const start = (fromBalance ? 0.04 : initial) / volume
+    const f = ((start - hi) / (start - lo)) * Math.exp(-s * scale * time)
+    const a = time === 0 ? start : hi + ((hi - lo) * f) / (1 - f)
+    const b = (c - a) / 2
+    return {
+      volume,
+      a,
+      b,
+      alpha: 100 * (1 - a / c),
+      ratio: b / (K * a * a),
+      // Both rates refer to N₂O₄, in mmol/(L · τ).
+      forward: 1000 * scale * K * a * a,
+      reverse: 1000 * scale * b,
+    }
+  }
+  const balanced = sample(chamber, Infinity)
+  const gas = (a) => {
+    // Monotone illustrative tint, not a quantitative absorbance calibration.
+    const opacity = 1 - Math.exp(-79 * a)
+    return 'rgb(' + [255 - 136 * opacity, 245 - 219 * opacity, 211 - 204 * opacity].map(Math.round) + ')'
+  }
+  const figure = (label, body, height, width = 320) =>
+    `<svg viewBox="0 0 ${width} ${height}" data-ink="scene" role="img" aria-label="${esc(label)}" xmlns="http://www.w3.org/2000/svg"><title>${esc(label)}</title>${body}</svg>`
+
+  // Original 320 × 156 observatory cutaway. Paint the site and metalwork
+  // only once; the operating rig updates a handful of SVG attributes.
+  let towerBackdrop
+  function observatory() {
+    if (towerBackdrop) return towerBackdrop
+    const w = 320,
+      h = 156
+    const dots = Array.from({ length: h }, () => new Array(w))
+    let seed = 791
+    const rand = (n) => (seed = (seed * 16807) % 2147483647) % n
+    const rect = (x, y, dx, dy, c) => {
+      x = Math.round(x)
+      y = Math.round(y)
+      const u = Math.min(w, x + Math.round(dx))
+      if (u < 1 || u <= x) return
+      for (let i = Math.max(0, y); i < Math.min(h, y + Math.round(dy)); i++)
+        dots[i].fill(c, Math.max(0, x), u)
+    }
+    const line = (x, y, u, v, c, size = 1) => {
+      const n = Math.max(1, Math.ceil(Math.max(Math.abs(u - x), Math.abs(v - y))))
+      for (let i = 0; i <= n; i++) rect(x + ((u - x) * i) / n, y + ((v - y) * i) / n, size, size, c)
+    }
+    const oval = (x, y, rx, ry, c) => {
+      for (let i = -ry; i <= ry; i++) {
+        const d = Math.round(rx * Math.sqrt(1 - (i * i) / (ry * ry)))
+        rect(x - d, y + i, 2 * d + 1, 1, c)
+      }
+    }
+    const rim = '#162d40',
+      navy = '#254a59'
+    const steel = [rim, '#365d68', '#638e93', '#95b7b3', '#d2dfc9', '#fff8d9']
+    const enamel = [rim, '#0e5053', '#187275', '#279693', '#71c8ac', '#dbebb8']
+    const brass = ['#502f2b', '#965238', '#bd7042', '#e49a50', '#ffc664', '#ffedaa']
+    const ceramic = [rim, '#56777a', '#8b9d96', '#c5c6aa', '#f8e5b0', '#fff3cf']
+    const cor = '#d55739',
+      butter = '#ffe995',
+      cream = '#fff2c9'
+    const plate = (x, y, dx, dy, p = steel) => {
+      rect(x + 2, y, dx - 4, dy, p[0])
+      rect(x, y + 2, dx, dy - 4, p[0])
+      rect(x + 1, y + 1, dx - 2, dy - 2, p[1])
+      rect(x + 1, y + 1, dx - 3, dy - 3, p[2])
+      rect(x + 2, y + 1, dx - 5, dy - 4, p[3])
+      rect(x + 2, y + 1, dx - 4, 1, p[4])
+      rect(x + 3, y + 1, Math.ceil(dx * 0.26), 1, p[5])
+      rect(x + 1, y + 2, 1, dy - 5, p[4])
+    }
+    const column = (x, y, dx, dy, p = steel) => {
+      rect(x, y, dx, dy, p[0])
+      rect(x + 1, y, dx - 2, dy, p[1])
+      rect(x + 1, y, dx - 3, dy, p[2])
+      rect(x + 2, y, Math.round(dx * 0.45), dy, p[3])
+      rect(x + 2, y, Math.max(1, Math.floor(dx * 0.2)), dy, p[4])
+    }
+    const pipe = (x, y, u, v, p = brass) => {
+      column(x, y + 2, 6, v - y - 2, p)
+      column(u, y + 2, 6, v - y - 2, p)
+      rect(x + 2, y, u - x + 2, 6, p[0])
+      rect(x + 1, y + 1, u - x + 4, 4, p[2])
+      rect(x + 2, y + 1, u - x + 2, 1, p[4])
+      rect(x + 5, y + 2, u - x - 3, 1, p[3])
+      for (const left of [x, u]) plate(left - 1, y + 8, 8, 6, p)
+    }
+    const bolt = (x, y, c = steel) => {
+      rect(x - 1, y - 1, 3, 3, c[0])
+      rect(x - 1, y - 1, 2, 2, c[2])
+      rect(x - 1, y - 1, 2, 1, c[5])
+    }
+
+    // Violet morning sky, sunlit cloud banks and the two headlands.
+    ;[
+      '#4c729c',
+      '#59749e',
+      '#6a88ac',
+      '#76a0bb',
+      '#88abc0',
+      '#99abc1',
+      '#adb8bd',
+      '#c5c1bc',
+      '#d6c3ae',
+      '#e6c2ac',
+      '#ffc6a5',
+      '#ffca97',
+      '#ffd694',
+      '#ffdf9d',
+      '#ffe6aa',
+      '#ffe6aa',
+      '#ffe6aa',
+      '#ffe6aa',
+    ].forEach((c, i) => rect(0, i * 4, w, 6, c))
+    oval(79, 42, 22, 22, '#ffcb89')
+    oval(79, 42, 17, 17, '#ffdf89')
+    oval(79, 42, 14, 14, '#fff2b4')
+    oval(79, 42, 12, 12, '#fff9d4')
+    function cloud(x, y, len, shade, lit) {
+      for (let i = 0; i < len; i += 2) {
+        const k = i / len
+        const depth =
+          Math.round(
+            Math.sin(Math.PI * k) * (len / 9) * (1 + 0.28 * Math.sin(29 * k) + 0.31 * Math.cos(13 * k))
+          ) + rand(2)
+        rect(x + i, y - depth, 2, depth + 1, lit)
+        if (depth > 2) rect(x + i, y - Math.round(depth * 0.64), 2, Math.round(depth * 0.64) + 1, shade)
+      }
+      for (let i = 0; i < 7; i++) rect(x + rand(len + 10) - 8, y + rand(4), rand(20) + 4, 1, lit)
+    }
+    cloud(-8, 24, 74, '#c4cad0', '#ffd6ab')
+    cloud(95, 17, 54, '#c4cad0', '#ffe1b4')
+    cloud(223, 27, 70, '#d8c9bb', '#ffe2b1')
+    cloud(281, 37, 64, '#ffd2ab', cream)
+    cloud(14, 46, 58, '#ffd0a0', cream)
+    cloud(88, 53, 75, '#fed39c', cream)
+    for (const [x, y] of [
+      [61, 31],
+      [53, 34],
+      [72, 21],
+      [272, 39],
+      [266, 36],
+    ]) {
+      line(x - 3, y - 1, x, y, navy)
+      line(x, y, x + 2, y - 2, navy)
+    }
+    for (let k = 0; k < 2; k++)
+      for (let x = 0; x < w; x += 2) {
+        const bump = Math.max(0, 1 - Math.abs(x - 78) / 48)
+        const y =
+          Math.round(58 + k * 6 + 5 * Math.sin(x * 0.095 + k) + 3 * Math.cos(x * 0.26 + k) + bump * 7) +
+          rand(2)
+        rect(x, y, 2, 74 - y, k ? '#808e9a' : '#bd9993')
+      }
+    ;['#9cd4cd', '#7fc6c2', '#53aeaf', '#37999e', '#25838f', '#22677c'].forEach((c, i) =>
+      rect(0, 74 + i * 9, w, 10, c)
+    )
+    rect(0, 74, w, 1, '#ffe6b9')
+    for (let i = 0; i < 700; i++) {
+      const x = rand(w),
+        y = 75 + rand(52)
+      rect(
+        x,
+        y,
+        rand(10) + 1,
+        1,
+        Math.abs(x - 78) < 7 + rand(13)
+          ? [butter, '#ffcd79', cream][rand(3)]
+          : ['#86cac2', '#bbe3cd', '#5eb4b1', '#4f9ca8'][rand(4)]
+      )
+    }
+    for (const left of [true, false]) {
+      for (let i = 0; i < 60; i++) {
+        const x = left ? i : w - 1 - i
+        const top = Math.round((left ? 64 : 71) + 1.35 * Math.max(0, i - 31) + 1.4 * Math.sin(0.37 * i))
+        rect(x, top, 1, 95 - top, '#315869')
+        if (rand(3) === 0) rect(x, top + 4, 3, rand(12) + 2, '#466e79')
+        if ((i > 47 && left) || (i > 43 && !left)) continue
+        rect(x, top, 1, 4, '#2e7066')
+        if (rand(2)) rect(x, top - rand(5), 2, 4, '#408369')
+        rect(x, top, 1, 1, '#a8b86d')
+        if (!(i % 3)) rect(x, 94 + rand(4), rand(7) + 2, 1, '#c4e1c0')
+      }
+    }
+    for (let i = 0; i < 40; i++) {
+      const x = 15 + rand(26),
+        y = 69 + rand(20)
+      rect(x, y, rand(4) + 1, rand(6) + 1, ['#346378', '#315869', '#295065'][rand(3)])
+      if (i % 3 === 0) rect(x, y, rand(4) + 1, 1, '#58727b')
+    }
+    // Brass telescope under a segmented dome, across the bay from the lamp.
+    rect(10, 51, 30, 15, navy)
+    rect(13, 53, 25, 11, '#94a099')
+    rect(27, 53, 12, 11, '#ffd897')
+    oval(25, 51, 14, 14, navy)
+    oval(25, 51, 13, 12, '#39707d')
+    oval(30, 49, 8, 10, '#639193')
+    line(26, 38, 30, 52, navy, 3)
+    line(27, 38, 35, 53, '#f8c576')
+    line(26, 47, 42, 33, navy, 4)
+    line(26, 47, 41, 34, '#98a392', 2)
+    line(40, 32, 46, 39, navy, 2)
+    line(42, 32, 47, 38, '#e79858')
+    rect(9, 51, 32, 3, navy)
+    rect(10, 54, 29, 1, '#f6d495')
+    for (let x = 15; x < 39; x += 6) {
+      rect(x, 57, 3, 5, navy)
+      rect(x + 1, 57, 2, 3, '#ffc566')
+    }
+    line(26, 40, 21, 50, navy)
+    rect(16, 49, 7, 2, navy)
+    rect(11, 55, 3, 8, '#78949a')
+    for (let x = 0; x < 54; x += 5) rect(x, 63, 1, 4, navy)
+    rect(0, 63, 54, 1, navy)
+    rect(0, 66, 54, 2, navy)
+    for (let i = 0; i < 29; i++) {
+      const half = 4 + Math.floor(i / 12),
+        red = (i > 4 && i < 12) || i > 19
+      rect(291 - half, 45 + i, half * 2, 1, red ? '#b54b42' : '#99a4a6')
+      rect(291 - half, 45 + i, half + 1, 1, red ? '#ec6e44' : '#ffebc7')
+    }
+    rect(283, 43, 16, 3, navy)
+    rect(285, 34, 12, 9, navy)
+    rect(287, 36, 8, 6, '#ff9946')
+    rect(288, 37, 4, 5, cream)
+    rect(283, 34, 16, 1, navy)
+    for (let i = 0; i < 6; i++) rect(290 - i, 28 + i, 2 * i + 2, 1, '#a14f43')
+    rect(289, 50, 2, 4, navy)
+    rect(289, 60, 2, 4, navy)
+    rect(290, 23, 1, 7, navy)
+    rect(290, 24, 6, 2, cor)
+    for (let x = 266; x < 320; x += 5) rect(x, 71, 1, 4, navy)
+    rect(266, 71, 54, 1, navy)
+    rect(266, 75, 54, 2, navy)
+    rect(71, 79, 1, 10, navy)
+    for (let i = 0; i < 8; i++) rect(70 - Math.floor(0.63 * i), 80 + i, Math.floor(0.63 * i) + 1, 1, cream)
+    rect(65, 89, 13, 1, rim)
+    rect(67, 90, 9, 1, navy)
+    rect(72, 92, 14, 1, cream)
+
+    // Window frame and clockwork on the workbench.
+    for (let x = 0; x < 320; x++) {
+      const t = x / 320
+      const y = 1 + Math.round(7 * Math.sin(Math.PI * t) + 12 * Math.abs(Math.sin(2 * Math.PI * t)))
+      rect(x, y, 1, 1, navy)
+    }
+    for (const x of [0, 310]) {
+      column(x, 0, 10, 131)
+      for (const y of [33, 83, 116]) plate(x - 1, y, 12, 7)
+      plate(x - 3, 3, 16, 18, enamel)
+    }
+    rect(0, 0, w, 4, rim)
+    rect(0, 4, w, 2, '#446875')
+    for (const x of [18, 301]) {
+      rect(x, 7, 2, 8, navy)
+      plate(x - 4, 14, 10, 9, brass)
+      rect(x - 2, 16, 6, 5, cream)
+      rect(x, 16, 1, 5, '#ffb766')
+      rect(x - 5, 13, 12, 2, rim)
+    }
+    for (const [x, y, dir] of [
+      [8, 31, 1],
+      [312, 52, -1],
+      [6, 81, 1],
+      [308, 67, -1],
+    ]) {
+      line(x, y, x + dir * 3, y + 14, '#214044')
+      for (let i = 0; i < 8; i++) {
+        const a = x + dir * (i % 2 === 0 ? 1 : 5) + rand(4),
+          b = y + 2 * i
+        const len = rand(4) + 3
+        rect(a, b, len, 3, '#164149')
+        rect(a + 1, b + 2, 2, 3, '#164149')
+        rect(a + 1, b, len - 2, 3, ['#287568', '#43915d'][rand(2)])
+        rect(a + 1, b + 1, 2, 1, '#9abf69')
+        if (i === 3) rect(a + 2, b + 1, 2, 2, cor)
+      }
+    }
+    rect(0, 126, w, 30, '#855244')
+    rect(0, 126, w, 2, rim)
+    for (let i = 0; i < 4; i++) {
+      const y = 128 + 7 * i
+      rect(0, y, w, 6, '#b77850')
+      rect(0, y, w, 1, '#dea264')
+      for (let j = 0; j < 18; j++)
+        rect(rand(w), y + rand(4) + 1, rand(12) + 3, 1, ['#975d43', '#d88d50'][rand(2)])
+    }
+    for (const x of [0, 303]) {
+      column(x, 96, 18, 37, enamel)
+      for (const y of [95, 128]) plate(x - 2, y, 22, 7, brass)
+    }
+    rect(0, 153, w, 3, rim)
+    rect(0, 151, w, 2, '#e2a663')
+    rect(8, 139, 301, 8, '#643e38')
+    // Paired water jackets, compressor drive and vertical pressure rails.
+    pipe(82, 55, 116, 133)
+    pipe(92, 47, 113, 134, steel)
+    pipe(202, 49, 229, 131)
+    pipe(226, 72, 259, 130, steel)
+    pipe(41, 102, 98, 139)
+    pipe(213, 95, 287, 134)
+    for (const x of [97, 209]) {
+      column(x, 21, 14, 111, enamel)
+      column(x + 4, 32, 6, 90, brass)
+      for (const y of [28, 60, 87, 113]) {
+        plate(x - 1, y, 16, 7, steel)
+        bolt(x + 6, y + 3)
+      }
+      plate(x, 16, 14, 11, brass)
+      plate(x + 3, 11, 8, 7, steel)
+    }
+    plate(109, 22, 102, 109, steel)
+    plate(119, 25, 82, 101, ceramic)
+    rect(117, 27, 86, 97, rim)
+    rect(119, 28, 82, 94, '#719296')
+    rect(120, 30, 80, 91, '#c5dbd2')
+    rect(130, 30, 59, 91, '#f5efce')
+    plate(137, 6, 46, 15, steel)
+    plate(130, 10, 60, 13, brass)
+    plate(103, 16, 114, 14, enamel)
+    for (const x of [104, 175]) {
+      rect(x + 4, 25, 36, 1, navy)
+      rect(x + 1, 19, 37, 1, '#277976')
+      rect(x + 3, 26, 36, 1, '#61b8a2')
+    }
+    plate(148, 12, 24, 21, steel)
+    plate(152, 14, 16, 14, brass)
+    for (const x of [110, 123, 137, 183, 197, 210]) bolt(x, 22)
+    for (const x of [111, 204]) {
+      column(x, 32, 5, 86)
+      for (let i = 0; i < 7; i++) rect(x, 36 + 14 * i, 5, 2, rim)
+    }
+    for (const x of [96, 206]) {
+      plate(x, 94, 18, 28, enamel)
+      plate(x + 4, 100, 10, 15, brass)
+      bolt(x + 9, 97)
+      bolt(x + 9, 118)
+    }
+    plate(96, 121, 128, 18, enamel)
+    plate(91, 135, 138, 11, steel)
+    for (const x of [96, 216]) plate(x, 141, 8, 7, brass)
+    for (const x of [102, 116, 205, 218]) bolt(x, 129)
+    for (let i = 0; i < 5; i++) {
+      rect(122 + 3 * i, 127, 2, 5, rim)
+      rect(181 + 3 * i, 127, 2, 5, rim)
+    }
+    for (let x = 103; x <= 216; x += 6) {
+      rect(x, 139, 4, 2, steel[1])
+      rect(x, 138, 3, 1, steel[4])
+    }
+    plate(137, 122, 44, 19, brass)
+    rect(140, 125, 38, 12, rim)
+
+    // Round optical receiver on the left. The terminal on the right
+    // has two indicators for the forward and reverse reaction rates.
+    plate(13, 105, 68, 39, enamel)
+    plate(17, 109, 59, 29, ceramic)
+    plate(50, 111, 24, 13, steel)
+    rect(53, 114, 18, 6, rim)
+    for (let x = 54; x < 72; x += 4) rect(x, 115, 2, 4, '#83dda5')
+    for (const x of [55, 67]) {
+      oval(x, 130, 4, 4, rim)
+      oval(x - 1, 129, 3, 3, brass[3])
+      rect(x - 1, 127, 2, 2, cream)
+    }
+    for (const [i, c] of [rim, steel[1], brass[4], brass[2], rim, steel[4]].entries())
+      oval(33, 120, 18 - i, 18 - i, c)
+    for (const x of [19, 75]) bolt(x, 140)
+    plate(242, 100, 65, 46, steel)
+    plate(246, 94, 58, 48, enamel)
+    plate(250, 98, 50, 34, ceramic)
+    rect(253, 101, 44, 27, rim)
+    for (let y = 105; y < 126; y += 5) rect(254, y, 42, 1, '#244557')
+    for (let x = 259; x < 297; x += 5) rect(x, 102, 1, 25, '#244557')
+    for (const x of [255, 262, 269]) plate(x, 134, 5, 5, steel)
+    rect(281, 135, 14, 3, rim)
+    // Pipe clamps, isolation wheel and cable run.
+    oval(86, 86, 11, 11, rim)
+    oval(86, 86, 10, 10, cor)
+    oval(86, 86, 8, 8, '#773638')
+    oval(86, 86, 7, 7, navy)
+    line(85, 78, 85, 93, cor, 2)
+    line(78, 85, 93, 85, cor, 2)
+    bolt(86, 86, brass)
+    for (let i = 0; i < 79; i++) {
+      const y = Math.round(136 + 11 * Math.sin((i * Math.PI) / 79))
+      rect(199 + i, y, 1, 3, rim)
+      rect(199 + i, y, 1, 1, navy)
+    }
+    for (const [i, c] of [rim, steel[1], brass[4], brass[2], rim, cream].entries())
+      oval(235, 66, 15 - i, 15 - i, c)
+    for (let i = 0; i < 9; i++) {
+      const a = Math.PI * (0.8 + i * 0.175)
+      rect(235 + 8 * Math.cos(a), 66 + 8 * Math.sin(a), 1, 2, i > 6 ? cor : navy)
+    }
+    // Group the visible pixel runs by color. No external images or IDs.
+    const colors = new Map()
+    dots.forEach((row, y) => {
+      for (let x = 0; x < w; ) {
+        const c = row[x]
+        if (!c) {
+          x++
+          continue
+        }
+        let stop = x + 1
+        while (stop < w && row[stop] === c) stop++
+        let end = y + 1
+        for (; end < h; end++) {
+          let i = x
+          while (i < stop && dots[end][i] === c) i++
+          if (i !== stop) break
+          dots[end].fill(null, x, stop)
+        }
+        colors.set(c, (colors.get(c) || '') + `M${x} ${y}H${stop}V${end}H${x}Z`)
+        x = stop
+      }
+    })
+    towerBackdrop = islandInk.crisp([...colors].map(([c, path]) => islandInk.f(path, c)).join(''))
+    return towerBackdrop
+  }
+
+  function rig(state, phase = 0, draggable = false) {
+    const { r, t, o, l, crisp, chip, f, rep } = islandInk
+    const { a, b, volume, forward, reverse } = state
+    const ink = '#142f3d',
+      light = '#fff8dd',
+      mint = '#8cf4b6',
+      orange = '#ffb965'
+    const active = forward > 0 && Math.abs(forward - reverse) < 1e-8
+    const color = gas(a),
+      y = 120 - 14 * volume,
+      needle = Math.PI * (0.8 + (1.4 * (a + b)) / 0.06)
+    // A two-way handle appears when the piston is unlocked.
+    const grip = draggable
+      ? chip(152, y - 13, 16, 18, ink, 2) +
+        r(154, y - 5, 12, 2, orange) +
+        rep(
+          4,
+          (i) =>
+            r(159 - i, y - 11 + i, 2 + 2 * i, 1, volume < 6 ? mint : '#547673') +
+            r(159 - i, y + 2 - i, 2 + 2 * i, 1, volume > 2 ? mint : '#547673')
+        )
+      : ''
+    const width = 36 / Math.max(2, forward, reverse)
+    const indicator = (v, start, y, dir, c) => {
+      const len = width * v
+      if (len < 1) return ''
+      const right = start + dir * len
+      const back = right - 6 * dir
+      return len < 7
+        ? r(Math.min(start, right), y - 2, len, 4, c)
+        : r(Math.min(start, back), y - 2, len - 6, 4, c) +
+            f(`M${back} ${y - 5}L${right} ${y}L${back} ${y + 5}Z`, c)
+    }
+    return (
+      crisp(
+        r(120, y, 80, 120 - y, color) +
+          r(120, y, 80, 2, '#40193a55') +
+          r(120, y, 6, 120 - y, '#572b2645') +
+          r(135, y, 11, 120 - y, '#ffd7711c') +
+          r(134, y, 5, 120 - y, '#fff58818') +
+          r(176, y, 12, 120 - y, '#42072618') +
+          r(120, 116, 80, 4, '#42072130') +
+          r(188, y, 12, 120 - y, '#56262435') +
+          r(197, y, 3, 120 - y, '#572b2675') +
+          r(120, y - 8, 80, 8, ink) +
+          r(121, y - 7, 78, 4, '#718986') +
+          r(124, y - 7, 73, 1, '#fff6c0') +
+          r(133, y - 3, 54, 2, '#cc8247') +
+          r(153, 29, 14, y - 37, ink) +
+          r(154, 29, 12, y - 37, '#aa5636') +
+          r(154, 29, 9, y - 37, '#db8c40') +
+          r(156, 29, 3, y - 37, '#ffe596') +
+          r(122, 30, 1, 87, '#e5ffeab8') +
+          r(126, 36, 2, 60, '#fffcdb87') +
+          r(126, 99, 2, 9, '#fffcdb87') +
+          r(130, 37, 4, 34, '#fffcdb55') +
+          r(130, 76, 4, 24, '#fffde636') +
+          r(130, 110, 4, 5, '#fffde656') +
+          r(149, 31, 23, 1, '#ffffef99') +
+          r(189, 32, 1, 85, '#ffffdc77') +
+          r(194, 34, 2, 81, '#fffcdb88') +
+          rep(13, (i) => r(199 - (i % 2 ? 4 : 8), 36 + 7 * i, i % 2 ? 4 : 8, 1, ink)) +
+          r(113, 104, 7, 6, ink) +
+          r(200, 104, 7, 6, ink) +
+          r(114, 106, 5, 2, light) +
+          r(201, 106, 5, 2, orange) +
+          r(120, 104, 80, 6, '#ffb65144') +
+          r(120, 106, 80, 2, '#fff07944') +
+          r(120, 107, 80, 1, '#fff4b68c') +
+          r(121 + Math.floor(phase * 73), 106, 5, 2, '#fffabd96') +
+          grip +
+          chip(282, 135, 12, 3, active ? mint : orange, 1) +
+          indicator(forward, 257, 109, 1, orange) +
+          indicator(reverse, 293, 120, -1, mint)
+      ) +
+      t(159, 135, volume.toFixed(1) + ' L', light, 11.2, 'middle', 700) +
+      crisp(
+        o(33, 120, 12, color, ink, 1) +
+          r(26, 113, 4, 2, '#fff4bd99') +
+          r(24, 115, 2, 5, '#fff4bd99') +
+          r(38, 125, 3, 1, '#fff4bd99') +
+          l(235, 66, 235 + 8 * Math.cos(needle), 66 + 8 * Math.sin(needle), '#963833', 1.6) +
+          r(234, 65, 3, 3, ink)
+      )
+    )
+  }
+  const tower = (state) =>
+    figure(
+      '海湾观测站的恒温反应塔。活塞下是密闭气室，横向光束穿过红棕色混合气体。',
+      observatory() + `<g data-eq-part="rig">${rig(state)}</g>`,
+      156
+    )
+
+  const fullTick = 61,
+    crossTick = 21
+  const timeOf = (tick) => (tick === fullTick ? Infinity : tick === crossTick ? crossing : tick / 10)
+  const timeLabel = (t) => (t === Infinity ? '充分久' : t === crossing ? '浓度交点' : t.toFixed(1) + ' τ')
+  const xPlot = (time) => (time === Infinity ? 290 : 28 + (207 * time) / endTime)
+  const yPlot = (value, rates) => 119 - (84 * value) / (rates ? 24 : 40)
+  const values = (s, rates) => (rates ? [s.forward, s.reverse] : [s.a * 1000, s.b * 1000])
+
+  function cursor(time, rates) {
+    const { l, o, r, ink, teal, rust } = islandInk
+    const x = xPlot(time)
+    const [a, b] = values(sample(chamber, time), rates).map((z) => yPlot(z, rates))
+    return (
+      l(x, 30, x, 119, ink, 1.3, '2 3') +
+      r(x - 5, b - 5, 10, 10, teal) +
+      r(x - 3.2, b - 3.2, 6.4, 6.4, '#fffdf3') +
+      o(x, a, 3.4, rust, '#fffdf3', 0.9)
+    )
+  }
+  // The last reading is a limit. It sits on a separate piece of the axis,
+  // never at a finite time chosen by rounding two almost-equal rates.
+  function traces(time, rates = false) {
+    const { r, t, arrow, curve, l, teal, rust, line, ink, gray, rep } = islandInk
+    const title = rates
+      ? '四升气室中正、逆反应速率随模拟时间的变化，均用四氧化二氮表示。'
+      : '四升气室内二氧化氮浓度下降，四氧化二氮浓度上升，两条浓度曲线相交后分开，末段逐渐趋于水平。'
+    const max = rates ? 24 : 40
+    const left = rates ? '正向' : 'NO₂',
+      right = rates ? '逆向' : 'N₂O₄'
+    const axis =
+      t(7, 17, rates ? '速率 / [mmol/(L·τ)]' : '浓度 / (mmol/L)', ink, 13, 'start') +
+      l(171, 12, 190, 12, rust, 2.5) +
+      t(195, 17, left, rust, 13, 'start') +
+      l(245, 12, 264, 12, teal, 2.5, '5 4') +
+      t(270, 17, right, teal, 13, 'start') +
+      r(268, 28, 43, 92, '#e4f1e9') +
+      rep(5, (i) => {
+        const v = (max * i) / 4,
+          y = yPlot(v, rates)
+        return (
+          (i ? l(28, y, 243, y, line, 1) + l(267, y, 311, y, '#d3e6db', 1) : '') +
+          t(21, y + 4, String(v), gray, 13, 'end')
+        )
+      }) +
+      rep(4, (i) => {
+        const x = xPlot(i * 2)
+        return l(x, 119, x, 123, ink, 1.2) + t(x, 139, String(i * 2), gray, 13)
+      }) +
+      t(137, 155, '时间 / τ', gray, 13) +
+      t(290, 139, '充分久', gray, 13) +
+      arrow(28, 119, 28, 24, ink, 1.3, 6) +
+      l(28, 119, 247, 119, ink, 1.3) +
+      rep(2, (i) => l(246 + i * 5, 123, 250 + i * 5, 115, ink, 1.2)) +
+      arrow(254, 119, 315, 119, ink, 1.3, 6)
+    const curves = [rust, teal]
+      .map((color, i) => {
+        const y = (v) => yPlot(values(v, rates)[i], rates)
+        const limit = y(balanced)
+        const dash = i ? '5 4' : 'none'
+        return (
+          curve((time) => [xPlot(time), y(sample(chamber, time))], 0, endTime, color, 2.2, 128, dash) +
+          l(270, limit, 310, limit, color, 2.2, dash)
+        )
+      })
+      .join('')
+    return figure(title, axis + curves + `<g data-eq-part="cursor">${cursor(time, rates)}</g>`, 162)
+  }
+
+  function report(volume, finished) {
+    const rows = [balanced, sample(volume, 0, true), finished ? sample(volume, Infinity, true) : null]
+    return String.raw`<table class="eq-log"><caption>三次读数 · 光程相同</caption>
+      <thead><tr><th scope="col">$\ce{NO2}$</th>
+        ${['原平衡', '调节瞬间', '新平衡'].map((name, i) => `<th scope="col"><span class="eq-chip" aria-hidden="true" style="background:${rows[i] ? gas(rows[i].a) : 'transparent'}"></span>${name}</th>`).join('')}
+      </tr></thead><tbody>
+      ${[
+        ['体积 / L', (s) => s.volume.toFixed(1)],
+        ['量 / mmol', (s) => (1000 * s.a * s.volume).toFixed(2)],
+        ['浓度 / (mmol/L)', (s) => (1000 * s.a).toFixed(2)],
+        ['转化率 / %', (s) => s.alpha.toFixed(2)],
+      ]
+        .map(
+          ([label, fmt]) =>
+            `<tr><th scope="row">${label}</th>${rows.map((s) => `<td>${s ? fmt(s) : '—'}</td>`).join('')}</tr>`
+        )
+        .join('')}
+      </tbody></table>`
+  }
+
+  // Same 2:3 ratio as the original sample. This is a pair of illustrative
+  // events, not a claim that two individual molecular collisions synchronize.
+  function exchange() {
+    const { ball, t, l, arrow, rep, r, ink, brick, teal } = islandInk
+    const pair = (x, y, joined) => {
+      const dx = joined ? 7 : 17
+      return (
+        (joined ? l(x - dx, y, x + dx, y, ink, 3) : '') +
+        [-1, 1]
+          .map((dir) => {
+            const n = x + dir * dx
+            return (
+              [-1, 1]
+                .map(
+                  (sign) =>
+                    l(n, y, n + 4 * dir, y + 9 * sign, ink, 2) + ball(n + 4 * dir, y + 9 * sign, 4, 'clay')
+                )
+                .join('') + ball(n, y, 5, 'azure')
+            )
+          })
+          .join('')
+      )
+    }
+    const row = (y, after) =>
+      t(17, y + 5, after ? '后' : '前', ink, 14) + rep(4, (i) => pair(66 + 65 * i, y, i !== (after ? 1 : 0)))
+    return figure(
+      '原平衡分子交换示意。左边两个二氧化氮分子结合，右邻一个四氧化二氮分子分解。前后均为两个二氧化氮、三个四氧化二氮，数量相同，分子不同。',
+      r(36, 24, 60, 103, '#f9e7ce') +
+        r(101, 24, 60, 103, '#d5efe4') +
+        t(160, 16, '4.0 L 平衡时 · 正逆各取一次', ink, 14) +
+        row(44, false) +
+        row(107, true) +
+        arrow(47, 64, 47, 87, brick, 2) +
+        t(72, 80, '结合', brick, 13) +
+        arrow(112, 64, 112, 87, teal, 2) +
+        t(137, 80, '分解', teal, 13) +
+        t(230, 80, '其余未变', ink, 13) +
+        t(160, 150, '两种分子各自的总数不变，事件不必同步', ink, 13),
+      162
+    )
+  }
+
+  const clues = [
+    [
+      '气室恒温、恒容。先找两条浓度曲线都变平的区域。',
+      '在交点处，两种气体浓度相等。再看看此时生成和分解的速率相等吗？',
+      String.raw`取样标准是 $v_{\text{正}}=v_{\text{逆}}>0$。拖到“充分久”，用同一种物质比较两个方向的速率。`,
+    ],
+    [
+      '缩小体积，两个浓度都会升高。分母中的浓度要平方，试着让浓度商小于平衡常数。',
+      String.raw`调节瞬间两种气体的量来不及变。设原体积 $V_0=4.0\ \mathrm{L}$，此时 $Q_c/K_c=V/V_0$，比值小于 1 时净反应向右。目标是让原有 $160\ \mathrm{mmol}$ 的 $\ce{NO2}$ 只剩五分之一。`,
+      String.raw`目标平衡时 $\ce{NO2}$ 剩 $32\ \mathrm{mmol}$，$\ce{N2O4}$ 有 $64\ \mathrm{mmol}$。同温下 $K_c=V n(\ce{N2O4})/n^2(\ce{NO2})$ 不变，故 $V=4.0\times(32/40)^2\times60/64$，单位为升。`,
+    ],
+  ]
+
+  function mount(root, ctx) {
+    const saved = ctx.saved || {}
+    const valid = (n, low, high, fallback) => (Number.isInteger(n) && n >= low && n <= high ? n : fallback)
+    let stage = valid(saved.stage, 1, 2, ctx.done ? 2 : 1)
+    let tick = valid(saved.tick, 0, fullTick, 0)
+    let volume = valid(saved.knob, 0, 20, ctx.done ? 2 : 10) / 5 + 2
+    const hints = [valid(saved.h1, 0, 3, 0), valid(saved.h2, 0, 3, 0)]
+    let assisted = saved.assisted === true || hints.some(Boolean)
+    let rates = saved.rates === true,
+      completed = ctx.done && saved.finished === true
+    let prediction = valid(saved.pick, -1, 2, ctx.done && saved.stage == null ? 0 : -1)
+    let finished =
+      stage === 2 && prediction >= 0 && (saved.finished === true || (ctx.done && saved.stage == null))
+    if (stage === 1) prediction = -1
+    else if (finished) tick = fullTick
+    else if (prediction < 0 || tick === fullTick) tick = 0
+    let microscopic = stage === 1 && saved.microscopic === true && tick === fullTick
+    let running = false,
+      frame = 0,
+      disposed = false,
+      dragId = null
+    const controller = new AbortController()
+    const listen = (el, event, fn) => el.addEventListener(event, fn, { signal: controller.signal })
+    const still = () =>
+      ctx.reduced ||
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches ||
+      document.body.classList.contains('still')
+    const live = () => !disposed && ctx.active() && root.isConnected
+    const part = (id) => root.querySelector(`[data-eq-part="${id}"]`)
+    const action = (id) => root.querySelector(`[data-eq-act="${id}"]`)
+    const btn = (id, txt, cl = '', attr = '') =>
+      `<button type="button" class="${cl}" data-eq-act="${id}" ${attr}>${txt}</button>`
+    const save = () =>
+      ctx.save({
+        stage,
+        tick,
+        knob: Math.round((volume - 2) * 5),
+        h1: hints[0],
+        h2: hints[1],
+        rates,
+        pick: prediction,
+        finished,
+        assisted,
+        microscopic,
+      })
+    const mode = () => (stage === 1 ? 'sample' : 'adjust')
+    const current = () =>
+      stage === 1 ? sample(chamber, timeOf(tick)) : sample(volume, finished ? Infinity : timeOf(tick), true)
+    const direction = () => (volume < chamber ? 0 : volume > chamber ? 2 : 1)
+    const correct = () => prediction === direction()
+    const onTarget = () => Math.abs(current().alpha - 80) < 1e-8
+    const names = ['正向', '不移动', '逆向']
+
+    const helpLabel = (count) =>
+      ['要点提示', '再给一步', stage === 1 ? '看判据' : '看列式', '收起提示'][count]
+    function help() {
+      const count = hints[stage - 1]
+      const next = helpLabel(count)
+      return `<div class="eq-clues">
+        ${btn('clue', next, 'eq-plain', `aria-expanded="${count > 0}"`)}
+        ${stage === 1 ? '' : btn('restart', '重新取样', 'eq-plain')}
+        <div data-eq-part="clue" role="status">${count ? clues[stage - 1][count - 1] : ''}</div></div>`
+    }
+    const views = { concentration: '浓度曲线', rate: '速率曲线', micro: '平衡微观' }
+    function tracesBox() {
+      return `<div class="eq-plot" data-eq-part="plot"></div>
+        <div class="eq-views" role="group" aria-label="观测方式">
+          ${Object.entries(views)
+            .map(([name, label]) => btn(name, label))
+            .join('')}
+        </div>`
+    }
+    function showPlot(view) {
+      microscopic = view === 'micro'
+      rates = view === 'rate'
+      if (microscopic) {
+        stop()
+        tick = fullTick
+        status()
+      }
+      const plot = part('plot')
+      plot.dataset.tracing = !microscopic
+      plot.innerHTML = microscopic ? exchange() : traces(timeOf(tick), rates)
+      Object.keys(views).forEach((id) => action(id).setAttribute('aria-pressed', view === id))
+    }
+    function meters() {
+      return String.raw`<div class="eq-meters">
+        <div><span>$c(\ce{NO2})$</span><b data-eq-part="a"></b></div>
+        <div><span>$c(\ce{N2O4})$</span><b data-eq-part="b"></b></div>
+        <div><span>正向速率</span><b data-eq-part="fwd"></b></div>
+        <div><span>逆向速率</span><b data-eq-part="rev"></b></div>
+      </div>
+      <p class="eq-detail">浓度用 $\mathrm{mmol/L}$。速率都按 $\ce{N2O4}$ 计，单位为 $\mathrm{mmol/(L\cdot \tau)}$，$\tau$ 是模拟时间单位。</p>`
+    }
+    function sampling() {
+      return String.raw`<div class="eq-heading eq-step"><strong>读取平衡样本</strong><span>1 / 2</span></div>
+        <p class="eq-brief">生成 $\ce{N2O4}$ 是正向，分解是逆向。气室固定在 $4.0\ \mathrm{L}$，拖动时间轴比较速率。</p>
+        ${meters()}
+        <label class="eq-heading"><span>取样时刻</span><b data-eq-part="time"></b>
+          <input type="range" data-eq-part="time-slider" aria-label="取样时刻" min="0" max="${fullTick}" step="1" value="${tick}">
+        </label>
+        <div class="eq-row">${btn('play', '播放')}${btn('cross', '浓度交点')}${btn('end', '跳至末段')}</div>
+        ${btn('capture', '记录平衡样本', 'eq-main')}`
+    }
+    function adjust() {
+      return String.raw`<div class="eq-heading eq-step"><strong>校准转化率</strong><span>2 / 2</span></div>
+        <p class="eq-brief">转化率表示起始的 $\ce{NO2}$ 有多大比例已转化。拖动活塞或滑杆，每次从 $4.0\ \mathrm L$ 的原平衡出发，试着达到 $80\%$。</p>
+        <div class="eq-knob">
+          <div class="eq-heading"><span>气室体积</span><b data-eq-part="volume"></b></div>
+          <div class="eq-row">
+            ${btn('less', '−', '', 'aria-label="缩小体积 0.2 升"')}
+            <input data-eq-part="volume-slider" aria-label="气室体积" type="range" min="2" max="6" step="0.2" value="${volume}">
+            ${btn('more', '＋', '', 'aria-label="增大体积 0.2 升"')}
+          </div>
+        </div>
+        <div class="eq-heading eq-ratio"><span>调节瞬间 $Q_c/K_c$</span><b data-eq-part="ratio"></b></div>
+        <p class="eq-detail">将此刻的浓度代入 $\dfrac{c(\ce{N2O4})}{c^2(\ce{NO2})}$，得到浓度商 $Q_c$。代入同温平衡浓度就得到 $K_c$。</p>
+        <div class="eq-heading"><strong>选平衡移动方向，启动复测</strong></div>
+        <div class="eq-row" role="group" aria-label="预测调节后平衡移动的方向">
+          ${names.map((name, i) => btn('pick' + i, name, '', `aria-pressed="${prediction === i}"`)).join('')}
+        </div>
+        <div class="eq-run" data-eq-part="running" hidden>
+          <span>转化率 <b data-eq-part="alpha"></b></span>
+          ${btn('pause', '暂停', 'eq-plain')}${btn('skip', '跳过动画', 'eq-plain')}
+        </div>`
+    }
+    function build() {
+      root.innerHTML = String.raw`<div class="q-equilibrium">
+        <div class="eq-grid" data-eq-stage="${mode()}">
+          <div class="eq-station">
+            <div class="eq-visual" data-eq-part="visual">${tower(current())}</div>
+            <div class="eq-chem">${reaction}</div>
+            <div data-eq-part="record">${stage === 1 ? tracesBox() : report(volume, finished)}</div>
+          </div>
+          <section class="eq-controls" aria-label="反应塔控制台">
+            ${stage === 1 ? sampling() : adjust()}
+            <div role="status" data-eq-part="status" class="eq-status"></div>
+            ${help()}
+          </section>
+        </div>
+        <details class="eq-notes"><summary>仪表怎么读 · 模拟条件</summary>
+          <p>只考虑这一种可逆反应，体系密闭，温度恒定。气体按理想气体处理，忽略凝结。读数按显示位数四舍五入，计算用未舍入值。“充分久”表示模型的平衡极限。</p>
+          <p>红棕色来自 $\ce{NO2}$，$\ce{N2O4}$ 无色。光束横穿气室，活塞升降不改变光程。颜色只表示深浅趋势。圆表指针随总压偏转，右屏两箭头按同一时刻的正、逆速率之比绘制。</p>
+          <p>本模拟给定 $v_{\text{正}}=k_+c^2(\ce{NO2})$、$v_{\text{逆}}=k_-c(\ce{N2O4})$。一般反应的速率式需实验确定，不能直接照抄方程式的计量数。含氮氧化物的气体有毒，仅做虚拟操作。</p>
+        </details>
+      </div>`
+      if (stage === 1) showPlot(microscopic ? 'micro' : rates ? 'rate' : 'concentration')
+      else {
+        playback(prediction >= 0 && !finished)
+        part('visual')
+          .querySelector('svg')
+          .insertAdjacentHTML(
+            'beforeend',
+            '<rect data-eq-part="piston" aria-hidden="true" x="112" y="23" width="96" height="99" fill="transparent"/>'
+          )
+      }
+      update()
+      if (finished) verdict()
+    }
+    function status(text = '', tone = '') {
+      const el = part('status')
+      el.dataset.tone = tone
+      el.innerHTML = text
+    }
+    function readout(id, value) {
+      const el = part(id)
+      if (el.textContent !== value) el.textContent = value
+    }
+    function update() {
+      const s = current(),
+        time = timeOf(tick)
+      part('rig').innerHTML = rig(s, running ? (tick % 20) / 20 : 0, stage === 2)
+      if (stage === 1) {
+        const stamp = timeLabel(time)
+        const slider = part('time-slider')
+        slider.value = tick
+        slider.setAttribute(
+          'aria-valuetext',
+          `${stamp}，正向速率 ${s.forward.toFixed(2)}，逆向速率 ${s.reverse.toFixed(2)}`
+        )
+        readout('time', stamp)
+        readout('a', (1000 * s.a).toFixed(2))
+        readout('b', (1000 * s.b).toFixed(2))
+        readout('fwd', s.forward.toFixed(2))
+        readout('rev', s.reverse.toFixed(2))
+        if (microscopic && tick !== fullTick) showPlot('concentration')
+        if (!microscopic) part('cursor').innerHTML = cursor(time, rates)
+        action('play').textContent = running
+          ? '暂停'
+          : still()
+            ? '看起点'
+            : tick === fullTick
+              ? '重播'
+              : '播放'
+        action('end').textContent = running ? '跳过动画' : '跳至末段'
+      } else {
+        const value = volume.toFixed(1) + ' L'
+        readout('volume', value)
+        readout('ratio', sample(volume, 0, true).ratio.toFixed(2))
+        readout('alpha', s.alpha.toFixed(2) + '%')
+        const slider = part('volume-slider')
+        slider.value = volume
+        slider.setAttribute(
+          'aria-valuetext',
+          value + '，调节瞬间浓度商与平衡常数之比为 ' + part('ratio').textContent
+        )
+        action('less').disabled = volume <= 2
+        action('more').disabled = volume >= 6
+      }
+    }
+
+    function verdict() {
+      const instant = sample(volume, 0, true)
+      const ratio = instant.ratio.toFixed(2)
+      const why = [
+        String.raw`调节瞬间 $Q_c/K_c=${ratio}\lt 1$。正向净生成 $\ce{N2O4}$，$Q_c$ 随之增大，直至等于 $K_c$。`,
+        String.raw`体积没变，$Q_c=K_c$，平衡不移动。`,
+        String.raw`调节瞬间 $Q_c/K_c=${ratio}\gt 1$。逆向净消耗 $\ce{N2O4}$，$Q_c$ 随之减小，直至等于 $K_c$。`,
+      ][direction()]
+      const result = `新平衡转化率为 <b>${current().alpha.toFixed(2)}%</b>。`
+      if (!correct()) status(`<b>再判一次方向。</b>${why}${result}可在这一档重新选择。`, 'retry')
+      else if (!onTarget())
+        status(
+          `<b>方向正确。</b>${why}${result}${current().alpha > 80 ? '转化过多，稍微增大体积。' : '还差一些，试着缩小体积。'}`
+        )
+      else
+        status(
+          String.raw`<b>监测仪校准完成。</b>${why}${result}$\ce{NO2}$ 从 $160$ 减至 $32\ \mathrm{mmol}$，余量正好是起始量的五分之一。`,
+          'ok'
+        )
+    }
+    function stop() {
+      cancelAnimationFrame(frame)
+      running = false
+    }
+    function playback(paused = false) {
+      if (stage === 1) return
+      const inTest = running || paused
+      part('running').hidden = !inTest
+      action('pause').textContent = paused ? '继续' : '暂停'
+      names.forEach((_, i) => {
+        action('pick' + i).disabled = inTest
+        action('pick' + i).setAttribute('aria-pressed', prediction === i)
+      })
+    }
+    function finish() {
+      stop()
+      tick = fullTick
+      if (stage === 2) {
+        finished = true
+        playback()
+        part('record').innerHTML = report(volume, true)
+        verdict()
+      }
+      update()
+      save()
+      if (stage === 1) return
+      if (correct() && onTarget()) {
+        ctx.sound('finish')
+        if (!completed) {
+          completed = true
+          ctx.complete(
+            '记录了正逆速率相等的样本，把体积调到 2.4 L，正确预判反应正向进行，使二氧化氮平衡转化率达到 80%。',
+            assisted
+          )
+        }
+      } else ctx.sound(correct() ? 'good' : 'bad')
+    }
+    function pause() {
+      if (!running) return
+      stop()
+      playback(true)
+      update()
+      save()
+    }
+    function play() {
+      if (still() || (stage === 2 && volume === chamber)) {
+        finish()
+        return
+      }
+      running = true
+      playback()
+      update()
+      let startTime
+      const startTick = tick
+      const run = (now) => {
+        if (!live() || !running) {
+          stop()
+          return
+        }
+        if (document.hidden) {
+          pause()
+          return
+        }
+        if (still()) {
+          finish()
+          return
+        }
+        startTime ??= now
+        const next = startTick + Math.floor((now - startTime) / (stage === 1 ? 75 : 30))
+        if (next >= fullTick) {
+          finish()
+          return
+        }
+        if (tick !== next) {
+          tick = next
+          update()
+        }
+        frame = requestAnimationFrame(run)
+      }
+      ctx.sound('start')
+      frame = requestAnimationFrame(run)
+    }
+
+    function focusControl(id) {
+      const input = part(id)
+      input.focus({ preventScroll: true })
+      const rect = input.getBoundingClientRect()
+      if (rect.top < 40 || rect.bottom > window.innerHeight - 10)
+        input.scrollIntoView({ block: 'center', behavior: 'instant' })
+    }
+    function capture() {
+      pause()
+      const s = current()
+      if (s.reverse <= 0 || Math.abs(s.forward - s.reverse) > 1e-8) {
+        const reason =
+          tick === crossTick
+            ? '两种浓度相等，正向速率仍大于逆向。'
+            : tick === 0
+              ? '起始时没有四氧化二氮，逆向速率为零。'
+              : '正向生成得更快，两种浓度仍在变化。'
+        status(`<b>这帧还未平衡。</b>${reason}移动时间轴，再比一比两种速率。`, 'retry')
+        ctx.sound('bad')
+        return
+      }
+      stage = 2
+      microscopic = false
+      tick = 0
+      volume = chamber
+      prediction = -1
+      finished = false
+      ctx.sound('good')
+      save()
+      build()
+      status(String.raw`样本已记录。正逆速率均为 $1.50\ \mathrm{mmol/(L\cdot\tau)}$，两方向都在反应。`, 'ok')
+      focusControl('volume-slider')
+    }
+    function move(t) {
+      stop()
+      tick = t
+      status()
+      update()
+    }
+    function setVolume(v) {
+      stop()
+      tick = 0
+      volume = Math.min(6, Math.max(2, Math.round(v * 5) / 5))
+      finished = false
+      prediction = -1
+      playback()
+      status()
+      update()
+      part('record').innerHTML = report(volume, false)
+    }
+    function choose(i) {
+      prediction = i
+      finished = false
+      tick = 0
+      status()
+      part('record').innerHTML = report(volume, false)
+      play()
+      if (running) save()
+    }
+    function click(event) {
+      const el = event.target.closest('button[data-eq-act]')
+      if (!el || !root.contains(el) || !live() || el.disabled) return
+      const name = el.dataset.eqAct
+      if (name === 'capture') {
+        capture()
+        return
+      }
+      if (name.startsWith('pick')) {
+        choose(Number(name.slice(-1)))
+        return
+      }
+      ctx.sound('tap')
+      switch (name) {
+        case 'play':
+          if (running) pause()
+          else if (still()) move(0)
+          else {
+            if (tick === fullTick) tick = 0
+            status()
+            play()
+          }
+          break
+        case 'pause':
+          if (running) pause()
+          else play()
+          break
+        case 'skip':
+          finish()
+          break
+        case 'cross':
+          move(crossTick)
+          break
+        case 'end':
+          move(fullTick)
+          break
+        case 'rate':
+        case 'micro':
+        case 'concentration':
+          showPlot(name)
+          update()
+          break
+        case 'more':
+          setVolume(volume + 0.2)
+          break
+        case 'less':
+          setVolume(volume - 0.2)
+          break
+        case 'clue': {
+          assisted = true
+          const n = (hints[stage - 1] = (hints[stage - 1] + 1) % 4)
+          part('clue').innerHTML = n ? clues[stage - 1][n - 1] : ''
+          el.textContent = helpLabel(n)
+          el.setAttribute('aria-expanded', n > 0)
+          break
+        }
+        case 'restart':
+          stop()
+          if (ctx.done) {
+            hints.fill(0)
+            assisted = false
+            completed = false
+          }
+          stage = 1
+          tick = 0
+          finished = false
+          prediction = -1
+          build()
+          focusControl('time-slider')
+          break
+      }
+      save()
+    }
+
+    // Direct manipulation and range controls share exactly the same states.
+    function drag(event) {
+      if (event.pointerId !== dragId || !live()) return
+      const svg = part(stage === 1 ? 'plot' : 'visual').querySelector('svg')
+      const rect = svg.getBoundingClientRect()
+      if (stage === 1) {
+        const x = (320 * (event.clientX - rect.left)) / rect.width
+        const next = x > 257 ? fullTick : Math.min(60, Math.max(0, Math.round(((x - 28) * 60) / 207)))
+        if (tick !== next || running) move(next)
+      } else {
+        const y = (156 * (event.clientY - rect.top)) / rect.height
+        const v = Math.min(6, Math.max(2, Math.round(((116 - y) * 5) / 14) / 5))
+        if (v !== volume) setVolume(v)
+      }
+    }
+    listen(root, 'pointerdown', (event) => {
+      if (!live() || event.button !== 0 || dragId !== null || microscopic) return
+      const target = event.target.closest('[data-eq-part="plot"],[data-eq-part="piston"]')
+      if (!target || !root.contains(target)) return
+      dragId = event.pointerId
+      target.setPointerCapture(dragId)
+      drag(event)
+    })
+    listen(root, 'pointermove', drag)
+    listen(root, 'lostpointercapture', (event) => {
+      if (event.pointerId !== dragId) return
+      dragId = null
+      if (live()) save()
+    })
+    listen(root, 'input', (event) => {
+      if (!live()) return
+      if (event.target === part('time-slider')) move(event.target.valueAsNumber)
+      if (event.target === part('volume-slider')) setVolume(event.target.valueAsNumber)
+    })
+    listen(root, 'change', (event) => {
+      if (live() && event.target.matches('input[type="range"]')) save()
+    })
+    listen(root, 'click', click)
+    listen(document, 'visibilitychange', () => {
+      if (document.hidden && live()) pause()
+    })
+    build()
+    return () => {
+      disposed = true
+      stop()
+      controller.abort()
+    }
+  }
+
+  // The tutor requests the same plate again with the answer layer exposed.
+  // Only the current step and already established quantities are shown.
+  const plate = (body) => `<div class="q-equilibrium"><div class="eq-plate">${body}</div></div>`
+  const equation = (text) => `<div class="eq-chem">${text}</div>`
+  const note = (text) => `<p class="eq-callout">${text}</p>`
+  const table = (
+    head,
+    rows
+  ) => `<table class="eq-ice"><thead><tr>${head.map((h) => `<th scope="col">${h}</th>`).join('')}</tr></thead>
+      <tbody>${rows.map(([label, ...cells]) => `<tr><th scope="row">${label}</th>${cells.map((c) => `<td>${c}</td>`).join('')}</tr>`).join('')}</tbody></table>`
+
+  function observation(done) {
+    const data = [0, 1, Infinity, Infinity].map((time) => sample(chamber, time))
+    const state = done ? balanced : { ...balanced, forward: 0, reverse: 0 }
+    return plate(
+      tower(state) +
+        `<div class="eq-samples">${data.map((s, i) => `<div>${['投料', '甲', '乙', '丙'][i]}<span class="eq-chip" aria-hidden="true" style="background:${gas(s.a)}"></span><b>${(1000 * s.a).toFixed(1)}</b></div>`).join('')}</div>` +
+        note(String.raw`依次记录 $\ce{NO2}$ 浓度，单位为 $\mathrm{mmol/L}$。`)
+    )
+  }
+
+  function molecules() {
+    const { r, t, l, arrow, ball, ink, teal, brick } = islandInk
+    const molecule = (x, y, side, joined = false) => {
+      const oxygen = joined ? 11 : 9
+      return (
+        [-1, 1]
+          .map(
+            (k) =>
+              l(x, y, x + side * oxygen, y + k * 22, ink, 5) + ball(x + side * oxygen, y + k * 22, 11, 'clay')
+          )
+          .join('') + ball(x, y, 12, 'azure')
+      )
+    }
+    return figure(
+      '两个弯折形二氧化氮分子与一个四氧化二氮分子。蓝球代表氮原子，橙球代表氧原子。',
+      r(0, 0, 320, 116, '#f5f7ed') +
+        molecule(52, 47, -1) +
+        molecule(94, 47, 1) +
+        arrow(136, 41, 184, 41, teal, 2.2) +
+        arrow(184, 52, 136, 52, brick, 2.2) +
+        l(228, 47, 264, 47, ink, 5) +
+        molecule(228, 47, -1, true) +
+        molecule(264, 47, 1, true) +
+        t(74, 102, '2NO₂', ink, 16) +
+        t(247, 102, 'N₂O₄', ink, 16),
+      116
+    )
+  }
+
+  function discovery(i, done) {
+    if (!i)
+      return plate(
+        molecules() +
+          table(
+            ['传感器', '记录对象', '消耗速率'],
+            [
+              ['正向', String.raw`$\ce{NO2}$`, String.raw`$a$`],
+              ['逆向', String.raw`$\ce{N2O4}$`, String.raw`$b$`],
+            ]
+          ) +
+          note(
+            done
+              ? String.raw`都换算到 $\ce{N2O4}$，正向生成速率为 $a/2$，逆向消耗速率为 $b$。`
+              : '速率单位相同。蓝为氮，橙为氧。'
+          )
+      )
+    const old = sample(2.4, Infinity, true)
+    const states = [old, { a: (old.a * old.volume) / chamber, volume: chamber }, balanced]
+    const { r, t, ink, crisp, chip, rep } = islandInk
+    const svg = figure(
+      '将气室由 2.4 升拉到 4.0 升，横向看，三个时刻的光程相同。' +
+        (done ? '红棕色先变浅，后逐渐加深，仍比原来浅。' : '气体颜色暂时遮住。'),
+      rep(3, (k) => {
+        const x = 24 + 106 * k,
+          s = states[k],
+          y = 98 - s.volume * 14
+        return (
+          crisp(
+            chip(x - 4, 20, 68, 86, ink, 4) +
+              r(x, 24, 60, 74, '#dceae4') +
+              r(x + 26, 24, 8, y - 24, '#a97b49') +
+              r(x + 27, 24, 2, y - 24, '#ffe299') +
+              r(x, y, 60, 98 - y, done ? gas(s.a) : '#9cbdbe') +
+              r(x, y - 5, 60, 5, ink) +
+              r(x + 1, y - 4, 58, 2, '#d09055') +
+              r(x + 5, 24, 2, 72, '#fff9ddaa') +
+              r(x + 53, 27, 3, 67, '#fff9dd66') +
+              r(x - 8, 83, 76, 2, '#ffe780')
+          ) +
+          t(x + 30, 15, ['原平衡', '扩容瞬间', '新平衡'][k], ink, 13) +
+          t(x + 30, 124, s.volume.toFixed(1) + ' L', ink, 14)
+        )
+      }),
+      132
+    )
+    return plate(
+      svg +
+        table(
+          ['二氧化氮', '原平衡', '扩容瞬间', '新平衡'],
+          [
+            ['量 / mmol', ...states.map((s) => (1000 * s.volume * s.a).toFixed(0))],
+            ['浓度', ...states.map((s) => (done ? (1000 * s.a).toFixed(2) : '？'))],
+          ]
+        ) +
+        note(String.raw`浓度用 $\mathrm{mmol/L}$。${done ? '光程固定。' : '颜色已遮住。'}`)
+    )
+  }
+
+  const aGas = String.raw`$\ce{NO2}$`,
+    bGas = String.raw`$\ce{N2O4}$`
+  const nHead = ['量 / mol', aGas, bGas]
+  const nStart = ['起始', '0.160', '0']
+  function derivation(i, done) {
+    if (i === 0)
+      return plate(
+        molecules() +
+          table(nHead, [nStart, ['变化', done ? '$-2x$' : '？', '$+x$']]) +
+          note('蓝球代表氮，橙球代表氧。')
+      )
+    const reactionTable = table(nHead, [
+      nStart,
+      ['变化', i === 1 && !done ? '$-2x$' : '−0.120', i === 1 && !done ? '$+x$' : '+0.060'],
+      ['平衡', i === 1 && !done ? '$0.160-2x$' : '0.040', i === 1 && !done ? '$x$' : '0.060'],
+    ])
+    if (i === 1)
+      return plate(
+        equation(reaction) +
+          reactionTable +
+          note(String.raw`平衡时实测 $c(\ce{NO2})=0.010\ \mathrm{mol/L}$，气室体积 $V=4.0\ \mathrm{L}$。`)
+      )
+    if (i === 2)
+      return plate(
+        equation(reaction) +
+          `<div class="eq-law">${String.raw`<p>正向生成 $\ce{N2O4}$</p>$$v_{\text{正}}=k_+c^2(\ce{NO2})$$
+        <p>逆向分解 $\ce{N2O4}$</p>$$v_{\text{逆}}=k_-c(\ce{N2O4})$$`}</div>` +
+          note(
+            done
+              ? String.raw`平衡时速率相等，整理得 $K_c=\dfrac{k_+}{k_-}=\dfrac{c(\ce{N2O4})}{c^2(\ce{NO2})}$。`
+              : String.raw`这是本模拟给定的速率式。同一温度下，$k_+$、$k_-$ 各自不变。`
+          )
+      )
+    return plate(
+      equation(reaction) +
+        reactionTable +
+        table(
+          [String.raw`浓度 / (mol/L)`, aGas, bGas],
+          [['平衡', done ? '0.010' : '？', done ? '0.015' : '？']]
+        ) +
+        note(String.raw`$V=4.0\ \mathrm L$，$K_c=\dfrac{c(\ce{N2O4})}{c^2(\ce{NO2})}$。`)
+    )
+  }
+
+  const synthesis = String.raw`$\ce{CO(g) + 2H2(g) <=> CH3OH(g)}$`
+  function manometers() {
+    const { r, t, o, l, panel, ink, teal, gray, rep, crisp, chip, arrow } = islandInk
+    return figure(
+      '等温恒容的甲醇合成气室。两表量程、零点相同。平衡总压为起始总压的四分之三。',
+      rep(2, (i) => {
+        const x = 78 + 164 * i
+        const theta = (q) => Math.PI * (0.75 + 1.5 * q)
+        const point = (q, radius) => [x + radius * Math.cos(theta(q)), 50 + radius * Math.sin(theta(q))]
+        return (
+          crisp(
+            panel(x - 46, 89, 92, 19, 'jade') +
+              panel(x - 32, 91, 64, 11, 'slate') +
+              rep(7, (j) => r(x - 24 + 8 * j, 94, 3, 5, ink)) +
+              r(x - 38, 95, 4, 5, ink) +
+              r(x + 34, 95, 4, 5, ink) +
+              r(x - 38, 95, 3, 3, '#ffd676') +
+              r(x + 34, 95, 3, 3, '#ffd676') +
+              panel(x - 11, 78, 22, 15, 'ochre') +
+              o(x, 50, 40, '#4e7076', ink, 2) +
+              o(x - 1, 49, 38, '#9fc4bc', ink, 1) +
+              o(x, 50, 36, '#ad6537', ink, 1) +
+              o(x, 50, 34, '#fff9de', '#f4bd6e', 2)
+          ) +
+          rep(11, (j) => l(...point(j / 10, j % 2 ? 26 : 22), ...point(j / 10, 29), gray, 1.5)) +
+          arrow(x, 50, ...point(i ? 0.6 : 0.8, 27), i ? teal : '#a84226', 3, 7) +
+          o(x, 50, 3, '#ffe5ac', ink, 1.6) +
+          t(x, 69, 'p', ink, 13) +
+          t(x, 126, i ? '平衡  0.75p₀' : '投料  p₀', ink, 15)
+        )
+      }),
+      136
+    )
+  }
+  function guidance(i, done) {
+    if (i === 0)
+      return plate(
+        manometers() +
+          note(
+            done
+              ? String.raw`总量由 $4.00\ \mathrm{mol}$ 降到 $3.00\ \mathrm{mol}$。`
+              : String.raw`相同量程，均测总压。气室容积为 $2.00\ \mathrm{L}$，保持恒温。`
+          )
+      )
+    const header = ['量 / mol', String.raw`$\ce{CO}$`, String.raw`$\ce{H2}$`, String.raw`$\ce{CH3OH}$`]
+    const end = ['原平衡', '0.50', '1.00', '1.50']
+    if (i === 3)
+      return plate(
+        equation(synthesis) +
+          table(header, [
+            end,
+            ['补入', '+0.50', '0', '+2.00'],
+            ['补入瞬间', ...(done ? ['1.00', '1.00', '3.50'] : ['？', '？', '？'])],
+          ]) +
+          note(String.raw`恒温，体积仍为 $2.00\ \mathrm L$。按 $\mathrm{mol/L}$ 代入，$K_c$ 的数值为 $12$。`)
+      )
+    return plate(
+      equation(synthesis) +
+        table(header, [
+          ['起始', '1.00', '2.00', '1.00'],
+          ['变化', ...(i === 1 && !done ? ['$-x$', '$-2x$', '$+x$'] : ['−0.50', '−1.00', '+0.50'])],
+          ['平衡', ...(i === 1 && !done ? ['？', '？', '？'] : end.slice(1))],
+        ]) +
+        note(
+          i === 1
+            ? String.raw`气体总量减少了 $1.00\ \mathrm{mol}$。$x$ 是净生成的甲醇的物质的量，单位为 $\mathrm{mol}$。`
+            : done
+              ? String.raw`平衡浓度依次为 $0.25$、$0.50$、$0.75$，单位均为 $\mathrm{mol/L}$。`
+              : String.raw`气室容积 $2.00\ \mathrm L$。三种物质都是气体。`
+        )
+    )
+  }
+
+  const observe = {
+    title: '颜色不再变，反应停了吗',
+    lead: String.raw`恒温密闭气室中发生 ${reaction}。$\ce{NO2}$ 呈红棕色，$\ce{N2O4}$ 无色，活塞和光程都固定。`,
+    figure: (_, done) => observation(done),
+    steps: [
+      {
+        prompt: '记录乙、丙的读数一样。现在能断定塔内反应已经停止吗？',
+        options: [
+          '不能，正逆反应可能仍在等速进行',
+          '能，读数相同只能是两方向都停止了',
+          '能，因为两种气体的浓度已经相等',
+        ],
+        feedback: [
+          '光度计看到的是浓度的净变化。正逆反应的效果可能刚好抵消。',
+          '读数不变也可能是两边都在反应，生成多少就消耗多少。',
+          String.raw`乙、丙都是 $\ce{NO2}$ 的读数，没有给出 $\ce{N2O4}$ 的浓度。`,
+        ],
+        hints: [
+          '乙、丙是两个时刻的读数，先看仪器测的是哪一种气体。',
+          String.raw`正反应消耗 $\ce{NO2}$，逆反应补回 $\ce{NO2}$。`,
+          '假设同一小段时间里，刚好消耗和生成相同数目的分子。仪器能看出差别吗？',
+        ],
+        why: '两次读数相同还可能受仪器精度限制。到控制台，换用同一种物质表示两个方向的速率，看看它们是否相等、是否为零。',
+      },
+    ],
+  }
+  const operate = {
+    title: '采集平衡样本，校准监测仪',
+    lead: String.raw`气室起始只装有 $0.160\ \mathrm{mol}$ 的 $\ce{NO2}$。保持恒温密闭，配出 $\ce{NO2}$ 平衡转化率为 $80\%$ 的校准气样。`,
+    mount,
+  }
+  const discover = {
+    title: '换个探头，怎样判平衡',
+    lead: String.raw`对 ${reaction}，用不同物质比较速率时，先认清反应方向，再核对计量数。`,
+    figure: discovery,
+    steps: [
+      {
+        prompt: String.raw`恒温恒容下，$a$ 是正向消耗 $\ce{NO2}$ 的速率，$b$ 是逆向消耗 $\ce{N2O4}$ 的速率。什么关系表示动态平衡？`,
+        options: [String.raw`$a=2b>0$`, String.raw`$a=b>0$`, String.raw`$2a=b>0$`],
+        feedback: [
+          '逆向每分解一份四氧化二氮，就补回两份二氧化氮。',
+          '两个探头记录的是不同物质的消耗速率。换算到同一种物质，才能直接判等。',
+          '一份四氧化二氮分解会生成两份二氧化氮。把倍数乘在逆向分解速率上。',
+        ],
+        hints: [
+          '先选一种物质，分别看它在正、逆反应中是生成还是消耗。',
+          String.raw`若只看 $\ce{NO2}$，正向消耗速率为 $a$。逆向分解一份 $\ce{N2O4}$ 能补回几份 $\ce{NO2}$？`,
+          String.raw`若只看 $\ce{N2O4}$，正向生成速率为 $a/2$。它的逆向消耗速率是多少？`,
+        ],
+        why: String.raw`平衡要求同一种物质在正、逆两个方向的生成和消耗速率相等且大于零。只比同一方向各物质的速率，它们始终成计量数之比，不能用来判断平衡。`,
+      },
+      {
+        prompt: String.raw`把已平衡的气室从 $2.4\ \mathrm L$ 扩到 $4.0\ \mathrm L$，保持恒温。新平衡与扩容前相比，$\ce{NO2}$ 的物质的量和气体颜色怎样变？`,
+        options: ['物质的量增大，颜色变浅', '物质的量增大，颜色变深', '物质的量减小，颜色变浅'],
+        feedback: [
+          '体积增加的比例更大，虽然二氧化氮变多了，每升里反而更少。',
+          '扩容后确实又慢慢变深。题目要求与扩容前比，别把扩容瞬间当起点。',
+          String.raw`物质的量从 $32$ 增至 $40\ \mathrm{mmol}$。用体积作分母才能比较浓度。`,
+        ],
+        hints: [
+          '把手指放在第一列和最后一列，题目问的是这两列。',
+          String.raw`横向光程相同，颜色深浅取决于 $c(\ce{NO2})=n(\ce{NO2})/V$。`,
+          String.raw`比较 $32/2.4$ 与 $40/4.0$。再看物质的量本身怎样变。`,
+        ],
+        why: String.raw`三次浓度依次约为 $13.33$、$8.00$、$10.00\ \mathrm{mmol/L}$。扩容瞬间，浓度商超过同温平衡常数，随后净反应逆向进行。颜色比瞬间深，仍比原平衡浅。`,
+      },
+    ],
+  }
+  const derive = {
+    title: '用一项读数还原整张平衡表',
+    lead: String.raw`气室体积为 $4.0\ \mathrm L$。起始只有 $0.160\ \mathrm{mol}$ 的 $\ce{NO2}$，恒温下只发生 ${reaction}。`,
+    figure: derivation,
+    steps: [
+      {
+        prompt: String.raw`到平衡时净生成了 $x\ \mathrm{mol}$ 的 $\ce{N2O4}$。把变化量记为末量减起始量，$\ce{NO2}$ 的变化量是多少？`,
+        options: [
+          String.raw`$-2x\ \mathrm{mol}$`,
+          String.raw`$-\dfrac{x}{2}\ \mathrm{mol}$`,
+          String.raw`$+2x\ \mathrm{mol}$`,
+        ],
+        feedback: [
+          '系数给出变化量的倍数，负号表示这一种气体比原来少了。',
+          String.raw`一份产物需要两份原料。题目把产物的增加量记作 $x$。`,
+          '倍数正确。二氧化氮被消耗，末量减起始量应为负。',
+        ],
+        hints: [
+          '图中一个四氧化二氮分子有几个氮原子？',
+          '每个二氧化氮分子只能提供一个氮原子。',
+          String.raw`净生成 $1\ \mathrm{mol}$ 四氧化二氮需要消耗多少原料？把消耗写成负变化。`,
+        ],
+        why: String.raw`由氮原子守恒，$n(\ce{NO2})+2n(\ce{N2O4})$ 保持不变。因此平衡量可以用同一个 $x$ 表示，依次为 $(0.160-2x)\ \mathrm{mol}$ 和 $x\ \mathrm{mol}$。`,
+      },
+      {
+        prompt: String.raw`平衡时 $c(\ce{NO2})=0.010\ \mathrm{mol/L}$。此时有多少摩尔 $\ce{N2O4}$？`,
+        answer: 0.06,
+        unit: 'mol',
+        decimals: 3,
+        feedback: '先用平衡浓度乘体积。所得是二氧化氮剩下的量，还要算出消耗量，最后换成产物的量。',
+        hints: [
+          '仪器给的是每升的物质的量，表中记的是整个气室的量。',
+          String.raw`用 $n=cV$ 求出剩余的 $\ce{NO2}$，再从 $0.160\ \mathrm{mol}$ 中减去它。`,
+          String.raw`代入对应的平衡行，$0.160-2x=0.010\times4.0$。`,
+        ],
+        why: String.raw`$\ce{NO2}$ 剩 $0.040\ \mathrm{mol}$，消耗了 $0.120\ \mathrm{mol}$，所以生成 $\ce{N2O4}$ 共 $0.060\ \mathrm{mol}$。用原料的消耗量除以初始量，转化率为 $0.120/0.160=75\%$。`,
+      },
+      {
+        prompt: String.raw`用模拟器给出的两条速率式，令正逆速率相等。哪一项平衡浓度之比等于 $k_+/k_-$？`,
+        options: [
+          String.raw`$\dfrac{c(\ce{N2O4})}{c^2(\ce{NO2})}$`,
+          String.raw`$\dfrac{c^2(\ce{NO2})}{c(\ce{N2O4})}$`,
+          String.raw`$\dfrac{c(\ce{N2O4})}{2c(\ce{NO2})}$`,
+        ],
+        feedback: [
+          '两边除以同一项，就能把两个速率系数移到等号同侧。',
+          '这个比值对应逆写的反应式。题目要求把正向速率系数放在分子。',
+          '给定速率式里，二氧化氮的浓度要平方。乘以 2 和平方的含义不同。',
+        ],
+        hints: [
+          '两式都用四氧化二氮表示，可以直接令它们相等。',
+          String.raw`写成 $k_+c^2(\ce{NO2})=k_-c(\ce{N2O4})$。`,
+          String.raw`等号两边先除以 $k_-$，再除以 $c^2(\ce{NO2})$。`,
+        ],
+        why: String.raw`在这个模型中，比值等于同温下的常数 $K_c$。一般写浓度平衡常数时，生成物在上、反应物在下，浓度的指数取计量数，纯固体、纯液体不列入。速率式要根据实验等证据确定。`,
+      },
+      {
+        prompt: String.raw`取表中的平衡量，把浓度按 $\mathrm{mol/L}$ 代入。这个温度下 $K_c$ 的数值是多少？`,
+        answer: 150,
+        unit: '',
+        decimals: 0,
+        feedback: '把两种气体的平衡量各除以体积，再平方分母中的浓度。分子只有一次方，体积不能全部约掉。',
+        hints: [
+          String.raw`只看平衡行。体积是 $4.0\ \mathrm L$。`,
+          String.raw`$c(\ce{N2O4})=0.060/4.0$，$c(\ce{NO2})=0.040/4.0$，单位均为 $\mathrm{mol/L}$。`,
+          String.raw`先算分母，再做除法。$K_c$ 的数值为 $\dfrac{0.015}{0.010^2}$。`,
+        ],
+        why: String.raw`平衡时 $K_c$ 的数值为 $0.015/0.010^2=150$。同一表达式代入任意时刻的浓度得到 $Q_c$。若 $Q_c<K_c$，此时产物相对偏少，净反应正向进行。若 $Q_c>K_c$，则逆向进行。`,
+      },
+    ],
+  }
+  const guide = {
+    title: '用总压推算甲醇塔的组成',
+    lead: String.raw`在 $2.00\ \mathrm L$ 恒温恒容密闭容器中，起始有 $1.00\ \mathrm{mol}$ 的 $\ce{CO}$、$2.00\ \mathrm{mol}$ 的 $\ce{H2}$ 和 $1.00\ \mathrm{mol}$ 的 $\ce{CH3OH}$。只发生 ${synthesis}，按理想气体处理。`,
+    figure: guidance,
+    steps: [
+      {
+        prompt: String.raw`平衡总压为起始总压的 $0.75$ 倍。气体的总物质的量减少了多少摩尔？`,
+        answer: 1,
+        unit: 'mol',
+        decimals: 2,
+        feedback: '总压反映三种气体的总量，起始投入的甲醇也要算在内。题目问减少的量。',
+        hints: [
+          '把三种气体的起始量都加起来。',
+          String.raw`由 $pV=nRT$，温度和体积都不变，总压与气体总物质的量成正比。`,
+          String.raw`压强剩 $75\%$，总量的减少值为 $4.00\times(1-0.75)$，单位为摩尔。`,
+        ],
+        why: String.raw`初始总量是 $4.00\ \mathrm{mol}$，平衡总量是 $3.00\ \mathrm{mol}$。压强只给出了总量的变化。单个组分的变化要从反应式中找。`,
+      },
+      {
+        prompt: String.raw`已知气体总量减少 $1.00\ \mathrm{mol}$，求 $\ce{CO}$ 的平衡转化率，填百分数的数值。`,
+        answer: 50,
+        unit: '%',
+        decimals: 0,
+        feedback: '总量的减少值来自所有气体。把变化行带符号相加，再算转化率。',
+        hints: [
+          String.raw`生成一份甲醇，气体从几份变成几份？`,
+          String.raw`净生成 $x\ \mathrm{mol}$ 甲醇时，总量的变化为 $(-x-2x+x)\ \mathrm{mol}$。`,
+          String.raw`由 $2x=1.00$ 求出一氧化碳的消耗量，再除以起始投入的 $1.00\ \mathrm{mol}$。`,
+        ],
+        why: String.raw`$x=0.50$，因此 $\ce{CO}$ 的转化率为 $50\%$。平衡时甲醇的量是原有的 $1.00\ \mathrm{mol}$ 加上新生成的 $0.50\ \mathrm{mol}$。`,
+      },
+      {
+        prompt: String.raw`按 $\mathrm{mol/L}$ 代入平衡浓度，求这条反应的 $K_c$ 数值。`,
+        answer: 12,
+        unit: '',
+        decimals: 0,
+        feedback: '甲醇的起始量不为零。用每种气体的平衡量除以体积，氢气的浓度需要平方。',
+        hints: [
+          '先写出产物在分子、两种反应物在分母的浓度式。',
+          String.raw`$K_c=\dfrac{c(\ce{CH3OH})}{c(\ce{CO})c^2(\ce{H2})}$。`,
+          String.raw`将 $0.75$ 除以 $0.25\times0.50^2$。`,
+        ],
+        why: String.raw`$K_c$ 数值为 $0.75/(0.25\times 0.50^2)=12$。若直接使用平衡物质的量，结果会少掉体积数值的平方。`,
+      },
+      {
+        prompt: String.raw`同温恒容，在原平衡的基础上同时补入 $0.50\ \mathrm{mol}$ 的 $\ce{CO}$ 和 $2.00\ \mathrm{mol}$ 的 $\ce{CH3OH}$。混匀后，净反应朝哪个方向进行？`,
+        options: ['逆向，甲醇净分解', '正向，甲醇净生成', '不移动，补入的两种气体影响抵消'],
+        feedback: [
+          '补入的反应物和生成物都会影响浓度商。合并计算后，浓度商大于同温平衡常数。',
+          '只看一氧化碳增多，会漏掉同时补入的甲醇。两边的浓度都变了。',
+          '同时补入反应物和产物，影响未必抵消。要看浓度商是否保持不变。',
+        ],
+        hints: [
+          '把补入量加到各自的原平衡量上，氢气的量在补入瞬间不变。',
+          String.raw`温度没变，$K_c$ 不变。用补入瞬间的浓度重新计算 $Q_c$。`,
+          String.raw`补入瞬间 $Q_c$ 的数值为 $1.75/(0.50\times0.50^2)$。与 12 比较。`,
+        ],
+        why: String.raw`补入瞬间 $Q_c$ 数值为 $14$，大于 $K_c$ 的数值 $12$。甲醇相对偏多，随后逆向分解的速率较大，直至 $Q_c$ 回落到 $K_c$。`,
+      },
+    ],
+  }
+  islandMissions['C10-2'] = {
+    title: '恒温反应塔',
+    brief: '调节密闭气室，配出转化率为 80% 的校准气样',
+    intro: '风暴过后，塔里的红棕色气体看起来一动不动。查清反应是否还在进行，再为海湾监测仪配一份校准气样。',
+    observe,
+    operate,
+    discover,
+    derive,
+    guide,
+  }
 })()
 
 ;if (!window.islandBootFailed) init()

@@ -100,6 +100,8 @@ const keyName = 'lihuago:1'
 function initial() {
   return {
     subject: 'P',
+    traveler: {},
+    voyages: {},
     scope: {},
     focus: {},
     answers: {},
@@ -171,6 +173,15 @@ function record(q, correct, help, seconds, mode, result) {
     error: old.error || '',
     time: Math.round(seconds),
     best: old.best || independent,
+    corrected: old.corrected || (independent && old.miss > 0),
+    ...(q.level === 4
+      ? {
+          spaced:
+            !!old.spaced ||
+            (!!old.independent && old.day >= firstSeen(q.s) + 7) ||
+            (independent && day >= firstSeen(q.s) + 7),
+        }
+      : {}),
     first: old.first ?? day,
     mode,
     reviewed: old.reviewed || (independent && old.first != null && day - old.first >= 7),

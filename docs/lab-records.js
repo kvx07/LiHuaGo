@@ -2,6 +2,15 @@
 // A saved measurement contains text and typed controls only. No imported HTML.
 const labNotes = (key) => (/^lab-\d{1,2}$/.test(key) ? experimentsList[Number(key.split('-')[1])] : null)
 const labMemoKey = (index) => 'lab-' + index
+function labAnswer(entry, task, choice) {
+  const old = entry.test
+  return {
+    choice,
+    tries: (old?.tries || 0) + 1,
+    day: today(),
+    passed: !!old?.passed || old?.choice === task.key || choice === task.key,
+  }
+}
 function validBenches(benches) {
   if (benches === undefined) return true
   const map = (o) => o && typeof o === 'object' && !Array.isArray(o)
@@ -38,6 +47,7 @@ function validBenches(benches) {
         (b.test === undefined ||
           (map(b.test) &&
             [0, 1, 2].includes(b.test.choice) &&
+            (b.test.passed === undefined || typeof b.test.passed === 'boolean') &&
             Number.isSafeInteger(b.test.day) &&
             Number.isSafeInteger(b.test.tries))) &&
         Array.isArray(b.rows) &&

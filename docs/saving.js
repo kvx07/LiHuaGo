@@ -42,6 +42,8 @@ const progressStore = (() => {
   }
   function protectedEntry(name, key) {
     return (
+      (name === 'voyages' && route === 'quest' && args[0] === key) ||
+      (name === 'traveler' && ['tailor', 'arrival'].includes(route)) ||
       (name === 'examWork' && route === 'item' && readingOriginal?.key === key) ||
       (name === 'sheets' && route === 'sheet' && liveSheet?.id === key) ||
       (name === 'cases' && route === 'cases' && args[1] === key) ||

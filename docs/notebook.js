@@ -12,7 +12,7 @@ const bookTips = [
   '还记得上次错在哪里吗？隔几天再试一次，看看能不能独立完成。',
   '收藏的题可以自由组卷。取消收藏不会清除答题记录。',
   '这些题上次用过提示。合上讲解，试试自己找出第一步。',
-  '来自变式、真题对读、综合题、灯塔、手册和实验追问。重新判断正确后移出这里，四阶成绩单独计算。',
+  '来自探索、变式、真题对读、综合题、灯塔、手册和实验追问。重新判断正确后移出这里，四阶成绩单独计算。',
   '记录课堂上的想法、做题时的提醒和实验结论。点开一条就能回到原处。',
 ]
 const bookBlanks = [
@@ -154,7 +154,7 @@ function savedNotices() {
   return list.sort((a, b) => b.day - a.day)
 }
 function pendingChecks() {
-  const list = [...pendingComparisons(), ...pendingCaseChecks(), ...pendingLeaves()]
+  const list = [...pendingComparisons(), ...pendingCaseChecks(), ...pendingLeaves(), ...tripCases()]
   for (const s of subSkills()) {
     const past = db.probes[s.id],
       m = changes[s.id]
@@ -316,6 +316,7 @@ function notebookPanel(entry) {
   const head = `<div class="folio-top">${pixelArt(entry.lab || entry.index !== undefined ? 'lab' + (entry.index ?? entry.key.split('-')[1]) : entry.code, 36)}
    <div><small>${esc(entry.kind)}${entry.q && !entry.q.s.custom ? ' · ' + (stages[entry.q.level] || '迁移') : ''}${entry.tag ? ' · ' + esc(entry.tag) : ''}</small>
    <h2>${esc(entry.title)}</h2></div>${entry.q ? star(entry.q) : ''}</div>`
+  if (entry.quest) return head + tripReminder(entry)
   if (errorTab < 4) return head + folioQuestion(entry)
   if (errorTab === 5)
     return (
@@ -389,7 +390,7 @@ function practiceButtons(list) {
 function viewNotebookPage(item) {
   const node = $('bookEntry')
   node.innerHTML = notebookPanel(item)
-  if (errorTab !== 4) return
+  if (errorTab !== 4 || item.quest) return
   const box = $('checkAgain')
   for (const b of box.querySelectorAll('[data-forecast]'))
     b.onclick = () => {
@@ -402,7 +403,7 @@ function viewNotebookPage(item) {
       else if (item.index !== undefined) {
         const log = labLog(item.index)
         logStudy('check', choice === item.task.key)
-        log.test = { choice, day: today(), tries: (log.test?.tries || 0) + 1 }
+        log.test = labAnswer(log, item.task, choice)
         save()
       } else probeRecord(changes[item.s.id], item.i, choice)
       const win = choice === item.task.key

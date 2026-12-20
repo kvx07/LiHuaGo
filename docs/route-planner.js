@@ -326,6 +326,13 @@ handlers.tour = () => {
        <div class="guide-range">${waymark('home', 23)}
        <span>${subjects[sub]} · ${esc(rangeName(sub, currentScope()))}</span></div>
        ${paths.map(([sprite, title, desc, act]) => btn(`${pixelArt(sprite, 36)}<span><b>${esc(title)}</b><small>${esc(desc)}</small></span>${icon('right', 16)}`, act, 'guide-choice')).join('')}
+       <details class="trip-tour">
+        <summary>${icon('map', 17)}探索、专注、冲刺怎么选？${icon('down', 15)}</summary>
+        ${Object.entries(tripModes)
+          .map(([k, [name, desc, svg]]) => `<p><b>${icon(svg, 16)} ${name}</b>　${desc}</p>`)
+          .join('')}
+        <p>三种模式共用同一份进度。点现场下方的步骤可以跳过剧情。用过提示的题要再独立做对一次。</p>
+        <div class="actions">${action('进入海岛', 'go:world/' + sub)}${btn('重看序章', 'go:arrival', 'text')}</div></details>
        <p>进度按学科保存在这个浏览器。换设备前，请先到学习设置导出进度。</p>
        </div>`
   )
