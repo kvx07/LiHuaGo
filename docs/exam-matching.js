@@ -34,7 +34,11 @@ function examMatches(s, { items, scope, strict = false, playable = false, limit 
   const unresolved = db.probes[s.id]?.weak || db.pairs[s.id]?.weak
   const advancedGap = s.qs.slice(2).some(gap) || (s.transfer && gap(s.transfer))
   const solved = topicStats[s.id].items.some(
-    (item) => item.ids[0] === s.id && db.originals[item.key]?.correct && visibleExam(item, allowed)
+    (item) =>
+      item.ids[0] === s.id &&
+      !pastChoices.has(item.key) &&
+      db.originals[item.key]?.correct &&
+      visibleExam(item, allowed)
   )
   const independent = done(s)
   let target = 1
@@ -98,7 +102,7 @@ function examMatches(s, { items, scope, strict = false, playable = false, limit 
     if (strict && playable && before.some((skill) => !allowed.has(skill.id))) continue
     const beyond = playable ? !allowed.has(s.id) || !!later : outside.length > 0
 
-    const record = db.originals[item.key]
+    const record = pastChoices.has(item.key) ? null : db.originals[item.key]
     const error = primary && record?.correct === false
     const due = primary && record?.due <= now
     const repeat = playable && previous?.key === item.key

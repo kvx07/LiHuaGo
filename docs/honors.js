@@ -31,7 +31,7 @@ function honorStats() {
     })
   const matched = ids.filter((id) => !!db.voyages[id]?.passedPaper)
   const papers = Object.keys(db.originals).filter(
-    (k) => pastItems[k] && db.originals[k].attempts > db.originals[k].miss
+    (k) => pastItems[k] && !pastChoices.has(k) && db.originals[k].attempts > db.originals[k].miss
   )
   const week = known.filter(
     (s) =>

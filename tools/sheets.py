@@ -151,13 +151,50 @@ INSTALL=r"""() => {
       need(!validAnswerSheets(x),'corrupt backup')
     }
   }
-  window.sheetQA={width,act,need,onePaper,layouts,calendar}
+  function withdrawn(){
+    reviewOld('C2026-福建','5','6','B')
+    reviewOld('C2023-江苏','3','2','C')
+  }
+  function reviewOld(paper,num,keep,previous){
+    const old=paper+'-'+num,active=paper+'-'+keep
+    const draft={id:paper,sub:'C',keys:[old,active],index:1,stamp:111,day:today(),
+                 elapsed:38,work:['旧演算 <img>','新演算'],answers:['D','C'],mark:[true,false]}
+    const report={...structuredClone(draft),expected:[previous,'C']}
+    db.sheetLog[report.stamp]=report
+    db.sheets[draft.id]=draft
+    db.originals[old]={attempts:1,correct:false,day:today(),level:0,miss:1,due:today(),last:'D',lastBad:'D'}
+    need(validAnswerSheets(db),'prior scoring policy')
+    jump('sheet/C/r111')
+    need(!originalErrors().length&&!originalDue().length,'only active keys for review')
+    need(!answerLetters(pastItems[old])&&!one('[data-act="go:sheet/C/one-'+old+'"]'),'study only')
+    need(sheetKeys('again-C111','C').length===1&&!sheetKeys('miss-C111','C').length,'filtered replay')
+    need(report.expected[0]===previous&&one('#app').innerText.includes('1'),'unchanged history')
+    jump('sheet/C/'+draft.id)
+    need(liveSheet.r.index===0&&liveSheet.r.keys.length===1&&liveSheet.r.keys[0]===active,'current position')
+    need(one('#sheetWork').value==='新演算'&&liveSheet.r.answers[0]==='C','current draft')
+    need(one('.sheet-scratch').textContent.includes('旧演算 <img>')&&!one('.sheet-scratch img'),'preserved draft')
+    act('sheetFlag')
+    need(validAnswerSheets(db)&&db.sheets[draft.id].withdrawn[0].answer==='D','updated draft valid')
+    act('sheetEnd');act('sheetSubmit')
+    need(validAnswerSheets(db)&&db.originals[old].attempts===1,'no new score')
+    need(Object.values(db.sheetLog).some(o=>o.withdrawn?.[0].work==='旧演算 <img>'),'saved prior work')
+    const id='one-'+old
+    db.sheets[id]={...draft,id,keys:[old],index:0,work:['只剩研读'],answers:['D'],mark:[true]}
+    jump('sheet/C/'+id)
+    need(!liveSheet&&!currentSheets().length&&validAnswerSheets(db),'all withdrawn')
+    jump('sheet/C/history')
+    need(one('#sheetEntries').textContent.includes('只剩研读'),'audit trail')
+    jump('home')
+    db=initial()
+  }
+  window.sheetQA={width,act,need,onePaper,layouts,calendar,withdrawn}
 }"""
 def test(browser,url):
     errors=[]
     def page():
         p=browser.new_page(viewport={'width':390,'height':844},reduced_motion='reduce')
         p.set_default_timeout(14000)
+        p.set_default_navigation_timeout(55000)
         p.on('pageerror',lambda e: errors.append(str(e)))
         if url==BASE:
             p.route(BASE+'**',local)
@@ -166,6 +203,8 @@ def test(browser,url):
         return p
     p=page()
     js=p.evaluate
+    js('sheetQA.withdrawn()')
+    print('PASS study-only update, previous results and partially answered papers',flush=True)
     js('sheetQA.calendar()')
     js("jump('sheet/P/P2023-天津')")
     p.keyboard.press('d')

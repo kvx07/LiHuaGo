@@ -22,6 +22,39 @@ function sheetLabel(id) {
   if (kind === 'again') return '整组重做'
   return { wrong: '原题订正', due: '原题回顾', mix: '综合选练' }[kind]
 }
+// Preserve work that used to have a mark scheme. Once a paper is limited
+// to discussion, it cannot enter new tests or affect new scores.
+const pastChoices = new Set(['C2023-江苏-3', 'C2026-福建-5'])
+const knownChoice = (k) => answerLetters(pastItems[k]) || pastChoices.has(k)
+const stillScored = (k) => !!answerLetters(pastItems[k])
+function useCurrentKeys(r) {
+  if (!r || r.keys.every(stillScored)) return r
+  const keep = [],
+    notes = [...(r.withdrawn || [])]
+  r.keys.forEach((key, i) => {
+    if (stillScored(key)) keep.push(i)
+    else if (pastChoices.has(key)) notes.push({ key, answer: r.answers[i], work: r.work[i], mark: r.mark[i] })
+  })
+  const active = {
+    ...r,
+    withdrawn: notes,
+    index: Math.min(keep.length - 1, keep.filter((i) => i < r.index).length),
+  }
+  for (const name of ['keys', 'answers', 'work', 'mark']) active[name] = keep.map((i) => r[name][i])
+  return active
+}
+function withdrawnNotes(r) {
+  return (r.withdrawn || [])
+    .map(({ key, answer, work, mark }) => {
+      const it = pastItems[key]
+      return `<details class="surface sheet-scratch">
+       <summary>${esc(examLabel(it))} 已改为研读题，保留原草稿${icon('down', 15)}</summary>
+       <p>本次不计分。原选项 ${esc(answer || '未选')}${mark ? '，已标记' : ''}。</p>
+       ${work ? `<p class="sheet-written">${esc(work)}</p>` : ''}
+       ${btn('查阅原题与说明', itemAct(it), 'text')}</details>`
+    })
+    .join('')
+}
 function sheetKeys(id, sub) {
   const p = sheetPapers.get(id)
   if (p?.sub === sub) return choiceItems(p)
@@ -34,10 +67,10 @@ function sheetKeys(id, sub) {
   if ((kind === 'miss' || kind === 'again') && new RegExp('^' + sub + '[0-9]{1,16}$').test(key)) {
     const rep = db.sheetLog[key.slice(1)]
     if (!rep || rep.sub !== sub) return []
-    if (kind === 'again') return rep.keys.map((k) => pastItems[k])
+    if (kind === 'again') return rep.keys.filter(stillScored).map((k) => pastItems[k])
     return rep.keys
       .map((k) => pastItems[k])
-      .filter((it, i) => rep.mark[i] || rep.answers[i] !== rep.expected[i])
+      .filter((it, i) => answerLetters(it) && (rep.mark[i] || rep.answers[i] !== rep.expected[i]))
   }
   if (key !== sub || !sheetModes.includes(kind)) return []
   if (kind === 'wrong') return originalErrors(sub)
@@ -67,7 +100,20 @@ function validAnswerSheets(x) {
       keys.length > 40 ||
       o.index >= keys.length ||
       new Set(keys).size !== keys.length ||
-      !keys.every((k) => str(k, 80) && pastItems[k]?.p?.sub === sub && answerLetters(pastItems[k]))
+      !keys.every((k) => str(k, 80) && pastItems[k]?.p?.sub === sub && knownChoice(k)) ||
+      (o.withdrawn !== undefined &&
+        (!Array.isArray(o.withdrawn) ||
+          o.withdrawn.length + keys.length > 40 ||
+          !o.withdrawn.every(
+            (v) =>
+              v &&
+              pastChoices.has(v.key) &&
+              pastItems[v.key]?.p?.sub === sub &&
+              str(v.work, 360) &&
+              letters(v.answer) &&
+              typeof v.mark === 'boolean'
+          ) ||
+          new Set([...keys, ...o.withdrawn.map((v) => v.key)]).size !== keys.length + o.withdrawn.length))
     )
       return false
     const list = (name, test) =>
@@ -83,7 +129,7 @@ function validAnswerSheets(x) {
   return (
     Object.entries(x.originals || {}).every(
       ([k, r]) =>
-        answerLetters(pastItems[k]) &&
+        knownChoice(k) &&
         r &&
         nn(r.attempts) &&
         r.attempts > 0 &&
@@ -247,7 +293,8 @@ function sheetDoor(search = '') {
 }
 function currentSheets() {
   return Object.values(db.sheets)
-    .filter((d) => d.sub === ss())
+    .filter((d) => d.sub === ss() && d.keys.some(stillScored))
+    .map(useCurrentKeys)
     .sort((a, b) => b.stamp - a.stamp)
 }
 function sheetHistory() {
@@ -333,23 +380,29 @@ function sheetHub() {
   function renderList() {
     const el = $('sheetEntries')
     if (state.mode === 'history') {
-      el.innerHTML = reports.length
-        ? `<p class="sheet-hint">两科共保留最近 ${sheetLimit} 张已交答题卡。单题作答次数和复习安排长期保留。</p><div class="surface sheet-lines">${reports
-            .map((r) => {
-              const count = countSheet(r)
-              return btn(
-                `<div><b>${esc(sheetLabel(r.id))}</b><small>${esc(dayStamp(r.day))}　${r.elapsed ? sheetClock(r.elapsed) + '　' : ''}错 ${count.wrong}　空 ${count.blank}</small></div><span>对 ${count.right} / ${count.total}</span>${icon('right')}`,
-                sheetAct('r' + r.stamp),
-                'reportrow'
-              )
-            })
-            .join('')}</div>`
-        : blank(
-            '还没有交过答题卡',
-            '交卷后，这里会保留每次的作答、标记和演算。',
-            '按卷选题',
-            'sheetMode:papers'
-          )
+      const retired = Object.values(db.sheets)
+        .filter((d) => d.sub === ss() && !d.keys.some(stillScored))
+        .map((d) => withdrawnNotes(useCurrentKeys(d)))
+        .join('')
+      el.innerHTML =
+        retired +
+        (reports.length
+          ? `<p class="sheet-hint">两科共保留最近 ${sheetLimit} 张已交答题卡。单题作答次数和复习安排长期保留。</p><div class="surface sheet-lines">${reports
+              .map((r) => {
+                const count = countSheet(r)
+                return btn(
+                  `<div><b>${esc(sheetLabel(r.id))}</b><small>${esc(dayStamp(r.day))}　${r.elapsed ? sheetClock(r.elapsed) + '　' : ''}错 ${count.wrong}　空 ${count.blank}</small></div><span>对 ${count.right} / ${count.total}</span>${icon('right')}`,
+                  sheetAct('r' + r.stamp),
+                  'reportrow'
+                )
+              })
+              .join('')}</div>`
+          : blank(
+              '还没有交过答题卡',
+              '交卷后，这里会保留每次的作答、标记和演算。',
+              '按卷选题',
+              'sheetMode:papers'
+            ))
       return
     }
     if (state.mode === 'errors') {
@@ -567,6 +620,7 @@ function showSheet(r) {
   liveSheet = { r, id: r.id, timer: null, start: 0 }
   $('app').innerHTML =
     sheetHead(r) +
+    withdrawnNotes(r) +
     `
  <div class="sheet-layout">
  <section class="surface sheet-task" id="sheetTask"></section>
@@ -694,7 +748,12 @@ function showSheetReport(r) {
       const related = it.ids.map((id) => bySkill[id])
       const plan = actual?.due ? (actual.due <= today() ? '今天到期' : dayStamp(actual.due) + ' 回顾') : ''
       const reason =
-        !correct && actual && !actual.correct && actual.day === r.day && actual.last === r.answers[i]
+        stillScored(key) &&
+        !correct &&
+        actual &&
+        !actual.correct &&
+        actual.day === r.day &&
+        actual.last === r.answers[i]
           ? `
      <div class="original-reason"><label>记下错因 <select data-mistake="${i}" aria-label="${esc(examLabel(it))}错因"><option value="">选择错因</option>
       ${errTypes.map((t) => `<option ${actual.reason === t ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select></label>
@@ -707,9 +766,9 @@ function showSheetReport(r) {
     <span class="sheet-correct"><small>参考</small>${esc(r.expected[i])}</span>${icon('down', 15)}</summary>
     <div class="sheet-details">
     <h3>${esc(it.task)}</h3>
-    <div class="sheet-from">${examSource(it)}${btn('再做这题', sheetAct('one-' + key), 'btn mini')}</div>
+    <div class="sheet-from">${examSource(it)}${stillScored(key) ? btn('再做这题', sheetAct('one-' + key), 'btn mini') : btn('读题与说明', itemAct(it), 'btn mini')}</div>
     ${r.work[i] ? `<div class="sheet-written"><small>我的演算与思路</small><p>${esc(r.work[i])}</p></div>` : ''}
-    ${answerLetters(it) !== r.expected[i] ? `<p>题库现已校订为 ${esc(answerLetters(it))}。上方保留原交卷时的参考答案。</p>` : ''}
+    ${!stillScored(key) ? '<p>本题已改为研读题。上方保留当时的参考答案和成绩，不再安排计分重做。</p>' : answerLetters(it) !== r.expected[i] ? `<p>题库现已校订为 ${esc(answerLetters(it))}。上方保留原交卷时的参考答案。</p>` : ''}
     <div class="sheet-method">${examWalk(it) || paperDiagram(it)}<p>${esc(it.method)}</p></div>
     ${sourceCredit(it)}
     ${reason}
@@ -717,6 +776,7 @@ function showSheetReport(r) {
     </div></details>`
     })
     .join('')
+  const retry = r.keys.some((key, i) => stillScored(key) && (r.mark[i] || r.answers[i] !== r.expected[i]))
   const subline = [
     dayLabel(r.day),
     r.elapsed ? '计时 ' + sheetClock(r.elapsed) : '',
@@ -727,7 +787,7 @@ function showSheetReport(r) {
   $('app').innerHTML = `
   <div class="lessontrail">${btn(icon('back', 16) + '真题实战', sheetAct(''), 'text muted')}<div class="actions">${btn(icon('sheet', 16) + '打印复盘', 'sheetPrint', 'text')}${btn('交卷记录', sheetAct('history'), 'text')}</div></div>
   <div class="sheet-banner sheet-result"><div class="sheet-accuracy"><b>${right}</b> / ${total}<small>完全答对</small></div><div><h1>${esc(sheetLabel(r.id))}</h1><p>${esc(subline)}</p></div>
-  <div class="actions">${action(care ? '重做错题与标记题' : r.id.startsWith('one-') ? '同类真题' : '综合选练', sheetAct(care ? 'miss-' + r.sub + r.stamp : r.id.startsWith('one-') ? 'topic-' + pastItems[r.keys[0]].ids[0] : 'mix-' + r.sub))}</div></div>
+  <div class="actions">${action(retry ? '重做错题与标记题' : r.id.startsWith('one-') ? '同类真题' : '综合选练', sheetAct(retry ? 'miss-' + r.sub + r.stamp : r.id.startsWith('one-') ? 'topic-' + pastItems[r.keys[0]].ids[0] : 'mix-' + r.sub))}</div></div>
   <div class="sheet-tools"><small>按题核对，不折算卷面分。点开每一题查看原卷、演算和速解。</small>
    ${
      total > 1
@@ -748,8 +808,8 @@ function showSheetReport(r) {
        : ''
    }
   </div>
-  <section class="surface sheet-records">${rows}</section>
-  <div class="actions sheet-bottom">${btn('再做本组', sheetAct(sheetPapers.has(r.id) || r.id.startsWith('one-') ? r.id : 'again-' + r.sub + r.stamp), 'btn')}${btn('查看待订正', sheetAct('errors'), 'btn')}${btn('复习计划' + icon('arrow', 15), 'go:review', 'text')}</div>`
+  ${withdrawnNotes(r)}<section class="surface sheet-records">${rows}</section>
+  <div class="actions sheet-bottom">${r.keys.some(stillScored) ? btn('再做本组', sheetAct(sheetPapers.has(r.id) || r.id.startsWith('one-') ? r.id : 'again-' + r.sub + r.stamp), 'btn') : ''}${btn('查看待订正', sheetAct('errors'), 'btn')}${btn('复习计划' + icon('arrow', 15), 'go:review', 'text')}</div>`
   const records = [...document.querySelectorAll('.sheet-record')]
   if (total > 1 && care > 0)
     records.find((e) => e.classList.contains('bad') || e.classList.contains('flagged')).open = true
@@ -820,7 +880,15 @@ pages.sheet = (sub, input) => {
     if (r?.sub === ss()) return showSheetReport(r)
   } else {
     const d = Object.hasOwn(db.sheets, id) ? db.sheets[id] : newSheet(id, ss())
-    if (d && d.sub === ss() && d.keys.every((k) => answerLetters(pastItems[k]))) return showSheet(d)
+    if (d && d.sub === ss() && d.keys.every(knownChoice)) {
+      const active = useCurrentKeys(d)
+      if (active.keys.length) return showSheet(active)
+      $('app').innerHTML =
+        title('已改为研读题', '当前题组没有可计分题，演算和选项仍可在交卷记录中查看。') +
+        withdrawnNotes(active) +
+        btn('返回真题实战', sheetAct(''), 'btn')
+      return
+    }
   }
   $('app').innerHTML = blank(
     '这组题目前不可用',

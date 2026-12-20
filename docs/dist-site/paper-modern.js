@@ -6115,4 +6115,7449 @@
     ],
     205
   )
+
+  // Superposition, path length, reflection and interference.
+  examFigure(
+    'P2022-浙江（1月）-15',
+    '两段各含一次全振动的波包相向传播，开始时波前相距一个波长',
+    (i) => {
+      const s = [0, 0.5, 0.75, 1][i],
+        X = (q) => 33 + 98 * q,
+        Y = (q) => 96 - 32 * q
+      const first = (q) => sin(tau * (q - s)),
+        second = (q) => -sin(tau * (q - 2 + s))
+      const a = s,
+        b = 2 - s
+      return (
+        dash(17, Y(0), 343, Y(0), gray) +
+        curve((q) => [X(q), Y(first(q))], a, a + 1, blue, 2.6, 110, i >= 2 ? '5 4' : 'none') +
+        curve((q) => [X(q), Y(second(q))], b, b + 1, brick, 2.6, 110, i >= 2 ? '4 3' : 'none') +
+        (i === 3
+          ? l(X(1), 96, X(2), 96, teal, 4) +
+            [1.25, 1.75]
+              .map(
+                (q) => arrow(X(q), Y(1), X(q), 96, teal, 1.8, 6) + arrow(X(q), Y(-1), X(q), 96, teal, 1.8, 6)
+              )
+              .join('') +
+            label(174, 33, '叠加后各点位移均为零', teal)
+          : i === 2
+            ? curve((q) => [X(q), Y(first(q) + second(q))], 1.25, 1.75, teal, 3.4) +
+              label(181, 37, 't = 3T/4', ink) +
+              label(227, 161, '−2A', teal, 16) +
+              pin(X(1.5), 160, teal, 4)
+            : i === 1
+              ? pin(X(1.5), 96, teal, 4.5) +
+                brace(X(1), 145, X(1.5), 'λ/2', blue) +
+                brace(X(1.5), 145, X(2), 'λ/2', brick) +
+                label(180, 32, 't = T/2', ink)
+              : vec(43, 42, 104, 42, 'v', 73, 28, blue) +
+                vec(317, 42, 256, 42, 'v', 287, 28, brick) +
+                brace(X(1), 73, X(2), 'λ', edge, -14)) +
+        note(
+          [
+            '两个波包的振幅、波长和周期都相同',
+            '各前进半个波长，两个波前才刚接触',
+            '两个波谷恰好重合，中间的向下位移加倍',
+            '两个波包完全重叠，位移等大反向',
+          ][i],
+          i,
+          195
+        )
+      )
+    },
+    [
+      [
+        '看波前',
+        String.raw`每列波在 $T/4$ 内只走 $\lambda/4$，中间还隔 $\lambda/2$。到 $T/2$ 时，两列波各走 $\lambda/2$，前端刚好相遇。`,
+      ],
+      [
+        '看重叠区',
+        '到 $3T/4$，两段波的波谷在中间重合。每段在那里都贡献 $-A$，合位移为 $-2A$。其他不重叠的部分保留各自的波形。',
+      ],
+      [
+        '逐点相加',
+        '到 $T$，两列波各走一个波长。它们完全重合，各点合位移都为零。这只是一个瞬间，此后两列波仍各自向前传播。',
+      ],
+    ],
+    208
+  )
+  function echoBoat(x, y) {
+    return g(
+      x,
+      y,
+      area(
+        [
+          [-46, -11],
+          [51, -11],
+          [36, 6],
+          [-33, 6],
+        ],
+        ink
+      ) +
+        area(
+          [
+            [-38, -8],
+            [44, -8],
+            [34, 2],
+            [-32, 2],
+          ],
+          teal
+        ) +
+        panel(-27, -33, 47, 22, 'azure') +
+        r(-19, -28, 11, 8, ice) +
+        r(-4, -28, 16, 8, ice) +
+        panel(-35, -38, 59, 5, 'sand') +
+        panel(-17, -47, 4, 9, 'ochre') +
+        r(-11, 6, 22, 4, edge)
+    )
+  }
+  examFigure(
+    'P2023-广东-4',
+    '渔船的回声探测器发出超声波，探测水下鱼群和障碍物',
+    (i) => {
+      if (i === 1)
+        return (
+          panel(88, 80, 187, 39, 'slate') +
+          brace(88, 68, 275, '约 1 m', edge, -20) +
+          [40, 50, 60, 70].map((x) => l(x, 67, x, 133, blue, 2.3)).join('') +
+          arrow(24, 97, 77, 97, blue) +
+          t(182, 105, '障碍物', white, 15) +
+          label(178, 156, '障碍物约为 1000 个波长', teal) +
+          note('入射波示意，波长远小于障碍物尺寸', i, 192)
+        )
+      if (i === 2)
+        return (
+          r(29, 92, 302, 70, ice) +
+          l(29, 92, 331, 92, blue, 2) +
+          compressionStrip(107, 49, 205, 4, teal) +
+          compressionStrip(107, 125, 205, 1, blue) +
+          label(66, 54, '空气', teal) +
+          label(66, 131, '水', blue) +
+          label(201, 26, '短波长', teal) +
+          label(201, 156, '长波长', blue) +
+          note('同一频率的声音，波长随波速改变', i, 192)
+        )
+      return (
+        r(14, 72, 332, 93, ice) +
+        l(14, 72, 346, 72, sea, 2) +
+        echoBoat(98, 68) +
+        rep(3, (j) => arc(98, 81, 13 + j * 13, 48, 132, blue, 2.2)) +
+        rep(3, (j) =>
+          g(
+            88 + j * 36,
+            144 - (j % 2) * 13,
+            area(
+              [
+                [-9, 0],
+                [-16, -6],
+                [-16, 6],
+              ],
+              teal
+            ) +
+              ellipse(0, 0, 11, 5.4, mint, edge, 1.4) +
+              dot(5, -1, 1.5, ink)
+          )
+        ) +
+        label(243, 54, '1.5 MHz', edge, 16) +
+        label(252, 115, '1500 m/s', blue, 16) +
+        note('比较声波在水中和空气中的传播', i, 192)
+      )
+    },
+    [
+      [
+        '先换算单位',
+        String.raw`$1.5\ \mathrm{MHz}=1.5\times10^6\ \mathrm{Hz}$。水中波长为 $1500/(1.5\times10^6)=10^{-3}\ \mathrm m$，仅 1 毫米，遇到米级障碍物时衍射不明显。`,
+      ],
+      [
+        '过介质分界面',
+        '声波传入空气后，频率仍由声源决定，声速减小，故波长变短。若目标与探测器有沿连线方向的相对运动，回声频率也会发生变化。',
+      ],
+    ],
+    205
+  )
+  examFigure(
+    'P2023-浙江（1月）-6',
+    '耳膜接收到的噪声信号随时间变化的图线',
+    (i) => {
+      const { axes, trace, X, lineAt, mark } = chart({
+        x: 49,
+        w: 225,
+        y: 102,
+        h: 92,
+        hi: 12.5,
+        vLabel: 'y',
+        hLabel: 't/ms',
+        yt: [
+          [-1, '−A'],
+          [1, 'A'],
+        ],
+        xt: [0, 5, 10],
+        below: true,
+      })
+      return (
+        axes +
+        trace((q) => sin((pi * q) / 5), 0, 12.5, blue) +
+        (i === 2
+          ? trace((q) => -sin((pi * q) / 5), 0, 12.5, brick, 2.5, 125, '6 4') +
+            l(X(0), 102, X(12.5), 102, teal, 3.2) +
+            label(127, 27, '蓝色为噪声', blue) +
+            label(265, 27, '红色为抵消声', brick)
+          : i === 1
+            ? brace(X(0), 41, X(10), '10 ms', teal, -16) + mark(0, 0, brick, 4) + mark(10, 0, brick, 4)
+            : lineAt(0, 1, 2.5, 1) +
+              lineAt(0, -1, 7.5, -1) +
+              arc(314, 42, 20, 180, 360, ink, 4) +
+              panel(292, 39, 9, 20, 'iris') +
+              panel(327, 39, 9, 20, 'iris') +
+              label(171, 26, '耳膜上的噪声振动', blue)) +
+        note(
+          [
+            '时间单位为毫秒，振幅记为 A',
+            '连续两次向正方向过零点，读一个周期',
+            '同频、等幅、反相时，合位移始终为零',
+          ][i],
+          i,
+          194
+        )
+      )
+    },
+    [
+      [
+        '读出频率',
+        String.raw`相邻两次同向过零的时间差为 $10\ \mathrm{ms}=0.010\ \mathrm s$。因此频率 $f=100\ \mathrm{Hz}$，声波在空气中的波长为 $340/100=3.4\ \mathrm m$。`,
+      ],
+      [
+        '对准耳膜处的相位',
+        String.raw`要让噪声在耳膜上尽量被抵消，两列波到达耳膜时需有相同的频率和振幅，且相位相差 $\pi$ 的奇数倍，正、负位移随时相消。`,
+      ],
+    ],
+    207
+  )
+  examFigure(
+    'P2023-浙江（6月）-11',
+    '声波从 T 处分入两个支管，在 O 处重新汇合',
+    (i) => {
+      if (i === 2) {
+        const row = (y, reverse) =>
+          r(67, y - 11, 144, 22, blue) +
+          arrow(211, y, reverse ? 163 : 259, y, brick, 3, 10) +
+          brace(67, y + 19, reverse ? 163 : 259, reverse ? '合振幅 2 份' : '合振幅 4 份', teal, 20) +
+          label(35, y + 4, reverse ? '反相' : '同相', edge) +
+          t(105, y + 5, '3 份', white, 13) +
+          label(277, y - 13, '1 份', brick)
+        return row(41, false) + row(123, true) + note('声强之比 4 ∶ 1，合振幅之比 2 ∶ 1', i, 195)
+      }
+      const u = 244 + 45 * i
+      const route = 'M122 60H' + u + ' a32 32 0 0 1 0 64H122 a32 32 0 0 1 0 -64Z'
+      return (
+        p(route, edge, 14) +
+        p(route, ice, 10) +
+        l(183, 34, 183, 60, edge, 13) +
+        l(183, 124, 183, 154, edge, 13) +
+        l(183, 33, 183, 63, ice, 9) +
+        l(183, 121, 183, 155, ice, 9) +
+        label(183, 23, 'T') +
+        label(183, 174, 'O') +
+        label(45, 96, 'B 管', blue) +
+        label(u + 7, 96, 'A 管', teal) +
+        (i
+          ? l(244, 40, 244, 143, gray, 1.25, '5 4') +
+            [40, 146].map((y) => arrow(244, y, 289, y, brick) + label(300, y + 4, 'd', brick)).join('') +
+            label(175, 98, 'd = 15 cm', brick)
+          : arrow(164, 60, 121, 60, blue) +
+            arrow(201, 60, 241, 60, teal) +
+            label(178, 99, '两支管等长', edge)) +
+        note(i ? 'A 管右移 d，上、下两段各增加 d' : '同一声源分成两路，等长时声强为 400 个单位', i, 195)
+      )
+    },
+    [
+      [
+        '计算声程差',
+        String.raw`将弯管 A 向右拉 $d$，两段直管各增加 $d$。第一次出现最弱声时，$2d=\lambda/2$，所以 $\lambda=4d=60\ \mathrm{cm}$。`,
+      ],
+      [
+        '把强度比开方',
+        '强度与合振幅的平方成正比。强度比 $400:100$ 对应合振幅比 $2:1$。设两振幅 $a>b$，则 $(a+b)/(a-b)=2$，解得 $a:b=3:1$。',
+      ],
+    ],
+    208
+  )
+
+  examFigure(
+    'P2023-湖南-3',
+    '同相起振的 A、B、C 三个波源及接收点 D，右图为各波源的振动图像',
+    (i) => {
+      const triangle = (x, y, u, paths = false) => {
+        const a = x - 4 * u,
+          b = x + 4 * u,
+          z = y - 3 * u
+        return (
+          l(a, y, b, y, edge) +
+          l(x, y, x, z, teal, 2.4) +
+          poly(
+            [
+              [x - 9, y],
+              [x - 9, y - 9],
+              [x, y - 9],
+            ],
+            gray,
+            1.2
+          ) +
+          (paths
+            ? poly(
+                [
+                  [a, y],
+                  [x, z],
+                  [b, y],
+                ],
+                blue
+              ) +
+              label((a + x) / 2 - 10, (y + z) / 2 - 4, '5 m', blue) +
+              label((x + b) / 2 + 10, (y + z) / 2 - 4, '5 m', blue)
+            : '') +
+          [a, x, b].map((q, k) => pin(q, y, k === 1 ? teal : blue, 5) + label(q, y + 22, 'ACB'[k])).join('') +
+          pin(x, z, brick, 5) +
+          label(x, z - 10, 'D', brick) +
+          label(x + 21, (y + z) / 2 + (paths ? 8 : -5), '3 m', teal) +
+          [x - 2 * u, x + 2 * u].map((q) => label(q, y - 8, '4 m', edge)).join('')
+        )
+      }
+      if (i === 3)
+        return (
+          label(180, 25, 't = 6 s 时，各列波在 D 点的位移', ink) +
+          dash(20, 101, 226, 101, gray) +
+          [
+            ['A', 2],
+            ['B', 2],
+            ['C', -2],
+          ]
+            .map(([q, v], j) => {
+              const x = 48 + j * 74
+              return (
+                arrow(x, 101, x, 101 - 21 * v, v > 0 ? blue : brick, 3.5, 10) +
+                label(x, 103 - 28 * v, (v > 0 ? '+2' : '−2') + ' cm', v > 0 ? blue : brick) +
+                label(x, 178, q, ink)
+              )
+            })
+            .join('') +
+          split(240, 47, 123) +
+          dash(252, 101, 338, 101, teal) +
+          arrow(295, 101, 295, 59, teal, 4, 10) +
+          label(295, 47, '+2 cm', teal) +
+          label(295, 177, '合位移', teal) +
+          note('比较 1 s 和 3 s 的波源位移，再带符号相加', i, 202)
+        )
+      if (i === 1)
+        return (
+          triangle(115, 142, 23, true) +
+          label(276, 42, '波速 1 m/s', teal) +
+          label(285, 86, 'C 先到', teal) +
+          label(285, 108, '3 s', teal, 17) +
+          label(286, 142, 'A、B 后到', blue) +
+          label(285, 166, '5 s', blue, 17) +
+          note('先用传播距离筛出已经到达的波', i, 202)
+        )
+      const { axes, trace, X, Y, lineAt, mark } = chart({
+        x: i ? 55 : 208,
+        y: 100,
+        w: i ? 226 : 85,
+        h: i ? 101 : 84,
+        hi: 4,
+        top: 2,
+        bottom: -2,
+        xt: i ? [0, 1, 1.5, 2, 3, 4] : [0, 2, 4],
+        yt: [-2, 2],
+        vLabel: 'y/cm',
+        hLabel: 't/s',
+        below: true,
+      })
+      return (
+        axes +
+        trace((q) => 2 * sin((pi * q) / 2), 0, 4, teal) +
+        (i
+          ? lineAt(1.5, 0, 1.5, sqrt(2)) +
+            mark(1.5, sqrt(2), brick, 5) +
+            arrow(X(1.22), Y(1.9), X(1.81), Y(0.59), brick, 2.5) +
+            label(214, 25, '4.5 s − 3 s = 1.5 s', brick, 15) +
+            label(211, 78, '斜率为负', brick)
+          : triangle(84, 128, 15.5) + label(91, 37, '波长 4 m', edge)) +
+        note(i ? 'D 点此时还在平衡位置上方，正向下运动' : '左图为俯视图，振动方向垂直于该平面', i, 202)
+      )
+    },
+    [
+      [
+        '比较到达时刻',
+        String.raw`波源振动周期为 $4\ \mathrm s$，波速 $v=\lambda/T=1\ \mathrm{m/s}$。由直角三角形得 $AD=BD=5\ \mathrm m$，比 $CD$ 多 $2\ \mathrm m$，故晚到 $2\ \mathrm s$。`,
+      ],
+      [
+        '把时间退回去',
+        String.raw`在 $4.5\ \mathrm s$，仅 C 的波已传到 D。查波源 C 在 $1.5\ \mathrm s$ 处的图线，此时位移为正，斜率为负，所以 D 沿 $y$ 轴负方向运动。`,
+      ],
+      [
+        '核验三波叠加',
+        String.raw`到 $6\ \mathrm s$，A、B 的波恰好传来各自第 $1\ \mathrm s$ 的波峰，C 传来第 $3\ \mathrm s$ 的波谷。位移相加为 $2+2-2=2\ \mathrm{cm}$。`,
+      ],
+    ],
+    215
+  )
+  function bowShip(x, y) {
+    return g(
+      x,
+      y,
+      panel(-64, -64, 43, 29, 'slate') +
+        panel(-71, -61, 57, 9, 'sand') +
+        r(-60, -47, 31, 7, ice) +
+        l(-48, -79, -48, -65, ink, 3) +
+        l(-55, -76, -41, -76, ink, 2.5) +
+        rep(4, (j) => panel(-10 + 23 * j, -48, 23, 14, ['ochre', 'jade', 'clay', 'azure'][j])) +
+        area(
+          [
+            [-86, -34],
+            [106, -34],
+            [89, 5],
+            [76, 22],
+            [-65, 22],
+          ],
+          ink
+        ) +
+        area(
+          [
+            [-81, -31],
+            [101, -31],
+            [89, -3],
+            [-72, -3],
+          ],
+          blue
+        ) +
+        area(
+          [
+            [-72, 1],
+            [87, 1],
+            [74, 18],
+            [-65, 18],
+          ],
+          brick
+        ) +
+        rep(4, (j) => r(-61 + 14 * j, -22, 7, 7, ice)) +
+        ellipse(91, 15, 23, 9, brick, ink, 2) +
+        r(67, 8, 24, 10, brick) +
+        r(97, 10, 9, 3, peach)
+    )
+  }
+  examFigure(
+    'P2023-辽宁-8',
+    '船首和水下球鼻艏在设计航速下各激起一列波',
+    (i) => {
+      if (i === 2) {
+        const film =
+          r(15, 81, 154, 34, ice) +
+          l(15, 81, 169, 81, teal, 2) +
+          l(15, 115, 169, 115, teal, 2) +
+          arrow(26, 39, 65, 81, ink) +
+          arrow(65, 81, 104, 39, blue) +
+          arrow(65, 81, 82, 115, teal) +
+          arrow(82, 115, 99, 81, teal) +
+          arrow(99, 81, 138, 39, blue) +
+          label(133, 103, '薄膜', edge) +
+          label(87, 156, '两束反射光', blue)
+        const fork =
+          l(239, 47, 239, 98, edge, 7) +
+          l(275, 47, 275, 98, edge, 7) +
+          arc(257, 98, 18, 0, 180, edge, 7) +
+          l(257, 116, 257, 138, edge, 7) +
+          rep(
+            3,
+            (j) =>
+              arc(239, 64, 13 + 13 * j, 115, 245, teal, 1.8) + arc(275, 64, 13 + 13 * j, -65, 65, blue, 1.8)
+          ) +
+          label(258, 156, '音叉两臂发声', edge)
+        return film + split(180, 20, 148) + fork + note('两列波在同一位置叠加，可加强或减弱', i, 190)
+      }
+      if (i === 1)
+        return (
+          [46, 102, 151]
+            .map(
+              (y, j) =>
+                dash(108, y, 331, y, gray) +
+                bandWave(108, 331, y, [22, 17, 5][j], 2, j === 1 ? pi : 0, [blue, brick, teal][j], 2.5) +
+                label(55, y + 4, ['船首波', '球鼻艏波', '合成波'][j], [blue, brick, teal][j])
+            )
+            .join('') +
+          l(136, 19, 136, 166, edge, 1.15, '4 5') +
+          note('同一位置的波峰与波谷叠加，起伏减小', i, 190)
+        )
+      return (
+        r(13, 102, 334, 71, ice) +
+        l(13, 102, 347, 102, sea, 1.6) +
+        bowShip(110, 102) +
+        bandWave(202, 344, 102, 23, 1.35, 0, blue) +
+        bandWave(202, 344, 102, 18, 1.35, pi, brick, 2.1, '6 4') +
+        vec(149, 45, 237, 45, '航行方向', 193, 31, teal) +
+        l(205, 119, 241, 146, brick, 1.7) +
+        label(268, 157, '球鼻艏', brick) +
+        label(288, 64, '船首波', blue) +
+        note('比较设计航速下两处激起的波形', i, 190)
+      )
+    },
+    [
+      [
+        '把波形上下对齐',
+        '船首波峰附近恰好是另一列波的波谷。两列波在这里的位移方向相反，叠加后水面起伏变小，有助于减小兴波阻力。',
+      ],
+      [
+        '寻找相同机制',
+        '肥皂膜前、后表面的反射光互相干涉，呈现彩色条纹。音叉两臂发出的声波也会干涉，在不同位置听到的声音强弱不同。筷子看似弯折是折射，汽笛音调改变是多普勒效应。',
+      ],
+    ],
+    203
+  )
+  examFigure(
+    'P2024-江西-6',
+    '超声探头先接收到机翼表面的回波，随后接收到内部缺陷的回波',
+    (i) => {
+      const material =
+        r(97, 32, 238, 115, ice) +
+        l(97, 32, 97, 147, ink, 2.6) +
+        panel(37, 65, 60, 48, 'slate') +
+        panel(257, 60, 11, 57, 'sand') +
+        label(67, 55, '探头', edge) +
+        label(262, 47, '缺陷', ink) +
+        arrow(97, 73, 256, 73, blue) +
+        arrow(256, 104, 97, 104, brick) +
+        brace(97, 133, 257, 'd', ink, 23) +
+        label(177, 57, '去', blue) +
+        label(177, 122, '回', brick)
+      if (i === 2)
+        return (
+          material +
+          label(182, 22, 'v = 6300 m/s', edge) +
+          label(290, 159, '2d = 9.45 mm', teal) +
+          note('额外路程为深度的两倍', i, 191)
+        )
+      if (i === 1) {
+        const { axes, trace, mark, lineAt } = chart({
+          x: 43,
+          w: 240,
+          y: 103,
+          h: 96,
+          lo: 1.4,
+          hi: 1.8,
+          xt: [1.4, 1.5, 1.6, 1.7, 1.8],
+          below: true,
+          hLabel: 't/μs',
+          vLabel: 'y',
+        })
+        return (
+          axes +
+          trace((t) => sin(10 * pi * t), 1.4, 1.8, blue) +
+          trace((t) => -sin(10 * pi * t), 1.5, 1.8, brick, 2.4, 125, '5 4') +
+          lineAt(1.55, -1, 1.55, 1) +
+          mark(1.55, 1, brick) +
+          mark(1.55, -1, blue) +
+          label(122, 26, '表面回波', blue) +
+          label(250, 26, '缺陷回波', brick) +
+          note('时差为 7.5 个周期，第二个回波与第一个反相', i, 191)
+        )
+      }
+      function echo(y, start, name, color) {
+        const { axes, trace } = chart({
+          x: 107,
+          w: 163,
+          y,
+          h: 42,
+          lo: start,
+          hi: start + 0.3,
+          xt: [start, start + 0.2],
+          below: true,
+          vLabel: '',
+          hLabel: 't/μs',
+        })
+        return (
+          axes +
+          trace((t) => sin((t - start) * 10 * pi), start, start + 0.3, color) +
+          label(55, y + 4, name, color)
+        )
+      }
+      return (
+        echo(47, 0, '表面', blue) + echo(128, 1.5, '缺陷', brick) + note('两个回波的时间轴起点不同', i, 191)
+      )
+    },
+    [
+      [
+        '对齐时间轴',
+        String.raw`两次同向过零间隔 $0.20\ \mu\mathrm s$。后一个回波晚到 $1.5\ \mu\mathrm s$，是 $7.5$ 个周期，且起振方向相同，故重叠时振动减弱。`,
+      ],
+      [
+        '分清往返路程',
+        String.raw`到缺陷再返回，超声波多传播 $2d$。由 $2d=v\Delta t=6300\times1.5\times10^{-6}\ \mathrm m$，得 $d=4.725\ \mathrm{mm}$。`,
+      ],
+    ],
+    204
+  )
+
+  examFigure(
+    'P2024-浙江（1月）-15',
+    '波源 P 恰在波峰，进入另一种介质的波峰线经过 R、S 两点',
+    (i) => {
+      const x = 128,
+        u = 24,
+        y = 129,
+        b = y - 4 * u,
+        r0 = x + 3 * u,
+        h = y + u * sqrt(2)
+      const crest = curve(
+        (q) => {
+          const left = 5 - 4 / sqrt(1 - q * q)
+          return [x + u * ((4 * q) / sqrt(1 - q * q) + 2 * q * left), y + u * sqrt(2 - 4 * q * q) * left]
+        },
+        -0.6,
+        0.6,
+        teal,
+        2.7
+      )
+      const axes =
+        r(17, y, 324, 63, ice) +
+        arrow(16, y, 326, y, ink, 1.8, 7) +
+        arrow(x, 182, x, 12, ink, 1.8, 7) +
+        label(336, y + 4, 'x') +
+        label(109, 21, 'y') +
+        label(37, 43, 'Ⅰ · v', edge) +
+        label(48, 182, 'Ⅱ · √2v', blue)
+      const points =
+        pin(x, b, brick, 4.5) +
+        label(172, b + 3, 'P (0, 4λ)', brick) +
+        label(x - 13, y - 6, 'O') +
+        pin(x, h, teal, 4) +
+        label(x + 3, h + 19, 'S', teal) +
+        pin(r0, y, teal, 4.5) +
+        label(r0 + 11, y - 6, 'R', teal)
+      const ray =
+        arrow(x, b, r0, y, blue) +
+        pointer(r0, y, 76, 32.03, blue) +
+        dash(r0, y, r0, 185, edge) +
+        arc(r0, y, 27, 32.03, 90, brick, 2) +
+        label(221, 169, 'α', brick, 16)
+      return (
+        axes +
+        crest +
+        (i === 1
+          ? arrow(x, b, x, y, blue, 3) +
+            arrow(x, y, x, h, teal, 3) +
+            dim(89, b, 89, y, gray) +
+            label(68, 88, '4λ', blue) +
+            label(265, 69, '过界频率不变', edge) +
+            label(264, 97, 'λ₂ = √2 λ', teal, 17) +
+            label(290, 168, 'OS = λ₂', teal, 16)
+          : ray +
+            (i
+              ? poly(
+                  [
+                    [x, b],
+                    [x, y],
+                    [r0, y],
+                  ],
+                  teal,
+                  2.7
+                ) +
+                label(x - 23, 85, '4λ', teal, 15) +
+                label(x + 36, 120, '3λ', teal, 15) +
+                label(186, 75, '5λ', blue, 15) +
+                label(269, 57, '入射角 θ', edge) +
+                label(270, 85, 'sin θ = 3/5', blue, 15) +
+                arc(x, b, 34, 53.13, 90, blue, 2) +
+                label(x + 14, b + 50, 'θ', blue)
+              : pin(x + 1.5 * u, y, edge) +
+                label(x + 1.5 * u, y - 9, 'M') +
+                label(224, 83, '法线', edge) +
+                dash(r0, 61, r0, y, edge))) +
+        points +
+        note(
+          ['介质 Ⅱ 中仅有一条波峰线', '波峰沿法线进入下方后恰好前进一个波长', '折射角和入射角都从法线量起'][
+            i
+          ],
+          i,
+          212
+        )
+      )
+    },
+    [
+      [
+        '沿法线数波长',
+        String.raw`过界时频率仍为 $v/\lambda$，下方波长为 $\sqrt2\lambda$。当前 P 在波峰，O 距 P 四个波长，也正逢波峰。下方唯一的波峰比它早到一个周期，故 $y_S=-\sqrt2\lambda$。`,
+      ],
+      [
+        '补直角三角形',
+        String.raw`到 R 的波峰也比到 O 的早出发一个周期，故 $PR=5\lambda$，由勾股定理得 $OR=3\lambda$。用 $\sin\alpha/\sin\theta=v_2/v_1$，得 $\sin\alpha=3\sqrt2/5$。`,
+      ],
+    ],
+    225
+  )
+  examFigure(
+    'P2024-浙江（6月）-11',
+    '两列简谐波同时发出，接收点 M 的位移随时间先后出现两段振幅',
+    (i) => {
+      if (i === 2) {
+        const { axes, trace, mark, lineAt } = chart({
+          x: 48,
+          w: 235,
+          y: 94,
+          h: 112,
+          lo: 7,
+          hi: 9,
+          top: 3,
+          bottom: -3,
+          xt: [7, 7.5, 8, 8.5, 9],
+          yt: [-3, -1, 2],
+          below: true,
+          hLabel: 't/s',
+          vLabel: 'x/cm',
+        })
+        return (
+          axes +
+          lineAt(7.5, -3, 7.5, 2) +
+          [
+            [-3, blue, '5 4'],
+            [2, brick, '5 4'],
+            [-1, teal, 'none'],
+          ]
+            .map(
+              ([h, c, d]) => trace((t) => h * sin(pi * (t - 7)), 7, 9, c, 2.5, 120, d) + mark(7.5, h, c, 4)
+            )
+            .join('') +
+          label(104, 22, '先到', blue) +
+          label(184, 22, '后到', brick) +
+          label(269, 22, '合振动', teal) +
+          note('7.5 s 时，−3 cm 加上 2 cm 得到 −1 cm', i, 193)
+        )
+      }
+      const { axes, X, trace, lineAt, mark } = chart({
+        x: 40,
+        w: 245,
+        y: 99,
+        h: 106,
+        hi: 9,
+        top: 3,
+        bottom: -3,
+        xt: [0, 4, 5, 6, 7, 8, 9],
+        yt: [-3, 1, 3],
+        hLabel: 't/s',
+        vLabel: 'x/cm',
+        below: true,
+      })
+      return (
+        axes +
+        l(X(0), 99, X(4), 99, teal, 2.8) +
+        trace((t) => 3 * sin(pi * t), 4, 7, blue) +
+        trace((t) => sin(pi * t), 7, 9, teal, 2.8) +
+        lineAt(0, 3, 4.5, 3) +
+        lineAt(0, 1, 8.5, 1) +
+        (i
+          ? brace(X(4), 35, X(7), '3 s', brick, -12) +
+            mark(4, 0, brick, 4) +
+            mark(7, 0, brick, 4) +
+            arrow(X(4), 99, X(4.17), 69, brick) +
+            arrow(X(6.87), 75, X(7), 99, brick) +
+            label(88, 131, '先向上起振', blue)
+          : label(176, 22, '两路相差 6 m', edge)) +
+        note(i ? '4 s 开始振动，7 s 振幅变小' : '图中显示的是 M 点的合振动', i, 193)
+      )
+    },
+    [
+      [
+        '找出两个时刻',
+        String.raw`第一列波在 $4\ \mathrm s$ 到达，使 M 沿正方向起振。第二列晚到 $3\ \mathrm s$，故 $v=6/3=2\ \mathrm{m/s}$。从第一段读出 $T=2\ \mathrm s$，得 $\lambda=4\ \mathrm m$。`,
+      ],
+      [
+        '分解合振动',
+        String.raw`在 $7\ \mathrm s$ 过零时第一列使 M 往负方向运动。叠加后仍向负方向运动，振幅却从 $3\ \mathrm{cm}$ 降至 $1\ \mathrm{cm}$。后到的波沿正方向起振，振幅为 $2\ \mathrm{cm}$。`,
+      ],
+    ],
+    206
+  )
+  function radarRoad(x, y, depart = false, answer = false) {
+    return g(
+      x,
+      y,
+      rail(0, 6, 304, 9) +
+        panel(12, -41, 13, 47, 'slate') +
+        panel(5, -56, 32, 20, 'jade') +
+        r(32, -52, 5, 12, ice) +
+        auto(235, 6, 'azure', 1.04) +
+        (depart ? arrow(196, -51, 269, -51, blue) : arrow(269, -51, 196, -51, teal)) +
+        rep(answer ? 3 : 4, (k) => arc(37, -46, 18 + 20 * k, -12, 31, blue, 1.65)) +
+        (answer
+          ? rep(depart ? 3 : 6, (k) => arc(193, -23, 24 + k * (depart ? 32 : 13), 171, 196, brick, 1.65)) +
+            label(112, -52, depart ? '回波频率较低' : '回波频率较高', brick)
+          : '')
+    )
+  }
+  examFigure(
+    'P2025-广东-1',
+    '路旁测速装置向行驶中的汽车发出信号',
+    (i) => {
+      if (i === 1) {
+        const { axes, trace, mark, X, lineAt } = chart({
+          x: 57,
+          w: 216,
+          y: 88,
+          h: 107,
+          hi: 2.3,
+          top: 1,
+          bottom: 0,
+          hLabel: '频率',
+          vLabel: '振幅',
+        })
+        const response = (u) => 0.135 / sqrt((1 - u * u) ** 2 + 0.135 ** 2 * u * u)
+        return (
+          axes +
+          trace(response, 0, 2.3, blue, 2.6) +
+          lineAt(1, 0, 1, 1) +
+          mark(1, 1, brick, 4.5) +
+          label(X(1), 163, '固有频率', brick) +
+          label(241, 54, '弱阻尼示意', edge) +
+          note('驱动力频率接近固有频率时，振幅显著增大', i, 192)
+        )
+      }
+      if (i === 2)
+        return (
+          radarRoad(27, 83, false, true) +
+          radarRoad(27, 166, true, true) +
+          note('比较发射频率和回波频率可测车速', i, 192)
+        )
+      return (
+        radarRoad(27, 130) +
+        label(98, 36, '测速装置', edge) +
+        label(263, 58, '车辆靠近', teal) +
+        l(60, 42, 47, 74, gray, 1.65) +
+        note('观察汽车运动对接收信号的影响', i, 192)
+      )
+    },
+    [
+      [
+        '先辨认共振条件',
+        '固有频率由系统本身决定。阻尼较小时，驱动力频率接近固有频率，受迫振动的振幅显著增大。仅增大驱动力，无法保证发生共振。',
+      ],
+      [
+        '比较靠近和远离',
+        '车辆靠近测速仪时，回波频率高于发射频率，远离时则低于发射频率。沿行车方向测量，利用这种多普勒频移可推算车速。',
+      ],
+    ],
+    205
+  )
+
+  examFigure(
+    'P2025-广西-13',
+    '同一时刻两种纯音各自在介质中的位移分布，均沿 x 轴正方向传播',
+    (i) => {
+      const { axes, X, trace, mark, lineAt } = chart({
+        x: 44,
+        w: 239,
+        y: 100,
+        h: i === 2 ? 113 : 100,
+        hi: 2,
+        top: i === 2 ? 2 : 1,
+        bottom: i === 2 ? -2 : -1,
+        hLabel: 'x/m',
+        vLabel: 'y/μm',
+        xt: [0, 0.5, 1, 1.5, 2],
+        yt: i === 2 ? [-2, 2] : [-1, 1],
+        below: true,
+      })
+      if (i === 2)
+        return (
+          axes +
+          trace((q) => cos(4 * pi * q) + cos(2 * pi * q)) +
+          brace(X(0), 31, X(1), '1 m', teal, -12) +
+          [0, 1, 2].map((q) => mark(q, 2, brick, 4)).join('') +
+          label(249, 25, '合成波形', teal) +
+          note('整个图样沿传播方向前进 1 m 后重现', i, 201)
+        )
+      if (i === 1) {
+        const { axes, trace, mark, lineAt, X } = chart({
+          x: 47,
+          w: 244,
+          y: 98,
+          h: 100,
+          hi: 0.5,
+          hLabel: 'x/m',
+          vLabel: 'y/μm',
+          xt: [0, 0.125, 0.25, 0.375, 0.5],
+          yt: [-1, 1],
+          below: true,
+        })
+        return (
+          axes +
+          trace((q) => cos(4 * pi * q), 0, 0.5, blue) +
+          trace((q) => cos(2 * pi * q), 0, 0.5, brick, 2.4, 100, '5 4') +
+          lineAt(0.375, 1, 0.375, -1) +
+          mark(0.375, 0, blue, 4) +
+          mark(0.375, -1 / sqrt(2), brick, 4) +
+          label(X(0.375), 29, '0.375 m', edge) +
+          label(227, 82, '0', blue) +
+          dash(X(0.375), 133, 265, 119, edge) +
+          label(294, 122, '−√2/2', brick) +
+          note('先固定横坐标，再把两个纵坐标相加', i, 201)
+        )
+      }
+      return (
+        axes +
+        trace((q) => cos(4 * pi * q), 0, 2, blue, 2.3, 200) +
+        trace((q) => cos(2 * pi * q), 0, 2, brick, 2.4, 140, '5 4') +
+        label(125, 27, '纯音甲', blue) +
+        label(230, 27, '纯音乙', brick) +
+        note('两个波形共用横轴，每列波的振幅都为 1 μm', i, 201)
+      )
+    },
+    [
+      [
+        '局部放大读位移',
+        String.raw`相邻波峰间距分别是 $0.5\ \mathrm m$ 和 $1\ \mathrm m$。原点有两个波峰，合位移 $2\ \mu\mathrm m$。在 $0.375\ \mathrm m$ 处，分别走了 $3/4$ 和 $3/8$ 个波长，位移之和为 $0+\cos(3\pi/4)=-\sqrt2/2$，单位为微米。`,
+      ],
+      [
+        '找最小重复间距',
+        String.raw`要两列波同时回到原来的状态，较短的一列要前进两个波长，较长的一列只需一个波长。共同前进 $1\ \mathrm m$ 用时 $T=1/340\ \mathrm s$，就是合成波的周期。`,
+      ],
+    ],
+    214
+  )
+  examFigure(
+    'P2025-浙江（1月）-12',
+    '两个波源分处不同介质，横坐标 6 米处为分界面',
+    (i) => {
+      const X = (q) => 30 + 23.5 * q
+      function row(y, ticks) {
+        return (
+          r(30, y - 15, 141, 30, ice) +
+          r(171, y - 15, 141, 30, fog) +
+          l(171, y - 25, 171, y + 22, gray, 1.5, '3 3') +
+          arrow(25, y, 324, y, ink, 1.7, 7) +
+          label(340, y + 5, 'x') +
+          ticks
+            .map(
+              (q) =>
+                pin(X(q), y, q === 8.4 ? brick : q >= 6 ? teal : blue, 4) +
+                label(X(q), y + 35, String(q), ink, 13)
+            )
+            .join('') +
+          label(29, y - 23, 'S₁', blue) +
+          label(314, y - 23, 'S₂', teal)
+        )
+      }
+      if (i === 3)
+        return (
+          row(108, [0.2, 3, 5.8, 12]) +
+          rep(15, (j) => pin(X(0.2 + 0.4 * j), 108, brick, 3.6)) +
+          brace(X(0), 60, X(6), '左侧共 15 个加强点', brick, -20) +
+          label(219, 73, '边界 x = 6 m', edge) +
+          label(182, 170, '相邻加强点间距 0.4 m', teal) +
+          note('从 x = 3 m 向两侧各数 7 个，都在开区间内', i, 205)
+        )
+      if (i === 2)
+        return (
+          row(122, [0, 6, 8.4, 12]) +
+          arrow(30, 71, 171, 71, blue, 3) +
+          arrow(171, 71, X(8.4), 71, teal, 3) +
+          arrow(312, 71, X(8.4), 71, brick, 3) +
+          dash(X(8.4), 70, X(8.4), 120, brick) +
+          label(98, 52, '0.15 s', blue) +
+          label(192, 52, '0.04 s', teal) +
+          label(275, 52, '0.06 s', brick) +
+          label(176, 25, 'S₁ 的波要跨过分界面', edge) +
+          note('两路用时相差 0.13 s，等于 6.5 个周期', i, 205)
+        )
+      if (i === 1)
+        return (
+          row(76, [0, 4, 6, 12]) +
+          arrow(30, 76, X(4), 76, blue, 3) +
+          arrow(312, 76, X(6), 76, teal, 3) +
+          label(102, 45, '40 m/s', blue) +
+          label(224, 45, '60 m/s', teal) +
+          bandWave(30, 171, 148, 13, 7.5, 0, blue, 1.9) +
+          bandWave(171, 312, 148, 13, 5, pi, teal, 1.9) +
+          label(96, 181, 'λ₁ = 0.8 m', blue) +
+          label(240, 181, 'λ₂ = 1.2 m', teal) +
+          note('两种介质中波速不同，振动周期相同', i, 205)
+        )
+      const { axes, trace } = chart({
+        x: 53,
+        y: 138,
+        w: 197,
+        h: 48,
+        hi: 4,
+        top: 5,
+        bottom: -5,
+        yt: [-5, 5],
+        xt: [0, 1, 2, 3, 4],
+        below: true,
+        hLabel: 't/(10⁻² s)',
+        vLabel: '',
+      })
+      return (
+        row(47, [0, 4, 6, 8.4, 12]) +
+        axes +
+        trace((q) => 5 * sin(pi * q)) +
+        label(329, 106, 'y/cm', edge) +
+        note('t = 0.1 s 时，x = 4 m 和 6 m 处刚开始振动', i, 205)
+      )
+    },
+    [
+      [
+        '由波前求速度',
+        String.raw`波前在 $0.1\ \mathrm s$ 内分别走了 $4\ \mathrm m$ 和 $6\ \mathrm m$。得 $v_1=40\ \mathrm{m/s}$、$v_2=60\ \mathrm{m/s}$。由振动图像读出 $T=0.02\ \mathrm s$，用 $\lambda=vT$ 算两侧的波长。`,
+      ],
+      [
+        '分段求传播时间',
+        String.raw`左边传到 $8.4\ \mathrm m$ 处需 $6/40+2.4/60=0.19\ \mathrm s$，右边只需 $3.6/60=0.06\ \mathrm s$。起振相同，时间差是半周期的奇数倍，故振动减弱。`,
+      ],
+      [
+        '数左侧加强点',
+        String.raw`右边的波到达分界面恰用 $5T$，可把界面看成与左源同相的波源。中点处加强，每移 $0.4\ \mathrm m$，两路的路程差改变一个波长。由 $x=3+0.4n$ 和 $0<x<6$，得 $-7\le n\le7$。`,
+      ],
+    ],
+    218
+  )
+  examFigure(
+    'P2025-湖南-7',
+    'A、B 两个同相波源分别沿 AC、BC 向 C 点传播等幅横波',
+    (i) => {
+      if (i) {
+        const { axes, trace, lineAt, mark } = chart({
+          x: 44,
+          w: 241,
+          y: 101,
+          h: 95,
+          lo: 0.2,
+          hi: 0.8,
+          hLabel: 't/s',
+          vLabel: '位移',
+          xt: [0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8],
+          below: true,
+        })
+        const fn = (t) => sin(5 * pi * (t - 0.3))
+        return (
+          axes +
+          trace(fn, 0.3, i === 1 ? 0.5 : 0.8, blue) +
+          (i === 1
+            ? lineAt(0.4, 0, 0.4, 1) +
+              mark(0.4, 1, brick, 4.5) +
+              label(175, 27, '0.4 s 时达到最大位移', blue) +
+              label(210, 138, '速度为零', teal)
+            : trace((t) => -fn(t), 0.5, 0.8, brick, 2.4, 95, '5 4') +
+              trace((t) => 0, 0.5, 0.8, teal, 3.2) +
+              mark(0.6, 0, teal, 5) +
+              label(97, 28, 'A 单独', blue) +
+              label(183, 28, 'B 单独', brick) +
+              label(273, 28, '合振动', teal)) +
+          note(i === 1 ? '取起振方向为正，0.3 s 时 A 的波先到' : '0.5 s 后，两列波的位移始终等大反向', i, 194)
+        )
+      }
+      return (
+        arrow(28, 146, 233, 146, ink, 1.8, 7) +
+        arrow(47, 165, 47, 18, ink, 1.8, 7) +
+        label(247, 150, 'x/m') +
+        label(26, 19, 'y/m') +
+        arrow(47, 146, 47, 44, blue, 2.5) +
+        arrow(183, 146, 47, 44, brick, 2.5) +
+        pin(47, 146, blue, 5) +
+        pin(183, 146, brick, 5) +
+        pin(47, 44, teal, 5) +
+        label(31, 163, 'A') +
+        label(183, 166, '4') +
+        label(190, 136, 'B') +
+        label(27, 50, '3') +
+        label(68, 42, 'C') +
+        label(263, 49, 'f = 2.5 Hz', edge, 16) +
+        label(263, 85, 'v = 10 m/s', edge, 16) +
+        note('两波源同时从平衡位置向同一方向起振', i, 194)
+      )
+    },
+    [
+      [
+        '第一列先到',
+        String.raw`由 $AC=3\ \mathrm m$、$BC=5\ \mathrm m$ 得到达时刻 $0.3\ \mathrm s$、$0.5\ \mathrm s$。到 $0.4\ \mathrm s$，C 恰振动 $T/4$，位移最大，速度为零，加速度大小最大。`,
+      ],
+      [
+        '两列都到达后',
+        String.raw`波长 $\lambda=v/f=4\ \mathrm m$。两路相差 $2\ \mathrm m$，恰为半波长。两波等幅且持续反相，故从 $0.5\ \mathrm s$ 起振动抵消，$0.6\ \mathrm s$ 时速度为零。`,
+      ],
+    ],
+    207
+  )
+  function crestNet(i) {
+    // Two circular wave families. The branch through unlike crossings has constant path difference.
+    const waves = rep(4, (j) => {
+      const R = 184 + 33 * j,
+        d = j % 2 ? '6 5' : 'none',
+        a = Math.max(30, 175 - sqrt(R * R - 151 * 151))
+      const other = (u) => sqrt(R * R - (u - 175) ** 2) - 121
+      return (
+        curve((u) => [other(u), u], a, 191, blue, 1.85, 90, d) +
+        curve((u) => [u, other(u)], a, 191, teal, 1.85, 90, d)
+      )
+    })
+    const equal = (r) => 27 + sqrt((r * r) / 2 - 148 * 148),
+      Q = equal(217),
+      P = equal(250)
+    if (i === 1)
+      return (
+        waves +
+        pin(Q, Q, brick, 5) +
+        label(Q - 12, Q - 13, '谷', brick) +
+        pin(P, P, teal, 6) +
+        label(P + 15, P - 9, 'P', ink, 16)
+      )
+    if (i === 2) {
+      // Coordinate u measured along the perpendicular bisector in units of one axis.
+      const branch = (u) => {
+        const offset = (16.5 / sqrt(2)) * sqrt(1 + (2 * u * u) / ((296 * 296) / 2 - 16.5 ** 2))
+        return [27 + u + offset, 27 + u - offset]
+      }
+      return (
+        waves +
+        curve(branch, 16, 149, brick, 3, 100, '5 4') +
+        label(66, 31, 'a', brick, 16) +
+        label(201, 172, 'b', brick, 16) +
+        [217, 250]
+          .map((R) => {
+            const offset = ((R + 33) ** 2 - R ** 2) / (4 * 296)
+            const u = sqrt((R * R) / 2 - (148 - offset) ** 2)
+            return pin(27 + u + offset, 27 + u - offset, brick, 5)
+          })
+          .join('')
+      )
+    }
+    return waves
+  }
+  examFigure(
+    'P2025-黑吉辽内-5',
+    '两列同相波的波峰线和波谷线在同一区域交错',
+    (i) =>
+      g(6, -11, crestNet(i)) +
+      (i === 2
+        ? label(283, 50, '峰与谷相遇', brick) +
+          label(282, 95, '两路相差', edge) +
+          label(282, 121, '半个波长', edge) +
+          label(282, 155, '沿线不变', brick)
+        : i === 1
+          ? label(274, 40, '两谷相遇', brick) +
+            label(274, 65, '负位移最大', brick) +
+            label(274, 118, '两峰相遇', teal) +
+            label(274, 144, '正位移最大', teal)
+          : l(220, 43, 261, 43, edge, 2.5) +
+            label(303, 48, '波峰', edge) +
+            l(220, 88, 261, 88, edge, 2.5, '6 5') +
+            label(303, 93, '波谷', edge) +
+            label(275, 145, '两源同相', teal)) +
+      note(
+        ['比较实线、虚线交点处质点的位移', 'P 点要同时落在两条实线上', '曲线 ab 连接同一路程差的峰谷交点'][i],
+        i,
+        201
+      ),
+    [
+      [
+        '检查 P 点',
+        '先分清最大位移的正负。两个波峰相遇给出最大正位移，两个波谷相遇则给出最大负位移。两种交点都是振动加强点。',
+      ],
+      [
+        '沿曲线逐点核对',
+        '同相波源产生的波相遇时，若路程差是半波长的奇数倍，振动减弱。沿图中红色曲线，次序相同的峰谷交点具有相同路程差。若一条候选曲线经过了两峰或两谷的交点，就要排除。',
+      ],
+    ],
+    214
+  )
+
+  // 电磁振荡与测量。元件引线连接到每一匝或极板的实际端点。
+  const flatCoil = (x, y, n = 5, pitch = 15, c = edge, right = false) =>
+    rep(n, (j) => arc(x, y + pitch * (j + 0.5), pitch / 2, right ? -90 : 90, right ? 90 : 270, c, 2.4))
+  function wireCoil(x, y, h = 94, w = 26, n = 5, coreDepth = 0, marked = false) {
+    const depth = Math.min(7, (h / n) * 0.4)
+    const pt = (u) => [x - w * cos(tau * u), y + (h * u) / n + depth * sin(tau * u)]
+    const half = (j, front) =>
+      curve(
+        pt,
+        j + (front ? 0 : 0.5),
+        j + (front ? 0.5 : 1),
+        front ? rust : gray,
+        front ? 2.8 : 1.8,
+        25,
+        front ? 'none' : '4 4'
+      )
+    return (
+      rep(n, (j) => half(j, false)) +
+      (coreDepth ? panel(x - w * 0.52, y + h - coreDepth, w * 1.04, coreDepth + 18, 'slate') : '') +
+      rep(n, (j) => half(j, true)) +
+      (marked ? arrow(...pt(2.18), ...pt(2.32), brick, 3, 10) : '')
+    )
+  }
+  const plates = (x, y, gap = 20, width = 51, c = ink) =>
+    [-1, 1].map((s) => l(x - width / 2, y + (s * gap) / 2, x + width / 2, y + (s * gap) / 2, c, 3.7)).join('')
+  const normalI = (x, y, inward = true, c = ink, z = 8) =>
+    o(x, y, z, white, c, 1.7) +
+    (inward
+      ? l(x - z * 0.48, y - z * 0.48, x + z * 0.48, y + z * 0.48, c, 1.8) +
+        l(x - z * 0.48, y + z * 0.48, x + z * 0.48, y - z * 0.48, c, 1.8)
+      : dot(x, y, z * 0.3, c))
+  function theremin() {
+    return (
+      panel(110, 103, 168, 48, 'ochre') +
+      panel(114, 121, 160, 28, 'slate') +
+      rep(
+        5,
+        (j) =>
+          ball(132 + j * 30, 134, 7, j === 0 ? 'jade' : 'slate') +
+          l(132 + j * 30, 133, 134 + j * 30, 129, white, 1.25)
+      ) +
+      l(132, 105, 235, 105, edge, 3) +
+      l(254, 103, 254, 29, ink, 5) +
+      l(255, 103, 255, 29, line, 1.4) +
+      p('M110 109H39a11 11 0 1 0 0 22H110', ink, 4) +
+      p('M110 109H39a11 11 0 1 0 0 22H110', line, 1.45)
+    )
+  }
+  examFigure(
+    'P2025-上海-5',
+    '特雷门琴的水平天线和竖直天线分别与演奏者的手构成电容器',
+    (i) => {
+      if (i === 1)
+        return (
+          plates(80, 80, 48, 98, edge) +
+          dim(136, 56, 136, 104, teal) +
+          label(81, 44, '手掌', edge) +
+          label(80, 128, '水平天线', edge) +
+          label(151, 86, 'd', teal) +
+          arrow(80, 62, 80, 90, brick, 2.6) +
+          label(90, 160, 'C 与 d 成反比', teal) +
+          split(177, 25, 136) +
+          wireCoil(256, 52, 73, 31, 5) +
+          label(261, 28, '恰好放完电', ink) +
+          label(261, 157, '磁场能最大', brick) +
+          note('电荷量为零时，线圈中的电流最大', i, 194)
+        )
+      if (i === 2)
+        return (
+          panel(33, 23, 128, 22, 'azure') +
+          panel(33, 143, 128, 22, 'azure') +
+          panel(33, 83, 128, 22, 'clay') +
+          [39, 159].map((y, j) => t(55, y, 'S', white, 14)).join('') +
+          t(55, 99, 'N', white, 14) +
+          [64, 124]
+            .map(
+              (y, j) =>
+                rep(3, (k) => normalI(79 + k * 26, y, !j, ink)) +
+                arrow(52, 94 + (j ? 13 : -13), 52, j ? 142 : 46, blue, 2.5) +
+                arrow(144, y, 197, y, brick, 2.7)
+            )
+            .join('') +
+          label(180, 98, 'F', brick, 16) +
+          label(272, 39, 'I₀ = 0.71 A', blue, 15) +
+          label(273, 78, 'I有效 ≈ 0.50 A', edge, 15) +
+          label(273, 116, 'ℓ = 0.020 m', edge, 15) +
+          label(273, 156, 'B = 0.50 T', edge, 15) +
+          note('音圈各段的安培力都向右，峰值力用峰值电流', i, 194)
+        )
+      if (i === 3)
+        return (
+          arrow(36, 100, 310, 100, ink, 1.8, 7) +
+          arrow(41, 167, 41, 28, ink, 1.8, 7) +
+          label(321, 104, 'x') +
+          label(27, 31, 'y') +
+          bandWave(41, 289, 100, 57, 1.25, 0, blue, 2.5) +
+          bandWave(41, 289, 100, 38, 1.75, 0, brick, 2.4, '6 4') +
+          label(97, 27, '①', blue, 17) +
+          label(222, 42, '②', brick, 17) +
+          label(261, 164, '同一介质', edge) +
+          note('从①到②，波长变短，振幅变小', i, 194)
+        )
+      return (
+        theremin() +
+        label(75, 66, '水平天线', edge) +
+        l(73, 74, 73, 106, gray, 1.5) +
+        label(186, 42, '竖直天线', edge) +
+        l(221, 39, 252, 48, gray, 1.5) +
+        note('竖直天线控制音调，水平天线控制音量', i, 194)
+      )
+    },
+    [
+      [
+        '手和天线组成电容器',
+        '在近似平行板模型中，手越靠近天线，板间距 $d$ 越小，电容越大。理想 LC 回路中电场能逐渐转化为磁场能。电容器刚放完电时，电压为零，电流大小和磁场能都最大。',
+      ],
+      [
+        '分开计算有效值和峰值',
+        String.raw`图中上侧电流垂直纸面向里，下侧向外，结合径向磁场判得安培力向右。正弦电流有效值 $I_0/\sqrt2\approx0.50\ \mathrm A$。一匝最大安培力 $BI_0\ell=7.1\times10^{-3}\ \mathrm N$。`,
+      ],
+      [
+        '沿横轴比波长',
+        String.raw`A4 音的波长为 $347.6/440=0.79\ \mathrm m$。末问的横轴是位置，②的波长缩短，声速相同，故音调升高。振幅变小，音量减小。按题设，双手分别靠近各自的天线。`,
+      ],
+    ],
+    207
+  )
+  examFigure(
+    'P2025-江苏-5',
+    '开关先接 a 使电容器充电，再拨到 b 连接线圈',
+    (i) => {
+      if (i === 2) {
+        const { axes, trace, mark } = chart({
+          x: 42,
+          w: 246,
+          h: 115,
+          y: 103,
+          hi: 5.5,
+          vLabel: 'i',
+          hLabel: 't',
+        })
+        return (
+          axes +
+          trace((u) => Math.exp(-0.26 * u) * sin(tau * u), 0, 5.5, teal, 2.5, 320) +
+          [-1, 1].map((s) => trace((u) => s * Math.exp(-0.26 * u), 0, 5.5, gray, 1.55, 80, '5 5')).join('') +
+          mark(0, 0, brick, 4) +
+          label(185, 25, '电流振幅逐渐变小', edge) +
+          note('以放电初期的电流方向为正，示意实际振荡', i, 193)
+        )
+      }
+      const { socket, source } = inkCircuit
+      return (
+        poly(
+          [
+            [61, 62],
+            [61, 38],
+            [134, 38],
+          ],
+          edge,
+          2.4
+        ) +
+        flatCoil(61, 62, 4, 17) +
+        poly(
+          [
+            [61, 130],
+            [61, 156],
+            [289, 156],
+            [289, 105],
+          ],
+          edge,
+          2.4
+        ) +
+        source(289, 97, true, 90, false) +
+        poly(
+          [
+            [289, 89],
+            [289, 38],
+            [206, 38],
+          ],
+          edge,
+          2.4
+        ) +
+        plates(170, 111, 17, 53) +
+        l(170, 72, 170, 102.5, edge, 2.4) +
+        l(170, 119.5, 170, 156, edge, 2.4) +
+        l(170, 72, i ? 134 : 206, 38, rust, 3) +
+        socket(170, 72) +
+        socket(134, 38) +
+        socket(206, 38) +
+        dot(170, 156, 3.5, ink) +
+        label(134, 24, 'b') +
+        label(206, 24, 'a') +
+        label(194, 78, 'S') +
+        label(34, 99, 'L') +
+        label(216, 115, 'C') +
+        label(321, 102, 'E') +
+        (i
+          ? arrow(128, 38, 72, 38, teal, 2.7) +
+            arrow(85, 156, 145, 156, teal, 2.7) +
+            label(125, 103, '+', brick, 17) +
+            label(125, 126, '−', blue, 17) +
+            label(88, 59, 'i', teal, 16)
+          : label(253, 75, '+', brick, 17) + label(254, 117, '−', blue, 17)) +
+        note(i ? '上极板原来带正电，放电初期电流逆时针' : '切换开关前，线圈支路断开', i, 193)
+      )
+    },
+    [
+      [
+        '确定起始状态',
+        '接 a 时电容器上极板带正电。换接 b 的一瞬间，线圈电流无法突变，故 $i(0)=0$。随后电流从上极板流过线圈，逆时针增大。',
+      ],
+      [
+        '跟踪反向充电',
+        '电容器放完电后，线圈的自感作用使电流仍沿原方向继续一段时间，电容器被反向充电。随后反向放电，电流往复变化。实际电路有能量损耗，峰值逐渐减小。',
+      ],
+    ],
+    206
+  )
+  function levelTank(show = false) {
+    const top = 54,
+      base = 160
+    return (
+      r(53, top, 92, base - top, ice) +
+      r(53, base - 14, 180, 14, ice) +
+      poly(
+        [
+          [53, 27],
+          [53, base],
+          [233, base],
+          [233, 106],
+          [194, 106],
+          [194, 146],
+          [145, 146],
+          [145, 27],
+        ],
+        edge,
+        2.4
+      ) +
+      l(53, top, 145, top, blue, 2) +
+      l(194, 146, 233, 146, blue, 2) +
+      r(198, 108, 33, 36, show ? warm : fog) +
+      label(97, 91, '水', blue, 16) +
+      dim(32, top, 32, base, edge) +
+      label(19, 111, 'H', ink) +
+      dim(251, 146, 251, base, edge) +
+      label(266, 156, 'h', ink) +
+      p('M214 106V72Q214 61 226 61H270V49', edge, 10) +
+      p('M214 107V72Q214 61 226 61H270V49', show ? warm : ivory, 6) +
+      panel(245, 45, 49, 6, 'clay') +
+      wireCoil(270, 18, 26, 19, 4, 14) +
+      label(316, 34, '线圈', edge) +
+      label(172, 81, '细管', edge) +
+      label(285, 122, '集气室', edge)
+    )
+  }
+  examFigure(
+    'P2025-河北-12',
+    '洗衣桶与密闭集气室相通，气压变化带动铁芯移动，改变线圈电感',
+    (i) => {
+      if (i === 1) {
+        const { axes, trace, mark, X, Y } = chart({
+          x: 60,
+          w: 222,
+          y: 88,
+          h: 110,
+          hi: 10,
+          top: 85,
+          bottom: -20,
+          hLabel: '1/p',
+          vLabel: 'V',
+        })
+        return (
+          axes +
+          trace((u) => 9.6 * u - 18.5, 0, 9.93, teal, 2.5) +
+          trace((u) => 9.6 * u, 0, 8.6, blue, 2, 100, '5 4') +
+          dim(X(5.7), Y(9.6 * 5.7), X(5.7), Y(9.6 * 5.7 - 18.5), brick) +
+          mark(0, -18.5, brick, 4) +
+          label(194, 25, '气体总体积', blue) +
+          label(241, 99, '集气室内体积', teal) +
+          label(129, 166, '漏计的细管容积', brick) +
+          note('同温下总体积与压强倒数成正比，图线为示意', i, 195)
+        )
+      }
+      if (i === 2)
+        return (
+          [55, 131]
+            .map(
+              (y, k) =>
+                dash(68, y, 324, y, edge) +
+                bandWave(68, 324, y, 23, k ? 3.75 : 4, 0, k ? teal : blue, 2.3) +
+                label(35, y + 5, k ? '乙' : '甲', k ? teal : blue, 16)
+            )
+            .join('') +
+          label(194, 98, '相同的时间间隔', edge) +
+          note('乙的周期较长，对应水位较高', i, 195)
+        )
+      return levelTank() + note('分别记录桶内水位 H 和集气室进水高度 h', i, 195)
+    },
+    [
+      [
+        '检查压强和体积',
+        String.raw`由 $p=p_0+\rho g(H-h)$，桶径不影响气压。用同一把尺，误差相当时测量较大的 $H$，相对误差小。设细管容积为 $V_0$，恒温下 $V+V_0=k/p$。只计算集气室，体积偏小，直线延长后不过原点。`,
+      ],
+      [
+        '从气压追到频率',
+        String.raw`水位上升，气压增大，铁芯进入线圈更深，电感 $L$ 变大。由 $f=1/(2\pi\sqrt{LC})$，振荡频率降低。同样长的时间里，乙完成的周期数较少。`,
+      ],
+    ],
+    208
+  )
+
+  examFigure(
+    'P2025-浙江（1月）-7',
+    '振荡回路中线圈内部磁场向上，电容器两板间的电场向上',
+    (i) => {
+      if (i === 2)
+        return (
+          plates(103, 90, 66, 135, ink) +
+          rep(4, (j) => label(52 + j * 34, 44, '−', blue, 17) + label(52 + j * 34, 144, '+', brick, 17)) +
+          rep(3, (j) => arrow(63 + j * 40, 116, 63 + j * 40, 64, teal)) +
+          l(103, 123, 103, 169, edge, 2.3) +
+          vec(103, 169, 103, 126, 'i', 122, 170, brick) +
+          label(256, 46, '正极板得到正电荷', brick) +
+          label(256, 96, 'Q 增大', edge, 16) +
+          label(256, 135, '电场能增大', teal, 16) +
+          note('保持电容不变，极板带电量越大，储能越多', i, 194)
+        )
+      const start = 65,
+        stop = 258
+      return (
+        poly(
+          [
+            [start, 47],
+            [start, 31],
+            [stop, 31],
+            [stop, 68],
+          ],
+          edge,
+          2.4
+        ) +
+        poly(
+          [
+            [start, 143],
+            [start, 159],
+            [stop, 159],
+            [stop, 122],
+          ],
+          edge,
+          2.4
+        ) +
+        arrow(91, 151, 91, 34, blue, 2.4) +
+        label(138, 75, 'B', blue, 16) +
+        wireCoil(91, 47, 96, 26, 5, 0, !!i) +
+        plates(stop, 95, 54, 84) +
+        rep(3, (j) => arrow(234 + j * 24, 116, 234 + j * 24, 74, teal)) +
+        label(324, 99, 'E', teal, 16) +
+        (i
+          ? arrow(216, 31, 142, 31, brick, 2.6) +
+            arrow(116, 159, 204, 159, brick, 2.6) +
+            label(157, 147, 'i', brick, 16) +
+            label(316, 72, '−', blue, 18) +
+            label(316, 129, '+', brick, 18) +
+            label(92, 181, '近侧电流向右', brick)
+          : '') +
+        note(i ? '沿导线跟踪，电流正流入下极板' : '看清绕线方向以及两个场的方向', i, i ? 211 : 194)
+      )
+    },
+    [
+      [
+        '由场反推电荷和电流',
+        '电场从正极板指向负极板，所以电容器下板带正电。右手拇指沿线圈内磁场向上，四指弯曲方向给出电流方向。按图中绕法，近侧电流向右，沿线圈向下绕到下端。',
+      ],
+      [
+        '看正极板是否充电',
+        String.raw`顺着线圈下端的导线看，电流正流入带正电的下极板，所以电荷量 $Q$ 增大。电容保持不变，由 $E_{\rm e}=Q^2/(2C)$ 可知电场能增大。`,
+      ],
+    ],
+    224
+  )
+  examFigure(
+    'P2025-浙江（6月）-5',
+    '改变线圈或平行板电容器的结构，比较 LC 回路振荡周期',
+    (i) => {
+      if (i === 1)
+        return (
+          wireCoil(92, 63, 77, 27, 4, 61) +
+          wireCoil(265, 63, 77, 27, 7) +
+          label(92, 36, '插入铁芯', edge) +
+          label(265, 36, '增加匝数', edge) +
+          label(92, 177, 'L 增大', brick) +
+          label(265, 177, 'L 增大', brick) +
+          split(178, 36, 128) +
+          note('仅增大电感，会使周期变长', i, 205)
+        )
+      if (i === 2)
+        return (
+          plates(87, 94, 42, 111) +
+          r(33, 76, 108, 36, warm) +
+          label(88, 100, '电介质', edge) +
+          label(88, 159, 'C 增大', brick) +
+          split(176, 24, 153) +
+          plates(259, 94, 82, 110) +
+          [-1, 1]
+            .map(
+              (s) =>
+                dash(204, 94 + s * 21, 314, 94 + s * 21, edge) +
+                arrow(259, 94 + s * 21, 259, 94 + s * 41, teal)
+            )
+            .join('') +
+          label(259, 100, '增大板距', teal) +
+          label(259, 159, 'C 减小', teal) +
+          note('仅增大板间距，电容变小，周期缩短', i, 205)
+        )
+      return (
+        poly(
+          [
+            [82, 55],
+            [82, 36],
+            [265, 36],
+            [265, 84],
+          ],
+          edge,
+          2.5
+        ) +
+        poly(
+          [
+            [82, 145],
+            [82, 164],
+            [265, 164],
+            [265, 116],
+          ],
+          edge,
+          2.5
+        ) +
+        flatCoil(82, 55, 5, 18) +
+        plates(265, 100, 32, 68) +
+        label(49, 106, 'L', blue, 18) +
+        label(320, 106, 'C', teal, 18) +
+        label(160, 86, '线圈', blue) +
+        label(160, 119, '电容器', teal) +
+        note('分别改变线圈匝数、铁芯、介质或板间距', i, 205)
+      )
+    },
+    [
+      [
+        '先看电感',
+        String.raw`振荡周期 $T=2\pi\sqrt{LC}$。要缩短周期，乘积 $LC$ 必须减小。其他条件不变，向线圈插入铁芯或增加匝数，都会增大电感，周期变长。`,
+      ],
+      [
+        '再看电容',
+        String.raw`给电容器插入电介质会增大电容。若仅增大板间距 $d$，由 $C=\varepsilon S/d$ 可知电容减小，故振荡周期变短。`,
+      ],
+    ],
+    218
+  )
+  function laserBox(x, y, angle = 0, active = true) {
+    return g(
+      x,
+      y,
+      panel(-9, -45, 18, 42, active ? 'slate' : 'sand') +
+        r(-5, -38, 10, 11, ice) +
+        ball(0, -17, 3.5, active ? 'clay' : 'jade') +
+        r(-6, -4, 12, 4, ink),
+      angle
+    )
+  }
+  examFigure(
+    'P2026-黑吉辽-11',
+    '测距仪在玻璃砖上方和旁边分别测量同一高度，比较示数',
+    (i) => {
+      if (i === 1) {
+        const x = 143,
+          y = 98,
+          a = 51,
+          b = 27,
+          u = 81
+        const [px, py] = xy(x, y, u, a - 90),
+          [nx, ny] = xy(x, y, u, b + 90)
+        return (
+          r(20, y, 276, ny - y, ice) +
+          l(20, y, 296, y, edge, 1.8) +
+          l(20, ny, 296, ny, edge, 1.8) +
+          dash(x, 12, x, 192, edge) +
+          arc(x, y, u, a - 90, b + 90, gray, 1.5, '5 4') +
+          arrow(...xy(x, y, 119, a - 90), x, y, brick) +
+          arrow(x, y, nx, ny, brick) +
+          pin(px, py, brick, 4) +
+          pin(nx, ny, brick, 4) +
+          dim(x, py, px, py, blue) +
+          dim(nx, ny, x, ny, teal) +
+          label(x - 15, y - 6, 'O') +
+          label(px + 11, py + 10, 'P') +
+          label(nx - 12, ny + 14, 'N') +
+          label((px + x) / 2, py - 11, 'xₚ', blue, 16) +
+          label((nx + x) / 2, ny - 11, 'xₙ', teal, 16) +
+          label(38, 142, '玻璃', blue) +
+          label(284, 74, 'OP = ON', edge) +
+          label(285, 144, 'n = xₚ/xₙ', teal, 15) +
+          note('以 O 为圆心，取相同半径，量到法线的距离', i, 214)
+        )
+      }
+      if (i === 2)
+        return (
+          r(43, 68, 98, 105, ice) +
+          poly(
+            [
+              [43, 68],
+              [43, 173],
+              [141, 173],
+              [141, 68],
+            ],
+            edge,
+            4
+          ) +
+          l(43, 68, 141, 68, blue, 2) +
+          laserBox(92, 68) +
+          arrow(88, 70, 88, 171, brick, 2.3) +
+          arrow(96, 171, 96, 70, teal, 2.3) +
+          dim(153, 68, 153, 173, edge) +
+          label(194, 125, '16.0 cm', ink) +
+          label(250, 47, '水中速度 c/n', edge, 15) +
+          label(265, 84, '往返时间 Δt', blue, 15) +
+          label(265, 169, '示数 21.3 cm', teal, 16) +
+          note('仪器仍用真空光速乘以单程时间', i, 214)
+        )
+      return (
+        shelf(23, 177, 334, 9) +
+        r(39, 86, 180, 91, ice) +
+        poly(
+          [
+            [39, 177],
+            [39, 86],
+            [219, 86],
+            [219, 177],
+          ],
+          edge,
+          2.5
+        ) +
+        l(219, 86, 327, 86, gray, 1.6, '4 5') +
+        laserBox(139, 86) +
+        laserBox(282, 86, 0, false) +
+        label(109, 55, '①', edge, 17) +
+        label(250, 55, '②', edge, 17) +
+        arrow(139, 87, 139, 173, brick) +
+        arrow(282, 87, 282, 173, brick) +
+        label(82, 135, '玻璃', blue) +
+        label(250, 135, '空气', edge) +
+        note('测距仪到反射面的实际距离相等', i, 214)
+      )
+    },
+    [
+      [
+        '把正弦换成长度比',
+        'N 必须在出射光线与玻璃表面的交点，才能还原砖内光路 ON。取 $OP=ON$，入射角和折射角的正弦分别为 $x_P/OP$、$x_N/ON$，相除得 $n=x_P/x_N$。',
+      ],
+      [
+        '按传播时间验算',
+        String.raw`设水深 $h$，往返时间为 $\Delta t=2h/(c/n)$。若仪器按 $c\Delta t/2$ 换算，示数就是 $nh$。代入 $1.33\times16.0\ \mathrm{cm}$，约为 $21.3\ \mathrm{cm}$。`,
+      ],
+    ],
+    227
+  )
+
+  // 传感器的读数、标定、反馈控制。
+  const { socket, source, knife, joint, galv, res, variable } = inkCircuit
+  const wire = (pts, c = edge, w = 2.3) => poly(pts, c, w)
+  function scaleDial(x, y, radius, divisions, major, reading, unitText, labels, span = 102) {
+    const angle = (j) => -90 + span * (j / divisions - 0.5)
+    const ray = (j, R) => xy(x, y, R, angle(j))
+    return (
+      arc(x, y, radius, angle(0), angle(divisions), ink, 1.7) +
+      rep(divisions + 1, (j) =>
+        l(...ray(j, radius), ...ray(j, radius + (j % major ? 5 : 10)), edge, j % major ? 1.2 : 1.65)
+      ) +
+      labels
+        .map(([j, value]) => {
+          const [u, v] = ray(j, radius + 23)
+          return label(u, v + 4, value, ink, 13)
+        })
+        .join('') +
+      arrow(x, y, ...ray(reading, radius + 1), brick, 2.3, 8) +
+      ball(x, y, 4.5, 'slate') +
+      label(x + (reading >= divisions / 2 ? -1 : 1) * 29, y - 16, unitText, edge, 15)
+    )
+  }
+  function sensorMark(x, y, name = 'Rₜ', width = 52, dy = -17) {
+    return (
+      res(x, y, '', width, 'jade') +
+      poly(
+        [
+          [x - width * 0.32, y + 16],
+          [x + width * 0.22, y - 16],
+          [x + width * 0.46, y - 16],
+        ],
+        ink,
+        2.1
+      ) +
+      (name ? label(x, y + dy, name, edge) : '')
+    )
+  }
+  function strandCircuit(active) {
+    const u = 264
+    return (
+      wire([
+        [130, 40],
+        [50, 40],
+        [50, 140],
+        [90, 140],
+      ]) +
+      wire([
+        [160, 40],
+        [u, 40],
+        [u, 140],
+        [208, 140],
+      ]) +
+      l(50, 89, u, 89, edge, 2.3) +
+      galv(145, 40, 'V', 15) +
+      res(145, 89, '定值电阻', 68, 'ochre', 0, -15) +
+      res(119, 140, '导电绳', 58, 'jade', 0, 30) +
+      l(148, 140, 173, 140, edge, 2.3) +
+      knife(173, 140, active, rust, 35) +
+      l(18, 89, 50, 89, edge, 2.3) +
+      l(u, 89, 295, 89, edge, 2.3) +
+      galv(309, 89, 'A') +
+      l(323, 89, 342, 89, edge, 2.3) +
+      joint(50, 89) +
+      joint(u, 89) +
+      label(198, 164, 'S₂') +
+      (active
+        ? arrow(61, 140, 89, 140, teal) +
+          label(120, 123, 'I₂ − I₁', teal) +
+          label(296, 48, 'I₂', teal, 16) +
+          label(199, 28, '仍为 U', blue)
+        : label(304, 48, 'I₁', edge, 16) + label(196, 29, 'U', blue, 16))
+    )
+  }
+  examFigure(
+    'P2022-广东-12',
+    '导电绳支路接入前后，分别记录干路电流和并联部分的电压',
+    (i) => {
+      if (i === 2) {
+        const { axes, trace, lineAt, mark, X, Y } = chart({
+          x: 63,
+          w: 217,
+          y: 96,
+          h: 117,
+          lo: 51,
+          hi: 52,
+          bottom: 1.15,
+          top: 1.4,
+          base: 1.15,
+          xt: [51, 51.4, [51.8, '51.80'], 52],
+          yt: [1.15, 1.25, 1.33, 1.4],
+          hLabel: 'L/cm',
+          vLabel: 'Rₓ/kΩ',
+        })
+        return (
+          axes +
+          trace((u) => 1.15 + 0.225 * (u - 51), 51.05, 52, teal) +
+          [
+            [51.09, 1.16],
+            [51.3, 1.21],
+            [51.5, 1.26],
+            [51.69, 1.31],
+            [51.9, 1.35],
+          ]
+            .map((p) => mark(...p, blue))
+            .join('') +
+          lineAt(51, 1.33, 51.8, 1.33) +
+          lineAt(51.8, 1.33, 51.8, 1.15) +
+          mark(51.8, 1.33, brick, 4.7) +
+          label(177, 24, '根据题图读数', edge) +
+          note('从纵轴找到对应的点，再向下读长度', i, 201)
+        )
+      }
+      return (
+        strandCircuit(!!i) +
+        note(i ? '闭合后重新调到 U，再记录干路电流 I₂' : '局部电路，先断开 S₂ 记录 U 和 I₁', i, 201)
+      )
+    },
+    [
+      [
+        '同电压下作差',
+        '闭合开关，并联电阻变小，电压表示数先下降。调回原电压 $U$，原有两支路电流都恢复为原值。新增电流 $I_2-I_1$ 全流经导电绳，故 $R_x=U/(I_2-I_1)$，电压表的分流已消去。',
+      ],
+      [
+        '把阻值换成长度',
+        String.raw`在 $R_x=1.33\ \mathrm{k\Omega}$ 处水平向右找到图线，再竖直向下读横坐标，绳长约为 $51.80\ \mathrm{cm}$。`,
+      ],
+    ],
+    214
+  )
+  examFigure(
+    'P2022-重庆-11',
+    '热敏电阻两端并联电压表，改变温度后重新调节干路电流',
+    (i) => {
+      if (i === 1) {
+        const { axes, trace, lineAt, mark } = chart({
+          x: 54,
+          y: 97,
+          h: 112,
+          w: 228,
+          lo: 30,
+          hi: 45,
+          base: 1,
+          bottom: 1,
+          top: 2,
+          yt: [1, 1.3, 1.6, 2],
+          xt: [30, 35, 40, 45],
+          hLabel: 't/℃',
+          vLabel: 'U/V',
+        })
+        return (
+          axes +
+          trace((u) => 1.6 * Math.pow(1.3 / 1.6, (u - 35) / 5), 30, 45, blue) +
+          [
+            [35, 1.6],
+            [40, 1.3],
+          ]
+            .map(([u, v]) => lineAt(30, v, u, v) + lineAt(u, v, u, 1) + mark(u, v, brick, 4.5))
+            .join('') +
+          label(234, 35, '局部读数示意', edge) +
+          note('温度升高 5.0 ℃，电压下降 0.30 V', i, 199)
+        )
+      }
+      if (i === 2) {
+        const { axes, stroke, lineAt, mark } = chart({
+          x: 58,
+          w: 206,
+          y: 99,
+          h: 104,
+          lo: 33,
+          hi: 42,
+          bottom: 24,
+          top: 34,
+          base: 24,
+          xt: [35, 40],
+          yt: [26, 32],
+          vLabel: 'Rₜ/kΩ',
+          hLabel: 't/℃',
+        })
+        return (
+          axes +
+          stroke(
+            [
+              [35, 32],
+              [40, 26],
+            ],
+            teal,
+            2.9
+          ) +
+          lineAt(35, 32, 35, 26) +
+          lineAt(35, 26, 40, 26) +
+          mark(35, 32, teal) +
+          mark(40, 26, teal) +
+          label(77, 103, '−6', brick) +
+          label(164, 142, '+5', blue) +
+          label(210, 31, '连接两个端点', edge) +
+          note('平均变化率取割线的斜率，记得保留负号', i, 199)
+        )
+      }
+      return (
+        wire([
+          [71, 92],
+          [36, 92],
+          [36, 153],
+          [168, 153],
+        ]) +
+        wire([
+          [184, 153],
+          [268, 153],
+          [268, 92],
+          [245, 92],
+        ]) +
+        wire([
+          [71, 92],
+          [71, 45],
+          [199, 45],
+          [199, 92],
+        ]) +
+        l(71, 92, 215, 92, edge, 2.3) +
+        sensorMark(135, 92, 'Rₜ', 51, 32) +
+        galv(135, 45, 'V') +
+        galv(230, 92, 'A', 15) +
+        joint(71, 92) +
+        joint(199, 92) +
+        variable(85, 153, 'R₁', 47) +
+        source(176, 153, false) +
+        label(214, 144, 'E') +
+        label(277, 45, '50.0 μA', teal) +
+        note('改变温度，保持电流表示数不变', i, 199)
+      )
+    },
+    [
+      [
+        '恒流读电压',
+        String.raw`每次改变温度后调 $R_1$，使电流表仍指示 $50.0\ \mu\mathrm A$。选内阻远大于热敏电阻的电压表，忽略其分流。此时 $35.0\ ^\circ\mathrm C$、$40.0\ ^\circ\mathrm C$ 分别对应 $1.6\ \mathrm V$、$1.3\ \mathrm V$。`,
+      ],
+      [
+        '计算平均变化率',
+        String.raw`由 $R_T=U/I$，两点电阻分别为 $32\ \mathrm{k\Omega}$、$26\ \mathrm{k\Omega}$。用末值减初值，得 $(26-32)/(40-35)=-1.2$，单位为千欧每摄氏度。`,
+      ],
+    ],
+    212
+  )
+  function shopSensor(x, y, on = false) {
+    return g(
+      x,
+      y,
+      panel(-62, -63, 124, 110, 'slate') +
+        r(-55, -52, 110, 93, ink) +
+        [-1, 1]
+          .map((s) =>
+            g(
+              s * (on ? 44 : 27),
+              0,
+              panel(-27, -52, 54, 93, 'azure') + r(-21, -46, 42, 74, ice) + r(-18, -42, 6, 64, white)
+            )
+          )
+          .join('') +
+        panel(-10, -69, 20, 12, 'slate') +
+        r(-5, -65, 10, 5, brick) +
+        (on
+          ? rep(3, (j) => arc(0, -55, 14 + 12 * j, 66, 118, brick, 1.8, '5 3')) +
+            ball(0, -8, 10, 'sand') +
+            panel(-10, 3, 20, 30, 'jade') +
+            rep(2, (j) => r(-8 + j * 11, 32, 5, 15, ink)) +
+            arrow(-22, -4, -50, -4, teal) +
+            arrow(22, -4, 50, -4, teal)
+          : '') +
+        rail(-72, 47, 72, 7)
+    )
+  }
+  examFigure(
+    'P2023-浙江（1月）-14',
+    '电容式麦克风和商场自动门的传感元件',
+    (i) => {
+      if (i === 2) {
+        const { axes, stroke, pos } = chart({
+          x: 50,
+          y: 92,
+          w: 214,
+          h: 98,
+          top: 1,
+          bottom: 0,
+          base: 0,
+          hLabel: 't',
+          vLabel: 'p',
+        })
+        return (
+          axes +
+          stroke(
+            [
+              [0, 0.1],
+              [1, 0.95],
+            ],
+            teal,
+            2.7
+          ) +
+          stroke(
+            [
+              [0, 0.1],
+              [1, 0.42],
+            ],
+            blue,
+            2.6
+          ) +
+          dim(...pos(1, 0.42), ...pos(1, 0.95), gray) +
+          label(209, 28, '斜率较大', teal) +
+          label(220, 134, '斜率较小', blue) +
+          label(171, 168, '同向直线运动示意', edge) +
+          note('斜率越陡，同样时间内动量变化越大', i, 200)
+        )
+      }
+      if (i === 1)
+        return (
+          shopSensor(270, 95, true) +
+          split(172, 28, 139) +
+          l(123, 44, 123, 140, edge, 6) +
+          dash(96, 44, 96, 140, gray) +
+          curve((q) => [96 + 13 * sin(pi * q), 44 + 96 * q], 0, 1, blue, 4) +
+          rep(3, (j) => arc(14, 92, 26 + 18 * j, -40, 40, blue, 2.1)) +
+          arrow(63, 92, 99, 92, brick) +
+          label(86, 26, '声波推动膜片', blue) +
+          label(268, 170, '检测人体红外信号', brick) +
+          label(95, 170, '板距改变', teal) +
+          note('传感器把外界变化转成电信号', i, 200)
+        )
+      return (
+        shopSensor(267, 95) +
+        split(175, 26, 143) +
+        panel(61, 34, 53, 87, 'slate') +
+        r(65, 37, 45, 80, ice) +
+        rep(7, (j) => l(68, 43 + j * 11, 107, 43 + j * 11, edge, 4)) +
+        p('M48 84V99a39 39 0 0 0 78 0V84', ink, 5) +
+        l(87, 138, 87, 151, ink, 5) +
+        l(63, 151, 111, 151, ink, 5) +
+        label(89, 174, '麦克风', blue) +
+        label(267, 174, '自动门', teal) +
+        note('比较两种装置所用的传感器', i, 200)
+      )
+    },
+    [
+      [
+        '找出敏感元件',
+        '声波使麦克风的膜片振动，改变两极板间距，电容随之改变。自动门可用红外传感器检测人体信号，再由控制电路驱动电机。',
+      ],
+      [
+        '理解动量变化快慢',
+        '合外力等于动量对时间的变化率。取同样的时间间隔，恒定合外力越大，动量变化量的大小越大。动量守恒的适用范围还包括一些经典牛顿力学不再适用的情形。',
+      ],
+    ],
+    213
+  )
+  function bridgeArms(names, balanced = false) {
+    const [a, b, c, d] = names,
+      left = [58, 94],
+      top = [181, 34],
+      right = [304, 94],
+      bottom = [181, 154]
+    return (
+      wire([left, top, right, bottom, left]) +
+      res(115, 66, a, 43, 'ochre', -26, -17) +
+      res(246, 66, b, 45, 'jade', 26, -17) +
+      res(115, 122, c, 43, 'ochre', 26, 28) +
+      res(246, 122, d, 43, 'ochre', -26, 28) +
+      l(...top, 181, 68, edge, 2) +
+      l(...bottom, 181, 120, edge, 2) +
+      socket(181, 68) +
+      socket(181, 120) +
+      [left, top, right, bottom].map(([x, y]) => joint(x, y)).join('') +
+      label(39, 99, 'A') +
+      label(322, 99, 'B') +
+      label(181, 22, 'C') +
+      label(182, 174, 'D') +
+      label(181, 99, balanced ? '0 V' : 'U', balanced ? teal : blue, 16) +
+      (balanced
+        ? label(73, 25, '比较分压', teal) +
+          arrow(56, 81, 99, 60, brick) +
+          arrow(56, 107, 99, 128, brick) +
+          pin(...top, teal, 5) +
+          pin(...bottom, teal, 5)
+        : '')
+    )
+  }
+  examFigure(
+    'P2023-湖南-12',
+    'A、B 间接电源，C、D 之间接理想电压传感器，右上臂为压力敏感元件',
+    (i) => {
+      if (i === 2) {
+        const data = [0, 57, 115, 168, 220, 280]
+        const { axes, trace, lineAt, mark } = chart({
+          x: 54,
+          w: 216,
+          y: 99,
+          h: 119,
+          hi: 2.6,
+          bottom: 0,
+          top: 300,
+          hLabel: 'm/g',
+          vLabel: 'U/mV',
+          xt: [0, 0.5, 1, 1.5, 2, 2.5],
+          yt: [100, 200, 300],
+        })
+        return (
+          axes +
+          trace((u) => (1535.5 * u) / 13.75, 0, 2.6, blue) +
+          data.map((v, j) => mark(0.5 * j, v, teal, 3.8)).join('') +
+          lineAt(0, 200, 1.79, 200) +
+          lineAt(1.79, 200, 1.79, 0) +
+          mark(1.79, 200, brick, 4.5) +
+          label(166, 24, '约 1.8 g', brick) +
+          note('用质量读压力，别忘了先把克换成千克', i, 205)
+        )
+      }
+      if (i === 3)
+        return (
+          wire([
+            [52, 84],
+            [52, 39],
+            [252, 39],
+            [252, 159],
+            [52, 159],
+            [52, 100],
+          ]) +
+          source(52, 92, true, 90, false) +
+          res(155, 39, '电桥等效内阻', 56, 'slate') +
+          galv(252, 99, 'V', 17) +
+          joint(252, 65) +
+          joint(252, 134) +
+          label(290, 74, '输出端', edge) +
+          label(290, 133, '输出端', edge) +
+          arrow(100, 159, 61, 159, brick, 2.5) +
+          label(158, 145, '表中有电流', brick) +
+          label(92, 97, '等效电源', edge) +
+          note('实际电压表接入后，电桥输出电压降低', i, 205)
+        )
+      return (
+        bridgeArms(['R₁', 'Rꜰ', 'R₂', 'R₃'], !!i) +
+        note(i ? '调零时，C、D 两点对 A 的电势差相同' : '只画电桥部分，压力改变右上臂电阻', i, 205)
+      )
+    },
+    [
+      [
+        '调零后比分压',
+        String.raw`欧姆表用倍率乘刻度值得 $10\times100=1000\ \Omega$。电桥调零时两中点等势，上、下两支路的分压比相同，故 $R_1/R_F=R_2/R_3$，得 $R_F=R_1R_3/R_2$。`,
+      ],
+      [
+        '用标定图查压力',
+        String.raw`按六组数据描点作直线，从 $200\ \mathrm{mV}$ 读出质量约 $1.8\ \mathrm g$。由压力等于砝码所受重力，$F_0=mg\approx1.8\times10^{-2}\ \mathrm N$。`,
+      ],
+      [
+        '考虑电表分流',
+        String.raw`把桥路看作一个有内阻的电源。非理想毫伏表会分流，在相同压力下读数比理想表小。根据标定图，增大压力时输出增大，所以仍要读到 $200\ \mathrm{mV}$，应有 $F_1>F_0$。`,
+      ],
+    ],
+    218
+  )
+
+  function sliderBridge(x, force = false) {
+    const y = force ? 90 : 41
+    const top =
+      endWall(58, y, 40) +
+      endWall(302, y, 40) +
+      l(61, y, 299, y, gray, 5) +
+      spring(61, y, x - 17, 7.8, 8) +
+      spring(x + 17, y, 299, 7.8, 8) +
+      panel(x - 18, y - 16, 36, 32, 'azure')
+    if (force)
+      return (
+        top +
+        label(84, 46, '压缩', brick) +
+        label(239, 46, '拉伸', teal) +
+        arrow(x, y - 8, x + 74, y - 8, brick, 2.8) +
+        arrow(x, y + 8, x + 74, y + 8, teal, 2.8) +
+        vec(x, 144, x + 115, 144, 'a', x + 56, 133, ink, 3.1)
+      )
+    return (
+      top +
+      arrow(x, 58, x, 95, ink, 3) +
+      label(x + 14, 84, 'M') +
+      res(180, 103, '', 208, 'slate') +
+      wire([
+        [76, 103],
+        [57, 103],
+        [57, 157],
+        [101, 157],
+      ]) +
+      wire([
+        [117, 157],
+        [242, 157],
+      ]) +
+      wire([
+        [258, 157],
+        [305, 157],
+        [305, 103],
+        [284, 103],
+      ]) +
+      source(109, 157, false, 0, false) +
+      source(250, 157, false, 0, false) +
+      wire([
+        [x, 74],
+        [23, 74],
+        [23, 111],
+      ]) +
+      wire([
+        [23, 141],
+        [23, 181],
+        [180, 181],
+        [180, 157],
+      ]) +
+      joint(x, 74) +
+      joint(180, 157) +
+      galv(23, 126, 'V') +
+      label(24, 102, 'P') +
+      label(23, 162, 'Q') +
+      label(108, 133, 'E') +
+      label(251, 133, 'E') +
+      (x < 180
+        ? pin(180, 103, brick, 4) + label(180, 127, '中点', edge) + label(252, 84, '电势较高', brick)
+        : label(180, 127, 'R') + label(259, 22, '光滑杆', edge))
+    )
+  }
+  examFigure(
+    'P2024-北京-12',
+    '加速度计的滑片 M 与滑块相连，滑块两侧连接两根相同的弹簧',
+    (i) =>
+      sliderBridge(i ? 135 : 180, i === 2) +
+      note(
+        ['两弹簧都处于原长时，表针在中央', '表针向左偏，P 端电势低于 Q 端', '两根弹簧都对滑块施加向右的弹力'][
+          i
+        ],
+        i,
+        209
+      ),
+    [
+      [
+        '用电势判断位置',
+        '电阻丝右端接电源正极，越向右电势越高。Q 端与电阻丝中点等势，P 端与滑片等势。表针向左时 $U_P<U_Q$，滑片在中点左侧。',
+      ],
+      [
+        '沿杆分析合力',
+        '左弹簧被压缩，向右推。右弹簧被拉长，也向右拉。读数稳定时滑块和物体具有相同的加速度，方向向右。由 $2kx=ma$ 知示数大小正比于加速度大小，无法据此确定速度方向。',
+      ],
+    ],
+    222
+  )
+  examFigure(
+    'P2024-贵州-12',
+    '开关选择是否给表头分流，另一个开关控制热敏电阻是否接入',
+    (i) => {
+      if (i === 1)
+        return (
+          l(34, 61, 325, 61, edge, 2.4) +
+          galv(209, 61, 'G') +
+          res(108, 61, '60 Ω', 49, 'ochre') +
+          label(210, 35, '240 Ω', teal) +
+          label(300, 43, 'Iɡ', edge, 16) +
+          l(34, 131, 325, 131, edge, 2.4) +
+          galv(177, 131, 'G') +
+          res(92, 131, '60 Ω', 49, 'ochre') +
+          sensorMark(244, 131, 'Rₜ', 43, 31) +
+          label(177, 105, '240 Ω', teal) +
+          label(309, 113, 'Iɡ/2', brick, 16) +
+          note('总电阻从 300 Ω 增至 600 Ω', i, 202)
+        )
+      if (i === 2)
+        return (
+          wire([
+            [74, 93],
+            [74, 46],
+            [274, 46],
+            [274, 93],
+          ]) +
+          wire([
+            [74, 93],
+            [74, 141],
+            [274, 141],
+            [274, 93],
+          ]) +
+          arrow(74, 93, 21, 93, brick, 2.6) +
+          arrow(331, 93, 274, 93, brick, 2.6) +
+          joint(74, 93) +
+          joint(274, 93) +
+          galv(174, 141, 'G') +
+          res(174, 46, '48 Ω', 50, 'jade', 0, -16) +
+          arrow(132, 46, 92, 46, teal) +
+          arrow(132, 141, 92, 141, blue) +
+          label(107, 30, '5Iɡ', teal, 16) +
+          label(112, 125, 'Iɡ', blue, 16) +
+          label(177, 175, '240 Ω', edge) +
+          label(42, 76, '6Iɡ', brick, 16) +
+          label(172, 99, '并联等效 40 Ω', edge) +
+          note('重调满偏后，干路电流是原来的 6 倍', i, 202)
+        )
+      if (i === 3)
+        return (
+          l(29, 59, 321, 59, edge, 2.3) +
+          res(102, 59, '10 Ω', 46, 'ochre') +
+          res(222, 59, '40 Ω', 46, 'jade') +
+          label(170, 92, '基准总电阻 50 Ω', edge) +
+          l(29, 143, 321, 143, edge, 2.3) +
+          res(81, 143, '10 Ω', 42, 'ochre') +
+          res(171, 143, '40 Ω', 46, 'jade') +
+          sensorMark(262, 143, 'Rₜ', 44, 30) +
+          note('同一电源，电流变为原来的 1/k，总电阻乘 k', i, 202)
+        )
+      return (
+        wire([
+          [47, 91],
+          [47, 42],
+          [133, 42],
+        ]) +
+        wire([
+          [168, 42],
+          [210, 42],
+          [210, 91],
+        ]) +
+        knife(133, 42, false) +
+        res(91, 42, '48 Ω', 45, 'jade') +
+        label(165, 70, 'S₂') +
+        l(47, 91, 210, 91, edge, 2.2) +
+        galv(125, 91, 'G') +
+        label(125, 122, '240 Ω', edge) +
+        joint(47, 91) +
+        joint(210, 91) +
+        wire([
+          [47, 91],
+          [47, 165],
+          [105, 165],
+        ]) +
+        res(47, 130, '', 41, 'ochre', 90) +
+        label(21, 134, 'R₀') +
+        source(113, 165, false, 0, false) +
+        l(121, 165, 179, 165, edge, 2.3) +
+        wire([
+          [210, 133],
+          [210, 91],
+          [292, 91],
+          [292, 165],
+          [249, 165],
+        ]) +
+        g(292, 129, sensorMark(0, 0, '', 40), 90) +
+        label(325, 134, 'Rₜ', blue) +
+        l(179, 165, 216, 146, rust, 3) +
+        socket(179, 165) +
+        socket(210, 133) +
+        socket(249, 165) +
+        label(210, 119, '1') +
+        label(249, 151, '2') +
+        label(168, 152, 'S₁') +
+        note('热敏电阻由 S₁ 控制，分流电阻由 S₂ 控制', i, 202)
+      )
+    },
+    [
+      [
+        '先不并联',
+        String.raw`先把电阻箱调到最大，闭合后再调。未分流时，满偏对应总电阻 $60+240=300\ \Omega$。接入热敏电阻后电流减半，总电阻加倍，故新增阻值为 $300\ \Omega$，查图约为 $8\ ^\circ\mathrm C$。`,
+      ],
+      [
+        '重算满偏电流',
+        String.raw`并联后两支路电流与电阻成反比。定值电阻通过 $5I_g$，干路通过 $6I_g$。并联等效电阻为 $240\times48/(240+48)=40\ \Omega$。`,
+      ],
+      [
+        '比较两次总电阻',
+        String.raw`电动势不变，重新满偏时总电阻为 $300/6=50\ \Omega$，其中电阻箱占 $10\ \Omega$。接入热敏电阻后干路电流为原来的 $1/k$，总电阻为 $50k\ \Omega$，故 $R_T=50(k-1)\ \Omega$。`,
+      ],
+    ],
+    215
+  )
+  examFigure(
+    'P2025-云南-12',
+    'Pt1000 铂电阻在零至一百摄氏度间的电阻与温度关系',
+    (i) => {
+      if (i === 1)
+        return (
+          wire([
+            [50, 95],
+            [50, 53],
+            [209, 53],
+            [209, 95],
+          ]) +
+          wire([
+            [50, 95],
+            [50, 133],
+            [209, 133],
+            [209, 95],
+          ]) +
+          joint(50, 95) +
+          joint(209, 95) +
+          res(130, 53, 'Pt1000', 58, 'jade') +
+          galv(130, 133, 'A₁', 17) +
+          l(13, 95, 50, 95, edge, 2.2) +
+          l(209, 95, 342, 95, edge, 2.2) +
+          galv(271, 95, 'A₂', 17) +
+          arrow(94, 53, 61, 53, teal) +
+          arrow(94, 133, 61, 133, blue) +
+          arrow(332, 95, 295, 95, brick) +
+          label(130, 174, 'I₁ · 内阻已知', blue) +
+          label(269, 58, 'I₂ · 总电流', brick) +
+          label(131, 95, 'I₂ − I₁', teal) +
+          note('乙电路的测量部分，铂电阻与 A₁ 并联', i, 208)
+        )
+      if (i === 2)
+        return (
+          scaleDial(
+            180,
+            181,
+            136,
+            100,
+            10,
+            62,
+            'μA',
+            [
+              [0, '0'],
+              [20, '20'],
+              [40, '40'],
+              [60, '60'],
+              [80, '80'],
+              [100, '100'],
+            ],
+            120
+          ) +
+          label(251, 142, 'A₁', teal, 17) +
+          note('量程为 100 μA，每小格为 1 μA', i, 208)
+        )
+      const { axes, trace, lineAt, mark } = chart({
+        x: 62,
+        w: 220,
+        y: 99,
+        h: 111,
+        hi: 100,
+        top: 1400,
+        bottom: 970,
+        base: 970,
+        xt: i ? [0, 51, 100] : [0, 100],
+        yt: i ? [1000, 1197, 1385] : [1000, 1385],
+        vLabel: 'Rₜ/Ω',
+        hLabel: 't/℃',
+      })
+      return (
+        axes +
+        trace((u) => 1000 + 3.85 * u, 0, 100, teal) +
+        mark(0, 1000) +
+        mark(100, 1385) +
+        lineAt(100, 970, 100, 1385) +
+        lineAt(0, 1385, 100, 1385) +
+        (i
+          ? lineAt(0, 1197, 51.17, 1197) +
+            lineAt(51.17, 1197, 51.17, 970) +
+            mark(51.17, 1197, brick, 5) +
+            label(205, 25, 'Rₜ ≈ 1197 Ω', brick)
+          : label(187, 24, 'Pt1000', edge, 15)) +
+        note(i ? '沿标定直线读出相应温度' : '图线为直线，纵轴只画出测温区间附近', i, 208)
+      )
+    },
+    [
+      [
+        '用已知内阻测电压',
+        String.raw`甲图中另一只表的内阻不够准确。选乙，让 A₁ 与铂电阻并联，测得共同电压 $I_1r_1$，A₂ 测总电流。铂电阻工作电流上限仅 $0.3\ \mathrm{mA}$，保护电阻选 $15\ \mathrm{k\Omega}$。`,
+      ],
+      [
+        '分清两支电流',
+        String.raw`读得 $I_1=62.0\ \mu\mathrm A$。铂电阻电流为 $295-62.0=233\ \mu\mathrm A$，电压为 $62.0\times10^{-6}\times4500=0.279\ \mathrm V$。`,
+      ],
+      [
+        '从阻值回查温度',
+        String.raw`由 $R_t=I_1r_1/(I_2-I_1)$ 得约 $1197\ \Omega$。标定直线每升高一摄氏度，电阻增大 $(1385-1000)/100=3.85\ \Omega$，故 $t=(1197-1000)/3.85\approx51\ ^\circ\mathrm C$。`,
+      ],
+    ],
+    221
+  )
+  function fieldProbe() {
+    return (
+      panel(65, 34, 41, 135, 'slate') +
+      panel(82, 34, 96, 33, 'slate') +
+      panel(82, 136, 96, 33, 'slate') +
+      panel(145, 55, 33, 18, 'clay') +
+      panel(145, 130, 33, 18, 'azure') +
+      rep(
+        6,
+        (k) => l(58, 74 + 10 * k, 114, 66 + 10 * k, ink, 7) + l(59, 74 + 10 * k, 113, 66 + 10 * k, orange, 4)
+      ) +
+      panel(149, 94, 86, 14, 'jade') +
+      p('M230 103H286V65', edge, 2.6) +
+      panel(254, 29, 68, 43, 'slate') +
+      r(263, 37, 50, 23, ice) +
+      label(286, 55, 'B', blue) +
+      label(249, 139, '磁传感器', teal)
+    )
+  }
+  examFigure(
+    'P2025-广东-12',
+    '磁传感器放在电磁铁的磁极间，比较不同电流下磁感应强度',
+    (i) => {
+      if (i === 1)
+        return (
+          wire([
+            [47, 47],
+            [301, 47],
+            [301, 62],
+          ]) +
+          wire([
+            [301, 134],
+            [301, 149],
+            [194, 149],
+          ]) +
+          wire([
+            [178, 149],
+            [47, 149],
+            [47, 47],
+          ]) +
+          source(186, 149, true, 0, false) +
+          label(184, 177, '15 V', edge) +
+          res(47, 96, '', 45, 'ochre', 90) +
+          label(84, 99, '10 Ω', edge) +
+          res(133, 47, '', 87, 'slate') +
+          arrow(176, 18, 176, 40, brick) +
+          wire([
+            [176, 18],
+            [206, 18],
+            [206, 47],
+          ]) +
+          joint(206, 47) +
+          label(176, 79, 'b', brick) +
+          label(91, 79, 'a', edge) +
+          galv(254, 47, 'A') +
+          flatCoil(301, 62, 4, 18) +
+          label(246, 107, '16 Ω', edge) +
+          note('从 a 端接入，滑片先放在 b 端', i, 202)
+        )
+      if (i === 2)
+        return (
+          scaleDial(
+            180,
+            179,
+            129,
+            30,
+            5,
+            24,
+            'A',
+            [
+              [0, '0'],
+              [10, '0.2'],
+              [20, '0.4'],
+              [30, '0.6'],
+            ],
+            102
+          ) +
+          label(180, 113, '0.6 A 挡', teal) +
+          note('0 到 0.2 A 有 10 小格，指针在第 24 格', i, 202)
+        )
+      if (i === 3) {
+        const { axes, trace, lineAt, mark } = chart({
+          x: 57,
+          w: 231,
+          y: 104,
+          h: 116,
+          lo: 0.1,
+          hi: 0.58,
+          bottom: 2,
+          top: 18,
+          base: 2,
+          vLabel: 'B/mT',
+          hLabel: 'I/A',
+          xt: [0.1, 0.18, [0.5, '0.50']],
+          yt: [2, 5.6, 15.2, 18],
+        })
+        return (
+          axes +
+          trace((u) => 30 * u + 0.2, 0.127, 0.57, blue) +
+          [
+            [0.18, 5.6],
+            [0.5, 15.2],
+          ]
+            .map(([q, v]) => mark(q, v, brick, 4))
+            .join('') +
+          lineAt(0.18, 5.6, 0.5, 5.6) +
+          lineAt(0.5, 5.6, 0.5, 15.2) +
+          label(179, 126, '0.32 A', teal) +
+          label(295, 102, '9.6 mT', brick) +
+          note('在拟合直线上取相距较远的两点', i, 202)
+        )
+      }
+      return fieldProbe() + note('线圈电阻 16 Ω，定值电阻 10 Ω，电源 15 V', i, 202)
+    },
+    [
+      [
+        '先算最大电流',
+        String.raw`滑动变阻器接入电阻最小时，$I_{\max}=15/(16+10)\approx0.58\ \mathrm A$。可选 $0.6\ \mathrm A$ 挡。接通前先把滑片放到 b 端，接入电阻最大以保护仪表。`,
+      ],
+      [
+        '按所选量程读数',
+        String.raw`小量程每小格为 $0.2/10=0.02\ \mathrm A$。指针比 $0.4\ \mathrm A$ 多四格，故示数为 $0.48\ \mathrm A$。`,
+      ],
+      [
+        '用增量算斜率',
+        String.raw`在图线取两点，由增量之比得 $k=(15.2-5.6)/(0.50-0.18)=30\ \mathrm{mT/A}$。实验还观察到，磁感应强度越大，圆盘制动时间越短。`,
+      ],
+    ],
+    215
+  )
+
+  function sensorDivider({
+    name = 'Rₜ',
+    base = 'R₀',
+    topSense = true,
+    meterTop = true,
+    voltage = 'E',
+    out = 'V',
+    cue = '',
+    cueY = 0,
+  } = {}) {
+    const y = meterTop ? 67 : 127,
+      hi = y - 30,
+      lo = y + 30
+    return (
+      wire([
+        [62, 89],
+        [62, 37],
+        [191, 37],
+        [191, 157],
+        [62, 157],
+        [62, 105],
+      ]) +
+      source(62, 97, true, 90, false) +
+      label(35, 102, voltage, edge) +
+      g(191, topSense ? 67 : 127, sensorMark(0, 0, '', 42), -90) +
+      res(191, topSense ? 127 : 67, '', 42, 'ochre', 90) +
+      label(147, topSense ? 72 : 132, name, teal) +
+      label(147, topSense ? 132 : 72, base, edge) +
+      wire([
+        [191, hi],
+        [292, hi],
+        [292, y - 15],
+      ]) +
+      wire([
+        [292, y + 15],
+        [292, lo],
+        [191, lo],
+      ]) +
+      joint(191, hi) +
+      joint(191, lo) +
+      galv(292, y, out, 15) +
+      (cue ? label(282, cueY || (meterTop ? 138 : 65), cue, blue) : '')
+    )
+  }
+  examFigure(
+    'P2025-江西-12',
+    '热敏电阻和匹配电阻串联，数字电压表测热敏电阻两端电压',
+    (i) => {
+      if (i === 1) {
+        const { axes, trace, X, Y, mark } = chart({
+          x: 48,
+          w: 210,
+          h: 113,
+          y: 93,
+          hi: 10,
+          top: 1,
+          bottom: 0,
+          vLabel: 'U/E',
+          hLabel: 'R₁/kΩ',
+          xt: [0.5, 2, 4, 6, 8, 10],
+          yt: [0.5, 1],
+        })
+        return (
+          axes +
+          [0.333, 5, 20]
+            .map((z, j) => {
+              const c = [blue, teal, brick][j],
+                fn = (u) => u / (u + z)
+              return (
+                trace(fn, 0.5, 10, c, j === 1 ? 3 : 2) +
+                mark(0.5, fn(0.5), c) +
+                mark(10, fn(10), c) +
+                label(292, Y(fn(10)) + 5, '甲乙丙'[j], c)
+              )
+            })
+            .join('') +
+          dim(X(10) + 8, Y(0.5 / 5.5), X(10) + 8, Y(10 / 15), teal) +
+          note('对同一段阻值范围，比较两端的电压差', i, 196)
+        )
+      }
+      if (i === 2) {
+        const e = [1.8, 2.4, 2.5, 2.3, 1.7, 0.9, 0.8, 0.4, 0.2]
+        return (
+          l(28, 135, 329, 135, edge, 1.7) +
+          e
+            .map(
+              (u, j) =>
+                r(35 + j * 33, 135 - u * 35, 23, u * 35, j === 2 ? brick : j === 8 ? teal : blue) +
+                label(46 + j * 33, 129 - u * 35, u, edge, 13)
+            )
+            .join('') +
+          label(178, 23, '各次误差的绝对值 / ℃', ink) +
+          label(112, 156, '38.0 ℃', brick) +
+          label(310, 156, '70.2 ℃', teal) +
+          note('横向按表中次序排列，下方标的是测量温度', i, 196)
+        )
+      }
+      return sensorDivider({ cue: '输出电压' }) + note('升温时热敏电阻由 10 kΩ 减至 0.5 kΩ', i, 196)
+    },
+    [
+      [
+        '比较灵敏度',
+        String.raw`由串联分压，$U=ER_T/(R_T+R_0)$。用电阻箱代替热敏电阻，在 $0.5$ 到 $10\ \mathrm{k\Omega}$ 区间，甲曲线很快变平，丙曲线整体较缓。乙的输出跨度最大，适合在较宽范围内使用。`,
+      ],
+      [
+        '比较误差大小',
+        String.raw`逐项计算 $|T-T_b|$。最大值为 $2.5\ ^\circ\mathrm C$，对应测量值 $38.0\ ^\circ\mathrm C$。最小值为 $0.2\ ^\circ\mathrm C$，对应 $70.2\ ^\circ\mathrm C$。二次多项式拟合不够准确也会产生误差。`,
+      ],
+    ],
+    209
+  )
+  function photoGate(x, y) {
+    return g(
+      x,
+      y,
+      panel(-9, -58, 18, 61, 'slate') + panel(-16, -65, 32, 13, 'jade') + r(-10, -61, 20, 4, ice)
+    )
+  }
+  examFigure(
+    'P2025-河北-11',
+    '两组独立实验分别研究热敏电阻和倾斜气垫导轨上的滑块',
+    (i) => {
+      if (i === 1) {
+        const { axes, stroke } = chart({
+          x: 45,
+          w: 230,
+          y: 99,
+          h: 115,
+          lo: 40,
+          hi: 85,
+          bottom: 0,
+          top: 8,
+          xt: [40, 50, 60, 70, 80],
+          yt: [2, 4, 6, 8],
+          vLabel: 'R/kΩ',
+          hLabel: 't/℃',
+        })
+        return (
+          axes +
+          stroke(
+            [
+              [44, 0.77],
+              [49, 0.61],
+              [54, 0.51],
+              [58, 0.52],
+              [61, 0.64],
+              [63, 0.91],
+              [64.5, 1.32],
+              [65.35, 2.45],
+              [65.8, 6.6],
+              [66.2, 7.5],
+            ],
+            brick
+          ) +
+          stroke(
+            [
+              [44, 4.18],
+              [47, 3.8],
+              [50, 3.43],
+              [54, 2.97],
+              [57, 2.65],
+              [61, 2.31],
+              [64, 2.1],
+              [69, 1.8],
+              [73, 1.55],
+              [78, 1.34],
+              [82, 1.15],
+            ],
+            blue
+          ) +
+          label(204, 62, 'Ⅰ · R₁', brick) +
+          label(242, 116, 'Ⅱ · R₂', blue) +
+          note('在过热区，曲线Ⅰ上的电阻急剧增大', i, 198)
+        )
+      }
+      if (i === 2) {
+        const y = (x) => 145 - (x - 55) * 0.229
+        return (
+          g(
+            40,
+            y(40),
+            rail(0, 0, 265, 10) +
+              photoGate(32, 0) +
+              photoGate(205, 0) +
+              panel(84, -20, 52, 20, 'jade') +
+              panel(107, -47, 6, 27, 'slate') +
+              arrow(121, -32, 69, -32, teal),
+            -12.9
+          ) +
+          label(62, 63, 'B', ink) +
+          label(231, 24, 'A', ink) +
+          dash(66, y(66), 320, y(66), gray) +
+          dash(240, y(240), 320, y(240), gray) +
+          dim(306, y(240), 306, y(66), brick) +
+          label(326, 125, 'h', brick, 16) +
+          note('需要两光电门的竖直高度差，沿轨距离不够', i, 198)
+        )
+      }
+      if (i === 3)
+        return (
+          panel(73, 115, 201, 35, 'jade') +
+          panel(145, 57, 51, 58, 'slate') +
+          rail(39, 150, 283, 9) +
+          brace(145, 43, 196, '10.0 mm', teal, -16) +
+          l(170, 53, 170, 112, brick, 2, '4 3') +
+          normalI(170, 89, false, brick, 7) +
+          label(253, 70, '遮光条', edge) +
+          vec(128, 86, 69, 86, 'v', 97, 73, teal) +
+          label(287, 106, '25.0 ms', brick) +
+          note('遮光期间通过的距离约等于遮光条宽度', i, 198)
+        )
+      return (
+        panel(46, 39, 72, 108, 'ochre') +
+        r(55, 48, 54, 30, ice) +
+        label(82, 70, 'Ω', edge, 17) +
+        ball(82, 110, 15, 'slate') +
+        l(74, 117, 91, 103, white, 2.2) +
+        p('M59 144V157H183V83', ink, 2.3) +
+        p('M102 46V27H295V83', brick, 2.3) +
+        l(183, 83, 295, 83, edge, 2.2) +
+        sensorMark(239, 83, '', 51) +
+        joint(183, 83) +
+        joint(295, 83) +
+        label(184, 65, 'a') +
+        label(295, 65, 'b') +
+        label(243, 129, '热敏电阻', edge) +
+        note('一组测电阻，另一组用光电门计时', i, 198)
+      )
+    },
+    [
+      [
+        '选过热保护元件',
+        '使用欧姆表时应断开外电源。过热时要靠串联电阻限制电流，选在高温区阻值迅速增大的 $R_1$。',
+      ],
+      [
+        '从能量关系找测量量',
+        String.raw`检验 $mgh=\tfrac12 m(v_B^2-v_A^2)$ 时质量可约去。需要测两处速度和竖直高度差。只有沿轨距离、又不知道倾角时，无法求出高度差。`,
+      ],
+      [
+        '算过门速度',
+        String.raw`从刚开始遮光到恢复光照，遮光条前进约一个自身宽度。用 $v_A=d_1/\Delta t=10.0/25.0=0.400\ \mathrm{m/s}$，这里毫米和毫秒的换算因子相互抵消。`,
+      ],
+    ],
+    211
+  )
+  function sliderInput() {
+    return (
+      wire([
+        [58, 125],
+        [58, 160],
+        [120, 160],
+      ]) +
+      wire([
+        [136, 160],
+        [306, 160],
+        [306, 125],
+        [58, 125],
+      ]) +
+      source(128, 160, false, 0, false) +
+      res(187, 125, '', 74, 'slate') +
+      label(125, 117, 'R') +
+      wire([
+        [187, 102],
+        [306, 102],
+        [306, 85],
+      ]) +
+      arrow(187, 102, 187, 117, brick, 2.2, 7) +
+      label(202, 96, 'P', brick)
+    )
+  }
+  examFigure(
+    'P2025-浙江（1月）-16',
+    '开关可切换测量总电压或电阻箱的分压，热敏电阻与电阻箱串联',
+    (i) => {
+      if (!i)
+        return (
+          sliderInput() +
+          wire([
+            [58, 125],
+            [58, 38],
+            [306, 38],
+            [306, 85],
+            [225, 85],
+          ]) +
+          variable(128, 38, 'R₁', 45) +
+          sensorMark(251, 38, 'Rₜ', 45, -17) +
+          l(58, 85, 166, 85, edge, 2.3) +
+          galv(120, 85, 'V') +
+          l(185, 38, 185, 62, edge, 2.3) +
+          joint(58, 85) +
+          joint(306, 85) +
+          joint(185, 38) +
+          l(166, 85, 202, 68, rust, 3) +
+          socket(166, 85) +
+          socket(185, 62) +
+          socket(225, 85) +
+          label(38, 91, 'c') +
+          label(324, 90, 'd') +
+          label(223, 72, 'a') +
+          label(170, 56, 'b') +
+          label(217, 183, 'E = 4.5 V', edge) +
+          note('滑动变阻器接成分压电路，开关可接 a 或 b', i, 208)
+        )
+      const z = i === 1 ? 198 : 182
+      return (
+        label(180, 26, i === 1 ? 'R₁ = 200.0 Ω' : '调节电阻箱，滑片固定', edge) +
+        brace(49, 65, 313, '总电压 2.50 V', ink, -14) +
+        r(49, 81, z - 49, 34, blue) +
+        r(z, 81, 313 - z, 34, teal) +
+        t((49 + z) / 2, 103, '电阻箱', white, 14) +
+        t((313 + z) / 2, 103, '热敏电阻', white, 14) +
+        brace(49, 129, z, i === 1 ? '1.40 V' : '1.25 V', blue, 23) +
+        brace(z, 129, 313, i === 1 ? '1.10 V' : '1.25 V', teal, 23) +
+        note(
+          i === 1
+            ? '两电阻中的电流近似相同，电压之比等于电阻之比'
+            : '当两部分分压相等，电阻箱读数约等于待测电阻',
+          i,
+          208
+        )
+      )
+    },
+    [
+      [
+        '用分压比求电阻',
+        String.raw`分压器选 $10\ \Omega$，减小负载变化对输出电压的影响。忽略电压表分流，开关接 b 时读出电阻箱的分压。由 $R_t=R_1(U_0-U_1)/U_1$，代入得 $157\ \Omega$。`,
+      ],
+      [
+        '换用半压法',
+        String.raw`在选定温度下保持滑片不动，接 a 读总电压。换接 b，调电阻箱使读数为总电压的一半。若总电压稳定且电压表内阻足够大，两个电阻分压相等，此时 $R_t\approx R_1$。`,
+      ],
+    ],
+    221
+  )
+  function coolingThermo(q) {
+    // A smooth guide through readings from the cooling portion, used only to locate the threshold.
+    const a = (45 * Math.exp(-0.111 * 17.5) - 2.84) / (Math.exp(-0.111 * 17.5) - Math.exp(-0.36 * 17.5))
+    return a * Math.exp(-0.36 * (q - 15)) + (45 - a) * Math.exp(-0.111 * (q - 15))
+  }
+  examFigure(
+    'P2025-重庆-12',
+    '热电偶、电磁铁线圈和弹簧共同控制衔铁的吸合与释放',
+    (i) => {
+      if (i === 1)
+        return (
+          wire([
+            [49, 74],
+            [304, 74],
+          ]) +
+          wire([
+            [49, 74],
+            [49, 153],
+            [304, 153],
+          ]) +
+          wire([
+            [49, 74],
+            [49, 33],
+            [212, 33],
+            [212, 74],
+          ]) +
+          joint(49, 74) +
+          res(127, 74, '组合体', 63, 'jade', 0, 25) +
+          galv(263, 74, 'mA', 18) +
+          joint(212, 74) +
+          socket(304, 74) +
+          socket(304, 153) +
+          galv(127, 33, 'mV', 18) +
+          label(210, 101, 'b') +
+          label(323, 78, 'c') +
+          label(260, 123, '约 1 Ω', edge) +
+          label(128, 129, '远小于 1 Ω', teal) +
+          note('毫安表接在毫伏表的并联支路以外', i, 202)
+        )
+      if (i === 2)
+        return (
+          l(36, 88, 232, 88, edge, 2.4) +
+          l(248, 88, 322, 88, edge, 2.4) +
+          res(112, 88, '0.020 Ω', 74, 'slate', 0, -21) +
+          source(240, 88, false) +
+          label(242, 49, '热电偶', edge) +
+          wire([
+            [36, 88],
+            [36, 140],
+            [322, 140],
+            [322, 88],
+          ]) +
+          arrow(259, 140, 149, 140, teal, 2.7) +
+          label(199, 124, '142 mA', teal) +
+          label(172, 172, 'E′ = 2.84 mV', brick, 15) +
+          note('短接后，电流由热电偶产生的电动势维持', i, 202)
+        )
+      if (i === 3) {
+        const { axes, trace, lineAt, mark, X } = chart({
+          x: 61,
+          w: 222,
+          y: 94,
+          h: 109,
+          lo: 15,
+          hi: 45,
+          bottom: 0,
+          top: 45,
+          xt: [15, 32.5, 45],
+          yt: [2.84, 45],
+          vLabel: 'E′/mV',
+          hLabel: 't/s',
+        })
+        return (
+          axes +
+          trace(coolingThermo, 15, 45, blue) +
+          lineAt(15, 2.84, 32.5, 2.84) +
+          mark(32.5, 2.84, brick, 4.5) +
+          brace(X(15) + 2, 88, X(32.5), '17.5 s', teal, -18) +
+          label(256, 36, '冷却段示意', edge) +
+          note('从停热时刻起计时，读到低于阈值即可释放', i, 202)
+        )
+      }
+      return (
+        wire([
+          [56, 59],
+          [275, 59],
+          [275, 81],
+        ]) +
+        wire([
+          [275, 146],
+          [275, 167],
+          [56, 167],
+          [56, 59],
+        ]) +
+        panel(45, 81, 22, 53, 'ochre') +
+        label(79, 42, '热电偶', edge) +
+        panel(213, 92, 105, 44, 'slate') +
+        rep(
+          7,
+          (j) =>
+            l(237 + j * 9, 85, 228 + j * 9, 144, ink, 6) + l(237 + j * 9, 85, 228 + j * 9, 144, orange, 3.3)
+        ) +
+        panel(174, 81, 19, 63, 'slate') +
+        spring(77, 113, 174, 7, 7) +
+        endWall(78, 113, 47) +
+        label(187, 43, '衔铁', edge) +
+        l(183, 49, 183, 80, gray, 1.4) +
+        label(271, 43, '电磁铁', edge) +
+        note('线圈电流小于 142 mA 时，衔铁被释放', i, 202)
+      )
+    },
+    [
+      [
+        '选电表接法',
+        String.raw`组合体电阻至多 $0.05\ \Omega$，远小于毫伏表内阻 $10\ \mathrm{M\Omega}$，却比毫安表内阻还小。把毫伏表未接的一端接 b，只跨接组合体。滑片先放在 e 端，使输出电压最小。`,
+      ],
+      [
+        '把电流条件换成电压',
+        String.raw`直接连接两个端子，回路电阻为 $0.020\ \Omega$。刚要释放时，电动势降到 $E^{\prime}=IR=0.142\times0.020\ \mathrm V=2.84\ \mathrm{mV}$。`,
+      ],
+      [
+        '回到降温曲线',
+        String.raw`从 $2.84\ \mathrm{mV}$ 水平找到降温段，读时刻约为 $32.5\ \mathrm s$。停止加热的时刻为 $15.0\ \mathrm s$，两者相减才是等待时间，约 $17.5\ \mathrm s$。`,
+      ],
+    ],
+    215
+  )
+
+  examFigure(
+    'P2026-四川-12',
+    '用砝码给力敏薄膜标定，然后把传感器和 80 欧姆电阻串联',
+    (i) => {
+      if (i === 1)
+        return (
+          l(38, 73, 317, 73, edge, 2.4) +
+          galv(128, 73, 'mA', 17) +
+          res(234, 73, '80.0 Ω', 63, 'ochre', 0, -20) +
+          label(128, 41, '表阻 10.0 Ω', edge) +
+          brace(95, 106, 160, '0.30 V', blue, 22) +
+          brace(188, 106, 285, '2.40 V', teal, 22) +
+          brace(95, 146, 285, '总电压 2.70 V', edge, 24) +
+          note('满偏时 30 mA，电流表本身也分压', i, 205)
+        )
+      if (i === 3) {
+        const { axes, trace, lineAt, mark } = chart({
+          x: 57,
+          w: 208,
+          y: 100,
+          h: 109,
+          hi: 600,
+          bottom: 0,
+          top: 30,
+          vLabel: 'I/mA',
+          hLabel: 'm/g',
+          xt: [0, 165, 460, 600],
+          yt: [5, 15.9, 26],
+        })
+        const cal = (m) => (4.5 + 0.10427836 * m) / (1 + 0.0022130474 * m)
+        return (
+          axes +
+          trace(cal, 0, 600, teal) +
+          [
+            [165, 15.9],
+            [460, 26],
+          ]
+            .map(([m, v], j) => lineAt(0, v, m, v) + lineAt(m, v, m, 0) + mark(m, v, j ? blue : brick, 4.5))
+            .join('') +
+          label(180, 25, '标定曲线示意', edge) +
+          note('标定电流约 15.9 mA，对应质量约 165 g', i, 205)
+        )
+      }
+      if (i === 2)
+        return (
+          sensorDivider({
+            name: '160 Ω',
+            base: '80 Ω',
+            voltage: '6 V',
+            topSense: false,
+            cue: '2.00 V',
+            cueY: 27,
+          }) +
+          label(248, 133, '4 V', teal) +
+          note('测量电路里的电流为 25 mA', i, 205)
+        )
+      return (
+        panel(87, 106, 184, 12, 'slate') +
+        panel(98, 118, 162, 8, 'jade') +
+        panel(84, 126, 190, 18, 'sand') +
+        rail(50, 143, 258, 9) +
+        panel(152, 65, 51, 41, 'slate') +
+        panel(167, 55, 21, 10, 'slate') +
+        label(179, 36, '砝码', edge) +
+        label(74, 84, '均压板', ink) +
+        l(80, 89, 105, 106, gray, 1.6) +
+        p('M260 119H294V89', ink, 2.3) +
+        p('M260 125H325V89', brick, 2.3) +
+        socket(294, 89) +
+        socket(325, 89) +
+        label(178, 177, '柔性力敏薄膜', teal) +
+        note('标定时记录每组砝码质量和毫安表示数', i, 205)
+      )
+    },
+    [
+      [
+        '求标定时的分压',
+        String.raw`用阻值较小的 $15\ \Omega$ 变阻器分压，减小负载变化的影响。用定值电阻调到满偏，测量支路电压约为 $0.030\times(80+10)=2.70\ \mathrm V$。换成传感器后保持滑片不动。`,
+      ],
+      [
+        '切换到测量电路',
+        String.raw`计算机测的是 $80\ \Omega$ 电阻两端电压。由 $I=2.00/80.0=0.0250\ \mathrm A$，传感器两端分得 $6.00-2.00=4.00\ \mathrm V$，故阻值为 $160\ \Omega$。`,
+      ],
+      [
+        '回到标定条件',
+        String.raw`把同一个电阻放回标定支路，电流约为 $2.70/(160+10)=15.9\ \mathrm{mA}$，对应 $165\ \mathrm g$，故 $F=0.165\times9.80\approx1.62\ \mathrm N$。同理，$460\ \mathrm g$ 对应 $26\ \mathrm{mA}$，反算阻值约 $93.8\ \Omega$。`,
+      ],
+    ],
+    218
+  )
+  function cottonPress() {
+    const fluff = (x, y) =>
+      o(x, y, 11, white, edge, 1.4) +
+      dot(x - 8, y, 6, white) +
+      dot(x + 8, y, 6, white) +
+      arc(x + 4, y + 2, 5, 25, 165, line, 1.8)
+    return (
+      panel(78, 42, 13, 126, 'slate') +
+      panel(261, 42, 13, 126, 'slate') +
+      panel(68, 35, 216, 9, 'slate') +
+      panel(58, 168, 236, 10, 'slate') +
+      rep(2, (j) => rep(7, (k) => fluff(105 + k * 23, 134 + j * 21))) +
+      panel(92, 112, 168, 11, 'sand') +
+      rep(4, (k) => r(107 + k * 41, 120, 12, 4, ink)) +
+      g(176, 64, spring(0, 0, 48, 11, 7), 90) +
+      panel(152, 57, 48, 8, 'slate') +
+      panel(171, 18, 10, 40, 'slate') +
+      panel(159, 13, 34, 8, 'slate') +
+      panel(222, 55, 13, 57, 'ochre') +
+      rep(10, (j) => l(222, 59 + j * 5, j % 5 ? 226 : 231, 59 + j * 5, ink, 1.2))
+    )
+  }
+  examFigure(
+    'P2026-广东-12',
+    '螺杆压缩弹簧，使电极与棉花接触，测定一定压力下的电阻',
+    (i) => {
+      if (i === 1) {
+        const { axes, trace } = chart({
+          x: 201,
+          w: 94,
+          y: 101,
+          h: 82,
+          top: 1,
+          bottom: 0,
+          hLabel: 'x',
+          vLabel: 'F',
+        })
+        return (
+          rail(26, 153, 140, 7) +
+          g(78, 81, spring(0, 0, 72, 12, 7), 90) +
+          panel(49, 48, 59, 33, 'slate') +
+          dash(41, 32, 137, 32, edge) +
+          dim(131, 32, 131, 81, brick) +
+          label(147, 62, 'x', brick, 16) +
+          axes +
+          trace((q) => q, 0, 1, teal) +
+          label(261, 37, '斜率 k', teal) +
+          label(91, 179, '静止后再读数', edge) +
+          note('用原长减去受压后的长度，得到压缩量', i, 207)
+        )
+      }
+      if (i === 2) {
+        const d = (x, y, value, weight) =>
+          ball(x, y, 20, 'slate') +
+          o(x, y, 13, edge, white, 1) +
+          t(x, y + 6, value, white, 16) +
+          label(x, y + 40, weight, edge)
+        return (
+          d(78, 44, '2', '×10000') +
+          d(180, 44, '9', '×1000') +
+          d(282, 44, '0', '×100') +
+          d(78, 129, '0', '×10') +
+          d(180, 129, '0', '×1') +
+          d(282, 129, '0', '×0.1') +
+          note('电阻箱读数为 20000 Ω 加 9000 Ω', i, 207)
+        )
+      }
+      if (i === 3)
+        return (
+          [62, 149]
+            .map(
+              (y, j) =>
+                l(29, y, 333, y, edge, 2.3) +
+                variable(79, y, j ? 'R₂' : 'R₁', 45) +
+                res(154, y, 'R₀', 42, 'ochre') +
+                galv(302, y, 'μA', 17) +
+                (j ? res(230, y, 'R棉', 45, 'jade') : label(232, y - 17, '短接', edge))
+            )
+            .join('') + note('两次电流相同，串联部分的总电阻相同', i, 207)
+        )
+      return (
+        cottonPress() +
+        label(35, 75, '弹簧', edge) +
+        l(55, 72, 160, 84, gray, 1.6) +
+        label(313, 101, '压板', edge) +
+        l(297, 103, 255, 116, gray, 1.6) +
+        label(313, 149, '棉花', edge) +
+        l(297, 146, 256, 146, gray, 1.6) +
+        note('旋转螺杆调节弹簧对绝缘压板的作用力', i, 207)
+      )
+    },
+    [
+      [
+        '标定弹簧',
+        '每加一个砝码，等弹簧压缩量稳定后读数。平衡时弹力大小等于压力，由 $F=kx$，压力对压缩量图线的斜率就是劲度系数。',
+      ],
+      [
+        '记录基准阻值',
+        String.raw`闭合旁路开关，棉花被短接。把电流调到合适数值，按各旋钮的倍率计算，$R_1=2\times10000+9\times1000=29000\ \Omega$。`,
+      ],
+      [
+        '用等电流替换',
+        '保持规定压力，断开旁路使棉花接入，电流变小。减小电阻箱阻值使电流恢复。电源和其他串联电阻不变，所以 $R_1=R_2+R_c$，得到 $R_c=R_1-R_2$。',
+      ],
+    ],
+    220
+  )
+  function beamGauges(bent = false) {
+    const def = (u) => (bent ? -Math.sign(u) * 29 * (u / 118) ** 2 : 0)
+    const strips = (u, j) => {
+      const stretch = j === 1 || j === 4
+      const sign = j < 3 ? -1 : 1
+      return (
+        g(
+          180 + u,
+          101 + def(u),
+          panel(-24, sign * 9 - 4, 48, 8, bent ? (stretch ? 'clay' : 'jade') : 'ochre'),
+          bent ? -12 : 0
+        ) +
+        label(
+          180 + u,
+          101 + def(u) + sign * 26 + 5,
+          'R' + ['', '₁', '₂', '₃', '₄'][j] + (bent ? (stretch ? ' ↑' : ' ↓') : ''),
+          bent ? (stretch ? brick : teal) : edge
+        )
+      )
+    }
+    return (
+      panel(168, 84, 24, 49, 'slate') +
+      curve((u) => [180 + u, 101 + def(u)], -118, 118, edge, 11) +
+      strips(-51, 1) +
+      strips(51, 2) +
+      strips(-51, 3) +
+      strips(51, 4) +
+      normalI(62, 101 + def(-118), true, ink, 11) +
+      normalI(298, 101 + def(118), false, ink, 11) +
+      label(35, 106 + def(-118), 'ab', edge) +
+      label(324, 106 + def(118), 'cd', edge) +
+      label(180, 152, 'O', ink) +
+      vec(123, 32, 241, 32, 'B', 182, 22, blue) +
+      (bent ? arrow(62, 142, 62, 182, brick, 2.8) + arrow(298, 60, 298, 20, brick, 2.8) : '')
+    )
+  }
+  examFigure(
+    'P2026-浙江（1月）-16',
+    '两根金属杆内电流相反，支架中央固定，四个应变片贴在悬梁上下表面',
+    (i) => {
+      if (i === 2)
+        return (
+          wire([
+            [38, 97],
+            [38, 45],
+            [322, 45],
+            [322, 149],
+            [38, 149],
+            [38, 97],
+          ]) +
+          [0, 1]
+            .map(
+              (j) =>
+                res(
+                  103,
+                  45 + j * 104,
+                  j ? 'R₃ = R₀ − ΔR' : 'R₁ = R₀ + ΔR',
+                  56,
+                  j ? 'jade' : 'clay',
+                  0,
+                  j ? 27 : -16
+                ) +
+                res(
+                  254,
+                  45 + j * 104,
+                  j ? 'R₄ = R₀ + ΔR' : 'R₂ = R₀ − ΔR',
+                  56,
+                  j ? 'clay' : 'jade',
+                  0,
+                  j ? 27 : -16
+                )
+            )
+            .join('') +
+          l(180, 45, 180, 78, edge, 2.4) +
+          l(180, 149, 180, 117, edge, 2.4) +
+          socket(180, 78) +
+          socket(180, 117) +
+          label(164, 81, 'f') +
+          label(164, 120, 'e') +
+          label(99, 102, '电势高', brick) +
+          label(262, 102, '电势低', blue) +
+          label(21, 102, '+', brick, 17) +
+          label(339, 102, '−', blue, 17) +
+          note('两条支路的总电阻都为 2R₀，电流相同', i, 206)
+        )
+      return (
+        beamGauges(!!i) +
+        note(i ? '拉伸侧阻值增大，压缩侧阻值减小' : '沿杆看支架，叉号表示电流垂直纸面向里', i, 206)
+      )
+    },
+    [
+      [
+        '先看弯曲方向',
+        String.raw`由左手定则，ab 受力向下，cd 受力向上。左梁上表面和右梁下表面被拉长，$R_1$、$R_4$ 各增加 $\Delta R$。另两片受压，阻值各减小 $\Delta R$。`,
+      ],
+      [
+        '比较两中点电势',
+        String.raw`以右端为参考，比较 $R_4$ 和 $R_2$ 的分压，$U_{ef}=E(R_4-R_2)/(2R_0)=E\Delta R/R_0$。由 $\Delta R=\alpha B I_0l$，得 $B=R_0U_{ef}/(\alpha EI_0l)$。`,
+      ],
+    ],
+    219
+  )
+
+  function hallSetup() {
+    const mag = (y, down) =>
+      panel(79, y, 98, 23, down ? 'clay' : 'azure') +
+      panel(79, y + 23, 98, 23, down ? 'azure' : 'clay') +
+      t(128, y + 17, down ? 'N' : 'S', white, 14) +
+      t(128, y + 40, down ? 'S' : 'N', white, 14)
+    return (
+      mag(22, true) +
+      mag(139, false) +
+      arrow(53, 167, 53, 34, edge, 1.8, 8) +
+      label(53, 24, 'z') +
+      panel(90, 98, 76, 11, 'jade') +
+      l(166, 103, 262, 103, ink, 7) +
+      l(166, 103, 262, 103, orange, 4) +
+      panel(258, 69, 9, 37, 'slate') +
+      panel(248, 34, 29, 46, 'slate') +
+      panel(254, 18, 17, 20, 'ochre') +
+      label(277, 128, '铜杆', edge) +
+      label(221, 162, '霍尔元件', teal) +
+      l(220, 147, 155, 111, teal, 1.5)
+    )
+  }
+  function micrometer11() {
+    const x0 = 41,
+      h = 16,
+      cut = x0 + h * 11.35
+    return (
+      r(26, 44, cut - 26, 105, ice) +
+      l(26, 96, cut, 96, ink, 1.9) +
+      rep(23, (j) => l(x0 + (h * j) / 2, 96, x0 + (h * j) / 2, j % 2 ? 81 : j % 10 ? 112 : 119, ink, 1.55)) +
+      [0, 5, 10].map((q) => label(x0 + h * q, 136, q, ink)).join('') +
+      r(cut, 26, 87, 142, ivory) +
+      l(cut, 26, cut, 168, ink, 2.4) +
+      rep(15, (j) =>
+        l(
+          cut,
+          26 + j * 10,
+          cut + ((j - 2) % 5 ? 23 : 36),
+          26 + j * 10,
+          j === 7 ? brick : edge,
+          j === 7 ? 2.6 : 1.5
+        )
+      ) +
+      [40, 35, 30].map((q, j) => label(cut + 56, 51 + j * 50, q, j === 1 ? brick : ink)).join('') +
+      label(115, 27, '固定刻度 11 mm', blue) +
+      label(165, 186, '35.0 × 0.01 mm', brick, 15)
+    )
+  }
+  examFigure(
+    'P2026-湖南-12',
+    '两个磁体同极相对，测微器带动霍尔元件沿竖直方向移动',
+    (i) => {
+      if (i === 1)
+        return (
+          panel(77, 70, 198, 58, 'jade') +
+          wire([
+            [41, 99],
+            [77, 99],
+          ]) +
+          wire([
+            [275, 99],
+            [288, 99],
+          ]) +
+          label(42, 85, 'a') +
+          label(285, 85, 'b') +
+          arrow(103, 99, 144, 99, ink, 2.5) +
+          label(117, 91, 'I', ink) +
+          normalI(176, 99, false, ink, 11) +
+          label(201, 104, 'B', ink) +
+          wire(
+            [
+              [176, 70],
+              [176, 34],
+              [325, 34],
+              [325, 161],
+              [176, 161],
+              [176, 128],
+            ],
+            blue,
+            2.4
+          ) +
+          joint(176, 70, blue) +
+          joint(176, 128, blue) +
+          galv(325, 61, 'mV', 17, blue) +
+          label(162, 59, 'c', blue) +
+          label(162, 145, 'd', blue) +
+          label(80, 31, '俯视示意', edge) +
+          note('磁场垂直元件平面，测横向的霍尔电压', i, 216)
+        )
+      if (i === 2) return micrometer11() + note('先读固定刻度，再把可动刻度的读数加上去', i, 216)
+      if (i === 3) {
+        const pts = [
+          [9, 11.67],
+          [16, 11.96],
+          [25, 12.302],
+          [35, 12.633],
+          [42, 12.952],
+          [48, 13.27],
+          [57, 13.594],
+          [67, 13.93],
+          [74, 14.246],
+          [81, 14.585],
+        ]
+        const { axes, trace, lineAt, mark } = chart({
+          x: 62,
+          w: 214,
+          y: 105,
+          h: 122,
+          hi: 94,
+          bottom: 11,
+          top: 15,
+          base: 11,
+          vLabel: 'z/mm',
+          hLabel: 'U/mV',
+          xt: [0, 20, 40, 60, 80],
+          yt: [11, 12.15, [13.7, '13.70'], 15],
+        })
+        return (
+          axes +
+          trace((q) => 11.375 + 0.03875 * q, 0, 93, teal, 2) +
+          pts.map(([u, z]) => mark(u, z, blue, 3.2)).join('') +
+          [
+            [20, 12.15],
+            [60, 13.7],
+          ]
+            .map(([u, z]) => lineAt(u, 11, u, z) + lineAt(u, z, 0, z) + mark(u, z, brick, 4))
+            .join('') +
+          label(225, 24, '按配套解析估读', edge) +
+          note('两次位置相减，消去零电压时的读数', i, 216)
+        )
+      }
+      return hallSetup() + note('铜杆的位移等于霍尔元件的位移', i, 216)
+    },
+    [
+      [
+        '选取测量端',
+        String.raw`a、b 连接工作电流。霍尔电压方向同时垂直于电流和磁场，故毫伏表接 c、d。题表量程为 $100\ \mathrm{mV}$，指针在正中间，读 $50\ \mathrm{mV}$。`,
+      ],
+      [
+        '读零场位置',
+        String.raw`霍尔电压调到零时，测微器已露出 $11\ \mathrm{mm}$，下一条半毫米线尚未露出。可动刻度读 $35.0$ 格，合计 $11.000+0.350=11.350\ \mathrm{mm}$。`,
+      ],
+      [
+        '查前后位置',
+        String.raw`按配套解析的图上估读值，$20\ \mathrm{mV}$、$60\ \mathrm{mV}$ 分别对应约 $12.15\ \mathrm{mm}$、$13.70\ \mathrm{mm}$。位移为两位置之差，约 $1.55\ \mathrm{mm}$。画线和估读会带来小幅差异。`,
+      ],
+    ],
+    229
+  )
+  function nestedCoils(explain = false) {
+    if (explain) {
+      // 轴向剖面，长回路穿过两组线圈，短回路只穿过外线圈。
+      const body = [-1, 1]
+        .map((s) => {
+          const axis = 169
+          return (
+            ellipse(axis + s * 64, 105, 55, 87, 'none', blue, 2.1) +
+            ellipse(axis + s * 73, 125, 22, 47, 'none', brick, 2.2) +
+            rep(5, (j) => ball(axis + s * 72, 99 + j * 14, 5, 'ochre')) +
+            rep(6, (j) => ball(axis + s * 36, 39 + j * 14, 5, 'jade')) +
+            arrow(axis + s * 9, 113, axis + s * 9, 89, blue, 2.1) +
+            arrow(axis + s * 95, 115, axis + s * 95, 135, brick, 2.1)
+          )
+        })
+        .join('')
+      return (
+        body +
+        label(167, 26, 'L₂', teal) +
+        label(322, 121, '漏磁', brick) +
+        l(286, 116, 259, 106, brick, 1.3) +
+        label(36, 155, 'L₁', edge) +
+        label(286, 29, '轴向剖面', edge)
+      )
+    }
+    return (
+      wireCoil(170, 42, 95, 21, 8) +
+      wireCoil(170, 86, 86, 41, 7) +
+      label(114, 63, 'L₂', edge, 16) +
+      label(104, 170, 'L₁', edge, 16) +
+      arrow(218, 80, 218, 37, teal) +
+      label(236, 56, 'x', teal, 16) +
+      label(70, 117, '1200 匝', edge) +
+      label(285, 122, '2300 匝', edge) +
+      l(98, 113, 128, 109, gray, 1.3) +
+      l(284, 108, 190, 59, gray, 1.3)
+    )
+  }
+  examFigure(
+    'P2026-福建-13',
+    '两个空芯线圈同轴嵌套，移动内线圈并测量其感应电压',
+    (i) => {
+      if (i === 1)
+        return (
+          scaleDial(
+            183,
+            177,
+            128,
+            50,
+            5,
+            19.5,
+            'V~',
+            [
+              [0, '0'],
+              [10, '2'],
+              [20, '4'],
+              [30, '6'],
+              [40, '8'],
+              [50, '10'],
+            ],
+            113
+          ) +
+          label(244, 127, '10 V 挡', teal) +
+          note('读交流电压刻度，每小格为 0.2 V', i, 204)
+        )
+      if (i === 3) {
+        const { axes, trace, mark } = chart({
+          x: 48,
+          w: 231,
+          y: 98,
+          h: 116,
+          hi: 8,
+          top: 5,
+          bottom: 0,
+          xt: [0, 1, 2, 3, 4, 5, 6, 7],
+          yt: [1, 2, 3, 4, 5],
+          vLabel: 'U₂/V',
+          hLabel: 'x/cm',
+        })
+        return (
+          axes +
+          trace((u) => 3.9 - (11.4 * u) / 28, 0, 7.5, teal) +
+          [3.4, 3.1, 2.7, 2.4, 1.9, 1.4, 1].map((v, j) => mark(j + 1, v, blue, 3.8)).join('') +
+          label(226, 40, '测量区间内近似线性', edge) +
+          note('同样的位移变化，对应近似相同的电压变化', i, 204)
+        )
+      }
+      return (
+        nestedCoils(!!i) +
+        note(i ? '有些磁感线没有同时穿过两组线圈' : 'L₁ 接交流电源，测 L₂ 的感应电压', i, 204)
+      )
+    },
+    [
+      [
+        '选择交流电压挡',
+        String.raw`把外线圈和开关接到电源的交流输出端。多用电表跨接内线圈两端，量程由大到小选择。最终用交流 $10\ \mathrm V$ 挡，指针略低于 $4.0\ \mathrm V$，估读约 $3.9\ \mathrm V$。`,
+      ],
+      [
+        '理解漏磁',
+        '两线圈没有闭合铁芯。一部分磁通只穿过外线圈，穿过内线圈的磁通变化较小，故电压比低于理想变压器的匝数比。内线圈抽出时，感应电压进一步减小。',
+      ],
+      [
+        '检验标定图',
+        '七个点大致分布在一条下降的直线附近。画出兼顾各点的直线，在实验范围内可按电压变化求位移。初始位置已经有感应电压，拟合线无需通过原点。',
+      ],
+    ],
+    217
+  )
+
+  function levelWarning(solved) {
+    return (
+      wire([
+        [75, 61],
+        [75, 102],
+        [285, 102],
+        [285, 61],
+      ]) +
+      panel(130, 26, 100, 40, 'slate') +
+      t(180, 51, '控制开关', white, 15) +
+      wire([
+        [75, 61],
+        [75, 46],
+        [130, 46],
+      ]) +
+      wire([
+        [285, 61],
+        [285, 46],
+        [230, 46],
+      ]) +
+      wire([
+        [75, 102],
+        [75, 158],
+        [113, 158],
+      ]) +
+      wire([
+        [129, 158],
+        [285, 158],
+        [285, 102],
+      ]) +
+      source(121, 158, true, 0, false) +
+      res(216, 158, 'R₂', 52, 'ochre') +
+      joint(75, 102) +
+      joint(285, 102) +
+      label(59, 106, 'a') +
+      label(303, 106, 'b') +
+      (solved
+        ? sensorMark(180, 102, '', 55) + label(238, 88, 'R₁ ↓', teal)
+        : res(180, 102, 'R₁', 58, 'ochre')) +
+      label(97, 178, 'E')
+    )
+  }
+  examFigure(
+    'P2022-北京-13',
+    '水位预警开关检测串联电阻 R₁ 两端的电压',
+    (i) => {
+      if (i === 2) {
+        const { axes, trace, lineAt, mark, X, Y } = chart({
+          x: 48,
+          y: 100,
+          h: 109,
+          w: 237,
+          hi: 5,
+          top: 1,
+          bottom: 0,
+          hLabel: 'R₁',
+          vLabel: 'Uₐᵦ',
+          yt: [[0.38, 'U₂']],
+        })
+        return (
+          axes +
+          trace((q) => q / (q + 1.9), 0, 5, blue) +
+          trace((q) => q / (q + 4.5), 0, 5, teal) +
+          lineAt(0, 0.38, 5, 0.38) +
+          mark((19 / 31) * 1.9, 0.38, blue, 4.5) +
+          mark((19 / 31) * 4.5, 0.38, teal, 4.5) +
+          lineAt((19 / 31) * 1.9, 0, (19 / 31) * 1.9, 0.38) +
+          lineAt((19 / 31) * 4.5, 0, (19 / 31) * 4.5, 0.38) +
+          arrow(X((19 / 31) * 1.9), 141, X((19 / 31) * 4.5), 141, brick) +
+          label(222, 37, 'R₂ 较小', blue) +
+          label(250, 137, 'R₂ 较大', teal) +
+          label(139, 177, '临界 R₁ 增大', brick) +
+          note('电压阈值固定，临界电阻越大，水位越低', i, 205)
+        )
+      }
+      return (
+        levelWarning(!!i) +
+        note(i ? '高水位时分压降低，R₁ 应随水位升高而减小' : '高于 U₁ 报低水位，低于 U₂ 报高水位', i, 205)
+      )
+    },
+    [
+      [
+        '识别传感器',
+        '水位越高，传感器阻值越小。高水位时检测电压也要变小。由 $U_{ab}=ER_1/(R_1+R_2)$，分压随 $R_1$ 同向变化，所以传感器是 $R_1$。正常水位对应两阈值之间，$U_1>U_2$。',
+      ],
+      [
+        '保持报警电压不变',
+        '在高水位报警的临界处，$R_1/R_2=U_2/(E-U_2)$ 固定。增大定值电阻 $R_2$，报警时所需的 $R_1$ 也更大。传感器受压更小，对应的水位反而更低。',
+      ],
+    ],
+    218
+  )
+  function movingMeter(x, y, n) {
+    return g(
+      x,
+      y,
+      panel(-49, -46, 98, 86, 'slate') +
+        r(-41, -38, 82, 53, ivory) +
+        arc(0, 5, 32, 220, 320, edge, 2) +
+        rep(11, (k) =>
+          l(...xy(0, 5, 32, 220 + 10 * k), ...xy(0, 5, k === 5 ? 40 : 36, 220 + 10 * k), edge, 1.1)
+        ) +
+        arrow(0, 5, -16, -22, brick, 2.5, 7) +
+        dot(0, 5, 4, ink) +
+        socket(-29, 27, 'slate') +
+        socket(29, 27, 'clay') +
+        t(0, 32, n, white, 15)
+    )
+  }
+  examFigure(
+    'P2022-浙江（6月）-18',
+    '滑动变阻器的滑片 P 与 A 端给负载和电压表供电',
+    (i) => {
+      if (i === 1)
+        return (
+          scaleDial(
+            177,
+            178,
+            127,
+            40,
+            5,
+            25,
+            'V',
+            [
+              [0, '−1'],
+              [10, '0'],
+              [20, '1'],
+              [30, '2'],
+              [40, '3'],
+            ],
+            103
+          ) +
+          label(257, 140, '小量程', teal) +
+          note('取 3 V 接线柱，按每小格 0.10 V 估读', i, 206)
+        )
+      if (i === 2) {
+        const { axes, trace } = chart({
+          x: 43,
+          w: 227,
+          y: 96,
+          h: 115,
+          hi: 1,
+          bottom: 0,
+          top: 3,
+          hLabel: 'x/L',
+          vLabel: 'U/V',
+          xt: [0, 0.2, 0.4, 0.6, 0.8, 1],
+          yt: [1, 2, 3],
+        })
+        return (
+          axes +
+          trace((u) => (3 * u) / (1 + u * (1 - u)), 0, 1, blue) +
+          trace((u) => (3 * u) / (1 + 0.1 * u * (1 - u)), 0, 1, teal) +
+          label(121, 46, 'Ⅱ · 100 Ω', teal) +
+          label(218, 132, 'Ⅰ · 10 Ω', blue) +
+          note('负载电阻越大，曲线越接近过原点的直线', i, 206)
+        )
+      }
+      if (i === 3)
+        return (
+          movingMeter(88, 93, 'G₁') +
+          movingMeter(272, 93, 'G₂') +
+          p('M59 120V157H301V120', edge, 2.4) +
+          p('M117 120V140H243V120', brick, 2.4) +
+          label(88, 28, '晃动', brick) +
+          label(272, 28, '静止', teal) +
+          arrow(150, 79, 211, 79, teal, 2.4) +
+          label(88, 181, '产生感应电流', brick) +
+          label(270, 181, '线圈受安培力', teal) +
+          note('两表以导线相连，第二只表也向左偏转', i, 206)
+        )
+      return (
+        wire([
+          [55, 81],
+          [55, 35],
+          [141, 35],
+          [141, 162],
+          [55, 162],
+          [55, 97],
+        ]) +
+        source(55, 89, true, 90, false) +
+        res(141, 99, '', 92, 'slate', 90) +
+        arrow(198, 95, 150, 95, teal) +
+        wire([
+          [198, 95],
+          [198, 35],
+          [304, 35],
+          [304, 162],
+          [141, 162],
+        ]) +
+        label(217, 83, 'R') +
+        wire([
+          [244, 35],
+          [244, 162],
+        ]) +
+        res(244, 94, '', 46, 'ochre', 90) +
+        arrow(225, 114, 263, 73, teal) +
+        galv(304, 94, 'V') +
+        joint(244, 35) +
+        joint(244, 162) +
+        joint(141, 162) +
+        label(35, 94, 'E') +
+        label(164, 38, 'B') +
+        label(165, 182, 'A') +
+        label(178, 80, 'P') +
+        label(110, 97, 'R₀') +
+        note('AP 的长度为 x，AB 总长为 L', i, 206)
+      )
+    },
+    [
+      [
+        '看电压表量程',
+        String.raw`电压表要和负载并联，实物接线补上 af、fd、ce。电源为两节干电池，接 $3\ \mathrm V$ 量程。指针在 $1$ 与 $2$ 正中，读数为 $1.50\ \mathrm V$。`,
+      ],
+      [
+        '比较负载效应',
+        String.raw`电阻 R 与 AP 段并联。将 R 从 $10\ \Omega$ 换成 $100\ \Omega$，并联后的阻值更接近 AP 段本身，输出更接近线性，图线选Ⅱ。在额定电流允许的条件下，宜取 $R_0<R$。`,
+      ],
+      [
+        '另看两表实验',
+        '晃动第一只表，线圈在磁场中运动，产生感应电流，相当于发电机。电流经导线进入第二只表，磁场对通电线圈施加安培力，使指针偏转，相当于电动机。',
+      ],
+    ],
+    219
+  )
+  function solarDeck(x, y, tilt = 0, lit = false) {
+    return g(
+      x,
+      y,
+      panel(-116, -8, 232, 16, 'azure') +
+        rep(8, (k) => r(-107 + k * 28, -4, 22, 8, k % 2 ? blue : edge)) +
+        panel(-4, -94, 8, 86, 'slate') +
+        panel(-51, -16, 24, 9, lit ? 'ochre' : 'jade') +
+        panel(26, -16, 24, 9, 'jade') +
+        label(-41, -25, 'Rɢ₁', edge) +
+        label(39, -25, 'Rɢ₂', edge) +
+        panel(-16, 8, 32, 30, 'slate') +
+        ball(0, 23, 9, 'ochre'),
+      tilt
+    )
+  }
+  examFigure(
+    'P2024-广东-12',
+    '电池板上半透明隔板两边各有一只相同的光敏电阻',
+    (i) => {
+      if (i === 1)
+        return (
+          scaleDial(
+            173,
+            177,
+            127,
+            30,
+            5,
+            16.3,
+            'V',
+            [
+              [0, '0'],
+              [10, '1'],
+              [20, '2'],
+              [30, '3'],
+            ],
+            110
+          ) +
+          label(245, 121, 'V₁', edge) +
+          label(271, 151, 'U₂ = 1.17 V', teal) +
+          note('测试中 Rɢ₁ 受光较弱，对应较大的分压', i, 209)
+        )
+      if (i === 2)
+        return (
+          area(
+            [
+              [180, 49],
+              [230, 137],
+              [180, 137],
+            ],
+            line
+          ) +
+          rep(3, (j) => arrow(41 + j * 32, 30, 85 + j * 32, 106, rust, 2.4)) +
+          solarDeck(180, 143, 0, true) +
+          arcArrow(180, 143, 102, -13, -43, brick, 2.8) +
+          label(259, 31, 'U₁ < U₂', blue, 16) +
+          label(293, 65, '逆时针', brick) +
+          note('跟踪时第一只受光强，电池板向左侧光源转动', i, 209)
+        )
+      if (i === 3)
+        return (
+          solarDeck(180, 148, -30) +
+          rep(2, (j) => g(180, 148, arrow(-39 + 78 * j, -104, -39 + 78 * j, -46, rust), -30)) +
+          label(261, 47, 'U₁ = U₂', teal, 16) +
+          note('隔板两侧受光相同，达到停止条件', i, 230)
+        )
+      return (
+        solarDeck(180, 138) +
+        label(256, 54, '半透明隔板', edge) +
+        l(218, 60, 184, 75, gray, 1.5) +
+        label(95, 177, '太阳能电池板', blue) +
+        label(260, 178, '电动机转轴', edge) +
+        note('两只光敏电阻串联，分别测电压', i, 209)
+      )
+    },
+    [
+      [
+        '用一次测试判断趋势',
+        String.raw`先把滑片放在 b 端，使检测支路从零电压起调。用 $3\ \mathrm V$ 挡读得 $U_1\approx1.63\ \mathrm V>U_2$。两电阻串联，电流相同。第一次测试中第一只受光弱，分压大，故光弱时电阻大。`,
+      ],
+      [
+        '看跟踪时的分压',
+        '跟踪时条件变了。现在 $U_1<U_2$，说明第一只电阻更小，受光更强。按图中位置，光源偏向左侧，电池板应逆时针转动。',
+      ],
+      [
+        '找到停止条件',
+        '当电池板正对光源，光线平行于隔板。两只相同的光敏电阻受到一样强的光，电阻相等，故 $U_1=U_2$，此时电动机停止。',
+      ],
+    ],
+    245
+  )
+  function diodeLamp(x, y, forward = true) {
+    const colour = forward ? brick : edge
+    return g(
+      x,
+      y,
+      area(
+        [
+          [-11, -10],
+          [11, -10],
+          [0, 9],
+        ],
+        colour
+      ) +
+        l(-12, 10, 12, 10, colour, 2.5) +
+        arrow(12, -5, 24, -17, colour, 1.8, 6) +
+        arrow(14, 5, 26, -7, colour, 1.8, 6)
+    )
+  }
+  examFigure(
+    'P2024-河北-12',
+    '用指针式多用电表检验发光二极管两端，另以光敏电阻检测照度',
+    (i) => {
+      if (i === 1)
+        return (
+          wire([
+            [57, 74],
+            [57, 42],
+            [172, 42],
+          ]) +
+          wire([
+            [188, 42],
+            [288, 42],
+            [288, 140],
+            [182, 140],
+          ]) +
+          wire([
+            [162, 140],
+            [57, 140],
+            [57, 74],
+          ]) +
+          source(180, 42, true) +
+          label(181, 75, '表内电源', edge) +
+          socket(57, 140, 'slate') +
+          socket(288, 140, 'clay') +
+          g(172, 140, diodeLamp(0, 0, false), 90) +
+          label(57, 110, '黑表笔', ink) +
+          label(289, 110, '红表笔', brick) +
+          label(57, 164, 'M', edge) +
+          label(289, 164, 'N', brick) +
+          label(171, 107, '反向截止', edge) +
+          note('黑表笔电势高，接 M 却不通，M 为负极', i, 205)
+        )
+      if (i === 2) {
+        const { axes, trace } = chart({
+          x: 51,
+          w: 201,
+          y: 102,
+          h: 110,
+          hi: 3,
+          top: 10,
+          bottom: 0,
+          vLabel: 'I/mA',
+          hLabel: 'U/V',
+          xt: [0, 1, 2, 3],
+          yt: [2, 4, 6, 8, 10],
+        })
+        return (
+          axes +
+          [2.9, 1.15, 0.45]
+            .map(
+              (k, j) =>
+                trace((u) => k * u, 0, 3, [teal, blue, brick][j]) +
+                label(306, 154 - 33 * k, ['较强光', '中间', '较弱光'][j], [teal, blue, brick][j])
+            )
+            .join('') +
+          label(195, 26, '按配套解析的光照顺序', edge) +
+          note('同一电压下，电流越大，阻值越小', i, 205)
+        )
+      }
+      if (i === 3)
+        return (
+          wire([
+            [71, 165],
+            [71, 36],
+            [293, 36],
+            [293, 56],
+          ]) +
+          wire([
+            [293, 76],
+            [293, 94],
+            [256, 112],
+          ]) +
+          wire([
+            [256, 132],
+            [293, 152],
+            [293, 165],
+            [71, 165],
+          ]) +
+          l(256, 94, 256, 150, ink, 3.3) +
+          l(71, 120, 256, 120, edge, 2.2) +
+          joint(71, 120) +
+          arrow(276, 143, 293, 152, edge, 2.1, 7) +
+          diodeLamp(293, 66, true) +
+          res(71, 76, '', 42, 'jade', 90) +
+          res(71, 141, '', 32, 'ochre', 90) +
+          arrow(20, 163, 67, 125, teal, 2.4) +
+          label(44, 118, 'R₁', teal) +
+          label(112, 81, 'Rɢ', edge) +
+          label(212, 103, 'b') +
+          label(314, 151, 'e') +
+          label(244, 64, 'LED', brick) +
+          label(186, 24, '+3 V', edge) +
+          label(184, 184, '0 V', edge) +
+          note('报警照度下仍未导通，需提高 b 点电势', i, 205)
+        )
+      return (
+        panel(101, 21, 146, 79, 'slate') +
+        r(113, 30, 122, 46, ivory) +
+        arc(174, 105, 65, 219, 321, edge, 2.2) +
+        arrow(174, 73, 137, 52, brick, 2.2) +
+        label(126, 49, '∞', edge, 16) +
+        label(221, 54, '0') +
+        t(174, 94, 'Ω ×10 k', white, 13) +
+        p('M131 99V146H163', ink, 2.5) +
+        p('M217 99V146H185', brick, 2.5) +
+        ball(174, 137, 12, 'slate') +
+        l(167, 143, 163, 146, ink, 2.2) +
+        l(181, 143, 185, 146, ink, 2.2) +
+        label(86, 147, '黑接 M', ink) +
+        label(269, 147, '红接 N', brick) +
+        label(174, 175, '调换表笔后，指针明显右偏', edge) +
+        note('比较正反接时的电阻', i, 205)
+      )
+    },
+    [
+      [
+        '先判二极管极性',
+        '指针式欧姆表的黑表笔接内部电源正极。黑接 M 时示数接近无穷大，表明二极管反向截止，所以 M 是负极。',
+      ],
+      [
+        '比较伏安图线',
+        '要从零起调，分压电路中 $L_1$、$L_2$ 接 A，$L_3$ 接 C 或 D。整理卷曲线编号与文字给出的强弱次序有出入。按配套解析，光越强，$I$ 对 $U$ 的斜率越大，电阻越小。',
+      ],
+      [
+        '改变基极电势',
+        '在三极管刚导通前，忽略基极电流。$R_1$ 与光敏电阻串联，增大 $R_1$ 可增大它的分压，从而提高基极相对发射极的电压，调到发光二极管刚好亮起。',
+      ],
+    ],
+    218
+  )
+
+  function thermostat(y, hot) {
+    const arm = hot ? y + 17 : y - 17
+    return g(
+      0,
+      0,
+      wire([
+        [64, y - 24],
+        [64, y],
+        [140, arm],
+      ]) +
+        joint(64, y) +
+        l(64, y, 140, arm, rust, 4) +
+        socket(140, y - 17) +
+        socket(140, y + 17) +
+        l(140, y - 17, 200, y - 17, edge, 2.5) +
+        socket(200, y - 17) +
+        res(271, y - 17, '', 77, hot ? 'slate' : 'clay') +
+        wire([
+          [200, y - 17],
+          [231, y - 17],
+        ]) +
+        wire([
+          [310, y - 17],
+          [327, y - 17],
+          [327, y - 43],
+          [239, y - 43],
+        ]) +
+        wire([
+          [193, y - 43],
+          [64, y - 43],
+          [64, y],
+        ]) +
+        label(216, y - 39, '交流', edge, 13) +
+        label(157, y - 3, 'a') +
+        label(161, y + 22, 'b') +
+        label(215, y - 4, 'c') +
+        label(91, y + 31, hot ? '温度较高' : '温度较低', hot ? brick : blue) +
+        label(267, y + 22, hot ? '停止加热' : '加热中', hot ? edge : brick)
+    )
+  }
+  examFigure(
+    'P2025-河南-11',
+    '热敏电阻随保温箱内温度变化，电磁铁通过触点控制加热',
+    (i) => {
+      if (i === 1)
+        return (
+          thermostat(66, false) +
+          thermostat(164, true) +
+          note('接 a 时，温度过高会让衔铁离开加热触点', i, 223)
+        )
+      if (i === 2) {
+        const bar = (q, y, temperature) => {
+          const w = q * 0.79
+          return (
+            r(78, y, 310 * 0.79 - w, 30, teal) +
+            r(78 + 310 * 0.79 - w, y, w, 30, blue) +
+            label(43, y + 20, temperature + ' ℃', edge) +
+            t(78 + (310 * 0.79 - w) / 2, y + 20, 310 - q + ' Ω', white, 14) +
+            t(78 + 310 * 0.79 - w / 2, y + 20, q + ' Ω', white, 14)
+          )
+        }
+        return (
+          label(131, 32, '热敏电阻', teal) +
+          label(260, 32, '电阻箱', blue) +
+          bar(130, 61, 50) +
+          bar(210, 122, 100) +
+          brace(78, 171, 78 + 310 * 0.79, '两者之和都是 310 Ω', edge, 21) +
+          note('达到同一动作电流，控制电路总电阻相同', i, 223)
+        )
+      }
+      const { axes, trace, lineAt, mark } = chart({
+        x: 57,
+        w: 233,
+        y: 115,
+        h: 127,
+        hi: 162,
+        top: 220,
+        bottom: 0,
+        xt: [0, 50, 100, 150],
+        yt: [60, 100, 180],
+        vLabel: 'R/Ω',
+        hLabel: 't/℃',
+      })
+      return (
+        axes +
+        trace((t) => 20 + 320 * Math.pow(0.5, t / 50), 35, 158, teal) +
+        [
+          [50, 180],
+          [100, 100],
+          [150, 60],
+        ]
+          .map(([x, y]) => lineAt(0, y, x, y) + lineAt(x, y, x, 0) + mark(x, y, teal, 4))
+          .join('') +
+        label(217, 37, '热敏电阻特性', edge) +
+        note('电流低于动作值接 a，高于动作值接 b', i, 223)
+      )
+    },
+    [
+      [
+        '让温度升高时断电',
+        '图线弯曲，阻值随温度升高而非线性减小。控制电流变大，衔铁从 a 转到 b。要让保温箱升温到设定值后停止加热，电热丝的 c 端应接上触点 a。',
+      ],
+      [
+        '补回减少的电阻',
+        String.raw`原电阻箱读数为 $1\times100+3\times10=130.0\ \Omega$。温度由 $50$ 升至 $100\ ^\circ\mathrm C$ 时，热敏电阻从 $180$ 降到 $100\ \Omega$。为保持动作电流不变，电阻箱应增至 $210.0\ \Omega$。`,
+      ],
+    ],
+    236
+  )
+  examFigure(
+    'P2025-海南-7',
+    '控制开关监测 R₁ 两端的电压，照度降低到指定值时自动亮灯',
+    (i) => {
+      if (i === 1) {
+        const { axes, stroke, mark, lineAt } = chart({
+          x: 50,
+          w: 188,
+          y: 99,
+          h: 108,
+          lo: 0.6,
+          hi: 1.2,
+          top: 30,
+          bottom: 16,
+          base: 16,
+          xt: [0.6, 0.8, [1, '1.0'], 1.2],
+          yt: [18, 20, 23, 28],
+          hLabel: '照度/lx',
+          vLabel: 'R/kΩ',
+        })
+        const pts = [
+          [0.6, 28],
+          [0.8, 23],
+          [1, 20],
+          [1.2, 18],
+        ]
+        return (
+          axes +
+          stroke(pts, teal) +
+          pts.map(([x, y]) => mark(x, y, x === 1 ? brick : teal, 4)).join('') +
+          lineAt(0.6, 20, 1, 20) +
+          lineAt(1, 16, 1, 20) +
+          arrow(289, 78, 197, 78, blue) +
+          label(243, 62, '照度减小', blue) +
+          note('变暗时阻值增大，取它两端的电压才会上升', i, 202)
+        )
+      }
+      if (i === 2)
+        return (
+          brace(44, 53, 317, '总电压 3 V', edge, -20) +
+          r(44, 69, 182, 39, teal) +
+          r(226, 69, 91, 39, blue) +
+          t(135, 94, 'R₁ 分得 2 V', white, 15) +
+          t(271, 94, 'R₂ · 1 V', white, 14) +
+          brace(44, 123, 226, '20 kΩ', teal, 22) +
+          brace(226, 123, 317, '10 kΩ', blue, 22) +
+          note('串联电流相同，电阻之比等于电压之比', i, 202)
+        )
+      return (
+        wire([
+          [279, 89],
+          [279, 40],
+          [145, 40],
+          [145, 154],
+          [279, 154],
+          [279, 105],
+        ]) +
+        source(279, 97, true, 90, false) +
+        label(321, 102, '3 V') +
+        res(215, 40, 'R₂', 46, 'ochre') +
+        res(145, 97, '', 44, 'ochre', 90) +
+        label(176, 102, 'R₁') +
+        wire([
+          [145, 63],
+          [85, 63],
+          [85, 77],
+        ]) +
+        wire([
+          [145, 131],
+          [85, 131],
+          [85, 117],
+        ]) +
+        panel(43, 76, 83, 42, 'slate') +
+        t(84, 102, '控制开关', white, 14) +
+        joint(145, 63) +
+        joint(145, 131) +
+        label(117, 55, '1') +
+        label(117, 151, '2') +
+        note('照度降至 1.0 lx 时，检测电压升至 2 V', i, 202)
+      )
+    },
+    [
+      [
+        '识别光敏电阻',
+        String.raw`表中照度越低，光敏电阻越大。题目还要求变暗时检测电压升高，故被检测的 $R_1$ 应为光敏电阻。在触发照度 $1.0\ \mathrm{lx}$ 处，查得 $R_1=20\ \mathrm{k\Omega}$。`,
+      ],
+      [
+        '分配电源电压',
+        String.raw`$R_1$ 分得 $2\ \mathrm V$，定值电阻 $R_2$ 分得余下的 $1\ \mathrm V$。两电阻串联，故 $R_2=R_1\times1/2=10\ \mathrm{k\Omega}$。`,
+      ],
+    ],
+    215
+  )
+  function loadSample(show) {
+    return (
+      area(
+        [
+          [71, 83],
+          [118, 53],
+          [285, 53],
+          [238, 83],
+        ],
+        ice
+      ) +
+      area(
+        [
+          [238, 83],
+          [285, 53],
+          [285, 112],
+          [238, 142],
+        ],
+        show ? teal : blue
+      ) +
+      panel(71, 82, 167, 60, 'slate') +
+      poly(
+        [
+          [71, 83],
+          [118, 53],
+          [285, 53],
+          [285, 112],
+          [238, 142],
+          [238, 83],
+          [285, 53],
+        ],
+        ink,
+        2.1
+      ) +
+      rep(7, (k) => r(83 + k * 21, 95 + (k % 3) * 11, 7, 4, gray)) +
+      brace(71, 158, 238, 'a', edge, 21) +
+      l(240, 70, 282, 42, edge, 1.5) +
+      label(253, 46, 'b', edge, 16) +
+      dim(303, 53, 303, 112, edge) +
+      label(320, 88, 'c', edge, 16) +
+      (show ? vec(26, 114, 66, 114, 'I', 32, 97, brick) + label(171, 34, '截面积 S = bc', teal) : '')
+    )
+  }
+  examFigure(
+    'P2025-湖南-12',
+    '电流沿长方体导电水泥块的长度方向通过，改变上表面承受的压力',
+    (i) => {
+      if (i === 2) {
+        const { axes, trace } = chart({
+          x: 36,
+          y: 92,
+          w: 111,
+          h: 87,
+          hi: 1,
+          top: 1,
+          bottom: 0,
+          hLabel: 'F',
+          vLabel: 'ρ',
+        })
+        return (
+          axes +
+          trace((q) => 0.69 * Math.exp(-1.35 * q) + 0.22, 0, 1, brick) +
+          label(91, 165, '几何尺寸不变', edge) +
+          split(182, 26, 139) +
+          wire([
+            [211, 26],
+            [211, 176],
+          ]) +
+          socket(211, 26) +
+          socket(211, 176) +
+          res(211, 68, '', 47, 'jade', 90) +
+          res(211, 131, '', 44, 'ochre', 90) +
+          wire([
+            [211, 101],
+            [295, 101],
+            [295, 158],
+            [211, 158],
+          ]) +
+          joint(211, 101) +
+          joint(211, 158) +
+          label(257, 69, 'R₁ ↓', teal) +
+          label(247, 136, 'R₂', edge) +
+          panel(274, 115, 43, 32, 'clay') +
+          t(295, 135, '警', white, 14) +
+          note('压力增大，R₁ 减小，R₂ 分压增大', i, 206)
+        )
+      }
+      if (i === 3) {
+        const { axes, trace, lineAt, mark } = chart({
+          x: 53,
+          w: 235,
+          h: 125,
+          y: 101,
+          hi: 3,
+          top: 1,
+          bottom: 0,
+          yt: [[0.54, '3 V']],
+          xt: [
+            [0.935, 'F₀'],
+            [1.82, 'F₁'],
+          ],
+          hLabel: 'F',
+          vLabel: 'U₂',
+        })
+        const rise = (u) => 1 - 0.76 * Math.exp(-0.54 * u)
+        return (
+          axes +
+          trace(rise, 0, 3, blue) +
+          trace((u) => (0.54 * rise(u)) / rise(1.82), 0, 3, teal) +
+          lineAt(0, 0.54, 2.7, 0.54) +
+          [0.935, 1.82].map((u, j) => lineAt(u, 0, u, 0.54) + mark(u, 0.54, j ? teal : blue, 4.5)).join('') +
+          label(201, 26, '原电源', blue) +
+          label(268, 119, '电动势降低后', teal) +
+          note('同一报警电压要到更大压力时才能达到', i, 206)
+        )
+      }
+      return (
+        loadSample(!!i) +
+        (i ? '' : rep(3, (j) => arrow(147 + j * 37, 22, 147 + j * 37, 61, brick, 2.5))) +
+        note(i ? '长度取沿电流的 a，截面积取垂直电流的面' : '这块导电水泥用作感压元件', i, 206)
+      )
+    },
+    [
+      [
+        '先辨认电流方向',
+        String.raw`欧姆挡读得 $8\times1000=8000\ \Omega$。电流表内阻相对较小，选电流表内接。电流沿长度 $a$ 方向，截面积为 $bc$，由 $R=\rho a/(bc)$ 得 $\rho=Rbc/a$。`,
+      ],
+      [
+        '把压力变成电压',
+        '在题设测量范围内，压力增大，电阻率及感压电阻 $R_1$ 都减小。由 $U_2=ER_2/(R_1+R_2)$，$R_2$ 上的电压随压力升高，所以报警器并接在 $R_2$ 两端。',
+      ],
+      [
+        '保持触发电压',
+        String.raw`在同一压力下，电源电动势降低会使 $U_2$ 减小。要让它仍达到 $3\ \mathrm V$，必须使 $R_1$ 更小，即施加更大的压力，故 $F_1>F_0$。`,
+      ],
+    ],
+    219
+  )
+  function valvePaths(open) {
+    const piston = open ? 158 : 201
+    return (
+      panel(73, 37, 241, 62, 'slate') +
+      r(79, 43, 229, 50, ivory) +
+      r(piston + 7, 43, 301 - piston, 50, ice) +
+      panel(26, 64, piston - 23, 9, 'slate') +
+      panel(piston - 7, 42, 14, 52, 'ochre') +
+      label(114, 60, '左室', edge) +
+      label(255, 61, '右室', blue) +
+      wire(
+        [
+          [107, 98],
+          [107, 143],
+          [78, 143],
+          [78, 174],
+        ],
+        edge,
+        8
+      ) +
+      wire(
+        [
+          [259, 98],
+          [259, 143],
+          [177, 143],
+          [177, 174],
+        ],
+        edge,
+        8
+      ) +
+      wire(
+        [
+          [277, 143],
+          [297, 143],
+          [297, 174],
+        ],
+        edge,
+        8
+      ) +
+      wire(
+        [
+          [107, 96],
+          [107, 143],
+          [78, 143],
+          [78, 174],
+        ],
+        open ? mint : ivory,
+        4.5
+      ) +
+      wire(
+        [
+          [259, 96],
+          [259, 143],
+          [177, 143],
+          [177, 174],
+        ],
+        ice,
+        4.5
+      ) +
+      wire(
+        [
+          [277, 143],
+          [297, 143],
+          [297, 174],
+        ],
+        ivory,
+        4.5
+      ) +
+      l(277, 134, 277, 151, ink, 4) +
+      label(93, 124, 'A') +
+      label(245, 124, 'B') +
+      label(58, 178, 'R') +
+      label(158, 178, 'P') +
+      label(316, 178, 'S') +
+      (open
+        ? arrow(215, 71, piston + 10, 71, blue, 2.7) +
+          arrow(piston, 21, 75, 21, teal, 2.8) +
+          arrow(259, 142, 259, 100, blue) +
+          arrow(182, 143, 240, 143, blue) +
+          arrow(107, 99, 107, 140, teal) +
+          arrow(78, 145, 78, 181, teal)
+        : label(180, 23, '活塞与气路', edge) +
+          panel(57, 130, 263, 30, 'slate') +
+          t(187, 150, '电磁阀', white, 14))
+    )
+  }
+  examFigure(
+    'P2026-河北-12',
+    '气动系统开门时，压缩空气由进气孔 P 经 B 进入右气室',
+    (i) => {
+      if (i === 2) {
+        const { axes, trace, lineAt, mark } = chart({
+          x: 45,
+          w: 214,
+          y: 104,
+          h: 117,
+          hi: 12.3,
+          bottom: 0,
+          top: 3,
+          vLabel: 'F/N',
+          hLabel: 'x/mm',
+          xt: [0, 4, 8, 11.5],
+          yt: [1, 2, 2.5],
+        })
+        return (
+          axes +
+          trace((u) => (u * 2.5) / 11.5, 0, 12.2, teal) +
+          [0.8, 2.25, 2.8, 3.3, 4.2, 5.7, 6.2, 7.7, 8.6, 9.1, 10.2, 10.6, 11.3]
+            .map((q, j) => mark(q, 0.2 * (j + 1), blue, 3))
+            .join('') +
+          lineAt(11.5, 2.5, 11.5, 0) +
+          lineAt(0, 2.5, 11.5, 2.5) +
+          mark(11.5, 2.5, brick, 4.6) +
+          label(173, 27, '复位弹簧', edge) +
+          note('用拟合直线的斜率求劲度系数', i, 210)
+        )
+      }
+      if (i === 3)
+        return (
+          wire([
+            [28, 85],
+            [28, 38],
+            [55, 38],
+          ]) +
+          wire([
+            [84, 38],
+            [104, 38],
+            [104, 77],
+          ]) +
+          knife(55, 38, true, rust, 29) +
+          source(28, 93, true, 90, false) +
+          wire([
+            [28, 101],
+            [28, 153],
+            [104, 153],
+            [104, 125],
+          ]) +
+          flatCoil(104, 77, 4, 12) +
+          label(62, 98, '5 V', edge) +
+          label(64, 24, 'S₂ 闭合', edge) +
+          label(72, 178, '继电器线圈', edge) +
+          arrow(113, 101, 148, 101, teal, 2, 7) +
+          wire([
+            [165, 101],
+            [165, 44],
+            [253, 44],
+          ]) +
+          wire([
+            [187, 126],
+            [220, 126],
+            [220, 157],
+            [313, 157],
+            [313, 133],
+          ]) +
+          wire([
+            [269, 44],
+            [313, 44],
+            [313, 73],
+          ]) +
+          source(261, 44, true, 0, false) +
+          flatCoil(313, 73, 5, 12) +
+          label(260, 25, '24 V', edge) +
+          l(165, 101, 187, 126, brick, 3) +
+          socket(165, 101) +
+          socket(187, 76) +
+          socket(187, 126) +
+          label(203, 78, '1') +
+          label(146, 86, '3') +
+          label(183, 147, '2') +
+          label(219, 32, 'J') +
+          label(240, 145, 'K') +
+          label(260, 111, '阀线圈', edge) +
+          note('继电器吸合时，3 与 2 连通，电磁阀通电', i, 210)
+        )
+      return (
+        valvePaths(!!i) +
+        note(i ? '右室进气推动活塞向左，左室经 R 排气' : '开门时 P 与 B 相通，压缩空气进入右室', i, 210)
+      )
+    },
+    [
+      [
+        '沿气道跟踪气流',
+        '压缩空气从 P 经 B 进入右室，活塞受力向左。左侧气室体积缩小，气体通过 A，再从与它连通的 R 排出。',
+      ],
+      [
+        '用斜率求劲度系数',
+        String.raw`弹性限度内有 $F=kx$。兼顾散点作直线，取直线上相距较远的两点，得 $k\approx2.5/11.5\approx0.22\ \mathrm{N/mm}$。`,
+      ],
+      [
+        '分清两个电源',
+        String.raw`用 $5\ \mathrm V$ 控制端驱动继电器，触点 3、2 分别接 J、K。温度高于 $35\ ^\circ\mathrm C$ 时继电器吸合，$24\ \mathrm V$ 电磁阀通电开窗。低于 $25\ ^\circ\mathrm C$ 时触点分开，弹簧复位关窗。`,
+      ],
+    ],
+    223
+  )
+
+  // 分子动理论。速度箭头只表示某一时刻的取样，速率区间按图例比较。
+  const gasCoordinates = [
+    [0.18, 0.27, 34, 12],
+    [0.43, 0.17, 120, 17],
+    [0.64, 0.26, -22, 14],
+    [0.84, 0.18, 111, 19],
+    [0.13, 0.56, 70, 18],
+    [0.41, 0.49, 175, 12],
+    [0.63, 0.51, 35, 21],
+    [0.84, 0.61, 222, 18],
+    [0.29, 0.79, -33, 14],
+    [0.54, 0.81, 218, 18],
+    [0.79, 0.83, -75, 13],
+  ]
+  function gasBox(
+    x,
+    y,
+    w,
+    h,
+    { moving = false, pairs = false, scale = 1, fill = ice, hot = false, hide = false } = {}
+  ) {
+    const mol = (x, y, j) =>
+      pairs
+        ? g(x, y, ball(-3.8, 0, 4.2, 'azure') + ball(3.8, 0, 4.2, 'azure'), j * 79)
+        : ball(x, y, 4.4, hot ? 'clay' : 'azure')
+    return (
+      r(x, y, w, h, fill) +
+      poly(
+        [
+          [x, y],
+          [x + w, y],
+          [x + w, y + h],
+          [x, y + h],
+          [x, y],
+        ],
+        edge,
+        3.4
+      ) +
+      (hide
+        ? ''
+        : gasCoordinates
+            .map(([dx, dy, a, z], j) => {
+              const u = x + w * dx,
+                v = y + h * dy
+              return (
+                (moving
+                  ? pointer(
+                      u,
+                      v,
+                      z * scale * (scale < 1 ? (j % 4 === 0 ? 1.55 : 0.81) : 1),
+                      scale < 1 ? a + 20 : a,
+                      hot ? brick : teal,
+                      1.95
+                    )
+                  : '') + mol(u, v, j)
+              )
+            })
+            .join(''))
+    )
+  }
+  const speeds = (v, q = 1) => (Math.pow(v / q, 2) * Math.exp(1 - (v / q) ** 2)) / q
+  const smoothFill = (fn, a, b, pos, c) =>
+    area(
+      [
+        pos(a, 0),
+        ...Array.from({ length: 60 }, (_, j) => {
+          const u = a + ((b - a) * j) / 59
+          return pos(u, fn(u))
+        }),
+        pos(b, 0),
+      ],
+      c
+    )
+  examFigure(
+    'P2022-上海-13',
+    '容器中的气体分子在各个方向上运动',
+    (i) => {
+      if (i === 2)
+        return (
+          panel(225, 29, 15, 138, 'slate') +
+          [56, 98, 140]
+            .map(
+              (y, j) =>
+                arrow(120 - j * 21, y + 18, 211, y + 1, blue, 2.4) +
+                arrow(211, y - 1, 120 - j * 21, y - 18, teal, 2.3) +
+                ball(217, y, 6, 'azure')
+            )
+            .join('') +
+          vec(239, 99, 321, 99, '平均作用力', 288, 76, brick) +
+          label(75, 28, '碰后返回', teal) +
+          label(73, 176, '碰前入射', blue) +
+          note('取器壁上的一小块面积，考察大量碰撞', i, 206)
+        )
+      const box = gasBox(51, 37, 248, 121, { moving: !i, hide: !!i })
+      if (i === 1)
+        return (
+          box +
+          poly(
+            [
+              [78, 75],
+              [125.5, 37],
+              [276.75, 158],
+              [299, 140.2],
+              [170, 37],
+              [51, 132.2],
+              [83.25, 158],
+            ],
+            blue,
+            2,
+            'none',
+            '6 4'
+          ) +
+          ball(78, 75, 7, 'azure') +
+          pointer(78, 75, 28, -38, blue) +
+          brace(51, 172, 299, '分子热运动所能到达的空间', teal, 16) +
+          label(178, 25, '运动轨迹示意', edge) +
+          note('把整个可到达的空间计入气体体积', i, 214)
+        )
+      return box + label(176, 25, '气体分子', edge) + note('箭头表示各分子此刻的速度', i, 206)
+    },
+    [
+      [
+        '从运动范围看体积',
+        '气体分子持续做无规则热运动，能在整个容器内部活动。描述气体状态时，体积指这些分子可以到达的空间大小。',
+      ],
+      [
+        '从碰撞看压强',
+        String.raw`分子撞到器壁时动量改变，器壁也受到作用力。大量分子反复碰撞产生稳定的平均效果，单位面积上受到的平均作用力就是压强，$p=\bar F/S$。`,
+      ],
+    ],
+    227
+  )
+  examFigure(
+    'P2022-江苏-6',
+    '密闭容器内氢气分子的运动和分布',
+    (i) => {
+      if (i === 1)
+        return (
+          gasBox(20, 53, 122, 94, { pairs: true }) +
+          gasBox(180, 34, 159, 132, { pairs: true }) +
+          arrow(148, 100, 173, 100, teal) +
+          label(82, 34, '原来', edge) +
+          label(256, 23, '体积增大', teal) +
+          note('分子数不变，单位体积内的分子数减少', i, 198)
+        )
+      if (i === 2) {
+        const { axes, trace, pos } = chart({
+          x: 48,
+          w: 232,
+          y: 99,
+          h: 108,
+          hi: 3.8,
+          top: 1,
+          bottom: 0,
+          vLabel: '分布密度',
+          hLabel: '速率',
+        })
+        return (
+          smoothFill((u) => speeds(u, 1.42), 1.84, 2.8, pos, warm) +
+          axes +
+          trace((u) => speeds(u), 0, 3.8, blue) +
+          trace((u) => speeds(u, 1.42), 0, 3.8, brick) +
+          label(119, 28, '温度较低', blue) +
+          label(236, 62, '温度较高', brick) +
+          label(205, 175, '同一速率区间', edge) +
+          note('升温后分布曲线变宽，峰值向右移动', i, 198)
+        )
+      }
+      return (
+        gasBox(52, 37, 251, 119, { moving: true, pairs: true }) +
+        label(179, 25, '密闭的氢气', edge) +
+        note('相接的小球表示一个氢分子', i, 198)
+      )
+    },
+    [
+      [
+        '先固定分子总数',
+        '密闭时分子总数不变，体积增大就会变稀。气体压强来自分子对器壁的碰撞。实际氢气在压强很大或温度很低时，会明显偏离理想气体模型。',
+      ],
+      [
+        '比较相同速率区间',
+        '横坐标给速率，同一段区间下的面积代表这一速率范围的分子所占比例。改变温度，速率分布发生变化，各区间的分子数占比也随之重新分配。',
+      ],
+    ],
+    211
+  )
+  function rubberTire() {
+    return (
+      o(0, 0, 48, ink) +
+      o(0, 0, 42, edge) +
+      o(0, 0, 29, line, ink, 3) +
+      o(0, 0, 22, ice, gray, 2) +
+      rep(6, (j) => g(0, 0, r(-3, -22, 6, 21, gray), 60 * j)) +
+      ball(0, 0, 10, 'slate') +
+      rep(20, (j) => g(0, 0, r(-3, -47, 6, 4, gray), 18 * j))
+    )
+  }
+  function wheel(x, y, night) {
+    return g(
+      x,
+      y,
+      rubberTire() +
+        rail(-61, 48, 61, 8) +
+        (night
+          ? o(42, -49, 14, honey) + o(48, -54, 13, '#f5faf7')
+          : ball(42, -49, 12, 'ochre') +
+            rep(8, (j) => l(...xy(42, -49, 14, 45 * j), ...xy(42, -49, 19, 45 * j), rust, 2)))
+    )
+  }
+  examFigure(
+    'P2023-北京-1',
+    '同一汽车轮胎在白天和气温较低的夜间',
+    (i) => {
+      if (i === 1)
+        return (
+          gasBox(23, 55, 143, 97, { moving: true, hot: true, fill: warm, scale: 1.25 }) +
+          gasBox(194, 55, 143, 97, { moving: true, scale: 0.85 }) +
+          label(93, 32, '白天较热', brick) +
+          label(266, 32, '夜间较冷', blue) +
+          note('两组分子速度示意，比较的是整体的平均值', i, 200)
+        )
+      if (i === 2) {
+        const { axes, trace, pos } = chart({
+          x: 48,
+          y: 96,
+          w: 231,
+          h: 109,
+          top: 1,
+          bottom: 0,
+          hi: 3.6,
+          hLabel: '速率',
+          vLabel: '分布密度',
+        })
+        return (
+          smoothFill((q) => Math.min(speeds(q, 1.35), speeds(q)), 0, 3.6, pos, ice) +
+          axes +
+          trace((u) => speeds(u, 1.35), 0, 3.6, brick) +
+          trace((u) => speeds(u), 0, 3.6, blue) +
+          label(113, 26, '夜间', blue) +
+          label(214, 68, '白天', brick) +
+          label(158, 176, '两种分布彼此重叠', edge) +
+          note('温度只能说明统计规律，无法追踪单个分子', i, 200)
+        )
+      }
+      return (
+        wheel(87, 98, false) +
+        wheel(270, 98, true) +
+        label(87, 178, '白天', brick) +
+        label(270, 178, '夜间', blue) +
+        note('夜间气温下降，测得胎压降低', i, 200)
+      )
+    },
+    [
+      [
+        '先由温度判平均动能',
+        '温度是分子热运动平均动能的标志。夜间温度较低，轮胎内气体分子的平均动能减小。示意图只比较两个温度下气体的总体情况。',
+      ],
+      [
+        '区分平均值和个体',
+        '两种温度下都有快慢不同的分子。平均动能减小，不能推出每个分子都减速。压强降低还意味着单位面积胎壁上受到的平均作用力减小。',
+      ],
+    ],
+    213
+  )
+  function pairDistance(x, y, d, reference, force = false) {
+    return (
+      dash(x, y, x + d, y, gray) +
+      ball(x, y, 13, 'azure') +
+      ball(x + d, y, 13, 'jade') +
+      pin(x + reference, y, ink, 3.6) +
+      label(x + reference, y - 14, 'r₀', edge, 16) +
+      (force
+        ? arrow(x + 11 * Math.sign(d - reference), y, x + 56 * Math.sign(d - reference), y, brick, 2.8) +
+          arrow(
+            x + d - 11 * Math.sign(d - reference),
+            y,
+            x + d - 50 * Math.sign(d - reference),
+            y,
+            brick,
+            2.8
+          )
+        : '')
+    )
+  }
+  const morse = (x) => Math.exp(2.5 * (1 - x))
+  const molecularE = (u) => morse(u) * (morse(u) - 2)
+  const molecularF = (u) => morse(u) * (morse(u) - 1)
+  examFigure(
+    'P2023-海南-5',
+    '左侧分子固定，右侧分子向它靠近，标出平衡距离 r₀',
+    (i) => {
+      if (i === 1)
+        return (
+          pairDistance(40, 86, 267, 120, true) +
+          arrow(291, 43, 216, 43, teal, 2.4) +
+          label(252, 31, '靠近', teal) +
+          label(90, 113, '引力', brick) +
+          label(259, 113, '引力', brick) +
+          label(181, 158, '右侧分子所受引力与位移同向', edge) +
+          note('从远处靠近到平衡距离，分子力做正功', i, 198)
+        )
+      if (i === 2) {
+        const { axes, trace, mark, lineAt } = chart({
+          x: 46,
+          w: 233,
+          h: 119,
+          y: 90,
+          hi: 3.15,
+          bottom: -1.1,
+          top: 1.1,
+          xt: [[1, 'r₀']],
+          vLabel: 'Eₚ',
+          hLabel: 'r',
+          below: true,
+        })
+        return (
+          axes +
+          trace(molecularE, 0.65, 3.15, teal) +
+          lineAt(1, 0, 1, -1) +
+          mark(1, -1, brick, 5) +
+          label(177, 50, '平衡距离处最低', brick) +
+          label(246, 135, '靠近时下降', teal) +
+          arrow(247, 109, 212, 119, teal, 2.2) +
+          note('取无限远处势能为零，曲线表示变化趋势', i, 198)
+        )
+      }
+      return (
+        pairDistance(43, 99, 271, 102) +
+        arrow(314, 58, 237, 58, teal) +
+        label(266, 40, '靠近', teal) +
+        brace(43, 139, 314, '两分子间的距离 r', edge, 24) +
+        note('黑点表示右侧分子到达平衡距离的位置', i, 198)
+      )
+    },
+    [
+      [
+        '先看距离大于平衡值时',
+        '当 $r>r_0$，分子间表现为引力。右侧分子向左靠近，所受引力做正功，分子势能逐渐减小。',
+      ],
+      [
+        '越过平衡距离再判断',
+        '当 $r<r_0$，分子间表现为斥力。若再靠近，分子力做负功，势能转而升高。因此 $r=r_0$ 时分子势能最小。',
+      ],
+    ],
+    211
+  )
+  examFigure(
+    'P2025-山东-2',
+    '分子力随分子间距的变化趋势，在平衡距离处规定势能为零',
+    (i) => {
+      if (i === 1)
+        return (
+          pairDistance(89, 133, 76, 136, true) +
+          pairDistance(89, 50, 203, 136, true) +
+          label(103, 20, '拉远', teal) +
+          label(105, 103, '推近', teal) +
+          arrow(274, 73, 316, 73, teal) +
+          arrow(170, 160, 125, 160, teal) +
+          note('从平衡位置出发，分子力都阻碍这种移动', i, 198)
+        )
+      const { axes, trace, mark, X } = chart({
+        x: 46,
+        w: 237,
+        y: 95,
+        h: 115,
+        hi: 3,
+        top: i ? 1.7 : 0.6,
+        bottom: i ? 0 : -0.35,
+        vLabel: i ? 'Eₚ' : 'F',
+        hLabel: 'r',
+      })
+      return (
+        axes +
+        (i
+          ? trace((q) => molecularE(q) + 1, 0.68, 3, teal) + label(200, 30, '零点就是最低点', teal)
+          : trace(molecularF, 0.859, 3, blue) + label(221, 49, '分子力示意', edge)) +
+        mark(1, 0, brick, 4.3) +
+        label(X(1) - 6, i ? 174 : 125, 'r₀', brick, 16) +
+        note(i ? '其他距离处的势能都高于零' : '题设把 r₀ 处的分子势能定为零', i, 198)
+      )
+    },
+    [
+      [
+        '从平衡距离向两侧移',
+        '往较远处移，分子间引力做负功。往较近处移，分子间斥力也做负功。两种情况下，分子势能都从平衡位置的值开始增加。',
+      ],
+      [
+        '把势能曲线移到题设零点',
+        String.raw`平衡距离处势能最低，又规定 $E_p(r_0)=0$，所以只要 $r\ne r_0$，就有 $E_p>0$。选择势能零点不改变分子力。`,
+      ],
+    ],
+    211
+  )
+
+  examFigure(
+    'P2025-江苏-8',
+    '一定质量的理想气体在等体积条件下，比较甲乙两状态的分子速率分布',
+    (i) => {
+      if (i === 2)
+        return (
+          gasBox(21, 51, 141, 104, { moving: true, scale: 0.88 }) +
+          gasBox(192, 51, 141, 104, { moving: true, scale: 1.18, hot: true, fill: warm }) +
+          label(92, 36, '甲', blue, 16) +
+          label(262, 36, '乙', brick, 16) +
+          label(175, 179, '两格内分子数相同，体积相同', edge) +
+          note('数密度相同，平均动能不同', i, 208)
+        )
+      const { axes, trace, X, Y } = chart({
+        x: 50,
+        w: 233,
+        y: 94,
+        h: 103,
+        hi: 900,
+        top: 23,
+        bottom: 0,
+        vLabel: '占比/%',
+        hLabel: '',
+        xt: [
+          [50, '0～100'],
+          [450, '400～500'],
+          [850, '800～900'],
+        ],
+        yt: [5, 10, 15, 20],
+      })
+      const frac = (u, b) =>
+        (((100 * 100 * 4) / Math.sqrt(pi)) * (u / b) ** 2 * Math.exp(-((u / b) ** 2))) / b
+      return (
+        (i ? r(X(600), 41, X(900) - X(600), 104, warm) : '') +
+        axes +
+        trace((u) => frac(u, 380), 35, 900, blue) +
+        trace((u) => frac(u, 450), 35, 900, brick, 2.4, 125, '6 4') +
+        label(120, 27, '甲', blue, 16) +
+        label(225, 53, '乙', brick, 16) +
+        (i
+          ? label(261, 25, '高速区', brick)
+          : rep(9, (j) =>
+              [380, 450]
+                .map((b, k) => pin(X(50 + 100 * j), Y(frac(50 + 100 * j, b)), k ? brick : blue, 2.8))
+                .join('')
+            )) +
+        label(187, 186, '速率区间 / (m/s)', edge, 13) +
+        note(i ? '在高速区，乙所占比例比甲大' : '各区间宽度相同，曲线表示分布趋势', i, 208)
+      )
+    },
+    [
+      [
+        '看高速区的占比',
+        '乙的峰值向高速一侧移动，曲线较宽，高速区内的分子占比也更大。说明乙的温度更高，分子热运动的平均动能更大。',
+      ],
+      [
+        '再看体积条件',
+        '同一种气体的质量不变，分子总数相同。体积也不变，故分子数密度和平均间距都不变。温度升高，单位时间内撞击单位面积器壁的分子数增多。',
+      ],
+    ],
+    221
+  )
+  examFigure(
+    'P2026-山东-3',
+    '一定质量的理想气体从状态Ⅰ变到Ⅱ，两条速率分布曲线的峰分别位于 v₁ 和 v₂',
+    (i) => {
+      const q = 12 / 7
+      const { axes, trace, X, Y, pos, lineAt, mark } = chart({
+        x: 44,
+        y: 100,
+        w: 253,
+        h: 112,
+        hi: 3.4,
+        top: 1,
+        bottom: 0,
+        xt: [
+          [1, 'v₁'],
+          [q, 'v₂'],
+        ],
+        hLabel: 'v',
+        vLabel: 'f(v)',
+      })
+      const first = (u) => speeds(u),
+        second = (u) => speeds(u, q)
+      const between = (a, b, c) =>
+        area(
+          [
+            ...Array.from({ length: 51 }, (_, j) =>
+              pos(a + ((b - a) * j) / 50, first(a + ((b - a) * j) / 50))
+            ),
+            ...Array.from({ length: 51 }, (_, j) =>
+              pos(b - ((b - a) * j) / 50, second(b - ((b - a) * j) / 50))
+            ),
+          ],
+          c
+        )
+      const cross = sqrt((3 * Math.log(q)) / (1 - 1 / (q * q)))
+      return (
+        (i === 2
+          ? between(1, cross, mint) + between(cross, q, peach)
+          : i === 1
+            ? smoothFill(first, 1, q, pos, ice)
+            : '') +
+        axes +
+        trace(first, 0, 2.52, blue) +
+        trace(second, 0, 3.4, brick, 2.4) +
+        lineAt(1, 0, 1, 1) +
+        lineAt(q, 0, q, 1 / q) +
+        label(X(1), 32, 'Ⅰ', blue, 16) +
+        label(X(q) + 21, 76, 'Ⅱ', brick, 16) +
+        (i === 1
+          ? mark(1, 1, blue, 4.5) + mark(1, second(1), brick, 4.5) + label(232, 29, 'Ⅰ 的区间面积', blue)
+          : i === 2
+            ? label(244, 23, '绿色为减少部分', teal) + label(244, 47, '橙色为增加部分', brick)
+            : '') +
+        note(
+          [
+            '纵轴表示单位速率区间内的分子占比',
+            '同一速率区间的分子占比由曲线下面积表示',
+            '减少部分比增加部分大，该区间总占比减小',
+          ][i],
+          i,
+          199
+        )
+      )
+    },
+    [
+      [
+        '区分点和区间',
+        '状态Ⅱ在 $v_1$ 处的纵坐标更小，说明 $v_1$ 附近同样窄的速率区间内分子占比减少。要比较 $v_1$ 至 $v_2$ 整段的占比，还要比较面积。',
+      ],
+      [
+        '扣掉重合的面积',
+        '两条曲线在区间内相交。扣掉共有部分，Ⅱ在左侧减少的面积大于右侧增加的面积，所以区间总占比减小。分布变化只说明统计规律，也不能单凭升温判断气体一定吸热。',
+      ],
+    ],
+    212
+  )
+  function oilSurface(x, y, rx, ry) {
+    return (
+      ellipse(x, y, rx + 5, ry + 6, line, edge, 2.3) +
+      ellipse(x, y, rx, ry, ice, blue, 1.6) +
+      rep(43, (j) => {
+        const a = (tau * j) / 43,
+          k = 0.77 + (0.14 * (j % 4)) / 3
+        return dot(x + rx * k * cos(a), y + ry * k * sin(a), 1.45, gray)
+      })
+    )
+  }
+  function oilPatch(x, y, rx, ry) {
+    return poly(
+      Array.from({ length: 151 }, (_, j) => {
+        const a = (tau * j) / 150
+        return [
+          x + rx * (1 + 0.07 * sin(6 * a) + 0.05 * cos(11 * a)) * cos(a),
+          y + ry * (1 + 0.08 * sin(9 * a)) * sin(a),
+        ]
+      }),
+      teal,
+      2.4,
+      fog
+    )
+  }
+  function oilLayer(x, y, n, d = 21) {
+    return (
+      r(x - 10, y + d / 2, n * d + 20, 35, ice) +
+      l(x - 10, y + d / 2, x + n * d + 10, y + d / 2, blue, 1.7) +
+      rep(
+        n,
+        (j) =>
+          o(x + d * (0.5 + j), y, d / 2 - 0.2, honey, edge, 1.4) +
+          dot(x + d * (0.35 + j), y - d * 0.15, 2.8, ivory)
+      )
+    )
+  }
+  examFigure(
+    'P2025-广西-8',
+    '水面上形成稳定的油酸薄膜，用透明方格板测量覆盖面积',
+    (i) => {
+      if (i === 1)
+        return (
+          oilLayer(38, 95, 10, 24) +
+          dim(303, 83, 303, 107, brick) +
+          label(321, 98, 'd', brick, 16) +
+          label(167, 36, '侧视放大模型', edge) +
+          label(153, 132, '水', blue) +
+          label(181, 168, '油膜厚度约等于一个分子直径', teal) +
+          note('油膜轮廓稳定，单个分子仍在做热运动', i, 202)
+        )
+      if (i === 2)
+        return (
+          [0, 1, 2]
+            .map((j) => {
+              const x = 39 + j * 101,
+                b = [0, 0.23, 0.73][j]
+              return (
+                r(x, 41 + 67 * b, 67, 67 * (1 - b), mint) +
+                grid(x, 41, 67, 67, 67, 67, edge) +
+                dash(x, 74.5, x + 67, 74.5, gray) +
+                label(x + 33, 132, ['完整格', '超过半格', '不足半格'][j], edge) +
+                label(x + 33, 160, ['计 1 格', '计 1 格', '舍去'][j], j === 2 ? brick : teal)
+              )
+            })
+            .join('') + note('绿色表示被油膜覆盖的面积', i, 202)
+        )
+      return (
+        oilSurface(179, 100, 136, 72) +
+        oilPatch(179, 100, 88, 41) +
+        grid(81, 46, 196, 112, 14, 14, '#8cb4ae') +
+        label(182, 26, '俯视示意', edge) +
+        note('用方格估测不规则油膜的面积', i, 202)
+      )
+    },
+    [
+      [
+        '建立单层模型',
+        '将油酸分子近似看成紧密排列的小球。油膜只有一层分子时，用纯油酸体积除以油膜面积，即可估测分子直径。宏观轮廓稳定后，分子仍在不断做热运动。',
+      ],
+      [
+        '处理边界方格',
+        '边界格被覆盖超过一半时按一格计，不足一半时舍去。不能把所有不完整方格都去掉。用酒精稀释油酸有助于油酸在水面上充分铺展。',
+      ],
+    ],
+    215
+  )
+  function countedOil() {
+    // 106 full squares plus two boundary squares per row, each covered by more than half.
+    const widths = [5, 7, 9, 10, 11, 11, 11, 11, 10, 9, 7, 5],
+      d = 12
+    return (
+      widths
+        .map((n, j) => {
+          const x = 20 + d * Math.floor((15 - n) / 2),
+            y = 30 + j * d
+          return (
+            r(x, y, n * d, d, mint) +
+            r(x - 0.72 * d, y, 0.72 * d, d, honey) +
+            r(x + n * d, y, 0.72 * d, d, honey)
+          )
+        })
+        .join('') + grid(20, 18, d * 15, d * 14, d, d, '#638a87')
+    )
+  }
+  examFigure(
+    'P2026-海南-14',
+    '将一滴油酸酒精溶液滴到水面，待油膜稳定后再描边计数',
+    (i) => {
+      if (i === 1)
+        return (
+          panel(67, 40, 56, 108, 'slate') +
+          r(72, 44, 46, 97, ice) +
+          r(72, 78, 46, 63, sea) +
+          rep(11, (j) => l(73, 48 + j * 8, 73 + (j % 5 ? 8 : 19), 48 + j * 8, edge, 1.4)) +
+          label(95, 25, '1 mL', edge) +
+          label(95, 173, '200 滴', ink) +
+          arrow(138, 94, 188, 94, teal) +
+          p('M238 50Q210 82 210 98a28 28 0 1 0 56 0Q266 82 238 50Z', edge, 2, ice) +
+          label(238, 106, '1 滴', blue) +
+          label(243, 159, '纯油酸占 1/500', teal) +
+          note('先求一滴溶液的体积，再乘体积分数', i, 214)
+        )
+      if (i === 2)
+        return (
+          countedOil() +
+          r(213, 49, 15, 15, mint) +
+          label(280, 62, '完整 106 格', edge) +
+          r(213, 91, 15, 15, honey) +
+          label(285, 104, '大半格 24 个', edge) +
+          label(274, 154, '130 cm²', teal, 17) +
+          note('这里按题给格数重新排布，便于核对总面积', i, 214)
+        )
+      if (i === 3)
+        return (
+          oilSurface(180, 102, 136, 70) +
+          oilPatch(180, 101, 90, 42) +
+          curve((a) => [180 + 55 * cos(a), 101 + 23 * sin(a)], 0, tau, brick, 2.5, 120, '5 4') +
+          label(181, 106, '过早描边', brick) +
+          label(183, 26, '外圈为稳定后的轮廓', teal) +
+          note('同一体积除以偏小的面积，估得的厚度偏大', i, 214)
+        )
+      return (
+        oilSurface(180, 119, 128, 64) +
+        oilPatch(180, 119, 87, 35) +
+        label(119, 32, '痱子粉', edge) +
+        l(117, 40, 106, 76, gray, 1.4) +
+        label(190, 123, '油膜', teal, 16) +
+        note('方格板上每小格面积为 1 cm²', i, 214)
+      )
+    },
+    [
+      [
+        '计算纯油酸体积',
+        String.raw`每毫升溶液有 200 滴，纯油酸体积分数为 $1/500$。所以一滴中纯油酸的体积为 $(1/200)(1/500)\ \mathrm{mL}=10^{-11}\ \mathrm{m^3}$。`,
+      ],
+      [
+        '用单分子层估算',
+        String.raw`痱子粉帮助辨认轮廓。面积约为 $(106+24)\ \mathrm{cm^2}=1.3\times10^{-2}\ \mathrm{m^2}$。分子看作紧密排列的单层小球，$d=V/S\approx8\times10^{-10}\ \mathrm m$。`,
+      ],
+      [
+        '判断误差方向',
+        '油膜尚未完全散开就描边，计算得到的面积会偏小。每滴纯油酸体积不变，由 $d=V/S$，测得的直径偏大。',
+      ],
+    ],
+    227
+  )
+
+  // 理想气体状态与热力学过程。图中相同的颜色用于追踪同一份气体。
+  function surface(x, y, w, c = blue) {
+    return (
+      l(x, y, x + w, y, c, 1.9) +
+      rep(Math.floor(w / 27), (j) => l(x + 6 + j * 27, y + 5, x + 17 + j * 27, y + 5, sea, 1.4))
+    )
+  }
+  function pingPong(x, y, cut = false) {
+    return (
+      o(x, y, cut ? 54 : 43, ivory, ink, 2.1) +
+      (cut
+        ? o(x, y, 49, ice, edge, 1.4) +
+          [
+            [-23, -21, 20],
+            [9, -29, 92],
+            [29, 2, 129],
+            [-29, 13, -108],
+            [0, 30, 35],
+            [-4, 3, 212],
+          ]
+            .map(([u, v, a]) => pointer(x + u, y + v, 19, a, teal, 2) + ball(x + u, y + v, 5, 'azure'))
+            .join('')
+        : arc(x, y, 35, -153, -90, white, 4.5) + arc(x, y, 38, 32, 83, line, 3))
+    )
+  }
+  examFigure(
+    'P2022-上海-4',
+    '乒乓球浮在水面上，水温升高，球内气体的体积近似不变',
+    (i) => {
+      if (i === 1)
+        return (
+          pingPong(129, 98, true) +
+          label(248, 52, '球内气体升温', brick) +
+          rep(3, (j) => pointer(217 + j * 19, 154, 29, -90, brick, 2.3)) +
+          label(254, 99, '平均动能增大', teal) +
+          note('分子做无规则运动，升温后热运动更剧烈', i, 191)
+        )
+      if (i === 2) {
+        const { axes, trace, lineAt, mark, X, Y } = chart({
+          x: 45,
+          w: 228,
+          y: 91,
+          h: 112,
+          hi: 1,
+          bottom: 0,
+          top: 1,
+          hLabel: 'T',
+          vLabel: 'p',
+          xt: [
+            [0.41, 'T₁'],
+            [0.89, 'T₂'],
+          ],
+          yt: [
+            [0.41, 'p₁'],
+            [0.89, 'p₂'],
+          ],
+        })
+        return (
+          axes +
+          trace((q) => q, 0, 1, blue) +
+          [0.41, 0.89].map((q) => lineAt(0, q, q, q) + lineAt(q, 0, q, q) + mark(q, q, teal, 4)).join('') +
+          arrow(X(0.55), Y(0.55), X(0.75), Y(0.75), teal, 2.6) +
+          label(145, 25, '体积不变', edge) +
+          note('温度升高，气体压强随之增大', i, 191)
+        )
+      }
+      return (
+        r(52, 103, 247, 51, ice) +
+        surface(52, 103, 247) +
+        pingPong(143, 74) +
+        wire([
+          [52, 69],
+          [52, 154],
+          [299, 154],
+          [299, 69],
+        ]) +
+        panel(246, 34, 14, 89, 'slate') +
+        r(250, 42, 6, 77, ivory) +
+        r(251, 69, 4, 47, brick) +
+        ball(253, 119, 7, 'clay') +
+        arrow(274, 98, 274, 46, brick) +
+        label(137, 139, '水', blue) +
+        note('忽略球壳的热胀冷缩', i, 191)
+      )
+    },
+    [
+      [
+        '先看热运动',
+        '水温升高，乒乓球内的气体也随之升温。温度是分子热运动平均动能的标志，温度升高，说明分子热运动加剧。',
+      ],
+      [
+        '核对等容条件',
+        '气体的质量和体积不变。按理想气体模型，$p/T$ 保持不变，热力学温度 $T$ 升高，压强增大。分子对单位面积球壁的平均作用力也随之增大。',
+      ],
+    ],
+    204
+  )
+  function mercuryPair(stage) {
+    const even = stage === 2,
+      y = even ? 68 : 88,
+      z = even ? 68 : 138,
+      top = even ? 17 : 107,
+      bottom = even ? 88 : 178
+    const hose = 'M93 166C93 219 244 215 244 ' + bottom
+    return (
+      p(hose, edge, 20) +
+      p(hose, gray, 12) +
+      r(79, 28, 28, y - 28, ice) +
+      r(79, y, 28, 166 - y, line) +
+      r(230, z, 28, bottom - z, line) +
+      wire(
+        [
+          [79, 166],
+          [79, 28],
+          [107, 28],
+          [107, 166],
+        ],
+        ink
+      ) +
+      l(230, top, 230, bottom, ink, 2.3) +
+      l(258, top, 258, bottom, ink, 2.3) +
+      l(79, y, 107, y, edge, 2.2) +
+      l(230, z, 258, z, edge, 2.2) +
+      panel(73, 159, 40, 12, 'slate') +
+      panel(224, bottom - 6, 40, 12, 'slate') +
+      dim(65, 28, 65, y, teal) +
+      label(37, (28 + y) / 2 + 5, even ? '20 cm' : '30 cm', teal) +
+      (even
+        ? dash(108, 68, 230, 68, teal) +
+          label(174, 53, '等高', teal) +
+          label(171, 112, 'p₂ = p₀', edge, 16) +
+          arrow(281, 115, 281, 42, brick) +
+          label(295, 142, '上移', brick)
+        : dash(107, y, 185, y, gray) +
+          dash(107, z, 230, z, gray) +
+          dim(166, y, 166, z, edge) +
+          label(135, 118, '25 cm', edge) +
+          label(250, 72, 'p₀ = 75 cmHg', edge) +
+          (stage
+            ? arrow(93, 44, 93, 84, blue, 2.6) +
+              arrow(244, 96, 244, 134, brick, 2.6) +
+              label(157, 43, 'p₁', blue, 16) +
+              pin(93, 138, teal, 4.5) +
+              pin(244, 138, teal, 4.5)
+            : ''))
+    )
+  }
+  examFigure(
+    'P2022-上海-9',
+    '左侧封闭气柱用水银与右侧大气隔开，初始左液面高于右液面',
+    (i) =>
+      mercuryPair(i) +
+      note(
+        [
+          '玻璃管等粗，左管上端封闭，右管开口',
+          '在水银中取同一水平面，两侧压强相等',
+          '水银面等高时，气柱压强等于大气压',
+        ][i],
+        i,
+        233
+      ),
+    [
+      [
+        '先判压差符号',
+        String.raw`在右液面高度取等压面，左侧上方多一段水银柱。按厘米汞柱计压，$p_1+25=75$，故封闭气体初压为 $50\ \mathrm{cmHg}$。`,
+      ],
+      [
+        '再用等温关系',
+        String.raw`缓慢调到等高，$p_2=75\ \mathrm{cmHg}$。玻璃管等粗，体积正比于气柱长度。按等温变化，$p_1l_1=p_2l_2$，得 $l_2=50\times30/75=20\ \mathrm{cm}$。`,
+      ],
+    ],
+    246
+  )
+  function bladderFish(x, y, full = false) {
+    const d = full ? 11 : 0
+    return g(
+      x,
+      y,
+      area(
+        [
+          [-71, 0],
+          [-109, -28],
+          [-104, -9],
+          [-105, 10],
+          [-109, 28],
+        ],
+        teal
+      ) +
+        area(
+          [
+            [-28, -23],
+            [-34, -48],
+            [-9, -44],
+            [25, -26],
+          ],
+          pine
+        ) +
+        area(
+          [
+            [2, 21],
+            [-17, 50],
+            [23, 41],
+            [41, 22],
+          ],
+          teal
+        ) +
+        ellipse(1, 0, 87, 33 + d * 0.4, mint, edge, 2) +
+        dot(65, -9, 5, ink) +
+        dot(64, -11, 1.6, white) +
+        arc(87, 4, 32, 142, 212, edge, 2) +
+        ellipse(-33, 0, 23 + d, 14 + d * 0.55, ivory, blue, 1.8) +
+        l(-10 + d, 0, 9, 0, edge, 4) +
+        l(5, -11, 5, 9, brick, 2.4) +
+        l(0, -10, 10, -10, brick, 3) +
+        panel(9, -18, 37, 36, 'slate') +
+        r(14, -13, 27, 26, ice) +
+        t(-33, 5, 'B', blue, 15) +
+        t(28, 5, 'A', ink, 15)
+    )
+  }
+  examFigure(
+    'P2022-山东-15',
+    '鱼鳔有两个相通的气室，A 体积固定，B 体积可变',
+    (i) => {
+      if (i === 2)
+        return (
+          r(23, 35, 312, 140, ice) +
+          surface(23, 35, 312) +
+          [0, 1]
+            .map((j) => {
+              const x = 96 + j * 148,
+                y = 97 + j * 43
+              return (
+                ellipse(x, y, 38, 20, ivory, blue, 2) +
+                label(x, y + 5, 'B · V', blue) +
+                dim(x + 45, 35, x + 45, y, edge) +
+                label(x + 61, (35 + y) / 2 + 4, j ? 'H₁' : 'H', edge) +
+                label(x, y + 40, j ? 'm₁' : 'm', ink)
+              )
+            })
+            .join('') +
+          label(175, 23, '以 H₁ > H 为例', edge) +
+          note('两次都悬停，排水体积相同', i, 212)
+        )
+      if (i === 1)
+        return (
+          bladderFish(180, 111, true) +
+          arrow(183, 103, 156, 103, blue, 2.8) +
+          label(182, 49, '由 A 向 B 充气', blue) +
+          vec(292, 128, 292, 28, '浮力', 315, 66, teal) +
+          vec(292, 128, 292, 183, '重力', 316, 164, brick) +
+          note('鱼的质量不变，B 增大的体积就是新增排水体积', i, 212)
+        )
+      return (
+        r(24, 41, 311, 134, ice) +
+        surface(24, 41, 311) +
+        bladderFish(186, 111) +
+        dim(52, 41, 52, 111, edge) +
+        label(39, 83, 'H') +
+        label(184, 26, '鱼鳔结构示意', edge) +
+        note('初始静止，B 内气体质量为 m，体积为 V', i, 212)
+      )
+    },
+    [
+      [
+        '在原深度增加浮力',
+        String.raw`原来浮力和重力平衡。增加排水体积后，$\rho g\Delta V=Ma$。原深度下 B 室压强和温度均不变，充入气体密度为 $m/V$，故 $\Delta m=mMa/(\rho gV)$。`,
+      ],
+      [
+        '换深度后重新悬停',
+        String.raw`鱼的总质量不变，再次悬停要求 B 的体积恢复为 $V$。同种气体等温、等体积时质量与压强成正比，故 $m_1=m(p_0+\rho gH_1)/(p_0+\rho gH)$。`,
+      ],
+    ],
+    225
+  )
+  function depthBottle(x, y, wetter = false) {
+    const level = wetter ? 47 : 95
+    return g(
+      x,
+      y,
+      r(-38, 2, 76, level - 2, ivory) +
+        r(-38, level, 76, 97 - level, ice) +
+        area(
+          [
+            [-38, 97],
+            [-16, 120],
+            [-16, 136],
+            [16, 136],
+            [16, 120],
+            [38, 97],
+          ],
+          ice
+        ) +
+        p('M-16 136V120L-38 97V10Q-38 1 -29 1H29Q38 1 38 10V97L16 120V136', edge, 2.6) +
+        l(-37, level, 37, level, blue, 2.25) +
+        (wetter ? arrow(0, 142, 0, 108, blue, 2.3) : panel(-19, 132, 38, 12, 'slate')) +
+        label(0, level + 20, wetter ? '230 mL' : '80 mL', blue, 13)
+    )
+  }
+  examFigure(
+    'P2022-广东-15',
+    '倒置玻璃瓶的容积为 380 毫升，下潜前后瓶中水的体积不同',
+    (i) => {
+      if (i === 1)
+        return (
+          panel(126, 74, 105, 66, 'slate') +
+          r(134, 81, 88, 46, ice) +
+          rep(4, (j) => l(145, 90 + j * 9, 211, 90 + j * 9, edge, 3)) +
+          vec(33, 101, 125, 101, '室内吸热', 76, 81, blue) +
+          vec(178, 35, 178, 73, '电功', 207, 48, teal) +
+          vec(232, 101, 332, 101, '室外放热', 283, 81, brick) +
+          label(180, 173, '排出的热量 = 吸收的热量 + 消耗的电能', edge) +
+          note('空调制冷时把热量从低温处送往高温处', i, 211)
+        )
+      if (i === 2)
+        return (
+          brace(47, 46, 309, '瓶的总容积 380 mL', edge, -18) +
+          [80, 230]
+            .map((v, j) => {
+              const w = (262 * v) / 380,
+                y = 65 + j * 72
+              return (
+                r(47, y, w, 31, blue) +
+                r(47 + w, y, 262 - w, 31, mint) +
+                t(47 + w / 2, y + 21, v + ' mL', white, 13) +
+                t(47 + (262 + w) / 2, y + 21, 380 - v + ' mL', ink, 13)
+              )
+            })
+            .join('') +
+          label(89, 121, '水', blue) +
+          label(245, 121, '瓶内气体', teal) +
+          note('水增加了 150 mL，瓶内气体的体积减半', i, 211)
+        )
+      if (i === 3)
+        return (
+          r(62, 54, 257, 120, ice) +
+          surface(62, 54, 257) +
+          dim(42, 54, 42, 174, edge) +
+          label(25, 122, 'h', edge, 16) +
+          l(62, 174, 319, 174, edge, 4) +
+          rep(3, (j) => arrow(93 + j * 91, 24, 93 + j * 91, 49, edge)) +
+          label(185, 21, '大气压 p₀', edge) +
+          label(185, 100, '水产生的压强 ρgh', blue) +
+          label(185, 149, '水底压强 p = 2p₀', teal, 16) +
+          note('计算深度时要扣除大气压', i, 211)
+        )
+      return (
+        depthBottle(97, 39) +
+        depthBottle(250, 39, true) +
+        label(98, 26, '下潜前', edge) +
+        label(250, 26, '进水后', edge) +
+        note('气体没有泄漏，温度保持不变', i, 211)
+      )
+    },
+    [
+      [
+        '另看空调制冷',
+        '把热量从低温室内送往高温室外，需要消耗电能。空调循环工作时，排到室外的热量等于室内吸热量与所消耗电能之和。',
+      ],
+      [
+        '先减去瓶中水量',
+        String.raw`气体体积分别为 $380-80=300\ \mathrm{mL}$ 和 $380-230=150\ \mathrm{mL}$。气体等温压缩，由 $p_0V_1=pV_2$，得 $p=2.0\times10^5\ \mathrm{Pa}$。`,
+      ],
+      [
+        '用压强差求水深',
+        String.raw`忽略瓶高相对水深的影响，取瓶内气体压强为水底压强。由 $p-p_0=\rho gh$，得 $h=10^5/(10^3\times10)=10\ \mathrm m$。`,
+      ],
+    ],
+    224
+  )
+  examFigure(
+    'P2022-江苏-7',
+    '气体从 a 出发沿等温线到 b，沿另一条曲线到 c，两个末态体积相同',
+    (i) => {
+      const { axes, trace, mark, lineAt, X, Y, pos } = chart({
+        x: 44,
+        w: 244,
+        h: 128,
+        y: 99,
+        hi: 3.6,
+        top: 1,
+        bottom: 0,
+        vLabel: 'p',
+        hLabel: 'V',
+      })
+      const a = 0.75,
+        b = 2.78,
+        iso = (v) => (a * 0.9) / v,
+        upper = (v) => 0.39 + (0.51 * a) / v
+      return (
+        (i === 2 ? smoothFill(upper, a, b, pos, fog) : '') +
+        axes +
+        trace(iso, a, b, blue) +
+        trace(upper, a, b, teal) +
+        arrow(...pos(1.32, iso(1.32)), ...pos(1.59, iso(1.59)), blue) +
+        arrow(...pos(1.32, upper(1.32)), ...pos(1.59, upper(1.59)), teal) +
+        lineAt(b, 0, b, upper(b)) +
+        [
+          [a, 0.9, 'a'],
+          [b, iso(b), 'b'],
+          [b, upper(b), 'c'],
+        ]
+          .map(
+            ([v, h, name]) =>
+              mark(v, h, edge, 4) + label(X(v) + (v === a ? -16 : 15), Y(h) + 4, name, ink, 16)
+          )
+          .join('') +
+        (i === 2
+          ? label(140, 145, '对外做功', teal) + label(192, 26, '内能增加', brick)
+          : i === 1
+            ? lineAt(0, iso(b), b, iso(b)) +
+              lineAt(0, upper(b), b, upper(b)) +
+              arrow(X(b), Y(iso(b)) - 5, X(b), Y(upper(b)) + 5, brick) +
+              label(227, 42, 'c 点压强高', brick, 16)
+            : label(111, 125, '等温线', blue)) +
+        note(
+          [
+            '从同一个初态出发，比较 b、c 两个末态',
+            '同体积比压强，c 的温度高于 b',
+            '从 a 到 c 既升温又膨胀，气体一定吸热',
+          ][i],
+          i,
+          193
+        )
+      )
+    },
+    [
+      [
+        '用等温线作参照',
+        'a 到 b 等温，所以 $T_a=T_b$。b、c 体积相同而 $p_c>p_b$。由理想气体状态方程，$T_c>T_b=T_a$。',
+      ],
+      [
+        '分清热和功',
+        String.raw`a 到 c 温度上升，理想气体内能增加。体积增大，气体对外做正功，图中阴影面积表示这部分功。以气体对外做的功为 $W$，所需热量 $Q=\Delta U+W>0$。`,
+      ],
+    ],
+    206
+  )
+
+  // 单端开口的等截面玻璃管。用密封端作量取气柱长度的起点。
+  function sealedColumn(x, bottom, total, gas, hg, angle = 0, fill = ice, a = 15) {
+    const m = gas + hg
+    return g(
+      x,
+      bottom,
+      r(-a, -gas, 2 * a, gas - a + 2, fill) +
+        p('M-' + a + ' -' + a + 'Q-' + a + ' 0 0 0Q' + a + ' 0 ' + a + ' -' + a, 'none', 0, fill) +
+        r(-a, -m, 2 * a, hg, line) +
+        l(-a, -gas, a, -gas, edge, 2.2) +
+        l(-a, -m, a, -m, edge, 2.2) +
+        l(4 - a, 3 - m, 4 - a, -gas - 4, white, 2.4) +
+        p(
+          'M-' + a + ' -' + total + 'V-' + a + 'Q-' + a + ' 0 0 0Q' + a + ' 0 ' + a + ' -' + a + 'V-' + total,
+          ink,
+          2.4
+        ),
+      angle
+    )
+  }
+  examFigure(
+    'P2022-海南-17',
+    '均匀玻璃管由水平转到开口朝上，水银柱封住管中一段气体',
+    (i) => {
+      if (i === 1)
+        return (
+          sealedColumn(146, 178, 161, 66, 62.7) +
+          arrow(146, 23, 146, 43, edge) +
+          label(223, 28, '76 cmHg', edge) +
+          dim(117, 49.3, 117, 112, edge) +
+          label(82, 85, '19 cm', edge) +
+          dim(117, 112, 117, 178, teal) +
+          label(82, 148, '20 cm', teal) +
+          label(235, 84, '水银柱', edge) +
+          arrow(212, 84, 162, 84, edge) +
+          l(155, 145, 186, 145, blue, 1.4) +
+          label(229, 150, '95 cmHg', blue) +
+          note('等温压缩时，外界对气体做功，气体放热', i, 206)
+        )
+      if (i === 2)
+        return (
+          [0, 1]
+            .map((j) => {
+              const x = 62 + 175 * j,
+                h = 60 + 12 * j
+              return (
+                sealedColumn(x, 174, 158, h, 57, 0, j ? warm : ice) +
+                dim(x + 30, 174 - h, x + 30, 174, teal) +
+                label(x + 64, 179 - h / 2, j ? '24 cm' : '20 cm', teal) +
+                dim(x + 30, 117 - h, x + 30, 174 - h, edge) +
+                label(x + 64, 151 - h, '19 cm', edge) +
+                label(x + 54, 28, j ? '360 K' : '300 K', j ? brick : blue)
+              )
+            })
+            .join('') +
+          vec(151, 30, 205, 30, '升温', 178, 20, brick) +
+          note('水银柱高度不变，气体等压膨胀', i, 206)
+        )
+      return (
+        sealedColumn(321, 92, 287, 137.5, 104.5, -90) +
+        brace(79, 55, 183.5, '19 cm', edge, -10) +
+        brace(183.5, 55, 321, '25 cm', blue, -10) +
+        label(128, 97, '水银', edge) +
+        label(248, 97, '300 K', blue) +
+        label(86, 142, '大气压 76 cmHg', edge) +
+        arcArrow(233, 168, 36, -145, -38, teal, 2.2) +
+        label(235, 184, '开口转向上', teal) +
+        note('图示初态，转动时温度不变', i, 206)
+      )
+    },
+    [
+      [
+        '随水银柱转动',
+        String.raw`水平时 $p_1=p_0$。开口朝上时，水银柱下方压强为 $76+19=95\ \mathrm{cmHg}$。等温时 $p_1l_1=p_2l_2$，得 $l_2=20\ \mathrm{cm}$。内能不变，外界对气体做功，气体放热。`,
+      ],
+      [
+        '竖直状态下升温',
+        String.raw`大气压和水银柱高度不变，封闭气体的压强保持不变。等压过程中，$l_3/l_2=T_2/T_1=360/300$，所以 $l_3=24\ \mathrm{cm}$。`,
+      ],
+    ],
+    219
+  )
+
+  function tensionGauge(x, y, b) {
+    const h = b ? 36 : 0
+    return g(
+      x,
+      y,
+      r(-63, 0, 126, 53, ice) +
+        r(-19, 52, 38, h + 1, ice) +
+        wire(
+          [
+            [-19, 99],
+            [-19, 53],
+            [-63, 53],
+            [-63, 0],
+            [63, 0],
+            [63, 53],
+            [19, 53],
+            [19, 99],
+          ],
+          ink
+        ) +
+        dash(-19, b ? 53 : 89, 19, b ? 53 : 89) +
+        panel(-20, 53 + h, 40, 10, 'slate') +
+        label(0, 32, b ? '10.0 L' : '9.9 L', blue, 15) +
+        label(33, 68, 'A') +
+        label(33, 97, 'B') +
+        dim(-35, 54, -35, 90, teal) +
+        label(-67, 78, '10 cm', teal) +
+        l(0, h + 63, 0, 110 + h, edge, 1.9) +
+        wire(
+          [
+            [-24, 130 + h],
+            [-24, 110 + h],
+            [24, 110 + h],
+            [24, 130 + h],
+          ],
+          ink,
+          4
+        )
+    )
+  }
+  function vortexTube() {
+    return (
+      r(72, 62, 232, 79, ice) +
+      r(72, 62, 232, 20, warm) +
+      r(72, 121, 232, 20, warm) +
+      wire(
+        [
+          [19, 89],
+          [72, 89],
+          [72, 62],
+          [112, 62],
+          [112, 29],
+        ],
+        ink
+      ) +
+      wire(
+        [
+          [128, 29],
+          [128, 62],
+          [328, 62],
+        ],
+        ink
+      ) +
+      wire(
+        [
+          [19, 114],
+          [72, 114],
+          [72, 141],
+          [328, 141],
+        ],
+        ink
+      ) +
+      panel(259, 84, 11, 35, 'slate') +
+      label(120, 20, '高压氮气', edge) +
+      arrow(120, 30, 120, 84, edge, 2.4) +
+      rep(4, (j) => ellipse(145 + j * 30, 101, 11, 31, 'none', sea, 1.55)) +
+      arrow(247, 102, 24, 102, blue, 3) +
+      label(40, 77, 'A 冷', blue) +
+      rep(2, (j) => arrow(208, 73 + 57 * j, 329, 73 + 57 * j, brick, 3)) +
+      label(312, 50, 'B 热', brick) +
+      l(264, 123, 264, 152, gray, 1.4) +
+      label(264, 170, '挡板', edge)
+    )
+  }
+  examFigure(
+    'P2022-湖南-15',
+    '导热汽缸的活塞下悬挂 U 形金属丝，活塞可从 A 移至 B',
+    (i) => {
+      if (i === 1) return vortexTube() + note('高压气源给气体分离提供了条件', i, 216)
+      if (i === 2)
+        return (
+          panel(140, 96, 80, 17, 'slate') +
+          l(180, 112, 180, 144, edge, 2) +
+          wire(
+            [
+              [154, 167],
+              [154, 145],
+              [206, 145],
+              [206, 167],
+            ],
+            ink,
+            4
+          ) +
+          vec(180, 31, 180, 95, '内压作用 p₁S', 114, 51, blue) +
+          vec(115, 187, 115, 112, '向上 p₀S', 74, 152, teal) +
+          vec(241, 113, 241, 165, '总重 1 N', 287, 143, brick) +
+          l(118, 111, 140, 111, gray, 1.4) +
+          l(220, 111, 239, 111, gray, 1.4) +
+          label(178, 23, '合看活塞和金属丝', edge) +
+          note('初态无液体拉力，大气压从下方托住活塞', i, 216)
+        )
+      if (i === 3)
+        return (
+          r(30, 181, 189, 20, ice) +
+          surface(30, 181, 189) +
+          wire([
+            [30, 160],
+            [30, 201],
+            [219, 201],
+            [219, 160],
+          ]) +
+          tensionGauge(126, 18, true) +
+          vec(250, 83, 250, 30, '缓慢上提', 296, 52, teal) +
+          arrow(166, 162, 166, 193, brick, 2.8) +
+          label(267, 174, '液体向下拉', brick) +
+          label(291, 110, '内压减小', blue) +
+          note('内压减小，液体的拉力补上这部分差值', i, 216)
+        )
+      return (
+        tensionGauge(121, 15, false) +
+        label(281, 38, '活塞 90 g', edge) +
+        l(144, 68, 232, 39, edge, 1.4) +
+        label(280, 112, '金属丝 10 g', edge) +
+        l(151, 126, 231, 110, edge, 1.4) +
+        r(35, 171, 176, 28, ice) +
+        surface(35, 171, 176) +
+        wire([
+          [35, 158],
+          [35, 199],
+          [211, 199],
+          [211, 158],
+        ]) +
+        label(280, 184, '待测液体', blue) +
+        note('初态活塞在 A，金属丝尚未接触液体', i, 216)
+      )
+    },
+    [
+      [
+        '先看涡流管',
+        '按题设，热运动速率较小的分子更多分布在中心，冷气折返至 A，热气流向 B。不能只凭温度比较两股气体的内能。分离过程利用高压气源，符合热力学第一、第二定律。',
+      ],
+      [
+        '再看活塞初平衡',
+        String.raw`活塞和金属丝总重 $G=1\ \mathrm N$，面积 $S=10^{-3}\ \mathrm{m^2}$。初态 $p_0S=p_1S+G$，所以 $p_1=1.00\times10^5\ \mathrm{Pa}$。`,
+      ],
+      [
+        '求液体拉力',
+        String.raw`在 B 时，体积增加 $Sh=0.1\ \mathrm L$。等温膨胀后 $p_2=p_1\times9.9/10=9.9\times10^4\ \mathrm{Pa}$。平衡式为 $p_0S=p_2S+G+F$，两式相减得 $F=(p_1-p_2)S=1\ \mathrm N$。`,
+      ],
+    ],
+    229
+  )
+  function researchBlimp(x, y) {
+    return g(
+      x,
+      y,
+      area(
+        [
+          [-42, 12],
+          [-71, 35],
+          [-67, 5],
+          [-70, -29],
+          [-44, -13],
+        ],
+        teal
+      ) +
+        p('M-69 0Q-32 -37 24 -29Q68 -21 68 0Q67 25 27 28Q-23 34 -69 0Z', edge, 2, ivory) +
+        p('M-68 0Q10 11 68 0', blue, 4.1) +
+        p('M-53 -2Q12 -35 59 -12', sea, 2) +
+        l(-19, 24, 0, 42, edge, 1.6) +
+        l(29, 28, 13, 42, edge, 1.6) +
+        panel(-7, 41, 29, 13, 'slate') +
+        r(0, 44, 5, 4, mint) +
+        r(9, 44, 5, 4, mint)
+    )
+  }
+  examFigure(
+    'P2022-重庆-15',
+    '摄氏温度作横轴的压强图，Ⅰ 等容，Ⅱ 等压',
+    (i) => {
+      if (i === 1)
+        return (
+          researchBlimp(111, 89) +
+          vec(204, 148, 204, 38, '上升', 239, 51, teal) +
+          label(278, 93, '温度降低', blue) +
+          label(277, 138, '体积不变', edge) +
+          note('定量理想气体等容降温，内能减小', i, 216)
+        )
+      const { axes, X, Y, trace, mark, lineAt } = chart({
+        x: 49,
+        w: 238,
+        y: 102,
+        h: 128,
+        hi: 1,
+        top: 1,
+        bottom: 0,
+        hLabel: 't/℃',
+        vLabel: 'p/Pa',
+        xt: [
+          [0, '0'],
+          [0.424, 't₁'],
+        ],
+        yt: [[0.66, 'p₁'], [0.84, 'p₂'], ...(i ? [[0.51, 'p₀']] : [])],
+      })
+      return (
+        axes +
+        trace((x) => 0.51 + (0.33 * x) / 0.93, 0, 0.93, blue) +
+        trace(() => 0.84, 0, 0.93, teal) +
+        lineAt(0, 0.66, 0.424, 0.66) +
+        lineAt(0.424, 0, 0.424, 0.66) +
+        mark(0.424, 0.66, blue) +
+        label(237, 97, 'Ⅰ', blue, 16) +
+        label(135, 46, 'Ⅱ', teal, 16) +
+        (i === 3
+          ? mark(0, 0.84, teal, 5) +
+            mark(0, 0.51, blue, 5) +
+            label(98, 137, '同温比体积', teal) +
+            label(231, 130, 'p₀V₁ = p₂V₂', teal)
+          : i === 2
+            ? mark(0, 0.51, blue, 5) + label(104, 143, '273 K', blue) + label(225, 141, '(t₁ + 273) K', blue)
+            : label(203, 135, 'V₁ 不变', blue)) +
+        note(
+          ['读图时留意横轴用的是摄氏温度', '', '将摄氏温度改写成热力学温度', '在纵轴上取同温的两个状态'][i],
+          i,
+          216
+        )
+      )
+    },
+    [
+      ['先看浮空艇', '气体等容，不对外做功。温度降低时，压强变小，理想气体内能减小，气体向外放热。'],
+      [
+        '换算成开尔文',
+        '图线 Ⅰ 上体积为 $V_1$，压强与热力学温度成正比。由 $p_0/273=p_1/(t_1+273)$ 得 $p_0=273p_1/(t_1+273)$。',
+      ],
+      [
+        '沿纵轴找同温状态',
+        String.raw`两条图线与纵轴的交点都对应 $0\,^\circ\mathrm C$。图线 Ⅰ 给出 $p_0,V_1$，图线 Ⅱ 给出 $p_2,V_2$。由 $p_0V_1=p_2V_2$ 得 $V_2=\dfrac{273p_1V_1}{p_2(t_1+273)}$。`,
+      ],
+    ],
+    229
+  )
+
+  const smallWeight = (x, y, color = 'ochre') =>
+    g(x, y, panel(-10, -17, 20, 17, color) + panel(-6, -23, 12, 8, color))
+  function cylinderBody(x, y, total, w, h, { fill = ice, angle = 0, piston = 'slate', thick = 12 } = {}) {
+    return g(
+      x,
+      y,
+      r(-w / 2, -h, w, h, fill) +
+        wire(
+          [
+            [-w / 2, -total],
+            [-w / 2, 0],
+            [w / 2, 0],
+            [w / 2, -total],
+          ],
+          ink,
+          3
+        ) +
+        panel(-w / 2, -h - thick, w, thick, piston),
+      angle
+    )
+  }
+  examFigure(
+    'P2023-上海-17',
+    '轻活塞上逐次增放砝码，测量活塞下方气柱的高度 h',
+    (i) => {
+      if (i === 2) {
+        const { axes, X, Y, mark, trace } = chart({
+          x: 63,
+          y: 108,
+          w: 219,
+          h: 151,
+          top: 0.7,
+          bottom: -0.45,
+          vLabel: 'm',
+          hLabel: '1/h',
+          yt: [[-0.3, 'b']],
+        })
+        return (
+          axes +
+          trace((q) => q - 0.3, 0, 0.3, gray, 2, 20, '4 4') +
+          trace((q) => q - 0.3, 0.3, 0.96, teal) +
+          mark(0, -0.3, brick) +
+          mark(0.3, 0, teal, 4) +
+          label(X(0.3), Y(0) - 14, '−b/k', teal) +
+          label(253, 98, '斜率 k', teal) +
+          label(209, 169, '无砝码时 m = 0', edge) +
+          note('横截距表示空载高度的倒数', i, 212)
+        )
+      }
+      if (i === 1)
+        return (
+          panel(111, 85, 137, 17, 'slate') +
+          vec(130, 43, 130, 83, 'p₀S', 97, 56, edge) +
+          vec(216, 48, 216, 83, 'mg', 243, 61, brick) +
+          vec(177, 179, 177, 104, 'pS', 201, 151, blue) +
+          label(267, 149, 'V = Sh', edge) +
+          note('活塞平衡，向上的压力等于两项向下力之和', i, 212)
+        )
+      return (
+        cylinderBody(155, 177, 155, 169, 105) +
+        smallWeight(146, 60) +
+        smallWeight(177, 60) +
+        dim(254, 72, 254, 177, teal) +
+        label(270, 126, 'h', teal, 16) +
+        label(155, 132, '封闭气体', blue) +
+        label(297, 42, '砝码总质量 m', edge) +
+        label(65, 25, '大气压 p₀', edge) +
+        note('待活塞平衡，再记录砝码总质量和气柱高度', i, 212)
+      )
+    },
+    [
+      [
+        '把压力写成质量的函数',
+        '活塞轻且无摩擦，$pS=p_0S+mg$。气缸导热，待气体恢复到环境温度有 $pV$ 不变，即 $(p_0S+mg)h$ 不变。',
+      ],
+      [
+        '分别看两轴截距',
+        '把上式整理成 $m=k(1/h)-p_0S/g$，读出 $b=-p_0S/g$，故 $p_0=-bg/S$。令 $m=0$，得 $1/h=-b/k$，空载高度为 $-k/b$。',
+      ],
+    ],
+    225
+  )
+
+  examFigure(
+    'P2023-上海-4',
+    '压强体积图上两段反比例曲线由竖直线段连接',
+    (i) => {
+      const { axes, trace, X, Y, pos, stroke, mark } = chart({
+        x: 45,
+        w: 236,
+        y: 99,
+        h: 125,
+        hi: 3.5,
+        top: 1,
+        bottom: 0,
+        hLabel: 'V',
+        vLabel: 'p',
+      })
+      const x = 0.97,
+        z = 2.97,
+        m = 0.91,
+        n = 0.56,
+        points = [
+          [x, m, 'a'],
+          [z, m, 'b'],
+          [z, n, 'c'],
+          [x, n, 'd'],
+        ]
+      return (
+        axes +
+        trace((v) => m / v, x, z, i ? teal : edge) +
+        trace((v) => n / v, x, z, i ? blue : edge) +
+        [x, z]
+          .map((u) =>
+            stroke(
+              [
+                [u, n / u],
+                [u, m / u],
+              ],
+              u === z && i === 2 ? brick : edge,
+              i === 2 && u === z ? 4.7 : 2.2
+            )
+          )
+          .join('') +
+        points
+          .map(
+            ([u, h, c]) =>
+              mark(u, h / u, edge) +
+              label(X(u) + (u === x ? -16 : 16), Y(h / u) + (u === x ? 4 : c === 'b' ? -2 : 11), c, ink, 16)
+          )
+          .join('') +
+        (i === 2
+          ? arrow(...pos(2.77, n / z), ...pos(2.77, m / z), brick, 2) + label(241, 61, 'b 的压强大', brick)
+          : i === 1
+            ? label(233, 54, 'a、b 同温', teal) + label(153, 146, 'c、d 同温', blue)
+            : label(238, 55, '两段反比例曲线', edge)) +
+        note(
+          ['ad、bc 平行于压强轴', '同一条反比例曲线上 pV 相同', '体积相同，压强较大的状态温度较高'][i],
+          i,
+          194
+        )
+      )
+    },
+    [
+      [
+        '对照两条等温线',
+        '定量理想气体的 $pV$ 与 $T$ 成正比。曲线 ab 上 $pV$ 不变，曲线 cd 上也一样，因而 $T_a=T_b$，$T_c=T_d$。',
+      ],
+      ['沿竖直线比温度', 'b、c 的体积相同，$p_b>p_c$，可得 $T_b>T_c$。合起来即 $T_a=T_b>T_c=T_d$。'],
+    ],
+    207
+  )
+  function syringe(x, y, h = 58, shift = 0, stand = true) {
+    return g(
+      x,
+      y,
+      (stand
+        ? panel(-75, -151, 9, 183, 'slate') +
+          panel(-91, 31, 128, 11, 'slate') +
+          panel(-77, -83, 100, 11, 'slate')
+        : '') +
+        r(-20, -h, 40, h, ice) +
+        wire(
+          [
+            [-21, -102],
+            [-21, 0],
+            [-4, 0],
+            [-4, 10],
+            [4, 10],
+            [4, 0],
+            [21, 0],
+            [21, -102],
+          ],
+          edge,
+          2.1
+        ) +
+        panel(-5, -h - 71, 10, 64, 'slate') +
+        panel(-21, -h - 10, 42, 10, 'slate') +
+        rep(19, (j) => l(-20, -5 - j * 5, -(j % 5 ? 15 : 9), -5 - j * 5, edge, 1.4)) +
+        (stand ? ball(-70, -78, 6, 'ochre') : ''),
+      shift
+    )
+  }
+  examFigure(
+    'P2023-山东-13',
+    '注射器与压强传感器相连，通过增加砝码改变封闭气体的体积',
+    (i) => {
+      if (i === 1) {
+        const { axes, trace, mark, lineAt, X, Y } = chart({
+          x: 60,
+          y: 100,
+          w: 230,
+          h: 119,
+          lo: 50,
+          hi: 110,
+          base: 100,
+          bottom: 100,
+          top: 220,
+          vLabel: 'p/kPa',
+          hLabel: '',
+          xt: [50, 60, 70, 80, 90, 100],
+          yt: [100, 140, 180, 220],
+        })
+        return (
+          grid(60, 40.5, 230, 119, 230 / 30, 119 / 30) +
+          axes +
+          trace((x) => 2.04 * x, 50, 220 / 2.04, teal) +
+          lineAt(50, 204, 100, 204, brick) +
+          lineAt(100, 100, 100, 204, brick) +
+          mark(100, 204, brick, 4) +
+          label(170, 27, '204 kPa', brick) +
+          label(205, 196, '体积倒数 / (10⁻³ mL⁻¹)', edge, 13) +
+          note('按原图局部坐标读数，横纵轴均有截取', i, 218)
+        )
+      }
+      if (i === 2)
+        return (
+          [0, 1]
+            .map((j) => {
+              const w = j ? 117 : 234,
+                q = j ? 76 : 38,
+                y = 93 + j * 91
+              return (
+                r(46, y - q, w - 18, q, ice) +
+                r(46 + w - 18, y - q, 18, q, warm) +
+                wire(
+                  [
+                    [46, y - q],
+                    [46 + w, y - q],
+                    [46 + w, y],
+                    [46, y],
+                    [46, y - q],
+                  ],
+                  edge,
+                  1.8
+                ) +
+                l(46 + w - 18, y - q, 46 + w - 18, y, brick, 2) +
+                label(46 + (w - 18) / 2, y - q / 2 + 5, 'pV₀', blue, 15) +
+                label(24, y - q / 2 + 5, j ? '高' : '低', edge) +
+                label(319 - j * 70, y - q / 2 + 4, 'pΔV', brick) +
+                l(47 + w, y - q / 2, 294 - j * 70, y - q / 2, brick, 1.5)
+              )
+            })
+            .join('') +
+          label(180, 29, '矩形高表示压强，宽表示体积', edge) +
+          note('漏算了连接管的气体，乘积偏小', i, 218)
+        )
+      return (
+        syringe(119, 155, 50) +
+        panel(82, 31, 74, 8, 'slate') +
+        smallWeight(103, 31) +
+        smallWeight(131, 31) +
+        p('M119 162V173H210', edge, 10) +
+        p('M119 162V173H210', ice, 6) +
+        panel(206, 153, 120, 40, 'slate') +
+        r(212, 159, 108, 28, ivory) +
+        label(266, 178, '压强传感器', blue) +
+        label(247, 40, '逐次加砝码', edge) +
+        label(232, 84, '示数 V₀', edge) +
+        l(130, 132, 198, 83, blue, 1.5) +
+        label(251, 129, '连接管容积 ΔV', teal) +
+        l(190, 127, 166, 168, teal, 1.5) +
+        note('每次等气体状态稳定后再读数', i, 218)
+      )
+    },
+    [
+      [
+        '看坐标倍率',
+        String.raw`等温时 $p$ 与 $1/V$ 成正比。$V=10.0\ \mathrm{mL}$ 时，$1/V=100\times10^{-3}\ \mathrm{mL^{-1}}$。在横轴找到 100，读得 $p=2.04\times10^5\ \mathrm{Pa}$。`,
+      ],
+      [
+        '比较漏计的乘积',
+        String.raw`正确的气体体积为 $V_0+\Delta V$。漏算连接管时，乘积少了 $p(V_0+\Delta V)-pV_0=p\Delta V$。连接管容积固定，压强越大，误差的绝对值越大。`,
+      ],
+    ],
+    231
+  )
+
+  examFigure(
+    'P2023-广东-13',
+    '气泡由 A 等温膨胀到 B，再绝热压缩到 C，C 与 A 的体积相同',
+    (i) => {
+      const { axes, X, Y, pos, mark, lineAt, trace } = chart({
+        x: 67,
+        y: 100,
+        w: 220,
+        h: 138,
+        hi: 5.8,
+        top: 2.13,
+        bottom: 0,
+        vLabel: 'p',
+        hLabel: 'V',
+        xt: [
+          [1, 'V₀'],
+          [5, '5V₀'],
+        ],
+        yt: [
+          [1, 'p₀'],
+          [1.9, '1.9p₀'],
+        ],
+      })
+      // 图像插值只用来穿过题给两端，作答无需算绝热指数。
+      const iso = (v) => 1 / v,
+        adi = (v) => 1.9 / Math.pow(v, Math.log(9.5) / Math.log(5))
+      return (
+        (i === 3 ? smoothFill(adi, 1, 5, pos, warm) : '') +
+        axes +
+        trace(iso, 1, 5, blue, i === 1 ? 3.6 : 2.15) +
+        trace(adi, 1, 5, brick, i === 3 ? 3.6 : 2.15) +
+        arrow(...pos(1.52, iso(1.52)), ...pos(1.95, iso(1.95)), blue) +
+        arrow(...pos(2, adi(2)), ...pos(1.66, adi(1.66)), brick) +
+        lineAt(1, 0, 1, 1.9, i === 2 ? teal : gray) +
+        lineAt(0, 1, 1, 1) +
+        lineAt(0, 1.9, 1, 1.9) +
+        lineAt(5, 0, 5, 0.2) +
+        [
+          [1, 1, 'A', -15, 18],
+          [1, 1.9, 'C', 17, 4],
+          [5, 0.2, 'B', 17, -5],
+        ]
+          .map(([v, h, name, u, y]) => mark(v, h, edge) + label(X(v) + u, Y(h) + y, name, ink, 15))
+          .join('') +
+        (i === 3
+          ? label(224, 68, '外界做功 W', brick) + label(218, 94, '绝热 Q = 0', edge)
+          : i === 2
+            ? dim(95, 104, 95, 46, teal) + label(219, 58, '同体积比温度', teal)
+            : i === 1
+              ? lineAt(0, 0.2, 5, 0.2, blue) +
+                label(218, 64, '体积变为 5 倍', edge) +
+                label(241, 95, '压强变为 1/5', blue)
+              : label(197, 78, '绝热', brick) + label(130, 154, '等温', blue)) +
+        note(
+          [
+            '按箭头先膨胀后收缩',
+            '先只看 A 到 B 的等温段',
+            '绕开中间态，直接比较 A 和 C',
+            '内能的增加全来自外界对气体做的功',
+          ][i],
+          i,
+          214
+        )
+      )
+    },
+    [
+      ['膨胀时温度不变', '由 $p_0V_0=p_B(5V_0)$ 可知 $p_B=p_0/5$。'],
+      [
+        '找同体积的两点',
+        'A、C 都在 $V=V_0$ 这条竖直线上。由 $T_C/T_0=p_C/p_0$，得 $T_C=1.9T_0$。这只是比较两个状态，实际过程并非等容。',
+      ],
+      [
+        '收缩时没有热交换',
+        String.raw`B 到 C 绝热，$Q=0$。以外界对气体做的功为正，图中阴影面积表示 $W$，所以 $\Delta U=Q+W=W$，气体内能增加。`,
+      ],
+    ],
+    227
+  )
+
+  examFigure(
+    'P2023-江苏-3',
+    '压强与热力学温度关系图中，A 到 B 的直线延长后经过原点',
+    (i) => {
+      if (i === 2)
+        return (
+          gasBox(17, 52, 145, 108, { moving: true, scale: 0.77 }) +
+          gasBox(195, 52, 145, 108, { moving: true, scale: 1.25, hot: true, fill: warm }) +
+          label(89, 30, 'A', blue, 17) +
+          label(267, 30, 'B', brick, 17) +
+          arrow(128, 26, 230, 26, teal, 2.25) +
+          label(177, 186, '分子数密度相同，平均速率增大', edge) +
+          note('每秒碰到单位面积器壁的分子数增多', i, 216)
+        )
+      const { axes, pos, trace, X, Y, mark, lineAt } = chart({
+        x: 52,
+        w: 224,
+        h: 126,
+        y: 95,
+        vLabel: 'p',
+        hLabel: 'T',
+        bottom: 0,
+        xt: i
+          ? [
+              [0.4, 'T₁'],
+              [0.91, 'T₂'],
+            ]
+          : [],
+        yt: i
+          ? [
+              [0.4, 'p₁'],
+              [0.91, 'p₂'],
+            ]
+          : [],
+      })
+      return (
+        axes +
+        trace((u) => u, 0, 0.4, gray, 1.6, 28, '4 4') +
+        trace((u) => u, 0.4, 0.91, teal) +
+        arrow(...pos(0.58, 0.58), ...pos(0.69, 0.69), teal, 2.5) +
+        [0.4, 0.91]
+          .map(
+            (v, j) =>
+              (i ? lineAt(0, v, v, v) + lineAt(v, 0, v, v) : '') +
+              mark(v, v, j ? brick : blue, 4.6) +
+              label(X(v) + 16, Y(v) - 6, j ? 'B' : 'A', ink, 15)
+          )
+          .join('') +
+        label(38, 177, 'O') +
+        (i ? label(125, 46, 'p/T 相同', teal) + label(226, 142, '体积不变', edge) : '') +
+        note(i ? '直线斜率相同，气体的体积不变' : '同一密闭容器中的定量理想气体', i, 216)
+      )
+    },
+    [
+      [
+        '读过原点的斜率',
+        '在 $p$ 与 $T$ 的图中，直线过原点，$p/T$ 不变。定量理想气体的 $pV/T$ 不变，因此体积没有变化，分子数密度也不变。',
+      ],
+      [
+        '再比较分子运动',
+        '从 A 到 B 温度上升，分子的平均动能增大。在数密度不变时，分子撞击器壁更频繁，单位时间、单位面积受到的冲量增大，对应压强增大。',
+      ],
+    ],
+    229
+  )
+  function pistonMeter(x, y, angle = -90) {
+    return g(
+      x,
+      y,
+      p('M-34 -8Q-29 -37 0 -37Q29 -37 34 -8L0 0Z', edge, 2, ivory) +
+        rep(11, (j) =>
+          l(...xy(0, 0, j % 5 === 0 ? 23 : 28, -162 + 14.4 * j), ...xy(0, 0, 33, -162 + 14.4 * j), edge, 1.5)
+        ) +
+        pointer(0, 0, 27, angle, brick, 2.4) +
+        ball(0, 0, 5, 'slate')
+    )
+  }
+  examFigure(
+    'P2023-江苏-9',
+    '压力表与柱塞相连，注射器下端用橡胶套封闭一段空气',
+    (i) => {
+      const h = i === 2 ? 58 : 26,
+        y = 172
+      return (
+        panel(39, 61, 9, 134, 'slate') +
+        panel(25, 190, 185, 10, 'slate') +
+        panel(35, 89, 148, 10, 'slate') +
+        syringe(150, y, h, 0, false) +
+        pistonMeter(150, y - h - 71, i === 2 ? -127 : -90) +
+        panel(142, 174, 16, 11, i === 1 ? 'clay' : 'slate') +
+        (i === 2
+          ? dash(129, 146, 171, 146, edge) +
+            arrow(102, 148, 102, 115, teal, 2.65) +
+            label(264, 70, '缓慢上拉', teal) +
+            label(254, 169, '气体膨胀', edge) +
+            rep(2, (j) => arrow(220, 123 + j * 14, 174, 123 + j * 14, brick, 2.4)) +
+            label(273, 130, '从外界吸热', brick)
+          : i === 1
+            ? l(159, 180, 211, 180, brick, 1.5) +
+              label(262, 185, '橡胶套密封', brick) +
+              label(271, 90, '不另接注射器', edge) +
+              label(267, 132, '气体质量固定', teal)
+            : label(244, 51, '压力表', edge) +
+              l(182, 51, 213, 46, edge, 1.4) +
+              label(244, 114, '柱塞', edge) +
+              l(155, 113, 217, 110, edge, 1.4) +
+              label(247, 152, '空气柱', blue) +
+              l(164, 154, 212, 148, blue, 1.4) +
+              label(246, 185, '橡胶套', edge) +
+              l(159, 180, 211, 180, edge, 1.4)) +
+        note(
+          [
+            '改变空气柱体积，探究等温过程',
+            '条件一，保持气体的质量不变',
+            '条件二，给气体足够时间与外界交换热量',
+          ][i],
+          i,
+          220
+        )
+      )
+    },
+    [
+      ['固定研究对象', '保持橡胶套密封，取同一段气体来研究。另接注射器充气会改变这段空气的质量。'],
+      [
+        '让气体维持等温',
+        '快速下压会使气体明显升温。缓慢向上拉柱塞，气体膨胀做功的同时能从外界吸热，温度近似保持不变。待示数稳定再记录。',
+      ],
+    ],
+    233
+  )
+
+  function gourd(x, y, h = 18, tone = ice) {
+    return g(
+      x,
+      y,
+      p(
+        'M-5 0Q-6 7 -15 14Q-32 29 -12 44Q-3 52 -15 56Q-46 69 -40 89Q-35 102 0 102Q35 102 40 89Q46 69 15 56Q3 52 12 44Q32 29 15 14Q6 7 5 0',
+        rust,
+        2.5,
+        tone
+      ) +
+        p('M-28 87Q-32 77 -21 71M-15 30Q-15 24 -9 21', white, 4) +
+        r(-5, -h, 10, h, tone) +
+        r(-6, -h - 6, 12, 6, blue) +
+        l(-6, -92, -6, 0, edge, 2.1) +
+        l(6, -92, 6, 0, edge, 2.1) +
+        panel(-10, -4, 20, 7, 'ochre')
+    )
+  }
+  examFigure(
+    'P2023-河北-13',
+    '葫芦口竖直插有细管，一小段水柱封住葫芦和管内的氮气',
+    (i) => {
+      if (i === 3)
+        return (
+          [300, 273]
+            .map((T, j) => {
+              const w = (197 * T) / 300,
+                y = 45 + j * 74
+              return (
+                r(91, y, w, 38, j ? ice : fog) +
+                wire(
+                  [
+                    [91, y],
+                    [91 + w, y],
+                    [91 + w, y + 38],
+                    [91, y + 38],
+                    [91, y],
+                  ],
+                  j ? blue : teal,
+                  1.9
+                ) +
+                label(54, y + 25, T + ' K', edge) +
+                label(91 + w / 2, y + 25, j ? '109.2 cm³' : '120 cm³', j ? blue : teal) +
+                rep(7, (k) => ball(98 + (w * (k + 0.65)) / 8, y + 8, 3.4, 'azure'))
+              )
+            })
+            .join('') +
+          label(180, 23, '同一份氮气，压强不变', edge) +
+          label(180, 183, '换算后再用 22.4 L/mol', teal) +
+          note('降温后体积变小，氮气分子数不变', i, 224)
+        )
+      return (
+        [10, 50]
+          .map((h, j) => {
+            const x = 78 + 168 * j,
+              q = h * 1.5
+            return (
+              gourd(x, 105, q, j ? warm : ice) +
+              dim(x + 22, 105 - q, x + 22, 105, edge) +
+              label(x + 52, 109 - q / 2, h + ' cm', edge, 13) +
+              label(x - 35, 23, j ? '310 K' : '300 K', j ? brick : blue) +
+              label(x, 191, i === 2 ? 'V' : i ? '氮气' : 'N₂', edge, 16) +
+              (i === 2
+                ? label(x - 44, 62, j ? '5 cm³' : '1 cm³', j ? brick : blue, 13) +
+                  l(x - 24, 66, x - 4, 109 - q * 0.5, edge, 1.6)
+                : '')
+            )
+          })
+          .join('') +
+        (i === 1
+          ? dash(228, 90, 258, 90, blue) + arrow(223, 90, 223, 30, teal, 2.6) + label(185, 64, '40 cm', teal)
+          : i === 2
+            ? ''
+            : label(157, 43, '水柱', blue) + l(180, 39, 238, 27, blue, 1.6)) +
+        note(
+          ['管内截面积 0.1 cm²，水柱长度忽略不计', '水柱上移，氮气对外做功', '把葫芦和细管内的氮气体积相加'][
+            i
+          ],
+          i,
+          224
+        )
+      )
+    },
+    [
+      [
+        '先算新增的体积',
+        String.raw`忽略水柱长度，封闭氮气的压强保持为大气压。$\Delta V=S\Delta l=4\ \mathrm{cm^3}$。氮气对外做功 $W=p\Delta V=10^5\times4\times10^{-6}=0.4\ \mathrm J$。`,
+      ],
+      [
+        '再求葫芦容积',
+        String.raw`设葫芦容积为 $V$，以立方厘米为单位。初末两态管内气体体积分别为 1 和 5。由等压关系 $\dfrac{V+1}{300}=\dfrac{V+5}{310}$，求得 $V=119\ \mathrm{cm^3}$。`,
+      ],
+      [
+        '统一温压后数分子',
+        String.raw`把初态氮气折算到题给摩尔体积对应的温度，$V^\prime=120\times273/300=109.2\ \mathrm{cm^3}$。换成升，分子数 $N=\dfrac{0.1092}{22.4}\times6.0\times10^{23}\approx2.9\times10^{21}$ 个。`,
+      ],
+    ],
+    237
+  )
+  function popBottle(x, y, fill = ice, level = 0) {
+    return g(
+      x,
+      y,
+      p(
+        'M-12 12V24Q-40 42 -38 54L-34 71V117Q-48 149 -22 155H22Q48 149 34 117V71L38 54Q40 42 12 24V12Z',
+        edge,
+        2.4,
+        fill
+      ) +
+        (level ? r(-33, 116 - level, 66, level, blue) : '') +
+        panel(-16, -2, 32, 16, 'ochre') +
+        rep(3, (j) => l(-8 + j * 8, 1, -8 + j * 8, 10, rust, 1.5)) +
+        l(-25, 64, -25, 107, white, 4) +
+        l(-34, 116, 34, 116, edge, 2) +
+        l(-34, 70, 34, 70, edge, 2)
+    )
+  }
+  examFigure(
+    'P2023-海南-16',
+    '密封饮料瓶从同一初态出发，一次升温，一次等温挤压',
+    (i) => {
+      if (i === 1)
+        return (
+          [300, 310]
+            .map((T, j) => {
+              const x = 87 + j * 176
+              return (
+                popBottle(x, 34, j ? warm : ice) +
+                label(x, 25, j ? '37 ℃' : '27 ℃', edge) +
+                label(x, 128, T + ' K', j ? brick : blue) +
+                label(x, 173, j ? '108.5 kPa' : '105.0 kPa', j ? brick : blue)
+              )
+            })
+            .join('') +
+          vec(144, 83, 209, 83, '等容升温', 176, 65, brick) +
+          note('开尔文温度增至原来的 31/30', i, 218)
+        )
+      if (i === 2) {
+        const { axes, trace, X, Y, lineAt, pos, mark } = chart({
+          x: 60,
+          w: 224,
+          h: 119,
+          y: 95,
+          lo: 0.956,
+          hi: 1.01,
+          top: 109.5,
+          bottom: 104,
+          base: 104,
+          vLabel: 'p/kPa',
+          hLabel: 'V/V₀',
+          xt: [
+            [30 / 31, '30/31'],
+            [1, '1'],
+          ],
+          yt: [105, [108.5, '108.5']],
+        })
+        return (
+          axes +
+          trace((v) => 105 / v, 30 / 31, 1, teal) +
+          [1, 30 / 31]
+            .map(
+              (v) =>
+                lineAt(0.956, 105 / v, v, 105 / v) + lineAt(v, 104, v, 105 / v) + mark(v, 105 / v, teal, 4)
+            )
+            .join('') +
+          arrow(...pos(0.988, 105 / 0.988), ...pos(0.981, 105 / 0.981), teal) +
+          label(235, 64, '等温压缩', teal) +
+          label(160, 196, '取压强、体积比的局部范围', edge, 13) +
+          note('在 27 ℃ 下压到相同压强，体积约为 0.97 倍', i, 218)
+        )
+      }
+      return (
+        popBottle(93, 31) +
+        label(95, 127, '27 ℃', blue) +
+        label(242, 54, '初态压强', edge) +
+        label(244, 82, '1.050 × 10⁵ Pa', blue, 16) +
+        label(238, 128, '先问等容升温', edge) +
+        label(238, 161, '再问等温压缩', teal) +
+        note('两个问题分别从同一初态出发', i, 218)
+      )
+    },
+    [
+      [
+        '先让体积不变',
+        String.raw`$27\,^\circ\mathrm C$ 和 $37\,^\circ\mathrm C$ 分别对应 300 K 和 310 K。等容时 $p/T$ 不变，故 $p^\prime=p\times310/300=1.085\times10^5\ \mathrm{Pa}$。`,
+      ],
+      [
+        '再让温度不变',
+        String.raw`从原来的 27 ℃ 出发，改用挤压使压强达到 $p^\prime$。由 $pV_0=p^\prime V$，有 $V/V_0=300/310\approx0.97$。`,
+      ],
+    ],
+    231
+  )
+
+  function tinyValve(x, y, open = false, vertical = false) {
+    return g(
+      x,
+      y,
+      o(0, 0, 7, ivory, edge, 1.6) +
+        l(open ? -8 : 0, open ? 0 : -8, open ? 8 : 0, open ? 0 : 8, open ? teal : brick, 3.1),
+      vertical ? 90 : 0
+    )
+  }
+  function brakeReservoir(x, y) {
+    return g(
+      x,
+      y,
+      r(0, 0, 117, 81, ice) +
+        wire(
+          [
+            [0, 0],
+            [117, 0],
+            [117, 81],
+            [0, 81],
+            [0, 0],
+          ],
+          ink,
+          2.5
+        ) +
+        panel(-8, 0, 15, 81, 'slate') +
+        panel(-38, 37, 247, 9, 'slate') +
+        o(-38, 41, 5, honey, ink, 1.5) +
+        panel(205, 23, 66, 38, 'slate') +
+        t(238, 47, '液压泵', white, 14)
+    )
+  }
+  examFigure(
+    'P2023-湖南-13',
+    '助力活塞和液压泵相连，助力气室通过阀门与抽气气室连通',
+    (i) => {
+      const h = i === 2 ? 26 : i === 1 ? 54 : 0
+      if (i === 3)
+        return (
+          brakeReservoir(79, 70) +
+          vec(21, 92, 69, 92, 'p₀S', 39, 66, teal) +
+          vec(114, 92, 87, 92, 'pₙS', 135, 97, blue) +
+          arrow(95, 182, 210, 182, teal, 3.5) +
+          label(260, 187, '助力方向', teal) +
+          label(174, 31, '内压降低，大气压保持不变', edge) +
+          note('两侧压力之差就是省下的力', i, 222)
+        )
+      return (
+        brakeReservoir(64, 112) +
+        label(124, 174, i ? 'V₀' : '助力气室 V₀', blue) +
+        label(37, 133, 'p₀', edge) +
+        cylinderBody(249, 82, 67, 70, h, { thick: 10 }) +
+        panel(245, 2, 9, 70 - h, 'slate') +
+        wire(
+          [
+            [166, 112],
+            [166, 91],
+            [231, 91],
+            [231, 82],
+          ],
+          edge,
+          4
+        ) +
+        wire(
+          [
+            [267, 82],
+            [267, 92],
+            [327, 92],
+          ],
+          edge,
+          4
+        ) +
+        tinyValve(192, 91, i === 1) +
+        tinyValve(290, 92, i === 2) +
+        label(188, 74, 'K₁', edge) +
+        label(301, 74, 'K₂', edge) +
+        (i === 2
+          ? arrow(294, 92, 340, 92, teal, 2.3) +
+            arrow(312, 20, 312, 56, teal, 2.4) +
+            label(82, 59, '助力室已封闭', edge) +
+            label(297, 119, '排气', teal)
+          : i === 1
+            ? arrow(172, 91, 221, 91, teal, 2.4) +
+              arrow(314, 57, 314, 18, teal, 2.4) +
+              label(250, 60, 'V₁', blue) +
+              label(91, 44, '抽气活塞上移', teal) +
+              label(127, 142, 'p₁', blue)
+            : label(96, 32, '抽气气室 V₁', edge) +
+              l(157, 28, 216, 42, edge, 1.4) +
+              label(283, 121, '活塞连杆', edge) +
+              label(22, 169, 'A', ink) +
+              label(257, 174, 'B', ink)) +
+        note(
+          [
+            '抽气过程中，助力活塞保持不动',
+            '打开 K₁，关闭 K₂，让气体等温膨胀',
+            '关闭 K₁，打开 K₂，把抽气室排空',
+          ][i],
+          i,
+          222
+        )
+      )
+    },
+    [
+      [
+        '第一次抽气',
+        '最初的气体从体积 $V_0$ 等温膨胀到 $V_0+V_1$。两室压强相等时，$p_0V_0=p_1(V_0+V_1)$，即 $p_1=p_0V_0/(V_0+V_1)$。',
+      ],
+      [
+        '每次只保留一定比例',
+        '关 K₁ 后，排气不再影响助力室。下一次从 $p_1,V_0$ 开始重复。每次压强都乘 $k=V_0/(V_0+V_1)$，第 $n$ 次后 $p_n=p_0k^n$。',
+      ],
+      [
+        '从压强差算助力',
+        String.raw`大气对活塞向右的压力是 $p_0S$，气室内气体向左的压力是 $p_nS$。助力沿刹车方向，$\Delta F=(p_0-p_n)S=p_0S(1-k^n)$。`,
+      ],
+    ],
+    235
+  )
+
+  examFigure(
+    'P2023-辽宁-5',
+    '压缩空气在压强和热力学温度图上经历一段水平直线和一段曲线',
+    (i) => {
+      const pv = i === 2
+      // 以统一参数描述同一组状态，切换横轴时仍逐点满足 pV/T 为定值。
+      const a = 0.42,
+        b = 0.84,
+        h = 0.8
+      const { axes, trace, mark, lineAt, X, Y, pos, stroke } = chart({
+        x: 50,
+        w: 240,
+        y: 102,
+        h: 134,
+        hi: pv ? 4.05 : 1,
+        top: 1,
+        bottom: 0,
+        vLabel: 'p',
+        hLabel: pv ? 'V' : 'T',
+      })
+      const exponent = 2.8
+      const z = h * Math.pow(a / b, exponent),
+        u = pv ? 0.5 : a,
+        v = pv ? 1 : b,
+        d = pv ? (0.5 * h) / z : a
+      const branch = (q) => (pv ? h / Math.pow(q, exponent / (exponent - 1)) : h * Math.pow(q / b, exponent))
+      return (
+        axes +
+        lineAt(0, h, u, h) +
+        stroke(
+          [
+            [u, h],
+            [v, h],
+          ],
+          teal
+        ) +
+        trace(branch, Math.min(v, d), Math.max(v, d), blue) +
+        (i === 1
+          ? lineAt(0, 0, v, h, teal) +
+            lineAt(0, 0, d, z, brick) +
+            label(245, 149, 'Oc 较平缓', brick) +
+            label(88, 90, 'Ob 较陡', teal)
+          : pv
+            ? label(226, 47, '体积继续增大', blue) +
+              arrow(...pos(1.5, branch(1.5)), ...pos(1.92, branch(1.92)), blue)
+            : '') +
+        [
+          [u, h, 'a'],
+          [v, h, 'b'],
+          [d, z, 'c'],
+        ]
+          .map(
+            ([x, y, s]) =>
+              mark(x, y, edge, 4) +
+              label(X(x) + (s === 'c' ? (pv ? 16 : -16) : 0), Y(y) + (s === 'c' ? -3 : -11), s, ink, 16)
+          )
+          .join('') +
+        label(37, 185, 'O') +
+        note(
+          ['从 a 出发，经 b 到达 c', '同一份气体，p/T 越小，体积越大', '在 p–V 图上，b 到 c 应向右下方延伸'][
+            i
+          ],
+          i,
+          207
+        )
+      )
+    },
+    [
+      [
+        '比较原点连线的斜率',
+        'a 到 b 等压升温，体积增大。再连接原点和 b、c，发现 $p_c/T_c<p_b/T_b$。由 $p/T$ 与 $1/V$ 成正比，得 $V_c>V_b$。',
+      ],
+      [
+        '换成体积横轴',
+        'a 到 b 仍是向右的水平线。b 到 c 虽然降温，但压强下降的比例更大，所以曲线向右下方走。a、c 同温，另有 $p_aV_a=p_cV_c$。',
+      ],
+    ],
+    220
+  )
+  examFigure(
+    'P2023-重庆-4',
+    '密封气体的体积温度图包含一段斜线、一段竖线和一段水平线',
+    (i) => {
+      const pv = i === 2
+      const { axes, stroke, lineAt, mark, X, Y, pos } = chart({
+        x: 47,
+        w: 241,
+        y: 104,
+        h: 132,
+        vLabel: pv ? 'p' : 'V',
+        hLabel: 'T',
+        bottom: 0,
+        top: 1,
+      })
+      const pts = pv
+        ? [
+            [0.24, 0.84],
+            [0.56, 0.84],
+            [0.56, 0.42],
+            [0.89, 0.6675],
+          ]
+        : [
+            [0.24, (0.44 * 3) / 7],
+            [0.56, 0.44],
+            [0.56, 0.88],
+            [0.89, 0.88],
+          ]
+      return (
+        axes +
+        lineAt(0, 0, ...pts[pv ? 2 : 0]) +
+        lineAt(0.56, 0, ...pts[pv ? 2 : 1]) +
+        lineAt(0, pts[pv ? 0 : 2][1], ...pts[pv ? 0 : 2]) +
+        [teal, blue, brick]
+          .map((c, j) => {
+            const a = pts[j],
+              b = pts[j + 1],
+              on = (s) => pos(a[0] + (b[0] - a[0]) * s, a[1] + (b[1] - a[1]) * s)
+            return stroke([a, b], c) + arrow(...on(0.36), ...on(0.61), c)
+          })
+          .join('') +
+        pts
+          .map(
+            ([x, y], j) =>
+              mark(x, y, edge, 3.5) +
+              label(
+                X(x) + [-9, 15, -9, 12][j],
+                Y(y) + (pv ? [-12, -7, 20, -7] : [-12, 6, -9, -8])[j],
+                'abcd'[j],
+                ink,
+                15
+              )
+          )
+          .join('') +
+        (i === 1
+          ? label(89, 100, '等压', teal) + label(229, 98, '等温', blue) + label(223, 30, '等容', brick)
+          : pv
+            ? label(240, 151, 'cd 等容', brick)
+            : '') +
+        label(34, 188, 'O') +
+        note(['先读清纵轴是体积 V', '按顺序找出每一段不变的物理量', '最后一段的延长线应经过原点'][i], i, 210)
+      )
+    },
+    [
+      [
+        '给三段分别命名',
+        '在 $V$ 与 $T$ 图中，ab 的延长线过原点，$V/T$ 不变，说明等压。bc 竖直，等温膨胀。cd 水平，等容升温。',
+      ],
+      [
+        '把压强放到纵轴',
+        'ab 压强不变，水平向右。bc 温度不变而体积增大，压强减小，竖直向下。cd 体积不变，$p$ 与 $T$ 成正比，沿过原点的射线向右上方延伸。',
+      ],
+    ],
+    223
+  )
+
+  function syringeBath(annotated) {
+    const level = 98
+    return (
+      panel(45, 22, 10, 165, 'slate') +
+      panel(27, 183, 225, 10, 'slate') +
+      panel(42, 62, 187, 9, 'slate') +
+      panel(193, 55, 48, 19, 'slate') +
+      r(87, level, 159, 180 - level, ice) +
+      surface(87, level, 159) +
+      wire(
+        [
+          [75, 75],
+          [87, 83],
+          [87, 181],
+          [246, 181],
+          [246, 83],
+          [255, 75],
+        ],
+        ink,
+        2.4
+      ) +
+      r(118, 60, 44, 91, ivory) +
+      syringe(140, 161, 45, 0, false) +
+      panel(121, 39, 38, 8, 'slate') +
+      panel(108, 60, 63, 9, 'slate') +
+      panel(132, 164, 16, 11, 'slate') +
+      panel(207, 25, 19, 54, 'slate') +
+      r(211, 31, 11, 17, mint) +
+      l(216, 79, 216, 148, edge, 3.1) +
+      ball(216, 148, 5, 'clay') +
+      (annotated
+        ? dim(176, 98, 176, 116, teal) +
+          dash(92, 116, 203, 116, teal) +
+          label(300, 95, '水面', blue) +
+          label(305, 122, '活塞下端', teal) +
+          l(193, 116, 263, 116, teal, 1.5) +
+          label(301, 157, '气体浸没', edge)
+        : label(305, 51, '温度传感器', edge) +
+          l(225, 48, 259, 48, gray, 1.6) +
+          label(118, 27, '注射器', edge) +
+          label(303, 136, '热水', blue))
+    )
+  }
+  examFigure(
+    'P2024-上海-1',
+    '固定注射器和温度传感器后，水浴缓慢降温，记录气体温度与体积',
+    (i) => {
+      if (i === 1)
+        return (
+          r(38, 107, 282, 55, ice) +
+          surface(38, 107, 282) +
+          rep(11, (j) => ball(71 + j * 20, 97, 10, 'ochre')) +
+          dim(292, 87, 292, 107, brick) +
+          label(312, 102, 'd', brick, 16) +
+          brace(61, 69, 281, '油膜的侧视示意', edge, -14) +
+          label(174, 141, '水面上的单分子层', blue) +
+          label(180, 186, '用纯油酸体积除以油膜面积', teal) +
+          note('在单层紧密排列的简化模型中，膜厚约为 d', i, 215)
+        )
+      if (i === 2) {
+        const { axes, X, Y, trace, pos, mark } = chart({
+          x: 58,
+          w: 224,
+          h: 125,
+          y: 100,
+          bottom: 0,
+          top: 1,
+          vLabel: 'V/mL',
+          hLabel: 'T/K',
+        })
+        return (
+          axes +
+          trace((t) => t, 0, 0.38, gray, 1.7, 26, '4 4') +
+          trace((t) => t, 0.38, 0.9, teal) +
+          arrow(...pos(0.71, 0.71), ...pos(0.59, 0.59), teal, 2.4) +
+          [0.38, 0.9].map((q) => mark(q, q, q === 0.38 ? blue : brick)).join('') +
+          label(51, 181, 'O') +
+          label(195, 39, '高温', brick) +
+          label(181, 141, '低温', blue) +
+          label(111, 83, '等压', edge) +
+          note('水温缓慢下降，气体体积减小', i, 215)
+        )
+      }
+      return (
+        syringeBath(i === 3) +
+        note(i ? '让气柱始终处在水面以下，用水温近似气温' : '水温缓慢下降，记录多组温度和体积', i, 215)
+      )
+    },
+    [
+      [
+        '先估油酸分子直径',
+        String.raw`将分子近似看作小球，单层紧密排列。取一滴溶液中纯油酸的体积 $V$，除以铺成的油膜面积 $S$，估得分子直径 $d\approx V/S$，约为 $10^{-9}\ \mathrm m$。`,
+      ],
+      [
+        '选出水浴实验的图线',
+        '忽略摩擦，活塞上方大气压和活塞重力近似不变，气体等压变化。$V$ 与热力学温度 $T$ 成正比，直线延长经过原点。横轴若用摄氏温度，就不经过原点。',
+      ],
+      [
+        '减小温度测量误差',
+        '传感器测的是水温。应使水面高于活塞下端，让气柱所在部分完全浸入水里。缓慢降温时，气体与水能充分换热，温度更接近。',
+      ],
+    ],
+    228
+  )
+  examFigure(
+    'P2024-安徽-13',
+    '汽车由北京驶往哈尔滨，轮胎容积为 30 升，未漏气，环境温度降低',
+    (i) => {
+      if (i === 2) {
+        const before = (240 * 250) / 270
+        return (
+          [0, 1]
+            .map((j) => {
+              const y = 53 + 97 * j
+              return (
+                r(54, y, 240, 32, fog) +
+                r(54 + before, y, 240 - before, 32, j ? warm : ivory) +
+                wire(
+                  [
+                    [54, y],
+                    [294, y],
+                    [294, y + 32],
+                    [54, y + 32],
+                    [54, y],
+                  ],
+                  edge,
+                  1.8
+                ) +
+                l(54 + before, y, 54 + before, y + 32, j ? brick : gray, 2) +
+                label(55, y - 10, j ? '补气后' : '补气前', edge) +
+                label(195, y - 10, j ? '270 kPa' : '250 kPa', j ? brick : blue) +
+                label(158, y + 22, '原有气体的 pV', teal)
+              )
+            })
+            .join('') +
+          label(249, 112, '补进的 p₀V', brick) +
+          arrow(281, 117, 284, 147, brick, 2.2) +
+          note('当地温度相同，按 pV 比较气体的量', i, 212)
+        )
+      }
+      return (
+        [0, 1]
+          .map((j) => {
+            const x = 86 + j * 186
+            return (
+              g(x, 96, rubberTire()) +
+              label(x, 25, j ? '哈尔滨' : '北京', edge) +
+              label(x, 101, i ? (j ? '250 K' : '270 K') : j ? '−23 ℃' : '−3 ℃', blue) +
+              label(x, 173, j ? (i ? '250 kPa' : '压强下降') : '270 kPa', j ? blue : edge)
+            )
+          })
+          .join('') +
+        vec(146, 91, 214, 91, i ? '等容' : '30 L', 180, 75, teal) +
+        note(i ? '同一份空气降温，压强降到原来的 25/27' : '途中体积不变，轮胎没有漏气', i, 212)
+      )
+    },
+    [
+      [
+        '先算降温后的压强',
+        String.raw`将两个温度换成 270 K 和 250 K。充气前轮胎容积不变，气体质量也不变。$p_2=p_1T_2/T_1=2.5\times10^5\ \mathrm{Pa}$。`,
+      ],
+      [
+        '再折算补气量',
+        String.raw`在哈尔滨等温充气，按同温关系 $p_2V_0+p_0V=p_1V_0$。补进的空气按当地大气压计算，$V=(p_1-p_2)V_0/p_0=6\ \mathrm L$。`,
+      ],
+    ],
+    225
+  )
+  function liquidLadle(x, y, h, open = false) {
+    // h 表示液面距储液罐底的示意高度，罐高 56。
+    const seal = 56
+    return g(
+      x,
+      y,
+      r(-63, -seal, 126, seal, white) +
+        r(-10, -155, 20, 99, ivory) +
+        (h > seal ? r(-10, -h, 20, h - seal, ice) : '') +
+        r(-62, -Math.min(seal, h), 124, Math.min(seal, h), ice) +
+        wire(
+          [
+            [-5, 0],
+            [-63, 0],
+            [-63, -56],
+            [-10, -56],
+            [-10, -155],
+            [10, -155],
+            [10, -135],
+          ],
+          ink
+        ) +
+        wire(
+          [
+            [10, -126],
+            [10, -56],
+            [63, -56],
+            [63, 0],
+            [5, 0],
+          ],
+          ink
+        ) +
+        (open ? o(10, -131, 3.2, ivory, edge, 1.5) : panel(5, -138, 11, 14, 'clay')) +
+        l(h > seal ? -9 : -61, -h, h > seal ? 9 : 61, -h, blue, 2.4) +
+        label(28, -141, 'A') +
+        label(1, 18, 'B')
+    )
+  }
+  examFigure(
+    'P2024-山东-16',
+    '长柄和储液罐相通，柄上有孔 A，底部有孔 B，内外液面初始相平',
+    (i) => {
+      if (i === 2)
+        return (
+          liquidLadle(126, 171, 56) +
+          label(62, 58, '封闭', brick) +
+          l(88, 53, 130, 40, brick, 1.8) +
+          label(234, 86, 'p = 98 kPa', teal) +
+          l(133, 83, 183, 81, teal, 1.4) +
+          label(124, 147, '满罐', blue) +
+          dim(211, 115, 211, 171, blue) +
+          label(256, 148, '20 cm', blue) +
+          arrow(158, 193, 133, 174, edge, 2.2) +
+          label(191, 193, '大气压', edge) +
+          note('提出液面后，长柄内的气体膨胀', i, 219)
+        )
+      if (i === 3)
+        return (
+          liquidLadle(117, 169, 28) +
+          arrow(221, 39, 133, 39, teal, 2.5) +
+          label(235, 23, '进气后再堵孔', teal) +
+          label(240, 85, '内压 99 kPa', edge) +
+          l(124, 82, 189, 82, edge, 1.4) +
+          label(117, 133, '另有 900 cm³ 空间', edge, 13) +
+          label(116, 160, '剩下一半液体', blue, 13) +
+          dim(201, 141, 201, 169, blue) +
+          label(244, 160, '10 cm', blue) +
+          note('算气体总体积时，要把长柄体积加回来', i, 219)
+        )
+      return (
+        r(18, 98, 308, 94, ice) +
+        surface(18, 98, 308) +
+        liquidLadle(129, 179, 81, true) +
+        dim(76, 98, 76, 123, blue) +
+        label(60, 115, 'x', blue, 17) +
+        (i
+          ? r(121, 26, 16, 71, fog) +
+            dim(204, 24, 204, 98, teal) +
+            label(252, 67, 'H − x', teal, 16) +
+            label(260, 156, '气体长度', edge) +
+            arrow(224, 134, 211, 99, edge, 1.6)
+          : dim(240, 24, 240, 123, edge) +
+            label(284, 80, 'H = 1 m', edge) +
+            dim(240, 123, 240, 179, edge) +
+            label(292, 154, 'h = 20 cm', edge)) +
+        label(108, 50, '长柄', edge, 13, 'end') +
+        label(128, 153, '储液罐', blue) +
+        (i ? label(56, 80, 'p₀', teal, 17) + l(73, 77, 125, 77, teal, 1.7) : '') +
+        note(i ? '堵孔之前，柄内气体压强等于大气压' : '内外液面相平，图中 x 放大表示', i, 219)
+      )
+    },
+    [
+      [
+        '从堵孔前算空气量',
+        'A 孔敞开，长柄内气体压强为 $p_0$，体积为 $S_1(H-x)$。堵孔后提出汲液器，直到液体刚好充满储液罐，长柄中的气体体积变为 $S_1H$。',
+      ],
+      [
+        '从底孔向上算气压',
+        String.raw`底孔 B 与大气相通。向上经过整罐液柱后，气压降至 $p_1=p_0-\rho gh=98\ \mathrm{kPa}$。等温时 $p_0(H-x)=p_1H$，解得 $x=2\ \mathrm{cm}$。`,
+      ],
+      [
+        '引入新空气再守恒',
+        String.raw`半罐液柱对应内压 99 kPa。原气体占 100 cm³，进气后气体占 $100+900=1000$ cm³。用千帕和立方厘米计算，$98\times100+100V=99\times1000$，故 $V=892\ \mathrm{cm^3}$。`,
+      ],
+    ],
+    232
+  )
+
+  examFigure(
+    'P2024-广西-14',
+    '水平圆管右端封闭，活塞被推到 a 后逐渐返回最初静止的 b 处',
+    (i) => {
+      if (i === 2) {
+        const { axes, X, Y, mark, trace, lineAt, pos } = chart({
+          x: 52,
+          w: 235,
+          h: 118,
+          y: 94,
+          top: 1.07,
+          bottom: 0,
+          hi: 0.22,
+          hLabel: '',
+          vLabel: 'F/N',
+          xt: [
+            [0.005, '1/200'],
+            [0.2, '1/5'],
+          ],
+        })
+        return (
+          axes +
+          trace((q) => q * 5, 0.005, 0.2, teal) +
+          lineAt(0.2, 0, 0.2, 1) +
+          lineAt(0, 1, 0.2, 1) +
+          arrow(...pos(0.135, 0.675), ...pos(0.102, 0.51), teal) +
+          mark(0.005, 0.025, blue, 4) +
+          mark(0.2, 1, brick, 4) +
+          label(76, 130, 'b', blue, 17) +
+          label(X(0.2) + 17, Y(1) + 3, 'a', brick, 17) +
+          label(182, 198, '横轴为 1/(5 + x)，单位 mm⁻¹', edge, 13) +
+          label(132, 33, '延长后经过原点', teal) +
+          note('压力乘气柱长度不变，说明 pV 不变', i, 224)
+        )
+      }
+      if (i === 3) {
+        const { axes, X, Y, mark, trace, pos } = chart({
+          x: 57,
+          w: 239,
+          h: 124,
+          y: 99,
+          top: 43,
+          bottom: 0,
+          hi: 10.7,
+          vLabel: '压强',
+          hLabel: '体积',
+          xt: [
+            [0.25, '0.25'],
+            [10, '10'],
+          ],
+          yt: [1, 40],
+        })
+        return (
+          axes +
+          trace((v) => 10 / v, 0.25, 10, teal, 2.6, 450) +
+          arrow(...pos(0.5, 20), ...pos(0.68, 10 / 0.68), teal) +
+          mark(0.25, 40, brick, 4) +
+          mark(10, 1, blue, 4) +
+          label(85, 53, 'a', brick, 16) +
+          label(280, 144, 'b', blue, 16) +
+          label(207, 72, '压强单位 10⁵ Pa', edge) +
+          label(207, 104, '体积单位 10⁻⁵ m³', edge) +
+          note('体积变为 40 倍，压强变为原来的 1/40', i, 224)
+        )
+      }
+      return (
+        cylinderBody(319, 103, 255, 74, 202, { angle: -90 }) +
+        panel(31, 99, 76, 9, 'slate') +
+        o(31, 103, 11, ivory, edge, 3) +
+        pin(31, 103, edge) +
+        (i
+          ? vec(42, 82, 100, 82, '大气压力', 70, 52, teal) +
+            vec(178, 82, 120, 82, '气体压力', 179, 52, blue) +
+            label(221, 123, '截面积 500 mm²', edge) +
+            label(172, 180, '两侧压强相等', teal, 16)
+          : dash(313.95, 66, 313.95, 140, brick) +
+            label(307, 53, 'a', brick, 16) +
+            label(110, 53, 'b', blue, 16) +
+            brace(117, 159, 319, '200 mm', blue) +
+            label(246, 93, '封闭气体', blue) +
+            arrow(269, 125, 167, 125, teal, 2.3) +
+            label(224, 27, 'a 离右端仅 5 mm', brick)) +
+        note(i ? '初始在 b 静止，轻杆尚未被外力推动' : 'x 表示膨胀时活塞从 a 向左移动的距离', i, 224)
+      )
+    },
+    [
+      [
+        '从初始静止状态算压力',
+        String.raw`活塞在 b 静止且没有外加推力，$p_b=p_0$。面积 $S=500\ \mathrm{mm^2}=5\times10^{-4}\ \mathrm{m^2}$，气体对活塞的压力为 $F_b=p_0S=50\ \mathrm N$。`,
+      ],
+      [
+        '把直线转成等温关系',
+        String.raw`图线表明 $F=k/(5+x)$。气柱长 $L=(5+x)\times10^{-3}\ \mathrm m$，故 $pV=(F/S)\cdot SL=FL=10^{-3}k$，定量理想气体等温膨胀。`,
+      ],
+      [
+        '用反比例曲线连端点',
+        String.raw`b 处 $V_b=10^{-4}\ \mathrm{m^3}$，$p_b=10^5\ \mathrm{Pa}$。a 处长度只有 b 的 $1/40$，故 $V_a=2.5\times10^{-6}\ \mathrm{m^3}$，$p_a=4.0\times10^6\ \mathrm{Pa}$。`,
+      ],
+    ],
+    237
+  )
 })()
