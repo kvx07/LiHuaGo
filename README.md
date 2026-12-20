@@ -12,7 +12,7 @@
 - **知识手册**　[物理 221 条](https://kvx07.github.io/LiHuaGo/#/handbook/P)与[化学 280 条](https://kvx07.github.io/LiHuaGo/#/handbook/C)各自按模块、课标条目、在学范围、书签和复习状态筛选。每条含结论、推理、易错条件、一道配图自测和关联关卡。可以搜“动量 反弹”或“Fe3+ 检验”，也可按页打印，另附答案。选修拓展另有自测入口。
 - **手册自测**　默认从学过的范围抽至多 8 道，也能自选 1 至 12 道。答后才显示解析，支持 A、B、C 键，答完按回车进入下一题。草稿、图示标注与选项顺序保留到本组结束，每科可重看最近一份结果。答错或跳过会进入错题本，先看讲解再答对的次日再测。当天重测和提前重测不延后原定回顾日。
 - **灯塔挑战**　试试[物理](https://kvx07.github.io/LiHuaGo/#/expedition/P)和[化学](https://kvx07.github.io/LiHuaGo/#/expedition/C)的短途挑战。答对一道推进一段，答错后换题检验关键条件。另备 161 道纠偏题。挑战表现与主线独立作答分开记录。
-- **原卷实战**　进入[物理选择题](https://kvx07.github.io/LiHuaGo/#/sheet/P)或[化学选择题](https://kvx07.github.io/LiHuaGo/#/sheet/C)，按年份、地区选卷，也能从一个考点抽题或混编选练。点开物理学生卷的题页，支持 PDF 阅读器的浏览器还可在页面里对照本地文件。化学可按需显示题图，手机可横向全屏作答。独立计时、标记、改选、记演算或打印空白答题卡。选项完全一致才计对，不折算卷面分。错题和空题会进入错题本，单独安排间隔回顾。两科共保留最近 32 次交卷详情。
+- **原卷实战**　进入[物理选择题](https://kvx07.github.io/LiHuaGo/#/sheet/P)或[化学选择题](https://kvx07.github.io/LiHuaGo/#/sheet/C)，按年份、地区选卷，也能从一个考点抽题或混编选练。物理点「在这里看原题」可读公开整理版的题干、选项和配图，点击图旁字母直接作答，点图单独放大。另保留学生卷 PDF 和本机文件阅读。化学可按需显示题图，手机可横向全屏作答。独立计时、标记、改选、记演算或打印空白答题卡。选项完全一致才计对，不折算卷面分。错题和空题会进入错题本，单独安排间隔回顾。两科共保留最近 32 次交卷详情。
 - **研读原卷**　每道题都能单独打开，例如[单摆与水平圆周运动比较](https://kvx07.github.io/LiHuaGo/#/item/P/P2026-北京-18)。先独立写下关系式或关键判断，再展开速解、检查适用条件、整理笔记。综合题按自己的解题步骤对照，口述回忆与原卷作答分开记录。
 - **真题对读**　[物理](https://kvx07.github.io/LiHuaGo/#/pairs/P)和[化学](https://kvx07.github.io/LiHuaGo/#/pairs/C)共 161 组，每个考点对比两份试卷。选用 322 道不同的题，围绕易混条件改编、重绘，可放大标注。先根据题图判断，再对照解题思路，最后独立解一道新题。错项自动进入错题本的易混判断。可按年份、地区和题干组合检索，追溯原卷题号并研读。例题见[晶胞计数](https://kvx07.github.io/LiHuaGo/#/pairs/C/C15-2)。
 - **分阶训练**　每关依次练理解、巩固、串联、深入。点击图可放大、标注或打开方格草稿。选择题可暂时排除选项。数值题可输入分数或科学记数法，如 3e-5，按题干给定单位填写。纸笔题保留作答，展开后对照要点自己逐条评分。
@@ -86,11 +86,13 @@ python3 -m http.server 3000 --directory docs
 
 教学插图的实体采用像素画，坐标、矢量、化学现象颜色和刻度由题目数据控制。[平抛](https://kvx07.github.io/LiHuaGo/#/lesson/P05-2)、[晶胞均摊](https://kvx07.github.io/LiHuaGo/#/lesson/C15-2)、[酸碱滴定](https://kvx07.github.io/LiHuaGo/#/lesson/C11-4)等图解可以切换条件。部分手册题支持提交后对照题图和图解，例如[速度图像的面积](https://kvx07.github.io/LiHuaGo/#/handbook/P/PB113b)。图元、作答前后的边界和逐状态校验见[教学插图](docs/ART.md)。
 
-专项浏览器测试还包括 `mistakes.py` 错因反馈， `voyage.py` 图形与动画，`check_probes.py` 交互推演，`expedition.py` 灯塔挑战，`check_lab_art.py`、`lab_journal.py`、`lab_reports.py` 实验，`notebook.py` 错题本，`timed.py` 交卷，`revision.py` 复习，`results.py` 复盘，`storage.py` 存档与多标签页，`pairs.py` 真题对读，`archive.py` 逐题研读与检索，`sheets.py` 原卷作答与复习，`source_reader.py` 图文阅读和本机 PDF。用 `python3 tools/文件名.py` 启动，默认读取开发版。设置环境变量 `LIHUAGO_RELEASE=1` 可验证打包后的页面。
+专项浏览器测试还包括 `mistakes.py` 错因反馈， `voyage.py` 图形与动画，`check_probes.py` 交互推演，`expedition.py` 灯塔挑战，`check_lab_art.py`、`lab_journal.py`、`lab_reports.py` 实验，`notebook.py` 错题本，`timed.py` 交卷，`revision.py` 复习，`results.py` 复盘，`storage.py` 存档与多标签页，`pairs.py` 真题对读，`archive.py` 逐题研读与检索，`sheets.py` 原卷作答与复习，`source_reader.py` 化学图文阅读和本机 PDF，`physics_reader.py` 物理原题联网抽查。用 `python3 tools/文件名.py` 启动，默认读取开发版。设置环境变量 `LIHUAGO_RELEASE=1` 可验证打包后的页面。
 
 修改手册索引后用 `node tools/check_handbook.mjs --write` 重建 `data/coverage.csv`。检查将覆盖条目、题图、答案含义、关键计算和 47 章抽测边界。
 
 编辑化学题源 CSV 后，用 `python3 tools/check_chemistry.py --write` 生成前端文件。检查本地已下载的题图用 `--cache /tmp/lihuago-chem`，加 `--fetch-missing` 会逐份下载缺少的公开文件。修改真题数据后先运行 `node tools/index_exams.mjs` 更新 CSV 和来源清单。物理原卷可用 `python3 tools/check_physics.py --cache /tmp/lihuago-tex --fetch-missing` 从固定版本获取并检查题号、分值、选择题答案及定位。安装 `pdftotext` 后用 `python3 tools/booklets.py --tex /tmp/lihuago-tex --cache /tmp/lihuago-students --fetch-missing` 对应检查每题 PDF 页码、题干匹配及源文件 SHA-256。
+
+物理原题按需从 [高考物理真题档案](https://github.com/YLXDXX/gaokao-physics-archive/tree/212a753852ebf4ea02a70f8b2f1d6c7c6d511197) 读取。物理题源表更新后执行 `node tools/check_typeset.mjs --write /tmp/lihuago-tex`。PDF 格式的题图才会用到 [PDF.js](docs/optional/pdfjs-6.5.438/README.md)，不增加离线课程下载量。外站不可用时仍可看本站题意与解法或对照本机学生卷。[题图核对方法](docs/ART.md)说明完整测试步骤。
 
 浏览器测试使用 Python Playwright 和 Chromium。可设 CHROMIUM 指定浏览器可执行文件。study.py 逐项验证 39 个模拟实验、161 节图解课和真题检索。study.py 与 smoke.py 支持将已发布的完整网址作为首个参数。逐题测试按题库答案键验证作答、判分、回显、复习与保留记录。学科内容另行审题复算，遇到有疑问的题目，建议附上章名、考点、题干及推理过程提交 issue。
 

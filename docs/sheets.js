@@ -529,6 +529,7 @@ function paintBubbles() {
   $('sheetFlag').innerHTML = icon('flag', 16) + (mark ? '已标记' : '标记')
   for (const b of $('sheetBubbles').children)
     b.setAttribute('aria-pressed', String(choices.includes(b.textContent)))
+  physicsReader.paintSelection()
   $('sheetClear').disabled = !choices
   $('sheetPicked').textContent = choices ? '已选 ' + choices : '未选'
   paintSheetTools()
@@ -665,7 +666,7 @@ document.addEventListener('keydown', (e) => {
     e.metaKey ||
     e.ctrlKey ||
     $('modal').open ||
-    e.target.closest?.('input,textarea,select,[contenteditable]')
+    e.target.closest?.('input,textarea,select,[contenteditable],.source-grid,.math-scroll')
   )
     return
   if (/^[abcd]$/i.test(e.key)) handlers.sheetPick(e.key.toUpperCase())

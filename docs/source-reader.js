@@ -2,6 +2,7 @@
 // No remote document is loaded on page entry. Local PDFs stay in the current
 // document, and only the student's answers are added to the backup.
 function closePaperReader(view = liveSheet) {
+  physicsReader.close(view)
   if (view?.pdf) URL.revokeObjectURL(view.pdf.url)
 }
 function setupPaperReader(item) {
@@ -11,6 +12,7 @@ function setupPaperReader(item) {
     chem = chemistrySource(item)
   const credit = chem ? '高考化学真题考点分布 · 波波老师、让潘叔先来' : '高考物理真题档案 · 学生版'
   const locate = `<div class="sheet-locate"><small>题意索引</small><p>${esc(item.task)}</p></div>`
+  physicsReader.reset(active)
   const local = active.pdf
   const attach = `<input type="file" hidden id="localPaper" accept="application/pdf,.pdf">`
   function prepare() {
@@ -134,32 +136,43 @@ function setupPaperReader(item) {
     }
     return
   }
+  if (book && active.online) return physicsReader.mount(active, item, book, host)
   const hint = chem
     ? chem.bounds
       ? '点击后从外站读取题图，先遮住下方解析。'
       : '点击后从外站读取题图，可随时收起。'
-    : `先打开学生卷，找到第 ${book?.label || item.num} 题。${navigator.pdfViewerEnabled !== false ? '也可选择已下载的 PDF 在这里对照。' : '请在阅读器与答题页之间切换。'}`
+    : book
+      ? '从公开归档联网读取题干、选项与原配图。图中细节可以单独放大。'
+      : '在来源页核对题目与配图。'
   const open = chem
     ? `<button class="btn primary" type="button" id="readHere">${icon('eye', 17)}在这里看原题</button>`
-    : `<a class="btn primary" rel="noopener noreferrer" target="_blank" href="${esc(book?.url || fixedSource(item))}">打开学生卷${icon('external', 15)}</a>
-    ${navigator.pdfViewerEnabled !== false ? `<button type="button" class="btn" id="loadPaper">${icon('sheet', 16)}并排读本机 PDF</button>${attach}` : ''}`
+    : book
+      ? `<button class="btn primary" type="button" id="readHere">${icon('eye', 17)}在这里看原题</button>
+    ${navigator.pdfViewerEnabled !== false ? `<button type="button" class="btn" id="loadPaper">${icon('sheet', 16)}读本机 PDF</button>${attach}` : ''}`
+      : examLink(fixedSource(item), '打开原题', '原题定位', '')
   host.innerHTML = `<div class="sheet-source-card">${pixelArt('book', 42)}<div>
   <h3>对照${chem ? '题图' : '学生卷'}作答</h3><p>${esc(hint)}</p>
   <div class="actions">${open}</div>
-  <small>${esc(credit)}${chem ? '' : '　·　本机文件不会上传'}</small></div></div>${liveSheet ? locate : ''}`
+  <small>${esc(credit)}${chem || !book || navigator.pdfViewerEnabled === false ? '' : '　·　本机文件不会上传'}</small></div></div>${liveSheet ? locate : ''}`
   if (chem)
     $('readHere').onclick = () => {
       active.photos = true
       mountChem()
     }
-  else prepare()
+  else if (book) {
+    $('readHere').onclick = () => {
+      active.online = true
+      physicsReader.mount(active, item, book, host)
+    }
+    prepare()
+  }
 }
 function refreshReader() {
   const area = $('readerPhoto')
   if (!area || !$('examImages')) return
   area.replaceChildren(...Array.from($('examImages').children).map((x) => x.cloneNode(true)))
 }
-function openReader(item) {
+function openReader(item, detail = null) {
   const r = liveSheet?.r
   pop(
     examLabel(item),
@@ -168,8 +181,36 @@ function openReader(item) {
  <span>${choiceFormat(item)}</span><div class="reader-pick" ${r ? '' : 'hidden'}>${sheetChoices.map((k) => `<button type="button">${k}</button>`).join('')}</div>
  <button type="button" class="btn primary" data-act="close">返回</button></div>`
   )
-  $('modal').classList.add('big-picture')
-  refreshReader()
+  const dialog = $('modal')
+  dialog.classList.add('big-picture')
+  dialog.addEventListener(
+    'close',
+    () => {
+      if (!dialog.open && dialog.classList.contains('big-picture')) dialog.replaceChildren()
+    },
+    { once: true }
+  )
+  if (detail) {
+    const copy = detail.cloneNode(true)
+    const trigger = copy.querySelector('button')
+    trigger.replaceWith(trigger.querySelector('img'))
+    $('readerPhoto').replaceChildren(copy)
+    $('readerPhoto').classList.add('isolated')
+    $('modal').classList.add('typeset-view')
+    const all = document.createElement('button')
+    all.type = 'button'
+    all.className = 'text show-paper'
+    all.textContent = '全题'
+    all.onclick = () => openReader(item)
+    $('readerLarger').after(all)
+  } else {
+    refreshReader()
+    if (item.p.sub === 'P') {
+      $('modal').classList.add('typeset-view')
+      physicsReader.interact($('readerPhoto'), item)
+      islandMath.fit()
+    }
+  }
   const paint = () => {
     for (const b of document.querySelectorAll('.reader-pick button'))
       b.setAttribute('aria-pressed', String(r.answers[r.index].includes(b.textContent)))
@@ -187,7 +228,13 @@ function openReader(item) {
     const big = area.classList.toggle('read-large')
     e.currentTarget.innerHTML = icon('expand', 16) + (big ? '缩小' : '放大')
     e.currentTarget.setAttribute('aria-pressed', String(big))
-    area.scrollLeft = big ? Math.round(0.068 * area.scrollWidth) : 0
+    area.scrollLeft = big
+      ? detail
+        ? (area.scrollWidth - area.clientWidth) / 2
+        : item.p.sub === 'P'
+          ? 0
+          : Math.round(0.068 * area.scrollWidth)
+      : 0
     area.scrollTop = p * area.scrollHeight - area.clientHeight / 2
   }
 }

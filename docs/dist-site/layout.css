@@ -10527,6 +10527,404 @@ dialog.big-picture[open] {
     max-width: 73px;
   }
 }
+/* original.css */
+.physics-read .reader-tools {
+  justify-content: space-between;
+  gap: 4px 12px;
+}
+.physics-read .reader-tools button:last-child {
+  margin-left: 0;
+}
+.physics-read .reader-tools small {
+  color: var(--muted);
+}
+.physics-read > small {
+  border-top: 1px solid var(--line);
+  padding-top: 10px;
+  text-align: left;
+  color: var(--muted);
+}
+.source-paper {
+  font-size: 16.5px;
+  letter-spacing: 0.01em;
+  line-height: 1.96;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  color: #213c3a;
+  padding: 3px 2px 8px;
+  font-variant-numeric: tabular-nums;
+}
+.source-paper p {
+  font: inherit;
+  color: inherit;
+  margin: 0 0 0.82em;
+}
+.source-paper h4 {
+  margin: 0.9em 0 0.6em;
+  color: var(--accent);
+}
+.source-paper .math-inline {
+  margin: 0 0.04em;
+}
+.source-part > b {
+  color: #275f52;
+  font-weight: 650;
+  padding-right: 0.55em;
+  font-size: 0.94em;
+}
+.source-blank {
+  display: inline-block;
+  width: 4.2em;
+  max-width: 100%;
+  margin: 0 0.24em;
+  border-bottom: 1.6px solid currentColor;
+}
+.source-paper strong {
+  text-decoration: underline;
+  text-underline-offset: 0.24em;
+}
+.source-choices {
+  display: grid;
+  gap: 0.45em;
+  margin: 1em 0 0.55em;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+}
+.source-option {
+  display: grid;
+  grid-template-columns: min-content minmax(0, 1fr);
+  gap: 0.78em;
+  align-items: start;
+  line-height: 1.86;
+  padding: 0.4em 0.18em;
+}
+.source-option + .source-option {
+  border-top: 1px solid #e8efec;
+  padding-top: 0.82em;
+}
+.source-option > b,
+.source-letter {
+  width: 1.94em;
+  height: 1.94em;
+  background: #edf4f0;
+  color: #244f48;
+  display: inline-grid;
+  place-items: center;
+  font-family: ui-monospace, monospace;
+  font-weight: 600;
+  border-radius: 7px;
+}
+.source-letter {
+  font-size: 1.05em;
+  border: 1px solid #b3cdc4;
+  min-height: 36px;
+  min-width: 36px;
+}
+.source-letter:hover {
+  background: #ddecde;
+}
+.source-letter[aria-pressed='true'] {
+  background: var(--accent);
+  color: white;
+  border-color: var(--accent);
+}
+.source-option:has(.source-letter[aria-pressed='true']) {
+  color: #095242;
+}
+.source-pictures {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 18px;
+  margin: 1em 0 1.3em;
+}
+.source-figure {
+  margin: 0;
+  text-align: center;
+  min-width: 0;
+  width: 100%;
+  flex: 1 0 min(194px, 100%);
+  max-width: 100%;
+  background: white;
+}
+.source-figure.wide {
+  flex-basis: 100%;
+}
+.source-figure figcaption {
+  font-size: 0.85em;
+  line-height: 1.5;
+  margin-top: 0.4em;
+  color: #536a66;
+}
+.source-ink {
+  color: var(--muted);
+  font-size: 0.86em;
+  min-height: 64px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  place-items: center;
+  justify-content: center;
+}
+.source-detail {
+  display: block;
+  max-width: 100%;
+  width: 100%;
+  cursor: zoom-in;
+  padding: 8px 5px;
+  border: 1px solid transparent;
+  background: white;
+  border-radius: 6px;
+}
+.source-detail:hover {
+  border-color: #a7beb8;
+}
+#examImages .source-detail img,
+#readerPhoto .source-detail img {
+  max-width: min(100%, 390px);
+  object-fit: contain;
+  max-height: 272px;
+  margin: auto;
+}
+#examImages .wide .source-detail img,
+#readerPhoto .wide .source-detail img {
+  max-width: min(100%, 760px);
+  max-height: none;
+}
+#examImages .tall .source-detail img,
+#readerPhoto .tall .source-detail img {
+  max-height: 340px;
+}
+.source-symbol {
+  display: inline-block;
+  vertical-align: middle;
+}
+#examImages .source-symbol img,
+#readerPhoto .source-symbol img {
+  width: auto;
+  height: 1.3em;
+}
+.source-symbol:has(.source-failed) {
+  display: block;
+}
+.by-picture .source-option {
+  grid-template-columns: auto minmax(0, 1fr);
+  padding-top: 0.68em;
+  gap: 0.5em;
+}
+.by-picture .source-option > div {
+  text-align: center;
+}
+.by-picture .source-ink {
+  min-height: 100px;
+}
+.source-paper .source-grid {
+  margin: 0.8em 0 1.2em;
+  overflow: auto;
+  max-width: 100%;
+  overscroll-behavior-x: contain;
+  border: 1px solid #cfdeda;
+  border-radius: 8px;
+  scrollbar-color: #87b5a8 #f0f5f3;
+}
+.source-paper table {
+  border-collapse: collapse;
+  width: 100%;
+  font-size: 0.94em;
+}
+.source-paper th,
+.source-paper td {
+  padding: 0.44em 0.8em;
+  border: 1px solid #d8e2dd;
+  white-space: nowrap;
+  text-align: center;
+  line-height: 1.64;
+}
+.source-paper th,
+.source-paper td:first-child {
+  background: #f4f8f6;
+  font-weight: 550;
+}
+.source-paper tr:first-child th {
+  border-top: none;
+}
+.source-paper tr:last-child td {
+  border-bottom: none;
+}
+.source-paper tr > :first-child {
+  border-left: none;
+}
+.source-paper tr > :last-child {
+  border-right: none;
+}
+.source-failed {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 3px 14px;
+  background: #f7f3e9;
+  color: #674520;
+  font-size: 14px;
+  padding: 14px 16px;
+  line-height: 1.65;
+  border-radius: 6px;
+}
+.source-failed .text {
+  font-size: 14px;
+}
+#readerPhoto .source-paper {
+  width: min(45em, 100%);
+  align-self: center;
+  padding: 1.3em 1.6em;
+  font-size: 18px;
+}
+#readerPhoto.read-large .source-paper {
+  font-size: 23px;
+}
+#readerPhoto.isolated {
+  background: white;
+}
+#readerPhoto.isolated .source-figure {
+  align-self: center;
+  display: flex;
+  flex-direction: column;
+  flex: 0 0 auto;
+  align-items: center;
+  width: 100%;
+  padding: 20px;
+}
+#readerPhoto.isolated .source-ink {
+  width: 100%;
+  max-width: 1030px;
+}
+#readerPhoto.isolated img {
+  width: 100%;
+  max-height: min(72dvh, 920px);
+  object-fit: contain;
+}
+#readerPhoto.isolated.read-large .source-figure {
+  width: max(155%, 840px);
+  max-width: none;
+  align-self: flex-start;
+}
+#readerPhoto.isolated.read-large .source-ink {
+  max-width: none;
+}
+#readerPhoto.isolated.read-large img {
+  max-height: none;
+}
+.typeset-view .reader-bottom:has(.show-paper) > span {
+  display: none;
+}
+.typeset-view #readerLarger:has(+ .show-paper) {
+  margin-right: 0;
+}
+@media (max-width: 760px) and (orientation: portrait) {
+  dialog.big-picture.typeset-view[open] {
+    width: 100vw;
+    height: 100dvh;
+    inset: 0;
+    transform: none;
+  }
+  .typeset-view .modalbar {
+    padding: max(6px, env(safe-area-inset-top)) 16px 6px;
+  }
+  .typeset-view .reader-bottom {
+    padding: 8px 11px max(8px, env(safe-area-inset-bottom));
+    gap: 8px;
+  }
+  .typeset-view .reader-pick {
+    gap: 5px;
+  }
+  .typeset-view .reader-pick button {
+    min-width: 39px;
+    min-height: 42px;
+  }
+  .typeset-view .reader-bottom > span {
+    display: none;
+  }
+  #readerPhoto .source-paper {
+    padding: 1em 1.06em;
+    font-size: 17px;
+  }
+  #readerPhoto.read-large .source-paper {
+    font-size: 21px;
+  }
+  #readerPhoto.isolated .source-figure {
+    padding: 7px;
+  }
+}
+@media (max-width: 560px) {
+  .source-paper {
+    font-size: 16px;
+    line-height: 1.87;
+    padding: 1px 0 4px;
+  }
+  .source-option {
+    gap: 0.58em;
+  }
+  .typeset-view .reader-bottom > .btn {
+    min-height: 38px;
+    padding: 6px 10px;
+  }
+  .typeset-view .reader-bottom:has(.show-paper) #readerLarger svg {
+    display: none;
+  }
+}
+@media (max-width: 365px) {
+  .typeset-view .reader-bottom {
+    gap: 6px;
+    padding-inline: 8px;
+  }
+  .typeset-view .reader-pick button {
+    min-width: 34px;
+    padding-inline: 4px;
+  }
+  .typeset-view #readerLarger svg,
+  .physics-read .reader-tools small {
+    display: none;
+  }
+  .typeset-view .reader-bottom > .text {
+    font-size: 14px;
+    padding-inline: 0;
+  }
+}
+
+/* Four plots on one archival strip, split at a verified central gutter. */
+.source-strip > span {
+  display: block;
+  overflow: hidden;
+}
+.source-strip > span + span {
+  display: none;
+}
+.source-paper {
+  container-type: inline-size;
+}
+@container (max-width:620px) {
+  .source-strip > span + span {
+    display: block;
+    margin-top: 16px;
+  }
+  #examImages .source-detail.source-strip img,
+  #readerPhoto .source-detail.source-strip img {
+    width: 200%;
+    max-width: none;
+  }
+  .source-strip > span + span img {
+    transform: translateX(-50%);
+  }
+}
+@container (min-width:505px) {
+  .source-choices.by-picture {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.7em 1.25em;
+  }
+  .by-picture .source-option:nth-child(2) {
+    border-top-color: transparent;
+  }
+}
 /* cases.css */
 /* 一份材料，四个连续设问 */
 .case-door,
