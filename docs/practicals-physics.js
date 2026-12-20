@@ -2,134 +2,10 @@
 
 // The order follows data/experiments.js. Each bench owns its instruments and readings.
 ;(() => {
-  const ink = '#1b3536',
-    teal = '#106a60',
-    rust = '#c45933',
-    gold = '#ffd16f',
-    sea = '#7dd0bf',
-    paper = '#fffdf4',
-    grid = '#c8dad6',
-    blue = '#39749c',
-    gray = '#516f70',
-    light = '#def0e9'
   const { PI, abs, cos, sin, sqrt, min, max, atan2, hypot, round, exp } = Math
   const fmt = (v, n = 2) => String(+v.toFixed(n)),
     rad = (x) => (x * PI) / 180
-  const times = (n, f) => Array.from({ length: n }, (_, i) => f(i)).join('')
-  const rect = (x, y, w, h, fill = paper, border = ink, r = 3) =>
-    '<rect x="' +
-    x +
-    '" y="' +
-    y +
-    '" width="' +
-    w +
-    '" height="' +
-    h +
-    '" rx="' +
-    r +
-    '" fill="' +
-    fill +
-    '" stroke="' +
-    border +
-    '" stroke-width="1.5"/>'
-  const line = (x, y, X, Y, c = ink, w = 2, d = '') =>
-    '<line x1="' +
-    x +
-    '" y1="' +
-    y +
-    '" x2="' +
-    X +
-    '" y2="' +
-    Y +
-    '" stroke="' +
-    c +
-    '" stroke-width="' +
-    w +
-    '" stroke-dasharray="' +
-    d +
-    '"/>'
-  const path = (d, c = ink, w = 2, fill = 'none') =>
-    '<path d="' +
-    d +
-    '" stroke="' +
-    c +
-    '" stroke-width="' +
-    w +
-    '" fill="' +
-    fill +
-    '" stroke-linejoin="round"/>'
-  const dot = (x, y, r = 4, c = teal, border = ink) =>
-    '<circle cx="' +
-    x +
-    '" cy="' +
-    y +
-    '" r="' +
-    r +
-    '" fill="' +
-    c +
-    '" stroke="' +
-    border +
-    '" stroke-width="1.4"/>'
-  const text = (x, y, s, c = ink, size = 13, anchor = 'middle') =>
-    '<text x="' +
-    x +
-    '" y="' +
-    y +
-    '" fill="' +
-    c +
-    '" font-size="' +
-    size +
-    '" text-anchor="' +
-    anchor +
-    '" font-weight="550">' +
-    s +
-    '</text>'
-  const arrow = (x, y, X, Y, c = rust, w = 2.5) => {
-    const a = atan2(Y - y, X - x),
-      f = (sign) => [X - 8 * cos(a + sign * 0.48), Y - 8 * sin(a + sign * 0.48)].join(' ')
-    return line(x, y, X, Y, c, w) + path('M' + f(-1) + 'L' + X + ' ' + Y + 'L' + f(1), c, w)
-  }
-  const svg = (body, title, h = 190) =>
-    '<svg viewBox="0 0 360 ' + h + '" role="img" aria-label="' + title + '">' + body + '</svg>'
-  const lcd = (x, y, w, label) =>
-    rect(x, y, w, 28, ink, ink, 4) + text(x + w / 2, y + 19, label, '#d4fff3', 14)
-  const cart = (x, y, c, label) =>
-    rect(x - 22, y - 21, 44, 20, c) +
-    dot(x - 13, y, 5, ink) +
-    dot(x + 13, y, 5, ink) +
-    text(x, y - 6, label, ink, 12)
-  const dash = (x, y, X, Y, c = gray) => line(x, y, X, Y, c, 1.4, '4 4')
-  const rail = (y = 123) => rect(12, y, 336, 8, '#b3c8c3') + line(21, y + 13, 339, y + 13, gray, 1)
-  const weight = (x, y, v) => rect(x - 19, y, 38, 19, gold) + text(x, y + 14, v, ink, 11)
-  const railTop = (x, y, w) => rect(x, y, w, 7, ink)
-  const zigzag = (x, y, h) =>
-    path(
-      'M' +
-        x +
-        ' ' +
-        y +
-        'v6' +
-        times(18, (i) => 'l' + (i ? (i % 2 ? -16 : 16) : 8) + ' ' + (h - 14) / 18) +
-        'l8 2v6',
-      teal,
-      2.4
-    )
-  function tickBar(x, y, w, n, step = 5) {
-    return (
-      rect(x, y, w, 21, '#fff5cd', gray, 1) +
-      times(n + 1, (i) => line(x + (i * w) / n, y, x + (i * w) / n, y + (i % step === 0 ? 13 : 6), gray, 1))
-    )
-  }
-  function dial(x, y, r, p, labels, unit = '') {
-    const pos = (t, l) => [x - l * cos(PI * (0.16 + 0.68 * t)), y - l * sin(PI * (0.16 + 0.68 * t))]
-    let g = rect(x - r - 6, y - r - 6, 2 * r + 12, r + 17, paper, ink, 8)
-    for (let i = 0; i <= 30; i++)
-      g += line(...pos(i / 30, r - 4), ...pos(i / 30, r - (i % 5 ? 9 : 13)), gray, 1.4)
-    for (const [t, s] of labels) g += text(...pos(t, r - 25), s, gray, 12)
-    g +=
-      text(x - r * 0.64, y + 3, unit, teal, 12) + line(x, y, ...pos(p, r - 7), rust, 2.6) + dot(x, y, 4, ink)
-    return g
-  }
+
   const chart = (xname, yname, pts, xmax, ymax, neg = false, curve = []) => ({
     xname,
     yname,
@@ -139,52 +15,12 @@
     neg,
     curve,
   })
-  function plot({ xname, yname, pts, xmax, ymax, neg, curve }) {
-    const base = neg ? 83 : 134,
-      hi = neg ? 55 : 103,
-      x = (t) => 48 + (293 * t) / xmax,
-      y = (v) => base - (v / ymax) * hi
-    const tick = (v) => (abs(v) < 0.01 && v !== 0 ? v.toExponential(1) : fmt(v, 3))
-    let g = text(10, 15, yname, teal, 13, 'start') + text(347, 170, xname, teal, 13, 'end')
-    for (let i = 0; i <= 4; i++) {
-      let xx = x((xmax * i) / 4),
-        val = ymax * (neg ? i / 2 - 1 : i / 4),
-        yy = y(val)
-      g += line(xx, 28, xx, y(neg ? -ymax : 0), grid, 1) + line(48, yy, 341, yy, grid, 1)
-      if (i % 2 === 0)
-        g += text(40, yy + 4, tick(val), gray, 12, 'end') + text(xx, 153, tick((xmax * i) / 4), gray, 12)
-    }
-    g += line(48, base, 344, base, gray, 1.5) + line(48, 27, 48, y(neg ? -ymax : 0), gray, 1.5)
-    if (curve.length > 1)
-      g += path(curve.map(([a, b], i) => (i ? 'L' : 'M') + x(a) + ' ' + y(b)).join(' '), teal, 2)
-    for (const [a, b] of pts) g += dot(x(a), y(b), 3.8, rust, paper)
-    return svg(g, '实验图像，横轴 ' + xname + '，纵轴 ' + yname, 178)
-  }
+  const plot = (chart) => benchInk.graph(chart)
   const range = (key, title, v, lo, hi, step, unit = '') => ({ key, title, v, lo, hi, step, unit })
   const choice = (key, title, opts, v = 0) => ({ key, title, opts, v })
   const task = (ask, ans, hint, reason, tol = 0.005) => ({ ask, ans, hint, reason, tol })
   const sample = (n, f) => Array.from({ length: n }, (_, i) => f(i))
-  const meter = (x, y, name, color = teal) => dot(x, y, 15, paper, color) + text(x, y + 5, name, color, 15)
-  const resistor = (x, y, label, c = gold) => rect(x - 23, y - 7, 46, 14, c) + text(x, y - 14, label, ink, 12)
-  function circuit(tag, u, i, res, external = false) {
-    const j = external ? 67 : 117
-    return (
-      path('M32 92V49H319V152H32V109') +
-      line(18, 92, 46, 92, ink, 3) +
-      line(24, 109, 40, 109, ink, 3) +
-      text(17, 83, '+', rust) +
-      path('M' + j + ' 49V99H272V49', blue, 1.8) +
-      dot(j, 49, 3, blue) +
-      dot(272, 49, 3, blue) +
-      meter(197, 99, 'V', blue) +
-      meter(91, 49, 'A') +
-      resistor(197, 49, tag) +
-      resistor(197, 152, res, sea) +
-      arrow(175, 177, 207, 149, gray, 2) +
-      lcd(46, 4, 92, i) +
-      lcd(225, 84, 81, u)
-    )
-  }
+
   // Each drawing has its own geometric scale. Timelines are normalized to [0, 1].
   const labs = [
     {
@@ -202,21 +38,7 @@
           H = n + gap,
           scale = 314 / X(18),
           cx = (i) => 23 + X(i) * scale
-        let g =
-          rail(78) +
-          cart(89 + (222 * (cx(18 * p) - 23)) / 314, 73, sea, '小车') +
-          rect(15, 26, 48, 45, ink) +
-          text(39, 53, '50 Hz', paper, 11) +
-          rect(11, 105, 338, 35, paper, gray, 1) +
-          tickBar(23, 148, scale * 5 * Math.floor(X(18) / 5), Math.floor(X(18) / 5), 2)
-        for (let i = 0; i <= 18 * p; i++) g += dot(cx(i), 123, i === n ? 4 : 1.8, i === n ? rust : teal)
-        for (const [i, t] of [
-          [L, 'A'],
-          [n, 'B'],
-          [H, 'C'],
-        ])
-          g += text(cx(i), 102, t, i === n ? rust : teal, 13)
-        g += text(180, 184, '纸带放大示意 · 每小格 5 mm', gray, 12)
+        const g = labPlates[0].draw({ n, a, L, H, X, cx, scale, time: p })
         const v = (X(H) - X(L)) / (2 * gap * 0.02) / 1000
         return {
           g,
@@ -263,23 +85,7 @@
           x = (100 * F) / k,
           L = 12 + x,
           y = 22 + 7 * L
-        let g =
-          railTop(34, 15, 166) +
-          rect(45, 22, 8, 154, gray) +
-          railTop(24, 175, 200) +
-          zigzag(136, 22, y - 22) +
-          rect(235, 22, 31, 140, '#fff4cf', gray) +
-          times(
-            21,
-            (i) =>
-              line(235, 22 + i * 7, i % 5 ? 243 : 251, 22 + i * 7, gray, 1) +
-              (i % 5 ? '' : text(279, 26 + i * 7, i, gray, 12))
-          ) +
-          dash(157, 106, 231, 106) +
-          text(314, 110, '原长', gray, 12) +
-          arrow(136, y, 232, y) +
-          text(251, 14, 'cm', gray, 12)
-        if (m) g += weight(136, y + 2, m + ' g')
+        const g = labPlates[1].draw({ m, spring, axis, y })
         const X = (t) => (axis ? t + 12 : t)
         return {
           g,
@@ -318,7 +124,7 @@
     },
     {
       instrument: '双测力计 · 等效替代',
-      goal: '虚线构成平行四边形。两把测力计共同把结点拉到橙点，单独拉动第三把表，让青色圆环与橙点重合。',
+      goal: '两把测力计把橡皮条的结点拉到 O。换用一把，沿合力方向拉到同一位置，需要多大拉力？调节读数，使青色圆环的中心与橙点重合。',
       controls: [
         range('a', '拉力 F₁', 3, 1, 5, 0.5, 'N'),
         range('b', '拉力 F₂', 4, 1, 5, 0.5, 'N'),
@@ -332,41 +138,20 @@
           B = [16 * b * cos(h - α), 16 * b * sin(h - α)],
           X = A[0] + B[0],
           Y = A[1] + B[1],
-          F = hypot(X, Y) / 16,
-          x = 105,
-          y = 94
-        let g =
-          rect(22, 78, 10, 32, ink) + path('M32 94Q60 89 105 94', gray, 5) + text(54, 71, '橡皮条', gray, 12)
-        for (const [[u, v], [m, n], t] of [
-          [A, B, 'F₁'],
-          [B, A, 'F₂'],
-        ]) {
-          g +=
-            arrow(x, y, x + u, y + v, blue) +
-            dash(x + u, y + v, x + u + m, y + v + n) +
-            text(x + u + 11, max(15, min(182, y + v + (t === 'F₁' ? -6 : 16))), t, blue, 13)
-        }
-        g +=
-          arrow(x, y, x + X, y + Y, rust) +
-          dot(x + X, y + Y, 4, rust) +
-          dot(x + (X * pull) / F, y + (Y * pull) / F, 8, 'none', teal) +
-          dot(x, y, 3, ink) +
-          text(77, 110, 'O', gray) +
-          dash(83, 104, 101, 95) +
-          lcd(261, 12, 85, pull.toFixed(1) + ' N') +
-          text(303, 54, '单力表', gray, 12)
+          F = hypot(X, Y) / 16
+        const g = labPlates[2].draw({ A, B, X, Y, F, pull })
         return {
           g,
           values: [
             ['力 F₁', a + ' N'],
             ['力 F₂', b + ' N'],
-            ['两次拉动', abs(pull - F) <= 0.06 ? '结点重合' : pull > F ? '单力过大' : '单力不足'],
+            ['两次拉动', abs(pull - F) <= 0.06 ? '端点重合' : pull > F ? '单力过大' : '单力不足'],
           ],
           note: '两次都沿合力方向比较，在同一比例尺下看端点是否重合。只有两力方向相同，合力大小才等于两个示数之和。',
           q: task(
             '两拉力的合力大小是多少（N，保留一位小数）？',
             F,
-            '调节单力表直到结点重合，或按平行四边形求对角线长。',
+            '调节单力表直到图示的环心与橙点重合，或按平行四边形求对角线长。',
             'F = √(F₁²+F₂²+2F₁F₂cosθ) ≈ ' + F.toFixed(1) + ' N。保持结点位置相同，橡皮条的形变和受力才相同。',
             0.051
           ),
@@ -386,18 +171,8 @@
       read({ F, M, drag, axis }, p) {
         const f = 0.2 * drag,
           a = (F - f) / M,
-          x = 0.18 * a,
-          cx = 45 + 190 * x * p * p
-        let g =
-          rail(126) +
-          cart(cx, 121, sea, fmt(M) + ' kg') +
-          arrow(cx + 23, 108, cx + 42 + 22 * F, 108) +
-          tickBar(45, 150, 228, 24) +
-          lcd(22, 14, 111, fmt(F) + ' N') +
-          lcd(217, 14, 117, (0.6 * p).toFixed(2) + ' s') +
-          text(45, 183, '0', gray, 12) +
-          text(235, 183, '1 m', gray, 12)
-        if (drag) g += arrow(cx - 20, 108, cx - 40, 108, blue)
+          x = 0.18 * a
+        const g = labPlates[3].draw({ M, F, x, drag, time: p })
         return {
           g,
           values: [
@@ -452,25 +227,8 @@
         const g0 = 9.8,
           acc = g0 * (1 - f * 0.05),
           X = (i) => 0.5 * acc * (0.02 * i) ** 2,
-          V = (i) => (X(i + 1) - X(i - 1)) / 0.04,
-          Y = (i) => 15 + 215 * X(i)
-        let g =
-          rect(37, 8, 45, 157, paper, gray) +
-          times(19, (i) =>
-            i <= 18 * p ? dot(59, Y(i), i === a || i === b ? 3.5 : 1.5, i === a || i === b ? rust : ink) : ''
-          ) +
-          weight(59, Y(18 * p) + 4, '重物') +
-          text(219, 26, '前一点　 中心点　 后一点', gray, 13) +
-          text(223, 165, '纵向读数 / mm', gray)
-        for (const [i, y, c] of [
-          [a, 63, 'A'],
-          [b, 119, 'B'],
-        ]) {
-          g +=
-            dash(66, Y(i), 108, y) +
-            text(115, y + 5, c, rust, 15) +
-            times(3, (j) => text(155 + j * 68, y + 5, fmt(1000 * X(i - 1 + j), 3), teal, 13))
-        }
+          V = (i) => (X(i + 1) - X(i - 1)) / 0.04
+        const g = labPlates[4].draw({ a, b, X, time: p })
         const dh = X(b) - X(a),
           dK = (V(b) ** 2 - V(a) ** 2) / 2,
           dU = g0 * dh
@@ -510,26 +268,8 @@
       read({ vx, ms, tilt }, p) {
         const T = ms / 1000,
           X = (t) => vx * t,
-          Y = (t) => tilt * 0.5 * t + 4.9 * t * t,
-          pt = (t) => [38 + 131 * X(t), 23 + 131 * Y(t)]
-        let g =
-          path('M4 8Q18 23 38 23', gray, 5) +
-          line(38, 23, 346, 23, gray, 1) +
-          line(38, 23, 38, 179, gray, 1) +
-          text(338, 15, 'x', gray) +
-          text(23, 175, 'y', gray)
-        g += path(
-          sample(41, (i) => pt((i * T * p) / 10))
-            .map(([x, y], i) => (i ? 'L' : 'M') + x + ' ' + y)
-            .join(' '),
-          teal,
-          2
-        )
-        for (let i = 0; i <= 4 * p; i++) {
-          const [x, y] = pt(i * T)
-          g += dash(x, 23, x, y) + dash(38, y, x, y) + dot(x, y, 3, paper)
-        }
-        g += dot(...pt(4 * T * p), 5, gold) + text(50, 177, '每格时间 ' + ms + ' ms', gray, 12, 'start')
+          Y = (t) => tilt * 0.5 * t + 4.9 * t * t
+        const g = labPlates[5].draw({ vx, ms, T, X, Y, tilt, time: p })
         const D = (i) => 100 * (Y(i * T) - Y((i - 1) * T))
         return {
           g,
@@ -569,29 +309,8 @@
         const R = r / 100,
           ω = mode ? 1 / R : w,
           F = (m / 1000) * R * ω ** 2,
-          t = 2 * PI * p + 0.58,
-          x = 108 + 2.35 * r * cos(t),
-          y = 94 + 2.35 * r * sin(t)
-        const g =
-          dot(108, 94, 83, paper, gray) +
-          times(24, (i) =>
-            line(
-              108 + 76 * cos((i * PI) / 12),
-              94 + 76 * sin((i * PI) / 12),
-              108 + 82 * cos((i * PI) / 12),
-              94 + 82 * sin((i * PI) / 12),
-              gray,
-              1.3
-            )
-          ) +
-          line(108, 94, x, y, gray, 4) +
-          dot(108, 94, 5, blue) +
-          dot(x, y, 6 + m / 35, gold) +
-          arrow(x, y, 108 + 5 * cos(t), 94 + 5 * sin(t)) +
-          text(276, 41, '拉力传感器', gray) +
-          lcd(220, 52, 112, fmt(F, 3) + ' N') +
-          text(276, 115, '角速度', gray) +
-          text(276, 138, fmt(ω, 3) + ' rad/s', teal, 15)
+          t = 2 * PI * p + 0.58
+        const g = labPlates[6].draw({ r, m, t, F, ω, mode })
         return {
           g,
           values: [
@@ -636,24 +355,7 @@
           i = (x) => (((mode ? -1 : 1) * 6) / R) * exp(-x / τ),
           U = 6 * (mode ? exp(-t / τ) : 1 - exp(-t / τ)),
           delta = (C * 6 * (1 - exp(-t / τ))) / 1000
-        let g =
-          path('M35 95V39H107M35 111V154H309V108M309 92V39H161M107 78H77V154') +
-          line(19, 95, 51, 95, ink, 3) +
-          line(26, 111, 44, 111, ink, 3) +
-          text(18, 81, '+', rust) +
-          text(18, 132, '6 V', teal, 12) +
-          line(161, 39, 107, mode ? 78 : 39, rust, 3) +
-          dot(107, 39, 3) +
-          dot(107, 78, 3) +
-          dot(161, 39, 3) +
-          resistor(230, 39, R + ' kΩ') +
-          line(288, 92, 330, 92, ink, 4) +
-          line(288, 108, 330, 108, ink, 4) +
-          meter(180, 154, 'A') +
-          text(180, 181, '充电取正', gray, 12) +
-          lcd(123, 86, 108, fmt(i(t), 3) + ' mA') +
-          text(276, 70, C + ' μF', teal, 13)
-        if (abs(i(t)) > 0.001) g += arrow(mode ? 215 : 275, 154, mode ? 275 : 215, 154, teal)
+        const g = labPlates[7].draw({ mode, R, C, time: t, current: i(t), U })
         return {
           g,
           values: [
@@ -695,24 +397,7 @@
             real = [0.73, 0.72, 0.74][point],
             d = real + z,
             tick = round((d - 0.5) * 100)
-          g =
-            rect(25, 52, 196, 86, '#e4efed', ink, 2) +
-            line(25, 95, 224, 95) +
-            line(74, 65, 74, 95) +
-            text(74, 48, '0') +
-            line(152, 95, 152, 124) +
-            text(152, 153, '0.5', gray, 13) +
-            path('M205 54L240 28H335V162H240L205 138Z', ink, 2, '#bcd6d1') +
-            times(13, (j) => {
-              const y = 95 + 9 * (j - 6),
-                t = tick + 6 - j
-              return (
-                line(211, y, t % 5 ? 238 : 262, y, ink, 1.5) + (t % 5 ? '' : text(285, y + 4, t, ink, 13))
-              )
-            }) +
-            line(166, 95, 258, 95, rust, 2) +
-            text(122, 25, '固定套筒 / mm', gray, 13) +
-            text(276, 182, '每格 0.01 mm', gray, 12)
+          g = labPlates[8].draw({ tool, tick, d })
           values = [
             ['固定刻度', '0.50 mm'],
             ['对齐格数', tick + ' 格'],
@@ -735,23 +420,7 @@
         } else if (tool === 1) {
           const n = [6, 3, 8][point],
             start = 62 + 2.4 * n
-          g =
-            rect(14, 32, 332, 58, paper) +
-            times(
-              14,
-              (j) =>
-                line(14 + j * 24, 90, 14 + j * 24, 65, gray, 1.4) + text(14 + j * 24, 56, j + 10, ink, 12)
-            ) +
-            rect(start - 10, 90, 238, 50, light) +
-            times(
-              11,
-              (j) =>
-                line(start + j * 21.6, 90, start + j * 21.6, 114, j === n ? rust : gray, 1.5) +
-                text(start + j * 21.6, 131, j, ink, 12)
-            ) +
-            line(start + n * 21.6, 69, start + n * 21.6, 114, rust, 2.2) +
-            text(75, 20, '主尺 / mm', gray) +
-            text(183, 169, '10 分度游标 · 10 格长 9 mm', teal)
+          g = labPlates[8].draw({ tool, n, start })
           values = [
             ['整毫米数', '12 mm'],
             ['游标对齐', '第 ' + n + ' 格'],
@@ -767,18 +436,7 @@
         } else {
           const a = [3, 6, 8][point],
             b = a + 39.5
-          g =
-            rect(17, 78, 325, 56, '#fff1c6', gray) +
-            times(
-              51,
-              (j) =>
-                line(28 + j * 6, 78, 28 + j * 6, j % 5 ? 89 : 102, gray, 1.1) +
-                (j % 5 ? '' : text(28 + j * 6, 123, j, ink, 12))
-            ) +
-            rect(28 + 6 * a, 49, 6 * 39.5, 11, sea, ink, 2) +
-            dash(28 + 6 * a, 60, 28 + 6 * a, 88, rust) +
-            dash(28 + 6 * b, 60, 28 + 6 * b, 88, rust) +
-            text(180, 169, '最小分度 1 mm', teal)
+          g = labPlates[8].draw({ tool, a, b })
           values = [
             ['左端', a.toFixed(1) + ' mm'],
             ['右端', b.toFixed(1) + ' mm'],
@@ -812,7 +470,7 @@
           U = V + (mode ? I * 0.4 : 0),
           ρ = ((+U.toFixed(3) / +I.toFixed(4)) * S) / (L / 100)
         return {
-          g: circuit('金属丝', U.toFixed(3) + ' V', I.toFixed(4) + ' A', '变阻器', !!mode),
+          g: labPlates[9].draw({ mode, L, d, U, I }),
           values: [
             ['电压表示数', U.toFixed(3) + ' V'],
             ['电流表示数', I.toFixed(4) + ' A'],
@@ -876,18 +534,7 @@
               [1, 0],
             ]
           : sample(6, (i) => [i / 5, i * (gear === 3 ? 2 : 10)])
-        let g =
-          dial(112, 152, 99, p, labels, Ω ? 'Ω' : gear === 3 ? 'V' : 'mA') +
-          path('M79 163V180H245V113', rust, 2.5) +
-          path('M152 163V172H319V113', ink, 2.5)
-        g += text(282, 42, '表笔端', gray) + dot(245, 108, 4, rust) + dot(319, 108, 4, ink)
-        if (link === 0) g += line(245, 108, 319, 108, gray, 4) + text(282, 90, '短接', gray)
-        else if (link === 1) g += line(245, 108, 319, 108) + resistor(282, 108, '元件' + '甲乙丙'[obj])
-        else
-          g +=
-            text(282, 89, link === 2 ? '并联' : '串联', gray) +
-            rect(252, 100, 59, 17, light) +
-            text(281, 113, '直流', teal, 11)
+        const g = labPlates[10].draw({ Ω, m, gear, link, obj, valid, ratio: p, labels })
         let note,
           hold,
           q = null
@@ -972,20 +619,7 @@
           k = r / b,
           I = A / (R + k),
           U = I * R
-        const g =
-          path('M36 88V38H324V153H36V108') +
-          line(18, 88, 54, 88, ink, 3) +
-          line(25, 108, 47, 108, ink, 3) +
-          text(20, 73, '+', rust) +
-          path('M93 38V153', blue) +
-          meter(93, 95, 'V', blue) +
-          meter(199, 38, 'A') +
-          resistor(202, 153, R + ' Ω') +
-          arrow(181, 181, 213, 149, teal) +
-          lcd(138, 68, 102, U.toFixed(4) + ' V') +
-          lcd(138, 101, 102, I.toFixed(4) + ' A') +
-          dot(93, 38, 3, blue) +
-          dot(93, 153, 3, blue)
+        const g = labPlates[11].draw({ R, leak, cell, U, I })
         return {
           g,
           values: [
@@ -1035,29 +669,12 @@
           t = 2 * p - 1
         const x = 155 + min(t, 0) * 81 + ((max(t, 0) * u) / v) * 81,
           y = 201 + ((max(t, 0) * w) / v) * 81
-        const gate = (a) =>
-          rect(a - 4, 37, 8, 90, '#acceca') +
-          rect(a - 13, 35, 26, 11, ink) +
-          line(a - 11, 54, a + 11, 54, rust, 2)
-        let g =
-          rail(127) +
-          gate(106) +
-          gate(250) +
-          text(106, 26, '光电门 1', gray, 12) +
-          text(250, 26, '光电门 2', gray, 12)
-        for (const [cx, c, V, label] of [
-          [x, gold, t < 0 ? v : u, '甲'],
-          [y, sea, t < 0 ? 0 : w, '乙'],
-        ]) {
-          g += cart(cx, 122, c, label) + rect(cx - 3, 53, 6, 48, gray)
-          if (abs(V) > 0.00001)
-            g += arrow(cx, 87, cx + Math.sign(V) * min(22, 10 + abs(V) * 9), 87, label === '甲' ? rust : teal)
-        }
+        const g = labPlates[12].draw({ x, y, u, w, v, m, M, kind, time: t })
         const gateTime = (V) => (abs(V) < 1e-6 ? '静止' : fmt(20 / abs(V), 2) + ' ms')
         const before = (m * v) / 1000,
           delta = (m * v * v - m * u * u - M * w * w) / 2000
         return {
-          g: g + text(180, 168, '挡光条 20 mm · 向右为正', gray),
+          g,
           values: [
             ['甲碰后挡光', gateTime(u)],
             ['乙碰后挡光', gateTime(w)],
@@ -1100,26 +717,8 @@
           A = rad([4, 12, 30][angle]),
           T = 2 * PI * sqrt(L / 9.8) * (1 + (A * A) / 16 + (11 * A ** 4) / 3072),
           t = +(T * n + 0.2 * delay).toFixed(2),
-          a = A * sin(2 * PI * p),
-          r = 145 * L
-        const x = 128 + r * sin(a),
-          y = 20 + r * cos(a),
-          g =
-            railTop(52, 12, 152) +
-            dash(128, 18, 128, 177) +
-            path(
-              sample(41, (i) => [128 + r * sin(A * (i / 20 - 1)), 20 + r * cos(A * (i / 20 - 1))])
-                .map(([u, v], i) => (i ? 'L' : 'M') + u + ' ' + v)
-                .join(' '),
-              gray,
-              1.5
-            ) +
-            line(128, 20, x, y) +
-            dot(x, y, 9, gold) +
-            dot(128, 20, 4, ink) +
-            lcd(221, 59, 119, t.toFixed(2) + ' s') +
-            text(280, 43, '累计秒表', gray) +
-            text(280, 113, n + ' 个周期', teal)
+          a = A * sin(2 * PI * p)
+        const g = labPlates[13].draw({ L, n, degree: [4, 12, 30][angle], A, a, duration: t, delay })
         const calculated = (4 * PI ** 2 * L) / (t / n) ** 2
         return {
           g,
@@ -1174,27 +773,8 @@
           r = Math.asin(sin(rad(i)) / n),
           d = 65 * Math.tan(r),
           u = Math.tan(rad(i)),
-          x = 142,
-          z = x + shift,
-          trueZ = x + d,
           ok = abs(d - shift) <= 0.27
-        const pin = (a, b, c) => dot(a, b, 4, paper, c) + dot(a, b, 1.5, c, c)
-        let g =
-          rect(14, 60, 332, 65, '#cbe9ed', blue, 1) +
-          text(314, 97, '玻璃', blue, 13) +
-          dash(x, 7, x, 125) +
-          dash(trueZ, 60, trueZ, 183) +
-          line(x - u * 52, 8, x, 60, teal, 2.3) +
-          line(x, 60, trueZ, 125, teal, 2.3) +
-          dash(trueZ, 125, trueZ + u * 55, 180, teal) +
-          line(z, 125, z + u * 55, 180, ok ? teal : rust, 2) +
-          dash(x, 60, z, 125, ok ? teal : rust)
-        for (const b of [17, 46])
-          g += pin(x - u * b, 60 - b, teal) + pin(z + u * b, 125 + b, ok ? teal : rust)
-        g +=
-          text(36, 96, ok ? '已对齐' : '针像', ok ? teal : rust, 13) +
-          text(297, 27, '入射 ' + i + '°', teal) +
-          text(59, 164, '出射侧', gray)
+        const g = labPlates[14].draw({ i, glass, ok, u, shift, d })
         const angle = (Math.atan(shift / 65) * 180) / PI
         return {
           g,
@@ -1230,7 +810,7 @@
     },
     {
       instrument: '双缝干涉仪 · 测量头',
-      goal: '以左侧橙线为第 1 条亮纹，调节右测量线到第 N 条中心。改变缝距和屏距，比较测量头的读数。',
+      goal: '以左侧橙线为第 1 条亮纹，用亮纹序号 N 将右测量线移到第 N 条中心。改变缝距和屏距，比较测量头的读数。',
       controls: [
         choice('light', '单色光', ['红光', '绿光', '蓝光']),
         range('d', '双缝间距', 0.3, 0.2, 0.5, 0.05, 'mm'),
@@ -1244,32 +824,7 @@
           ans = (1000 * d * D) / ((n - 1) * L),
           unit = 12.5,
           c = ['#ff7776', '#8effa4', '#77b9ff'][light]
-        let g = rect(13, 35, 334, 75, '#12272b', ink) + rect(13, 121, 334, 26, '#fff4cf', gray)
-        for (let i = 0; i < 331; i++) {
-          const s = cos((PI * (i - 16)) / (dx * unit)) ** 2
-          g +=
-            '<rect x="' +
-            (15 + i) +
-            '" y="39" width="1.1" height="67" fill="' +
-            c +
-            '" opacity="' +
-            s.toFixed(3) +
-            '"/>'
-        }
-        g += times(
-          25,
-          (i) =>
-            line(31 + i * unit, 121, 31 + i * unit, i % 2 ? 129 : 135, gray, 1) +
-            (i % 4 ? '' : text(31 + i * unit, 145, i, gray, 11))
-        )
-        for (const [i, z] of [
-          [1, 31],
-          [n, 31 + D * unit],
-        ])
-          g +=
-            line(z, 29, z, 128, gold, 1.8) +
-            text(z + (D * unit < 19 ? (i === 1 ? -6 : 6) : 0), 22, i, rust, 13)
-        g += text(321, 172, 'mm', gray) + text(131, 173, '测量头分辨率 0.01 mm', gray)
+        const g = labPlates[15].draw({ d, L, dx, D, n, unit, c })
         return {
           g,
           values: [
@@ -1310,36 +865,8 @@
       read({ pole, move, speed, leads }, p) {
         const sign = (pole ? -1 : 1) * (move - 1),
           I = sign * (leads ? -1 : 1) * (speed + 1) * 2,
-          x = move === 1 ? 39 : move === 0 ? 10 + 60 * p : 70 - 60 * p
-        let g =
-          rect(x, 65, 45, 33, pole ? rust : blue) +
-          rect(x + 45, 65, 45, 33, pole ? blue : rust) +
-          text(x + 22, 87, pole ? 'N' : 'S', paper, 15) +
-          text(x + 57, 87, pole ? 'S' : 'N', paper, 15)
-        g +=
-          path('M143 114V172H308V131M202 114V154H279V131', gray, 2) +
-          times(
-            7,
-            (j) =>
-              '<ellipse cx="' +
-              (144 + 10 * j) +
-              '" cy="82" rx="10" ry="37" stroke="#a45533" stroke-width="3" fill="none"/>'
-          ) +
-          dial(
-            284,
-            120,
-            60,
-            0.5 + I / 10,
-            [
-              [0, '−5'],
-              [0.5, 0],
-              [1, 5],
-            ],
-            'mA'
-          ) +
-          text(170, 28, '20 匝', gray) +
-          text(280, 40, leads ? '已反接' : '已正接', gray)
-        if (move !== 1) g += arrow(move ? 94 : 23, 38, move ? 23 : 94, 38)
+          x = move === 1 ? 34 : move === 0 ? 10 + 46 * p : 56 - 46 * p
+        const g = labPlates[16].draw({ pole, move, leads, I, x })
         return {
           g,
           values: [
@@ -1377,22 +904,7 @@
       read({ a, b, U, loss }) {
         const K = loss ? 0.96 : 1,
           V = ((U * b) / a) * K
-        let g =
-          rect(98, 23, 164, 144, '#99adaa', ink, 10) +
-          rect(124, 49, 112, 92, '#f4faf6', ink, 6) +
-          path('M99 45H42V144H99M261 45H318V144H261', gray) +
-          meter(42, 95, '∿') +
-          meter(318, 95, 'V') +
-          text(47, 25, U + ' V', teal, 15) +
-          text(313, 25, fmt(V, 3) + ' V', rust, 14)
-        for (const [x, N, c] of [
-          [94, a, teal],
-          [232, b, rust],
-        ])
-          g +=
-            times(N / 25, (j) => rect(x, 44 + j * 8, 34, 6, c, ink, 2)) +
-            text(x + 17, 185, N + ' 匝', gray, 12)
-        g += text(180, 89, '交流', teal) + text(180, 109, '50 Hz', gray)
+        const g = labPlates[17].draw({ a, b, U, V, loss })
         return {
           g,
           values: [
@@ -1437,31 +949,7 @@
           U = (6 * (flip ? R : P)) / (R + P),
           on = logic ? U <= threshold : U >= threshold,
           good = flip === logic
-        let g =
-          path('M98 17V170M98 94H195M169 131H195') +
-          text(98, 14, '+6 V', rust) +
-          line(84, 170, 112, 170) +
-          line(89, 176, 107, 176) +
-          line(94, 182, 102, 182) +
-          path('M195 66L263 112L195 158Z', ink, 2, light) +
-          text(207, 99, logic ? '−' : '+') +
-          text(207, 136, logic ? '+' : '−') +
-          line(263, 112, 303, 112) +
-          dot(314, 111, 21, on ? gold : '#b5c5c6') +
-          text(314, 116, on ? '亮' : '灭', ink) +
-          text(315, 151, '灯塔', gray) +
-          text(163, 148, fmt(threshold) + ' V', gray) +
-          dot(98, 94, 3, teal) +
-          text(144, 84, fmt(U) + ' V', teal)
-        for (const [y, isLight] of [
-          [51, flip],
-          [137, !flip],
-        ]) {
-          g +=
-            rect(89, y - 18, 18, 36, isLight ? gold : sea) +
-            text(119, y + 3, isLight ? '光敏' : '定值', gray, 12, 'start')
-          if (isLight) g += arrow(42, y - 21, 80, y - 6, rust) + arrow(42, y - 4, 80, y + 11, rust)
-        }
+        const g = labPlates[18].draw({ flip, logic, on, lux, P, U, R, threshold })
         return {
           g,
           values: [
@@ -1513,30 +1001,41 @@
             sample(181, (i) => {
               const t = (i * PI) / 90,
                 u = cell * (R(t) + d)
-              return (i ? 'L' : 'M') + (180 + u * cos(t)) + ' ' + (94 + u * sin(t))
+              return (i ? 'L' : 'M') + (138 + u * cos(t)) + ' ' + (119 + u * sin(t))
             }).join(' ') + 'Z'
           )
         }
-        let g = rect(30, 4, 300, 180, '#e7f6f9', gray) + path(edge(0), teal, 1.8, '#a6ddd0'),
-          count = 0
-        for (let i = -9; i <= 9; i++)
-          for (let j = -7; j <= 7; j++) {
-            let inside = 0
+        const inside = []
+        let accepted,
+          rejected,
+          over = 37,
+          under = -1
+        for (let i = -9; i <= 9; i++) {
+          for (let j = -8; j <= 8; j++) {
+            let hits = 0
+            const mask = []
             for (let a = 0; a < 6; a++)
               for (let b = 0; b < 6; b++) {
                 const x = i + (a - 2.5) / 6,
                   y = j + (b - 2.5) / 6
-                if (hypot(x, y) <= R(atan2(y, x)) + dr) inside++
+                const included = hypot(x, y) <= R(atan2(y, x)) + dr
+                if (included) hits++
+                mask.push(included)
               }
-            if (inside >= 18) {
-              count++
-              if (!mark) g += dot(180 + i * cell, 94 + j * cell, 1.4, teal, teal)
+            if (hits >= 18) {
+              inside.push([i, j])
+              if (i <= -2 && hits < over) {
+                accepted = [i, j, mask]
+                over = hits
+              }
+            } else if (i >= 2 && hits > under) {
+              rejected = [i, j, mask]
+              under = hits
             }
           }
-        g +=
-          times(26, (i) => line(30 + i * cell, 4, 30 + i * cell, 184, '#6faaa5', 0.6)) +
-          times(16, (i) => line(30, 4 + i * cell, 330, 4 + i * cell, '#6faaa5', 0.6)) +
-          path(edge(dr), rust, 1.7)
+        }
+        const count = inside.length
+        const g = labPlates[19].draw({ edge, dr, mark, inside, accepted, rejected, N, dilution })
         const ans = (1e7 * V) / count
         return {
           g,
@@ -1546,7 +1045,7 @@
             ['估算格数', count + ' 格'],
           ],
           note:
-            '绿色为实际油膜，橙线为描边。每格覆盖一半及以上记 1 格，其余舍去。' +
+            '绿色为实际油膜，橙线为描边。每格覆盖一半及以上记 1 格，其余舍去。模拟计数时，每格均匀取 36 个点，至少 18 个点在描边内就计入。' +
             (offset === 1
               ? '描边扩大，估计的分子直径会偏小。'
               : offset === 2
@@ -1595,33 +1094,8 @@
       read({ v, speed, t, axis }) {
         const V = v + 2,
           T = 300 * (1 + speed * ((42 / V) ** 0.4 - 1) * exp(-t / 8)),
-          P = (4200 * T) / (300 * V),
-          x = 279 - v * 5
-        let g =
-          rect(65, 58, 215, 75, paper, ink) +
-          rect(x, 62, 277 - x, 67, T > 305 ? '#ffd8c6' : '#cbeaed', 'none') +
-          rect(13, 88, x - 10, 12, '#a1b9b6') +
-          rect(x - 8, 58, 10, 75, ink) +
-          rect(8, 69, 10, 53, gray) +
-          path('M280 95H320V42', teal, 6) +
-          lcd(208, 15, 132, fmt(P, 2) + ' kPa') +
-          text(312, 121, '2 mL', teal) +
-          times(
-            21,
-            (i) =>
-              line(279 - 10 * i, 133, 279 - 10 * i, i % 5 ? 143 : 151, gray, 1.2) +
-              (i % 5 ? '' : text(279 - 10 * i, 165, i * 2, gray, 12))
-          ) +
-          times(25, (i) =>
-            dot(
-              x + 8 + ((5 * v - 18) * ((i * 29) % 67)) / 67,
-              69 + (52 * ((i * 37) % 61)) / 61,
-              1.8,
-              teal,
-              'none'
-            )
-          ) +
-          text(178, 185, '注射器刻度 / mL', gray, 12)
+          P = (4200 * T) / (300 * V)
+        const g = labPlates[20].draw({ v, T, P, time: t, speed })
         return {
           g,
           values: [
@@ -1737,7 +1211,8 @@
       answer = $('.ph-ask input')
     function draw(p) {
       view = lab.read(s, p)
-      const raw = svg(view.g, lab.instrument + ' 仪器示意')
+      const title = lab.instrument + '。' + view.values.map(([name, value]) => name + ' ' + value).join('，')
+      const raw = labDiagram(index, title, view.g)
       figure.innerHTML = typeof pixelFigures !== 'undefined' ? pixelFigures.transform(raw) : raw
     }
     function stop() {
@@ -1760,7 +1235,8 @@
       for (const [id] of lab.actions || []) op(id).disabled = !!view.block?.includes(id)
       $('.graph-lens').hidden = !view.chart
       const chart = view.chart ? plot(view.chart) : ''
-      $('.ph-plot').innerHTML = chart && typeof pixelFigures !== 'undefined' ? pixelFigures.transform(chart) : chart
+      $('.ph-plot').innerHTML =
+        chart && typeof pixelFigures !== 'undefined' ? pixelFigures.transform(chart) : chart
       $('.ph-keys').innerHTML = view.values
         .map(([k, v]) => '<div><span>' + k + '</span><strong>' + v + '</strong></div>')
         .join('')

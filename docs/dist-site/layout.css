@@ -6548,6 +6548,16 @@ dialog.paper-dialog {
     font-size: 14px;
   }
 }
+
+.bench .cp-figure[data-rotate] {
+  touch-action: pan-y pinch-zoom;
+  cursor: grab;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.bench .cp-figure[data-rotate]:active {
+  cursor: grabbing;
+}
 /* handout.css */
 dialog.preview-modal {
   width: min(850px, 96%);

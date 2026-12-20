@@ -2,80 +2,11 @@
 
 // 课标实验 22—39。每个实例保存自己的实验条件与观察记录，只在取得指定证据后上报。
 function setupChemistryPractical(el, index, saved = labLog(index).live, replacing = false) {
-  const ink = '#1b3536',
-    green = '#106a60',
-    orange = '#c45933',
-    gray = '#57716d',
-    stroke = '#bbd0cb'
   const clear = '#e4f2f4',
-    blue = '#a5d7ee',
-    pink = '#f2a8bd',
-    gold = '#f4dc93'
+    blue = '#a5d7ee'
+  const scene = (title, data) => labDiagram(index, title, labPlates[index].draw(data))
   const fixed = (v, n = 2) => Number(v).toFixed(n)
-  const join = (n, draw) => Array.from({ length: n }, (_, i) => draw(i)).join('')
-  const text = (x, y, label, c = ink, size = 14, align = 'middle') =>
-    `<text x="${x}" y="${y}" fill="${c}" font-size="${size}" text-anchor="${align}">${label}</text>`
-  const path = (d, c = ink, w = 1.7, fill = 'none', dash = 'none') =>
-    `<path d="${d}" stroke="${c}" stroke-width="${w}" fill="${fill}" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="${dash}"/>`
-  const rect = (x, y, w, h, fill, edge = 'none', r = 0) =>
-    `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}" fill="${fill}" stroke="${edge}"/>`
-  const circle = (x, y, r, fill, edge = 'none') =>
-    `<circle cx="${x}" cy="${y}" r="${r}" fill="${fill}" stroke="${edge}" stroke-width="1.3"/>`
-  const arrow = (x1, y1, x2, y2, c = green) =>
-    path(`M${x1} ${y1}L${x2} ${y2}`, c, 1.9) +
-    `<path transform="translate(${x2} ${y2}) rotate(${(Math.atan2(y2 - y1, x2 - x1) * 180) / Math.PI})" fill="${c}" d="M0 0L-8 -4V4Z"/>`
-  const group = (x, y, shape) => `<g transform="translate(${x} ${y})">${shape}</g>`
-  const frame = (h, alt, content) =>
-    `<svg aria-label="${alt}" role="img" viewBox="0 0 320 ${h}" width="100%" xmlns="http://www.w3.org/2000/svg"><title>${alt}</title>${content}</svg>`
-  const bubbles = (x, y, count) =>
-    join(count, (i) => circle(x + ((i * 17) % 31) - 15, y - ((i * 23) % 47), 2 + (i % 3), '#fff', '#729ca4'))
-  const beaker = (x, name, fill = clear, level = 72, extra = '') =>
-    group(
-      x,
-      0,
-      rect(-48, 144 - level, 96, level, fill) +
-        path('M-56 43h7v95q0 7 7 7h84q7 0 7-7V43') +
-        join(5, (i) => path('M36 ' + (61 + 16 * i) + 'h12', gray, 1)) +
-        extra +
-        text(0, 169, name)
-    )
-  const tube = (x, name, fill = clear, solid = '', level = 69, depth = 14, extra = '') => {
-    const liquid = (top, c) => path(`M-21 ${top}h42V120a21 21 0 0 1-42 0Z`, 'none', 0, c)
-    const sediment = solid
-      ? path(
-          `M-20 ${122 - depth / 2}Q0 ${128 - depth} 20 ${122 - depth / 2}L20 120a20 20 0 0 1-40 0Z`,
-          stroke,
-          0.5,
-          solid
-        ) +
-        join(Math.round(depth), (i) =>
-          circle(((i * 17) % 35) - 17, 115 - ((i * 23) % Math.max(depth, 1)), 1.9, solid, stroke)
-        )
-      : ''
-    return group(
-      x,
-      0,
-      liquid(141 - level, fill) +
-        sediment +
-        path('M-22 35V120a22 22 0 0 0 44 0V35M-26 35h52') +
-        path('M-16 48V97', '#fff', 2.4) +
-        extra +
-        text(0, 163, name, ink, 13)
-    )
-  }
-  const tubePair = (a, b, sa, sb, ca, cb, pa = '', pb = '', ea = '', eb = '') =>
-    frame(
-      196,
-      a + '与' + b + '的实验现象',
-      tube(82, a, ca, pa, 68, 20, ea) +
-        tube(238, b, cb, pb, 68, 20, eb) +
-        text(82, 22, '甲', gray) +
-        text(238, 22, '乙', gray) +
-        text(82, 185, sa, green) +
-        text(238, 185, sb, green)
-    )
-  const splash = (amount, c) =>
-    join(amount, (i) => circle(-38 + ((i * 13) % 76), 141 - ((i * 7) % 13), 2 + (i % 2), c, stroke))
+
   const label = (k, v) => `<div><span>${k}</span><strong>${v}</strong></div>`
   const range = (id, name, min, max, step, value, unit = '', digits = 0) =>
     `<label class="cp-range"><span>${name}<output></output></span><input data-cp="${id}" type="range" aria-label="${name}" min="${min}" max="${max}" step="${step}" value="${value}" data-unit="${unit}" data-digits="${digits}"></label>`
@@ -188,7 +119,7 @@ function setupChemistryPractical(el, index, saved = labLog(index).live, replacin
       showRows()
       return msg
     }
-    function update(action, initial = false) {
+    function update(action, initial = false, preview = false) {
       const fields = values()
       snapshot = { fields: { ...fields }, action, vars: capture(), passed }
       const [image, metrics, observation, evidence, guide] = advance(fields, action)
@@ -201,12 +132,62 @@ function setupChemistryPractical(el, index, saved = labLog(index).live, replacin
       local('explain').querySelector('div').textContent = guide
       const completed = evidence === true && !passed
       if (completed) passed = true
-      if (!initial || replacing) saveLabStep(index, snapshot, '', passed)
+      if (!preview && (!initial || replacing)) saveLabStep(index, snapshot, '', passed)
       if (completed && !initial) {
         record()
         el.dispatchEvent(new CustomEvent('practical-complete', { bubbles: true, detail: { index } }))
       }
     }
+
+    if (index === 28) {
+      const board = local('figure'),
+        spin = field('spin')
+      board.dataset.rotate = ''
+      let gesture,
+        blockTap = false,
+        pending = 0
+      board.onpointerdown = (e) => {
+        if (!e.isPrimary || e.button !== 0) return
+        blockTap = false
+        gesture = {
+          id: e.pointerId,
+          x: e.clientX,
+          initial: +spin.value,
+          width: board.getBoundingClientRect().width,
+        }
+        board.setPointerCapture(e.pointerId)
+      }
+      const rotate = () => {
+        pending = 0
+        if (gesture && board.isConnected && gesture.next != null && gesture.next !== +spin.value) {
+          spin.value = gesture.next
+          update('spin', false, true)
+        }
+      }
+      board.onpointermove = (e) => {
+        if (gesture?.id !== e.pointerId) return
+        const dx = e.clientX - gesture.x
+        if (!blockTap && Math.abs(dx) < 5) return
+        blockTap = true
+        gesture.next = (gesture.initial + ((5 * Math.round((dx * 72) / gesture.width)) % 360) + 360) % 360
+        if (!pending) pending = requestAnimationFrame(rotate)
+      }
+      board.onpointerup =
+        board.onpointercancel =
+        board.onlostpointercapture =
+          (e) => {
+            if (gesture?.id !== e.pointerId) return
+            cancelAnimationFrame(pending)
+            rotate()
+            gesture = null
+            if (blockTap && board.isConnected) update('spin')
+          }
+      board.onclick = (e) => {
+        if (blockTap) e.stopPropagation()
+        blockTap = false
+      }
+    }
+
     el.querySelector('[data-observe]').onclick = () => toast(record())
     for (const input of inputs) {
       const handler = () => update(input.dataset.cp)
@@ -248,30 +229,13 @@ function setupChemistryPractical(el, index, saved = labLog(index).live, replacin
           'NaCl 为 58.5 g/mol。误差模型中，未洗涤损失溶质 2%，热定容后体积收缩 1%。示意图每格对应 0.2 mL，实际容量瓶仅有一条标线。'
         ),
       ({ mass, wash, cool, level }, action) => {
-        const y = 54 - level * 8,
-          vol = (100 + 0.2 * level) * (cool ? 1 : 0.99)
+        const vol = (100 + 0.2 * level) * (cool ? 1 : 0.99)
         const c = (((mass * (wash ? 1 : 0.98)) / 58.5) * 1000) / vol
         const run = action === 'finish'
         if (run && !wash) measured = true
         if (run && wash && cool && !level && mass === 0.585) washed = true
-        const flask =
-          path(
-            `M75 ${y - 2}q10 4 20 0V90L138 159Q145 173 130 173H40Q25 173 32 159L75 90Z`,
-            'none',
-            0,
-            '#b8dce5'
-          ) +
-          path('M69 13H101M75 13V90L32 159Q25 173 40 173H130Q145 173 138 159L95 90V13') +
-          path('M69 54H101', orange, 2) +
-          text(85, 153, '100 mL') +
-          path('M110 54L193 28M110 54L193 130', stroke, 1, 'none', '4 4') +
-          rect(193, 28, 103, 102, 'white', stroke, 4) +
-          path(`M203 ${y + 11}Q243 ${y + 39} 286 ${y + 11}V122H203Z`, green, 1.4, '#b8dce5') +
-          path('M192 79H299', orange, 1.8) +
-          text(244, 157, '平视凹液面') +
-          text(244, 182, '放大示意', gray, 13)
         return [
-          frame(197, '容量瓶与凹液面放大图，当前偏离刻线 ' + level + ' 格', flask),
+          scene('容量瓶与凹液面放大图，当前偏离刻线 ' + level + ' 格', { mass, level, wash, cool }),
           label('定容后浓度', run ? fixed(c, 5) + ' mol/L' : '待核算') +
             label('室温下体积', run ? fixed(vol, 2) + ' mL' : '待核算'),
           !run
@@ -328,14 +292,7 @@ function setupChemistryPractical(el, index, saved = labLog(index).live, replacin
         reveal = action === 'verify' && tested && guess !== 0
         const right = reveal && guess === [3, 2, 1][sample]
         return [
-          tubePair(
-            'KSCN',
-            '酸性 KMnO₄',
-            a,
-            b,
-            k && ferric ? '#b43832' : '#e8eddb',
-            m && !ferrous ? '#9f62b8' : '#ebefdf'
-          ),
+          scene('分开检验同一原液，甲 ' + a + '，乙 ' + b, { k, m, a, b, ferric, ferrous, sample }),
           label('甲 · 显色检验', a) + label('乙 · 氧化还原检验', b),
           right
             ? '证据吻合。换一个样品，观察哪项检验发生变化。'
@@ -374,16 +331,14 @@ function setupChemistryPractical(el, index, saved = labLog(index).live, replacin
           blank = barium ? (acid ? (aged ? 8 : 0) : 28) : 0
         const b = !barium ? '无沉淀' : !acid ? '白色沉淀' : aged ? '少量白色沉淀' : '无沉淀'
         return [
-          frame(
-            194,
-            '两份样品，甲' + (barium ? '白色沉淀' : '无沉淀') + '，乙' + b,
-            text(83, 23, '甲') +
-              text(237, 23, '乙') +
-              tube(83, prepared ? '过氧化氢' : '原液', clear, barium ? 'white' : '', 70, 28) +
-              tube(237, prepared ? '等量水' : '原液', clear, blank ? 'white' : '', 70, blank) +
-              text(83, 185, barium ? '白色沉淀' : '无沉淀', green) +
-              text(237, 185, b, green)
-          ),
+          scene('两份样品，甲' + (barium ? '白色沉淀' : '无沉淀') + '，乙' + b, {
+            prepared,
+            aged,
+            barium,
+            acid,
+            blank,
+            b,
+          }),
           label('取样', aged ? '部分氧化' : '新配制') + label('酸化处理', acid ? '已完成' : '尚未酸化'),
           !prepared
             ? '同一份样品分两支试管，先建立对照。'
@@ -470,24 +425,7 @@ function setupChemistryPractical(el, index, saved = labLog(index).live, replacin
         ].filter(Boolean)
         const solids = [b && 'BaSO₄', h && 'Mg(OH)₂', c && 'CaCO₃', c && 'BaCO₃'].filter(Boolean)
         return [
-          frame(
-            184,
-            '沉淀杯、滤纸和滤液，液相杂质为' + (ions.join('、') || '无'),
-            beaker(
-              69,
-              f ? '固体已转移' : '反应杯',
-              f ? 'white' : clear,
-              75,
-              !f ? splash(solids.length * 10, 'white') : ''
-            ) +
-              arrow(129, 85, 177, 85, f ? green : stroke) +
-              path('M193 15h105l-46 44v24h-13V59Z', gray, 1.5, 'white') +
-              (f ? path('M205 24H286L246 57Z', stroke, 1.4, '#e5e6de') : '') +
-              path('M191 74v70h108V74') +
-              rect(192, 100, 106, 43, f ? clear : 'white') +
-              (a ? bubbles(245, 128, 6) : '') +
-              text(245, 169, f ? '滤液' : '接收杯')
-          ),
+          scene('沉淀杯、滤纸和滤液，液相杂质为' + (ions.join('、') || '无'), { ions, solids, f, a }),
           label('液相杂质', ions.join('、') || '已除去') +
             label(f ? '滤渣' : '沉淀', solids.join('、') || '暂无'),
           msg,
@@ -517,39 +455,17 @@ function setupChemistryPractical(el, index, saved = labLog(index).live, replacin
           if (mode === 2) bromine = true
         }
         const film = oxide ? '氧化膜滞后' : '冒泡较慢'
-        const images =
-          mode === 0
-            ? frame(
-                191,
-                '镁片和铝片在稀盐酸中的早期现象',
-                beaker(
-                  82,
-                  '镁片',
-                  clear,
-                  90,
-                  rect(-30, 127, 60, 9, '#8cacae') + (run ? bubbles(0, 118, 13) : '')
-                ) +
-                  beaker(
-                    237,
-                    '铝片',
-                    clear,
-                    90,
-                    rect(-30, 127, 60, 9, '#81999c', oxide ? orange : gray) +
-                      (run && !oxide ? bubbles(0, 118, 4) : '')
-                  ) +
-                  text(82, 24, run ? '冒泡较快' : '待反应', green) +
-                  text(237, 24, run ? film : '待反应', green)
-              )
-            : tubePair(
-                mode === 1 ? 'NaBr 溶液' : 'KI 溶液',
-                '等体积水',
-                run ? (mode === 1 ? '橙黄色' : '棕色') : '无色',
-                run ? (mode === 1 ? '浅黄绿色' : '橙黄色') : '无色',
-                run ? (mode === 1 ? '#e9a547' : '#89512c') : clear,
-                run ? (mode === 1 ? '#ebefac' : '#e9a547') : clear
-              )
+        const a = run ? (mode === 1 ? '橙黄色' : '棕色') : '无色',
+          b = run ? (mode === 1 ? '浅黄绿色' : '橙黄色') : '无色',
+          c1 = run ? (mode === 1 ? '#edb552' : '#8c552d') : clear,
+          c2 = run ? (mode === 1 ? '#e4ecab' : '#edb552') : clear
         return [
-          images,
+          scene(
+            mode
+              ? '卤素与卤化物，甲' + a + '，乙' + b
+              : '镁片和铝片与稀盐酸的对照，' + (run ? '镁冒泡较快，铝' + film : '待反应'),
+            { mode, run, oxide, film, a, b, c1, c2 }
+          ),
           label('同周期对照', metals ? '已控制表面条件' : '待验证') +
             label('同主族对照', Number(chlorine) + Number(bromine) + ' / 2'),
           !run
@@ -590,39 +506,12 @@ function setupChemistryPractical(el, index, saved = labLog(index).live, replacin
           ref = reference && rate(reference)
         const changes = reference ? Object.keys(s).filter((k) => s[k] !== reference[k]) : []
         const tmax = 1.35 * Math.max(cur.t, ref?.t || 0)
-        const scale = Math.min(
-          7.5,
-          115 / Math.max(...[cur, ref].filter(Boolean).map((a) => a.cap * (1 - Math.exp(-a.k * tmax))))
-        )
-        const curve = (a, color, dash = '') => {
-          const d = join(
-            101,
-            (i) =>
-              (i ? 'L' : 'M') +
-              (45 + 2.4 * i) +
-              ' ' +
-              (147 - scale * a.cap * (1 - Math.exp((-a.k * tmax * i) / 100)))
-          )
-          return (
-            path(d, color, 2.3, 'none', dash) +
-            circle(45 + (240 * a.t) / tmax, 147 - 10 * scale, 4, color, 'white')
-          )
-        }
-        const chart = frame(
-          195,
-          '氧气体积随时间的曲线，两条曲线在 10 mL 处的横坐标可比较',
-          arrow(45, 147, 305, 147, ink) +
-            arrow(45, 147, 45, 14, ink) +
-            text(7, 15, 'mL', gray, 13, 'start') +
-            path('M45 ' + (147 - 10 * scale) + 'H290', gray, 1, 'none', '4 3') +
-            text(31, 152 - 10 * scale, '10') +
-            text(32, 152, '0') +
-            join(3, (i) => text(45 + 120 * i, 166, fixed((tmax * i) / 2, 1), ink, 13)) +
-            (ref ? curve(ref, orange, '4 4') : '') +
-            curve(cur, green) +
-            text(160, 187, '反应时间 / s') +
-            text(189, 24, '当前', green) +
-            text(261, 24, ref ? '对照' : '', orange)
+        const chart = scene(
+          '氧气体积随时间的曲线，收集 10 mL 用时 ' +
+            fixed(cur.t, 2) +
+            ' s' +
+            (ref ? '，对照 ' + fixed(ref.t, 2) + ' s' : ''),
+          { cur, ref, tmax, s }
         )
         const changed = { conc: '初始浓度', temp: '反应温度', cat: '催化剂' }[changes[0]]
         return [
@@ -666,30 +555,12 @@ function setupChemistryPractical(el, index, saved = labLog(index).live, replacin
         disabled('open', !seen)
         if (seen) views.add(conventional)
         const sign = seen ? (reverse ? -1 : 1) : 0
-        const circuit = frame(
-          200,
-          '锌铜电池电路图，电流计' + (!seen ? '无偏转' : reverse ? '左偏' : '右偏'),
-          rect(39, 112, 242, 57, clear) +
-            path('M39 89V169H281V89') +
-            text(160, 156, '稀硫酸') +
-            path('M76 84V40H96M120 40H244V84') +
-            path(seen ? 'M96 40H120' : 'M96 40L116 24', ink, 2.4) +
-            circle(163, 40, 30, 'white', ink) +
-            path('M142 40Q163 13 184 40', gray, 1.4) +
-            path('M163 58L' + (163 + 16 * sign) + ' ' + (sign ? 35 : 27), orange, 2.5) +
-            circle(163, 58, 3, ink) +
-            text(126, 64, reverse ? '+' : '−', ink, 16) +
-            text(201, 64, reverse ? '−' : '+', ink, 16) +
-            rect(67, 84, 18, 68, '#8fa9ae', ink) +
-            rect(235, 84, 18, 68, '#c97c56', ink) +
-            text(76, 191, 'Zn') +
-            text(244, 191, 'Cu') +
-            (seen
-              ? bubbles(216, 153, 8) +
-                (conventional ? arrow(225, 81, 100, 81) : arrow(100, 81, 225, 81)) +
-                text(162, 103, conventional ? '约定电流' : '电子方向', green)
-              : '')
-        )
+        const circuit = scene('锌铜电池电路图，电流计' + (!seen ? '无偏转' : reverse ? '左偏' : '右偏'), {
+          reverse,
+          seen,
+          sign,
+          conventional,
+        })
         return [
           circuit,
           label('铜片表面', seen ? '出现气泡' : '无明显气泡') +
@@ -772,23 +643,7 @@ function setupChemistryPractical(el, index, saved = labLog(index).live, replacin
             carbon: p.carbon,
           }
         })
-        const shapes = []
-        for (const { a, b, two } of links) {
-          const A = projected[a],
-            B = projected[b]
-          const line = (d) =>
-            path('M' + A.x + ' ' + (A.y + d) + 'L' + B.x + ' ' + (B.y + d), gray, two ? 3.6 : 5)
-          shapes.push({ z: (A.z + B.z) / 2, svg: two ? line(-4) + line(4) : line(0) })
-        }
-        for (const { x, y, z, carbon } of projected) {
-          const r = (carbon ? 13 : 9) * (1 + z / 500)
-          shapes.push({
-            z: z + 100,
-            svg:
-              circle(x, y, r, carbon ? green : 'white', carbon ? ink : gray) +
-              circle(x - r * 0.3, y - r * 0.3, r * 0.22, carbon ? '#6cbcab' : '#e4f1ef'),
-          })
-        }
+
         seen.add(model)
         const info = [
           '四个 C—H 键指向四面体的顶点。',
@@ -799,13 +654,9 @@ function setupChemistryPractical(el, index, saved = labLog(index).live, replacin
         ][model]
         const compare = [1, 2, 3, 4].filter((i) => !seen.has(i))
         return [
-          frame(
-            214,
-            names[model] + '结构模型，整体转角 ' + spin + ' 度',
-            shapes
-              .sort((a, b) => a.z - b.z)
-              .map((x) => x.svg)
-              .join('')
+          scene(
+            names[model] + '结构模型，整体转角 ' + spin + ' 度' + (free ? '，单键转角 ' + twist + ' 度' : ''),
+            { projected, links, spin, twist, model, name: names[model], free }
           ),
           label('分子式', ['CH₄', 'C₂H₆', 'C₂H₄', 'C₄H₁₀', 'C₄H₁₀'][model]) +
             label('相邻碳数 · 从少到多', ['0', '1，1', '1，1', '1，1，2，2', '1，1，1，3'][model]),
@@ -827,58 +678,12 @@ function setupChemistryPractical(el, index, saved = labLog(index).live, replacin
       ({ test }, action) => {
         const run = action === 'run'
         if (run) tested.add(test)
-        const exp =
-          test === 0
-            ? tubePair(
-                '乙醇溶液',
-                '乙酸溶液',
-                run ? '无明显气泡' : '待加入',
-                run ? '有气泡' : '待加入',
-                clear,
-                clear,
-                '',
-                '',
-                '',
-                run ? bubbles(0, 120, 11) : ''
-              )
-            : test === 1
-              ? frame(
-                  193,
-                  '氧化铜与乙醇反应前后的铜丝颜色对照',
-                  tube(83, '反应前', clear) +
-                    tube(237, run ? '反应后' : '待反应', clear) +
-                    [83, 237]
-                      .map((x, i) =>
-                        group(
-                          x,
-                          0,
-                          path('M0 10V76', orange, 4) +
-                            join(5, (j) =>
-                              path(
-                                'M-12 ' + (78 + 8 * j) + 'q12 -6 24 0',
-                                i && run ? '#b65a36' : '#222d34',
-                                6
-                              )
-                            )
-                        )
-                      )
-                      .join('') +
-                    arrow(122, 90, 196, 90) +
-                    text(83, 186, '黑色', gray) +
-                    text(237, 186, run ? '红色' : '黑色', gray)
-                )
-              : frame(
-                  182,
-                  '酯化平衡及产物水洗分层示意',
-                  text(89, 46, '乙酸 + 乙醇') +
-                    arrow(84, 58, 84, 93) +
-                    arrow(94, 93, 94, 58) +
-                    text(89, 114, '乙酸乙酯 + 水') +
-                    tube(241, '接收液', clear, '', 71, 18, run ? rect(-21, 57, 42, 13, gold) : '') +
-                    text(240, 20, run ? '上层油状液体' : '待接收', green)
-                )
         return [
-          exp,
+          scene(
+            ['乙醇、乙酸与碳酸氢钠溶液', '热氧化铜与乙醇反应的铜丝颜色对照', '酯化产物接收液分层'][test] +
+              (run ? '，已反应' : '，待反应'),
+            { test, run }
+          ),
           label('已观察', tested.size + ' / 3'),
           !run
             ? '切换项目后点击观察，先描述现象，再判断反应类型。'
@@ -913,27 +718,14 @@ function setupChemistryPractical(el, index, saved = labLog(index).live, replacin
         const charge = amps * time * 60,
           delta = run ? ((32 * charge) / 96500) * (cathode ? 1 : -1) : 0
         const d = Math.sign(delta) * Math.sqrt(Math.abs(delta)) * 18
-        const svg = frame(
-          193,
-          '铜电镀槽，左边是待镀件，连接电源' + (cathode ? '负' : '正') + '极',
-          rect(43, 89, 234, 64, blue) +
-            path('M43 64V153H277V64') +
-            path('M88 63V26H232V63') +
-            rect(108, 8, 104, 35, 'white', ink, 4) +
-            text(160, 31, '直流电源') +
-            text(84, 22, cathode ? '−' : '+', green, 18) +
-            text(236, 22, cathode ? '+' : '−', green, 18) +
-            rect(79, 53, 18, 36, '#cf8756', ink) +
-            rect(223, 53, 18, 36, '#cf8756', ink) +
-            rect(78 - d, 89, 20 + 2 * d, 47, '#b06039', ink) +
-            rect(222 + d, 89, 20 - 2 * d, 47, '#b06039', ink) +
-            text(88, 78, '★', ink) +
-            text(160, 124, 'CuSO₄') +
-            text(88, 177, '待镀片') +
-            text(232, 177, '铜片')
-        )
         return [
-          svg,
+          scene(
+            '铜电镀槽，左边是待镀件，连接电源' +
+              (cathode ? '负' : '正') +
+              '极' +
+              (run ? (cathode ? '，质量增加' : '，质量减少') : ''),
+            { amps, time, cathode, wet, d, run }
+          ),
           label('通过电量', run ? fixed(charge, 0) + ' C' : '—') +
             label('待镀片示数', run ? fixed(5 + delta + (wet ? 0.01 : 0), 4) + ' g' : '—') +
             label('待镀片铜的变化', run ? (delta > 0 ? '+' : '') + fixed(delta * 1000, 1) + ' mg' : '—'),
@@ -983,35 +775,14 @@ function setupChemistryPractical(el, index, saved = labLog(index).live, replacin
         const u = u0 * Math.exp(-time / 15),
           power = load ? (1000 * u * u) / resistance : 0
         if (supplying && load) baseline = true
-        const y = (x) => 139 - 104 * u0 * Math.exp(-x / 15)
-        const svg = frame(
-          197,
-          '负载电压随停供时间变化的模拟曲线，当前输出 ' + fixed(u, 3) + ' 伏',
-          arrow(37, 139, 301, 139, ink) +
-            arrow(37, 139, 37, 10, ink) +
-            text(12, 16, 'V') +
-            [0, 0.5, 1]
-              .map(
-                (v) =>
-                  text(27, 144 - v * 104, v, ink, 12, 'end') +
-                  path('M37 ' + (139 - v * 104) + 'h247', stroke, 1)
-              )
-              .join('') +
-            join(5, (i) => text(39 + i * 60, 158, i * 15, gray, 12)) +
-            path(`M39 ${y(0)}H279`, green, 1.6, 'none', '4 3') +
-            (!supplying
-              ? path(
-                  join(time + 1, (i) => (i ? 'L' : 'M') + (39 + 4 * i) + ' ' + y(i)),
-                  orange,
-                  2.5
-                )
-              : '') +
-            circle(39 + 4 * time, y(time), 4.4, orange, 'white') +
-            text(162, 183, '停供时间 / s') +
-            text(172, 22, '供给时电压基线', green, 13)
-        )
         return [
-          svg,
+          scene('停供后端电压的模拟曲线，当前输出 ' + fixed(u, 3) + ' 伏', {
+            time,
+            u0,
+            u,
+            supplying,
+            resistance,
+          }),
           label('端电压', fixed(u, 3) + ' V') + label('负载功率', fixed(power, 2) + ' mW'),
           !load
             ? '开路时电压表有示数，外电路电流为零，负载没有得到功率。'
@@ -1049,24 +820,15 @@ function setupChemistryPractical(el, index, saved = labLog(index).live, replacin
         const tint = (x) =>
           'rgb(' + [255 - 133 * x, 245 - 357 * x, 238 - 340 * x].map(Math.round).join(',') + ')'
         if (volume && !control) seen = true
-        const svg = frame(
-          194,
-          '甲乙两管溶液以红色深浅表示配离子浓度',
-          text(81, 22, '甲 · 加 KSCN') +
-            text(239, 22, '乙 · 水对照') +
-            tube(81, fixed(10 + volume, 1) + ' mL', tint(A), '', 60 + volume * 6) +
-            tube(
-              239,
-              fixed(10 + (control ? volume : 0), 1) + ' mL',
-              tint(B),
-              '',
-              60 + (control ? volume * 6 : 0)
-            ) +
-            path('M32 106H287', ink, 1, 'none', '4 4') +
-            text(160, 185, '虚线为观察高度', gray, 13)
-        )
         return [
-          svg,
+          scene('甲乙两管等光程观察，配离子浓度分别为 ' + fixed(A, 3) + ' 和 ' + fixed(B, 3) + ' mmol/L', {
+            volume,
+            control,
+            A,
+            B,
+            ca: tint(A),
+            cb: tint(B),
+          }),
           label('甲 · 配离子浓度', fixed(A, 3) + ' mmol/L') +
             label('乙 · 配离子浓度', fixed(B, 3) + ' mmol/L'),
           !volume
@@ -1121,40 +883,16 @@ function setupChemistryPractical(el, index, saved = labLog(index).live, replacin
         disabled('drop', reading >= 2470)
         const color = ph < 8.2 ? clear : slight ? '#f8dce6' : ph < 10.5 ? '#e580a7' : '#c23779'
         const burette = (30 + reading) / 100
-        const px = 18 + burette * 3
-        const fig = frame(
-          225,
-          '滴定管读数 ' +
-            fixed(burette) +
-            ' mL，锥形瓶内' +
-            (ph < 8.2 ? '无色' : slight ? '浅粉红色' : '深粉色'),
-          rect(70, px, 20, 109 - px, blue) +
-            path('M70 12V109H90V12M68 110H92M80 111V133') +
-            join(
-              6,
-              (i) =>
-                path('M60 ' + (18 + 15 * i) + 'h10', gray, 1) + text(53, 22 + 15 * i, i * 5, gray, 12, 'end')
-            ) +
-            path('M66 ' + px + 'h28', orange, 2) +
-            rect(66, 111, 28, 5, green) +
-            (bubble && !reading ? circle(80, 124, 4, 'white', orange) : '') +
-            path('M67 141V163L35 211H125L93 163V141') +
-            path('M55 184H105L121 209H39Z', 'none', 0, color) +
-            text(176, 22, '滴定管局部 / mL', ink, 13, 'start') +
-            rect(201, 35, 81, 104, 'white', stroke) +
-            // 放大图固定在当前读数附近，最小刻度 0.10 mL。
-            join(4, (i) => {
-              const value = (Math.floor((30 + reading) / 10) + i - 1) / 10
-              const pos = 77 + i * 19 - 19 - ((30 + reading) % 10) * 1.9
-              return path('M190 ' + pos + 'h34', ink, 1) + text(184, pos + 5, fixed(value, 1), ink, 13, 'end')
-            }) +
-            path('M226 70Q250 84 280 70V136H226Z', green, 1, clear) +
-            path('M201 77H290', orange, 1.8) +
-            text(223, 163, fixed(burette) + ' mL', green, 17) +
-            text(223, 196, ph < 8.2 ? '无色' : slight ? '浅粉红色' : '粉红色过深', ink)
-        )
+        const shadeName = ph < 8.2 ? '无色' : slight ? '浅粉红色' : '粉红色过深'
         return [
-          fig,
+          scene('滴定管读数 ' + fixed(burette) + ' mL，锥形瓶内' + shadeName, {
+            reading,
+            level: burette,
+            stable,
+            color,
+            bubble,
+            shadeName,
+          }),
           label('读数差', fixed(reading / 100) + ' mL') +
             label('实际进入瓶中', fixed(delivered) + ' mL') +
             label(
@@ -1210,19 +948,15 @@ function setupChemistryPractical(el, index, saved = labLog(index).live, replacin
         const p = solve()
         if (run && salt === 1 && !wet) compare = true
         const tint = (v) => (v < 7.5 ? '#6eae79' : v < 9 ? '#469c98' : v < 11 ? '#3e73b5' : '#6655a8')
-        const strip = (x, name, v) =>
-          rect(x - 22, 20, 44, 107, '#fffdf6', stroke, 4) +
-          circle(x, 81, 18, run ? tint(v) : '#efece1') +
-          text(x, 151, name) +
-          text(x, 174, run ? 'pH ≈ ' + fixed(v, 2) : '未点样', green)
         return [
-          frame(
-            202,
-            'pH 试纸对照及模型估计值',
-            strip(82, ['NaCl', 'Na₂CO₃', 'NaHCO₃'][salt], p) +
-              strip(238, 'NaCl 对照', 7) +
-              text(160, 196, '数值来自计算模型', gray, 12)
-          ),
+          scene('pH 试纸对照，' + (run ? '模型计算值 ' + fixed(p, 2) + '，对照 7.00' : '待点样'), {
+            salt,
+            run,
+            wet,
+            ph: p,
+            c1: tint(p),
+            c2: tint(7),
+          }),
           label('试纸处样品浓度', Number(C.toPrecision(3)) + ' mol/L'),
           !run
             ? '点样观察。变换浓度或试纸条件后需要重新点样。'
@@ -1270,18 +1004,12 @@ function setupChemistryPractical(el, index, saved = labLog(index).live, replacin
           '#1943a8',
           '#113797',
         ][drop]
-        const fig = frame(
-          195,
-          '左管加水对照，右管加入氨水，第 ' + drop + ' 阶段',
-          text(80, 21, '加水对照') +
-            text(240, 21, '氨水') +
-            tube(80, '浅蓝色', '#b4dcee', '', 53 + drop * 5) +
-            tube(240, drop > 4 ? '蓝色加深' : '浅蓝色', tint, d ? '#58afe1' : '', 53 + drop * 5, d) +
-            text(80, 184, '无沉淀', green) +
-            text(240, 184, d ? '浅蓝色沉淀' : '无沉淀', green)
-        )
         return [
-          fig,
+          scene('左管加水对照，右管加入氨水，第 ' + drop + ' 阶段，' + (d ? '浅蓝色沉淀' : '无沉淀'), {
+            drop,
+            d,
+            tint,
+          }),
           label('氨水相对用量', drop + ' / 8') + label('铜的化合价', '+2'),
           !drop
             ? '起始两份均为硫酸铜溶液。先少量加入，再逐渐过量。'
@@ -1313,28 +1041,13 @@ function setupChemistryPractical(el, index, saved = labLog(index).live, replacin
         if (run && !liquid) water = true
         if (run && liquid === 1) salt = true
         const height = !run || liquid === 2 ? 0 : liquid ? 22 : 10
-        const fig = frame(
-          219,
-          '接收液与导管位置示意，接收后上方有机层高度为定性示意',
-          path('M41 37V77L13 149Q10 157 21 157H99Q110 157 107 149L79 77V37') +
-            path('M29 116H91L105 149Q108 155 99 155H20Q12 155 15 149Z', 'none', 0, '#f8e6b3') +
-            rect(35, 30, 50, 12, gray) +
-            path('M60 57V13H245V' + (dipped ? 125 : 59), ink, 6) +
-            path('M60 57V13H245V' + (dipped ? 125 : 59), 'white', 3) +
-            text(67, 105, '酯化液') +
-            path('M193 61V161H299V61') +
-            rect(194, 105, 104, 55, clear) +
-            (height ? rect(194, 105 - height, 104, height, gold) : '') +
-            (dipped ? path('M245 103V126', orange, 4) : run ? circle(245, 70, 4, green) : '') +
-            (run && liquid === 1 ? bubbles(241, 157, 5) : '') +
-            arrow(124, 36, 173, 36) +
-            text(149, 58, '馏出物', gray, 13) +
-            text(57, 184, '反应端') +
-            text(246, 184, ['水', '饱和碳酸钠', '强碱处理'][liquid]) +
-            text(160, 211, '有机层以淡黄色标示 · 实际为无色', gray, 13)
-        )
         return [
-          fig,
+          scene(
+            '接收装置，导管末端' +
+              (dipped ? '浸入液体' : '高于液面') +
+              (height ? '，上方有机层高度为定性示意' : ''),
+            { liquid, dipped, height, run }
+          ),
           label('管口位置', dipped ? '低于液面，有倒吸风险' : '液面上方') +
             label('上层油状液体', !run ? '待观察' : ['可见', '较多', '明显减少或消失'][liquid]),
           dipped
@@ -1380,16 +1093,7 @@ function setupChemistryPractical(el, index, saved = labLog(index).live, replacin
         if (heated && !acid) positive = true
         if (heated && acid) negative = true
         return [
-          tubePair(
-            added ? '乙醛样品' : '新制试剂',
-            added ? '乙醇样品' : '新制试剂',
-            a,
-            b,
-            interfere ? blue : clear,
-            interfere ? blue : clear,
-            interfere ? '' : heated ? '#b4472d' : '#4fa9e0',
-            interfere ? '' : heated ? '#343337' : '#4fa9e0'
-          ),
+          scene('新制氢氧化铜，甲' + a + '，乙' + b, { added, heated, interfere, a, b }),
           label('反应环境', interfere ? '酸过量' : '碱性') + label('条件', heated ? '已加热' : '未加热'),
           !added
             ? '初始两管均为蓝色悬浊液，分开比较乙醛与乙醇。'
@@ -1442,28 +1146,18 @@ function setupChemistryPractical(el, index, saved = labLog(index).live, replacin
         const a = !i2 ? '待检验' : starch ? '显蓝色' : '不显蓝色'
         const b = !copper ? '待检验' : !neutral ? '余酸干扰' : sugar ? '砖红色沉淀' : '无砖红色沉淀'
         if (cold && i2 && neutral && copper) seen.add(time)
-        const img = cold
-          ? tubePair(
-              '检验淀粉',
-              '检验还原糖',
-              a,
-              b,
-              i2 ? (starch ? '#233e81' : gold) : clear,
-              copper && !neutral ? blue : clear,
-              '',
-              copper && neutral ? (sugar ? '#bd522d' : '#383e3e') : ''
-            )
-          : frame(
-              193,
-              '水解样品冷却后分别检验淀粉和还原糖',
-              beaker(68, '酸性水解液', '#e7e8db', 70) +
-                path('M119 94H162V44H207M162 94V132H207', gray) +
-                text(259, 49, '甲 · 碘液') +
-                text(259, 137, '乙 · 铜试剂') +
-                text(216, 93, '冷却分样', green)
-            )
         return [
-          img,
+          scene(cold ? '水解液，甲' + a + '，乙' + b : '水解样品冷却后分成两份检验', {
+            time,
+            cold,
+            i2,
+            neutral,
+            copper,
+            starch,
+            sugar,
+            a,
+            b,
+          }),
           label('乙的酸碱条件', !cold ? '未分样' : neutral ? '已调至碱性' : '酸性') +
             label('有效对照时刻', seen.size + ' / 3'),
           !cold

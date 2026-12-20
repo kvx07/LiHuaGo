@@ -26,6 +26,12 @@ CHECKS=r"""([first,last,steps])=>{
      for(const s of el.querySelectorAll('.cp-figure svg,.ph-figure svg')){
        if(!s.getAttribute('aria-label')||/NaN|Infinity|undefined| (?:height|width|r)="-\d/.test(s.outerHTML))fail('invalid picture')
        if(!s.hasAttribute('data-pxf'))fail('picture not pixel-styled')
+       {
+         if(!s.hasAttribute('data-ink'))fail('missing original artwork')
+         if(!s.closest('.ph-plot')&&s.dataset.bench!==String(i))fail('wrong apparatus')
+         const b=s.getBBox(),v=s.viewBox.baseVal
+         if(b.x<v.x-.5||b.y<v.y-.5||b.x+b.width>v.x+v.width+.5||b.y+b.height>v.y+v.height+.5)fail('cropped shape '+[b.x,b.y,b.width,b.height].map(t=>t.toFixed(1)).join(','))
+       }
        const frame=s.getBoundingClientRect()
        const labels=Array.from(s.querySelectorAll('text'),t=>[t.textContent,t.getBoundingClientRect()])
        const tolerance=frame.width/s.viewBox.baseVal.width
@@ -58,6 +64,16 @@ CHECKS=r"""([first,last,steps])=>{
    }
    const mixed=choices.map(opts=>[opts[0],opts.at(-1)])
    if(i===2)mixed.splice(0,3,...choices.slice(0,3))
+   if(i===19)mixed.splice(0,4,...choices)
+   if(i===26){
+     const cases=choices[0].flatMap(c=>choices[1].flatMap(t=>choices[2].map(cat=>[c,t,cat])))
+     const configure=values=>inputs.forEach((o,i)=>adjust(o,values[i]))
+     for(const reference of cases){
+       configure(reference)
+       el.querySelector('[data-op=record]').click()
+       for(const current of cases){configure(current);check()}
+     }
+   }
    function corners(j){
      if(j===inputs.length){check();return}
      for(const v of mixed[j]){adjust(inputs[j],v);corners(j+1)}

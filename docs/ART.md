@@ -20,6 +20,7 @@
 | `guide-art.js`、`guide-sketch-*.js` | 501 条手册题图。`guideSteps` 接收题图、解析各自的说明和一个按作答状态绘制的函数 |
 | `solution-figures.js`、`work-*.js` | 闯关题的条件图和解题分步图。答前、限时卷和打印题单只调用第 0 幅，提交后可以对照各步 |
 | `exam-*.js`、`ink-sky.js` | `examFigure` 按原卷题号登记题设和分步解析。保留原图索引，手工绘制受力图、轨道、读数与图线 |
+| `bench-ink.js`、`bench-physics-*.js`、`bench-chemistry-*.js` | 39 个实验的仪器图。测量模型在 `practicals-*.js` 内，操作、读数、绘图和记录共用同一组变量 |
 | `notepad.js` | 放大、标注、草稿和晶胞位点分层。位置按钮只突出显示该类粒子 |
 | `pixel-art.js`、`pixel-art.css` | 保持原图的视口、包装、文字、标注顺序。给通用图设置浅底、局部棱边和短标签字体 |
 
@@ -41,7 +42,9 @@ python3 tools/voyage.py
 python3 tools/pairs.py
 python3 tools/cases.py
 python3 tools/archive.py
+node tools/check_benches.mjs
 python3 tools/check_lab_art.py
+python3 tools/bench_evidence.py
 python3 tools/check_probes.py
 ```
 
@@ -49,6 +52,7 @@ python3 tools/check_probes.py
 - `exam_figures.py` 检查已登记的真题分步图。覆盖题设与解析分离、研读切换、速练与交卷复盘等路径。
 - `figure_audit.py` 在 300 和 480 像素容器中检查原始视图、答后图及对照状态，覆盖文本相交、图形越界、无效颜色与重复渲染。静态图源包括手册、课程、闯关、真题对读、综合题各步与真题示意图。
 - 启动 `python3 -m http.server --bind 127.0.0.1 --directory docs 3123` 后，可另运行 `CHROMIUM=/usr/bin/chromium python3 tools/check_pixel_figures.py`、`check_pixel_render.py` 和 `check_pixel_perf.py` 复核原图标签、尺寸与转换开销。
+- `check_lab_art.py` 检查全部 39 项实验，包含参数端点、操作序列、反应速率的全部 324 种对照组合和油膜计数的全部设置。`bench_evidence.py` 从绘图刻度和表针反读容量瓶、滴定、气泡误差与电流方向，并检查分子模型的拖动、轻点放大和进度恢复。
 - 实验与交互探针另做逐状态检查。草稿叠加层、首页动景、传送带实时模拟和界面图标各自渲染。
 
 版式和程序检查不能证明每个科学结论或原题转绘都正确。改动读数、装置、角度和符号时应回看对应题干、原卷及解答，并复核小屏截图。

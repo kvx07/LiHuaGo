@@ -3,11 +3,24 @@ import vm from 'node:vm'
 import assert from 'node:assert/strict'
 // Read the same experiment definitions through the instrument setup boundary.
 // In production the numerical answers stay inside the model closure.
-const source = readFileSync(new URL('../docs/practicals-physics.js', import.meta.url), 'utf8')
+const read = (file) => readFileSync(new URL('../docs/' + file, import.meta.url), 'utf8')
+const diagrams = [
+  ...read('dev.html').matchAll(/<script src="(bench-(?:ink|physics[a-z-]*)\.js)"><\/script>/g),
+].map((m) => m[1])
+const source = [
+  'diagram-kit.js',
+  'illustration.js',
+  'ink-machines.js',
+  'ink-lab.js',
+  ...diagrams,
+  'practicals-physics.js',
+]
+  .map(read)
+  .join('\n;\n')
 const window = {}
 vm.runInNewContext(
   source.replace('window.setupPhysicsPractical =', 'window.readBench = labs; window.setupPhysicsPractical ='),
-  { window }
+  { window, handlers: {}, esc: (s) => String(s) }
 )
 const labs = window.readBench
 assert.equal(labs.length, 21)
