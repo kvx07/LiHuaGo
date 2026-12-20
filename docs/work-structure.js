@@ -7130,4 +7130,937 @@
       281
     )
   }
+
+  // Celsius values are labelled separately from the absolute scales.
+  // Indicator bars start at a stated zero, avoiding a truncated comparison.
+  function probePlate(x, y, h, fraction, value, kind = 'clay') {
+    const level = h * fraction,
+      bottom = y + h
+    const [border, dark, fill, bright, gloss] = pal(kind)
+    return group(
+      panel(x - 18, y - 7, 36, h + 30, 'slate', 4) +
+        crisp(
+          chip(x - 13, y - 3, 26, h + 20, '#e9f4e9') +
+            r(x - 7, y, 11, h + 6, ink) +
+            r(x - 6, y + 1, 9, h + 6, '#adcbc4') +
+            r(x - 6, bottom - level, 9, level + 9, dark) +
+            r(x - 5, bottom - level, 6, level + 9, fill) +
+            r(x - 5, bottom - level, 2, level + 9, gloss) +
+            r(x - 8, bottom - level, 13, 1.5, border) +
+            rep(11, (k) => r(x + 4, bottom - (k * h) / 10, k % 5 ? 4 : 8, 1, edge))
+        ) +
+        o(x - 1.5, bottom + 9, 7.4, bright, border, 1.6) +
+        dot(x - 3.6, bottom + 6, 2.1, gloss) +
+        (value ? txt(x, bottom + 45, value, ink, 15) : ''),
+      'data-level="' + fraction + '"'
+    )
+  }
+
+  {
+    function grain(x, y, size) {
+      return group(
+        g(
+          x,
+          y,
+          rep(13, (j) => ball(...xy(0, 0, 17, (360 * j) / 13), 4, 'sand')) +
+            ball(0, 0, 16, 'ochre') +
+            crisp(
+              rep(8, (j) => r(-10 + ((j * 7) % 17), -8 + ((j * 6) % 14), 3, 2, j % 3 ? '#a86936' : '#f7e9a7'))
+            ),
+          0,
+          size / 20
+        ),
+        'data-grain-r="' + size + '"'
+      )
+    }
+    function microscope(x, y) {
+      return (
+        o(x, y, 73, ink, ink, 2) +
+        o(x, y, 69, '#85b3b4', honey, 2) +
+        o(x, y, 63, '#ddf3e9', ink, 2) +
+        rep(4, (k) => screw(...xy(x, y, 67, 45 + 90 * k))) +
+        rep(21, (k) => {
+          const [u, v] = xy(x, y, 18 + ((17 * k) % 42), k * 86)
+          return crisp(r(u, v, 2, 2, '#87aeb1'))
+        })
+      )
+    }
+    // Dashes connect observations. One sample displacement is not the
+    // travelled path, nor does it determine the size of random fluctuations.
+    function log(x, y, points, rad = 10) {
+      const [endX, endY] = points[points.length - 1]
+      return (
+        microscope(x, y) +
+        g(
+          x,
+          y,
+          points.map(([u, v], j) => (j ? dash(...points[j - 1], u, v, teal, 1.9, '4 3') : '')).join('') +
+            points
+              .map(([u, v], j) =>
+                group(o(u, v, 4, j ? teal : brick, ivory, 1.3), 'data-observation="' + j + '"')
+              )
+              .join('') +
+            grain(endX, endY, rad)
+        )
+      )
+    }
+    function impacts(x, y, reverse = false) {
+      const dirs = reverse ? [18, 48, 90, 121, 155, 232, 293, 341] : [14, 76, 132, 158, 190, 227, 260, 324]
+      return (
+        rep(dirs.length, (k) => {
+          const at = (d) => xy(x, y, d, dirs[k]),
+            z = [7, 6, 7, 6, 6, 7, 6, 6][k]
+          return ball(...at(64), z, 'azure') + arrow(...at(55), ...at(29), blue, 1.9, 7)
+        }) + grain(x, y, 25)
+      )
+    }
+    function field(i) {
+      if (i < 2)
+        return (
+          txt(180, 24, i ? '取颗粒周围的两个短暂片段' : '取同一个悬浮颗粒的两组连续记录') +
+          rep(2, (j) => {
+            const x = 90 + j * 180
+            return (
+              (i
+                ? impacts(x, 119, j)
+                : log(
+                    x,
+                    119,
+                    j
+                      ? [
+                          [19, 6],
+                          [5, 26],
+                          [14, 43],
+                          [-17, 28],
+                          [-9, 12],
+                          [-24, -4],
+                          [-5, -8],
+                          [12, -33],
+                        ]
+                      : [
+                          [-30, -4],
+                          [-47, -24],
+                          [-11, -18],
+                          [1, -44],
+                          [13, -22],
+                          [40, -8],
+                          [24, -6],
+                          [19, 6],
+                        ]
+                  )) + txt(x, 222, j ? (i ? '后一瞬间' : '后一段') : i ? '前一瞬间' : '前一段', edge)
+            )
+          }) +
+          split(180, 39, 213) +
+          txt(
+            180,
+            253,
+            i ? '蓝球表示周围液体分子，图中大小不按比例' : '红点为各段起点，等时记录，虚线只表示先后',
+            pine,
+            14
+          )
+        )
+      if (i === 2)
+        return (
+          txt(180, 24, '一对分子　右侧分子受力随间距而变') +
+          rep(3, (j) => {
+            const y = 71 + 60 * j,
+              x = [90, 116, 154][j]
+            return (
+              ball(32, y, 14, 'azure') +
+              ball(x, y, 14, 'azure') +
+              dim(32, y + 20, x, y + 20) +
+              (j === 1 ? '' : arrow(x + (j ? -15 : 15), y, x + (j ? -49 : 49), y, j ? teal : brick, 2.7, 9)) +
+              txt(
+                250,
+                y + 5,
+                ['小于 r₀　斥力占优', '等于 r₀　合力为零', '大于 r₀　引力占优'][j],
+                j ? pine : brick,
+                15
+              )
+            )
+          }) +
+          txt(180, 253, '从两边靠近平衡距离，分子势能都减小', edge, 14)
+        )
+      const iceGrid = (cx, crystal) =>
+        rep(8, (j) => {
+          const pos = crystal
+            ? [
+                [0, -34],
+                [29, -17],
+                [29, 17],
+                [0, 34],
+                [-29, 17],
+                [-29, -17],
+                [0, 0],
+                [-55, 0],
+              ]
+            : [
+                [-36, -18],
+                [-18, 29],
+                [32, -20],
+                [-2, 0],
+                [7, 34],
+                [25, 8],
+                [-30, 7],
+                [-7, -28],
+              ]
+          const [x, y] = pos[j]
+          return ball(cx + x, 112 + y, 10, 'azure')
+        })
+      return (
+        txt(180, 24, '通常大气压下，冰在熔点熔化') +
+        rep(2, (j) => {
+          const x = 89 + j * 182
+          return (
+            lightTable(x - 80, 48, 160, 129) +
+            iceGrid(x, j === 0) +
+            txt(x, 206, j ? '水　0 ℃' : '冰　0 ℃', edge)
+          )
+        }) +
+        txt(180, 246, '相同个数的分子，排列改变，内能增加', pine, 15)
+      )
+    }
+    fieldFigure(
+      'P23-1',
+      '从悬浮颗粒的运动到分子间的作用',
+      '显微镜跟踪的是悬浮颗粒。相邻两点的间隔时间相同，连线只显示位移，无法还原这段时间内的真实路程。',
+      field,
+      [
+        ['等时记录'],
+        [
+          '碰撞起因',
+          '液体分子在做无规则热运动。很短时间内，来自不同方向的撞击效果不平衡，颗粒的运动状态随之改变。两幅为碰撞示意，微粒和液体分子的实际尺度相差很大。',
+        ],
+        [
+          '距离与势能',
+          tex`取其中一对分子，$r_0$ 是平衡距离。从较远处靠近或从较近处分开，直到 $r_0$ 的过程中，合分子力做正功，分子势能减小。$r_0$ 处势能最低。`,
+        ],
+        [
+          '熔化与内能',
+          '把大量分子放在一起看，内能同时包括热运动的动能和分子势能。冰熔化时温度不变，分子的平均平动动能不变。吸热使分子排列和相互作用情况改变，内能增大。小球只示意有序程度。',
+        ],
+      ],
+      270
+    )
+
+    workFigure(
+      'P23-1_0',
+      '显微镜跟踪水中的一粒花粉。红点是较早记录的位置，花粉标记末次记录。',
+      (i) => {
+        const path = [
+          [-41, -21],
+          [-10, -30],
+          [-15, -2],
+          [-38, 8],
+          [-15, 18],
+          [6, -6],
+          [31, 1],
+          [40, 20],
+          [14, 33],
+        ]
+        return (
+          txt(180, 25, '水中的花粉颗粒　显微镜位置记录') +
+          log(94, 126, path, 13) +
+          (i === 2 ? impacts(268, 126) : readerList(i)) +
+          txt(
+            180,
+            235,
+            [
+              '为什么不停地改变运动状态？',
+              '虚线连接采样点，无法给出实际路径',
+              '液体分子的撞击不平衡，图中大小不按比例',
+            ][i],
+            i === 2 ? pine : edge,
+            14
+          )
+        )
+      },
+      [
+        [
+          '认清观察对象',
+          '花粉颗粒比单个水分子大得多。这里标出的是同一个颗粒在不同时间的位置，无法直接看到周围水分子的运动。',
+        ],
+        [
+          '放大颗粒周围',
+          '右图蓝球代表水分子。它们从各方向撞击花粉颗粒，短时间内撞击效果未必抵消。颗粒的布朗运动间接反映了水分子的热运动。',
+        ],
+      ],
+      251
+    )
+    function readerList(i) {
+      return (
+        ball(204, 68, 7, 'ochre') +
+        txt(279, 74, '花粉颗粒') +
+        dot(204, 113, 5, brick) +
+        txt(279, 118, '起点') +
+        dash(192, 155, 217, 155, teal, 2) +
+        txt(279, 160, '记录顺序') +
+        (i ? txt(270, 196, '颗粒含大量分子', brick, 14) : '')
+      )
+    }
+
+    workFigure(
+      'P23-1_1',
+      '一定量的理想气体从 27 ℃ 升温到 127 ℃，比较分子的平均平动动能。',
+      (i) => {
+        return (
+          txt(180, 24, '取 0 ℃ ＝ 273 K') +
+          rep(2, (j) => {
+            const x = 90 + 180 * j,
+              T = j ? 400 : 300
+            return (
+              probePlate(x - 31, 53, 109, T / 500, '', j ? 'clay' : 'azure') +
+              txt(x + 34, 85, j ? '127 ℃' : '27 ℃') +
+              txt(x + 34, 133, i ? T + ' K' : '？ K', i ? pine : edge, 16) +
+              txt(x, 209, j ? '升温后' : '升温前', edge)
+            )
+          }) +
+          arrow(150, 112, 210, 112, teal, 2.3) +
+          txt(
+            180,
+            242,
+            i === 2
+              ? '相对增加量 ＝ (400 − 300) ÷ 300 ≈ 33.3%'
+              : i === 1
+                ? '平均平动动能与热力学温度成正比'
+                : '两支温标的图示量程均为 0 至 500 K',
+            i === 2 ? brick : pine,
+            14
+          )
+        )
+      },
+      [
+        [
+          '换成开尔文',
+          tex`按题给近似，$27\ ^\circ\mathrm C=300\ \mathrm K$，$127\ ^\circ\mathrm C=400\ \mathrm K$。平均平动动能之比等于绝对温度之比。`,
+        ],
+        [
+          '求增幅',
+          tex`以原来的平均平动动能作分母，相对增加量为 $\dfrac{400-300}{300}\times100\%\approx33.3\%$。`,
+        ],
+      ],
+      260
+    )
+
+    function steps(i) {
+      if (!i)
+        return (
+          txt(180, 23, '两分子连续靠近　功的单位为 10⁻²¹ J') +
+          rep(3, (j) => {
+            const y = 61 + j * 63,
+              d = [119, 81, 52][j]
+            return (
+              ball(26, y, 14, 'azure') +
+              ball(26 + d, y, 14, 'azure') +
+              (j === 0 ? p('M65 53l-5 16m10-16l-5 16', edge, 1.6) : dim(26, y, 26 + d, y)) +
+              txt(
+                244,
+                y + 5,
+                ['无穷远　势能为零', '到 r₀　分子力做功 ＋5', '再靠近　克服分子力做功 3'][j],
+                edge,
+                14
+              )
+            )
+          }) +
+          txt(180, 242, '上图只表示位置的先后，间距未按比例', pine, 14)
+        )
+      const levels = [0, -5, -2],
+        x = (j) => 56 + j * 120,
+        y = (U) => 59 - U * 25
+      return (
+        txt(180, 23, '分子势能　单位 10⁻²¹ J') +
+        rep(i + 1, (j) => {
+          const a = x(j),
+            b = y(levels[j])
+          return group(
+            l(a - 35, b, a + 35, b, j ? teal : edge, 3.4) +
+              txt(a, b - 11, String(levels[j]).replace('-', '−'), j ? pine : edge, 16) +
+              txt(a, 222, ['无穷远', '平衡距离', '末态'][j], edge) +
+              (!j ? '' : arrow(a - 81, y(levels[j - 1]), a - 39, b, j === 1 ? teal : brick, 2.7, 9)),
+            'data-potential="' + levels[j] + '"'
+          )
+        }) +
+        txt(
+          180,
+          254,
+          i === 1 ? '第一段分子力做正功，势能减少 5' : '第二段分子力做负功，势能回升 3',
+          i === 1 ? pine : brick,
+          15
+        )
+      )
+    }
+    workFigure(
+      'P23-1_2',
+      '一对分子从无穷远靠近到平衡距离，再继续靠近。由两段做功求末态势能。',
+      steps,
+      [
+        [
+          '先降低',
+          tex`从无穷远到 $r_0$，分子力做功 $+5\times10^{-21}\ \mathrm J$。由 $W=-\Delta E_\mathrm p$，势能从零降低到 $-5\times10^{-21}\ \mathrm J$。`,
+        ],
+        [
+          '再升高',
+          tex`“克服分子力做功 3”表示第二段分子力做功为负。势能增加 $3\times10^{-21}\ \mathrm J$，末态势能为 $(-5+3)\times10^{-21}\ \mathrm J$。`,
+        ],
+      ],
+      271
+    )
+
+    // The curve is magnified near the potential minimum. The broken
+    // abscissa omits distant separations, with a common vertical scale.
+    function pairArc(i) {
+      const potential = (x) => (x ** -6 - 1) ** 2 - 1,
+        initial = potential(8)
+      const turn = (1 + Math.sqrt(1 + initial)) ** (-1 / 6)
+      const y = (u) => 72 - u * 108
+      const x = (q) => 43 + (q - 0.87) * 215,
+        far = (q) => 291 + (q - 7.8) * 107
+      const fn = (q) => [x(q), y(potential(q))],
+        rhs = (q) => [far(q), y(potential(q))]
+      const min = x(1)
+      return (
+        txt(180, 22, '一对分子从远处静止释放，向左读图') +
+        arrow(35, 200, 35, 34, ink, 1.55, 7) +
+        txt(19, 48, '势能', edge, 14) +
+        l(35, 200, 263, 200, ink, 1.5) +
+        arrow(281, 200, 339, 200, ink, 1.55, 7) +
+        p('M265 205l6-10m0 10l6-10', ink, 1.65) +
+        rep(2, (j) => l(j ? 282 : 35, y(initial), j ? 329 : 261, y(initial), i ? plum : line, 1.55, '5 4')) +
+        curve(fn, 0.882, 1.88, gray, 2.4, 180) +
+        curve(rhs, 7.76, 8.1, gray, 2.4) +
+        o(...rhs(8), 4, ivory, brick, 1.7) +
+        txt(far(8), 54, '初态', edge, 14) +
+        dash(min, 180, min, 201, edge, 1.5) +
+        txt(min, 222, 'r₀', edge, 16) +
+        txt(338, 222, 'r', edge) +
+        (i
+          ? txt(185, 56, '总能量', plum, 14) +
+            (i < 3
+              ? curve(fn, 1, 1.88, teal, 3.1, 135) + arrow(235, 116, 133, 116, teal, 2.25)
+              : curve(fn, turn, 1, brick, 3.1, 75) + o(...fn(turn), 5, ivory, brick, 2.4)) +
+            (i === 2 ? dim(min, y(initial), min, y(-1), brick) + txt(177, 158, '总动能最大', brick, 16) : '')
+          : '') +
+        txt(
+          180,
+          252,
+          [
+            '横轴断口略去一段较远的间距',
+            '引力占优，靠近时势能减小，总动能增加',
+            '平衡距离处分子势能最低',
+            '斥力占优，继续靠近时总动能减至零',
+          ][i],
+          i === 3 ? brick : pine,
+          14
+        )
+      )
+    }
+    workFigure(
+      'P23-1_3',
+      '两分子从远处静止释放。平衡距离处势能最低，继续靠近时势能陡升。',
+      pairArc,
+      [
+        [
+          '引力段',
+          tex`系统只有分子力做功，总动能与势能之和守恒。在 $r>r_0$ 的靠近过程中，分子力做正功，曲线向左下方延伸，势能降低。`,
+        ],
+        [
+          '越过最低点',
+          tex`在 $r=r_0$ 处势能最小。能量水平线到曲线的竖直距离最大，因此总动能最大。合力为零的瞬间，速度仍然不为零。`,
+        ],
+        [
+          '找到转折点',
+          tex`在 $r<r_0$ 的继续靠近阶段，斥力占优，分子力做负功。左侧圆点标出首次最近距离。总动量为零，两个分子此刻都瞬时静止，势能恢复到初值。`,
+        ],
+      ],
+      268
+    )
+
+    function compareGrains(i) {
+      const large = [
+        [-19, -6],
+        [-16, 13],
+        [6, 19],
+        [-1, 7],
+        [13, -8],
+        [0, -6],
+        [-3, -15],
+      ]
+      const small = [
+        [-37, 17],
+        [-5, 13],
+        [-20, -25],
+        [1, -37],
+        [33, -13],
+        [2, -4],
+        [28, 25],
+      ]
+      return (
+        rep(2, (j) => {
+          const x = 90 + j * 180
+          return (
+            txt(x, 24, i === 2 ? (j ? '较高温度' : '较低温度') : j ? '乙　小颗粒' : '甲　大颗粒') +
+            (i === 2
+              ? microscope(x, 121) +
+                rep(9, (k) => {
+                  const dx = j
+                    ? [13, 11, 24, 14, 20, 11, 22, 16, 14][k]
+                    : [11, 12, 10, 13, 11, 10, 12, 12, 10][k]
+                  const a = k * 40 + 10,
+                    u = xy(x, 121, 38, a)
+                  const [px, py] = xy(
+                    ...u,
+                    dx,
+                    a +
+                      (j
+                        ? [135, 330, 145, 90, 60, 175, 65, 85, 30]
+                        : [135, 330, 145, 90, 110, 115, 65, 85, 30])[k]
+                  )
+                  return group(
+                    l(...u, px, py, teal, 2.4) + dot(...u, 2.9, brick) + grain(px, py, 7),
+                    'data-displacement="' + dx + '"'
+                  )
+                })
+              : log(x, 121, j ? small : large, j ? 7 : 15)) +
+            txt(x, 218, i === 2 ? '红点是起点' : '水温相同', edge)
+          )
+        }) +
+        split(180, 16, 213) +
+        txt(
+          180,
+          250,
+          i === 0
+            ? '乙的布朗运动较明显，虚线是等时记录'
+            : i === 1
+              ? '粒径不同，不能用运动强弱反推两杯水的温差'
+              : '同材质、同粒径，比较大量等时位移的平方均值',
+          pine,
+          14
+        )
+      )
+    }
+    workFigure(
+      'P23-1_4',
+      '两杯同温的水。乙杯中同材质的颗粒比较小，布朗运动更明显。',
+      compareGrains,
+      [
+        [
+          '排查干扰',
+          '两杯水温度相同，水分子的平均平动动能相同。颗粒大小会影响布朗运动的明显程度，不可据此判断乙杯水分子的平均平动动能更大。',
+        ],
+        [
+          '重做对照',
+          '保持颗粒材质、粒径和采样时间间隔相同。取同一批颗粒分置于两份不同温度的水中并恒温，排除对流。比较大量等时位移的平方平均值，减小偶然波动的影响。',
+        ],
+      ],
+      267
+    )
+  }
+
+  {
+    // A smooth outline on a square measuring frame. The same outline is
+    // scaled about its centre, keeping area ratios exact between trials.
+    function tray(x, y, w, h) {
+      return (
+        panel(x - 9, y - 9, w + 18, h + 18, 'sand', 5) +
+        crisp(
+          chip(x - 4, y - 4, w + 8, h + 8, ink) +
+            r(x, y, w, h, '#cceae8') +
+            r(x + 2, y + 1, w - 4, 2, white) +
+            r(x + 2, y + 3, 2, h - 7, ivory) +
+            r(x + 4, y + h - 3, w - 6, 2, '#68abc2') +
+            r(x + w - 3, y + 2, 2, h - 5, '#68abc2') +
+            rep(2, (k) => rep(2, (j) => screw(x - 5 + k * (w + 10), y - 5 + j * (h + 10))))
+        ) +
+        rep(34, (k) => dot(x + 6 + ((k * 97) % (w - 13)), y + 7 + ((k * 11) % (h - 15)), 1, '#6ea99f'))
+      )
+    }
+    function slick(cx, cy, scale, outer = false, excess = false) {
+      const outline =
+        'M-61 -2 C-65 -25 -48 -40 -31 -37 Q-21 -54 18 -44 ' +
+        'C36 -46 60 -26 53 -15 C71 5 52 38 33 35 Q11 58 -20 42 ' +
+        'C-43 53 -62 26 -54 14 Q-60 9 -61 -2Z'
+      const body =
+        p(
+          outline,
+          outer ? brick : '#925625',
+          outer ? 2 : 2.5,
+          outer ? (excess ? '#ffae78' : 'none') : '#ffdd85',
+          outer ? '5 4' : 'none'
+        ) +
+        (outer
+          ? ''
+          : p('M-54 -11 Q-50 -32 -34 -31 M-24 -36 Q-9 -44 14 -39', ivory, 3.5) +
+            p('M42 28 Q55 14 52 4 M6 41 L21 37', honey, 4) +
+            crisp(rep(7, (j) => r(-44 + 13 * j, 17 - ((3 * j * j) % 37), 4, 3, '#e59640'))))
+      return group(
+        g(cx, cy, body, 0, scale),
+        'data-oil-scale="' + scale + '" data-boundary="' + (outer ? 'outer' : 'actual') + '"'
+      )
+    }
+    function drop(x, y, z = 1, kind = 'azure') {
+      const [wall, dark, main, bright, gloss] = pal(kind)
+      return group(
+        g(
+          x,
+          y,
+          crisp(
+            f('M-1 -10h2v3h2v3h2v2h2v7h-2v2h-3v1h-5v-1h-2v-2h-2v-7h2v-2h2v-3h2Z', wall) +
+              r(-3, -4, 6, 10, dark) +
+              r(-5, -1, 10, 5, dark) +
+              r(-1, -7, 2, 3, dark) +
+              r(-4, 0, 7, 4, main) +
+              r(-2, -3, 4, 8, main) +
+              r(-3, -1, 4, 4, bright) +
+              r(-3, -1, 2, 2, gloss)
+          ),
+          0,
+          z
+        ),
+        'data-drop="' + kind + '"'
+      )
+    }
+    // Side elevations are magnified vertically. The spheres represent
+    // effective molecular diameters in the simplified school model.
+    function film(x, y, n, layers = 1, d = 18) {
+      return group(
+        panel(x - 6, y + 27, d * n + 12, 9, 'slate', 3) +
+          crisp(
+            r(x, y, d * n, 27, '#88c9da') +
+              r(x, y, d * n, 2, ink) +
+              r(x, y + 3, d * n, 3, '#cdffff') +
+              rep(n, (k) => r(x + 3 + k * d, y + 10 + (k % 3) * 4, 6, 2, '#a9e3e5'))
+          ) +
+          rep(n, (k) => rep(layers, (j) => ball(x + (k + 0.5) * d, y - (j + 0.5) * d, d / 2, 'ochre'))),
+        'data-layer-count="' + layers + '" data-column-count="' + n + '"'
+      )
+    }
+    function field(i) {
+      if (!i)
+        return (
+          txt(180, 22, '俯视水面　量出铺开后油膜的面积') +
+          tray(18, 55, 170, 145) +
+          slick(103, 127, 1.27) +
+          grid(23, 62, 160, 130, 10, 10, '#39696263') +
+          drop(274, 68, 2.3, 'azure') +
+          txt(274, 115, '一滴溶液') +
+          arrow(274, 125, 274, 150, edge, 2.1) +
+          txt(274, 173, '取纯油酸体积', brick, 14) +
+          txt(274, 197, '2 × 10⁻¹¹ m³', ink, 16) +
+          txt(180, 247, '本例测得油膜面积 S ＝ 0.04 m²', pine, 15)
+        )
+      if (i === 1)
+        return (
+          txt(180, 23, '侧视　把分子近似看成紧密排列的小球') +
+          txt(161, 74, '铺成单分子层', brick, 16) +
+          film(17, 139, 12, 1, 24) +
+          dim(316, 115, 316, 139, brick) +
+          txt(333, 134, 'd', brick, 18) +
+          txt(162, 201, '水面以下', blue, 14) +
+          txt(180, 245, '膜的体积 ≈ 面积 S × 一层的厚度 d', pine, 15)
+        )
+      if (i === 2)
+        return (
+          txt(180, 24, '截取铺开的一小段　厚度已放大') +
+          film(36, 106, 15) +
+          dim(315, 88, 315, 106, brick) +
+          txt(332, 102, 'd', brick, 17) +
+          txt(180, 181, 'd ≈ (2 × 10⁻¹¹ m³) ÷ (0.04 m²)', ink, 17) +
+          txt(180, 222, '＝ 5 × 10⁻¹⁰ m ＝ 0.5 nm', brick, 17)
+        )
+      return (
+        txt(180, 22, '同样多的纯油酸，局部重叠会怎样？') +
+        rep(2, (j) => {
+          const x = 92 + j * 176
+          return (
+            txt(x, 65, j ? '两层堆叠' : '紧密单层') +
+            film(x - (j ? 36 : 72), 136, j ? 4 : 8, j ? 2 : 1) +
+            txt(x, 205, j ? '覆盖面积较小' : '充分铺展', j ? brick : pine, 14)
+          )
+        }) +
+        split(180, 44, 214) +
+        txt(180, 248, '仍按单层计算，就会高估分子大小', brick, 15)
+      )
+    }
+    fieldFigure(
+      'P23-2',
+      '用薄膜的面积和厚度估算分子大小',
+      tex`一滴溶液中只有纯油酸的体积计入油膜。这里取 $V_{\text{纯}}=2\times10^{-11}\ \mathrm{m^3}$，铺展后量出膜的面积。左图只示意描边，方格未标比例。`,
+      field,
+      [
+        ['体积与面积'],
+        [
+          '从侧面看',
+          '设溶剂已经挥发，油酸分子紧密铺成一层。把油膜看成厚度近似均匀的薄片，这一层的厚度就能估计分子沿膜厚方向的大小。小球只表示等效尺寸。',
+        ],
+        [
+          '估算数量级',
+          tex`由 $d\approx V_{\text{纯}}/S$，体积单位 $\mathrm{m^3}$ 除以面积单位 $\mathrm{m^2}$，得到长度单位 $\mathrm m$。这次估计为 $0.5\ \mathrm{nm}$。`,
+        ],
+        [
+          '检验模型',
+          '比较同样多的分子。若没有充分铺展，部分区域形成多层，同样体积的油酸覆盖的面积就偏小。右图以两层为例，此时算出的是整片膜的厚度。',
+        ],
+      ],
+      265
+    )
+
+    workFigure(
+      'P23-2_0',
+      '黄区为实际油膜。描下的虚线在油膜边缘之外。',
+      (i) => {
+        return (
+          txt(180, 23, '水面俯视图　同一滴油酸溶液') +
+          tray(20, 54, 170, 145) +
+          slick(105, 126, 1.28, true, i > 0) +
+          slick(105, 126, 1) +
+          dash(240, 63, 307, 63, brick, 2.4, '6 4') +
+          txt(274, 88, '描出的边界', brick, 15) +
+          r(239, 111, 69, 9, '#ffdd85') +
+          txt(274, 144, '实际油膜') +
+          (i ? txt(274, 188, i === 1 ? '多算了外圈' : '分母偏大', brick, 15) : '') +
+          txt(
+            180,
+            244,
+            i === 2
+              ? '纯油酸体积不变，估计的直径偏小'
+              : i === 1
+                ? '描出的面积 S 比实际偏大'
+                : '由图中描边得到的直径会怎样？',
+            i === 2 ? brick : pine,
+            15
+          )
+        )
+      },
+      [
+        ['找出错圈部分', '虚线与油膜之间的橙色区域本来没有油酸，描边时却把它算进了面积。'],
+        [
+          '固定纯油酸体积',
+          tex`$d\approx\dfrac{V_{\text{纯}}}{S}$。同一滴中纯油酸的体积没有变，分母 $S$ 偏大，所以估计出的直径偏小。`,
+        ],
+      ],
+      261
+    )
+
+    workFigure(
+      'P23-2_1',
+      '五行十列共 50 滴溶液，合计 1.0 mL。油酸体积分数为 0.10%。',
+      (i) => {
+        return (
+          txt(180, 24, '油酸体积分数　0.10%') +
+          measure(46, 171, 40, 128, 1, 1.25, '', '#9dd9e3') +
+          txt(46, 201, '1.0 mL', edge) +
+          arrow(84, 117, 116, 117, teal, 2.6, 10) +
+          panel(127, 43, 215, 135, 'slate', 4) +
+          chip(132, 48, 205, 125, '#e7f3f3') +
+          rep(50, (k) =>
+            drop(143 + 20.3 * (k % 10), 65 + 23 * Math.floor(k / 10), 1, k === 49 && i ? 'ochre' : 'azure')
+          ) +
+          (i ? o(143 + 20.3 * 9, 157, 10.6, 'none', brick, 1.7) : '') +
+          txt(234, 201, i ? '每滴溶液 0.020 mL' : '50 滴溶液', i ? pine : edge) +
+          txt(
+            180,
+            242,
+            i === 2
+              ? '每滴纯油酸　0.020 × 0.001 ＝ 2.0 × 10⁻⁵ mL'
+              : i === 1
+                ? '先把总体积均分为 50 份'
+                : '每滴溶液中含多少纯油酸？',
+            i === 2 ? brick : ink,
+            14
+          )
+        )
+      },
+      [
+        [
+          '均分体积',
+          tex`按平均每滴估算。每滴溶液体积为 $\dfrac{1.0}{50}\ \mathrm{mL}=0.020\ \mathrm{mL}$。右下角只标出其中一滴，颜色不表示成分。`,
+        ],
+        [
+          '只取油酸',
+          tex`$0.10\%=0.001$。一滴中所含纯油酸体积为 $0.020\times0.001\ \mathrm{mL}=2.0\times10^{-5}\ \mathrm{mL}$。`,
+        ],
+      ],
+      260
+    )
+
+    function paper(i) {
+      const x = 17,
+        y = 55,
+        d = 5.3,
+        w = 40 * d,
+        h = 20 * d
+      return (
+        txt(180, 24, '纯油酸　0.00003 cm³') +
+        group(
+          panel(x - 7, y - 7, w + 14, h + 14, 'sand', 3) +
+            r(x, y, w, h, '#ffe19c') +
+            grid(x, y, w, h, d, d, '#ae8e54') +
+            rep(5, (j) => l(x + j * 10 * d, y, x + j * 10 * d, y + h, ink, 1.65)) +
+            rep(3, (j) => l(x, y + j * 10 * d, x + w, y + j * 10 * d, ink, 1.65)) +
+            (i ? r(x, y, d, d, brick) : ''),
+          'data-grid-columns="40" data-grid-rows="20"'
+        ) +
+        txt(123, 195, '800 格等面积重排', edge, 15) +
+        txt(296, 61, '一格放大', edge, 14) +
+        r(270, 80, 52, 52, '#ffe19c') +
+        p('M270 80h52v52h-52Z', ink, 1.7) +
+        dim(270, 143, 322, 143, brick) +
+        txt(296, 167, i ? '0.5 cm' : '5 mm', brick, 15) +
+        (i ? txt(296, 195, '0.25 cm²', ink, 15) : '') +
+        txt(
+          180,
+          234,
+          i === 2
+            ? '厚度　1.5 × 10⁻⁷ cm ＝ 1.5 nm'
+            : i === 1
+              ? '总面积　800 × 0.25 cm² ＝ 200 cm²'
+              : '方格描边后的总面积相当于 800 个完整小格',
+          i === 2 ? brick : pine,
+          14
+        )
+      )
+    }
+    workFigure(
+      'P23-2_2',
+      '把油膜面积等效拼成 40 列 20 行小格。每小格边长为 5 mm。',
+      paper,
+      [
+        [
+          '边长要平方',
+          tex`粗线将 800 格分成 8 块，每块 $10\times10$ 格。小格边长 $0.5\ \mathrm{cm}$，面积为 $0.25\ \mathrm{cm^2}$，所以 $S=200\ \mathrm{cm^2}$。`,
+        ],
+        [
+          '厘米换成纳米',
+          tex`$d=\dfrac{3.0\times10^{-5}}{200}\ \mathrm{cm}=1.5\times10^{-7}\ \mathrm{cm}$。再用 $1\ \mathrm{cm}=10^7\ \mathrm{nm}$ 换算。`,
+        ],
+      ],
+      251
+    )
+
+    function block(x, y, d) {
+      const top = d / 2
+      return group(
+        p(`M${x} ${y}h${d}v${d}h-${d}Z`, ink, 1.35, '#73cbd0') +
+          p(`M${x} ${y}l${top} -${top}h${d}l-${top} ${top}Z`, ink, 1.35, '#c5f2eb') +
+          p(`M${x + d} ${y}l${top} -${top}v${d}l-${top} ${top}Z`, ink, 1.35, '#3c8194') +
+          crisp(r(x + 2, y + 2, d - 4, 2, white) + r(x + 2, y + 2, 2, d * 0.5, '#b1fbf5')),
+        'data-cube-edge="' + d + '"'
+      )
+    }
+    function volume(i) {
+      const gas = i === 3
+      const packed = (x, y) =>
+        rep(3, (k) =>
+          rep(3, (j) => rep(3, (u) => block(x + 10 * (2 - k) + 20 * u, y - 10 * (2 - k) + 20 * (2 - j), 20)))
+        )
+      return (
+        txt(
+          180,
+          22,
+          gas
+            ? '低压气体　截取一个平面内的示意区域'
+            : i
+              ? '紧密排列的立方体模型'
+              : '液体　M ＝ 60 g/mol　ρ ＝ 0.8 g/cm³'
+        ) +
+        (gas
+          ? lightTable(16, 51, 328, 134) +
+            rep(5, (k) => block(59 + 51 * k, 95 + [4, 35, -17, 42, 10][k], 10)) +
+            txt(180, 216, '平均每个分子分到的空间包含大量空隙', brick, 15)
+          : packed(43, 95) +
+            arrow(144, 116, 191, 116, teal, 2.2, 10) +
+            block(223, 96, 58) +
+            dim(223, 166, 281, 166, brick) +
+            txt(252, 187, 'd', brick, 17) +
+            txt(83, 191, '局部放大', edge, 14) +
+            txt(
+              180,
+              221,
+              i === 0
+                ? '阿伏加德罗常数　6.0 × 10²³ mol⁻¹'
+                : i === 1
+                  ? '摩尔体积　75 cm³/mol'
+                  : '单个分子　1.25 × 10⁻²⁸ m³',
+              ink,
+              16
+            )) +
+        txt(
+          180,
+          251,
+          !i
+            ? '一个小立方体的边长约为多少？'
+            : i === 1
+              ? '把一摩尔液体的体积均分给所有分子'
+              : i === 2
+                ? '开立方　d ＝ 5.0 × 10⁻¹⁰ m'
+                : '只能据此估计分子间距的数量级',
+          i > 1 ? brick : pine,
+          15
+        )
+      )
+    }
+    workFigure(
+      'P23-2_3',
+      '按紧密堆积的小立方体估计液体分子边长，并考察气态情形。',
+      volume,
+      [
+        [
+          '从一摩尔到一个',
+          tex`$V_m=\dfrac M\rho=75\ \mathrm{cm^3/mol}$，以立方米为体积单位，单个分子平均占据体积为 $\dfrac{75\times10^{-6}}{6.0\times10^{23}}\ \mathrm{m^3}$。`,
+        ],
+        [
+          '体积开立方',
+          tex`小立方体边长满足 $d^3=1.25\times10^{-28}\ \mathrm{m^3}=125\times10^{-30}\ \mathrm{m^3}$，所以 $d=5.0\times10^{-10}\ \mathrm m$。`,
+        ],
+        [
+          '检查气态条件',
+          tex`低压气体的分子相距很远，$V_m/N_A$ 包含大量空隙。小方块示意分子所处的位置，不能把平均占据空间当成分子自身的体积。`,
+        ],
+      ],
+      267
+    )
+
+    workFigure(
+      'P23-2_4',
+      '同一溶液，一滴铺开到 240 cm²，另一次两滴总共铺开到 400 cm²。',
+      (i) => {
+        return (
+          rep(2, (j) => {
+            const x = 91 + 178 * j,
+              area = j ? 400 : 240
+            return (
+              rep(1 + j, (k) => drop(x + (k - j / 2) * 23, 24, 1.07)) +
+              tray(x - 71, 58, 142, 100) +
+              slick(x, 108, 0.76 * Math.sqrt(area / 240)) +
+              txt(x, 194, area + ' cm²', edge, 16) +
+              txt(x, 222, !i ? (j ? '两滴' : '一滴') : j ? '2V ÷ 400' : 'V ÷ 240', i ? pine : ink, 16)
+            )
+          }) +
+          split(180, 11, 222) +
+          txt(
+            180,
+            255,
+            !i
+              ? '两次按同样的单层模型估算'
+              : i === 1
+                ? 'V 表示一滴中纯油酸的体积，单位 cm³'
+                : '第二次与第一次之比　2 × 240 ÷ 400 ＝ 1.20',
+            i === 2 ? brick : pine,
+            14
+          )
+        )
+      },
+      [
+        [
+          '分开写厚度',
+          tex`第一片膜用一滴，第二片用两滴。取 $V$ 为每滴中纯油酸体积的数值，统一用厘米制，有 $d_1=V/240$，$d_2=2V/400$。`,
+        ],
+        [
+          '先约去体积',
+          tex`$\dfrac{d_2}{d_1}=\dfrac{2V/400}{V/240}=1.20$。两次估算不一致，应先检查铺展是否充分、膜是否为单层等条件。`,
+        ],
+      ],
+      272
+    )
+  }
 })()

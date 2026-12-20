@@ -323,8 +323,8 @@ const inkLab = (() => {
               p('M170 74l20 18m-20 0l20 -18', rust, 2.5) +
               t(180, 116, 'I → 0', brick, 14)
             : tag(180, 64, '已取走盐桥', brick, 13, 92, warm)) +
-        t(92, 149, show ? 'ZnSO₄ 溶液' : '溶液中有 ' + 'Zn²⁺', edge, 14) +
-        t(268, 149, show ? 'CuSO₄ 溶液' : '溶液中有 ' + cation, blue, 14) +
+        t(92, 149, show && !silver ? 'ZnSO₄ 溶液' : '溶液中有 Zn²⁺', edge, 14) +
+        t(268, 149, show && !silver ? 'CuSO₄ 溶液' : '溶液中有 ' + cation, blue, 14) +
         (electron
           ? arrow(86, 20, 139, 20, orange, 3) +
             arrow(214, 20, 267, 20, orange, 3) +

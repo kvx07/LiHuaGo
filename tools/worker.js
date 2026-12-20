@@ -6,18 +6,66 @@ const root = self.registration.scope
 const prefix = 'lihuago:' + new URL(root).pathname + ':'
 const name = prefix + source.version
 const paths = new Map(Object.entries(source.files).map(([url, sri]) => [new URL(url, root).href, sri]))
+// A previous release may already have the exact same teaching bundles or fonts.
+// Recheck the response bytes against the *new* release before reusing them.
+async function verifiedCopy(cache, previous, href, integrity) {
+  if (!previous || href === root) return false
+  try {
+    const response = await caches.match(href, { cacheName: previous })
+    if (!response?.ok || response.url !== href || response.type !== 'basic') return false
+    const bytes = await response.clone().arrayBuffer()
+    const hash = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes))
+    if ('sha256-' + btoa(String.fromCharCode(...hash)) !== integrity) return false
+    await cache.put(href, response)
+    return true
+  } catch {
+    return false
+  }
+}
+async function storeAsset(cache, previous, [href, integrity]) {
+  if (await verifiedCopy(cache, previous, href, integrity)) return
+  for (const delay of [0, 350, 1400]) {
+    if (delay) await new Promise((resolve) => setTimeout(resolve, delay))
+    try {
+      // First reuse the HTTP cache populated by the initial page load where
+      // possible. Bypass stale CDN/browser entries on a retry.
+      await cache.add(
+        new Request(href, {
+          integrity,
+          cache: delay || href === root ? 'reload' : 'default',
+          credentials: 'same-origin',
+        })
+      )
+      return
+    } catch (e) {
+      if (delay === 1400 || e.name === 'QuotaExceededError') throw e
+    }
+  }
+}
 self.addEventListener('install', (event) => {
   event.waitUntil(
     (async () => {
+      const previous = (await caches.keys()).find((key) => key.startsWith(prefix) && key !== name)
       const cache = await caches.open(name)
-      const requests = [...paths].map(
-        ([href, integrity]) => new Request(href, { integrity, cache: 'reload', credentials: 'same-origin' })
-      )
-      try {
-        await cache.addAll(requests)
-      } catch (e) {
+      const queue = paths.entries()
+      let failure
+      async function lane() {
+        while (!failure) {
+          const item = queue.next()
+          if (item.done) return
+          try {
+            await storeAsset(cache, previous, item.value)
+          } catch (error) {
+            failure = error
+          }
+        }
+      }
+      // Finish in-flight writes before discarding an incomplete release. The
+      // activated worker keeps serving its named cache throughout this step.
+      await Promise.all(Array.from({ length: 5 }, lane))
+      if (failure) {
         await caches.delete(name)
-        throw e
+        throw failure
       }
       await self.skipWaiting()
     })()

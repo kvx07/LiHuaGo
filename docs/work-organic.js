@@ -18,6 +18,7 @@
     blue,
     sea,
     brick,
+    rust,
     peach,
     warm,
     honey,
@@ -28,6 +29,7 @@
     p,
     l,
     o,
+    ellipse,
     g,
     f,
     crisp,
@@ -49,7 +51,22 @@
     split,
   } = islandInk
   const { coast, cart, crate } = inkMachines
-  const { beaker, vessel, tube, conical, bubbles, sediment, droplet, glass, rim, clear } = inkLab
+  const {
+    beaker,
+    vessel,
+    tube,
+    conical,
+    volumetric,
+    bubbles,
+    sediment,
+    burette,
+    droplet,
+    colors,
+    glass,
+    rim,
+    clear,
+    shade,
+  } = inkLab
   const { polygon, skeleton, ring, bond, species } = inkBonds
   const paper = '#f5faf7',
     night = '#143741'
@@ -8082,6 +8099,1058 @@
         ],
       ],
       255
+    )
+  }
+
+  // C25-1. U-shaped drying or absorption tubes. Pellet colours represent
+  // uncoloured packing. Endcaps, not the reagents, identify the stations.
+  {
+    function trap(x, y, hue = 'slate', packed = true, k = 1) {
+      return g(
+        x,
+        y,
+        crisp(
+          rep(2, (j) => r(j ? 18 : -46, -6, 28, 8, glass) + r(j ? 20 : -46, -4, 26, 4, clear)) +
+            rep(2, (j) => r((j ? 22 : -22) - 4, -4, 8, 12, glass) + r((j ? 22 : -22) - 2, -4, 4, 12, clear)) +
+            rep(2, (j) => r(j ? 24 : -26, -4, 2, 4, clear)) +
+            f('M-34 2h24v44h20V2h24v55h-4v7h-6v4h-48v-4h-6v-7h-4Z', glass) +
+            f('M-32 3h20v46h24V3h20v53h-4v6h-6v4h-44v-4h-6v-6h-4Z', clear) +
+            rep(2, (j) => {
+              const a = j ? 22 : -22
+              return (
+                panel(a - 14, 0, 28, 11, hue) +
+                r(a - 4, -4, 8, 14, glass) +
+                r(a - 2, -4, 4, 14, clear) +
+                (packed ? rep(5, (n) => rep(2, (m) => ball(a - 5 + 9 * m, 18 + n * 8, 4.6, 'slate'))) : '') +
+                r(a - 9, 12, 2, 39, white) +
+                r(a + 8, 13, 1.4, 40, shade)
+              )
+            }) +
+            (packed ? rep(6, (j) => ball(-20 + j * 8, 59, 4.4, 'slate')) : '') +
+            r(-20, 62, 33, 1, white)
+        ),
+        0,
+        k
+      )
+    }
+    function train(i) {
+      if (!i)
+        return (
+          badge(180, 26, '称量的边界在哪里？', 210) +
+          rep(3, (j) => {
+            const x = 63 + 117 * j
+            return (
+              trap(x, 83, ['azure', 'jade', 'ochre'][j], true, 0.92) +
+              t(x, 184, ['干燥管', '称量管', '防护管'][j], ink, 14) +
+              (j < 2 ? arrow(x + 43, 81, x + 74, 81, teal, 2) : '')
+            )
+          }) +
+          arrow(18, 54, 152, 54, teal, 2) +
+          t(174, 59, '混合气流', edge, 14, 'start') +
+          t(180, 229, '只比较中间一支管的前后质量', pine, 14)
+        )
+      if (i === 1)
+        return (
+          badge(180, 26, '吸收管增重 0.91 g', 196) +
+          trap(90, 83, 'jade', true, 1.13) +
+          arrow(148, 125, 204, 125, teal, 2) +
+          t(225, 97, '水 0.03 g', blue, 15, 'start') +
+          t(225, 154, '其余为 CO₂', ink, 15, 'start') +
+          t(180, 200, '扣去水，才得到吸收的 CO₂ 质量', edge, 14) +
+          t(180, 234, '0.91 − 0.03 = 0.88 g', pine, 15)
+        )
+      return (
+        badge(180, 26, '从质量换成物质的量', 217) +
+        consoleFace(94, 49, 172, 46, 'jade') +
+        t(180, 78, 'CO₂  0.88 g', ivory, 16) +
+        arrow(180, 104, 180, 155, teal, 2.1) +
+        t(200, 134, '÷ 44 g/mol', edge, 14, 'start') +
+        consoleFace(94, 165, 172, 46, 'jade') +
+        t(180, 195, '0.020 mol', ivory, 16) +
+        t(180, 239, '若还要推算生成量，需确认没有漏收', pine, 14)
+      )
+    }
+    fieldFigure(
+      'C25-1',
+      '沿气路分清吸收管中增加的物质',
+      '沿气流方向看，前管除去干扰，中管吸收并称量，防护管阻挡外界水蒸气等进入。只把中管前后的质量差记为增重。',
+      train,
+      [
+        ['看三支管'],
+        [
+          '扣除干扰',
+          String.raw`若干燥不完全，称量管除了吸收 $\ce{CO2}$ 还吸收了 $0.03\,\mathrm{g}$ 水，应先把水扣除。`,
+        ],
+        [
+          '从质量换算',
+          String.raw`实际吸收的二氧化碳为 $0.88/44=0.020\,\mathrm{mol}$。只有定量吸收且没有漏失时，才能用它表示样品产生的全部二氧化碳。`,
+        ],
+      ],
+      258
+    )
+    workFigure(
+      'C25-1_0',
+      '混合气先经过待选装置，再进入碱石灰称量管',
+      (i) =>
+        badge(180, 25, '气流中有 CO₂、H₂O 和 N₂', 246) +
+        (i === 2
+          ? trap(88, 84, 'azure')
+          : consoleFace(46, 64, 84, 69, 'slate') + t(88, 108, '？', ivory, 23)) +
+        trap(272, 84, 'jade') +
+        arrow(137, 82, 223, 82, teal, 2.3) +
+        t(180, 61, i ? (i === 1 ? '需保留 CO₂' : 'CO₂、N₂') : '气流', edge, 14) +
+        t(88, 183, ['待选装置', '只需除水', '无水 CaCl₂'][i], ink, 15) +
+        t(272, 183, '碱石灰', ink, 15) +
+        t(
+          180,
+          226,
+          ['只用后管的增重测定 CO₂', '若前管也吸收 CO₂，称量管就会少收', '水留在前管，后管只吸收 CO₂'][i],
+          pine,
+          14
+        ),
+      [
+        [
+          '区分两种干扰',
+          String.raw`碱石灰能吸收 $\ce{CO2}$ 和水。若水进入后管，读数偏高。若前管先吸走 $\ce{CO2}$，读数又会偏低。`,
+        ],
+        [
+          '选择前管',
+          String.raw`在本题的混合气中，无水 $\ce{CaCl2}$ 能除水，又能让 $\ce{CO2}$ 通过。其他选项都可能提前消耗目标气体。`,
+        ],
+      ],
+      245
+    )
+    function carbonate(i) {
+      if (!i)
+        return (
+          badge(180, 26, '加足量酸，杂质不放出气体', 247) +
+          crate(86, 134, 112, 61, 'sand') +
+          label(86, 111, '2.50 g', ink, 16) +
+          arrow(154, 101, 218, 101, teal, 2.2) +
+          t(186, 84, 'CO₂', edge, 15) +
+          trap(272, 87, 'jade') +
+          t(86, 183, '含 CaCO₃', edge, 15) +
+          t(272, 183, '增重 0.88 g', edge, 15) +
+          t(180, 227, '已干燥并完全吸收，称量无干扰', pine, 14)
+        )
+      if (i === 1)
+        return (
+          badge(180, 26, '每 1 mol CaCO₃ 放出 1 mol CO₂', 273) +
+          rep(2, (j) => {
+            const x = 89 + 182 * j
+            return (
+              t(x, 74, j ? 'CaCO₃' : 'CO₂', ink, 16) +
+              t(x, 116, j ? '100 g/mol' : '44 g/mol', edge, 14) +
+              t(x, 161, '0.020 mol', teal, 15) +
+              t(x, 211, j ? '2.00 g' : '0.88 g', ink, 16)
+            )
+          }) +
+          arrow(142, 156, 218, 156, teal, 2) +
+          t(180, 236, '按碳原子守恒，两者的物质的量相等', pine, 14)
+        )
+      return (
+        badge(180, 26, '样品总质量 2.50 g', 188) +
+        panel(30, 84, 240, 36, 'jade') +
+        panel(270, 84, 60, 36, 'slate') +
+        label(150, 108, 'CaCO₃  2.00 g', ink, 15) +
+        arrow(300, 127, 300, 155, edge, 1.8) +
+        t(300, 178, '杂质 0.50 g', edge, 14) +
+        t(180, 223, '质量分数 2.00 ÷ 2.50 × 100% = 80%', pine, 14)
+      )
+    }
+    workFigure(
+      'C25-1_1',
+      '用吸收管的增重分析含碳酸钙的样品',
+      carbonate,
+      [
+        [
+          '由气体追到原料',
+          String.raw`吸收管只收到了 $\ce{CO2}$，其物质的量为 $0.88/44=0.020\,\mathrm{mol}$。每个 $\ce{CaCO3}$ 化学式单位仅含一个碳原子，原样就有同样多摩尔的碳酸钙。`,
+        ],
+        [
+          '再除样品总质量',
+          String.raw`碳酸钙质量为 $0.020\times100=2.00\,\mathrm{g}$。用它除以样品总质量 $2.50\,\mathrm{g}$，得 $80\%$。`,
+        ],
+      ],
+      256
+    )
+    workFigure(
+      'C25-1_2',
+      '水蒸气、二氧化碳和载气依次通过甲乙两管',
+      (i) =>
+        badge(180, 26, '先过甲，再过乙　载气不反应', 263) +
+        trap(82, 85, 'jade') +
+        trap(278, 85, 'azure') +
+        arrow(132, 83, 228, 83, teal, 2.1) +
+        t(180, 64, i ? '只剩载气' : '流向乙', edge, 14) +
+        t(82, 183, '甲　碱石灰', ink, 14) +
+        t(278, 183, '乙　无水 CaCl₂', ink, 14) +
+        (i
+          ? rep(2, (j) =>
+              t(
+                j ? 278 : 82,
+                216,
+                i === 1 ? (j ? '不增重' : '收到 CO₂ 和水') : j ? '水偏低' : 'CO₂ 偏高',
+                j ? blue : brick,
+                15
+              )
+            )
+          : '') +
+        t(
+          180,
+          255,
+          ['记录时把甲的增重全算成 CO₂', '甲已经吸尽两种气体，乙没有水可吸', '水的质量错记在 CO₂ 一栏'][i],
+          pine,
+          14
+        ),
+      [
+        [
+          '跟踪实际去向',
+          String.raw`根据题设，甲把 $\ce{CO2}$ 和水都截留了。乙即使能吸水，到达它的载气中也已没有水。`,
+        ],
+        [
+          '比较记录与真值',
+          String.raw`把甲的全部增重算给 $\ce{CO2}$，会多算水的质量。按乙的增重计算水，又会少算水。因此前者偏高，后者偏低。`,
+        ],
+      ],
+      274
+    )
+    function purge(i) {
+      if (i === 1)
+        return (
+          badge(180, 26, '反应前，称量管尚未接入', 236) +
+          t(69, 82, '除去 CO₂ 的空气', ink, 14) +
+          arrow(24, 113, 120, 113, teal, 2) +
+          tray(180, 116) +
+          arrow(238, 113, 333, 113, teal, 2) +
+          t(285, 82, '原有 CO₂', brick, 14) +
+          t(180, 196, '先置换原有空气', edge, 14) +
+          t(180, 235, '若原有 CO₂ 也被称量，读数会偏高', pine, 14)
+        )
+      if (i === 2)
+        return (
+          badge(180, 26, '反应结束后，气流仍向右', 245) +
+          tray(71, 119) +
+          arrow(133, 116, 224, 116, teal, 2.2) +
+          t(179, 97, '残留 CO₂', edge, 14) +
+          trap(277, 116, 'jade') +
+          t(72, 211, '前段管路', ink, 14) +
+          t(277, 211, '称量管', ink, 14) +
+          t(180, 249, '若立即停气，部分 CO₂ 留在前段', pine, 14)
+        )
+      return (
+        badge(180, 26, i ? '末端还要隔绝空气' : '测碳酸盐反应产生的 CO₂', 244) +
+        rep(3, (j) => {
+          const x = 64 + 116 * j
+          return (
+            trap(x, 95, ['azure', 'jade', 'ochre'][j], true, 0.93) +
+            t(x, 192, ['干燥管', '称量管', '防护管'][j], ink, 14) +
+            (j < 2 ? arrow(x + 46, 93, x + 72, 93, teal, 1.9) : '')
+          )
+        }) +
+        (i
+          ? t(301, 59, '外界水和 CO₂', brick, 14) + arrow(344, 68, 339, 88, brick, 2)
+          : t(179, 63, '反应前后都通入除去 CO₂ 的空气', edge, 14)) +
+        t(
+          180,
+          237,
+          i ? '防护管挡住外来物质，本身不称量' : '前一次在接入称量管之前，后一次在反应之后',
+          pine,
+          14
+        )
+      )
+    }
+    function tray(x, y) {
+      return g(
+        x,
+        y,
+        crisp(
+          r(-50, -16, 100, 32, glass) +
+            r(-48, -14, 96, 28, clear) +
+            r(-40, -13, 68, 2, white) +
+            r(-43, 9, 85, 2, rim) +
+            panel(-53, -19, 10, 38, 'slate') +
+            panel(43, -19, 10, 38, 'slate')
+        ) + rep(3, (j) => ball(-25 + j * 25, 0, 7, 'ochre'))
+      )
+    }
+    workFigure(
+      'C25-1_3',
+      '气路连接次序与反应前后两次通气',
+      purge,
+      [
+        [
+          '反应前置换空气',
+          String.raw`装置原有的空气也可能含 $\ce{CO2}$。先将它排出再接入称量管，能避免把背景中的 $\ce{CO2}$ 算进样品的结果。`,
+        ],
+        [
+          '反应后赶尽气体',
+          String.raw`反应结束不等于气体已全部到达称量管。继续通气是为了赶尽前段残留的 $\ce{CO2}$，省去这一步会使结果偏低。`,
+        ],
+        [
+          '核对防护管的位置',
+          String.raw`靠近大气的防护管阻挡外界 $\ce{CO2}$ 和水蒸气进入称量管。它吸收的物质不应计入称量。`,
+        ],
+      ],
+      268
+    )
+    function errors(i) {
+      if (!i)
+        return (
+          badge(180, 25, '干燥失效，还有气体滞留', 237) +
+          trap(96, 107, 'azure') +
+          trap(264, 107, 'jade') +
+          arrow(143, 105, 217, 105, teal, 2) +
+          droplet(181, 80, 'water', 1.1) +
+          t(180, 63, '有水通过', blue, 14) +
+          t(96, 204, '前段残留 CO₂', edge, 14) +
+          t(264, 204, '称量管吸收水', edge, 14) +
+          t(180, 244, '把增重全部用于计算样品中碳酸盐的含量', pine, 14)
+        )
+      if (i === 1)
+        return (
+          badge(180, 26, '先分别确定两种影响的方向', 257) +
+          t(180, 139, '应有的 CO₂ 质量', ink, 15) +
+          arrow(180, 113, 180, 71, brick, 2) +
+          t(200, 97, '多计水的质量', brick, 14, 'start') +
+          arrow(180, 156, 180, 199, blue, 2) +
+          t(161, 181, '少计残留 CO₂', blue, 14, 'end') +
+          t(180, 239, '箭头只表示偏差方向', edge, 14)
+        )
+      return (
+        badge(180, 26, '偏差 = 吸收水的质量 − 残留 CO₂ 质量', 316) +
+        rep(3, (j) => {
+          const y = 82 + j * 53
+          return (
+            t(30, y, '水', blue, 14, 'start') +
+            t(83, y, ['＞', '＝', '＜'][j], ink, 16) +
+            t(111, y, '残留 CO₂', edge, 14, 'start') +
+            arrow(185, y - 5, 232, y - 5, teal, 1.9) +
+            t(285, y, ['偏高', '无偏差', '偏低'][j], ink, 15)
+          )
+        }) +
+        t(180, 238, '两种质量都未知，无法判断净偏差的方向', pine, 14)
+      )
+    }
+    workFigure(
+      'C25-1_4',
+      '水进入称量管，同时部分二氧化碳留在前段',
+      errors,
+      [
+        [
+          '区分多计和漏计',
+          String.raw`水进入并留在称量管内，使读数增加。未进入称量管的 $\ce{CO2}$ 则使读数减少。`,
+        ],
+        [
+          '比较质量大小',
+          String.raw`实际增重 $=$ 应收 $\ce{CO2}$ 的质量 $+$ 吸入的水 $-$ 漏收的 $\ce{CO2}$。题目只给出两种影响同时存在，没有给出质量大小关系。`,
+        ],
+      ],
+      263
+    )
+  }
+
+  // C25-2. Volumes are the data. Flask silhouettes show which solution
+  // is being followed, not a scale drawing of their volumes.
+  {
+    function samplePair(volume, portion, fill = 'ferrous') {
+      return (
+        volumetric(66, 154, fill, 0.91) +
+        conical(282, 154, fill, 1) +
+        shelf(26, 154, 333, 7, 'slate') +
+        arrow(113, 112, 230, 112, teal, 2.3) +
+        t(173, 95, '混匀后移取', edge, 14) +
+        t(66, 189, volume + ' mL', ink, 14) +
+        t(282, 189, portion + ' mL', ink, 14)
+      )
+    }
+    function magnify(x, y, n, k) {
+      const w = 264 / n
+      return (
+        rep(n, (j) => panel(x + w * j, y, w, 31, j ? 'slate' : 'jade')) +
+        arrow(x + w / 2, y + 39, x + w / 2, y + 64, teal, 2) +
+        t(x + w / 2 + 16, y + 56, k, edge, 14, 'start')
+      )
+    }
+    function iron(i) {
+      if (!i)
+        return (
+          badge(180, 25, '同一份 Fe²⁺ 溶液', 203) +
+          samplePair('100', '20.00') +
+          t(180, 226, '小份耗去 16.00 mL 酸性 KMnO₄ 标准液', pine, 14)
+        )
+      if (i === 1)
+        return (
+          badge(180, 25, '先看 20.00 mL 样液', 209) +
+          burette(71, 47, 95, 0.42, true, 'perm') +
+          conical(71, 224, 'ferrous', 0.85) +
+          shelf(27, 225, 115, 7, 'slate') +
+          t(136, 78, 'KMnO₄　0.0100 mol/L', ink, 15, 'start') +
+          t(136, 116, '消耗 16.00 mL', edge, 14, 'start') +
+          t(136, 159, 'MnO₄⁻  0.160 mmol', edge, 14, 'start') +
+          t(136, 206, 'Fe²⁺  0.800 mmol', pine, 15, 'start')
+        )
+      return (
+        badge(180, 25, '对混匀后的原液分份', 216) +
+        t(180, 68, '100 mL 共 5 份', ink, 14) +
+        magnify(48, 87, 5, '移取一份，含 Fe²⁺ 0.800 mmol') +
+        t(180, 193, '原液中 Fe²⁺  0.800 × 5 = 4.00 mmol', ink, 14) +
+        t(180, 232, '即 0.00400 mol', pine, 15)
+      )
+    }
+    fieldFigure(
+      'C25-2',
+      '两次换算分别来自反应系数和取样比例',
+      String.raw`从 $100\,\mathrm{mL}$ 亚铁盐溶液中移取 $20.00\,\mathrm{mL}$，滴定时锥形瓶中只有原样的一部分。图中器皿只表示取样关系。`,
+      iron,
+      [
+        ['追踪取样'],
+        [
+          '先换算小份',
+          String.raw`酸性条件下，每摩尔高锰酸根氧化 $5\,\mathrm{mol}$ 亚铁离子。小份中的 $n(\ce{Fe^2+})=5\times 0.0100\times 16.00=0.800\,\mathrm{mmol}$。`,
+        ],
+        [
+          '还原总体积',
+          String.raw`总量是小份的 $100/20.00=5$ 倍。这里的 $5$ 来自取样体积比，与反应系数中的 $5$ 来源不同。`,
+        ],
+      ],
+      255
+    )
+    function electronCount(i) {
+      return (
+        badge(180, 26, '在酸性条件下比较两种离子的变化', 287) +
+        rep(2, (j) => {
+          const x = 81 + 198 * j
+          return (
+            t(x, 76, j ? 'Fe²⁺' : 'MnO₄⁻', ink, 17) +
+            arrow(x, 89, x, 154, teal, 2.1) +
+            t(x, 182, j ? 'Fe³⁺' : 'Mn²⁺', ink, 17) +
+            (i ? t(j ? x + 14 : x - 14, 127, j ? '失 1e⁻' : '得 5e⁻', brick, 14, j ? 'start' : 'end') : '')
+          )
+        }) +
+        (i === 2 ? puck(180, 107, 5, 'ochre', 6, 15) + arrow(241, 134, 119, 134, brick, 2.1) : '') +
+        t(
+          180,
+          225,
+          ['每种粒子要转移多少电子？', 'Mn 从 ＋7 到 ＋2，Fe 从 ＋2 到 ＋3', '1 mol MnO₄⁻ 氧化 5 mol Fe²⁺'][
+            i
+          ],
+          pine,
+          14
+        )
+      )
+    }
+    workFigure(
+      'C25-2_0',
+      '由高锰酸根和亚铁离子的转化关系比较电子得失',
+      electronCount,
+      [
+        [
+          '读出价态变化',
+          String.raw`$\ce{MnO4-}$ 中锰为 $+7$ 价，变为 $+2$ 价时得五个电子。每个 $\ce{Fe^2+}$ 只失一个电子。`,
+        ],
+        [
+          '让电子得失相等',
+          String.raw`一个高锰酸根得到的电子恰由五个亚铁离子提供。因此两者反应的物质的量之比为 $1:5$。`,
+        ],
+      ],
+      245
+    )
+    function nozzle(x, y, gas) {
+      return g(
+        x,
+        y,
+        crisp(
+          f('M-16 0H16V35H9V73H6V81H-6V73H-9V35H-16Z', glass) +
+            f('M-13 0H13V32H6V71H3V80H-3V71H-6V32H-13Z', colors.perm) +
+            r(-10, 1, 3, 26, white) +
+            r(-5, 39, 2, 30, rim) +
+            panel(-27, 19, 54, 13, 'slate') +
+            r(-9, 23, 18, 5, ivory) +
+            r(-2, 15, 4, 19, rust)
+        ) + (gas ? ellipse(0, 58, 5.6, 11, ivory, edge, 1) + r(-3, 53, 1.8, 4, white) : '')
+      )
+    }
+    function tip(i) {
+      if (!i)
+        return (
+          badge(180, 26, '酸性 KMnO₄ 滴定 Fe²⁺', 236) +
+          burette(79, 49, 89, 0.3, true, 'perm') +
+          conical(79, 225, 'ferrous', 0.89) +
+          shelf(31, 225, 128, 7, 'slate') +
+          t(149, 87, '由读数差求标准液用量', ink, 14, 'start') +
+          t(149, 140, '微过量为终点', edge, 14, 'start') +
+          t(149, 192, '比较各操作的偏差方向', pine, 14, 'start')
+        )
+      if (i === 1)
+        return (
+          badge(180, 26, '放大滴定管尖嘴', 184) +
+          nozzle(86, 57, true) +
+          nozzle(272, 57, false) +
+          arrow(141, 103, 217, 103, teal, 2.2) +
+          t(86, 171, '开始时有气泡', edge, 14) +
+          t(272, 171, '结束时已充满', edge, 14) +
+          t(180, 217, '有一部分标准液只用来填满尖嘴', pine, 14)
+        )
+      return (
+        badge(180, 26, '滴定管的读数差', 188) +
+        panel(34, 65, 230, 32, 'jade') +
+        panel(264, 65, 62, 32, 'ochre') +
+        label(148, 86, '滴入锥形瓶', ink, 14) +
+        arrow(297, 103, 297, 133, edge, 2) +
+        t(297, 158, '填满尖嘴', brick, 14) +
+        t(144, 153, '这部分参与滴定', edge, 14) +
+        t(180, 192, '分段表示去向，不代表实际比例', edge, 14) +
+        t(180, 228, '按两段总和计算，Fe²⁺ 的测定值偏高', pine, 14)
+      )
+    }
+    workFigure(
+      'C25-2_1',
+      '比较酸性高锰酸钾滴定中的操作与读数',
+      tip,
+      [
+        [
+          '比较尖嘴前后状态',
+          String.raw`若滴定前尖嘴有气泡，结束后气泡消失，部分标准液从有刻度的管身流入尖嘴，未进入锥形瓶。`,
+        ],
+        [
+          '区分读数与反应用量',
+          String.raw`把填满尖嘴的体积也计入反应用量，反推出的 $\ce{Fe^2+}$ 就会偏多。若仅用水冲洗瓶壁并保留洗液，待测物的总量不变。`,
+        ],
+      ],
+      249
+    )
+    workFigure(
+      'C25-2_2',
+      '铁盐样品定容后取一份进行滴定',
+      (i) => {
+        if (!i)
+          return (
+            badge(180, 26, 'KMnO₄ 标准液 0.0200 mol/L', 246) +
+            samplePair('250.0', '25.00') +
+            t(180, 227, '小份消耗标准液 20.00 mL', pine, 14)
+          )
+        if (i === 1)
+          return (
+            badge(180, 26, '本次滴定只涉及移取的一份', 242) +
+            t(180, 74, '0.0200 mol/L × 20.00 mL', edge, 15) +
+            t(180, 115, 'MnO₄⁻  0.400 mmol', ink, 16) +
+            arrow(180, 132, 180, 179, teal, 2) +
+            t(200, 161, '× 5', teal, 14, 'start') +
+            t(180, 213, 'Fe²⁺  2.00 mmol', ink, 16)
+          )
+        return (
+          badge(180, 26, '把原液等分为 10 份', 208) +
+          t(180, 70, '250.0 ÷ 25.00 = 10', edge, 15) +
+          magnify(48, 91, 10, '移取的一份含 2.00 mmol Fe²⁺') +
+          t(180, 211, '原样含 Fe²⁺  2.00 × 10 = 20.0 mmol', pine, 14)
+        )
+      },
+      [
+        [
+          '只算移取液',
+          String.raw`以 $\mathrm{mol/L}$ 为浓度单位、$\mathrm{mL}$ 为体积单位，相乘可直接得到毫摩尔数。每摩尔 $\ce{MnO4-}$ 对应五摩尔 $\ce{Fe^2+}$。`,
+        ],
+        [
+          '乘以体积比',
+          String.raw`混匀后的原液为移取体积的 $10$ 倍，所以原样含 $20.0\,\mathrm{mmol}$ 亚铁离子。`,
+        ],
+      ],
+      248
+    )
+    function peroxide(i) {
+      if (!i)
+        return (
+          badge(180, 26, '含 H₂O₂ 的样品 5.00 g', 222) +
+          samplePair('100.0', '20.00', 'water') +
+          t(180, 226, 'KMnO₄  0.0200 mol/L，消耗 16.00 mL', pine, 14)
+        )
+      if (i === 1)
+        return (
+          badge(180, 26, '比较氧化剂与还原剂的变价', 244) +
+          rep(2, (j) => {
+            const x = 87 + 186 * j
+            return (
+              t(x, 75, j ? 'H₂O₂ → O₂' : 'MnO₄⁻ → Mn²⁺', ink, 15) +
+              t(x, 114, j ? '每分子失 2e⁻' : '每个得 5e⁻', edge, 14) +
+              puck(x, 148, j ? 5 : 2, j ? 'azure' : 'iris', 7, 17) +
+              t(x, 186, j ? '5 × 2' : '2 × 5', ink, 15)
+            )
+          }) +
+          t(180, 228, '共转移 10 个电子，再配氢和氧', pine, 14)
+        )
+      if (i === 2)
+        return (
+          badge(180, 26, '分清两次换算', 186) +
+          rep(3, (j) => {
+            const y = 66 + 71 * j
+            return (
+              t(30, y, ['消耗 MnO₄⁻', '小份 H₂O₂', '原样 H₂O₂'][j], edge, 14, 'start') +
+              t(226, y, ['0.320', '0.800', '4.00'][j] + ' mmol', ink, 15) +
+              (j === 2
+                ? ''
+                : arrow(226, y + 12, 226, y + 50, teal, 1.9) +
+                  t(247, y + 38, j ? '× 5' : '× 5/2', teal, 14, 'start'))
+            )
+          }) +
+          t(180, 249, '用 4.00 mmol 换算为 0.136 g', pine, 14)
+        )
+      return (
+        badge(180, 26, '核对含量，辨认终点', 217) +
+        conical(85, 144, colors.water, 1.12) +
+        conical(274, 144, '#f8d6e2', 1.12) +
+        shelf(32, 145, 329, 7, 'slate') +
+        arrow(139, 103, 220, 103, teal, 2) +
+        droplet(180, 75, 'perm', 0.9) +
+        t(85, 186, '粉红色褪去', edge, 14) +
+        t(274, 186, '浅粉红色保持', brick, 14) +
+        t(180, 220, '振荡后保持约 30 s 不褪色', edge, 14) +
+        t(180, 254, '质量分数 0.136 ÷ 5.00 × 100% = 2.72%', pine, 14)
+      )
+    }
+    workFigure(
+      'C25-2_3',
+      '定容取样后测定过氧化氢的含量',
+      peroxide,
+      [
+        [
+          '用电子守恒配平',
+          String.raw`每个 $\ce{H2O2}$ 含两个 $-1$ 价氧原子。电子得失相等后再配氢、氧，得 $\ce{2MnO4- + 5H2O2 + 6H+ -> 2Mn^2+ + 5O2 ^ + 8H2O}$。`,
+        ],
+        [
+          '从小份推到原样',
+          String.raw`消耗 $0.0200\times16.00=0.320\,\mathrm{mmol}$ 高锰酸根。先乘反应比 $5/2$，再乘取样倍数 $100.0/20.00$，得 $4.00\,\mathrm{mmol}$ 过氧化氢。`,
+        ],
+        [
+          '算质量分数，读终点',
+          String.raw`原样含过氧化氢 $0.00400\times34.0=0.136\,\mathrm{g}$，质量分数为 $2.72\%$。最后一滴使溶液出现浅粉红色，振荡后约 $30\,\mathrm{s}$ 不褪去，说明标准液已微过量。`,
+        ],
+      ],
+      273
+    )
+    function blank(i) {
+      if (!i)
+        return (
+          badge(180, 26, '同条件滴定　Na₂S₂O₃  0.0500 mol/L', 293) +
+          rep(2, (j) => {
+            const x = 88 + 184 * j
+            return (
+              conical(x, 142, 'water', 1.09) +
+              t(x, 181, j ? '同条件空白' : '水样 25.00 mL', ink, 14) +
+              t(x, 215, j ? '用去 0.40 mL' : '用去 16.40 mL', edge, 14)
+            )
+          }) +
+          shelf(30, 142, 330, 7, 'slate')
+        )
+      if (i === 1)
+        return (
+          badge(180, 26, '扣除空白所消耗的标准液', 239) +
+          panel(32, 73, 288, 32, 'jade') +
+          panel(320, 73, 7.2, 32, 'ochre') +
+          label(175, 94, '测定 X 的有效用量', ink, 14) +
+          arrow(323, 111, 323, 141, edge, 2) +
+          t(331, 164, '空白 0.40 mL', edge, 14, 'end') +
+          t(180, 199, '16.40 − 0.40 = 16.00 mL', ink, 15) +
+          t(180, 237, '有效消耗 S₂O₃²⁻  0.800 mmol', pine, 14)
+        )
+      return (
+        badge(180, 26, '按反应计量关系由右向左推', 254) +
+        rep(3, (j) => {
+          const x = 68 + j * 112
+          return (
+            t(x, 80, ['X', 'I₂', '2S₂O₃²⁻'][j], ink, 16) +
+            puck(x, 119, j === 2 ? 2 : 1, ['jade', 'iris', 'ochre'][j], 8, 19) +
+            (j ? arrow(x - 29, 119, x - 82, 119, teal, 2) : '') +
+            t(x, 165, (j === 2 ? '0.800' : '0.400') + ' mmol', ink, 14)
+          )
+        }) +
+        t(180, 204, '水样体积为 0.02500 L', edge, 14) +
+        t(180, 241, '浓度 0.400 ÷ 0.02500 = 16.0 mmol/L', pine, 14)
+      )
+    }
+    workFigure(
+      'C25-2_4',
+      '水样与空白在相同条件下的滴定记录',
+      blank,
+      [
+        [
+          '先减去背景',
+          String.raw`空白不含待测物，其消耗的标准液不能算给 $\ce{X}$。扣除后，$n(\ce{S2O3^2-})=0.0500\times16.00=0.800\,\mathrm{mmol}$。`,
+        ],
+        [
+          '经由碘转回原水样',
+          String.raw`每 $2\,\mathrm{mol}$ 硫代硫酸根对应 $1\,\mathrm{mol}$ 碘，又对应 $1\,\mathrm{mol}$ 的 $\ce{X}$。水样中有 $0.400\,\mathrm{mmol}$ 的 $\ce{X}$。除以水样体积，得到 $16.0\,\mathrm{mmol/L}$。`,
+        ],
+      ],
+      261
+    )
+  }
+
+  // C25-3. Calibrated gas volume in equal cylinders. Each 10 mL occupies
+  // the same length; the connected apparatus outside the scale is omitted.
+  {
+    function barrel(x, y) {
+      return g(
+        x,
+        y,
+        crisp(
+          r(-36, -12, 21, 12, glass) +
+            r(-36, -9, 21, 6, clear) +
+            r(-21, -88, 42, 91, glass) +
+            r(-19, -86, 38, 87, clear) +
+            r(-18, -60, 36, 60, '#eaf7fb') +
+            r(-18, -67, 36, 7, glass) +
+            r(-3, -86, 6, 22, edge) +
+            r(-23, -9, 7, 6, clear) +
+            panel(-13, -91, 26, 8, 'slate') +
+            r(-16, -56, 2, 48, white)
+        ) +
+          rep(21, (j) => l(j % 5 ? 14 : 10, -j * 4, 20, -j * 4, edge, j % 5 ? 1 : 1.6)) +
+          dash(0, -60, 27, -60, brick, 1.3, '3 2') +
+          t(31, -55, '30', ink, 14, 'start') +
+          t(31, 5, '0', ink, 14, 'start')
+      )
+    }
+    function period(i, a, b) {
+      const second = b < a
+      if (!i)
+        return (
+          badge(180, 26, '同温同压　都收集 30 mL 气体', 255) +
+          rep(2, (j) => {
+            const x = 78 + 176 * j
+            return (
+              barrel(x, 153) +
+              t(x, 194, '第' + ['一', '二'][j] + '组', ink, 14) +
+              t(x, 226, (j ? b : a) + ' s', edge, 15)
+            )
+          })
+        )
+      if (i === 1)
+        return (
+          badge(180, 26, '相同气体体积，比较用时', 244) +
+          rep(2, (j) => {
+            const s = j ? b : a,
+              y = 80 + 72 * j,
+              w = (s / Math.max(a, b)) * 192
+            return (
+              t(18, y + 19, ['第一组', '第二组'][j], ink, 14, 'start') +
+              panel(81, y, w, 31, j ? 'jade' : 'slate') +
+              t(92 + w, y + 20, s + ' s', ink, 15, 'start')
+            )
+          }) +
+          t(180, 227, '这一段的平均产气速率为 30 mL 除以用时', pine, 14)
+        )
+      const times = second ? [a, b] : [b, a]
+      return (
+        badge(180, 26, second ? '第二组与第一组相比' : '第一组与第二组相比', 239) +
+        rep(2, (j) => {
+          const x = 90 + 180 * j
+          return (
+            t(x, 75, j ? '分母' : '分子', edge, 14) +
+            t(x, 115, '30 mL', ink, 16) +
+            l(x - 40, 125, x + 40, 125, edge, 1.6) +
+            t(x, 151, times[1 - j] + ' s', ink, 16)
+          )
+        }) +
+        t(180, 133, '÷', teal, 18) +
+        t(180, 198, second ? '40 ÷ 25 = 1.6' : '75 ÷ 45 ≈ 1.67', pine, 16) +
+        t(180, 235, '只比较从开始到收集 30 mL 的平均速率', edge, 14)
+      )
+    }
+    fieldFigure(
+      'C25-3',
+      '催化剂用量不同时，到达相同进度的时间',
+      String.raw`两组只改变催化剂的用量，比较收集 $30\,\mathrm{mL}$ 气体所需的时间。量气示意图只画读数部分，气体温度和压强相同。`,
+      (i) => period(i, 45, 75),
+      [
+        ['固定进度'],
+        [
+          '比较用时',
+          '两根横条表示时间。在这个区间内，两组收集到的气体体积相同，用时越短，平均产气速率越大。',
+        ],
+        [
+          '用比值核对',
+          String.raw`第一组与第二组的平均产气速率之比为 $\dfrac{30/45}{30/75}=\dfrac{75}{45}\approx 1.67$。这里没有测最终产气量。`,
+        ],
+      ],
+      254
+    )
+    function marble(i) {
+      return (
+        badge(180, 25, ['等质量、同批次的大理石', '只改变颗粒大小', '在同温同压下比较同一反应进度'][i], 276) +
+        rep(2, (j) => {
+          const x = 91 + 178 * j
+          const powder = rep(54, (n) => {
+            const row = Math.floor(n / 11),
+              column = n % 11
+            const a = 10 + column * 5.55 + (row % 2) * 2.5,
+              b = 75 - row * 4.1 - (n % 3 === 1)
+            return r(a, b, 5, 4, edge) + r(a + 0.7, b + 0.7, 3.5, 2.5, n % 4 ? '#f8f5df' : '#cedcd8')
+          })
+          const whole = tile(
+            20,
+            51,
+            [
+              '..00000000...',
+              '.0111111210..',
+              '011222221110.',
+              '012212212210.',
+              '012222222210.',
+              '011222221110.',
+              '031111111310.',
+              '.0333333330..',
+              '..00000000...',
+            ],
+            [edge, '#dde4dc', '#f8f5df', '#9bb9b7'],
+            3
+          )
+          const clock =
+            i === 2
+              ? g(
+                  x + 29,
+                  58,
+                  panel(-5, -20, 10, 6, 'ochre') + o(0, 0, 16, ivory, ink, 2) + t(0, 6, '？', teal, 15)
+                )
+              : ''
+          return (
+            beaker(
+              x - 42,
+              60,
+              84,
+              83,
+              i ? 0.69 : 0,
+              'water',
+              (j ? whole : powder) + (i === 2 ? bubbles(38, 49, 4) : ''),
+              false
+            ) +
+            clock +
+            t(x, 172, j ? '块状' : '粉末状', ink, 15) +
+            t(x, 207, i ? '相同过量酸' : '待加酸', edge, 14)
+          )
+        }) +
+        t(
+          180,
+          246,
+          ['两种样品的颗粒大小不同', '温度相同，酸的体积与浓度也相同', '记录各自放出相同少量 CO₂ 所需的时间'][
+            i
+          ],
+          pine,
+          14
+        )
+      )
+    }
+    workFigure(
+      'C25-3_0',
+      '等质量的大理石粉末和块状样品与酸反应',
+      marble,
+      [
+        [
+          '控制其他变量',
+          '两组样品来自同一批次、质量相同。除了颗粒大小，温度和酸的浓度、体积都应相同。两份酸还要分别取用，保证都过量。',
+        ],
+        [
+          '选相同的观察终点',
+          String.raw`用收集相同少量 $\ce{CO2}$ 的时间衡量这一段的反应快慢。两份大理石完全反应的产气总量可以相同，不能据此比较快慢。`,
+        ],
+      ],
+      265
+    )
+    workFigure(
+      'C25-3_1',
+      '两组从开始到收集相同体积气体的用时',
+      (i) => period(i, 40, 25),
+      [
+        [
+          '分别列出平均速率',
+          String.raw`第一组为 $30/40\,\mathrm{mL/s}$，第二组为 $30/25\,\mathrm{mL/s}$。第二组达到同一进度更快。`,
+        ],
+        [
+          '按所求方向作比',
+          String.raw`求第二组是第一组的几倍，要把第二组放在分子。平均速率比为 $\dfrac{30/25}{30/40}=1.6$，不能据此确定每一瞬间的速率之比。`,
+        ],
+      ],
+      254
+    )
+    function chloride(i) {
+      if (!i)
+        return (
+          badge(180, 25, '比较 H₂O₂ 分解　等体积加入', 260) +
+          rep(2, (j) => {
+            const x = 89 + 182 * j
+            return (
+              t(x, 70, j ? '乙　水' : '甲　FeCl₃ 溶液', ink, 15) +
+              droplet(x, 91, j ? 'water' : 'ferric', 0.95) +
+              vessel(x, 177, 78, 70, 0.7, j ? 'water' : '#f7e5af', bubbles(39, 59, j ? 2 : 6), false) +
+              t(x, 209, j ? '产气较慢' : '产气较快', edge, 14)
+            )
+          }) +
+          t(180, 245, '温度、pH、总液量均相同', pine, 14)
+        )
+      return (
+        badge(180, 25, i === 1 ? '每个化学式单位提供多少 Cl⁻？' : '让加入的 Cl⁻ 总量相同', 264) +
+        rep(2, (j) => {
+          const y = 83 + 77 * j,
+            n = j && i === 1 ? 1 : 3
+          return (
+            t(23, y + 5, j ? (i === 1 ? 'NaCl' : '3NaCl') : 'FeCl₃', ink, 15, 'start') +
+            arrow(95, y, 144, y, teal, 2) +
+            puck(221, y, n, 'jade', 10, 29) +
+            t(307, y + 5, n === 1 ? 'Cl⁻' : '3Cl⁻', ink, 15)
+          )
+        }) +
+        t(180, 211, '绿色圆点只代表 Cl⁻，略去其他离子', edge, 14) +
+        t(
+          180,
+          250,
+          i === 1 ? '两种盐等浓度、等体积时，Cl⁻ 量不同' : '体积相同，NaCl 浓度应为 FeCl₃ 的 3 倍',
+          pine,
+          14
+        )
+      )
+    }
+    workFigure(
+      'C25-3_2',
+      '氯化铁溶液组与加水组的产气对照',
+      chloride,
+      [
+        [
+          '找出还缺的对照',
+          String.raw`甲与乙相比，同时引入了 $\ce{Fe^3+}$ 和 $\ce{Cl-}$。若另加等体积、等浓度的 $\ce{NaCl}$ 溶液，带入的氯离子只有甲的三分之一。`,
+        ],
+        [
+          '只对齐氯离子',
+          String.raw`在其他条件相同时，改用等体积、浓度为 $\ce{FeCl3}$ 三倍的 $\ce{NaCl}$ 溶液。该对照只检验氯离子能否解释差异，不能单凭它证明全部催化机理。`,
+        ],
+      ],
+      270
+    )
+    function rusting(i) {
+      return (
+        badge(
+          180,
+          26,
+          ['相同的铁片，相同的浸泡时间', '乙组降低了溶解氧的含量', '只比较敞口的甲、丙两组'][i],
+          252
+        ) +
+        rep(3, (j) => {
+          if (i === 2 && j === 1) return ''
+          const x = 63 + 117 * j
+          const stain = rep(j === 0 ? 4 : j === 1 ? 1 : 8, (n) =>
+            r(27 + (n % 3) * 4, 36 + ((n * 17) % 38), 4, 4, n % 2 ? '#b7562a' : '#da8445')
+          )
+          return (
+            beaker(
+              x - 33,
+              69,
+              66,
+              88,
+              0.69,
+              'water',
+              (j === 1 ? r(2, 18, 62, 10, '#f6da8b') : '') + panel(24, 34, 18, 47, 'slate') + stain,
+              false
+            ) +
+            t(x, 185, ['甲', '乙', '丙'][j], ink, 15) +
+            t(x, 214, ['蒸馏水', '煮沸冷却', '3% NaCl'][j], edge, 14) +
+            t(x, 240, j === 1 ? '覆盖油层' : '敞口', edge, 14) +
+            (i === 1
+              ? j === 1
+                ? t(x, 59, '油层', brick, 14)
+                : arrow(x, 46, x, 87, teal, 2.1) + t(x + 12, 59, 'O₂', teal, 14, 'start')
+              : '')
+          )
+        }) +
+        (i === 2 ? arrow(110, 126, 247, 126, teal, 2.2) + t(178, 104, '丙锈蚀更重', edge, 14) : '') +
+        t(
+          180,
+          277,
+          [
+            '锈蚀程度　丙 ＞ 甲 ＞ 乙',
+            '煮沸除去部分氧，油层减少空气补充',
+            '结论只适用于所测浓度的氯化钠溶液',
+          ][i],
+          pine,
+          14
+        )
+      )
+    }
+    workFigure(
+      'C25-3_3',
+      '铁片在三种水样中的锈蚀记录',
+      rusting,
+      [
+        [
+          '比较甲和乙的供氧',
+          '乙组用煮沸冷却的蒸馏水以降低溶解氧含量，覆盖油层又减少空气中的氧重新溶入。图中锈斑仅表示相对程度。',
+        ],
+        [
+          '隔离盐水的影响',
+          String.raw`甲与丙都是敞口，供氧方式相同。它们支持在这些条件下，$3\%$ 的氯化钠溶液比蒸馏水更能促进锈蚀。其他盐及其他浓度尚未比较。`,
+        ],
+      ],
+      296
+    )
+    function matrix(i) {
+      return (
+        badge(
+          180,
+          26,
+          ['横向改催化剂，纵向改温度', '丙与甲同温，与乙加等量催化剂', '还缺 40 ℃ 时不加催化剂的一组'][i],
+          280
+        ) +
+        t(135, 74, '不加', ink, 14) +
+        t(278, 74, '加 MnO₂', ink, 14) +
+        rep(2, (j) => {
+          const y = 115 + j * 81
+          return (
+            t(19, y + 5, (j ? 40 : 20) + ' ℃', edge, 14, 'start') +
+            rep(2, (k) => {
+              const x = 137 + 141 * k,
+                key = 2 * j + k,
+                show = j === k || (i && k)
+              if (show)
+                return (
+                  consoleFace(x - 46, y - 23, 92, 46, key === 1 ? 'jade' : 'slate') +
+                  t(x, y + 6, ['甲', '丙', '', '乙'][key], ivory, 16)
+                )
+              return (
+                chip(x - 42, y - 20, 84, 40, i === 2 ? warm : fog) +
+                t(x, y + 5, i === 2 ? '缺对照' : '未做', i === 2 ? brick : edge, 14)
+              )
+            })
+          )
+        }) +
+        (i
+          ? arrow(188, 115, 228, 115, teal, 2.1, 7, '', true) +
+            arrow(278, 144, 278, 167, teal, 2.1, 7, '', true)
+          : '') +
+        t(
+          180,
+          248,
+          [
+            '加入的 MnO₂ 为 0.10 g',
+            '甲丙比较催化作用，丙乙比较温度作用',
+            '只有一横行完整，无法比较两个加速倍数',
+          ][i],
+          pine,
+          14
+        )
+      )
+    }
+    workFigure(
+      'C25-3_4',
+      '用两行两列记录温度及是否加入二氧化锰',
+      matrix,
+      [
+        [
+          '补成一横一竖',
+          String.raw`可令丙为 $20\ ^\circ\mathrm{C}$ 加 $0.10\,\mathrm{g}$ 相同的 $\ce{MnO2}$。横向看甲、丙，只改变催化剂。纵向看丙、乙，只改变温度。`,
+        ],
+        [
+          '核对结论范围',
+          String.raw`要看加速倍数是否随温度而变，每个温度都需要有、无催化剂一对。若先补 $40\ ^\circ\mathrm{C}$ 不加催化剂的一组也可分别比较两因素，但那样又缺 $20\ ^\circ\mathrm{C}$ 加催化剂的一组。`,
+        ],
+      ],
+      268
     )
   }
 })()

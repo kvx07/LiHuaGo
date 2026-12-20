@@ -472,10 +472,16 @@
       const width = holder.getBoundingClientRect().width
       if (width <= available + 1) continue
       const ratio = (available - 2) / width
-      if (ratio >= 0.72) scales.push([holder, ratio])
+      if (ratio >= 0.72) scales.push([holder, ratio, available])
       else marks.push(holder)
     }
     for (const [holder, ratio] of scales) holder.style.fontSize = (ratio * 0.99).toFixed(3) + 'em'
+    // Some CJK fallback glyphs have fixed minimum sizes. A proportional
+    // font-size change alone cannot guarantee a fit on narrow screens.
+    // Measure only the scaled formulas, in a separate read pass.
+    for (const [holder, , available] of scales) {
+      if (holder.getBoundingClientRect().width > available + 1) marks.push(holder)
+    }
     for (const holder of marks) holder.classList.add('math-scroll')
   }
 

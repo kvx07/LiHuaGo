@@ -12907,8 +12907,8 @@ const inkLab = (() => {
               p('M170 74l20 18m-20 0l20 -18', rust, 2.5) +
               t(180, 116, 'I → 0', brick, 14)
             : tag(180, 64, '已取走盐桥', brick, 13, 92, warm)) +
-        t(92, 149, show ? 'ZnSO₄ 溶液' : '溶液中有 ' + 'Zn²⁺', edge, 14) +
-        t(268, 149, show ? 'CuSO₄ 溶液' : '溶液中有 ' + cation, blue, 14) +
+        t(92, 149, show && !silver ? 'ZnSO₄ 溶液' : '溶液中有 Zn²⁺', edge, 14) +
+        t(268, 149, show && !silver ? 'CuSO₄ 溶液' : '溶液中有 ' + cation, blue, 14) +
         (electron
           ? arrow(86, 20, 139, 20, orange, 3) +
             arrow(214, 20, 267, 20, orange, 3) +
@@ -30542,6 +30542,939 @@ handlers.showWork = (el) => {
       281
     )
   }
+
+  // Celsius values are labelled separately from the absolute scales.
+  // Indicator bars start at a stated zero, avoiding a truncated comparison.
+  function probePlate(x, y, h, fraction, value, kind = 'clay') {
+    const level = h * fraction,
+      bottom = y + h
+    const [border, dark, fill, bright, gloss] = pal(kind)
+    return group(
+      panel(x - 18, y - 7, 36, h + 30, 'slate', 4) +
+        crisp(
+          chip(x - 13, y - 3, 26, h + 20, '#e9f4e9') +
+            r(x - 7, y, 11, h + 6, ink) +
+            r(x - 6, y + 1, 9, h + 6, '#adcbc4') +
+            r(x - 6, bottom - level, 9, level + 9, dark) +
+            r(x - 5, bottom - level, 6, level + 9, fill) +
+            r(x - 5, bottom - level, 2, level + 9, gloss) +
+            r(x - 8, bottom - level, 13, 1.5, border) +
+            rep(11, (k) => r(x + 4, bottom - (k * h) / 10, k % 5 ? 4 : 8, 1, edge))
+        ) +
+        o(x - 1.5, bottom + 9, 7.4, bright, border, 1.6) +
+        dot(x - 3.6, bottom + 6, 2.1, gloss) +
+        (value ? txt(x, bottom + 45, value, ink, 15) : ''),
+      'data-level="' + fraction + '"'
+    )
+  }
+
+  {
+    function grain(x, y, size) {
+      return group(
+        g(
+          x,
+          y,
+          rep(13, (j) => ball(...xy(0, 0, 17, (360 * j) / 13), 4, 'sand')) +
+            ball(0, 0, 16, 'ochre') +
+            crisp(
+              rep(8, (j) => r(-10 + ((j * 7) % 17), -8 + ((j * 6) % 14), 3, 2, j % 3 ? '#a86936' : '#f7e9a7'))
+            ),
+          0,
+          size / 20
+        ),
+        'data-grain-r="' + size + '"'
+      )
+    }
+    function microscope(x, y) {
+      return (
+        o(x, y, 73, ink, ink, 2) +
+        o(x, y, 69, '#85b3b4', honey, 2) +
+        o(x, y, 63, '#ddf3e9', ink, 2) +
+        rep(4, (k) => screw(...xy(x, y, 67, 45 + 90 * k))) +
+        rep(21, (k) => {
+          const [u, v] = xy(x, y, 18 + ((17 * k) % 42), k * 86)
+          return crisp(r(u, v, 2, 2, '#87aeb1'))
+        })
+      )
+    }
+    // Dashes connect observations. One sample displacement is not the
+    // travelled path, nor does it determine the size of random fluctuations.
+    function log(x, y, points, rad = 10) {
+      const [endX, endY] = points[points.length - 1]
+      return (
+        microscope(x, y) +
+        g(
+          x,
+          y,
+          points.map(([u, v], j) => (j ? dash(...points[j - 1], u, v, teal, 1.9, '4 3') : '')).join('') +
+            points
+              .map(([u, v], j) =>
+                group(o(u, v, 4, j ? teal : brick, ivory, 1.3), 'data-observation="' + j + '"')
+              )
+              .join('') +
+            grain(endX, endY, rad)
+        )
+      )
+    }
+    function impacts(x, y, reverse = false) {
+      const dirs = reverse ? [18, 48, 90, 121, 155, 232, 293, 341] : [14, 76, 132, 158, 190, 227, 260, 324]
+      return (
+        rep(dirs.length, (k) => {
+          const at = (d) => xy(x, y, d, dirs[k]),
+            z = [7, 6, 7, 6, 6, 7, 6, 6][k]
+          return ball(...at(64), z, 'azure') + arrow(...at(55), ...at(29), blue, 1.9, 7)
+        }) + grain(x, y, 25)
+      )
+    }
+    function field(i) {
+      if (i < 2)
+        return (
+          txt(180, 24, i ? '取颗粒周围的两个短暂片段' : '取同一个悬浮颗粒的两组连续记录') +
+          rep(2, (j) => {
+            const x = 90 + j * 180
+            return (
+              (i
+                ? impacts(x, 119, j)
+                : log(
+                    x,
+                    119,
+                    j
+                      ? [
+                          [19, 6],
+                          [5, 26],
+                          [14, 43],
+                          [-17, 28],
+                          [-9, 12],
+                          [-24, -4],
+                          [-5, -8],
+                          [12, -33],
+                        ]
+                      : [
+                          [-30, -4],
+                          [-47, -24],
+                          [-11, -18],
+                          [1, -44],
+                          [13, -22],
+                          [40, -8],
+                          [24, -6],
+                          [19, 6],
+                        ]
+                  )) + txt(x, 222, j ? (i ? '后一瞬间' : '后一段') : i ? '前一瞬间' : '前一段', edge)
+            )
+          }) +
+          split(180, 39, 213) +
+          txt(
+            180,
+            253,
+            i ? '蓝球表示周围液体分子，图中大小不按比例' : '红点为各段起点，等时记录，虚线只表示先后',
+            pine,
+            14
+          )
+        )
+      if (i === 2)
+        return (
+          txt(180, 24, '一对分子　右侧分子受力随间距而变') +
+          rep(3, (j) => {
+            const y = 71 + 60 * j,
+              x = [90, 116, 154][j]
+            return (
+              ball(32, y, 14, 'azure') +
+              ball(x, y, 14, 'azure') +
+              dim(32, y + 20, x, y + 20) +
+              (j === 1 ? '' : arrow(x + (j ? -15 : 15), y, x + (j ? -49 : 49), y, j ? teal : brick, 2.7, 9)) +
+              txt(
+                250,
+                y + 5,
+                ['小于 r₀　斥力占优', '等于 r₀　合力为零', '大于 r₀　引力占优'][j],
+                j ? pine : brick,
+                15
+              )
+            )
+          }) +
+          txt(180, 253, '从两边靠近平衡距离，分子势能都减小', edge, 14)
+        )
+      const iceGrid = (cx, crystal) =>
+        rep(8, (j) => {
+          const pos = crystal
+            ? [
+                [0, -34],
+                [29, -17],
+                [29, 17],
+                [0, 34],
+                [-29, 17],
+                [-29, -17],
+                [0, 0],
+                [-55, 0],
+              ]
+            : [
+                [-36, -18],
+                [-18, 29],
+                [32, -20],
+                [-2, 0],
+                [7, 34],
+                [25, 8],
+                [-30, 7],
+                [-7, -28],
+              ]
+          const [x, y] = pos[j]
+          return ball(cx + x, 112 + y, 10, 'azure')
+        })
+      return (
+        txt(180, 24, '通常大气压下，冰在熔点熔化') +
+        rep(2, (j) => {
+          const x = 89 + j * 182
+          return (
+            lightTable(x - 80, 48, 160, 129) +
+            iceGrid(x, j === 0) +
+            txt(x, 206, j ? '水　0 ℃' : '冰　0 ℃', edge)
+          )
+        }) +
+        txt(180, 246, '相同个数的分子，排列改变，内能增加', pine, 15)
+      )
+    }
+    fieldFigure(
+      'P23-1',
+      '从悬浮颗粒的运动到分子间的作用',
+      '显微镜跟踪的是悬浮颗粒。相邻两点的间隔时间相同，连线只显示位移，无法还原这段时间内的真实路程。',
+      field,
+      [
+        ['等时记录'],
+        [
+          '碰撞起因',
+          '液体分子在做无规则热运动。很短时间内，来自不同方向的撞击效果不平衡，颗粒的运动状态随之改变。两幅为碰撞示意，微粒和液体分子的实际尺度相差很大。',
+        ],
+        [
+          '距离与势能',
+          tex`取其中一对分子，$r_0$ 是平衡距离。从较远处靠近或从较近处分开，直到 $r_0$ 的过程中，合分子力做正功，分子势能减小。$r_0$ 处势能最低。`,
+        ],
+        [
+          '熔化与内能',
+          '把大量分子放在一起看，内能同时包括热运动的动能和分子势能。冰熔化时温度不变，分子的平均平动动能不变。吸热使分子排列和相互作用情况改变，内能增大。小球只示意有序程度。',
+        ],
+      ],
+      270
+    )
+
+    workFigure(
+      'P23-1_0',
+      '显微镜跟踪水中的一粒花粉。红点是较早记录的位置，花粉标记末次记录。',
+      (i) => {
+        const path = [
+          [-41, -21],
+          [-10, -30],
+          [-15, -2],
+          [-38, 8],
+          [-15, 18],
+          [6, -6],
+          [31, 1],
+          [40, 20],
+          [14, 33],
+        ]
+        return (
+          txt(180, 25, '水中的花粉颗粒　显微镜位置记录') +
+          log(94, 126, path, 13) +
+          (i === 2 ? impacts(268, 126) : readerList(i)) +
+          txt(
+            180,
+            235,
+            [
+              '为什么不停地改变运动状态？',
+              '虚线连接采样点，无法给出实际路径',
+              '液体分子的撞击不平衡，图中大小不按比例',
+            ][i],
+            i === 2 ? pine : edge,
+            14
+          )
+        )
+      },
+      [
+        [
+          '认清观察对象',
+          '花粉颗粒比单个水分子大得多。这里标出的是同一个颗粒在不同时间的位置，无法直接看到周围水分子的运动。',
+        ],
+        [
+          '放大颗粒周围',
+          '右图蓝球代表水分子。它们从各方向撞击花粉颗粒，短时间内撞击效果未必抵消。颗粒的布朗运动间接反映了水分子的热运动。',
+        ],
+      ],
+      251
+    )
+    function readerList(i) {
+      return (
+        ball(204, 68, 7, 'ochre') +
+        txt(279, 74, '花粉颗粒') +
+        dot(204, 113, 5, brick) +
+        txt(279, 118, '起点') +
+        dash(192, 155, 217, 155, teal, 2) +
+        txt(279, 160, '记录顺序') +
+        (i ? txt(270, 196, '颗粒含大量分子', brick, 14) : '')
+      )
+    }
+
+    workFigure(
+      'P23-1_1',
+      '一定量的理想气体从 27 ℃ 升温到 127 ℃，比较分子的平均平动动能。',
+      (i) => {
+        return (
+          txt(180, 24, '取 0 ℃ ＝ 273 K') +
+          rep(2, (j) => {
+            const x = 90 + 180 * j,
+              T = j ? 400 : 300
+            return (
+              probePlate(x - 31, 53, 109, T / 500, '', j ? 'clay' : 'azure') +
+              txt(x + 34, 85, j ? '127 ℃' : '27 ℃') +
+              txt(x + 34, 133, i ? T + ' K' : '？ K', i ? pine : edge, 16) +
+              txt(x, 209, j ? '升温后' : '升温前', edge)
+            )
+          }) +
+          arrow(150, 112, 210, 112, teal, 2.3) +
+          txt(
+            180,
+            242,
+            i === 2
+              ? '相对增加量 ＝ (400 − 300) ÷ 300 ≈ 33.3%'
+              : i === 1
+                ? '平均平动动能与热力学温度成正比'
+                : '两支温标的图示量程均为 0 至 500 K',
+            i === 2 ? brick : pine,
+            14
+          )
+        )
+      },
+      [
+        [
+          '换成开尔文',
+          tex`按题给近似，$27\ ^\circ\mathrm C=300\ \mathrm K$，$127\ ^\circ\mathrm C=400\ \mathrm K$。平均平动动能之比等于绝对温度之比。`,
+        ],
+        [
+          '求增幅',
+          tex`以原来的平均平动动能作分母，相对增加量为 $\dfrac{400-300}{300}\times100\%\approx33.3\%$。`,
+        ],
+      ],
+      260
+    )
+
+    function steps(i) {
+      if (!i)
+        return (
+          txt(180, 23, '两分子连续靠近　功的单位为 10⁻²¹ J') +
+          rep(3, (j) => {
+            const y = 61 + j * 63,
+              d = [119, 81, 52][j]
+            return (
+              ball(26, y, 14, 'azure') +
+              ball(26 + d, y, 14, 'azure') +
+              (j === 0 ? p('M65 53l-5 16m10-16l-5 16', edge, 1.6) : dim(26, y, 26 + d, y)) +
+              txt(
+                244,
+                y + 5,
+                ['无穷远　势能为零', '到 r₀　分子力做功 ＋5', '再靠近　克服分子力做功 3'][j],
+                edge,
+                14
+              )
+            )
+          }) +
+          txt(180, 242, '上图只表示位置的先后，间距未按比例', pine, 14)
+        )
+      const levels = [0, -5, -2],
+        x = (j) => 56 + j * 120,
+        y = (U) => 59 - U * 25
+      return (
+        txt(180, 23, '分子势能　单位 10⁻²¹ J') +
+        rep(i + 1, (j) => {
+          const a = x(j),
+            b = y(levels[j])
+          return group(
+            l(a - 35, b, a + 35, b, j ? teal : edge, 3.4) +
+              txt(a, b - 11, String(levels[j]).replace('-', '−'), j ? pine : edge, 16) +
+              txt(a, 222, ['无穷远', '平衡距离', '末态'][j], edge) +
+              (!j ? '' : arrow(a - 81, y(levels[j - 1]), a - 39, b, j === 1 ? teal : brick, 2.7, 9)),
+            'data-potential="' + levels[j] + '"'
+          )
+        }) +
+        txt(
+          180,
+          254,
+          i === 1 ? '第一段分子力做正功，势能减少 5' : '第二段分子力做负功，势能回升 3',
+          i === 1 ? pine : brick,
+          15
+        )
+      )
+    }
+    workFigure(
+      'P23-1_2',
+      '一对分子从无穷远靠近到平衡距离，再继续靠近。由两段做功求末态势能。',
+      steps,
+      [
+        [
+          '先降低',
+          tex`从无穷远到 $r_0$，分子力做功 $+5\times10^{-21}\ \mathrm J$。由 $W=-\Delta E_\mathrm p$，势能从零降低到 $-5\times10^{-21}\ \mathrm J$。`,
+        ],
+        [
+          '再升高',
+          tex`“克服分子力做功 3”表示第二段分子力做功为负。势能增加 $3\times10^{-21}\ \mathrm J$，末态势能为 $(-5+3)\times10^{-21}\ \mathrm J$。`,
+        ],
+      ],
+      271
+    )
+
+    // The curve is magnified near the potential minimum. The broken
+    // abscissa omits distant separations, with a common vertical scale.
+    function pairArc(i) {
+      const potential = (x) => (x ** -6 - 1) ** 2 - 1,
+        initial = potential(8)
+      const turn = (1 + Math.sqrt(1 + initial)) ** (-1 / 6)
+      const y = (u) => 72 - u * 108
+      const x = (q) => 43 + (q - 0.87) * 215,
+        far = (q) => 291 + (q - 7.8) * 107
+      const fn = (q) => [x(q), y(potential(q))],
+        rhs = (q) => [far(q), y(potential(q))]
+      const min = x(1)
+      return (
+        txt(180, 22, '一对分子从远处静止释放，向左读图') +
+        arrow(35, 200, 35, 34, ink, 1.55, 7) +
+        txt(19, 48, '势能', edge, 14) +
+        l(35, 200, 263, 200, ink, 1.5) +
+        arrow(281, 200, 339, 200, ink, 1.55, 7) +
+        p('M265 205l6-10m0 10l6-10', ink, 1.65) +
+        rep(2, (j) => l(j ? 282 : 35, y(initial), j ? 329 : 261, y(initial), i ? plum : line, 1.55, '5 4')) +
+        curve(fn, 0.882, 1.88, gray, 2.4, 180) +
+        curve(rhs, 7.76, 8.1, gray, 2.4) +
+        o(...rhs(8), 4, ivory, brick, 1.7) +
+        txt(far(8), 54, '初态', edge, 14) +
+        dash(min, 180, min, 201, edge, 1.5) +
+        txt(min, 222, 'r₀', edge, 16) +
+        txt(338, 222, 'r', edge) +
+        (i
+          ? txt(185, 56, '总能量', plum, 14) +
+            (i < 3
+              ? curve(fn, 1, 1.88, teal, 3.1, 135) + arrow(235, 116, 133, 116, teal, 2.25)
+              : curve(fn, turn, 1, brick, 3.1, 75) + o(...fn(turn), 5, ivory, brick, 2.4)) +
+            (i === 2 ? dim(min, y(initial), min, y(-1), brick) + txt(177, 158, '总动能最大', brick, 16) : '')
+          : '') +
+        txt(
+          180,
+          252,
+          [
+            '横轴断口略去一段较远的间距',
+            '引力占优，靠近时势能减小，总动能增加',
+            '平衡距离处分子势能最低',
+            '斥力占优，继续靠近时总动能减至零',
+          ][i],
+          i === 3 ? brick : pine,
+          14
+        )
+      )
+    }
+    workFigure(
+      'P23-1_3',
+      '两分子从远处静止释放。平衡距离处势能最低，继续靠近时势能陡升。',
+      pairArc,
+      [
+        [
+          '引力段',
+          tex`系统只有分子力做功，总动能与势能之和守恒。在 $r>r_0$ 的靠近过程中，分子力做正功，曲线向左下方延伸，势能降低。`,
+        ],
+        [
+          '越过最低点',
+          tex`在 $r=r_0$ 处势能最小。能量水平线到曲线的竖直距离最大，因此总动能最大。合力为零的瞬间，速度仍然不为零。`,
+        ],
+        [
+          '找到转折点',
+          tex`在 $r<r_0$ 的继续靠近阶段，斥力占优，分子力做负功。左侧圆点标出首次最近距离。总动量为零，两个分子此刻都瞬时静止，势能恢复到初值。`,
+        ],
+      ],
+      268
+    )
+
+    function compareGrains(i) {
+      const large = [
+        [-19, -6],
+        [-16, 13],
+        [6, 19],
+        [-1, 7],
+        [13, -8],
+        [0, -6],
+        [-3, -15],
+      ]
+      const small = [
+        [-37, 17],
+        [-5, 13],
+        [-20, -25],
+        [1, -37],
+        [33, -13],
+        [2, -4],
+        [28, 25],
+      ]
+      return (
+        rep(2, (j) => {
+          const x = 90 + j * 180
+          return (
+            txt(x, 24, i === 2 ? (j ? '较高温度' : '较低温度') : j ? '乙　小颗粒' : '甲　大颗粒') +
+            (i === 2
+              ? microscope(x, 121) +
+                rep(9, (k) => {
+                  const dx = j
+                    ? [13, 11, 24, 14, 20, 11, 22, 16, 14][k]
+                    : [11, 12, 10, 13, 11, 10, 12, 12, 10][k]
+                  const a = k * 40 + 10,
+                    u = xy(x, 121, 38, a)
+                  const [px, py] = xy(
+                    ...u,
+                    dx,
+                    a +
+                      (j
+                        ? [135, 330, 145, 90, 60, 175, 65, 85, 30]
+                        : [135, 330, 145, 90, 110, 115, 65, 85, 30])[k]
+                  )
+                  return group(
+                    l(...u, px, py, teal, 2.4) + dot(...u, 2.9, brick) + grain(px, py, 7),
+                    'data-displacement="' + dx + '"'
+                  )
+                })
+              : log(x, 121, j ? small : large, j ? 7 : 15)) +
+            txt(x, 218, i === 2 ? '红点是起点' : '水温相同', edge)
+          )
+        }) +
+        split(180, 16, 213) +
+        txt(
+          180,
+          250,
+          i === 0
+            ? '乙的布朗运动较明显，虚线是等时记录'
+            : i === 1
+              ? '粒径不同，不能用运动强弱反推两杯水的温差'
+              : '同材质、同粒径，比较大量等时位移的平方均值',
+          pine,
+          14
+        )
+      )
+    }
+    workFigure(
+      'P23-1_4',
+      '两杯同温的水。乙杯中同材质的颗粒比较小，布朗运动更明显。',
+      compareGrains,
+      [
+        [
+          '排查干扰',
+          '两杯水温度相同，水分子的平均平动动能相同。颗粒大小会影响布朗运动的明显程度，不可据此判断乙杯水分子的平均平动动能更大。',
+        ],
+        [
+          '重做对照',
+          '保持颗粒材质、粒径和采样时间间隔相同。取同一批颗粒分置于两份不同温度的水中并恒温，排除对流。比较大量等时位移的平方平均值，减小偶然波动的影响。',
+        ],
+      ],
+      267
+    )
+  }
+
+  {
+    // A smooth outline on a square measuring frame. The same outline is
+    // scaled about its centre, keeping area ratios exact between trials.
+    function tray(x, y, w, h) {
+      return (
+        panel(x - 9, y - 9, w + 18, h + 18, 'sand', 5) +
+        crisp(
+          chip(x - 4, y - 4, w + 8, h + 8, ink) +
+            r(x, y, w, h, '#cceae8') +
+            r(x + 2, y + 1, w - 4, 2, white) +
+            r(x + 2, y + 3, 2, h - 7, ivory) +
+            r(x + 4, y + h - 3, w - 6, 2, '#68abc2') +
+            r(x + w - 3, y + 2, 2, h - 5, '#68abc2') +
+            rep(2, (k) => rep(2, (j) => screw(x - 5 + k * (w + 10), y - 5 + j * (h + 10))))
+        ) +
+        rep(34, (k) => dot(x + 6 + ((k * 97) % (w - 13)), y + 7 + ((k * 11) % (h - 15)), 1, '#6ea99f'))
+      )
+    }
+    function slick(cx, cy, scale, outer = false, excess = false) {
+      const outline =
+        'M-61 -2 C-65 -25 -48 -40 -31 -37 Q-21 -54 18 -44 ' +
+        'C36 -46 60 -26 53 -15 C71 5 52 38 33 35 Q11 58 -20 42 ' +
+        'C-43 53 -62 26 -54 14 Q-60 9 -61 -2Z'
+      const body =
+        p(
+          outline,
+          outer ? brick : '#925625',
+          outer ? 2 : 2.5,
+          outer ? (excess ? '#ffae78' : 'none') : '#ffdd85',
+          outer ? '5 4' : 'none'
+        ) +
+        (outer
+          ? ''
+          : p('M-54 -11 Q-50 -32 -34 -31 M-24 -36 Q-9 -44 14 -39', ivory, 3.5) +
+            p('M42 28 Q55 14 52 4 M6 41 L21 37', honey, 4) +
+            crisp(rep(7, (j) => r(-44 + 13 * j, 17 - ((3 * j * j) % 37), 4, 3, '#e59640'))))
+      return group(
+        g(cx, cy, body, 0, scale),
+        'data-oil-scale="' + scale + '" data-boundary="' + (outer ? 'outer' : 'actual') + '"'
+      )
+    }
+    function drop(x, y, z = 1, kind = 'azure') {
+      const [wall, dark, main, bright, gloss] = pal(kind)
+      return group(
+        g(
+          x,
+          y,
+          crisp(
+            f('M-1 -10h2v3h2v3h2v2h2v7h-2v2h-3v1h-5v-1h-2v-2h-2v-7h2v-2h2v-3h2Z', wall) +
+              r(-3, -4, 6, 10, dark) +
+              r(-5, -1, 10, 5, dark) +
+              r(-1, -7, 2, 3, dark) +
+              r(-4, 0, 7, 4, main) +
+              r(-2, -3, 4, 8, main) +
+              r(-3, -1, 4, 4, bright) +
+              r(-3, -1, 2, 2, gloss)
+          ),
+          0,
+          z
+        ),
+        'data-drop="' + kind + '"'
+      )
+    }
+    // Side elevations are magnified vertically. The spheres represent
+    // effective molecular diameters in the simplified school model.
+    function film(x, y, n, layers = 1, d = 18) {
+      return group(
+        panel(x - 6, y + 27, d * n + 12, 9, 'slate', 3) +
+          crisp(
+            r(x, y, d * n, 27, '#88c9da') +
+              r(x, y, d * n, 2, ink) +
+              r(x, y + 3, d * n, 3, '#cdffff') +
+              rep(n, (k) => r(x + 3 + k * d, y + 10 + (k % 3) * 4, 6, 2, '#a9e3e5'))
+          ) +
+          rep(n, (k) => rep(layers, (j) => ball(x + (k + 0.5) * d, y - (j + 0.5) * d, d / 2, 'ochre'))),
+        'data-layer-count="' + layers + '" data-column-count="' + n + '"'
+      )
+    }
+    function field(i) {
+      if (!i)
+        return (
+          txt(180, 22, '俯视水面　量出铺开后油膜的面积') +
+          tray(18, 55, 170, 145) +
+          slick(103, 127, 1.27) +
+          grid(23, 62, 160, 130, 10, 10, '#39696263') +
+          drop(274, 68, 2.3, 'azure') +
+          txt(274, 115, '一滴溶液') +
+          arrow(274, 125, 274, 150, edge, 2.1) +
+          txt(274, 173, '取纯油酸体积', brick, 14) +
+          txt(274, 197, '2 × 10⁻¹¹ m³', ink, 16) +
+          txt(180, 247, '本例测得油膜面积 S ＝ 0.04 m²', pine, 15)
+        )
+      if (i === 1)
+        return (
+          txt(180, 23, '侧视　把分子近似看成紧密排列的小球') +
+          txt(161, 74, '铺成单分子层', brick, 16) +
+          film(17, 139, 12, 1, 24) +
+          dim(316, 115, 316, 139, brick) +
+          txt(333, 134, 'd', brick, 18) +
+          txt(162, 201, '水面以下', blue, 14) +
+          txt(180, 245, '膜的体积 ≈ 面积 S × 一层的厚度 d', pine, 15)
+        )
+      if (i === 2)
+        return (
+          txt(180, 24, '截取铺开的一小段　厚度已放大') +
+          film(36, 106, 15) +
+          dim(315, 88, 315, 106, brick) +
+          txt(332, 102, 'd', brick, 17) +
+          txt(180, 181, 'd ≈ (2 × 10⁻¹¹ m³) ÷ (0.04 m²)', ink, 17) +
+          txt(180, 222, '＝ 5 × 10⁻¹⁰ m ＝ 0.5 nm', brick, 17)
+        )
+      return (
+        txt(180, 22, '同样多的纯油酸，局部重叠会怎样？') +
+        rep(2, (j) => {
+          const x = 92 + j * 176
+          return (
+            txt(x, 65, j ? '两层堆叠' : '紧密单层') +
+            film(x - (j ? 36 : 72), 136, j ? 4 : 8, j ? 2 : 1) +
+            txt(x, 205, j ? '覆盖面积较小' : '充分铺展', j ? brick : pine, 14)
+          )
+        }) +
+        split(180, 44, 214) +
+        txt(180, 248, '仍按单层计算，就会高估分子大小', brick, 15)
+      )
+    }
+    fieldFigure(
+      'P23-2',
+      '用薄膜的面积和厚度估算分子大小',
+      tex`一滴溶液中只有纯油酸的体积计入油膜。这里取 $V_{\text{纯}}=2\times10^{-11}\ \mathrm{m^3}$，铺展后量出膜的面积。左图只示意描边，方格未标比例。`,
+      field,
+      [
+        ['体积与面积'],
+        [
+          '从侧面看',
+          '设溶剂已经挥发，油酸分子紧密铺成一层。把油膜看成厚度近似均匀的薄片，这一层的厚度就能估计分子沿膜厚方向的大小。小球只表示等效尺寸。',
+        ],
+        [
+          '估算数量级',
+          tex`由 $d\approx V_{\text{纯}}/S$，体积单位 $\mathrm{m^3}$ 除以面积单位 $\mathrm{m^2}$，得到长度单位 $\mathrm m$。这次估计为 $0.5\ \mathrm{nm}$。`,
+        ],
+        [
+          '检验模型',
+          '比较同样多的分子。若没有充分铺展，部分区域形成多层，同样体积的油酸覆盖的面积就偏小。右图以两层为例，此时算出的是整片膜的厚度。',
+        ],
+      ],
+      265
+    )
+
+    workFigure(
+      'P23-2_0',
+      '黄区为实际油膜。描下的虚线在油膜边缘之外。',
+      (i) => {
+        return (
+          txt(180, 23, '水面俯视图　同一滴油酸溶液') +
+          tray(20, 54, 170, 145) +
+          slick(105, 126, 1.28, true, i > 0) +
+          slick(105, 126, 1) +
+          dash(240, 63, 307, 63, brick, 2.4, '6 4') +
+          txt(274, 88, '描出的边界', brick, 15) +
+          r(239, 111, 69, 9, '#ffdd85') +
+          txt(274, 144, '实际油膜') +
+          (i ? txt(274, 188, i === 1 ? '多算了外圈' : '分母偏大', brick, 15) : '') +
+          txt(
+            180,
+            244,
+            i === 2
+              ? '纯油酸体积不变，估计的直径偏小'
+              : i === 1
+                ? '描出的面积 S 比实际偏大'
+                : '由图中描边得到的直径会怎样？',
+            i === 2 ? brick : pine,
+            15
+          )
+        )
+      },
+      [
+        ['找出错圈部分', '虚线与油膜之间的橙色区域本来没有油酸，描边时却把它算进了面积。'],
+        [
+          '固定纯油酸体积',
+          tex`$d\approx\dfrac{V_{\text{纯}}}{S}$。同一滴中纯油酸的体积没有变，分母 $S$ 偏大，所以估计出的直径偏小。`,
+        ],
+      ],
+      261
+    )
+
+    workFigure(
+      'P23-2_1',
+      '五行十列共 50 滴溶液，合计 1.0 mL。油酸体积分数为 0.10%。',
+      (i) => {
+        return (
+          txt(180, 24, '油酸体积分数　0.10%') +
+          measure(46, 171, 40, 128, 1, 1.25, '', '#9dd9e3') +
+          txt(46, 201, '1.0 mL', edge) +
+          arrow(84, 117, 116, 117, teal, 2.6, 10) +
+          panel(127, 43, 215, 135, 'slate', 4) +
+          chip(132, 48, 205, 125, '#e7f3f3') +
+          rep(50, (k) =>
+            drop(143 + 20.3 * (k % 10), 65 + 23 * Math.floor(k / 10), 1, k === 49 && i ? 'ochre' : 'azure')
+          ) +
+          (i ? o(143 + 20.3 * 9, 157, 10.6, 'none', brick, 1.7) : '') +
+          txt(234, 201, i ? '每滴溶液 0.020 mL' : '50 滴溶液', i ? pine : edge) +
+          txt(
+            180,
+            242,
+            i === 2
+              ? '每滴纯油酸　0.020 × 0.001 ＝ 2.0 × 10⁻⁵ mL'
+              : i === 1
+                ? '先把总体积均分为 50 份'
+                : '每滴溶液中含多少纯油酸？',
+            i === 2 ? brick : ink,
+            14
+          )
+        )
+      },
+      [
+        [
+          '均分体积',
+          tex`按平均每滴估算。每滴溶液体积为 $\dfrac{1.0}{50}\ \mathrm{mL}=0.020\ \mathrm{mL}$。右下角只标出其中一滴，颜色不表示成分。`,
+        ],
+        [
+          '只取油酸',
+          tex`$0.10\%=0.001$。一滴中所含纯油酸体积为 $0.020\times0.001\ \mathrm{mL}=2.0\times10^{-5}\ \mathrm{mL}$。`,
+        ],
+      ],
+      260
+    )
+
+    function paper(i) {
+      const x = 17,
+        y = 55,
+        d = 5.3,
+        w = 40 * d,
+        h = 20 * d
+      return (
+        txt(180, 24, '纯油酸　0.00003 cm³') +
+        group(
+          panel(x - 7, y - 7, w + 14, h + 14, 'sand', 3) +
+            r(x, y, w, h, '#ffe19c') +
+            grid(x, y, w, h, d, d, '#ae8e54') +
+            rep(5, (j) => l(x + j * 10 * d, y, x + j * 10 * d, y + h, ink, 1.65)) +
+            rep(3, (j) => l(x, y + j * 10 * d, x + w, y + j * 10 * d, ink, 1.65)) +
+            (i ? r(x, y, d, d, brick) : ''),
+          'data-grid-columns="40" data-grid-rows="20"'
+        ) +
+        txt(123, 195, '800 格等面积重排', edge, 15) +
+        txt(296, 61, '一格放大', edge, 14) +
+        r(270, 80, 52, 52, '#ffe19c') +
+        p('M270 80h52v52h-52Z', ink, 1.7) +
+        dim(270, 143, 322, 143, brick) +
+        txt(296, 167, i ? '0.5 cm' : '5 mm', brick, 15) +
+        (i ? txt(296, 195, '0.25 cm²', ink, 15) : '') +
+        txt(
+          180,
+          234,
+          i === 2
+            ? '厚度　1.5 × 10⁻⁷ cm ＝ 1.5 nm'
+            : i === 1
+              ? '总面积　800 × 0.25 cm² ＝ 200 cm²'
+              : '方格描边后的总面积相当于 800 个完整小格',
+          i === 2 ? brick : pine,
+          14
+        )
+      )
+    }
+    workFigure(
+      'P23-2_2',
+      '把油膜面积等效拼成 40 列 20 行小格。每小格边长为 5 mm。',
+      paper,
+      [
+        [
+          '边长要平方',
+          tex`粗线将 800 格分成 8 块，每块 $10\times10$ 格。小格边长 $0.5\ \mathrm{cm}$，面积为 $0.25\ \mathrm{cm^2}$，所以 $S=200\ \mathrm{cm^2}$。`,
+        ],
+        [
+          '厘米换成纳米',
+          tex`$d=\dfrac{3.0\times10^{-5}}{200}\ \mathrm{cm}=1.5\times10^{-7}\ \mathrm{cm}$。再用 $1\ \mathrm{cm}=10^7\ \mathrm{nm}$ 换算。`,
+        ],
+      ],
+      251
+    )
+
+    function block(x, y, d) {
+      const top = d / 2
+      return group(
+        p(`M${x} ${y}h${d}v${d}h-${d}Z`, ink, 1.35, '#73cbd0') +
+          p(`M${x} ${y}l${top} -${top}h${d}l-${top} ${top}Z`, ink, 1.35, '#c5f2eb') +
+          p(`M${x + d} ${y}l${top} -${top}v${d}l-${top} ${top}Z`, ink, 1.35, '#3c8194') +
+          crisp(r(x + 2, y + 2, d - 4, 2, white) + r(x + 2, y + 2, 2, d * 0.5, '#b1fbf5')),
+        'data-cube-edge="' + d + '"'
+      )
+    }
+    function volume(i) {
+      const gas = i === 3
+      const packed = (x, y) =>
+        rep(3, (k) =>
+          rep(3, (j) => rep(3, (u) => block(x + 10 * (2 - k) + 20 * u, y - 10 * (2 - k) + 20 * (2 - j), 20)))
+        )
+      return (
+        txt(
+          180,
+          22,
+          gas
+            ? '低压气体　截取一个平面内的示意区域'
+            : i
+              ? '紧密排列的立方体模型'
+              : '液体　M ＝ 60 g/mol　ρ ＝ 0.8 g/cm³'
+        ) +
+        (gas
+          ? lightTable(16, 51, 328, 134) +
+            rep(5, (k) => block(59 + 51 * k, 95 + [4, 35, -17, 42, 10][k], 10)) +
+            txt(180, 216, '平均每个分子分到的空间包含大量空隙', brick, 15)
+          : packed(43, 95) +
+            arrow(144, 116, 191, 116, teal, 2.2, 10) +
+            block(223, 96, 58) +
+            dim(223, 166, 281, 166, brick) +
+            txt(252, 187, 'd', brick, 17) +
+            txt(83, 191, '局部放大', edge, 14) +
+            txt(
+              180,
+              221,
+              i === 0
+                ? '阿伏加德罗常数　6.0 × 10²³ mol⁻¹'
+                : i === 1
+                  ? '摩尔体积　75 cm³/mol'
+                  : '单个分子　1.25 × 10⁻²⁸ m³',
+              ink,
+              16
+            )) +
+        txt(
+          180,
+          251,
+          !i
+            ? '一个小立方体的边长约为多少？'
+            : i === 1
+              ? '把一摩尔液体的体积均分给所有分子'
+              : i === 2
+                ? '开立方　d ＝ 5.0 × 10⁻¹⁰ m'
+                : '只能据此估计分子间距的数量级',
+          i > 1 ? brick : pine,
+          15
+        )
+      )
+    }
+    workFigure(
+      'P23-2_3',
+      '按紧密堆积的小立方体估计液体分子边长，并考察气态情形。',
+      volume,
+      [
+        [
+          '从一摩尔到一个',
+          tex`$V_m=\dfrac M\rho=75\ \mathrm{cm^3/mol}$，以立方米为体积单位，单个分子平均占据体积为 $\dfrac{75\times10^{-6}}{6.0\times10^{23}}\ \mathrm{m^3}$。`,
+        ],
+        [
+          '体积开立方',
+          tex`小立方体边长满足 $d^3=1.25\times10^{-28}\ \mathrm{m^3}=125\times10^{-30}\ \mathrm{m^3}$，所以 $d=5.0\times10^{-10}\ \mathrm m$。`,
+        ],
+        [
+          '检查气态条件',
+          tex`低压气体的分子相距很远，$V_m/N_A$ 包含大量空隙。小方块示意分子所处的位置，不能把平均占据空间当成分子自身的体积。`,
+        ],
+      ],
+      267
+    )
+
+    workFigure(
+      'P23-2_4',
+      '同一溶液，一滴铺开到 240 cm²，另一次两滴总共铺开到 400 cm²。',
+      (i) => {
+        return (
+          rep(2, (j) => {
+            const x = 91 + 178 * j,
+              area = j ? 400 : 240
+            return (
+              rep(1 + j, (k) => drop(x + (k - j / 2) * 23, 24, 1.07)) +
+              tray(x - 71, 58, 142, 100) +
+              slick(x, 108, 0.76 * Math.sqrt(area / 240)) +
+              txt(x, 194, area + ' cm²', edge, 16) +
+              txt(x, 222, !i ? (j ? '两滴' : '一滴') : j ? '2V ÷ 400' : 'V ÷ 240', i ? pine : ink, 16)
+            )
+          }) +
+          split(180, 11, 222) +
+          txt(
+            180,
+            255,
+            !i
+              ? '两次按同样的单层模型估算'
+              : i === 1
+                ? 'V 表示一滴中纯油酸的体积，单位 cm³'
+                : '第二次与第一次之比　2 × 240 ÷ 400 ＝ 1.20',
+            i === 2 ? brick : pine,
+            14
+          )
+        )
+      },
+      [
+        [
+          '分开写厚度',
+          tex`第一片膜用一滴，第二片用两滴。取 $V$ 为每滴中纯油酸体积的数值，统一用厘米制，有 $d_1=V/240$，$d_2=2V/400$。`,
+        ],
+        [
+          '先约去体积',
+          tex`$\dfrac{d_2}{d_1}=\dfrac{2V/400}{V/240}=1.20$。两次估算不一致，应先检查铺展是否充分、膜是否为单层等条件。`,
+        ],
+      ],
+      272
+    )
+  }
 })()
 ;
 // work-organic.js
@@ -30565,6 +31498,7 @@ handlers.showWork = (el) => {
     blue,
     sea,
     brick,
+    rust,
     peach,
     warm,
     honey,
@@ -30575,6 +31509,7 @@ handlers.showWork = (el) => {
     p,
     l,
     o,
+    ellipse,
     g,
     f,
     crisp,
@@ -30596,7 +31531,22 @@ handlers.showWork = (el) => {
     split,
   } = islandInk
   const { coast, cart, crate } = inkMachines
-  const { beaker, vessel, tube, conical, bubbles, sediment, droplet, glass, rim, clear } = inkLab
+  const {
+    beaker,
+    vessel,
+    tube,
+    conical,
+    volumetric,
+    bubbles,
+    sediment,
+    burette,
+    droplet,
+    colors,
+    glass,
+    rim,
+    clear,
+    shade,
+  } = inkLab
   const { polygon, skeleton, ring, bond, species } = inkBonds
   const paper = '#f5faf7',
     night = '#143741'
@@ -38629,6 +39579,1058 @@ handlers.showWork = (el) => {
         ],
       ],
       255
+    )
+  }
+
+  // C25-1. U-shaped drying or absorption tubes. Pellet colours represent
+  // uncoloured packing. Endcaps, not the reagents, identify the stations.
+  {
+    function trap(x, y, hue = 'slate', packed = true, k = 1) {
+      return g(
+        x,
+        y,
+        crisp(
+          rep(2, (j) => r(j ? 18 : -46, -6, 28, 8, glass) + r(j ? 20 : -46, -4, 26, 4, clear)) +
+            rep(2, (j) => r((j ? 22 : -22) - 4, -4, 8, 12, glass) + r((j ? 22 : -22) - 2, -4, 4, 12, clear)) +
+            rep(2, (j) => r(j ? 24 : -26, -4, 2, 4, clear)) +
+            f('M-34 2h24v44h20V2h24v55h-4v7h-6v4h-48v-4h-6v-7h-4Z', glass) +
+            f('M-32 3h20v46h24V3h20v53h-4v6h-6v4h-44v-4h-6v-6h-4Z', clear) +
+            rep(2, (j) => {
+              const a = j ? 22 : -22
+              return (
+                panel(a - 14, 0, 28, 11, hue) +
+                r(a - 4, -4, 8, 14, glass) +
+                r(a - 2, -4, 4, 14, clear) +
+                (packed ? rep(5, (n) => rep(2, (m) => ball(a - 5 + 9 * m, 18 + n * 8, 4.6, 'slate'))) : '') +
+                r(a - 9, 12, 2, 39, white) +
+                r(a + 8, 13, 1.4, 40, shade)
+              )
+            }) +
+            (packed ? rep(6, (j) => ball(-20 + j * 8, 59, 4.4, 'slate')) : '') +
+            r(-20, 62, 33, 1, white)
+        ),
+        0,
+        k
+      )
+    }
+    function train(i) {
+      if (!i)
+        return (
+          badge(180, 26, '称量的边界在哪里？', 210) +
+          rep(3, (j) => {
+            const x = 63 + 117 * j
+            return (
+              trap(x, 83, ['azure', 'jade', 'ochre'][j], true, 0.92) +
+              t(x, 184, ['干燥管', '称量管', '防护管'][j], ink, 14) +
+              (j < 2 ? arrow(x + 43, 81, x + 74, 81, teal, 2) : '')
+            )
+          }) +
+          arrow(18, 54, 152, 54, teal, 2) +
+          t(174, 59, '混合气流', edge, 14, 'start') +
+          t(180, 229, '只比较中间一支管的前后质量', pine, 14)
+        )
+      if (i === 1)
+        return (
+          badge(180, 26, '吸收管增重 0.91 g', 196) +
+          trap(90, 83, 'jade', true, 1.13) +
+          arrow(148, 125, 204, 125, teal, 2) +
+          t(225, 97, '水 0.03 g', blue, 15, 'start') +
+          t(225, 154, '其余为 CO₂', ink, 15, 'start') +
+          t(180, 200, '扣去水，才得到吸收的 CO₂ 质量', edge, 14) +
+          t(180, 234, '0.91 − 0.03 = 0.88 g', pine, 15)
+        )
+      return (
+        badge(180, 26, '从质量换成物质的量', 217) +
+        consoleFace(94, 49, 172, 46, 'jade') +
+        t(180, 78, 'CO₂  0.88 g', ivory, 16) +
+        arrow(180, 104, 180, 155, teal, 2.1) +
+        t(200, 134, '÷ 44 g/mol', edge, 14, 'start') +
+        consoleFace(94, 165, 172, 46, 'jade') +
+        t(180, 195, '0.020 mol', ivory, 16) +
+        t(180, 239, '若还要推算生成量，需确认没有漏收', pine, 14)
+      )
+    }
+    fieldFigure(
+      'C25-1',
+      '沿气路分清吸收管中增加的物质',
+      '沿气流方向看，前管除去干扰，中管吸收并称量，防护管阻挡外界水蒸气等进入。只把中管前后的质量差记为增重。',
+      train,
+      [
+        ['看三支管'],
+        [
+          '扣除干扰',
+          String.raw`若干燥不完全，称量管除了吸收 $\ce{CO2}$ 还吸收了 $0.03\,\mathrm{g}$ 水，应先把水扣除。`,
+        ],
+        [
+          '从质量换算',
+          String.raw`实际吸收的二氧化碳为 $0.88/44=0.020\,\mathrm{mol}$。只有定量吸收且没有漏失时，才能用它表示样品产生的全部二氧化碳。`,
+        ],
+      ],
+      258
+    )
+    workFigure(
+      'C25-1_0',
+      '混合气先经过待选装置，再进入碱石灰称量管',
+      (i) =>
+        badge(180, 25, '气流中有 CO₂、H₂O 和 N₂', 246) +
+        (i === 2
+          ? trap(88, 84, 'azure')
+          : consoleFace(46, 64, 84, 69, 'slate') + t(88, 108, '？', ivory, 23)) +
+        trap(272, 84, 'jade') +
+        arrow(137, 82, 223, 82, teal, 2.3) +
+        t(180, 61, i ? (i === 1 ? '需保留 CO₂' : 'CO₂、N₂') : '气流', edge, 14) +
+        t(88, 183, ['待选装置', '只需除水', '无水 CaCl₂'][i], ink, 15) +
+        t(272, 183, '碱石灰', ink, 15) +
+        t(
+          180,
+          226,
+          ['只用后管的增重测定 CO₂', '若前管也吸收 CO₂，称量管就会少收', '水留在前管，后管只吸收 CO₂'][i],
+          pine,
+          14
+        ),
+      [
+        [
+          '区分两种干扰',
+          String.raw`碱石灰能吸收 $\ce{CO2}$ 和水。若水进入后管，读数偏高。若前管先吸走 $\ce{CO2}$，读数又会偏低。`,
+        ],
+        [
+          '选择前管',
+          String.raw`在本题的混合气中，无水 $\ce{CaCl2}$ 能除水，又能让 $\ce{CO2}$ 通过。其他选项都可能提前消耗目标气体。`,
+        ],
+      ],
+      245
+    )
+    function carbonate(i) {
+      if (!i)
+        return (
+          badge(180, 26, '加足量酸，杂质不放出气体', 247) +
+          crate(86, 134, 112, 61, 'sand') +
+          label(86, 111, '2.50 g', ink, 16) +
+          arrow(154, 101, 218, 101, teal, 2.2) +
+          t(186, 84, 'CO₂', edge, 15) +
+          trap(272, 87, 'jade') +
+          t(86, 183, '含 CaCO₃', edge, 15) +
+          t(272, 183, '增重 0.88 g', edge, 15) +
+          t(180, 227, '已干燥并完全吸收，称量无干扰', pine, 14)
+        )
+      if (i === 1)
+        return (
+          badge(180, 26, '每 1 mol CaCO₃ 放出 1 mol CO₂', 273) +
+          rep(2, (j) => {
+            const x = 89 + 182 * j
+            return (
+              t(x, 74, j ? 'CaCO₃' : 'CO₂', ink, 16) +
+              t(x, 116, j ? '100 g/mol' : '44 g/mol', edge, 14) +
+              t(x, 161, '0.020 mol', teal, 15) +
+              t(x, 211, j ? '2.00 g' : '0.88 g', ink, 16)
+            )
+          }) +
+          arrow(142, 156, 218, 156, teal, 2) +
+          t(180, 236, '按碳原子守恒，两者的物质的量相等', pine, 14)
+        )
+      return (
+        badge(180, 26, '样品总质量 2.50 g', 188) +
+        panel(30, 84, 240, 36, 'jade') +
+        panel(270, 84, 60, 36, 'slate') +
+        label(150, 108, 'CaCO₃  2.00 g', ink, 15) +
+        arrow(300, 127, 300, 155, edge, 1.8) +
+        t(300, 178, '杂质 0.50 g', edge, 14) +
+        t(180, 223, '质量分数 2.00 ÷ 2.50 × 100% = 80%', pine, 14)
+      )
+    }
+    workFigure(
+      'C25-1_1',
+      '用吸收管的增重分析含碳酸钙的样品',
+      carbonate,
+      [
+        [
+          '由气体追到原料',
+          String.raw`吸收管只收到了 $\ce{CO2}$，其物质的量为 $0.88/44=0.020\,\mathrm{mol}$。每个 $\ce{CaCO3}$ 化学式单位仅含一个碳原子，原样就有同样多摩尔的碳酸钙。`,
+        ],
+        [
+          '再除样品总质量',
+          String.raw`碳酸钙质量为 $0.020\times100=2.00\,\mathrm{g}$。用它除以样品总质量 $2.50\,\mathrm{g}$，得 $80\%$。`,
+        ],
+      ],
+      256
+    )
+    workFigure(
+      'C25-1_2',
+      '水蒸气、二氧化碳和载气依次通过甲乙两管',
+      (i) =>
+        badge(180, 26, '先过甲，再过乙　载气不反应', 263) +
+        trap(82, 85, 'jade') +
+        trap(278, 85, 'azure') +
+        arrow(132, 83, 228, 83, teal, 2.1) +
+        t(180, 64, i ? '只剩载气' : '流向乙', edge, 14) +
+        t(82, 183, '甲　碱石灰', ink, 14) +
+        t(278, 183, '乙　无水 CaCl₂', ink, 14) +
+        (i
+          ? rep(2, (j) =>
+              t(
+                j ? 278 : 82,
+                216,
+                i === 1 ? (j ? '不增重' : '收到 CO₂ 和水') : j ? '水偏低' : 'CO₂ 偏高',
+                j ? blue : brick,
+                15
+              )
+            )
+          : '') +
+        t(
+          180,
+          255,
+          ['记录时把甲的增重全算成 CO₂', '甲已经吸尽两种气体，乙没有水可吸', '水的质量错记在 CO₂ 一栏'][i],
+          pine,
+          14
+        ),
+      [
+        [
+          '跟踪实际去向',
+          String.raw`根据题设，甲把 $\ce{CO2}$ 和水都截留了。乙即使能吸水，到达它的载气中也已没有水。`,
+        ],
+        [
+          '比较记录与真值',
+          String.raw`把甲的全部增重算给 $\ce{CO2}$，会多算水的质量。按乙的增重计算水，又会少算水。因此前者偏高，后者偏低。`,
+        ],
+      ],
+      274
+    )
+    function purge(i) {
+      if (i === 1)
+        return (
+          badge(180, 26, '反应前，称量管尚未接入', 236) +
+          t(69, 82, '除去 CO₂ 的空气', ink, 14) +
+          arrow(24, 113, 120, 113, teal, 2) +
+          tray(180, 116) +
+          arrow(238, 113, 333, 113, teal, 2) +
+          t(285, 82, '原有 CO₂', brick, 14) +
+          t(180, 196, '先置换原有空气', edge, 14) +
+          t(180, 235, '若原有 CO₂ 也被称量，读数会偏高', pine, 14)
+        )
+      if (i === 2)
+        return (
+          badge(180, 26, '反应结束后，气流仍向右', 245) +
+          tray(71, 119) +
+          arrow(133, 116, 224, 116, teal, 2.2) +
+          t(179, 97, '残留 CO₂', edge, 14) +
+          trap(277, 116, 'jade') +
+          t(72, 211, '前段管路', ink, 14) +
+          t(277, 211, '称量管', ink, 14) +
+          t(180, 249, '若立即停气，部分 CO₂ 留在前段', pine, 14)
+        )
+      return (
+        badge(180, 26, i ? '末端还要隔绝空气' : '测碳酸盐反应产生的 CO₂', 244) +
+        rep(3, (j) => {
+          const x = 64 + 116 * j
+          return (
+            trap(x, 95, ['azure', 'jade', 'ochre'][j], true, 0.93) +
+            t(x, 192, ['干燥管', '称量管', '防护管'][j], ink, 14) +
+            (j < 2 ? arrow(x + 46, 93, x + 72, 93, teal, 1.9) : '')
+          )
+        }) +
+        (i
+          ? t(301, 59, '外界水和 CO₂', brick, 14) + arrow(344, 68, 339, 88, brick, 2)
+          : t(179, 63, '反应前后都通入除去 CO₂ 的空气', edge, 14)) +
+        t(
+          180,
+          237,
+          i ? '防护管挡住外来物质，本身不称量' : '前一次在接入称量管之前，后一次在反应之后',
+          pine,
+          14
+        )
+      )
+    }
+    function tray(x, y) {
+      return g(
+        x,
+        y,
+        crisp(
+          r(-50, -16, 100, 32, glass) +
+            r(-48, -14, 96, 28, clear) +
+            r(-40, -13, 68, 2, white) +
+            r(-43, 9, 85, 2, rim) +
+            panel(-53, -19, 10, 38, 'slate') +
+            panel(43, -19, 10, 38, 'slate')
+        ) + rep(3, (j) => ball(-25 + j * 25, 0, 7, 'ochre'))
+      )
+    }
+    workFigure(
+      'C25-1_3',
+      '气路连接次序与反应前后两次通气',
+      purge,
+      [
+        [
+          '反应前置换空气',
+          String.raw`装置原有的空气也可能含 $\ce{CO2}$。先将它排出再接入称量管，能避免把背景中的 $\ce{CO2}$ 算进样品的结果。`,
+        ],
+        [
+          '反应后赶尽气体',
+          String.raw`反应结束不等于气体已全部到达称量管。继续通气是为了赶尽前段残留的 $\ce{CO2}$，省去这一步会使结果偏低。`,
+        ],
+        [
+          '核对防护管的位置',
+          String.raw`靠近大气的防护管阻挡外界 $\ce{CO2}$ 和水蒸气进入称量管。它吸收的物质不应计入称量。`,
+        ],
+      ],
+      268
+    )
+    function errors(i) {
+      if (!i)
+        return (
+          badge(180, 25, '干燥失效，还有气体滞留', 237) +
+          trap(96, 107, 'azure') +
+          trap(264, 107, 'jade') +
+          arrow(143, 105, 217, 105, teal, 2) +
+          droplet(181, 80, 'water', 1.1) +
+          t(180, 63, '有水通过', blue, 14) +
+          t(96, 204, '前段残留 CO₂', edge, 14) +
+          t(264, 204, '称量管吸收水', edge, 14) +
+          t(180, 244, '把增重全部用于计算样品中碳酸盐的含量', pine, 14)
+        )
+      if (i === 1)
+        return (
+          badge(180, 26, '先分别确定两种影响的方向', 257) +
+          t(180, 139, '应有的 CO₂ 质量', ink, 15) +
+          arrow(180, 113, 180, 71, brick, 2) +
+          t(200, 97, '多计水的质量', brick, 14, 'start') +
+          arrow(180, 156, 180, 199, blue, 2) +
+          t(161, 181, '少计残留 CO₂', blue, 14, 'end') +
+          t(180, 239, '箭头只表示偏差方向', edge, 14)
+        )
+      return (
+        badge(180, 26, '偏差 = 吸收水的质量 − 残留 CO₂ 质量', 316) +
+        rep(3, (j) => {
+          const y = 82 + j * 53
+          return (
+            t(30, y, '水', blue, 14, 'start') +
+            t(83, y, ['＞', '＝', '＜'][j], ink, 16) +
+            t(111, y, '残留 CO₂', edge, 14, 'start') +
+            arrow(185, y - 5, 232, y - 5, teal, 1.9) +
+            t(285, y, ['偏高', '无偏差', '偏低'][j], ink, 15)
+          )
+        }) +
+        t(180, 238, '两种质量都未知，无法判断净偏差的方向', pine, 14)
+      )
+    }
+    workFigure(
+      'C25-1_4',
+      '水进入称量管，同时部分二氧化碳留在前段',
+      errors,
+      [
+        [
+          '区分多计和漏计',
+          String.raw`水进入并留在称量管内，使读数增加。未进入称量管的 $\ce{CO2}$ 则使读数减少。`,
+        ],
+        [
+          '比较质量大小',
+          String.raw`实际增重 $=$ 应收 $\ce{CO2}$ 的质量 $+$ 吸入的水 $-$ 漏收的 $\ce{CO2}$。题目只给出两种影响同时存在，没有给出质量大小关系。`,
+        ],
+      ],
+      263
+    )
+  }
+
+  // C25-2. Volumes are the data. Flask silhouettes show which solution
+  // is being followed, not a scale drawing of their volumes.
+  {
+    function samplePair(volume, portion, fill = 'ferrous') {
+      return (
+        volumetric(66, 154, fill, 0.91) +
+        conical(282, 154, fill, 1) +
+        shelf(26, 154, 333, 7, 'slate') +
+        arrow(113, 112, 230, 112, teal, 2.3) +
+        t(173, 95, '混匀后移取', edge, 14) +
+        t(66, 189, volume + ' mL', ink, 14) +
+        t(282, 189, portion + ' mL', ink, 14)
+      )
+    }
+    function magnify(x, y, n, k) {
+      const w = 264 / n
+      return (
+        rep(n, (j) => panel(x + w * j, y, w, 31, j ? 'slate' : 'jade')) +
+        arrow(x + w / 2, y + 39, x + w / 2, y + 64, teal, 2) +
+        t(x + w / 2 + 16, y + 56, k, edge, 14, 'start')
+      )
+    }
+    function iron(i) {
+      if (!i)
+        return (
+          badge(180, 25, '同一份 Fe²⁺ 溶液', 203) +
+          samplePair('100', '20.00') +
+          t(180, 226, '小份耗去 16.00 mL 酸性 KMnO₄ 标准液', pine, 14)
+        )
+      if (i === 1)
+        return (
+          badge(180, 25, '先看 20.00 mL 样液', 209) +
+          burette(71, 47, 95, 0.42, true, 'perm') +
+          conical(71, 224, 'ferrous', 0.85) +
+          shelf(27, 225, 115, 7, 'slate') +
+          t(136, 78, 'KMnO₄　0.0100 mol/L', ink, 15, 'start') +
+          t(136, 116, '消耗 16.00 mL', edge, 14, 'start') +
+          t(136, 159, 'MnO₄⁻  0.160 mmol', edge, 14, 'start') +
+          t(136, 206, 'Fe²⁺  0.800 mmol', pine, 15, 'start')
+        )
+      return (
+        badge(180, 25, '对混匀后的原液分份', 216) +
+        t(180, 68, '100 mL 共 5 份', ink, 14) +
+        magnify(48, 87, 5, '移取一份，含 Fe²⁺ 0.800 mmol') +
+        t(180, 193, '原液中 Fe²⁺  0.800 × 5 = 4.00 mmol', ink, 14) +
+        t(180, 232, '即 0.00400 mol', pine, 15)
+      )
+    }
+    fieldFigure(
+      'C25-2',
+      '两次换算分别来自反应系数和取样比例',
+      String.raw`从 $100\,\mathrm{mL}$ 亚铁盐溶液中移取 $20.00\,\mathrm{mL}$，滴定时锥形瓶中只有原样的一部分。图中器皿只表示取样关系。`,
+      iron,
+      [
+        ['追踪取样'],
+        [
+          '先换算小份',
+          String.raw`酸性条件下，每摩尔高锰酸根氧化 $5\,\mathrm{mol}$ 亚铁离子。小份中的 $n(\ce{Fe^2+})=5\times 0.0100\times 16.00=0.800\,\mathrm{mmol}$。`,
+        ],
+        [
+          '还原总体积',
+          String.raw`总量是小份的 $100/20.00=5$ 倍。这里的 $5$ 来自取样体积比，与反应系数中的 $5$ 来源不同。`,
+        ],
+      ],
+      255
+    )
+    function electronCount(i) {
+      return (
+        badge(180, 26, '在酸性条件下比较两种离子的变化', 287) +
+        rep(2, (j) => {
+          const x = 81 + 198 * j
+          return (
+            t(x, 76, j ? 'Fe²⁺' : 'MnO₄⁻', ink, 17) +
+            arrow(x, 89, x, 154, teal, 2.1) +
+            t(x, 182, j ? 'Fe³⁺' : 'Mn²⁺', ink, 17) +
+            (i ? t(j ? x + 14 : x - 14, 127, j ? '失 1e⁻' : '得 5e⁻', brick, 14, j ? 'start' : 'end') : '')
+          )
+        }) +
+        (i === 2 ? puck(180, 107, 5, 'ochre', 6, 15) + arrow(241, 134, 119, 134, brick, 2.1) : '') +
+        t(
+          180,
+          225,
+          ['每种粒子要转移多少电子？', 'Mn 从 ＋7 到 ＋2，Fe 从 ＋2 到 ＋3', '1 mol MnO₄⁻ 氧化 5 mol Fe²⁺'][
+            i
+          ],
+          pine,
+          14
+        )
+      )
+    }
+    workFigure(
+      'C25-2_0',
+      '由高锰酸根和亚铁离子的转化关系比较电子得失',
+      electronCount,
+      [
+        [
+          '读出价态变化',
+          String.raw`$\ce{MnO4-}$ 中锰为 $+7$ 价，变为 $+2$ 价时得五个电子。每个 $\ce{Fe^2+}$ 只失一个电子。`,
+        ],
+        [
+          '让电子得失相等',
+          String.raw`一个高锰酸根得到的电子恰由五个亚铁离子提供。因此两者反应的物质的量之比为 $1:5$。`,
+        ],
+      ],
+      245
+    )
+    function nozzle(x, y, gas) {
+      return g(
+        x,
+        y,
+        crisp(
+          f('M-16 0H16V35H9V73H6V81H-6V73H-9V35H-16Z', glass) +
+            f('M-13 0H13V32H6V71H3V80H-3V71H-6V32H-13Z', colors.perm) +
+            r(-10, 1, 3, 26, white) +
+            r(-5, 39, 2, 30, rim) +
+            panel(-27, 19, 54, 13, 'slate') +
+            r(-9, 23, 18, 5, ivory) +
+            r(-2, 15, 4, 19, rust)
+        ) + (gas ? ellipse(0, 58, 5.6, 11, ivory, edge, 1) + r(-3, 53, 1.8, 4, white) : '')
+      )
+    }
+    function tip(i) {
+      if (!i)
+        return (
+          badge(180, 26, '酸性 KMnO₄ 滴定 Fe²⁺', 236) +
+          burette(79, 49, 89, 0.3, true, 'perm') +
+          conical(79, 225, 'ferrous', 0.89) +
+          shelf(31, 225, 128, 7, 'slate') +
+          t(149, 87, '由读数差求标准液用量', ink, 14, 'start') +
+          t(149, 140, '微过量为终点', edge, 14, 'start') +
+          t(149, 192, '比较各操作的偏差方向', pine, 14, 'start')
+        )
+      if (i === 1)
+        return (
+          badge(180, 26, '放大滴定管尖嘴', 184) +
+          nozzle(86, 57, true) +
+          nozzle(272, 57, false) +
+          arrow(141, 103, 217, 103, teal, 2.2) +
+          t(86, 171, '开始时有气泡', edge, 14) +
+          t(272, 171, '结束时已充满', edge, 14) +
+          t(180, 217, '有一部分标准液只用来填满尖嘴', pine, 14)
+        )
+      return (
+        badge(180, 26, '滴定管的读数差', 188) +
+        panel(34, 65, 230, 32, 'jade') +
+        panel(264, 65, 62, 32, 'ochre') +
+        label(148, 86, '滴入锥形瓶', ink, 14) +
+        arrow(297, 103, 297, 133, edge, 2) +
+        t(297, 158, '填满尖嘴', brick, 14) +
+        t(144, 153, '这部分参与滴定', edge, 14) +
+        t(180, 192, '分段表示去向，不代表实际比例', edge, 14) +
+        t(180, 228, '按两段总和计算，Fe²⁺ 的测定值偏高', pine, 14)
+      )
+    }
+    workFigure(
+      'C25-2_1',
+      '比较酸性高锰酸钾滴定中的操作与读数',
+      tip,
+      [
+        [
+          '比较尖嘴前后状态',
+          String.raw`若滴定前尖嘴有气泡，结束后气泡消失，部分标准液从有刻度的管身流入尖嘴，未进入锥形瓶。`,
+        ],
+        [
+          '区分读数与反应用量',
+          String.raw`把填满尖嘴的体积也计入反应用量，反推出的 $\ce{Fe^2+}$ 就会偏多。若仅用水冲洗瓶壁并保留洗液，待测物的总量不变。`,
+        ],
+      ],
+      249
+    )
+    workFigure(
+      'C25-2_2',
+      '铁盐样品定容后取一份进行滴定',
+      (i) => {
+        if (!i)
+          return (
+            badge(180, 26, 'KMnO₄ 标准液 0.0200 mol/L', 246) +
+            samplePair('250.0', '25.00') +
+            t(180, 227, '小份消耗标准液 20.00 mL', pine, 14)
+          )
+        if (i === 1)
+          return (
+            badge(180, 26, '本次滴定只涉及移取的一份', 242) +
+            t(180, 74, '0.0200 mol/L × 20.00 mL', edge, 15) +
+            t(180, 115, 'MnO₄⁻  0.400 mmol', ink, 16) +
+            arrow(180, 132, 180, 179, teal, 2) +
+            t(200, 161, '× 5', teal, 14, 'start') +
+            t(180, 213, 'Fe²⁺  2.00 mmol', ink, 16)
+          )
+        return (
+          badge(180, 26, '把原液等分为 10 份', 208) +
+          t(180, 70, '250.0 ÷ 25.00 = 10', edge, 15) +
+          magnify(48, 91, 10, '移取的一份含 2.00 mmol Fe²⁺') +
+          t(180, 211, '原样含 Fe²⁺  2.00 × 10 = 20.0 mmol', pine, 14)
+        )
+      },
+      [
+        [
+          '只算移取液',
+          String.raw`以 $\mathrm{mol/L}$ 为浓度单位、$\mathrm{mL}$ 为体积单位，相乘可直接得到毫摩尔数。每摩尔 $\ce{MnO4-}$ 对应五摩尔 $\ce{Fe^2+}$。`,
+        ],
+        [
+          '乘以体积比',
+          String.raw`混匀后的原液为移取体积的 $10$ 倍，所以原样含 $20.0\,\mathrm{mmol}$ 亚铁离子。`,
+        ],
+      ],
+      248
+    )
+    function peroxide(i) {
+      if (!i)
+        return (
+          badge(180, 26, '含 H₂O₂ 的样品 5.00 g', 222) +
+          samplePair('100.0', '20.00', 'water') +
+          t(180, 226, 'KMnO₄  0.0200 mol/L，消耗 16.00 mL', pine, 14)
+        )
+      if (i === 1)
+        return (
+          badge(180, 26, '比较氧化剂与还原剂的变价', 244) +
+          rep(2, (j) => {
+            const x = 87 + 186 * j
+            return (
+              t(x, 75, j ? 'H₂O₂ → O₂' : 'MnO₄⁻ → Mn²⁺', ink, 15) +
+              t(x, 114, j ? '每分子失 2e⁻' : '每个得 5e⁻', edge, 14) +
+              puck(x, 148, j ? 5 : 2, j ? 'azure' : 'iris', 7, 17) +
+              t(x, 186, j ? '5 × 2' : '2 × 5', ink, 15)
+            )
+          }) +
+          t(180, 228, '共转移 10 个电子，再配氢和氧', pine, 14)
+        )
+      if (i === 2)
+        return (
+          badge(180, 26, '分清两次换算', 186) +
+          rep(3, (j) => {
+            const y = 66 + 71 * j
+            return (
+              t(30, y, ['消耗 MnO₄⁻', '小份 H₂O₂', '原样 H₂O₂'][j], edge, 14, 'start') +
+              t(226, y, ['0.320', '0.800', '4.00'][j] + ' mmol', ink, 15) +
+              (j === 2
+                ? ''
+                : arrow(226, y + 12, 226, y + 50, teal, 1.9) +
+                  t(247, y + 38, j ? '× 5' : '× 5/2', teal, 14, 'start'))
+            )
+          }) +
+          t(180, 249, '用 4.00 mmol 换算为 0.136 g', pine, 14)
+        )
+      return (
+        badge(180, 26, '核对含量，辨认终点', 217) +
+        conical(85, 144, colors.water, 1.12) +
+        conical(274, 144, '#f8d6e2', 1.12) +
+        shelf(32, 145, 329, 7, 'slate') +
+        arrow(139, 103, 220, 103, teal, 2) +
+        droplet(180, 75, 'perm', 0.9) +
+        t(85, 186, '粉红色褪去', edge, 14) +
+        t(274, 186, '浅粉红色保持', brick, 14) +
+        t(180, 220, '振荡后保持约 30 s 不褪色', edge, 14) +
+        t(180, 254, '质量分数 0.136 ÷ 5.00 × 100% = 2.72%', pine, 14)
+      )
+    }
+    workFigure(
+      'C25-2_3',
+      '定容取样后测定过氧化氢的含量',
+      peroxide,
+      [
+        [
+          '用电子守恒配平',
+          String.raw`每个 $\ce{H2O2}$ 含两个 $-1$ 价氧原子。电子得失相等后再配氢、氧，得 $\ce{2MnO4- + 5H2O2 + 6H+ -> 2Mn^2+ + 5O2 ^ + 8H2O}$。`,
+        ],
+        [
+          '从小份推到原样',
+          String.raw`消耗 $0.0200\times16.00=0.320\,\mathrm{mmol}$ 高锰酸根。先乘反应比 $5/2$，再乘取样倍数 $100.0/20.00$，得 $4.00\,\mathrm{mmol}$ 过氧化氢。`,
+        ],
+        [
+          '算质量分数，读终点',
+          String.raw`原样含过氧化氢 $0.00400\times34.0=0.136\,\mathrm{g}$，质量分数为 $2.72\%$。最后一滴使溶液出现浅粉红色，振荡后约 $30\,\mathrm{s}$ 不褪去，说明标准液已微过量。`,
+        ],
+      ],
+      273
+    )
+    function blank(i) {
+      if (!i)
+        return (
+          badge(180, 26, '同条件滴定　Na₂S₂O₃  0.0500 mol/L', 293) +
+          rep(2, (j) => {
+            const x = 88 + 184 * j
+            return (
+              conical(x, 142, 'water', 1.09) +
+              t(x, 181, j ? '同条件空白' : '水样 25.00 mL', ink, 14) +
+              t(x, 215, j ? '用去 0.40 mL' : '用去 16.40 mL', edge, 14)
+            )
+          }) +
+          shelf(30, 142, 330, 7, 'slate')
+        )
+      if (i === 1)
+        return (
+          badge(180, 26, '扣除空白所消耗的标准液', 239) +
+          panel(32, 73, 288, 32, 'jade') +
+          panel(320, 73, 7.2, 32, 'ochre') +
+          label(175, 94, '测定 X 的有效用量', ink, 14) +
+          arrow(323, 111, 323, 141, edge, 2) +
+          t(331, 164, '空白 0.40 mL', edge, 14, 'end') +
+          t(180, 199, '16.40 − 0.40 = 16.00 mL', ink, 15) +
+          t(180, 237, '有效消耗 S₂O₃²⁻  0.800 mmol', pine, 14)
+        )
+      return (
+        badge(180, 26, '按反应计量关系由右向左推', 254) +
+        rep(3, (j) => {
+          const x = 68 + j * 112
+          return (
+            t(x, 80, ['X', 'I₂', '2S₂O₃²⁻'][j], ink, 16) +
+            puck(x, 119, j === 2 ? 2 : 1, ['jade', 'iris', 'ochre'][j], 8, 19) +
+            (j ? arrow(x - 29, 119, x - 82, 119, teal, 2) : '') +
+            t(x, 165, (j === 2 ? '0.800' : '0.400') + ' mmol', ink, 14)
+          )
+        }) +
+        t(180, 204, '水样体积为 0.02500 L', edge, 14) +
+        t(180, 241, '浓度 0.400 ÷ 0.02500 = 16.0 mmol/L', pine, 14)
+      )
+    }
+    workFigure(
+      'C25-2_4',
+      '水样与空白在相同条件下的滴定记录',
+      blank,
+      [
+        [
+          '先减去背景',
+          String.raw`空白不含待测物，其消耗的标准液不能算给 $\ce{X}$。扣除后，$n(\ce{S2O3^2-})=0.0500\times16.00=0.800\,\mathrm{mmol}$。`,
+        ],
+        [
+          '经由碘转回原水样',
+          String.raw`每 $2\,\mathrm{mol}$ 硫代硫酸根对应 $1\,\mathrm{mol}$ 碘，又对应 $1\,\mathrm{mol}$ 的 $\ce{X}$。水样中有 $0.400\,\mathrm{mmol}$ 的 $\ce{X}$。除以水样体积，得到 $16.0\,\mathrm{mmol/L}$。`,
+        ],
+      ],
+      261
+    )
+  }
+
+  // C25-3. Calibrated gas volume in equal cylinders. Each 10 mL occupies
+  // the same length; the connected apparatus outside the scale is omitted.
+  {
+    function barrel(x, y) {
+      return g(
+        x,
+        y,
+        crisp(
+          r(-36, -12, 21, 12, glass) +
+            r(-36, -9, 21, 6, clear) +
+            r(-21, -88, 42, 91, glass) +
+            r(-19, -86, 38, 87, clear) +
+            r(-18, -60, 36, 60, '#eaf7fb') +
+            r(-18, -67, 36, 7, glass) +
+            r(-3, -86, 6, 22, edge) +
+            r(-23, -9, 7, 6, clear) +
+            panel(-13, -91, 26, 8, 'slate') +
+            r(-16, -56, 2, 48, white)
+        ) +
+          rep(21, (j) => l(j % 5 ? 14 : 10, -j * 4, 20, -j * 4, edge, j % 5 ? 1 : 1.6)) +
+          dash(0, -60, 27, -60, brick, 1.3, '3 2') +
+          t(31, -55, '30', ink, 14, 'start') +
+          t(31, 5, '0', ink, 14, 'start')
+      )
+    }
+    function period(i, a, b) {
+      const second = b < a
+      if (!i)
+        return (
+          badge(180, 26, '同温同压　都收集 30 mL 气体', 255) +
+          rep(2, (j) => {
+            const x = 78 + 176 * j
+            return (
+              barrel(x, 153) +
+              t(x, 194, '第' + ['一', '二'][j] + '组', ink, 14) +
+              t(x, 226, (j ? b : a) + ' s', edge, 15)
+            )
+          })
+        )
+      if (i === 1)
+        return (
+          badge(180, 26, '相同气体体积，比较用时', 244) +
+          rep(2, (j) => {
+            const s = j ? b : a,
+              y = 80 + 72 * j,
+              w = (s / Math.max(a, b)) * 192
+            return (
+              t(18, y + 19, ['第一组', '第二组'][j], ink, 14, 'start') +
+              panel(81, y, w, 31, j ? 'jade' : 'slate') +
+              t(92 + w, y + 20, s + ' s', ink, 15, 'start')
+            )
+          }) +
+          t(180, 227, '这一段的平均产气速率为 30 mL 除以用时', pine, 14)
+        )
+      const times = second ? [a, b] : [b, a]
+      return (
+        badge(180, 26, second ? '第二组与第一组相比' : '第一组与第二组相比', 239) +
+        rep(2, (j) => {
+          const x = 90 + 180 * j
+          return (
+            t(x, 75, j ? '分母' : '分子', edge, 14) +
+            t(x, 115, '30 mL', ink, 16) +
+            l(x - 40, 125, x + 40, 125, edge, 1.6) +
+            t(x, 151, times[1 - j] + ' s', ink, 16)
+          )
+        }) +
+        t(180, 133, '÷', teal, 18) +
+        t(180, 198, second ? '40 ÷ 25 = 1.6' : '75 ÷ 45 ≈ 1.67', pine, 16) +
+        t(180, 235, '只比较从开始到收集 30 mL 的平均速率', edge, 14)
+      )
+    }
+    fieldFigure(
+      'C25-3',
+      '催化剂用量不同时，到达相同进度的时间',
+      String.raw`两组只改变催化剂的用量，比较收集 $30\,\mathrm{mL}$ 气体所需的时间。量气示意图只画读数部分，气体温度和压强相同。`,
+      (i) => period(i, 45, 75),
+      [
+        ['固定进度'],
+        [
+          '比较用时',
+          '两根横条表示时间。在这个区间内，两组收集到的气体体积相同，用时越短，平均产气速率越大。',
+        ],
+        [
+          '用比值核对',
+          String.raw`第一组与第二组的平均产气速率之比为 $\dfrac{30/45}{30/75}=\dfrac{75}{45}\approx 1.67$。这里没有测最终产气量。`,
+        ],
+      ],
+      254
+    )
+    function marble(i) {
+      return (
+        badge(180, 25, ['等质量、同批次的大理石', '只改变颗粒大小', '在同温同压下比较同一反应进度'][i], 276) +
+        rep(2, (j) => {
+          const x = 91 + 178 * j
+          const powder = rep(54, (n) => {
+            const row = Math.floor(n / 11),
+              column = n % 11
+            const a = 10 + column * 5.55 + (row % 2) * 2.5,
+              b = 75 - row * 4.1 - (n % 3 === 1)
+            return r(a, b, 5, 4, edge) + r(a + 0.7, b + 0.7, 3.5, 2.5, n % 4 ? '#f8f5df' : '#cedcd8')
+          })
+          const whole = tile(
+            20,
+            51,
+            [
+              '..00000000...',
+              '.0111111210..',
+              '011222221110.',
+              '012212212210.',
+              '012222222210.',
+              '011222221110.',
+              '031111111310.',
+              '.0333333330..',
+              '..00000000...',
+            ],
+            [edge, '#dde4dc', '#f8f5df', '#9bb9b7'],
+            3
+          )
+          const clock =
+            i === 2
+              ? g(
+                  x + 29,
+                  58,
+                  panel(-5, -20, 10, 6, 'ochre') + o(0, 0, 16, ivory, ink, 2) + t(0, 6, '？', teal, 15)
+                )
+              : ''
+          return (
+            beaker(
+              x - 42,
+              60,
+              84,
+              83,
+              i ? 0.69 : 0,
+              'water',
+              (j ? whole : powder) + (i === 2 ? bubbles(38, 49, 4) : ''),
+              false
+            ) +
+            clock +
+            t(x, 172, j ? '块状' : '粉末状', ink, 15) +
+            t(x, 207, i ? '相同过量酸' : '待加酸', edge, 14)
+          )
+        }) +
+        t(
+          180,
+          246,
+          ['两种样品的颗粒大小不同', '温度相同，酸的体积与浓度也相同', '记录各自放出相同少量 CO₂ 所需的时间'][
+            i
+          ],
+          pine,
+          14
+        )
+      )
+    }
+    workFigure(
+      'C25-3_0',
+      '等质量的大理石粉末和块状样品与酸反应',
+      marble,
+      [
+        [
+          '控制其他变量',
+          '两组样品来自同一批次、质量相同。除了颗粒大小，温度和酸的浓度、体积都应相同。两份酸还要分别取用，保证都过量。',
+        ],
+        [
+          '选相同的观察终点',
+          String.raw`用收集相同少量 $\ce{CO2}$ 的时间衡量这一段的反应快慢。两份大理石完全反应的产气总量可以相同，不能据此比较快慢。`,
+        ],
+      ],
+      265
+    )
+    workFigure(
+      'C25-3_1',
+      '两组从开始到收集相同体积气体的用时',
+      (i) => period(i, 40, 25),
+      [
+        [
+          '分别列出平均速率',
+          String.raw`第一组为 $30/40\,\mathrm{mL/s}$，第二组为 $30/25\,\mathrm{mL/s}$。第二组达到同一进度更快。`,
+        ],
+        [
+          '按所求方向作比',
+          String.raw`求第二组是第一组的几倍，要把第二组放在分子。平均速率比为 $\dfrac{30/25}{30/40}=1.6$，不能据此确定每一瞬间的速率之比。`,
+        ],
+      ],
+      254
+    )
+    function chloride(i) {
+      if (!i)
+        return (
+          badge(180, 25, '比较 H₂O₂ 分解　等体积加入', 260) +
+          rep(2, (j) => {
+            const x = 89 + 182 * j
+            return (
+              t(x, 70, j ? '乙　水' : '甲　FeCl₃ 溶液', ink, 15) +
+              droplet(x, 91, j ? 'water' : 'ferric', 0.95) +
+              vessel(x, 177, 78, 70, 0.7, j ? 'water' : '#f7e5af', bubbles(39, 59, j ? 2 : 6), false) +
+              t(x, 209, j ? '产气较慢' : '产气较快', edge, 14)
+            )
+          }) +
+          t(180, 245, '温度、pH、总液量均相同', pine, 14)
+        )
+      return (
+        badge(180, 25, i === 1 ? '每个化学式单位提供多少 Cl⁻？' : '让加入的 Cl⁻ 总量相同', 264) +
+        rep(2, (j) => {
+          const y = 83 + 77 * j,
+            n = j && i === 1 ? 1 : 3
+          return (
+            t(23, y + 5, j ? (i === 1 ? 'NaCl' : '3NaCl') : 'FeCl₃', ink, 15, 'start') +
+            arrow(95, y, 144, y, teal, 2) +
+            puck(221, y, n, 'jade', 10, 29) +
+            t(307, y + 5, n === 1 ? 'Cl⁻' : '3Cl⁻', ink, 15)
+          )
+        }) +
+        t(180, 211, '绿色圆点只代表 Cl⁻，略去其他离子', edge, 14) +
+        t(
+          180,
+          250,
+          i === 1 ? '两种盐等浓度、等体积时，Cl⁻ 量不同' : '体积相同，NaCl 浓度应为 FeCl₃ 的 3 倍',
+          pine,
+          14
+        )
+      )
+    }
+    workFigure(
+      'C25-3_2',
+      '氯化铁溶液组与加水组的产气对照',
+      chloride,
+      [
+        [
+          '找出还缺的对照',
+          String.raw`甲与乙相比，同时引入了 $\ce{Fe^3+}$ 和 $\ce{Cl-}$。若另加等体积、等浓度的 $\ce{NaCl}$ 溶液，带入的氯离子只有甲的三分之一。`,
+        ],
+        [
+          '只对齐氯离子',
+          String.raw`在其他条件相同时，改用等体积、浓度为 $\ce{FeCl3}$ 三倍的 $\ce{NaCl}$ 溶液。该对照只检验氯离子能否解释差异，不能单凭它证明全部催化机理。`,
+        ],
+      ],
+      270
+    )
+    function rusting(i) {
+      return (
+        badge(
+          180,
+          26,
+          ['相同的铁片，相同的浸泡时间', '乙组降低了溶解氧的含量', '只比较敞口的甲、丙两组'][i],
+          252
+        ) +
+        rep(3, (j) => {
+          if (i === 2 && j === 1) return ''
+          const x = 63 + 117 * j
+          const stain = rep(j === 0 ? 4 : j === 1 ? 1 : 8, (n) =>
+            r(27 + (n % 3) * 4, 36 + ((n * 17) % 38), 4, 4, n % 2 ? '#b7562a' : '#da8445')
+          )
+          return (
+            beaker(
+              x - 33,
+              69,
+              66,
+              88,
+              0.69,
+              'water',
+              (j === 1 ? r(2, 18, 62, 10, '#f6da8b') : '') + panel(24, 34, 18, 47, 'slate') + stain,
+              false
+            ) +
+            t(x, 185, ['甲', '乙', '丙'][j], ink, 15) +
+            t(x, 214, ['蒸馏水', '煮沸冷却', '3% NaCl'][j], edge, 14) +
+            t(x, 240, j === 1 ? '覆盖油层' : '敞口', edge, 14) +
+            (i === 1
+              ? j === 1
+                ? t(x, 59, '油层', brick, 14)
+                : arrow(x, 46, x, 87, teal, 2.1) + t(x + 12, 59, 'O₂', teal, 14, 'start')
+              : '')
+          )
+        }) +
+        (i === 2 ? arrow(110, 126, 247, 126, teal, 2.2) + t(178, 104, '丙锈蚀更重', edge, 14) : '') +
+        t(
+          180,
+          277,
+          [
+            '锈蚀程度　丙 ＞ 甲 ＞ 乙',
+            '煮沸除去部分氧，油层减少空气补充',
+            '结论只适用于所测浓度的氯化钠溶液',
+          ][i],
+          pine,
+          14
+        )
+      )
+    }
+    workFigure(
+      'C25-3_3',
+      '铁片在三种水样中的锈蚀记录',
+      rusting,
+      [
+        [
+          '比较甲和乙的供氧',
+          '乙组用煮沸冷却的蒸馏水以降低溶解氧含量，覆盖油层又减少空气中的氧重新溶入。图中锈斑仅表示相对程度。',
+        ],
+        [
+          '隔离盐水的影响',
+          String.raw`甲与丙都是敞口，供氧方式相同。它们支持在这些条件下，$3\%$ 的氯化钠溶液比蒸馏水更能促进锈蚀。其他盐及其他浓度尚未比较。`,
+        ],
+      ],
+      296
+    )
+    function matrix(i) {
+      return (
+        badge(
+          180,
+          26,
+          ['横向改催化剂，纵向改温度', '丙与甲同温，与乙加等量催化剂', '还缺 40 ℃ 时不加催化剂的一组'][i],
+          280
+        ) +
+        t(135, 74, '不加', ink, 14) +
+        t(278, 74, '加 MnO₂', ink, 14) +
+        rep(2, (j) => {
+          const y = 115 + j * 81
+          return (
+            t(19, y + 5, (j ? 40 : 20) + ' ℃', edge, 14, 'start') +
+            rep(2, (k) => {
+              const x = 137 + 141 * k,
+                key = 2 * j + k,
+                show = j === k || (i && k)
+              if (show)
+                return (
+                  consoleFace(x - 46, y - 23, 92, 46, key === 1 ? 'jade' : 'slate') +
+                  t(x, y + 6, ['甲', '丙', '', '乙'][key], ivory, 16)
+                )
+              return (
+                chip(x - 42, y - 20, 84, 40, i === 2 ? warm : fog) +
+                t(x, y + 5, i === 2 ? '缺对照' : '未做', i === 2 ? brick : edge, 14)
+              )
+            })
+          )
+        }) +
+        (i
+          ? arrow(188, 115, 228, 115, teal, 2.1, 7, '', true) +
+            arrow(278, 144, 278, 167, teal, 2.1, 7, '', true)
+          : '') +
+        t(
+          180,
+          248,
+          [
+            '加入的 MnO₂ 为 0.10 g',
+            '甲丙比较催化作用，丙乙比较温度作用',
+            '只有一横行完整，无法比较两个加速倍数',
+          ][i],
+          pine,
+          14
+        )
+      )
+    }
+    workFigure(
+      'C25-3_4',
+      '用两行两列记录温度及是否加入二氧化锰',
+      matrix,
+      [
+        [
+          '补成一横一竖',
+          String.raw`可令丙为 $20\ ^\circ\mathrm{C}$ 加 $0.10\,\mathrm{g}$ 相同的 $\ce{MnO2}$。横向看甲、丙，只改变催化剂。纵向看丙、乙，只改变温度。`,
+        ],
+        [
+          '核对结论范围',
+          String.raw`要看加速倍数是否随温度而变，每个温度都需要有、无催化剂一对。若先补 $40\ ^\circ\mathrm{C}$ 不加催化剂的一组也可分别比较两因素，但那样又缺 $20\ ^\circ\mathrm{C}$ 加催化剂的一组。`,
+        ],
+      ],
+      268
     )
   }
 })()
@@ -47346,6 +49348,2426 @@ handlers.showWork = (el) => {
       262
     )
   }
+
+  // C08 · A sediment is still in the reactor until the filter operation.
+  // Formula tags identify phases and do not stand for the colors of solutions.
+  function brine(x, y, w = 104, solid = 0, msg = '', col = white, inner = '') {
+    return vessel(
+      x,
+      y,
+      w,
+      83,
+      0.76,
+      'water',
+      (solid ? sediment(5, 79, w - 10, solid, col, steel[3]) : '') +
+        (msg ? t(w / 2, 48, msg, edge, 15) : '') +
+        inner,
+      false
+    )
+  }
+  function branch(x, y, term1, term2, col = pine) {
+    return (
+      filterMark(x, y) +
+      t(x, y + 48, '过滤', edge) +
+      p(`M${x + 31} ${y}h15v-39h20M${x + 46} ${y}v39h20`, edge, 2) +
+      t(x + 102, y - 56, '滤渣', col, 13) +
+      t(x + 102, y + 22, '滤液', edge, 13) +
+      pad(x + 111, y - 35, term1, 128, col) +
+      pad(x + 111, y + 45, term2, 128)
+    )
+  }
+  {
+    function fate(name, which, sed, sequence) {
+      return (
+        caption(24, name) +
+        brine(81, 157, 139, sed, which) +
+        t(81, 189, sed ? '固体仍在槽里' : '尚无沉淀', edge) +
+        each(sequence, ([desc, val], j) => {
+          const y = 59 + 59 * j
+          return t(250, y, desc, edge, 13) + pad(250, y + 27, val, 165, j === 1 ? pine : ink)
+        })
+      )
+    }
+    fieldFigure(
+      'C08-1',
+      '沉淀、过滤和调节酸碱性',
+      raw`在含 $\ce{Ca^2+}$ 与 $\ce{SO4^2-}$ 的粗盐水中先加过量氯化钡。跟踪杂质和过量试剂，钠离子、氯离子暂不列出。按完全沉淀且不发生沉淀转化计算。`,
+      (i) => {
+        if (!i)
+          return (
+            fate('过量 BaCl₂　先除硫酸根', 'Ca²⁺　Ba²⁺', 12, [
+              ['新生成沉淀', 'BaSO₄'],
+              ['留在液相', 'Ca²⁺、余量 Ba²⁺'],
+            ]) + caption(222, '钡离子有剩余，还要继续除杂')
+          )
+        if (i === 1)
+          return (
+            fate('再加过量 Na₂CO₃', 'CO₃²⁻', 23, [
+              ['原来已有的沉淀', 'BaSO₄'],
+              ['新生成的沉淀', 'CaCO₃、BaCO₃'],
+            ]) + caption(222, '余量碳酸根留在液相，三种沉淀都在槽里')
+          )
+        if (i === 2)
+          return (
+            caption(24, '分开固体和液体') +
+            brine(66, 155, 99, 23, 'CO₃²⁻') +
+            arrow(120, 114, 135, 114, teal) +
+            branch(167, 114, '三种沉淀', '含 CO₃²⁻') +
+            caption(222, '过滤后取滤液，再处理余量碳酸根', pine)
+          )
+        return (
+          caption(24, '对比加酸的位置') +
+          rep(2, (j) => {
+            const x = 91 + 178 * j
+            return (
+              pipette(x, 77, 'water', 0.85) +
+              brine(
+                x,
+                170,
+                120,
+                j ? 0 : 7,
+                j ? '' : 'Ca²⁺　Ba²⁺',
+                white,
+                bubbles(12, 64, 4, blue) + bubbles(106, 50, 4, blue)
+              ) +
+              t(x, 196, j ? '过滤后加酸' : '过滤前加酸', j ? pine : brick) +
+              t(x, 220, j ? '余量碳酸根被除去' : '碳酸盐会溶回', edge, 13)
+            )
+          })
+        )
+      },
+      [
+        ['先除硫酸根'],
+        [
+          '再除过量钡',
+          raw`$\ce{Ca^2+}$ 与剩余的 $\ce{Ba^2+}$ 各结合等物质的量的 $\ce{CO3^2-}$ 形成沉淀。因此碳酸钠应在氯化钡之后加入。`,
+        ],
+        ['过滤分流', '过滤使不溶的杂质与盐水分开。滤渣中有硫酸钡、碳酸钙和碳酸钡。滤液仍含过量的碳酸根。'],
+        [
+          '最后加酸',
+          raw`若提前加足量稀盐酸，$\ce{CaCO3}$ 和 $\ce{BaCO3}$ 也会溶解。先过滤，再适量加稀盐酸，把剩余的碳酸根转为二氧化碳和水。`,
+        ],
+      ],
+      241
+    )
+    workFigure(
+      'C08-1_0',
+      '含氯化镁的溶液中加足量石灰乳，过滤后追踪镁元素',
+      (i) => {
+        if (!i)
+          return (
+            caption(24, '追踪镁元素的去向') +
+            brine(61, 155, 93, 0, 'MgCl₂') +
+            t(124, 119, '+', edge, 18) +
+            vessel(
+              187,
+              155,
+              80,
+              85,
+              0.7,
+              '#f1f2e9',
+              rep(9, (j) => r(14 + ((j * 19) % 53), 31 + ((j * 11) % 44), 7, 3, white)),
+              false
+            ) +
+            arrow(237, 111, 261, 111, teal) +
+            filterMark(305, 111) +
+            t(61, 188, '待处理溶液', edge, 13) +
+            t(187, 188, '足量石灰乳', edge) +
+            t(305, 188, '过滤', edge)
+          )
+        if (i === 1)
+          return (
+            caption(23, '石灰乳提供的氢氧根参与沉淀反应') +
+            pad(54, 79, 'Mg²⁺', 73) +
+            t(104, 79, '+', edge, 17) +
+            pad(176, 79, '2OH⁻', 111) +
+            arrow(244, 75, 273, 75, teal) +
+            sedimentTube(307, 119, 'water', true) +
+            caption(151, 'Mg²⁺ + 2OH⁻ → Mg(OH)₂↓', pine, 16) +
+            caption(202, '镁仍为 +2 价，未生成金属镁')
+          )
+        return (
+          caption(24, '再判断固体和液体分别去哪儿') +
+          brine(64, 146, 96, 19) +
+          arrow(116, 106, 133, 106, teal) +
+          branch(168, 106, 'Mg(OH)₂', '其他可溶成分') +
+          band(211, '镁主要转移到滤渣中的 Mg(OH)₂', true)
+        )
+      },
+      [
+        [
+          '先找生成物',
+          raw`石灰乳中的 $\ce{Ca(OH)2}$ 提供氢氧根，$\ce{Mg^2+}$ 与 $\ce{OH-}$ 形成难溶的氢氧化镁。镁元素化合价不变。`,
+        ],
+        ['追踪分离去向', '过滤把氢氧化镁截留在滤渣中。“镁元素在滤渣”并不表示滤渣中有镁单质。'],
+      ],
+      234
+    )
+    workFigure(
+      'C08-1_1',
+      '粗盐水中有氯化钙、硫酸钠，依次用过量氯化钡和过量碳酸钠除杂',
+      (i) => {
+        if (!i)
+          return (
+            caption(24, 'NaCl 溶液中的杂质为 CaCl₂、Na₂SO₄') +
+            rep(2, (j) => {
+              const x = 73 + j * 174
+              return sampleBottle(x, 127, 'water', 0.75) + t(x, 157, j ? '过量 Na₂CO₃' : '过量 BaCl₂', edge)
+            }) +
+            arrow(119, 91, 198, 91, teal) +
+            t(158, 75, '再加', edge) +
+            caption(201, '两种试剂加完再过滤')
+          )
+        if (i === 1)
+          return (
+            fate('刚加过量 BaCl₂ 后', 'Ca²⁺　Ba²⁺', 14, [
+              ['沉淀', 'BaSO₄'],
+              ['后续要除去', 'Ca²⁺、过量 Ba²⁺'],
+            ]) + caption(220, '过量试剂又带来新的杂质离子')
+          )
+        return (
+          caption(24, '第二步用同一种离子处理两类杂质') +
+          each(
+            [
+              ['Ca²⁺', 'CaCO₃'],
+              ['Ba²⁺', 'BaCO₃'],
+            ],
+            ([a, b], j) => {
+              const y = 74 + 68 * j
+              return (
+                pad(47, y, a, 66) +
+                t(96, y, '+', ink, 16) +
+                pad(153, y, 'CO₃²⁻', 79) +
+                arrow(202, y - 5, 236, y - 5, teal) +
+                pad(291, y, b + '↓', 92, pine)
+              )
+            }
+          ) +
+          band(207, 'Na₂CO₃ 要放在过量 BaCl₂ 之后', true)
+        )
+      },
+      [
+        [
+          '追踪过量试剂',
+          raw`硫酸根生成 $\ce{BaSO4}$ 沉淀后，多加的 $\ce{Ba^2+}$ 留在液相中。原有钙离子也仍需除去。`,
+        ],
+        [
+          '一个试剂处理两种离子',
+          '再加过量碳酸钠，可以让钙离子和剩余钡离子都沉淀。若先加碳酸钠，不能保证除尽后来才多加的钡离子。',
+        ],
+      ],
+      238
+    )
+    workFigure(
+      'C08-1_2',
+      '含 3 mmol 硫酸根和 4 mmol 钙离子，加入 5 mmol 氯化钡、8 mmol 碳酸钠，过滤后求盐酸需求量',
+      (i) => {
+        if (!i)
+          return (
+            caption(24, '物质的量单位为 mmol，按先后顺序投加') +
+            table(27, 53, 306, [
+              ['原盐水　SO₄²⁻', '3'],
+              ['原盐水　Ca²⁺', '4'],
+              ['先加　BaCl₂', '5'],
+              ['再加　Na₂CO₃', '8'],
+            ]) +
+            caption(206, '过滤后，余下碳酸根全部转成 CO₂')
+          )
+        if (i === 1)
+          return (
+            caption(24, '第一步，每份硫酸根消耗一份钡离子') +
+            t(51, 79, 'SO₄²⁻', edge) +
+            pixelsBar(96, 59, 144, [[1, ice, '3 mmol']], 28) +
+            t(51, 134, 'Ba²⁺', edge) +
+            pixelsBar(
+              96,
+              114,
+              240,
+              [
+                [3, fog, '消耗 3'],
+                [2, peach, '剩余 2'],
+              ],
+              28
+            ) +
+            dash(240, 47, 240, 160, brick) +
+            caption(201, '液相中还剩 2 mmol Ba²⁺', pine, 14)
+          )
+        if (i === 2)
+          return (
+            caption(24, '第二步，8 mmol 碳酸根分成三部分') +
+            pixelsBar(
+              20,
+              64,
+              320,
+              [
+                [4, mint, '除 Ca²⁺　4'],
+                [2, peach, '除 Ba²⁺'],
+                [2, ice, '剩余'],
+              ],
+              34
+            ) +
+            t(223, 124, '2', brick) +
+            t(300, 124, '2', blue) +
+            dim(20, 139, 260, 139, pine) +
+            t(140, 168, '共消耗 6 mmol', pine) +
+            caption(206, '过滤后只有剩余的碳酸根需要加酸处理')
+          )
+        return (
+          caption(24, '完全转为 CO₂，每份碳酸根需两份氢离子') +
+          rep(2, (j) => {
+            const y = 76 + 65 * j
+            return (
+              pad(68, y, 'CO₃²⁻', 84) +
+              t(129, y, '+', edge, 17) +
+              cell(186, y, 83, '2H⁺', pine, fog) +
+              arrow(238, y - 4, 257, y - 4, edge) +
+              t(307, y, 'CO₂ 和水', edge, 14)
+            )
+          }) +
+          band(206, '需要盐酸　2 × 2 = 4 mmol', true)
+        )
+      },
+      [
+        ['先扣除硫酸根', raw`过量的钡离子为 $5-3=2\ \mathrm{mmol}$。不要把投加的 $5$ mmol 全留给下一步。`],
+        [
+          '再扣除两种阳离子',
+          raw`钡和钙分别消耗 $2$ 和 $4$ mmol 碳酸根，余 $8-2-4=2\ \mathrm{mmol}$。生成的三种沉淀已过滤除去。`,
+        ],
+        ['按氢离子数换算', raw`$\ce{CO3^2- + 2H+ -> CO2 ^ + H2O}$。每毫摩尔碳酸根需要两毫摩尔盐酸。`],
+      ],
+      228
+    )
+
+    workFigure(
+      'C08-1_3',
+      '粗盐含泥沙、氯化镁、氯化钙和硫酸钠，目标得到较纯氯化钠晶体',
+      (i) => {
+        if (!i)
+          return (
+            caption(22, '混合物中的主要成分与可用试剂') +
+            pad(83, 60, '粗盐', 132) +
+            pad(267, 60, '可用试剂', 143) +
+            table(13, 77, 149, [
+              ['', 'NaCl、泥沙'],
+              ['', 'MgCl₂、CaCl₂'],
+              ['', 'Na₂SO₄'],
+            ]) +
+            table(193, 77, 151, [
+              ['', '水、BaCl₂ 溶液'],
+              ['', 'NaOH 溶液'],
+              ['', 'Na₂CO₃ 溶液'],
+              ['', '稀盐酸'],
+            ]) +
+            caption(222, '按沉淀完全、不发生沉淀转化计算')
+          )
+        if (i === 1)
+          return (
+            caption(24, '一种可行的起始流程') +
+            brine(70, 142, 99, 13, '盐水', '#9e7751') +
+            arrow(128, 99, 142, 99, teal) +
+            branch(173, 101, '泥沙', '含可溶性杂质') +
+            t(87, 177, '加水溶解', edge) +
+            caption(219, '先除难溶物，再处理溶液中的离子')
+          )
+        if (i === 2)
+          return (
+            caption(23, '各试剂均略过量，按下列次序处理') +
+            each(
+              [
+                ['BaCl₂', 'SO₄²⁻', 'BaSO₄'],
+                ['NaOH', 'Mg²⁺', 'Mg(OH)₂'],
+                ['Na₂CO₃', 'Ca²⁺、余 Ba²⁺', '两种碳酸盐'],
+              ],
+              ([a, b, c], j) => {
+                const y = 64 + j * 58
+                return (
+                  cell(49, y, 77, a, edge, ice) +
+                  cell(151, y, 112, b, edge, j === 2 ? warm : white) +
+                  arrow(211, y - 5, 235, y - 5, edge) +
+                  cell(293, y, 107, c, pine, fog) +
+                  (j < 2 ? arrow(49, y + 10, 49, y + 36, teal) : '')
+                )
+              }
+            ) +
+            caption(226, '最后加的碳酸钠还要除去第一步剩下的钡')
+          )
+        return (
+          caption(24, '最后一次过滤后，把滤液与滤渣分开处理') +
+          filterMark(43, 83) +
+          t(44, 131, '过滤', edge, 13) +
+          arrow(80, 83, 125, 83, teal) +
+          brine(202, 122, 136, 0, 'OH⁻　CO₃²⁻') +
+          t(306, 80, '滤液', edge) +
+          p('M202 127V139H119', teal, 2) +
+          arrow(119, 139, 119, 165, teal) +
+          t(206, 163, '适量稀盐酸', edge) +
+          pad(119, 186, '净化盐水', 98, pine) +
+          arrow(174, 182, 238, 182, teal) +
+          crystal(274, 162, 2.3) +
+          t(203, 213, '蒸发结晶', edge) +
+          t(294, 222, 'NaCl', pine)
+        )
+      },
+      [
+        ['先除泥沙', '先用水溶解粗盐，再过滤。泥沙留在滤渣，可溶的镁盐、钙盐和硫酸盐仍留在滤液中。'],
+        [
+          '再除可溶杂质',
+          raw`依次加稍过量的 $\ce{BaCl2}$、$\ce{NaOH}$ 和 $\ce{Na2CO3}$。硫酸根、镁离子先沉淀。碳酸钠在氯化钡之后，能一起除掉钙离子与多余的钡离子。`,
+        ],
+        [
+          '分离后再加酸',
+          '过滤除去沉淀。滤液中加适量稀盐酸，除去剩余氢氧根和碳酸根，蒸发结晶。若提前加酸，部分沉淀会重新溶解。',
+        ],
+      ],
+      245
+    )
+    workFigure(
+      'C08-1_4',
+      '两份洗净的滤渣合并后，消耗 30 mmol 盐酸，产生 6 mmol 二氧化碳',
+      (i) => {
+        if (!i)
+          return (
+            caption(23, '原盐水含 NaCl、CaCl₂、MgCl₂') +
+            rep(2, (j) => {
+              const x = 84 + 192 * j
+              return (
+                t(x, 60, j ? '第二次滤渣' : '第一次滤渣', edge) +
+                saltsPan(x, 109) +
+                t(x, 144, j ? 'CaCO₃' : 'Mg(OH)₂', ink, 15)
+              )
+            }) +
+            t(180, 103, '+', edge, 17) +
+            caption(185, '合并后消耗 30 mmol HCl') +
+            caption(214, '产生 6 mmol CO₂')
+          )
+        if (i === 1)
+          return (
+            caption(24, '只有碳酸钙提供气体中的碳') +
+            t(180, 69, 'CaCO₃ + 2HCl → CaCl₂ + CO₂↑ + H₂O', edge, 15) +
+            rep(3, (j) => pad(67 + 114 * j, 120, ['CaCO₃', 'HCl', 'CO₂'][j], 94, j === 2 ? pine : edge)) +
+            rep(3, (j) => t(67 + 114 * j, 158, [6, 12, 6][j] + ' mmol', edge, 14)) +
+            caption(210, '6 mmol CaCO₃ 消耗 12 mmol 盐酸', pine)
+          )
+        if (i === 2)
+          return (
+            caption(22, '总酸量按两种固体的去向分摊') +
+            dim(23, 60, 337, 60, edge) +
+            t(180, 51, '30 mmol HCl', edge) +
+            pixelsBar(
+              23,
+              78,
+              314,
+              [
+                [12, ice, 'CaCO₃　12'],
+                [18, mint, 'Mg(OH)₂　18'],
+              ],
+              34
+            ) +
+            dim(148.6, 126, 337, 126, teal) +
+            t(243, 156, '18 mmol', pine) +
+            caption(211, '留给氢氧化镁的酸量　30 − 12 = 18')
+          )
+        return (
+          caption(23, 'Mg(OH)₂ + 2HCl → MgCl₂ + 2H₂O') +
+          t(58, 76, 'HCl', edge) +
+          rep(2, (j) => cell(160 + 114 * j, 76, 108, '9 mmol', edge, ice)) +
+          t(58, 132, 'Mg(OH)₂', edge) +
+          pad(160, 132, '9 mmol', 108, pine) +
+          arrow(160, 146, 160, 170, teal) +
+          t(58, 195, '原 Mg²⁺', edge) +
+          pad(160, 195, '9 mmol', 108, pine)
+        )
+      },
+      [
+        [
+          '先用唯一的气体来源',
+          raw`只有滤渣中的 $\ce{CaCO3}$ 含碳。生成 $6$ mmol 二氧化碳，说明有 $6$ mmol 碳酸钙，消耗 $12$ mmol 盐酸。`,
+        ],
+        [
+          '从总酸耗扣除',
+          raw`两份滤渣已经洗净，不含滤液中多加的碳酸钠。余下的 $30-12=18\ \mathrm{mmol}$ 盐酸只用于溶解氢氧化镁。`,
+        ],
+        [
+          '由滤渣还原原料',
+          raw`每份氢氧化镁消耗两份盐酸，滤渣中的氢氧化镁为 $18/2=9\ \mathrm{mmol}$。按镁元素守恒，原盐水中的镁离子也为 $9$ mmol。`,
+        ],
+      ],
+      236
+    )
+  }
+
+  // Track useful element, inert mass and recycling on their own bases.
+  function rockPan(x, y, w = 122, col = ore) {
+    return g(
+      x,
+      y,
+      shelf(-w / 2, -6, w / 2, 10, 'slate') +
+        rep(3, (j) => {
+          const n = 5 - j
+          return rep(n, (i) =>
+            ball(w * 0.18 * (i - (n - 1) / 2), -17 - 16 * j, 11, (2 * j + i) % 3 ? col : steel)
+          )
+        })
+    )
+  }
+  function splitFlow(x, y, w, mass1, mass2, mass3) {
+    const up = x + w * mass1,
+      mid = up + w * mass2
+    return (
+      pixelsBar(
+        x,
+        y,
+        w,
+        [
+          [mass1, mint],
+          [mass2, peach],
+          [mass3, ice],
+        ],
+        28
+      ) +
+      dim(x, y - 10, x + w, y - 10, edge) +
+      dim(x, y + 36, up, y + 36, pine) +
+      dim(up, y + 36, mid, y + 36, brick) +
+      dim(mid, y + 36, x + w, y + 36, blue)
+    )
+  }
+  {
+    function nickel(i) {
+      if (!i)
+        return (
+          caption(24, '100 kg 原料中，镍的质量分数为 12%') +
+          rockPan(91, 123, 121, graphite) +
+          t(264, 80, '100 × 12%', edge, 16) +
+          t(264, 119, '12 kg 镍', pine, 16) +
+          pixelsBar(
+            22,
+            154,
+            316,
+            [
+              [12, mint, 'Ni'],
+              [88, ice, '其他成分 88 kg'],
+            ],
+            30
+          ) +
+          caption(220, '后面的回收率以这 12 kg 镍为起点')
+        )
+      if (i === 1)
+        return (
+          caption(24, '只追踪镍，以本步进料中的镍为分母') +
+          progression(50, [
+            ['原料中', 1, '12 kg'],
+            ['浸出', 0.75, '9 kg'],
+            ['收得', 0.6, '7.2 kg'],
+          ]) +
+          caption(214, '浸出 75%，再从浸出液中回收 80%', pine)
+        )
+      return (
+        caption(22, '把进料中的 12 kg 镍按去向分开') +
+        splitFlow(25, 80, 310, 0.6, 0.25, 0.15) +
+        t(180, 56, '起始 12 kg', edge) +
+        t(112, 151, '进入产品', pine) +
+        t(250, 151, '未浸出', brick) +
+        t(315, 151, '损失', blue) +
+        t(112, 178, '7.2 kg', pine) +
+        t(250, 178, '3 kg', brick) +
+        t(315, 178, '1.8 kg', blue) +
+        band(221, '总回收率　7.2 ÷ 12 = 60%', true)
+      )
+    }
+    fieldFigure(
+      'C08-2',
+      '逐步追踪原料中的镍',
+      '示例用一批镍矿原料。原料质量包含镍和其他成分。全流程只对镍做质量收支。',
+      nickel,
+      [
+        ['找分母'],
+        [
+          '逐步换基准',
+          raw`浸出 $12\times75\%=9\ \mathrm{kg}$ 镍。再用这 $9$ kg 作后一步的基准，得到 $9\times80\%=7.2\ \mathrm{kg}$。`,
+        ],
+        [
+          '合并检验',
+          raw`进料中的镍分到产品、浸出残渣和后续损失中。$7.2+3+1.8=12$，镍守恒。总回收率是 $75\%\times80\%=60\%$。`,
+        ],
+      ],
+      239
+    )
+    function fraction(x, y) {
+      return g(
+        x,
+        y,
+        panel(-33, -130, 66, 130, steel, 7) +
+          chip(-26, -124, 52, 118, ink, 5) +
+          rep(4, (j) => r(-23, -115 + j * 29, 46, 28, [ice, fog, '#f5d896', '#efb881'][j])) +
+          rep(3, (j) => panel(-26, -93 + j * 28, 52, 6, steel)) +
+          rep(
+            3,
+            (j) =>
+              p(`M29 ${-110 + j * 42}h31`, steel[1], 6) +
+              arrow(41, -110 + j * 42, 75, -110 + j * 42, ink, 2, 8)
+          ) +
+          panel(-44, -4, 88, 9, steel) +
+          p('M-70-39H-30', ink, 7) +
+          arrow(-70, -39, -37, -39, honey, 3, 8)
+      )
+    }
+    function chain(x, y, n, start = 0) {
+      const dx = 24
+      return (
+        rep(n - 1, (j) =>
+          inkBonds.bond(
+            x + j * dx,
+            y + 10 * (j % 2),
+            x + (j + 1) * dx,
+            y + 10 * ((j + 1) % 2),
+            start === 1 && !j ? 2 : 1,
+            start === 1 && !j ? brick : edge,
+            4.4,
+            2.5
+          )
+        ) + rep(n, (j) => ball(x + j * dx, y + 10 * (j % 2), 7, graphite))
+      )
+    }
+    workFigure(
+      'C08-2_0',
+      '比较石油分馏与石油裂化的本质',
+      (i) => {
+        if (!i)
+          return (
+            caption(23, '同样来自石油，比较分馏和裂化') +
+            panel(145, 47, 70, 64, graphite) +
+            rep(2, (j) => panel(142, 57 + j * 35, 76, 7, steel)) +
+            t(180, 84, '原料', ivory) +
+            p('M180 113V133H87M180 133H273', edge, 2) +
+            rep(
+              2,
+              (j) =>
+                arrow(87 + 186 * j, 133, 87 + 186 * j, 158, edge) +
+                pad(87 + 186 * j, 185, j ? '裂化' : '分馏', 114)
+            ) +
+            caption(222, '比较分子的组成和连接有没有改变')
+          )
+        if (i === 1)
+          return (
+            caption(23, '分馏塔中，塔顶温度相对较低') +
+            fraction(116, 182) +
+            t(43, 121, '进料', edge, 13) +
+            t(264, 78, '较低沸点馏分', edge) +
+            t(264, 119, '中间馏分', edge) +
+            t(264, 161, '较高沸点馏分', edge) +
+            caption(222, '利用沸点差异分离，馏分一般仍为混合物', pine)
+          )
+        return (
+          caption(23, '举例说明裂化，球只代表碳原子') +
+          chain(72, 55, 10) +
+          t(180, 95, 'C₁₀H₂₂', edge) +
+          arrow(180, 105, 180, 136, teal) +
+          chain(40, 158, 5) +
+          t(180, 168, '+', edge, 16) +
+          chain(224, 158, 5, 1) +
+          t(87, 196, 'C₅H₁₂', edge) +
+          t(272, 196, 'C₅H₁₀', edge) +
+          caption(229, '大分子变成较小的分子，有新物质生成', pine)
+        )
+      },
+      [
+        ['看分离依据', '石油分馏按沸点范围把组分分开，主要是物理变化。塔顶和塔底可得到不同的馏分。'],
+        [
+          '看分子如何变化',
+          raw`裂化时较大的烃分子断裂，形成较小的烃。例如一分子癸烷裂化得到一分子戊烷和一分子戊烯，碳氢原子均守恒。该图仅示意一种可能。`,
+        ],
+      ],
+      248
+    )
+    workFigure(
+      'C08-2_1',
+      '已知铝比铁活泼，判断工业上从氧化铝得到金属铝的途径',
+      (i) => {
+        if (!i)
+          return (
+            caption(23, '已知金属活动性　Al > Fe') +
+            saltsPan(76, 130) +
+            arrow(137, 103, 218, 103, teal) +
+            t(178, 87, '？', edge, 18) +
+            ingot(281, 130, pearl, 0.84) +
+            t(77, 166, 'Al₂O₃', edge, 16) +
+            t(282, 166, 'Al', edge, 16) +
+            caption(208, '目标是从化合态得到单质')
+          )
+        if (i === 1)
+          return (
+            caption(24, '铝元素化合价由 +3 降到 0') +
+            atomSymbol(55, 98, 'Al³⁺', pearl, 24) +
+            arrow(95, 98, 249, 98, teal) +
+            eGroup(144, 72, 3, 29, 10) +
+            atomSymbol(301, 98, 'Al', pearl, 21) +
+            caption(151, '每个铝由 +3 价还原到零价，需要三个电子') +
+            caption(207, '氧化铝稳定，普通高炉炼铁条件不适用', pine)
+          )
+        return (
+          caption(23, '工业铝电解槽的局部示意') +
+          panel(19, 90, 169, 95, graphite) +
+          chip(30, 87, 147, 84, '#f1be79', 3) +
+          rep(2, (j) => panel(54 + j * 62, 54, 37, 71, graphite)) +
+          r(31, 151, 145, 20, pearl[3]) +
+          r(31, 151, 145, 2, white) +
+          p('M155 130H214V101H225M144 160H230M124 71H225', edge, 1.5) +
+          t(282, 75, '碳阳极', edge) +
+          t(284, 105, '熔盐', edge) +
+          t(286, 164, '液态铝', edge) +
+          p('M137 179H228', edge, 1.4) +
+          t(286, 185, '阴极碳衬', edge, 13) +
+          caption(215, '电解溶有氧化铝的熔融冰晶石', pine, 14)
+        )
+      },
+      [
+        [
+          '先看还原的难易',
+          '铝比铁活泼，氧化铝稳定。普通加热不能直接使氧化铝分解，铁也不能从铝盐水溶液中置换出铝。',
+        ],
+        [
+          '再选电解对象',
+          '工业上将氧化铝溶于熔融冰晶石中，用电能驱动还原，在阴极得到铝。要区分熔盐体系与铝盐水溶液。',
+        ],
+      ],
+      235
+    )
+    workFigure(
+      'C08-2_2',
+      '1.00 t 矿石含氧化铁 80%，铁回收率 90%，生铁含铁 96%',
+      (i) => {
+        if (!i)
+          return (
+            caption(22, '除 Fe₂O₃ 外，其他成分中不含铁') +
+            rockPan(76, 123, 113, ore) +
+            t(76, 157, '原料 1.00 t', edge) +
+            table(151, 46, 195, [
+              ['Fe₂O₃ 含量', '80%'],
+              ['铁回收率', '90%'],
+              ['生铁含铁', '96%'],
+            ]) +
+            caption(202, '摩尔质量　Fe 56，Fe₂O₃ 160 g/mol')
+          )
+        if (i === 1)
+          return (
+            caption(23, '按含铁质量逐层缩小范围') +
+            t(61, 65, '原矿', edge) +
+            pixelsBar(110, 46, 230, [[1, ice, '1 000 kg']], 27) +
+            t(61, 113, 'Fe₂O₃', edge) +
+            pixelsBar(110, 94, 184, [[1, warm, '800 kg']], 27) +
+            t(61, 161, 'Fe', edge) +
+            pixelsBar(110, 142, 128.8, [[1, mint, '560 kg']], 27) +
+            caption(209, '氧化铁中铁的质量分数为 112 ÷ 160', pine)
+          )
+        if (i === 2)
+          return (
+            caption(22, '按铁的去向分开') +
+            dim(28, 67, 332, 67, edge) +
+            t(177, 56, '560 kg 铁', edge) +
+            pixelsBar(
+              28,
+              78,
+              304,
+              [
+                [9, mint, '进入生铁 90%'],
+                [1, peach],
+              ],
+              32
+            ) +
+            t(153, 148, '504 kg Fe', pine, 16) +
+            t(313, 148, '56 kg', brick, 14) +
+            caption(204, '这一步得到的是生铁中铁的质量', pine)
+          )
+        return (
+          caption(22, '由纯铁倒推含杂质的产品总量') +
+          t(180, 61, '生铁总质量', edge) +
+          dim(21, 74, 339, 74, edge) +
+          pixelsBar(
+            21,
+            92,
+            318,
+            [
+              [96, mint, '铁　504 kg，占 96%'],
+              [4, peach],
+            ],
+            30
+          ) +
+          p('M332 124V149H276', brick, 1.5) +
+          t(231, 154, '其余 4%', brick) +
+          band(207, '504 ÷ 96% = 525 kg 生铁', true)
+        )
+      },
+      [
+        [
+          '原矿中有多少铁',
+          raw`先把吨换算成千克。每摩尔 $\ce{Fe2O3}$ 含两摩尔铁原子，原矿含铁 $1000\times80\%\times\dfrac{112}{160}=560\ \mathrm{kg}$。`,
+        ],
+        ['进入生铁的铁', raw`按回收率，$560\times90\%=504\ \mathrm{kg}$ 的铁进入生铁。`],
+        [
+          '换算产品总质量',
+          raw`$504$ kg 占生铁质量的 $96\%$，故产品总质量为 $504/96\%=525\ \mathrm{kg}$。应比其中铁的质量大。`,
+        ],
+      ],
+      228
+    )
+
+    workFigure(
+      'C08-2_3',
+      '原料含铜 100 kg，每次提取本次进料中 80% 的铜，残余铜一半损失、一半回流，共处理三次',
+      (i) => {
+        if (!i)
+          return (
+            caption(24, '同一批原料，初始含铜 100 kg') +
+            pad(60, 79, '本次进料', 90) +
+            arrow(110, 74, 134, 74, teal) +
+            pad(188, 79, '提取 80%', 98) +
+            arrow(241, 74, 264, 74, teal) +
+            pad(303, 79, '产品', 75) +
+            arrow(188, 93, 188, 114, edge) +
+            pad(188, 140, '未提取部分', 120) +
+            arrow(252, 135, 276, 135, brick) +
+            t(312, 140, '损失', brick) +
+            p('M124 135H60V110', blue, 2) +
+            arrow(60, 111, 60, 90, blue) +
+            t(60, 165, '一半返回', blue) +
+            t(304, 165, '一半', brick) +
+            caption(211, '连续处理三次，不补加新原料')
+          )
+        if (i === 1)
+          return (
+            caption(24, '把未提取的 20% 再平分') +
+            splitFlow(20, 72, 320, 0.8, 0.1, 0.1) +
+            t(183, 55, '本次铜进料　100%', edge, 13) +
+            t(139, 139, '产品　80%', pine) +
+            t(289, 139, '10%', brick) +
+            t(326, 139, '10%', blue) +
+            t(289, 161, '损失', brick, 13) +
+            t(326, 161, '回流', blue, 13) +
+            caption(208, '下次进料只剩本次的 10%', pine, 14)
+          )
+        return (
+          caption(23, '逐次记录铜的质量，单位 kg') +
+          rep(3, (j) => {
+            const y = 83 + 46 * j
+            return (
+              t(37, y, ['一', '二', '三'][j], edge) +
+              cell(91, y, 60, ['100', '10', '1'][j], edge, ice) +
+              cell(193, y, 68, ['80', '8', '0.8'][j], pine, fog) +
+              cell(297, y, 68, ['10', '1', '0.1'][j], blue, ice) +
+              (j < 2 ? p(`M297 ${y + 8}v9H91`, blue, 1.4) + arrow(91, y + 17, 91, y + 30, blue, 1.5, 5) : '')
+            )
+          }) +
+          t(91, 51, '进料', edge) +
+          t(193, 51, '产品', pine) +
+          t(297, 51, '可回流', blue) +
+          band(218, '只加产品　80 + 8 + 0.8 = 88.8 kg', true)
+        )
+      },
+      [
+        ['先算回流比例', raw`每次余下 $20\%$，其中一半返回。下一次的进料为本次的 $20\%\times50\%=10\%$。`],
+        [
+          '三次只加产品',
+          raw`进料含铜依次为 $100$、$10$、$1$ kg。各次只提取本次的 $80\%$。最后的 $0.1$ kg 可回流铜没有进入本题的产品。`,
+        ],
+      ],
+      236
+    )
+    workFigure(
+      'C08-2_4',
+      '矿石含铜 4.0%，浸取率 80%，再回收其中 90%，库存 3000 kg，目标 90 kg 纯铜',
+      (i) => {
+        if (!i)
+          return (
+            caption(24, '从现有库存补足目标产品') +
+            rockPan(78, 126, 117, copper) +
+            t(78, 157, '矿石 3 000 kg', edge) +
+            arrow(142, 102, 222, 102, teal) +
+            ingot(282, 127, copper, 0.86) +
+            t(280, 157, '目标铜 90 kg', edge) +
+            caption(197, '矿石含铜 4.0%，浸取 80%，分离回收 90%')
+          )
+        if (i === 1)
+          return (
+            caption(25, '以每 1 kg 矿石为基准') +
+            progression(52, [
+              ['含铜', 1, '40 g'],
+              ['浸出', 0.8, '32 g'],
+              ['取得铜', 0.72, '28.8 g'],
+            ]) +
+            caption(208, '每千克矿石最终提供 0.0288 kg 纯铜', pine)
+          )
+        return (
+          caption(25, '由产品目标倒推所需原料') +
+          t(180, 64, '90 ÷ 0.0288 = 3 125 kg', edge, 16) +
+          dim(22, 80, 338, 80, edge) +
+          pixelsBar(
+            22,
+            95,
+            316,
+            [
+              [3000, mint, '已有 3 000 kg'],
+              [125, peach],
+            ],
+            31
+          ) +
+          p('M332 130V154H271', brick, 1.6) +
+          t(222, 159, '待补充', brick) +
+          band(204, '3 125 − 3 000 = 125 kg', true)
+        )
+      },
+      [
+        [
+          '换算单位原料产出',
+          raw`$1$ kg 矿石含 $0.040$ kg 铜，最终得到 $0.040\times0.80\times0.90=0.0288\ \mathrm{kg}$ 纯铜。`,
+        ],
+        [
+          '扣掉已有库存',
+          raw`达到目标需要 $90/0.0288=3125\ \mathrm{kg}$ 矿石。现有库存已计入总需量，只补差额。`,
+        ],
+      ],
+      227
+    )
+  }
+
+  // Reaction mass fractions and a process-level discharge ledger answer
+  // different questions. Keep stoichiometric and field quantities separate.
+  function fieldCrop(x, y, k = 1) {
+    return g(
+      x,
+      y,
+      tile(
+        -18,
+        -32,
+        [
+          '........3.........',
+          '.......34.........',
+          '.......34.2.......',
+          '..222..3.23.......',
+          '...332.233...1222.',
+          '.....2233..123333.',
+          '......223.1333....',
+          '.......33222......',
+          '...1222.32........',
+          '..23333332........',
+          '......2232..1333..',
+          '........22123.....',
+          '........232.......',
+          '........13........',
+          '........13........',
+          '........13........',
+        ],
+        ['', '#17694c', '#34905b', '#72ae4e', '#b7d451'],
+        2
+      ) + crisp(rep(3, (j) => p(`M0 0v6h${(j - 1) * 6}v7h${(j - 1) * 5}v6`, '#f4d4a5', 2))),
+      0,
+      k
+    )
+  }
+  function watershed(rain = false, improved = false) {
+    return crisp(
+      r(12, 29, 336, 154, '#d9eeee') +
+        rep(12, (j) =>
+          r(12 + 28 * j, 75 - [3, 5, 14, 20, 18, 22, 12, 4, 9, 13, 8, 2][j], 28, 53, '#accdb5')
+        ) +
+        rep(9, (j) => {
+          const h = [0, 2, 4, 5, 6, 12, 22, 34, 46][j],
+            x = 12 + 25 * j
+          return (
+            r(x, 89 + h, 25, 94 - h, '#926044') +
+            r(x, 91 + h, 25, 21, '#b98854') +
+            r(x, 86 + h, 25, 5, '#739b52') +
+            r(x + 8, 121 + h, 9, 3, '#76533d')
+          )
+        }) +
+        rep(4, (j) => fieldCrop(38 + 38 * j, 90 + [1, 3, 5, 10][j], 1.2)) +
+        r(237, 127, 111, 56, '#5fb8c8') +
+        r(237, 127, 111, 4, '#c3f2e8') +
+        r(237, 156, 111, 27, '#3896b1') +
+        rep(12, (j) => r(240 + ((j * 29) % 82), 135 + ((j * 7) % 41), 16, 2, '#8dd9dc')) +
+        (rain
+          ? rep(40, (j) =>
+              g(34 + ((j * 37) % 300), 39 + ((j * 13) % 36), r(-3, 0, 2, 6, blue) + r(-5, 6, 2, 5, blue))
+            )
+          : '') +
+        (rain && !improved
+          ? rep(8, (j) => ball(113 + j * 19, 92 + j * 7, 4, 'ochre')) +
+            p('M186 81v13h19v14h20', edge, 2.5) +
+            arrow(225, 108, 255, 123, edge, 2.7, 10)
+          : improved
+            ? rep(4, (j) => ball(32 + 39 * j, 108 + j * 2, 4, 'ochre'))
+            : '')
+    )
+  }
+  function tankAt(x, b, volume, max, cl, captionText) {
+    return (
+      vessel(x, b, 116, 100, (0.85 * volume) / max, 'water', '', false) +
+      t(x, b - 23, volume + ' m³', ink, 15) +
+      t(x, b + 24, cl + ' mg/L', edge, 14) +
+      t(x, 31, captionText, edge, 14)
+    )
+  }
+  {
+    const peroxide = (x, y) =>
+      molecule(
+        x,
+        y,
+        [
+          [-24, 0, 'O'],
+          [24, 0, 'O'],
+          [-51, -25, 'H'],
+          [51, 25, 'H'],
+        ],
+        [
+          [0, 1],
+          [0, 2],
+          [1, 3],
+        ]
+      )
+    fieldFigure(
+      'C08-3',
+      '原子利用率要先定目标产物',
+      raw`以 $\ce{2H2O2 -> 2H2O + O2}$ 制取氧气。各物质按方程式的计量数取量，图中只表示原子连接。`,
+      (i) => {
+        if (!i)
+          return (
+            caption(21, '按方程式　两份过氧化氢') +
+            peroxide(92, 93) +
+            peroxide(268, 93) +
+            t(180, 164, '2 × 34 g = 68 g', ink, 16) +
+            caption(207, '先以全部反应物总质量作分母')
+          )
+        if (i === 1)
+          return (
+            caption(21, '两份水和一份氧气，只有氧气是目标产物') +
+            waterSticks(57, 71, false, 1, 38) +
+            waterSticks(150, 71, false, 1, 38) +
+            stickPair(272, 85, 'O', 'O', 2) +
+            dim(17, 123, 190, 123, blue) +
+            dim(226, 123, 319, 123, teal) +
+            t(102, 153, '36 g', blue) +
+            t(271, 153, '32 g', pine) +
+            caption(205, '水里的氢和氧也来自反应物')
+          )
+        return (
+          caption(23, '全部反应物共 68 g') +
+          dim(25, 60, 335, 60, edge) +
+          pixelsBar(
+            25,
+            81,
+            310,
+            [
+              [36, ice, '水　36 g'],
+              [32, mint, '目标氧气　32 g'],
+            ],
+            35
+          ) +
+          dim(25 + (310 * 36) / 68, 127, 335, 127, pine) +
+          t(255, 153, '32 ÷ 68', pine, 15) +
+          band(205, '原子利用率约 47.1%', true)
+        )
+      },
+      [
+        ['反应物总量'],
+        ['分清目标', raw`按反应式，$68$ g 过氧化氢对应 $36$ g 水和 $32$ g 氧气。分子只算目标氧气的质量。`],
+        [
+          '比较质量',
+          raw`$\dfrac{32}{68}\times100\%\approx47.1\%$。即使全部过氧化氢都反应，仍有一部分质量进入水。`,
+        ],
+      ],
+      225
+    )
+    workFigure(
+      'C08-3_0',
+      '农田与附近水体，目标从源头减少氮肥的影响',
+      (i) => {
+        return (
+          caption(21, ['农田毗邻水体', '暴雨会增强地表径流', '让供应量与土壤、作物需要相适应'][i]) +
+          watershed(i === 1, i === 2) +
+          t(97, 161, '农田', ivory, 15) +
+          t(293, 151, '附近水体', ink, 14) +
+          caption(
+            215,
+            [
+              '追踪从施用地点到水体的路径',
+              '金色颗粒示意多余氮随水流失',
+              '依据生长需要分期适量施肥，减少剩余氮',
+            ][i],
+            i ? pine : edge
+          )
+        )
+      },
+      [
+        [
+          '找流失路径',
+          '暴雨前集中大量施肥，过量养分容易随径流进入水体，增加富营养化风险。直接冲入河道也不能减少输入。',
+        ],
+        [
+          '回到施用环节',
+          '按土壤和作物需求分期适量施肥，可减少田间多余氮。铵态氮肥与熟石灰混用还容易产生氨，降低肥效。',
+        ],
+      ],
+      234
+    )
+    workFigure(
+      'C08-3_1',
+      '比较乙烯水合与葡萄糖发酵制乙醇，乙醇为唯一目标产物',
+      (i) => {
+        if (!i)
+          return (
+            caption(24, '两条路线都以乙醇为目标') +
+            t(44, 73, '甲', edge) +
+            cell(205, 73, 273, 'C₂H₄ + H₂O → C₂H₅OH', ink, ice, 15) +
+            t(44, 137, '乙', edge) +
+            cell(205, 137, 273, 'C₆H₁₂O₆ → 2C₂H₅OH + 2CO₂', ink, warm, 15) +
+            caption(203, '按各自配平的方程式比较')
+          )
+        if (i === 1)
+          return (
+            caption(24, '路线甲，按方程式取量') +
+            pixelsBar(
+              32,
+              52,
+              296,
+              [
+                [28, ice, 'C₂H₄　28 g'],
+                [18, fog, 'H₂O　18 g'],
+              ],
+              30
+            ) +
+            arrow(180, 93, 180, 116, teal) +
+            pixelsBar(32, 127, 296, [[46, mint, 'C₂H₅OH　46 g']], 30) +
+            band(206, '原子利用率　46 ÷ (28 + 18) = 100%', true)
+          )
+        return (
+          caption(24, '路线乙，按方程式取量') +
+          pixelsBar(29, 51, 302, [[180, ice, 'C₆H₁₂O₆　180 g']], 30) +
+          arrow(180, 91, 180, 116, teal) +
+          pixelsBar(
+            29,
+            126,
+            302,
+            [
+              [92, mint, '乙醇　92 g'],
+              [88, peach, 'CO₂　88 g'],
+            ],
+            30
+          ) +
+          caption(184, '原子利用率　92 ÷ 180 ≈ 51.1%', pine) +
+          caption(214, '两幅图各以本路线的反应物总质量为基准')
+        )
+      },
+      [
+        [
+          '看反应物全部去向',
+          raw`甲中所有反应物的原子都进入目标乙醇，理论原子利用率为 $100\%$。不能因此保证实际原料全部转化、产品全部回收。`,
+        ],
+        [
+          '找非目标产物',
+          raw`乙除了乙醇还生成二氧化碳。按 $\ce{C}$、$\ce{H}$、$\ce{O}$ 相对原子质量分别为 $12$、$1$、$16$ 计，只有 $92/180$ 的反应物质量进入乙醇。`,
+        ],
+      ],
+      234
+    )
+    workFigure(
+      'C08-3_2',
+      '制得生石灰 56 t，反应二氧化碳捕集 75%，燃料二氧化碳 12 t 不捕集',
+      (i) => {
+        if (!i)
+          return (
+            caption(24, 'CaCO₃ → CaO + CO₂') +
+            pad(81, 70, '产 56 t CaO', 135) +
+            pad(280, 70, '燃料', 114) +
+            rep(2, (j) => {
+              const x = j ? 280 : 81
+              return (
+                arrow(x, 82, x, 113, teal) +
+                t(x, 138, j ? '12 t CO₂' : '反应产生的 CO₂', edge) +
+                pad(x, 176, j ? '不捕集' : '捕集 75%', 129)
+              )
+            }) +
+            caption(218, '分别核算两条排放路径')
+          )
+        if (i === 1)
+          return (
+            caption(24, '先求来自碳酸钙的 CO₂') +
+            t(180, 60, 'CaO 与 CO₂ 的物质的量相等', edge) +
+            pixelsBar(
+              20,
+              85,
+              320,
+              [
+                [56, ice, 'CaO　56 t'],
+                [44, warm, 'CO₂　44 t'],
+              ],
+              30
+            ) +
+            dim(199.2, 132, 340, 132, brick) +
+            t(269, 161, '44 t', brick) +
+            caption(207, '质量比等于摩尔质量之比 56∶44', pine)
+          )
+        if (i === 2)
+          return (
+            caption(24, '只有反应生成的 44 t CO₂ 进入捕集环节') +
+            pixelsBar(
+              24,
+              71,
+              312,
+              [
+                [33, fog, '捕集 75%，即 33 t'],
+                [11, peach, '11 t'],
+              ],
+              31
+            ) +
+            arrow(297, 111, 297, 148, brick) +
+            t(295, 177, '未捕集', brick) +
+            caption(216, '未捕集部分占反应生成量的 25%')
+          )
+        return (
+          caption(24, '实际进入空气的两部分') +
+          pixelsBar(
+            28,
+            67,
+            304,
+            [
+              [11, warm, '反应　11 t'],
+              [12, ice, '燃料　12 t'],
+            ],
+            34
+          ) +
+          dim(28, 124, 332, 124, edge) +
+          t(180, 154, '11 + 12', edge, 16) +
+          band(210, '本批向空气排放 23 t CO₂', true)
+        )
+      },
+      [
+        [
+          '从产品推反应排放',
+          raw`$\ce{CaCO3}$ 分解时每生成一摩尔氧化钙就生成一摩尔二氧化碳。$56$ t 氧化钙对应 $44$ t 二氧化碳。`,
+        ],
+        ['扣除捕集量', raw`$44\times(1-75\%)=11\ \mathrm t$。捕集装置只覆盖反应产生的二氧化碳。`],
+        ['补上燃料排放', raw`燃料的 $12$ t 全部排向空气，不再乘未捕集比例。两路合计 $23$ t。`],
+      ],
+      240
+    )
+
+    workFigure(
+      'C08-3_3',
+      '同规格产品，甲批产 2 t，乙批产 3 t，给出各自每批废水和耗电量',
+      (i) => {
+        if (!i)
+          return (
+            caption(24, '两条生产线的整批记录') +
+            each(
+              [
+                ['产品 / t', 2, 3],
+                ['废水 / t', 10, 12],
+                ['耗电 / (kW·h)', '1 200', '2 100'],
+              ],
+              ([s, a, b], j) => {
+                const y = 84 + 45 * j
+                return t(73, y, s, edge, 14) + cell(196, y, 79, a, ink, ice) + cell(293, y, 79, b, edge, fog)
+              }
+            ) +
+            t(196, 49, '甲', edge) +
+            t(293, 49, '乙', edge) +
+            caption(219, '两条线的产品规格相同，批量不同')
+          )
+        if (i < 3) {
+          const second = i === 2,
+            k = second ? 0.31 : 44
+          return (
+            caption(24, second ? '每吨产品的耗电量，单位 kW·h/t' : '每吨产品的废水量，单位 t/t') +
+            rep(2, (j) => {
+              const n = second ? 600 + 100 * j : 5 - j,
+                top = 57 + 62 * j
+              return (
+                t(45, top + 20, j ? '乙' : '甲', edge) +
+                pixelsBar(
+                  85,
+                  top,
+                  n * k,
+                  [
+                    [
+                      1,
+                      j ? mint : ice,
+                      (second ? (j ? '2 100' : '1 200') : j ? '12' : '10') + ' ÷ ' + (2 + j) + ' = ' + n,
+                    ],
+                  ],
+                  31
+                )
+              )
+            }) +
+            caption(211, second ? '乙每吨产品多耗电 100 kW·h' : '乙每吨产品少排废水 1 t', pine, 14)
+          )
+        }
+        return (
+          caption(24, '以每吨同规格产品为基准') +
+          table(24, 47, 312, [
+            ['乙的废水量', '较少'],
+            ['乙的耗电量', '较多'],
+            ['排放物种类与含量', '待测'],
+            ['电力来源与排放', '待查'],
+          ]) +
+          caption(189, '排水量 × 对应的质量分数 = 排放质量', pine) +
+          caption(220, '现有数据不足以认定乙整体更绿色')
+        )
+      },
+      [
+        [
+          '先统一废水指标',
+          raw`按每吨产品折算。甲为 $10/2=5\ \mathrm{t/t}$，乙为 $12/3=4\ \mathrm{t/t}$。直接比较整批排水量会得出相反结论。`,
+        ],
+        [
+          '再统一能耗指标',
+          raw`每吨产品甲耗电 $600\ \mathrm{kW\cdot h}$，乙耗电 $700\ \mathrm{kW\cdot h}$。废水量与用电量的改善方向不同。`,
+        ],
+        [
+          '补证据后再评价',
+          '还需测废水中污染物的含量并换算单位产品的排放质量，比较毒性、电力来源和相关排放等。只凭两项指标不能认定整体更绿色。',
+        ],
+      ],
+      240
+    )
+    workFigure(
+      'C08-3_4',
+      '每吨产品的废水由 8.0 m³ 降至 5.0 m³，污染物浓度由 150 增至 210 mg/L',
+      (i) => {
+        if (!i)
+          return (
+            tankAt(90, 152, 8, 8, 150, '改造前') +
+            tankAt(270, 152, 5, 8, 210, '改造后') +
+            caption(211, '液面高度按每吨产品的排水量绘制')
+          )
+        if (i === 1)
+          return (
+            caption(24, '先把排水体积都换成升') +
+            rep(2, (j) => {
+              const y = 73 + 66 * j
+              return (
+                t(43, y, j ? '改造后' : '改造前', edge) +
+                pad(123, y, j ? '5 000 L' : '8 000 L', 86) +
+                t(182, y, '×', edge) +
+                pad(264, y, j ? '210 mg/L' : '150 mg/L', 126)
+              )
+            }) +
+            caption(201, '浓度乘对应体积得到污染物排放质量')
+          )
+        if (i === 2)
+          return (
+            caption(23, '每吨产品排放该污染物的质量') +
+            t(49, 78, '改造前', edge) +
+            pixelsBar(103, 58, 232, [[1, ice, '1 200 000 mg']], 30) +
+            t(49, 131, '改造后', edge) +
+            pixelsBar(
+              103,
+              111,
+              232,
+              [
+                [7, mint, '1 050 000 mg'],
+                [1, peach],
+              ],
+              30
+            ) +
+            p('M320 146V165H284', brick, 1.6) +
+            t(217, 170, '减少 150 000 mg', brick, 14) +
+            caption(210, '排水变少且浓度增大，总质量仍然下降', pine)
+          )
+        return (
+          caption(26, '以改造前的排放质量为分母') +
+          t(180, 74, '150 000 mg', brick, 17) +
+          l(69, 93, 291, 93, edge, 2) +
+          t(180, 124, '1 200 000 mg', edge, 17) +
+          band(181, '降幅　0.125 × 100% = 12.5%', true) +
+          caption(216, '只填百分数的数值时写 12.5')
+        )
+      },
+      [
+        [
+          '体积先统一',
+          raw`浓度单位为 $\mathrm{mg/L}$。$1\ \mathrm{m^3}=1000\ \mathrm L$，改造前后每吨产品的排水量分别是 $8000$ L 和 $5000$ L。`,
+        ],
+        [
+          '用质量比较',
+          raw`改造前为 $8000\times150=1200000$ mg，改造后为 $5000\times210=1050000$ mg。减少量为 $150000$ mg。`,
+        ],
+        [
+          '选对降幅的分母',
+          raw`降幅是减少量占原来排放量的比值，$\dfrac{150000}{1200000}\times100\%=12.5\%$。`,
+        ],
+      ],
+      237
+    )
+  }
+
+  // C09 · Ordinates use one common scale. Barrier arrows start at the
+  // preceding stationary point, including when the intermediate lies below 0.
+  function profile(
+    v,
+    { accent = [], labels = [], other = null, zero = 129, k = 1, legend = '相对焓 / (kJ/mol)' } = {}
+  ) {
+    const x = v.length === 3 ? [80, 179, 285] : [64, 118, 181, 245, 299]
+    const y = (n) => zero - n * k
+    const path = (a, col, ghost) => {
+      let d = `M43 ${y(a[0])}H${x[0]}`
+      for (let i = 1; i < a.length; i++) {
+        const u = x[i - 1],
+          z = x[i],
+          q = (z - u) * 0.45
+        d += `C${u + q} ${y(a[i - 1])} ${z - q} ${y(a[i])} ${z} ${y(a[i])}`
+      }
+      return p(d + 'H323', col, ghost ? 2 : 2.7, 'none', ghost ? '5 4' : 'none')
+    }
+    return (
+      arrow(34, 200, 34, 31, edge, 1.8, 7) +
+      arrow(34, 200, 342, 200, edge, 1.8, 7) +
+      t(15, 19, legend, edge, 14, 'start') +
+      t(305, 222, '反应进程', edge, 13) +
+      (other ? path(other, gray, true) : '') +
+      path(v, teal, false) +
+      each(accent, ([a, b, u, c = brick, name = '', tx]) => {
+        const s = y(v[a]),
+          z = y(v[b])
+        return (
+          dash(x[a], s, u, s, c) +
+          dash(x[b], z, u, z, c) +
+          arrow(u, s, u, z, c, 2.5, 7) +
+          r(u - 4, s - 1, 8, 2, c) +
+          (name ? label(tx, (s + z) / 2 + 5, name, c, 15) : '')
+        )
+      }) +
+      each(
+        v,
+        (h, i) =>
+          dot(x[i], y(h), 3.4, i % 2 ? brick : teal) +
+          (labels[i]
+            ? label(
+                x[i],
+                y(h) + (i % 2 ? (other && other[i] > h && Math.abs(other[i] - h) * k < 16 ? -22 : -10) : 17),
+                labels[i],
+                i % 2 ? brick : ink,
+                14
+              )
+            : '')
+      )
+    )
+  }
+  {
+    function setup(i) {
+      const marks = [
+        [0, 1, 103, brick, '80', 78],
+        [2, 1, 256, blue, '125', 293],
+        [0, 2, 326, pine, '−45', 293],
+      ]
+      const catalyst = i === 3
+      return (
+        profile([0, catalyst ? 47 : 80, -45], {
+          labels: ['A', catalyst ? '新峰' : '过渡态', 'B'],
+          accent: [marks[Math.min(i, 2)]],
+          other: catalyst ? [0, 80, -45] : null,
+          k: 0.97,
+        }) +
+        (catalyst ? t(262, 21, '虚线为原路径', edge, 13) : '') +
+        t(
+          146,
+          224,
+          ['从 A 到峰顶', '从 B 到峰顶', '从 A 到 B', '焓变仍为 −45 kJ/mol'][i],
+          i >= 2 ? pine : edge,
+          14
+        )
+      )
+    }
+    fieldFigure(
+      'C09-1',
+      '同一能量标尺上的三段差值',
+      raw`以一个单峰放热反应为例，纵轴为相对焓。按题图模型，峰顶与反应物 A 的差对应正向能垒，这里为 $80\ \mathrm{kJ/mol}$。`,
+      setup,
+      [
+        ['正向能垒'],
+        [
+          '逆向能垒',
+          raw`逆反应从 B 出发。B 处的焓比 A 处低，到达同一个峰顶需要上升 $125\ \mathrm{kJ/mol}$。`,
+        ],
+        [
+          '反应焓变',
+          raw`正向能垒减去逆向能垒，抵消峰顶的值，得到 $\Delta H=H_B-H_A=80-125=-45\ \mathrm{kJ/mol}$。`,
+        ],
+        ['改变路径', '催化剂提供新的反应路径。图中峰顶降低，始末两种状态的焓不变，所以反应焓变不变。'],
+      ],
+      244
+    )
+    workFigure(
+      'C09-1_0',
+      '放热反应使用催化剂，反应物与生成物的状态保持不变',
+      (i) => {
+        return (
+          profile([0, i ? 38 : 81, -44], {
+            legend: '相对焓',
+            labels: ['反应物', i ? '新路径' : '原路径', '生成物'],
+            accent: i === 2 ? [[0, 2, 325, pine, 'ΔH', 293]] : [],
+            other: i ? [0, 81, -44] : null,
+          }) + t(140, 224, ['初始条件，放热反应', '虚线为原路径', '比较相同的始态和终态'][i], edge, 14)
+        )
+      },
+      [
+        [
+          '看路径与能垒',
+          '图示催化路径的峰顶更低。同一峰顶到两个出发态的距离都缩短，对应正、逆向能垒均降低。',
+        ],
+        ['只看起点与终点', '焓是状态函数，催化剂并未改变反应物、生成物及其状态，所以始末态焓差保持不变。'],
+      ],
+      245
+    )
+    workFigure(
+      'C09-1_1',
+      '同一基元反应，正向活化能 75 kJ/mol，逆向活化能 115 kJ/mol',
+      (i) => {
+        const v = [0, 75, -40]
+        return (
+          profile(v, {
+            labels: ['A', '同一过渡态', 'B'],
+            accent:
+              i < 2
+                ? [
+                    [0, 1, 103, brick, '75', 75],
+                    [2, 1, 256, blue, '115', 292],
+                  ]
+                : [[0, 2, 326, pine, '−40', 292]],
+          }) +
+          t(
+            142,
+            224,
+            i === 0 ? '两支箭头有共同的终点' : i === 1 ? '两式相减，消去峰顶值' : 'ΔH = 75 − 115',
+            i === 2 ? pine : edge,
+            14
+          ) +
+          (i === 1 ? dash(80, 129, 256, 129, pine) + dim(265, 129, 265, 169, pine) : '')
+        )
+      },
+      [
+        [
+          '共用同一过渡态',
+          raw`正、逆向活化能分别为 $H^*-H_A$ 和 $H^*-H_B$。逆向活化能更大，说明 B 的焓更低。`,
+        ],
+        [
+          '用正向减逆向',
+          raw`$(H^*-H_A)-(H^*-H_B)=H_B-H_A$，所以正反应 $\Delta H=75-115=-40\ \mathrm{kJ/mol}$。`,
+        ],
+      ],
+      245
+    )
+    workFigure(
+      'C09-1_2',
+      '气态氢气和氯气生成 1 mol 氯化氢，给定键能 H—H 436、Cl—Cl 243、H—Cl 431 kJ/mol',
+      (i) => {
+        if (!i)
+          return (
+            caption(25, '均为气态，按下表估算') +
+            table(29, 54, 302, [
+              ['H—H', '436 kJ/mol'],
+              ['Cl—Cl', '243 kJ/mol'],
+              ['H—Cl', '431 kJ/mol'],
+            ]) +
+            caption(185, '目标为生成 1 mol HCl 的焓变')
+          )
+        if (i === 1)
+          return (
+            caption(24, 'H₂(g) + Cl₂(g) → 2HCl(g)') +
+            stickPair(72, 63, 'H', 'H') +
+            t(178, 70, '+', ink, 17) +
+            stickPair(276, 63, 'Cl', 'Cl') +
+            arrow(180, 85, 180, 115, teal) +
+            stickPair(72, 139, 'H', 'Cl', 1, 1.1, teal) +
+            stickPair(276, 139, 'H', 'Cl', 1, 1.1, teal) +
+            caption(197, '按整数系数，形成两份 H—Cl 键')
+          )
+        if (i === 2)
+          return (
+            caption(24, '按方程式反应量计算，单位 kJ') +
+            t(59, 75, '断键', edge) +
+            pixelsBar(106, 55, 169.75, [[1, ice, '436 + 243']], 29) +
+            t(59, 130, '成键', edge) +
+            pixelsBar(106, 110, 215.5, [[1, mint, '2 × 431']], 29) +
+            dim(275.75, 150, 321.5, 150, brick) +
+            t(298, 174, '183', brick) +
+            caption(204, '生成 2 mol HCl 的焓变为 −183 kJ', pine)
+          )
+        return (
+          caption(23, '生成量减半，焓变也减半') +
+          t(180, 61, '−183 kJ', edge, 16) +
+          dim(37, 77, 323, 77, edge) +
+          rep(2, (j) => cell(108 + j * 144, 105, 138, '1 mol HCl', j ? edge : pine, j ? ice : fog)) +
+          dim(38, 127, 176, 127, teal) +
+          t(106, 150, '−91.5 kJ', pine) +
+          band(199, '每生成 1 mol HCl，焓变约 −91.5 kJ', true)
+        )
+      },
+      [
+        ['先配系数', '写成整数系数时，断开氢氢键和氯氯键各一摩尔，形成两摩尔氢氯键。'],
+        [
+          '算净变化',
+          raw`气相反应的焓变可用平均键能估算。断键吸收 $679$ kJ，成键放出 $862$ kJ，焓变为 $679-862=-183$ kJ。`,
+        ],
+        [
+          '对准生成量',
+          raw`题目只需生成 $1$ mol 氯化氢，按一半的反应量换算。每摩尔氯化氢对应的结果约为 $-91.5\ \mathrm{kJ/mol}$。`,
+        ],
+      ],
+      221
+    )
+    workFigure(
+      'C09-1_3',
+      '两步反应的五个相对焓依次为 0、54、−30、42、−80 kJ/mol，另考虑只降低第一峰 10 kJ/mol',
+      (i) => {
+        const x = i === 3 ? 44 : 54,
+          v = [0, x, -30, 42, -80]
+        return (
+          profile(v, {
+            zero: 110,
+            k: 0.83,
+            labels: ['A　0', String(x), 'I　−30', '42', 'B　−80'],
+            accent:
+              i === 0
+                ? []
+                : i === 2
+                  ? [[0, 4, 328, pine]]
+                  : i === 3
+                    ? [[0, 1, 87, brick]]
+                    : [
+                        [0, 1, 87, brick],
+                        [2, 3, 219, blue],
+                      ],
+            other: i === 3 ? [0, 54, -30, 42, -80] : null,
+          }) +
+          t(
+            140,
+            224,
+            [
+              '依次为 A、第一峰、I、第二峰、B',
+              '第一步 54　第二步 72',
+              'ΔH = −80 − 0 = −80',
+              '第一步变为 44，第二步不变',
+            ][i],
+            i ? pine : edge,
+            13
+          )
+        )
+      },
+      [
+        [
+          '每一步重新找起点',
+          raw`第一步从 $\ce{A}$ 出发，$54-0=54$。第二步从中间体 $\ce{I}$ 出发，$42-(-30)=72$。两者单位都是 $\mathrm{kJ/mol}$。`,
+        ],
+        [
+          '看总焓变',
+          raw`比较 $\ce{A}$ 和 $\ce{B}$，总焓变为 $-80\ \mathrm{kJ/mol}$。中间体和过渡态都不出现在总焓变的表达式中。`,
+        ],
+        [
+          '只动第一个峰',
+          raw`第一峰由 $54$ 降至 $44$。第一步正向活化能变为 $44\ \mathrm{kJ/mol}$。第二步的起点、峰顶与全程始末态均保持原值。`,
+        ],
+      ],
+      246
+    )
+    workFigure(
+      'C09-1_4',
+      '气相合成氨反应焓变 −92 kJ/mol，氮氮三键键能 946 kJ/mol，氢氢键 436 kJ/mol',
+      (i) => {
+        if (!i)
+          return (
+            caption(25, 'N₂ + 3H₂ → 2NH₃　均为气态') +
+            table(24, 49, 312, [
+              ['题给 N≡N', '946 kJ/mol'],
+              ['题给 H—H', '436 kJ/mol'],
+              ['ΔH', '−92 kJ/mol'],
+            ]) +
+            caption(189, '求 N—H 平均键能')
+          )
+        if (i === 1)
+          return (
+            caption(24, '按题给数据，先加反应物的键能') +
+            stickPair(58, 92, 'N', 'N', 3, 1.1) +
+            rep(3, (j) => stickPair(144 + 78 * j, 92, 'H', 'H')) +
+            t(59, 132, '946', edge, 15) +
+            t(220, 132, '3 × 436', edge, 15) +
+            band(193, '断键吸收　946 + 3 × 436 = 2 254 kJ', true)
+          )
+        if (i === 2)
+          return (
+            caption(23, '成键释放量比断键吸收量多 92 kJ') +
+            rep(2, (j) => ammoniaSticks(96 + 168 * j, 94)) +
+            dim(50, 122, 142, 122, pine) +
+            dim(218, 122, 310, 122, pine) +
+            t(96, 149, '3 份 N—H', edge) +
+            t(264, 149, '3 份 N—H', edge) +
+            caption(205, '形成 6 mol N—H 共释放 2 346 kJ', pine)
+          )
+        return (
+          caption(24, '把成键释放量分给六份键') +
+          dim(26, 66, 334, 66, edge) +
+          t(180, 53, '2 254 + 92 = 2 346 kJ', edge) +
+          rep(6, (j) => cell(53 + 51 * j, 99, 47, 'E', j ? edge : pine, j ? ice : fog, 15)) +
+          t(180, 150, '2 254 − 6E = −92', ink, 16) +
+          band(201, 'N—H 平均键能约 391 kJ/mol', true)
+        )
+      },
+      [
+        [
+          '求断键吸收',
+          raw`按方程式取量，断裂一摩尔氮氮三键和三摩尔氢氢键。用本题给出的键能，吸收 $2254$ kJ。`,
+        ],
+        [
+          '确定形成的键数',
+          raw`反应净放热 $92$ kJ，成键要释放 $2254+92=2346$ kJ。每个氨分子含三条氮氢键，此处生成两摩尔氨。`,
+        ],
+        [
+          '除以键的物质的量',
+          raw`设每摩尔氮氢键的平均键能数值为 $E$，$E=2346/6=391$，单位为 $\mathrm{kJ/mol}$。`,
+        ],
+      ],
+      227
+    )
+  }
+
+  // Each arrow in a Hess route retains its algebraic sign. Reaction routes
+  // are not proposed apparatus or the actual sequence of a mechanism.
+  function reactionCards(top, list, w = 245) {
+    return each(list, ([expr, h, col], j) => {
+      const y = top + 42 * j
+      const k = col || edge
+      return (
+        cell(11 + w / 2, y, w, expr, ink, col === pine ? fog : col === brick ? warm : ice, 14) +
+        t(339, y, h, k, 15, 'end')
+      )
+    })
+  }
+  function phaseBox(x, y, steam = false, w = 85, h = 56) {
+    return camera(
+      x - w / 2,
+      y - h / 2,
+      w,
+      h,
+      (!steam
+        ? r(x - w / 2 + 7, y - 12, w - 14, h / 2 + 5, seaGlass) + r(x - w / 2 + 8, y - 12, w - 16, 1, blue)
+        : '') + t(x, y + 5, steam ? 'H₂O(g)' : 'H₂O(l)', ink, 14),
+      '#f7faf4'
+    )
+  }
+  {
+    function triangle(i) {
+      return (
+        caption(20, '各箭头旁为 ΔH，单位 kJ/mol') +
+        pad(58, 54, 'B', 52) +
+        pad(173, 104, 'A', 52) +
+        pad(305, 187, 'C', 52) +
+        (i ? arrow(86, 63, 142, 89, teal) : arrow(142, 89, 86, 63, blue)) +
+        t(139, 55, i ? '−30' : '+30', i ? pine : blue, 15) +
+        arrow(202, 112, 274, 164, teal) +
+        t(267, 112, '−50', pine, 15) +
+        (i === 2 ? arrow(69, 66, 271, 181, brick, 2.6, 9, '5 4') + label(130, 135, '−80', brick, 15) : '') +
+        caption(
+          222,
+          [
+            '目标从 B 到 C，先找两条已知路径',
+            '从 B 出发需要把第一条箭头反过来',
+            '两步相加，经过的 A 可以消去',
+          ][i],
+          i ? pine : edge
+        )
+      )
+    }
+    fieldFigure(
+      'C09-2',
+      '把箭头接成同一条路径',
+      raw`同温同压，已知 $\ce{A -> B}$ 和 $\ce{A -> C}$ 两步的焓变。箭头只表示反应方向，数值写在旁边。要求从 B 到 C。`,
+      triangle,
+      [
+        ['认起终点'],
+        [
+          '倒写变号',
+          raw`从 B 出发，先把 $\ce{A -> B}$ 倒过来，得到 $\ce{B -> A}$。焓变由 $+30$ 变成 $-30\ \mathrm{kJ/mol}$。`,
+        ],
+        [
+          '消去中间物',
+          raw`$\ce{B -> A}$ 与 $\ce{A -> C}$ 相加，消去 A，得到 $\ce{B -> C}$。$\Delta H=-30-50=-80\ \mathrm{kJ/mol}$。`,
+        ],
+      ],
+      240
+    )
+    workFigure(
+      'C09-2_0',
+      '2CO(g) + O₂(g) → 2CO₂(g) 的焓变为 −566 kJ/mol，求 1 mol CO₂(g) 反向分解的吸热量',
+      (i) => {
+        if (i < 2)
+          return (
+            caption(25, i ? '倒转反应，系数暂时不变' : '题给反应方向，各物质均为气态') +
+            pad(76, 95, '2CO + O₂', 112) +
+            pad(287, 95, '2CO₂', 107) +
+            arrow(i ? 226 : 140, 91, i ? 140 : 226, 91, i ? brick : teal, 3, 10) +
+            t(181, 71, i ? '+566' : '−566', i ? brick : pine, 16) +
+            caption(149, '箭头上方为 ΔH 的数值，单位 kJ/mol') +
+            caption(203, i ? '2 mol CO₂ 分解要吸收 566 kJ' : '只分解 1 mol CO₂，求吸热量', i ? brick : edge)
+          )
+        return (
+          caption(24, '系数同除以二') +
+          t(180, 59, 'CO₂(g) → CO(g) + ½O₂(g)', ink, 15) +
+          pixelsBar(
+            24,
+            88,
+            312,
+            [
+              [1, warm, '1 mol CO₂'],
+              [1, ice, '1 mol CO₂'],
+            ],
+            31
+          ) +
+          dim(24, 131, 180, 131, brick) +
+          t(102, 159, '吸收一半热量', brick) +
+          band(201, '566 ÷ 2 = 283 kJ', true)
+        )
+      },
+      [
+        [
+          '变方向',
+          '原方程式写的是一氧化碳燃烧，反应放热。现在要分解二氧化碳，方向反过来，反应的焓变也需变号。',
+        ],
+        [
+          '变反应量',
+          raw`反向式中二氧化碳的计量数是 $2$，题中仅分解 $1\ \mathrm{mol}$。反应量减半，吸热量也减半。`,
+        ],
+      ],
+      224
+    )
+    workFigure(
+      'C09-2_1',
+      '同温下生成液态水的焓变 −286 kJ/mol，液态水汽化焓 +44 kJ/mol，求生成水蒸气的焓变',
+      (i) => {
+        if (!i)
+          return (
+            caption(24, '两份记录的 ΔH，单位 kJ/mol') +
+            reactionCards(73, [
+              ['H₂(g) + ½O₂(g) → H₂O(l)', '−286'],
+              ['H₂O(l) → H₂O(g)', '+44'],
+            ]) +
+            caption(194, '目标是由氢气和氧气生成 1 mol H₂O(g)')
+          )
+        // The drop from the elements to liquid water is 286 half-units.
+        // The vapor endpoint is raised by exactly 44 of the same units.
+        return (
+          t(28, 22, '相对焓', edge, 13, 'start') +
+          arrow(30, 206, 30, 31, edge) +
+          l(51, 47, 203, 47, teal, 3) +
+          t(127, 35, 'H₂(g) + ½O₂(g)', ink, 14) +
+          l(95, 190, 209, 190, teal, 3) +
+          t(151, 211, 'H₂O(l)', ink, 14) +
+          l(248, 168, 338, 168, teal, 3) +
+          t(296, 192, 'H₂O(g)', ink, 14) +
+          (i === 1
+            ? arrow(107, 50, 107, 187, teal, 2.7, 9) +
+              t(73, 127, '−286', pine, 15) +
+              dash(210, 190, 231, 190) +
+              dash(232, 168, 248, 168) +
+              arrow(230, 190, 230, 168, brick, 2.5, 7) +
+              t(229, 149, '+44', brick, 15) +
+              caption(239, '先降到液态水，再升到气态水，单位 kJ/mol')
+            : dash(203, 47, 276, 47) +
+              arrow(276, 47, 276, 166, teal, 3, 10) +
+              t(224, 99, '−242', pine, 16) +
+              band(239, 'ΔH = −286 + 44 = −242 kJ/mol', true))
+        )
+      },
+      [
+        [
+          '连接相同物态',
+          raw`第一步生成 $\ce{H2O(l)}$，第二步汽化消耗 $\ce{H2O(l)}$。两式中的液态水可以约去，气态水留在生成物一侧。`,
+        ],
+        [
+          '相加时保留正负号',
+          raw`汽化吸热，要加上正的 $44\ \mathrm{kJ/mol}$。生成水蒸气比生成等量液态水少放热。`,
+        ],
+      ],
+      257
+    )
+    workFigure(
+      'C09-2_2',
+      '石墨和一氧化碳完全燃烧，每摩尔分别放热 394、283 kJ，求石墨与二氧化碳生成两摩尔一氧化碳的反应焓变',
+      (i) => {
+        if (!i)
+          return (
+            caption(24, '完全燃烧，每摩尔各自放热') +
+            table(26, 53, 308, [
+              ['C（石墨）', '394 kJ'],
+              ['CO(g)', '283 kJ'],
+            ]) +
+            t(180, 150, '目标', edge) +
+            t(180, 184, 'C（石墨） + CO₂(g) → 2CO(g)', ink, 15)
+          )
+        if (i === 1)
+          return (
+            caption(23, '石墨只在第一式中，CO 只在第二式中') +
+            reactionCards(69, [
+              ['C + O₂ → CO₂', '−394'],
+              ['CO + ½O₂ → CO₂', '−283'],
+            ]) +
+            caption(155, 'C 指石墨，其他物质为气体，ΔH 单位 kJ/mol') +
+            caption(203, '要生成两份 CO，第二式倒写后乘 2', pine)
+          )
+        if (i === 2)
+          return (
+            caption(24, '调整后，上下两式相加') +
+            reactionCards(67, [
+              ['C + O₂ → CO₂', '−394'],
+              ['2CO₂ → 2CO + O₂', '+566', brick],
+            ]) +
+            caption(154, '氧气全部消去，左侧只剩一份 CO₂') +
+            band(199, '合并　C + CO₂ → 2CO', true)
+          )
+        return (
+          caption(25, '反应倒转变号，倍乘时焓变也倍乘') +
+          pixelsBar(36, 55, 197, [[1, ice, '−394']], 29) +
+          pixelsBar(
+            36,
+            102,
+            283,
+            [
+              [1, warm, '+283'],
+              [1, peach, '+283'],
+            ],
+            29
+          ) +
+          dash(233, 54, 233, 149) +
+          dim(233, 144, 319, 144, pine) +
+          t(275, 167, '+172', pine) +
+          band(203, 'ΔH = −394 + 2 × 283 = +172 kJ/mol', true)
+        )
+      },
+      [
+        [
+          '先确定方向',
+          '完全燃烧时放热，两式焓变均为负。目标反应消耗石墨，生成一氧化碳，所以保留石墨燃烧式，倒写一氧化碳燃烧式。',
+        ],
+        [
+          '约去重复项',
+          raw`倒写并加倍后，第二式产生一份氧气、消耗两份二氧化碳。与第一式相加，消去全部氧气和两侧各一份二氧化碳。`,
+        ],
+        [
+          '按同一倍数处理焓变',
+          raw`第二式变成 $2\times(+283)=+566\ \mathrm{kJ/mol}$，相加后 $\Delta H=-394+566=+172\ \mathrm{kJ/mol}$。`,
+        ],
+      ],
+      225
+    )
+
+    workFigure(
+      'C09-2_3',
+      '由甲烷、一氧化碳、氢气的燃烧热和水的汽化焓计算甲烷与水蒸气生成一氧化碳、氢气的反应焓变',
+      (i) => {
+        if (!i)
+          return (
+            caption(23, '燃烧热数据按生成液态水给出') +
+            table(24, 43, 312, [
+              ['每摩尔 CH₄ 放热', '890 kJ'],
+              ['每摩尔 CO 放热', '283 kJ'],
+              ['每摩尔 H₂ 放热', '286 kJ'],
+              ['水的汽化焓', '+44 kJ/mol'],
+            ]) +
+            t(180, 188, '目标反应', edge) +
+            caption(221, 'CH₄(g) + H₂O(g) → CO(g) + 3H₂(g)', ink, 14)
+          )
+        if (i === 1)
+          return (
+            caption(22, '只把水写成液态，其余均为气体') +
+            reactionCards(
+              65,
+              [
+                ['CH₄ + 2O₂ → CO₂ + 2H₂O(l)', '−890'],
+                ['CO₂ → CO + ½O₂', '+283', brick],
+                ['3H₂O(l) → 3H₂ + 1.5O₂', '+858', brick],
+              ],
+              248
+            ) +
+            caption(191, '各式的 ΔH 单位为 kJ/mol') +
+            caption(223, '先保留甲烷燃烧式，另两式按目标改写', pine)
+          )
+        if (i === 2)
+          return (
+            caption(23, 'CO₂ 和 O₂ 恰好消去，单独核对液态水') +
+            each(
+              [
+                ['左侧', 3],
+                ['右侧', 2],
+              ],
+              ([name, n], j) => {
+                const y = 69 + 57 * j
+                return (
+                  t(42, y, name, edge) +
+                  rep(n, (k) =>
+                    cell(112 + 90 * k, y, 82, 'H₂O(l)', k === 2 ? brick : ink, k === 2 ? warm : ice)
+                  )
+                )
+              }
+            ) +
+            p('M82 85H228M82 141H228', gray, 1.5) +
+            t(180, 178, 'CH₄(g) + H₂O(l) → CO(g) + 3H₂(g)', edge, 14) +
+            band(220, 'ΔH = −890 + 283 + 858 = +251 kJ/mol', true)
+          )
+        return (
+          caption(22, '需要气态水作反应物，先补上液化') +
+          phaseBox(69, 77, true) +
+          arrow(125, 77, 236, 77, teal) +
+          phaseBox(291, 77) +
+          t(180, 62, '−44 kJ/mol', pine) +
+          t(181, 135, '液化产生的水，与左侧余下的液态水抵消', edge, 14) +
+          t(180, 174, 'CH₄(g) + H₂O(g) → CO(g) + 3H₂(g)', ink, 14) +
+          band(219, 'ΔH = +251 − 44 = +207 kJ/mol', true)
+        )
+      },
+      [
+        [
+          '改写三条燃烧式',
+          raw`甲烷作反应物，用正向燃烧式。一氧化碳和氢气作生成物，将各自燃烧式倒写。目标生成三份氢气，氢气燃烧式反向乘三。`,
+        ],
+        [
+          '查水的物态',
+          raw`左侧消耗三份液态水，右侧生成两份，约去后左侧还有一份。此时得到的是甲烷与液态水反应的焓变 $+251\ \mathrm{kJ/mol}$。`,
+        ],
+        [
+          '补一条液化式',
+          raw`加上 $\ce{H2O(g) -> H2O(l)}$，其焓变与汽化焓互为相反数。消去液态水后正好符合目标式。`,
+        ],
+      ],
+      242
+    )
+    workFigure(
+      'C09-2_4',
+      '石墨和金刚石燃烧成相同状态的二氧化碳，焓变分别为 −393.5 和 −395.4 kJ/mol，求 2 mol 石墨转成金刚石的焓变',
+      (i) => {
+        if (i < 2)
+          return (
+            caption(22, '箭头表示反应方向，ΔH 单位为 kJ/mol') +
+            pad(82, 68, 'C（石墨）+ O₂', 146) +
+            pad(276, 68, 'C（金刚石）+ O₂', 149) +
+            pad(180, 176, 'CO₂(g)', 86, pine) +
+            arrow(83, 81, 145, 154, teal) +
+            (i ? arrow(216, 154, 276, 81, brick) : arrow(276, 81, 216, 154, teal)) +
+            t(64, 132, '−393.5', pine, 15) +
+            t(296, 132, i ? '+395.4' : '−395.4', i ? brick : pine, 15) +
+            caption(220, i ? '从石墨到金刚石，氧气也在两边约去' : '两种燃烧过程通向相同终态', i ? pine : edge)
+          )
+        return (
+          caption(22, '每摩尔石墨变为金刚石') +
+          t(180, 66, '−393.5 − (−395.4) = +1.9', ink, 16) +
+          dim(33, 99, 327, 99, edge) +
+          rep(2, (j) => cell(105 + 150 * j, 131, 144, '+1.9 kJ', pine, j ? ice : fog, 15)) +
+          band(201, '2 mol 石墨转化　ΔH = +3.8 kJ', true)
+        )
+      },
+      [
+        [
+          '把终态配成相同',
+          '将金刚石的燃烧式倒写，配合石墨燃烧式。消去氧气和二氧化碳，剩下的就是石墨向金刚石的转化。',
+        ],
+        [
+          '核对同素异形体和用量',
+          raw`物质虽然都由碳组成，状态不同，焓不相同。每摩尔石墨转化吸热 $1.9$ kJ，$2$ mol 的焓变为 $+3.8$ kJ。`,
+        ],
+      ],
+      239
+    )
+  }
+
+  // C09 · The readout is a temperature difference. For a closed heat
+  // budget the reaction's heat has the opposite sign to cup + solution.
+  {
+    function measure(x, y, name, concentration) {
+      return (
+        vessel(x, y, 99, 86, 0.63, 'water') +
+        t(x, y - 66, name, ink) +
+        t(x, y - 26, '50 mL', edge) +
+        t(x, y + 24, concentration + ' mol/L', edge)
+      )
+    }
+    function probes(delta, note, a, b) {
+      return (
+        labCal(83, 187, delta) +
+        p('M143 89H213', edge, 1.5) +
+        t(274, 94, a, edge) +
+        p('M118 163H192V130H213', edge, 1.5) +
+        t(274, 135, b, edge) +
+        caption(215, note)
+      )
+    }
+    function capacities(top, solution, cup, mass, addition) {
+      const left = 25,
+        w = 310,
+        k = w / (solution + cup)
+      return (
+        pixelsBar(
+          left,
+          top,
+          w,
+          [
+            [solution, ice, mass + ' × 4.2 = ' + solution],
+            [cup, peach],
+          ],
+          29
+        ) +
+        p(`M${left + (solution + cup / 2) * k} ${top + 30}v15h-24`, rust, 1.4) +
+        t(left + (solution + cup / 2) * k - 29, top + 50, addition, rust, 14, 'end')
+      )
+    }
+    fieldFigure(
+      'C09-3',
+      '温度升高，热量从哪里来',
+      raw`稀酸和稀碱在恒压绝热杯内反应。两份溶液及杯同温，反应后温度计的示数升高。把杯和溶液都看作吸收热量的一方。`,
+      (i) => {
+        if (!i) return probes('ΔT > 0', '测得温升 ΔT，怎样求中和焓？', '量热杯', '混合液')
+        if (i === 1)
+          return (
+            caption(23, '忽略向外传热') +
+            pad(181, 63, '中和反应放热', 149, brick) +
+            arrow(148, 79, 90, 119, brick, 2.7, 9) +
+            arrow(213, 79, 270, 119, brick, 2.7, 9) +
+            each(
+              [
+                ['溶液吸热', 'mcΔT'],
+                ['杯吸热', 'C杯 ΔT'],
+              ],
+              ([a, b], j) => {
+                const x = j ? 270 : 90
+                return pad(x, 142, a, 137, pine) + t(x, 172, b, ink, 16)
+              }
+            ) +
+            caption(214, '反应放热量 = 溶液吸热量 + 杯吸热量', pine)
+          )
+        if (i === 2)
+          return (
+            caption(24, '按实际生成的水量计算') +
+            labCal(81, 201, '+5 ℃', { k: 0.93 }) +
+            table(150, 53, 198, [
+              ['溶液', '50 g'],
+              ['比热容', '4.2 J/(g·℃)'],
+              ['杯吸热', '忽略'],
+              ['新生成水', '0.020 mol'],
+            ]) +
+            t(248, 190, '反应放热 1 050 J', pine)
+          )
+        return (
+          caption(22, '统一热量单位，再折合为每摩尔') +
+          caption(58, '每格表示生成 0.020 mol 水，需 50 格') +
+          rep(50, (j) =>
+            panel(67 + (j % 10) * 23, 75 + Math.floor(j / 10) * 17, 19, 14, j ? 'slate' : 'ochre')
+          ) +
+          band(210, 'ΔH = (−1.05 ÷ 0.020) kJ/mol = −52.5 kJ/mol', true)
+        )
+      },
+      [
+        ['读温差'],
+        [
+          '列热量收支',
+          raw`溶液和杯的温升相同。二者合计吸热 $q_{\text{吸}}=(mc+C_{\text{杯}})\Delta T$。若忽略散热，反应的热效应与之等大反号。`,
+        ],
+        [
+          '代入数据',
+          raw`例如忽略杯吸热，溶液吸热 $50\times4.2\times5=1050\ \mathrm J$，中和反应放热 $1.05\ \mathrm{kJ}$。`,
+        ],
+        [
+          '折合到一摩尔',
+          raw`测出的是生成 $0.020$ mol 水时的热效应，要除以新生成水的物质的量。原溶液中的水不计入。放热时焓变为负。`,
+        ],
+      ],
+      233
+    )
+    workFigure(
+      'C09-3_0',
+      '稀盐酸与氢氧化钠溶液中和，量热杯明显向外散热',
+      (i) => {
+        if (!i)
+          return (
+            caption(24, '稀盐酸与氢氧化钠溶液反应') +
+            labCal(123, 198, 'ΔT') +
+            rep(3, (j) => arrow(177, 125 + 24 * j, 243, 111 + 24 * j, brick, 2.3, 8)) +
+            t(285, 137, '散热', brick, 15)
+          )
+        if (i === 1)
+          return (
+            caption(24, '取相同反应量，比较热量去向') +
+            t(53, 80, '理想', edge) +
+            pixelsBar(95, 58, 242, [[1, ice, '用于升温']], 31) +
+            t(53, 137, '实测', edge) +
+            pixelsBar(
+              95,
+              115,
+              242,
+              [
+                [4, ice, '用于升温'],
+                [1, peach, '散失'],
+              ],
+              31
+            ) +
+            caption(194, '散热越多，测得的温升越低。比例仅示意', pine)
+          )
+        return (
+          caption(24, '负值越接近零，数值越大') +
+          arrow(27, 120, 339, 120, edge) +
+          each(
+            [
+              [64, '真实值', pine],
+              [191, '测得值', brick],
+              [295, '0', edge],
+            ],
+            ([x, s, c]) => l(x, 114, x, 127, c, 2) + t(x, 148, s, c, 15)
+          ) +
+          arrow(64, 88, 191, 88, brick, 2.5, 9) +
+          t(127, 69, 'ΔH 偏大', brick) +
+          band(192, '|ΔH| 偏小，ΔH 偏大', true)
+        )
+      },
+      [
+        ['少算了哪部分热', '反应放出的热量中，有一部分散入外界。只按实测温升计算，会低估反应放出的热量。'],
+        [
+          '在数轴上找位置',
+          '中和反应放热。算出的放热量偏小，焓变的绝对值也偏小。测得的焓变仍为负值，但比真实值大。',
+        ],
+      ],
+      220
+    )
+    workFigure(
+      'C09-3_1',
+      '两份同温溶液混合，总质量 100 g，温升 6 ℃，忽略容器吸热',
+      (i) => {
+        if (!i) return probes('+6 ℃', '比热容 4.2 J/(g·℃)，求吸热量（kJ）', '忽略吸热', '合计 100 g')
+        if (i === 1)
+          return (
+            caption(23, '每升高 1 ℃ 所需的热量') +
+            t(180, 60, '100 × 4.2 = 420 J/℃', ink, 16) +
+            rep(
+              6,
+              (j) => panel(22 + j * 53, 92, 49, 41, j ? 'slate' : 'ochre') + t(46 + j * 53, 156, '1 ℃', edge)
+            ) +
+            caption(202, '同一份 100 g 溶液，连续升高 6 ℃', pine)
+          )
+        return (
+          caption(24, '每格代表吸收 420 J') +
+          rep(6, (j) =>
+            cell(80 + (j % 3) * 100, 78 + 40 * Math.floor(j / 3), 92, '420 J', ink, j % 2 ? fog : ice)
+          ) +
+          t(180, 164, '6 × 420 J = 2 520 J', edge, 15) +
+          band(209, '2 520 J = 2.52 kJ', true)
+        )
+      },
+      [
+        [
+          '求热容',
+          raw`取两份溶液混合后的总质量 $100$ g。质量乘比热容得到这份混合液的热容 $420\ \mathrm{J/{}^\circ C}$。`,
+        ],
+        ['求吸热量', raw`溶液共吸热 $420\times 6=2520\ \mathrm J$。题设求千焦，数值除以 $1000$。`],
+      ],
+      231
+    )
+
+    workFigure(
+      'C09-3_2',
+      '各 50 mL 同温的稀盐酸和氢氧化钠溶液混合，温升 3.4 ℃，求实测中和焓',
+      (i) => {
+        if (!i)
+          return (
+            caption(24, '两份溶液初温、密度和比热容均相同') +
+            measure(91, 136, '稀盐酸', '0.50') +
+            measure(269, 136, 'NaOH 溶液', '0.60') +
+            caption(199, 'ρ = 1.0 g/mL　c = 4.2 J/(g·℃)') +
+            caption(225, '温升 3.4 ℃，忽略其他热效应')
+          )
+        if (i === 1)
+          return (
+            caption(23, '每格为 0.005 mol，同列一一配对') +
+            each(
+              [
+                ['H⁺', 5],
+                ['OH⁻', 6],
+              ],
+              ([name, n], j) => {
+                const y = 56 + 66 * j
+                return (
+                  t(47, y + 20, name, ink, 15) +
+                  rep(n, (k) => panel(92 + 40 * k, y, 33, 31, k === 5 ? 'ochre' : j ? 'azure' : 'jade'))
+                )
+              }
+            ) +
+            rep(5, (k) => l(108 + 40 * k, 88, 108 + 40 * k, 120, teal, 2)) +
+            t(309, 177, '过量', rust) +
+            dim(92, 168, 284, 168, pine) +
+            band(217, '生成水　5 × 0.005 mol = 0.025 mol', true)
+          )
+        if (i === 2)
+          return (
+            caption(23, '求吸热量时，两份溶液都计入') +
+            pixelsBar(
+              34,
+              55,
+              292,
+              [
+                [1, ice, '50 g'],
+                [1, fog, '50 g'],
+              ],
+              29
+            ) +
+            t(180, 121, '总质量 (50 + 50) × 1.0 g = 100 g', edge) +
+            t(180, 163, '溶液吸热 (100 × 4.2 × 3.4) J', ink, 15) +
+            band(216, '反应放热　1 428 J = 1.428 kJ', true)
+          )
+        return (
+          caption(23, '把生成 0.025 mol 水时的放热量放大 40 倍') +
+          rep(40, (j) =>
+            panel(49 + (j % 10) * 27, 52 + Math.floor(j / 10) * 22, 22, 18, j ? 'slate' : 'ochre')
+          ) +
+          t(180, 171, 'ΔH = (−1.428 ÷ 0.025) kJ/mol', ink, 15) +
+          band(217, 'ΔH ≈ −57.1 kJ/mol', true)
+        )
+      },
+      [
+        [
+          '先配对',
+          raw`酸提供 $0.50\times 0.050=0.025$ mol $\ce{H+}$，碱提供 $0.60\times0.050=0.030$ mol $\ce{OH-}$。两者等量中和，盐酸不足。`,
+        ],
+        [
+          '分清两种用量',
+          raw`计算溶液吸热用混合后的总质量，过量碱也在溶液中。计算生成水的物质的量时，只计实际反应的部分。`,
+        ],
+        [
+          '加负号再折算',
+          raw`溶液吸热，反应放热。生成 $0.025$ mol 水时反应放热 $1.428$ kJ，故中和焓为 $-57.12\ \mathrm{kJ/mol}$。按题意保留一位小数。`,
+        ],
+      ],
+      245
+    )
+    workFigure(
+      'C09-3_3',
+      '恒压绝热，同温强酸强碱中和，量热杯热容 30 J/℃，温升 6.3 ℃，求中和焓及漏算杯吸热的影响',
+      (i) => {
+        if (!i)
+          return (
+            labCal(75, 190, '+6.3 ℃') +
+            table(145, 44, 204, [
+              ['混合液', '100 g'],
+              ['比热容', '4.2 J/(g·℃)'],
+              ['杯热容', '30 J/℃'],
+              ['生成水', '0.050 mol'],
+            ]) +
+            caption(222, '恒压绝热，仪表显示温升')
+          )
+        if (i === 1)
+          return (
+            caption(23, '溶液和杯的热容，单位为 J/℃') +
+            capacities(54, 420, 30, 100, '杯　30') +
+            t(180, 146, '总热容 (420 + 30) J/℃ = 450 J/℃', edge) +
+            band(210, '合计吸热 (450 × 6.3) J = 2 835 J', true)
+          )
+        if (i === 2)
+          return (
+            caption(23, '生成 0.050 mol 水，反应放热 2.835 kJ') +
+            rep(20, (j) =>
+              panel(48 + (j % 10) * 27, 66 + Math.floor(j / 10) * 28, 22, 23, j ? 'slate' : 'ochre')
+            ) +
+            caption(154, '每格代表生成 0.050 mol 水，共 20 格') +
+            band(210, 'ΔH = (−2.835 ÷ 0.050) kJ/mol = −56.7 kJ/mol', true)
+          )
+        return (
+          caption(24, '相同温升，漏算杯吸热会怎样？') +
+          t(52, 78, '计入', edge) +
+          pixelsBar(
+            87,
+            58,
+            243,
+            [
+              [2646, ice, '溶液吸热 2 646 J'],
+              [189, peach],
+            ],
+            29
+          ) +
+          t(52, 134, '漏算', edge) +
+          pixelsBar(87, 114, 226.8, [[1, ice, '2 646 J']], 29) +
+          dash(313.8, 89, 313.8, 160) +
+          dash(330, 89, 330, 160) +
+          t(286, 183, '少算 189 J', rust) +
+          caption(220, '放热量被低估，|ΔH| 偏小', pine, 15)
+        )
+      },
+      [
+        [
+          '热容相加',
+          raw`杯和溶液共同升温。先把溶液的热容 $100\times4.2=420\ \mathrm{J/{}^\circ C}$ 和杯的热容相加，再乘 $6.3\ {}^\circ\mathrm C$。`,
+        ],
+        [
+          '折合到每摩尔',
+          raw`中和反应放出的热量为 $2.835$ kJ。以中和生成 $1$ mol 水为准，反应放出的热量是本次的 $20$ 倍。再根据放热确定焓变的符号。`,
+        ],
+        [
+          '量化漏算的部分',
+          raw`漏算杯吸收的 $30\times6.3=189$ J，反应放热量就少算了 $189$ J。计算时生成水的物质的量不变，所得焓变绝对值偏小。`,
+        ],
+      ],
+      243
+    )
+    workFigure(
+      'C09-3_4',
+      '同一绝热杯中先给 100 g 水和杯供热，再测某盐在 100 g 水中溶解的热效应，两次初温各自相同',
+      (i) => {
+        if (!i)
+          return (
+            caption(23, '同一杯，两次各用 100 g 水。仪表显示温差') +
+            each(
+              [
+                ['输入 940 J', '+2.0 ℃'],
+                ['溶盐 5.0 g', '−4.0 ℃'],
+              ],
+              ([a, b], j) => {
+                const x = 90 + 180 * j
+                return labCal(x, 180, b, { level: j ? 59 : 56, k: 0.93 }) + t(x, 204, a, edge)
+              }
+            ) +
+            caption(235, '比热容 4.2 J/(g·℃)　盐的摩尔质量 100 g/mol')
+          )
+        if (i === 1)
+          return (
+            caption(23, '第一次，热容的单位为 J/℃') +
+            t(180, 61, '水和杯的总热容　940 ÷ 2.0 = 470', edge) +
+            capacities(97, 420, 50, 100, '剩余部分属于杯') +
+            band(214, '杯的热容　(470 − 420) J/℃ = 50 J/℃', true)
+          )
+        if (i === 2)
+          return (
+            caption(23, '第二次，热容的单位为 J/℃') +
+            t(180, 61, '溶液质量　100 g + 5.0 g = 105 g', edge) +
+            capacities(97, 441, 50, 105, '同一个杯　50') +
+            band(214, '溶液和杯　(441 + 50) J/℃ = 491 J/℃', true)
+          )
+        return (
+          caption(24, '温度降低，溶液和杯放热') +
+          pad(93, 76, '溶液和杯', 127) +
+          pad(267, 76, '盐溶解', 117) +
+          arrow(95, 107, 265, 107, brick, 2.4, 8) +
+          t(180, 132, '1 964 J', brick, 15) +
+          caption(175, 'n(盐) = (5.0 ÷ 100) mol = 0.050 mol') +
+          band(222, 'ΔH = (1.964 ÷ 0.050) kJ/mol = +39.28 kJ/mol', true)
+        )
+      },
+      [
+        [
+          '先标定量热杯',
+          raw`第一次已知输入热量和温升，二者相除得到总热容。减去 $100$ g 水的热容，得到量热杯自身的热容。`,
+        ],
+        [
+          '只沿用杯的热容',
+          raw`第二次杯没换，杯的热容仍是 $50\ \mathrm{J/{}^\circ C}$。溶液质量需要把盐也算进去，溶液热容变成 $105\times4.2=441\ \mathrm{J/{}^\circ C}$。`,
+        ],
+        [
+          '从降温判断符号',
+          raw`溶液与杯降温，合计放热 $491\times4.0=1964$ J，说明盐溶解吸热。除以盐的物质的量，此条件下的摩尔溶解焓为 $+39.28\ \mathrm{kJ/mol}$。`,
+        ],
+      ],
+      253
+    )
+  }
 })()
 ;
 // work-mechanics.js
@@ -47733,6 +52155,53 @@ handlers.showWork = (el) => {
           r(w / 2 - 2, 1, 4, 15, ink) +
           r(w / 2 - 1, 1, 2, 15, sun)
       )
+    )
+  }
+
+  // Projected horizontal displacement is measured at the driver's centre.
+  function sled(x, y, zero = 185, lightOn = false) {
+    return (
+      crisp(
+        rail(12, y, 348, 10) +
+          panel(13, y - 45, 17, 54, 'slate') +
+          r(29, y - 28, 5, 17, ink) +
+          r(31, y - 26, 4, 13, gray)
+      ) +
+      dash(zero, y - 53, zero, y + 20, edge) +
+      spring(35, y - 19, x - 17, 6, 9) +
+      crisp(
+        panel(x - 18, y - 30, 36, 29, 'azure') +
+          r(x - 12, y - 28, 25, 3, ice) +
+          r(x - 6, y - 23, 12, 13, ink) +
+          r(x - 4, y - 21, 8, 8, lightOn ? mint : sun) +
+          rep(2, (j) => r(x - 12 + 19 * j, y - 6, 6, 6, edge) + r(x - 12 + 19 * j, y - 4, 5, 2, light)) +
+          r(x - 1, y - 34, 2, 5, ink) +
+          r(x - 3, y - 36, 6, 2, lightOn ? teal : brick)
+      )
+    )
+  }
+
+  function pendulumPin(x, y) {
+    return (
+      panel(x - 26, y - 16, 52, 13, 'slate') +
+      panel(x - 8, y - 10, 16, 12, 'ochre') +
+      o(x, y, 3.4, ink, ivory, 1.2)
+    )
+  }
+  function bobAt(x, y, L, a = 0, R = 9, shade = 'ochre') {
+    const [u, v] = xy(x, y, L, 90 - a)
+    return l(x, y, u, v, ink, 2.1) + ball(u, v, R, shade)
+  }
+  function pendulumGate(x, y, on = false) {
+    return (
+      panel(x - 27, y + 16, 54, 10, 'slate') +
+      rep(
+        2,
+        (j) =>
+          panel(x + (j ? 15 : -26), y - 6, 12, 25, 'azure') +
+          r(x + (j ? 16 : -21), y - 2, 6, 5, on ? mint : sun)
+      ) +
+      dash(x - 15, y, x + 15, y, on ? teal : brick, 1.75)
     )
   }
 
@@ -54519,6 +58988,625 @@ handlers.showWork = (el) => {
         ],
       ],
       235
+    )
+  }
+
+  {
+    const arrowSigned = (x, y, v, c) => (v ? arrow(x, y, x + v, y, c, 2.7) : o(x, y, 4, ivory, c, 2))
+    fieldFigure(
+      'P15-1',
+      '理想水平弹簧振子的位移、回复力和能量',
+      String.raw`总能量 $E=\tfrac12 kA^2$。从右端由静止释放，弹簧形变量最大，动能为零。以右为正，红色回复力指向平衡位置 O。`,
+      (i) => {
+        const d = [1, 0.6, 0, 0.6][i],
+          v = [0, -0.8, -1, 0.8][i],
+          x = 185 + 94 * d
+        return (
+          coast(121) +
+          sled(x, 121) +
+          dash(91, 94, 91, 151, edge) +
+          dash(279, 94, 279, 151, edge) +
+          t(91, 160, '−A', ink, 14) +
+          t(185, 160, 'O', ink, 15) +
+          t(279, 160, '+A', ink, 14) +
+          arrowSigned(x, 45, v * 74, blue) +
+          arrowSigned(x, 71, -d * 74, brick) +
+          label(70, 50, i ? '速度 v' : 'v = 0', blue, 15) +
+          label(70, 76, i === 2 ? 'F = 0' : '回复力 F', brick, 15) +
+          label(
+            209,
+            23,
+            ['释放时', '向左，经过 0.6A', '第一次经过平衡点', '向右，再次经过 0.6A'][i],
+            ink,
+            14
+          ) +
+          r(30, 177, 300 * d * d, 13, teal) +
+          r(30 + 300 * d * d, 177, 300 * (1 - d * d), 13, blue) +
+          t(93, 216, '势能 ' + fmt(100 * d * d) + '%', teal, 15) +
+          t(266, 216, '动能 ' + fmt(100 * (1 - d * d)) + '%', blue, 15)
+        )
+      },
+      [
+        ['右端释放'],
+        [
+          '经过 0.6A',
+          String.raw`弹簧伸长量减到 $0.60A$，弹性势能占总能量的 $0.60^2=36\%$。此时速度与回复力同向，速率增大。`,
+        ],
+        [
+          '经过平衡点',
+          String.raw`$x=0$，合力和加速度都为零。弹性势能降到零，总能量全部转化为动能，此刻速率最大。`,
+        ],
+        [
+          '再次经过',
+          '从左端返回，再次通过右侧同一位置。速度方向与上次相反，回复力方向没变。动能相同，速率相同。',
+        ],
+      ],
+      231
+    )
+    workFigure(
+      'P15-1_0',
+      '水平弹簧振子从左端向平衡位置运动，以向右为正',
+      (i) => {
+        const d = i === 2 ? -0.35 : -0.8,
+          x = 185 + 104 * d
+        return (
+          coast(134) +
+          sled(x, 134) +
+          dash(81, 95, 81, 168, edge) +
+          t(81, 175, '左端', ink, 14) +
+          t(185, 175, 'O', ink, 15) +
+          arrow(x, 51, x + 68 * Math.sqrt(1 - d * d), 51, blue, 2.8) +
+          label(242, 55, '速度 v', blue, 15) +
+          (i ? arrow(x, 80, x - 68 * d, 80, brick, 2.8) + label(242, 85, '加速度 a', brick, 15) : '') +
+          t(
+            180,
+            206,
+            ['尚未到达平衡位置 O', '弹簧压缩，回复力朝右', '速度箭头变长，加速度箭头变短'][i],
+            ink,
+            15
+          )
+        )
+      },
+      [
+        ['判方向', String.raw`左侧 $x<0$，速度向右。由 $a=-kx/m$ 可知加速度也向右，所以速度为正且增大。`],
+        ['比大小', String.raw`越接近 O，$|x|$ 越小，回复力也越小。所以加速度为正且减小，到 O 时才降到零。`],
+      ],
+      222
+    )
+    workFigure(
+      'P15-1_1',
+      '位移为四倍余弦函数，角频率五π弧度每秒，观察最初零点六秒',
+      (i) => {
+        const q = graph({
+          x1: 0.6,
+          y0: -4,
+          y1: 4,
+          xt: [0, 0.2, 0.4, 0.6],
+          yt: [-4, 4],
+          yname: 'x (cm)',
+          top: 53,
+          bottom: 152,
+        })
+        return (
+          q.axes +
+          curve((t) => [q.X(t), q.Y(4 * Math.cos(5 * Math.PI * t))], 0, 0.6, teal, 2.7, 108) +
+          (i
+            ? rep(4, (j) => q.point(0.2 * j, j % 2 ? -4 : 4, j % 2 ? brick : blue)) +
+              dim(q.X(0), 35, q.X(0.4), 35, blue) +
+              label(132, 24, 'T = 0.4 s', blue, 14)
+            : '') +
+          (i === 2 ? rep(3, (j) => t(q.X(0.1 + 0.2 * j), 198, '8 cm', brick, 14)) : '') +
+          t(
+            180,
+            226,
+            ['从最右端开始，先向左走', '每次到端点都改变运动方向', '共三段，每段用时半周期，走 8 cm'][i],
+            ink,
+            15
+          )
+        )
+      },
+      [
+        [
+          '端点计次',
+          String.raw`由 $T=2\pi/(5\pi)=0.4\,\mathrm s$，共经历 $1.5$ 个周期。质点从右端出发，在 $0.2$、$0.4$、$0.6\,\mathrm s$ 依次到达左、右、左端。`,
+        ],
+        [
+          '路程相加',
+          String.raw`每半个周期恰好走过 $2A=8\,\mathrm{cm}$。路程 $3\times8=24\,\mathrm{cm}$，与首末位置的间距不同。`,
+        ],
+      ],
+      240
+    )
+    workFigure(
+      'P15-1_2',
+      '劲度系数一百牛每米，振幅十厘米，小球距平衡位置六厘米',
+      (i) => {
+        return (
+          coast(113) +
+          panel(17, 51, 14, 70, 'slate') +
+          spring(31, 100, 241, 7, 9) +
+          ball(251, 100, 10, 'ochre') +
+          rail(0, 110, 360, 10) +
+          dash(185, 57, 185, 134, edge) +
+          rule((x) => 185 + x * 11, 136, -10, 10, 2, [-10, 0, 6, 10]) +
+          label(102, 28, 'k = 100 N/m', ink, 14) +
+          label(274, 28, 'm = 0.20 kg', ink, 14) +
+          dim(185, 68, 251, 68, teal) +
+          label(218, 54, '6 cm', teal, 14) +
+          (i
+            ? r(45, 175, 270, 14, '#c8deda') +
+              r(45, 175, 270 * 0.36, 14, teal) +
+              t(96, 211, '势能 0.18 J', teal, 14) +
+              (i === 2
+                ? r(45 + 270 * 0.36, 175, 270 * 0.64, 14, blue) + t(226, 211, '动能 0.32 J', blue, 14)
+                : t(226, 211, '剩余为动能', ink, 14))
+            : t(180, 204, '位移单位 cm · 任选右侧位置示意', ink, 14)) +
+          t(180, 240, i ? '条形总长对应总能量 0.50 J' : '振幅是端点到平衡位置的距离', ink, 14)
+        )
+      },
+      [
+        [
+          '两种势能',
+          String.raw`端点速度为零，总能量 $E=\tfrac12\times100\times0.10^2=0.50\,\mathrm J$。距平衡点 $6\,\mathrm{cm}$ 时弹性势能为 $\tfrac12\times100\times0.06^2=0.18\,\mathrm J$。`,
+        ],
+        [
+          '取差值',
+          String.raw`理想振子机械能守恒，$E_k=0.50-0.18=0.32\,\mathrm J$。位移的正负及此刻的运动方向都不影响动能。`,
+        ],
+      ],
+      254
+    )
+    workFigure(
+      'P15-1_3',
+      '等质量的油泥竖直落在经过平衡位置的滑块上并粘住',
+      (i) => {
+        const center = 185,
+          stop = center + 114 / Math.sqrt(2)
+        const clay = (x, y) => panel(x - 16, y - 19, 32, 18, 'clay') + r(x - 9, y - 22, 16, 6, rust)
+        return (
+          coast(147) +
+          sled(i === 2 ? stop : center, 147) +
+          clay(i === 2 ? stop : center, i ? 113 : 51) +
+          label(70, 30, '油泥 m', rust, 15) +
+          label(69, 69, '滑块 m', blue, 15) +
+          (i === 2
+            ? dim(center, 78, stop, 78, teal) +
+              label(222, 65, '新振幅', teal, 14) +
+              dim(center, 39, center + 114, 39, edge) +
+              label(242, 25, '原振幅 A', ink, 14)
+            : arrow(center + 23, 120, center + 23 + (i ? 36 : 72), 120, blue, 3) +
+              label(279, 110, i ? 'v / 2' : 'v', blue, 16) +
+              (i ? label(260, 69, '总质量 2m', ink, 14) : arrow(center, 57, center, 101, brick, 2.9))) +
+          t(185, 183, 'O', ink, 15) +
+          t(
+            180,
+            213,
+            [
+              '碰撞发生在平衡位置，原速率最大',
+              '碰撞时间极短 · 先看水平方向',
+              '振动能量减半，振幅缩为原来的 1 / √2',
+            ][i],
+            ink,
+            14
+          )
+        )
+      },
+      [
+        [
+          '瞬间粘合',
+          String.raw`油泥无初水平动量。短暂碰撞期间，$mv=2mv^\prime$，所以新最大速率 $v^\prime=v/2$。粘住时仍在平衡位置。`,
+        ],
+        [
+          '比较振动能量',
+          String.raw`粘合后振动能量为 $\tfrac12(2m)(v/2)^2$，仅为原来的二分之一。弹簧未换，由 $E=\tfrac12 kA^2$ 得 $A^\prime/A=1/\sqrt2$。`,
+        ],
+      ],
+      229
+    )
+    workFigure(
+      'P15-1_4',
+      '测振仪读到最大速率零点五米每秒，距平衡位置十二毫米时速率零点三米每秒',
+      (i) => {
+        if (!i)
+          return (
+            coast(138) +
+            sled(269, 138) +
+            label(92, 32, '最大速率', ink, 15) +
+            label(92, 57, '0.50 m/s', blue, 15) +
+            label(267, 35, '实测速率', ink, 15) +
+            label(267, 58, '0.30 m/s', blue, 15) +
+            dim(185, 86, 269, 86, teal) +
+            label(227, 76, '12 mm', teal, 14) +
+            t(180, 188, '分别在平衡点与偏离它的位置读数', ink, 14)
+          )
+        const q = graph({
+          x1: 240,
+          y1: 0.25,
+          xt: i === 2 ? [0, 144, 225] : [0, 144],
+          yt: [0.09, 0.25],
+          left: 59,
+          right: 254,
+          top: 46,
+          bottom: 150,
+          xname: 'x² (mm²)',
+          yname: 'v² (m²/s²)',
+        })
+        return (
+          q.axes +
+          q.point(0, 0.25, teal) +
+          q.point(144, 0.09, teal) +
+          q.trace(
+            [
+              [0, 0.25],
+              [i === 2 ? 225 : 144, i === 2 ? 0 : 0.09],
+            ],
+            teal
+          ) +
+          (i === 2
+            ? q.point(225, 0, brick) +
+              label(274, 87, 'A² = 225 mm²', brick, 14) +
+              label(272, 111, 'A = 15 mm', brick, 15)
+            : '') +
+          t(180, 201, i === 1 ? '速度平方与位移平方呈线性关系' : '端点速度为零，读横轴截距', ink, 14)
+        )
+      },
+      [
+        [
+          '消去未知参数',
+          String.raw`两次读数满足 $v^2/v_\text{最大}^2=1-x^2/A^2$。将速度和位移都平方，得到一条直线。`,
+        ],
+        [
+          '求端点位置',
+          String.raw`$A=12/\sqrt{1-(0.30/0.50)^2}=15\,\mathrm{mm}$。图上横轴是位移的平方，要把截距开平方。`,
+        ],
+      ],
+      216
+    )
+  }
+
+  {
+    function timer(x, y, angle, shade = 'jade') {
+      return (
+        panel(x - 8, y - 44, 16, 10, shade) +
+        panel(x - 4, y - 36, 8, 6, 'slate') +
+        o(x, y, 33, edge, ink, 1.5) +
+        o(x, y, 29, '#f7efce', ink, 1.7) +
+        rep(12, (j) => g(x, y, r(-1, -25, 2, j % 3 ? 3 : 5, ink), j * 30)) +
+        arrow(x, y, ...xy(x, y, 21, angle - 90), brick, 2.5, 6) +
+        dot(x, y, 3, ink)
+      )
+    }
+    fieldFigure(
+      'P15-2',
+      '单摆的摆长、测时和稳定受迫振动',
+      String.raw`测摆长要从悬点量到球心。图中线长 $0.62\,\mathrm m$，球半径 $0.02\,\mathrm m$。把球看作质点，有效摆长为 $0.64\,\mathrm m$。`,
+      (i) => {
+        if (i === 3) {
+          const response = (u) => 1 / Math.hypot(0.625 ** 2 - u ** 2, 0.09 * u)
+          const X = (u) => 67 + 205 * u,
+            Y = (r) => 163 - 6.45 * r
+          return (
+            arrow(58, 163, 326, 163, ink, 1.5) +
+            arrow(67, 176, 67, 34, ink, 1.5) +
+            curve((u) => [X(u), Y(response(u))], 0, 1.2, teal, 2.7, 172) +
+            t(64, 23, '稳态振幅', ink, 14) +
+            t(265, 207, '驱动频率 (Hz)', ink, 14) +
+            t(67, 185, '0', ink, 14) +
+            t(X(0.625), 185, '0.625', ink, 14) +
+            t(X(1), 185, '1', ink, 14) +
+            dash(X(0.625), 39, X(0.625), 163, brick) +
+            label(266, 58, '共振区', brick, 15) +
+            t(180, 236, '弱阻尼示意 · 振幅使用相对标尺', ink, 14)
+          )
+        }
+        const R = (133 * 0.02) / 0.64
+        return (
+          coast(172) +
+          pendulumGate(84, 159, !!i) +
+          bobAt(84, 26, 133, 0, R) +
+          pendulumPin(84, 26) +
+          dim(125, 26, 125, 159, teal) +
+          label(149, 85, '0.64 m', teal, 15) +
+          (!i
+            ? o(259, 103, 63, '#edf6ef', edge, 1.6) +
+              dash(89, 159, 207, 139, edge) +
+              l(247, 53, 247, 92, ink, 2) +
+              ball(247, 112, 28, 'ochre') +
+              dot(247, 112, 3, ink) +
+              dim(286, 84, 286, 112, teal) +
+              label(305, 102, 'r', teal, 16) +
+              l(247, 117, 247, 141, edge, 1.5) +
+              label(247, 158, '球心', ink, 14)
+            : i === 1
+              ? timer(262, 82, 96) + label(262, 144, '16.0 s', ink, 16) + arrow(61, 117, 108, 117, blue, 2.7)
+              : label(255, 38, '自由摆动', ink, 14) +
+                label(255, 87, 'T₀ = 1.60 s', teal, 16) +
+                label(255, 119, 'f₀ = 0.625 Hz', teal, 16)) +
+          t(
+            180,
+            208,
+            [
+              '小球处局部放大 · 摆长 = 线长 + 半径',
+              '每次向右过门才计数 · 共十周期',
+              '以同一频率持续驱动会怎样？',
+            ][i],
+            ink,
+            14
+          ) +
+          t(
+            180,
+            232,
+            ['悬线与球相接处到球心还差 r', '第一次向右过门记为零', '先分清自由振动与受迫振动'][i],
+            edge,
+            14
+          )
+        )
+      },
+      [
+        ['量到球心'],
+        [
+          '多周期计时',
+          String.raw`断开驱动。小摆角下，第一次向右过最低点记为零，第十一次向右经过时停止计时。十个周期用时 $16.0\,\mathrm s$，每周期 $1.60\,\mathrm s$。`,
+        ],
+        [
+          '求固有频率',
+          String.raw`此摆的固有频率为 $f_0=1/T_0=0.625\,\mathrm{Hz}$。小摆角下，$T_0=2\pi\sqrt{L/g}$，也可用摆长和当地 $g$ 来预测。`,
+        ],
+        [
+          '接入驱动',
+          '外力按固定节拍周期性作用，稳定后摆的频率跟随驱动频率。在轻微阻尼下，驱动频率靠近固有频率时，振幅出现明显的峰值。',
+        ],
+      ],
+      251
+    )
+    workFigure(
+      'P15-2_0',
+      '球从最低点向右过门，零点九秒后第一次再次过门',
+      (i) => {
+        const shots = i === 2 ? 3 : 2
+        return (
+          coast(128) +
+          rep(shots, (j) => {
+            const x = i === 2 ? 65 + 115 * j : 96 + 168 * j
+            return (
+              pendulumGate(x, 121, true) +
+              bobAt(x, 32, 89, 0, 8) +
+              pendulumPin(x, 32) +
+              (i || !j
+                ? arrow(
+                    x + (j === 1 ? 20 : -20),
+                    87,
+                    x + (j === 1 ? -20 : 20),
+                    87,
+                    j === 1 ? brick : blue,
+                    2.8
+                  )
+                : label(x + 26, 92, '?', ink, 17)) +
+              t(x, 170, ['0 s', '0.90 s', '1.80 s'][j], ink, 15)
+            )
+          }) +
+          t(
+            180,
+            206,
+            ['再过门，方向怎样？', '第一次返回，速度方向相反', '又过半个周期，才同位置同方向'][i],
+            ink,
+            15
+          )
+        )
+      },
+      [
+        ['检查方向', '第一次返回光电门，球从右边回到最低点，速度向左。只走了一个周期的一半。'],
+        [
+          '补齐周期',
+          String.raw`从最低点开始，两次相邻过门间隔 $T/2$，所以 $T=2\times0.90=1.80\,\mathrm s$。`,
+        ],
+      ],
+      221
+    )
+    workFigure(
+      'P15-2_1',
+      '同一地点，小角度下摆长从三十六厘米改为八十一厘米，原周期一点二秒',
+      (i) => {
+        return (
+          coast(172) +
+          rep(2, (j) => {
+            const x = 65 + 169 * j,
+              L = (j ? 81 : 36) * 1.55
+            return (
+              bobAt(x, 29, L, 0, 9, j ? 'jade' : 'ochre') +
+              pendulumPin(x, 29) +
+              dim(x + 30, 29, x + 30, 29 + L, edge) +
+              label(x + 65, 36 + L / 2, j ? '81 cm' : '36 cm', ink, 14) +
+              (j ? label(x, 54 + L, i === 2 ? '1.80 s' : '?', teal, 15) : '')
+            )
+          }) +
+          label(65, 117, '1.20 s', ink, 15) +
+          t(
+            180,
+            206,
+            ['比较从悬点到球心的两段距离', '摆长比 81 / 36 = 9 / 4', '周期之比取摆长比的平方根，为 3 / 2'][i],
+            ink,
+            14
+          ) +
+          (i === 2
+            ? dim(65, 142, 65 + 54, 142, teal) +
+              dim(65, 165, 65 + 81, 165, blue) +
+              label(48, 147, 'T₁', teal, 14) +
+              label(48, 170, 'T₂', blue, 14)
+            : '')
+        )
+      },
+      [
+        [
+          '取长度比',
+          String.raw`两次的小摆角周期都满足 $T=2\pi\sqrt{L/g}$。当地重力加速度相同，$T_2^2/T_1^2=81/36=9/4$。`,
+        ],
+        [
+          '算新周期',
+          String.raw`周期之比为 $\sqrt{9/4}=3/2$，因此新周期 $T_2=1.2\times1.5=1.80\,\mathrm s$。`,
+        ],
+      ],
+      221
+    )
+    workFigure(
+      'P15-2_2',
+      '一排单摆由零点五赫兹的同一周期力持续驱动，阻尼轻微',
+      (i) => {
+        if (!i)
+          return (
+            coast(168) +
+            panel(13, 38, 334, 20, 'slate') +
+            rep(
+              4,
+              (j) =>
+                bobAt(74 + 77 * j, 57, 44 + 20 * j, 0, 8, j === 2 ? 'jade' : 'ochre') +
+                pendulumPin(74 + 77 * j, 57)
+            ) +
+            panel(16, 64, 30, 47, 'azure') +
+            wheel(30, 84, 10, 'slate') +
+            arrow(102, 25, 158, 25, blue, 2.7, 8, '', true) +
+            label(247, 30, '0.50 Hz 驱动', ink, 15) +
+            t(180, 199, '不同摆长 · 比较稳定后的运动', ink, 14)
+          )
+        if (i === 1)
+          return (
+            rep(3, (j) => {
+              const y = 45 + 55 * j
+              return (
+                t(35, y + 5, '甲乙丙'[j], ink, 15) +
+                l(62, y, 330, y, edge, 1.5) +
+                curve(
+                  (u) => [62 + 43 * u, y - [9, 20, 13][j] * Math.sin(Math.PI * u)],
+                  0,
+                  6,
+                  [teal, blue, rust][j],
+                  2.4,
+                  108
+                )
+              )
+            }) +
+            dim(62, 21, 148, 21, edge) +
+            label(176, 26, '2 s', ink, 14) +
+            t(180, 202, '取三只摆，从同向过中点起计时 · 振幅示意', ink, 14)
+          )
+        return (
+          coast(164) +
+          bobAt(94, 34, 116, 0, 10) +
+          pendulumPin(94, 34) +
+          dim(134, 34, 134, 150, teal) +
+          label(154, 91, '1 m', teal, 15) +
+          label(256, 51, '固有周期 2 s', ink, 15) +
+          label(256, 93, '固有频率 0.50 Hz', ink, 14) +
+          label(256, 135, '接近共振', teal, 15) +
+          t(180, 202, '驱动频率决定节拍，固有频率影响振幅', ink, 14)
+        )
+      },
+      [
+        [
+          '先读稳态节拍',
+          String.raw`受迫振动稳定后，所有摆都以驱动频率 $0.50\,\mathrm{Hz}$ 振动，周期为 $2\,\mathrm s$。振幅可以不同。`,
+        ],
+        [
+          '再判共振',
+          String.raw`轻微阻尼时，固有频率接近驱动频率的摆振幅显著增大。令 $2\pi\sqrt{L/g}=2\,\mathrm s$，用 $g=\pi^2\,\mathrm{m/s^2}$ 得 $L=1\,\mathrm m$。`,
+        ],
+      ],
+      218
+    )
+    workFigure(
+      'P15-2_3',
+      '同一摆球，测量两组从悬点到球顶的线长及周期平方',
+      (i) => {
+        const q = graph({
+          x1: 1.05,
+          y1: 4.3,
+          xt: [0, 0.48, 0.98],
+          yt: [2, 4],
+          left: 48,
+          right: 290,
+          top: 43,
+          bottom: 156,
+          xname: 'ℓ (m)',
+          yname: 'T² (s²)',
+        })
+        return (
+          q.axes +
+          q.point(0.48, 2, teal) +
+          q.point(0.98, 4, teal) +
+          (i
+            ? q.trace(
+                [
+                  [0, 0.08],
+                  [1.04, 4.24],
+                ],
+                teal
+              ) +
+              dash(q.X(0.48), q.Y(2), q.X(0.98), q.Y(2), brick) +
+              dash(q.X(0.98), q.Y(2), q.X(0.98), q.Y(4), brick)
+            : label(177, 62, 'ℓ 只量到球顶', ink, 15)) +
+          (i === 1 ? label(223, 125, '0.50 m', brick, 14) + label(314, 85, '2 s²', brick, 14) : '') +
+          (i === 2
+            ? label(145, 57, '截距 0.08 s²', brick, 15) + label(217, 128, 'r = 0.020 m', teal, 15)
+            : '') +
+          t(
+            180,
+            208,
+            ['悬线长度没有包含球半径', '两点相减，消去固定的球半径', '直接拿线长当摆长，算出的 g 偏小'][i],
+            ink,
+            14
+          )
+        )
+      },
+      [
+        [
+          '看斜率',
+          String.raw`$T^2=4\pi^2(\ell+r)/g$。图线斜率为 $(4-2)/(0.98-0.48)=4\,\mathrm{s^2/m}$，故 $g=4\pi^2/4=9.87\,\mathrm{m/s^2}$。`,
+        ],
+        [
+          '看截距',
+          String.raw`纵截距 $2-4\times0.48=0.08\,\mathrm{s^2}$。除以斜率得 $r=0.020\,\mathrm m$。若用 $\ell$ 代替 $\ell+r$，所算 $g$ 偏小。`,
+        ],
+      ],
+      222
+    )
+    workFigure(
+      'P15-2_4',
+      '地面校准的摆钟随平台向上匀加速，真实经过六十秒',
+      (i) => {
+        return (
+          coast(164) +
+          panel(22, 16, 122, 152, 'slate') +
+          r(32, 25, 102, 131, '#d7f0ee') +
+          panel(15, 156, 136, 19, 'azure') +
+          bobAt(81, 45, 89, 0, 10) +
+          pendulumPin(81, 45) +
+          arrow(163, 140, 163, 66, blue, 3) +
+          label(223, 51, 'a = 2.1 m/s²', blue, 14) +
+          (i === 2
+            ? timer(255, 111, 36, 'ochre') + label(255, 168, '钟面 66 s', brick, 15)
+            : i
+              ? arrow(80, 100, 80, 151, brick, 3) + label(253, 109, 'g + a = 12.1 m/s²', brick, 14)
+              : label(254, 100, 'g = 10 m/s²', ink, 14) + label(253, 143, '真实 60 s', ink, 15)) +
+          t(
+            180,
+            207,
+            ['向上加速，摆长不变', '等效重力加速度增大，摆动变快', '钟面多走 6 s，指针超过一圈'][i],
+            ink,
+            14
+          )
+        )
+      },
+      [
+        [
+          '比两个周期',
+          String.raw`摆长相同，$T_\text{平台}/T_\text{地面}=\sqrt{10/12.1}=10/11$。向上加速时，一个周期实际用时更短。`,
+        ],
+        [
+          '数摆动次数',
+          String.raw`钟面仍按原来的周期计时。真实走过 $60\,\mathrm s$，钟面显示经过 $60T_\text{地面}/T_\text{平台}=66\,\mathrm s$，摆钟走快了。`,
+        ],
+      ],
+      222
     )
   }
 })()
@@ -61888,6 +66976,1682 @@ handlers.showWork = (el) => {
         ],
       ],
       185
+    )
+  }
+
+  // P26 · Spectral lines and ionisation
+  {
+    fieldFigure(
+      'P26-1',
+      '同一个上能级，可以沿不同路径回到基态',
+      tex`图中能量以电离界限为零，按氢原子 $E_n=-13.6/n^2\ \mathrm{eV}$ 标出前三个能级。忽略选择定则。从第三能级直接回到基态发出一枚约 12.09 eV 的光子。`,
+      (i) => {
+        const Y = (e) => 42 - e * 11
+        let art =
+          caption(180, 21, '氢原子 · 能量单位 eV') +
+          r(79, 28, 186, 14, ice) +
+          dash(79, 42, 265, 42, gray) +
+          t(43, 42, '0', gray)
+        for (const j of [1, 2, 3]) {
+          const y = Y(-13.6 / j ** 2)
+          art +=
+            l(79, y, 265, y, ink, 1.9) +
+            t(43, y + 5, '−' + round(13.6 / j ** 2)) +
+            t(304, y + 5, `n = ${j}`, gray, 13)
+        }
+        if (!i) art += arrow(119, Y(-13.6 / 9), 119, Y(-13.6), teal, 2.7) + label(190, 139, '12.09 eV', teal)
+        if (i === 1)
+          art +=
+            arrow(114, Y(-13.6 / 9), 114, Y(-3.4), blue, 2.5) +
+            arrow(188, Y(-3.4), 188, Y(-13.6), teal, 2.5) +
+            label(189, 72, '1.89 eV', blue, 13) +
+            label(136, 137, '10.20 eV', teal)
+        if (i === 2)
+          art += arrow(119, Y(-13.6), 119, Y(-13.6 / 9), plum, 2.6) + label(196, 134, '12.09 eV', plum)
+        art += caption(
+          180,
+          226,
+          ['一次发出一枚光子', '两次发光 · 总能量相同', '从基态吸收单枚光子'][i],
+          i === 2 ? plum : teal
+        )
+        return art
+      },
+      [
+        ['直接回落'],
+        [
+          '经过第二级',
+          '先由第三能级到第二能级，发出约 1.89 eV 的光子，再到基态发出 10.20 eV 光子。两枚能量相加等于直接跃迁的能量。',
+        ],
+        [
+          '反过来激发',
+          '光子被完整吸收时，要从基态跃迁到第三能级，光子能量必须匹配两能级之差。图上数值经过舍入，箭头向上表示吸收。',
+        ],
+      ],
+      243
+    )
+    function foil(i) {
+      if (i === 0) {
+        return (
+          caption(180, 22, '散射现象示意 · 不按数量比例') +
+          emitter(66, 107) +
+          panel(153, 43, 7, 127, 'ochre') +
+          rep(3, (j) => arrow(68, 92 + 15 * j, 318, 92 + 15 * j, teal, 2, 7)) +
+          p('M70 109H155L112 53', brick, 2.2) +
+          arrow(116, 58, 103, 41, brick, 2.3) +
+          t(169, 191, '薄金箔', gray) +
+          label(260, 71, '绝大多数', teal) +
+          label(62, 53, '极少数', brick)
+        )
+      }
+      // Classical repulsive scattering, X,Y measured from a fixed nucleus.
+      const x = 188,
+        y = 129,
+        a = 5
+      function ray(b, c) {
+        const d = Math.hypot(a, b),
+          data = []
+        for (let k = -250; k < 250; k++) {
+          const q = k / 50,
+            u = x - a + (b * b * Math.sinh(q) - a * a * Math.cosh(q)) / d,
+            v = y - b - (a * b * Math.exp(q)) / d
+          if (u > 18 && u < 337 && v > 30 && v < 180) data.push([u, v])
+        }
+        return (
+          p('M' + data.map((row) => row.map((n) => round(n)).join(' ')).join(' '), c, 2.4) +
+          arrow(...data.at(-8), ...data.at(-1), c, 2.4)
+        )
+      }
+      let art =
+        caption(180, 21, '放大单核附近 · 入射方向向右') +
+        charge(x, y, 1, 9) +
+        ray(58, teal) +
+        label(265, 138, '原子核', brick)
+      if (i === 2) art += ray(2, brick)
+      art += caption(
+        180,
+        199,
+        i === 1 ? '远离核 · 方向改变小' : '靠近核 · 强斥力使方向大幅改变',
+        i === 1 ? teal : brick
+      )
+      return art
+    }
+    workFigure(
+      'P26-1_0',
+      '带正电的 α 粒子射向金箔，大多直穿，极少数发生大角度偏转。',
+      foil,
+      [
+        [
+          '解释常见现象',
+          '绝大多数粒子的运动方向几乎不变。若用有核模型解释，它们离核较远，经过的区域电场较弱。图中只放大单个原子核附近。',
+        ],
+        [
+          '同时解释罕见现象',
+          '极少数粒子从很靠近核的地方掠过，受到强烈的库仑斥力。这两项事实共同支持原子的正电荷集中在体积很小的核内。',
+        ],
+      ],
+      216
+    )
+    workFigure(
+      'P26-1_1',
+      '氢原子从第二能级回到基态，能量由负三点四变为负十三点六电子伏。',
+      (i) => {
+        let art =
+          caption(180, 24, '氢原子 · E / eV') +
+          l(84, 51, 309, 51, ink, 2) +
+          l(84, 161, 309, 161, ink, 2) +
+          t(49, 56, '−3.4') +
+          t(49, 166, '−13.6') +
+          t(320, 76, 'n=2', gray, 13) +
+          t(319, 186, 'n=1', gray, 13) +
+          arrow(122, 51, 122, 161, blue, 2.7)
+        if (i) art += dim(184, 51, 184, 161, teal) + label(231, 112, i === 1 ? '能量差' : '10.2 eV', teal)
+        if (i === 2) art += sinSpace(144, 77, 108, 8, 26, plum) + photon(261, 76, 'ochre', 0.88)
+        art += caption(180, 212, ['向下跃迁', '高能级减低能级', '发出光子能量 10.2 eV'][i], i ? teal : gray)
+        return art
+      },
+      [
+        [
+          '取正的能量差',
+          '第二能级较高，数值是 −3.4 eV。跃迁到基态时，把初态能量减去末态能量，得到原子释放的能量。',
+        ],
+        ['转给一枚光子', tex`忽略反冲，$h\nu=E_2-E_1=(-3.4)-(-13.6)=10.2\ \mathrm{eV}$。`],
+      ],
+      229
+    )
+    workFigure(
+      'P26-1_2',
+      '大量氢原子从第四能级回落到基态，忽略选择定则和精细结构。',
+      (i) => {
+        const Y = (n) => 54 + 40 * (4 - n)
+        let art = caption(180, 23, '四个能级 · 级间距示意')
+        for (let n = 1; n <= 4; n++) art += t(39, Y(n) + 5, `n = ${n}`, gray) + l(73, Y(n), 324, Y(n), ink, 2)
+        if (i) {
+          const transitions = [
+            [4, 3],
+            [4, 2],
+            [4, 1],
+            [3, 2],
+            [3, 1],
+            [2, 1],
+          ]
+          for (const [j, [a, b]] of transitions.entries()) {
+            if (i === 1 && a !== 4) continue
+            const x = 92 + 43 * j
+            art += arrow(x, Y(a), x, Y(b), a === 4 ? teal : a === 3 ? blue : brick, 2.6)
+          }
+        }
+        art += caption(
+          180,
+          210,
+          ['从 n = 4 开始', '先数从第四能级出发的三种', '3 + 2 + 1 = 6 种频率'][i],
+          i ? teal : gray
+        )
+        return art
+      },
+      [
+        [
+          '先看第一步',
+          '原子可先从第四能级跃迁到第三、第二或第一能级。大量原子可以走不同路径，这三种情况都要计入。',
+        ],
+        [
+          '继续数新的能级对',
+          tex`从第三能级还能到第二、第一能级，第二能级能到第一能级。这六对氢原子能级的能量差互异。单个原子一次回落最多发出 3 枚光子。`,
+        ],
+      ],
+      227
+    )
+    workFigure(
+      'P26-1_3',
+      '基态氢原子吸收一枚十二点七五电子伏的光子，需要确定最终能级和可能出现的最长波长。',
+      (i) => {
+        if (!i)
+          return (
+            caption(180, 24, '从基态吸收一枚光子') +
+            l(73, 166, 309, 166, ink, 2) +
+            t(43, 171, '−13.6') +
+            t(47, 53, 'eV') +
+            dash(73, 51, 309, 51) +
+            label(173, 56, '激发态待求', blue) +
+            arrow(102, 166, 102, 54, blue, 2.7) +
+            sinSpace(143, 107, 81, 9, 17, plum) +
+            photon(234, 107) +
+            label(219, 137, '12.75 eV', plum) +
+            t(181, 206, 'Eₙ = −13.6 / n²', gray)
+          )
+        const ys = [0, 178, 122, 77, 45]
+        let art = caption(180, 21, '能量单位 eV · 级间距示意')
+        for (let j = 1; j <= 4; j++) {
+          art +=
+            l(72, ys[j], 303, ys[j], ink, 1.8) +
+            t(34, ys[j] + 5, '−' + round(13.6 / (j * j))) +
+            t(329, ys[j] + 5, `n=${j}`, gray, 13)
+        }
+        art += arrow(104, 178, 104, 45, blue, 2.5)
+        if (i === 2)
+          art +=
+            arrow(201, 45, 201, 77, brick, 2.5) +
+            label(250, 66, '最小差', brick) +
+            label(198, 155, 'ΔE ≈ 0.661 eV', teal)
+        art += caption(180, 214, i === 1 ? '吸收后 n = 4' : '最长波长约 1876 nm', teal)
+        return art
+      },
+      [
+        [
+          '先算吸收后的能量',
+          tex`$E_n=-13.6+12.75=-0.85\ \mathrm{eV}$。代入 $E_n=-13.6/n^2$ 得 $n^2=16$，故 $n=4$。`,
+        ],
+        [
+          '保留最小能量差的精度',
+          tex`波长最长对应 $4\to3$。按能级公式直接算，$\lambda=1240/[13.6(1/9-1/16)]\ \mathrm{nm}\approx1876\ \mathrm{nm}$。图中的能级值已舍入，避免中途用近似差相除。`,
+        ],
+      ],
+      232
+    )
+    workFigure(
+      'P26-1_4',
+      '能量为负三点四电子伏的氢原子，吸收一枚五电子伏光子后电离。',
+      (i) => {
+        const Y = (e) => 87 - 26 * e
+        let art =
+          caption(180, 22, '电离能量零点 · 单位 eV') +
+          r(76, 35, 236, 52, ice) +
+          dash(76, Y(0), 312, Y(0), gray) +
+          l(76, Y(-3.4), 312, Y(-3.4), ink, 2) +
+          t(47, Y(-3.4) + 5, '−3.40') +
+          t(47, Y(0) + 5, '0') +
+          label(235, 79, '自由电子区', gray)
+        if (!i)
+          art += sinSpace(100, 123, 76, 9, 17, plum) + photon(184, 123) + label(249, 129, '5.00 eV', plum)
+        if (i) art += arrow(110, Y(-3.4), 110, Y(0), blue, 2.6) + label(227, 135, '先消耗 3.40 eV', blue)
+        if (i === 2) art += arrow(110, Y(0), 110, Y(1.6), teal, 2.6) + label(211, 50, '剩余 1.60 eV', teal)
+        art += caption(180, 212, ['初态 n = 2', '先达到电离界限', '剩余部分为电子的动能'][i], i ? teal : gray)
+        return art
+      },
+      [
+        [
+          '先算脱离束缚所需能量',
+          tex`电子在无穷远处静止对应能量为零。从 $-3.40\ \mathrm{eV}$ 到零需要吸收 $3.40\ \mathrm{eV}$。`,
+        ],
+        [
+          '超出部分计入动能',
+          tex`忽略反冲，电子在无穷远处的动能 $E_k=5.00-3.40=1.60\ \mathrm{eV}$。连续态的动能可以取连续的值。`,
+        ],
+      ],
+      230
+    )
+  }
+
+  {
+    function reverse(captionText, K, U, forward = false) {
+      const x = 87,
+        w = 190,
+        d = forward ? w : Math.min(1, K / U) * w
+      let art =
+        caption(180, 25, captionText) +
+        panel(x - 15, 52, 15, 108, 'ochre') +
+        panel(x + w, 52, 15, 108, 'slate') +
+        polarity(x - 7, 40, forward ? -1 : 1) +
+        polarity(x + w + 7, 40, forward ? 1 : -1) +
+        label(46, 116, 'K', gray) +
+        label(315, 116, 'A', gray)
+      if (K > 0)
+        art +=
+          arrow(x, 93, x + d, 93, blue, 2.5) +
+          charge(x + d * 0.38, 93, -1, 10) +
+          (d < w ? arrow(x + d, 113, x + 8, 113, brick, 2.1) : '')
+      art +=
+        arrow(forward ? 139 : 222, 137, forward ? 222 : 139, 137, teal, 2.5) + label(181, 158, '电场力', teal)
+      return art
+    }
+    fieldFigure(
+      'P26-2',
+      '光电子离开阴极后，反向电压如何筛选它们',
+      tex`左极 K 发出光电子，收集极 A 电势较低。只追踪沿极板法线逸出的最快电子，最大初动能为 1.2 eV。反向电压 0.6 V，电子到 A 时还有 0.6 eV 动能。`,
+      (i) => {
+        const u = [0.6, 1.2, 1.8][i]
+        let art = reverse(`反向电压 ${u} V`, 1.2, u)
+        if (i >= 1)
+          art +=
+            dot(87 + (190 * 1.2) / u, 93, 4.8, brick) +
+            label(183, 69, i === 1 ? '刚到 A 板' : '提前停下', brick)
+        art += caption(
+          180,
+          199,
+          ['最快电子仍能到达', '临界状态 · 初动能恰好用完', '最快电子也折返'][i],
+          i ? brick : teal
+        )
+        return art
+      },
+      [
+        ['较弱'],
+        [
+          '遏止电压',
+          tex`当 $eU_{\text{遏}}=E_{k\max}$，最快电子到达收集极时动能刚好为零。此时为光电流降到零的临界状态。`,
+        ],
+        [
+          '超过遏止电压',
+          '反向电压继续增大。在匀强电场中，最快电子走过板间距的三分之二就已耗尽初动能，随后折返。图中返回箭头错开表示。',
+        ],
+      ],
+      217
+    )
+    workFigure(
+      'P26-2_0',
+      '单色光频率超过截止频率，保持照射面积和频率不变，增加光强。',
+      (i) => {
+        if (i === 2)
+          return (
+            axis(154, 165, 332, 31, '', '', 176, 31) +
+            t(132, 37, 'I', gray) +
+            t(335, 186, 'U', gray) +
+            rep(
+              2,
+              (j) =>
+                curve(
+                  (x) => [69 + 238 * x, 165 - (j ? 118 : 59) * x * x * (3 - 2 * x)],
+                  0,
+                  1,
+                  j ? teal : blue,
+                  2.5
+                ) +
+                l(307, j ? 47 : 106, 326, j ? 47 : 106, j ? teal : blue, 2.5) +
+                label(302, j ? 33 : 92, j ? '强光' : '弱光', j ? teal : blue)
+            ) +
+            point(69, 165) +
+            t(69, 190, '−U遏', brick) +
+            t(156, 190, '0') +
+            caption(180, 220, '饱和电流增大 · 截止位置相同', teal)
+          )
+        let art = caption(180, 25, '同一金属 · 两次照射频率相同') + split(180, 44, 121)
+        art += rep(2, (j) => {
+          const x = 94 + 173 * j,
+            n = j ? 4 : 2
+          return (
+            panel(x - 57, 136, 114, 15, 'sand') +
+            rep(n, (k) => {
+              const u = x + 27 * (k - (n - 1) / 2)
+              return g(u, 49, sinSpace(0, 0, 55, 5, 19, plum), 90) + photon(u, 117, 'ochre', 0.8)
+            }) +
+            t(x, 185, j ? '强光' : '弱光')
+          )
+        })
+        if (i) art += caption(180, 221, '强光每秒送到的光子更多', teal)
+        return art
+      },
+      [
+        [
+          '区分个数和能量',
+          tex`每枚光子能量为 $h\nu$，频率不变。照射面积不变时增强光强，单位时间到达的光子数增多，逸出电子数也随之增加。`,
+        ],
+        [
+          '分别读两端',
+          tex`光电流图的饱和平台升高。由于 $E_{k\max}=h\nu-W_0$ 不变，反向截止点不变，遏止电压大小相同。`,
+        ],
+      ],
+      237
+    )
+    workFigure(
+      'P26-2_1',
+      '光子能量四点五电子伏，金属逸出功二点二电子伏，求遏止电压的大小。',
+      (i) => {
+        if (i === 2)
+          return (
+            reverse('遏止临界状态', 2.3, 2.3) +
+            label(179, 72, '末动能为零', blue) +
+            caption(180, 201, '反向电压大小 2.3 V', teal)
+          )
+        let art = caption(180, 24, '能量单位 eV') + r(44, 49, 270, 23, plum) + t(180, 66, '光子 4.5', white)
+        art +=
+          r(44, 115, 132, 23, orange) +
+          r(176, 115, 138, 23, i ? teal : '#b7d3cf') +
+          label(108, 100, '逸出功 2.2', brick) +
+          label(247, 100, i ? '最大初动能 2.3' : '余量待求', teal)
+        if (i) art += caption(180, 186, '还需电场力做负功', teal)
+        return art
+      },
+      [
+        ['先从光子扣除逸出功', tex`电子刚逸出时，最大初动能为 $4.5-2.2=2.3\ \mathrm{eV}$。`],
+        [
+          '让最快电子恰好停下',
+          tex`沿法线射出的最快电子穿过反向电场，克服电场力做功 $eU_{\text{遏}}=2.3\ \mathrm{eV}$，所需电压大小为 2.3 V。`,
+        ],
+      ],
+      218
+    )
+    workFigure(
+      'P26-2_2',
+      '三百一十纳米的光照射金属，逸出功二点五电子伏。电子再由三伏电压加速。',
+      (i) => {
+        if (!i)
+          return (
+            reverse('收集极电势高 3 V', 1, 1, true) +
+            sinSpace(14, 83, 55, 6, 14, plum) +
+            label(182, 68, '加速电场', teal) +
+            caption(180, 193, '波长 310 nm · 逸出功 2.5 eV')
+          )
+        let art = caption(180, 26, '能量单位 eV') + r(37, 53, 240, 21, plum) + t(156, 69, '光子 4.0', white)
+        art +=
+          r(37, 111, 150, 21, orange) +
+          r(187, 111, 90, 21, teal) +
+          label(109, 101, '逸出功 2.5', brick) +
+          label(232, 101, '初动能 1.5', teal)
+        if (i === 2)
+          art +=
+            r(37, 164, 90, 21, teal) +
+            r(127, 164, 180, 21, blue) +
+            t(214, 180, '电场做功 3.0', white) +
+            caption(180, 212, '到达阳极 · 最大动能 4.5 eV', teal)
+        return art
+      },
+      [
+        [
+          '先判断刚逸出时的能量',
+          tex`$E_\gamma=hc/\lambda=1240/310=4.0\ \mathrm{eV}$。减去逸出功，最大初动能为 1.5 eV。`,
+        ],
+        [
+          '加速电场继续做功',
+          tex`电子从低电势向高电势运动，电场力做正功 $eU=3.0\ \mathrm{eV}$。所以最大末动能为 $1.5+3.0=4.5\ \mathrm{eV}$。`,
+        ],
+      ],
+      231
+    )
+    workFigure(
+      'P26-2_3',
+      '两次入射光频率分别为六和八乘十的十四次方赫兹，遏止电压为零点四和一点二伏。',
+      (i) => {
+        const X = (n) => 45 + 31 * n,
+          Y = (u) => 168 - u * 96
+        let art =
+          axis(45, 168, 326, 25, '', '') +
+          t(79, 23, 'U / V', gray) +
+          t(285, 211, 'ν / (10¹⁴ Hz)', gray, 13) +
+          t(45, 188, '0')
+        for (const [n, u] of [
+          [6, 0.4],
+          [8, 1.2],
+        ]) {
+          art +=
+            dash(45, Y(u), X(n), Y(u)) +
+            dash(X(n), Y(u), X(n), 168) +
+            point(X(n), Y(u)) +
+            t(23, Y(u) + 5, String(u)) +
+            t(X(n), 188, String(n))
+        }
+        if (i >= 1) art += l(X(6), Y(0.4), X(8), Y(1.2), blue, 2.7)
+        if (i === 1)
+          art +=
+            p(`M${X(6)} ${Y(0.4)}H${X(8)}V${Y(1.2)}`, brick, 2) +
+            label(316, 94, '0.8 V', brick) +
+            caption(140, 226, '斜率 = h / e', teal)
+        if (i === 2)
+          art +=
+            l(X(5), 168, X(6), Y(0.4), blue, 2.7) +
+            point(X(5), 168, blue) +
+            t(X(5), 188, '5', blue) +
+            caption(120, 225, '横轴截距给出截止频率', teal)
+        if (i === 3)
+          art +=
+            r(X(4) - 3, 45, 6, 121, '#ffcb9a') +
+            t(X(4), 188, '4', brick) +
+            point(X(5), 168, blue) +
+            t(X(5), 188, '5', blue) +
+            l(X(5), 168, X(6), Y(0.4), blue, 2.7) +
+            caption(115, 225, '低于截止频率', brick)
+        return art
+      },
+      [
+        [
+          '求斜率再乘元电荷',
+          tex`$U=(h/e)(\nu-\nu_0)$。图线斜率为 $(1.2-0.4)/(2\times10^{14})=4\times10^{-15}\ \mathrm{V\cdot s}$，故 $h=6.4\times10^{-34}\ \mathrm{J\cdot s}$。`,
+        ],
+        [
+          '外推到横轴',
+          tex`按相同斜率，将 0.4 V 再降到零，频率需从 $6\times10^{14}\ \mathrm{Hz}$ 减少 $1\times10^{14}\ \mathrm{Hz}$。故截止频率为 $5\times10^{14}\ \mathrm{Hz}$。`,
+        ],
+        [
+          '不把直线延到负电压',
+          tex`$4\times10^{14}\ \mathrm{Hz}$ 低于阈值。单枚光子能量不足时，增强光强仍不能引发通常的单光子光电效应。`,
+        ],
+      ],
+      241
+    )
+    workFigure(
+      'P26-2_4',
+      '一束光同时照射两种金属，两种逸出功为二点二和三点零电子伏。原来甲的遏止电压为一点一伏，现将频率降为原来的八成。',
+      (i) => {
+        const X = (e) => 62 + 73 * e
+        let art =
+          caption(180, 24, '同一入射光 · 能量单位 eV') +
+          rep(2, (j) => {
+            const y = 92 + 57 * j,
+              w = j ? 3 : 2.2
+            return (
+              t(33, y + 5, j ? '乙' : '甲') +
+              r(X(0), y - 11, X(w) - X(0), 22, j ? blue : teal) +
+              t(140, y + 5, `逸出功 ${w.toFixed(1)}`, white)
+            )
+          })
+        if (!i) art += caption(180, 195, '原先甲的遏止电压为 1.1 V', gray)
+        if (i) {
+          const end = X(i === 1 ? 3.3 : 2.64)
+          art +=
+            l(end, 57, end, 174, brick, 2.5, '4 3') +
+            label(end - 25, 51, i === 1 ? '原光子 3.30' : '新光子 2.64', brick)
+          if (i === 1) art += r(X(2.2), 81, X(3.3) - X(2.2), 22, honey) + label(262, 97, '1.10', ink)
+          art += caption(180, 196, i === 1 ? '由甲反推光子能量' : '只超过甲的逸出功', teal)
+        }
+        return art
+      },
+      [
+        ['从旧遏止电压反推', tex`原光子能量 $h\nu=W_{\text{甲}}+eU_{\text{遏}}=2.2+1.1=3.3\ \mathrm{eV}$。`],
+        [
+          '改变频率后分别检查',
+          tex`新光子能量为 $0.80\times3.3=2.64\ \mathrm{eV}$。它高于甲的 2.2 eV，却低于乙的 3.0 eV，故只有甲可发生单光子光电效应。`,
+        ],
+      ],
+      216
+    )
+  }
+
+  {
+    function ripples(x, y, w, period, c) {
+      // Wavefronts at equal phase and the trace of a single sinusoidal
+      // amplitude. They do not describe the trajectory of a particle.
+      return (
+        rep(1 + Math.floor(w / period), (k) =>
+          l(x + k * period, y - 30, x + k * period, y + 30, light, 1.4, '3 2')
+        ) + sinSpace(x, y, w, 23, period, c, Math.PI / 2)
+      )
+    }
+    fieldFigure(
+      'P26-3',
+      '动量、动能和德布罗意波长如何一起变',
+      tex`先看质量为 $m$、动量为 $p$ 的低速粒子。余弦线表示物质波在某时刻的示意波形，竖虚线之间是一个波长。粒子沿水平方向运动。`,
+      (i) => {
+        const w = [120, 60, 60][i]
+        return (
+          caption(180, 25, ['质量 m · 动量 p', '质量 m · 动量 2p', '质量 4m · 动量 2p'][i]) +
+          ripples(58, 92, 240, w, i ? teal : blue) +
+          brace(58, 130, 58 + w, i ? 'λ/2' : 'λ', gray) +
+          caption(180, 190, ['动能 E · 波长 λ', '动能 4E · 波长 λ/2', '动能 E · 波长 λ/2'][i], teal)
+        )
+      },
+      [
+        ['原粒子'],
+        [
+          '同质量，动量加倍',
+          tex`由 $\lambda=h/p$，动量变为原来的 2 倍，波长减半。低速条件下 $E_k=p^2/(2m)$，动能增为原来的 4 倍。`,
+        ],
+        [
+          '改用重粒子',
+          tex`质量为原来的 4 倍，动能和最初相同。由 $p=\sqrt{2mE_k}$，动量是最初的 2 倍，物质波波长仍为最初的一半。`,
+        ],
+      ],
+      209
+    )
+    function impacts(x, y, n) {
+      let art = panel(x, y, 158, 107, 'slate') + r(x + 6, y + 6, 146, 95, '#113846')
+      // Deterministic illustrative double-slit sample. The acceptance rate
+      // has the cos² fringes and a broad illumination envelope.
+      art += pixels((put) => {
+        let kept = 0
+        for (let k = 1; k < 6500 && kept < n; k++) {
+          const u = 142 * ((k * 0.61803398875) % 1) - 71,
+            v = 91 * ((k * 0.754877666) % 1)
+          const weight = Math.cos((Math.PI * u) / 20) ** 2 * (1 - 0.58 * (u / 71) ** 2)
+          if ((k * 0.569840291) % 1 > weight) continue
+          put(k % 4 ? mint : ivory, x + 78 + u, y + 7 + v, 2.2, 2.2)
+          kept++
+        }
+      })
+      return art
+    }
+    workFigure(
+      'P26-3_0',
+      '电子逐个通过双缝，长时间在屏上累积出明暗相间的干涉条纹。',
+      (i) => {
+        let art = caption(180, 24, '双缝装置 · 电子逐个通过')
+        if (!i)
+          art +=
+            beamGun(62, 103) +
+            charge(107, 103, -1, 9) +
+            arrow(123, 103, 166, 103, teal, 2.6) +
+            panel(174, 41, 9, 32, 'sand') +
+            panel(174, 81, 9, 43, 'sand') +
+            panel(174, 132, 9, 34, 'sand') +
+            panel(301, 41, 10, 125, 'slate') +
+            t(177, 189, '两条狭缝') +
+            t(304, 189, '屏')
+        else
+          art +=
+            impacts(14, 51, 1) +
+            impacts(188, 51, i === 1 ? 25 : 870) +
+            t(93, 184, '单个电子') +
+            t(267, 184, i === 1 ? '先后记录少量电子' : '长时间积累')
+        if (i === 2) art += caption(180, 217, '落点局域 · 分布有干涉条纹', teal)
+        return art
+      },
+      [
+        [
+          '看每次记录',
+          '一次探测只留下一个局部亮点。在足够弱的束流中，各电子先后单独经过装置，少量落点还不易显示规律。',
+        ],
+        [
+          '再看大量事件',
+          '大量电子的落点概率呈稳定的干涉条纹，表明电子具有波动性。这个现象无需假定两个电子同时经过双缝后相互碰撞。',
+        ],
+      ],
+      234
+    )
+    workFigure(
+      'P26-3_1',
+      '电子的动量为三点三乘十的负二十四次方千克米每秒。',
+      (i) => {
+        let art =
+          charge(69, 67, -1, 13) +
+          arrow(88, 67, 276, 67, teal, 2.8) +
+          label(184, 43, 'p = 3.3 × 10⁻²⁴ kg·m/s', teal)
+        if (!i) art += caption(183, 136, 'h = 6.6 × 10⁻³⁴ J·s') + t(180, 175, '待求物质波波长', gray)
+        if (i)
+          art +=
+            ripples(65, 130, 225, 75, blue) +
+            brace(65, 169, 140, i === 1 ? 'λ' : '0.20 nm', blue) +
+            label(238, 185, i === 1 ? 'λ = h / p' : '1 nm = 10⁻⁹ m', gray)
+        return art
+      },
+      [
+        [
+          '从动量读波长',
+          tex`已知动量，无需求速度或动能。$\lambda=h/p=(6.6/3.3)\times10^{-34+24}\ \mathrm m=2.0\times10^{-10}\ \mathrm m$。`,
+        ],
+        [
+          '改成纳米',
+          tex`$1\ \mathrm{nm}=10^{-9}\ \mathrm m$。所以 $\lambda=2.0\times10^{-10}/10^{-9}=0.20\ \mathrm{nm}$。`,
+        ],
+      ],
+      209
+    )
+    workFigure(
+      'P26-3_2',
+      '电子两次由静止经一百伏、九百伏电场加速，忽略相对论效应。',
+      (i) => {
+        let art = caption(180, 24, '同种电子 · 两次从静止出发')
+        for (let j = 0; j < 2; j++) {
+          const y = 76 + 79 * j,
+            x = 97
+          art += t(50, y + 5, j ? '900 V' : '100 V')
+          if (i === 2) art += ripples(x, y, 216, j ? 36 : 108, j ? teal : blue)
+          else {
+            art +=
+              panel(x, y - 26, 9, 52, 'azure') +
+              panel(305, y - 26, 9, 52, 'clay') +
+              charge(x + 25, y, -1, 9) +
+              polarity(x + 4, y, -1, white, 2.6) +
+              polarity(309, y, 1, white, 2.6)
+            if (i === 1)
+              art +=
+                arrow(140, y, 140 + 50 * (j ? 3 : 1), y, teal, 2.6) +
+                label(j ? 212 : 164, y - 12, j ? '3p' : 'p', teal)
+          }
+        }
+        art += caption(
+          180,
+          217,
+          ['电荷量大小均为 e', '动能比 1 : 9 · 动量比 1 : 3', '同一长度中波长比 3 : 1'][i],
+          i ? teal : gray
+        )
+        return art
+      },
+      [
+        [
+          '比较加速后的动量',
+          tex`由 $p^2=2mE_k=2meU$，电压改为 9 倍，动量改为 3 倍。图中箭头长度代表动量大小。`,
+        ],
+        [
+          '波长与动量成反比',
+          tex`$\lambda_{100}/\lambda_{900}=p_{900}/p_{100}=3$。下方相同水平距离内的波形重复次数是上方的三倍。`,
+        ],
+      ],
+      233
+    )
+    workFigure(
+      'P26-3_3',
+      '电子和质子从静止经过相同大小的加速电压，分别垂直射入同一匀强磁场。',
+      (i) => {
+        if (!i)
+          return (
+            caption(180, 23, '等电压加速后 · 分别垂直入射') +
+            magnetic(179, 44, 138, 127, false, 4, 4) +
+            rep(2, (j) => {
+              const y = 73 + 62 * j
+              return (
+                t(45, y + 5, j ? '质子' : '电子') +
+                charge(92, y, j ? 1 : -1, 10) +
+                arrow(111, y, 172, y, blue, 2.6)
+              )
+            }) +
+            t(182, 202, '箭头仅表示入射方向', gray)
+          )
+        if (i === 1)
+          return (
+            caption(180, 24, '动能相同 · 低速近似') +
+            rep(2, (j) => {
+              const y = 77 + 68 * j
+              return (
+                t(51, y + 4, j ? '质子' : '电子') +
+                r(96, y - 9, j ? 220 : 220 / Math.sqrt(1836), 18, j ? teal : blue) +
+                label(179, y - 20, j ? '√1836 p' : 'p', j ? teal : blue)
+              )
+            }) +
+            caption(180, 197, '质子动量较大 · 波长较短', teal)
+          )
+        if (i === 2) {
+          const x = 86,
+            y = 165,
+            R = 129,
+            small = R / Math.sqrt(1836)
+          return (
+            magnetic(x, 22, 241, 171, false, 7, 5) +
+            arrow(26, y, x, y, ink, 2.3) +
+            arc(x, y - R, R, 90, 0, brick, 2.7) +
+            arc(x, y + small, small, -90, 90, blue, 2.4) +
+            arrow(x, y + 2 * small, 32, y + 2 * small, blue, 2.3) +
+            label(268, 57, '质子', brick) +
+            label(66, 196, '电子', blue) +
+            caption(232, 214, '质子 : 电子 = √1836 : 1', teal)
+          )
+        }
+        return (
+          caption(180, 27, '同一磁场 · 电荷量大小相同') +
+          label(88, 72, 'λ = h / p', blue, 16) +
+          label(263, 72, 'r = p / (eB)', brick, 16) +
+          p('M89 91V109H265V91M177 109V131', gray, 1.8) +
+          caption(178, 154, 'λr = h / (eB)', teal) +
+          t(178, 199, '动量在乘积中约去')
+        )
+      },
+      [
+        [
+          '从相同动能到不同动量',
+          tex`两者动能均为 $eU$。动量大小 $p=\sqrt{2meU}$，质子动量是电子的 $\sqrt{1836}$ 倍。质子波长是电子的 $1/\sqrt{1836}$。`,
+        ],
+        [
+          '保持同一半径比例尺',
+          tex`$r=p/(eB)$。质子的半径是电子的 $\sqrt{1836}$ 倍。示意均沿水平方向向右入射，磁场向里，因电荷符号不同弯转方向相反。`,
+        ],
+        [
+          '检查乘积',
+          tex`$\lambda r=(h/p)\cdot p/(eB)=h/(eB)$。两者的乘积相同，条件是电荷量大小相同，且都垂直进入同一磁场。`,
+        ],
+      ],
+      231
+    )
+    workFigure(
+      'P26-3_4',
+      '两束低速中子波长之比为二比三，甲每个中子动能为四十五毫电子伏。',
+      (i) => {
+        let art = caption(180, 25, '同一种粒子 · 中子')
+        for (const j of [0, 1]) {
+          const y = 76 + 77 * j
+          art += t(35, y + 5, j ? '乙' : '甲')
+          if (!i) art += ripples(64, y, 264, j ? 132 : 88, j ? teal : blue)
+          if (i === 1)
+            art +=
+              arrow(62, y, 62 + 72 * (j ? 2 : 3), y, j ? teal : blue, 2.7) +
+              label(153, y - 12, j ? '动量 2 份' : '动量 3 份', j ? teal : blue)
+          if (i === 2)
+            art +=
+              r(62, y - 14, 27 * (j ? 4 : 9), 28, j ? teal : blue) +
+              t(114, y + 5, j ? '20 meV' : '45 meV', white)
+        }
+        art += caption(
+          180,
+          216,
+          ['波长比 2 : 3 · 甲为 45 meV', '动量比 3 : 2', '动能比 9 : 4'][i],
+          i ? teal : gray
+        )
+        return art
+      },
+      [
+        [
+          '由波长反推动量',
+          tex`两束都是中子。由 $\lambda=h/p$ 得 $p_{\text{甲}}:p_{\text{乙}}=3:2$。乙波长较长，动量较小。`,
+        ],
+        [
+          '同质量时动能比取平方',
+          tex`由 $E_k=p^2/(2m)$，动能比为 $9:4$，所以乙束单个中子的动能为 $45\times4/9=20\ \mathrm{meV}$。`,
+        ],
+      ],
+      232
+    )
+  }
+
+  // P27 · The two independently conserved counts in nuclear reactions.
+  {
+    const halfChart = (labels, v0, k, end = 3, unit = '') => {
+      const X = (j) => 60 + (j * 256) / end,
+        Y = (n) => 159 - (n * 119) / v0
+      let art =
+        axis(60, 159, 339, 22, '', '') +
+        caption(155, 22, labels) +
+        curve((t) => [X(t), Y(v0 * 2 ** -t)], 0, k, teal, 2.5)
+      for (let j = 0; j <= end; j++) {
+        const x = X(j),
+          v = v0 / 2 ** j,
+          y = Y(v)
+        if (j <= k) {
+          art +=
+            dash(x, y, x, 159, gray) +
+            dash(60, y, x, y, gray) +
+            dot(x, y, 4, teal) +
+            t(33, y + 4 + (j === 3 ? 4 : 0), round(v), teal, 13)
+        }
+        art += t(x, 183, j === 0 ? '0' : unit ? String(j * 6) : j === 1 ? 'T' : j + 'T', ink, 13)
+      }
+      return art
+    }
+    fieldFigure(
+      'P27-1',
+      '按同样的时间切分衰变曲线',
+      tex`纵轴按初始母核的总数归一，以百分数表示。对于大量同种母核，经过一个半衰期 $T$ 约剩原来的 50%。`,
+      (i) => {
+        return (
+          halfChart('母核剩余百分比', 100, i + 1) +
+          caption(
+            180,
+            215,
+            ['第一段减少初始数的 50%', '第二段减少初始数的 25%', '第三段减少初始数的 12.5%'][i],
+            blue
+          )
+        )
+      },
+      [
+        ['第一段'],
+        ['再等一个 T', '第二段从 50% 开始，减半后剩 25%。相邻两段虽然用时相同，减少的数量已经不同。'],
+        [
+          '推广到任意时刻',
+          tex`从 25% 再减半得 12.5%。一般地，$N=N_0(1/2)^{t/T}$。这反映大量同种母核的统计规律，不能预测单个核在何时衰变。`,
+        ],
+      ],
+      233
+    )
+    const carbon = (x, y, Z) =>
+      rep(14, (j) =>
+        charge(x + 21 * (j % 7) - 63, y + (j < 7 ? -11 : 11), j % 2 === 0 && j / 2 < Z ? 1 : 0, 10)
+      )
+    workFigure(
+      'P27-1_0',
+      '碳十四核发生一次贝塔负衰变，追踪核子数与电荷数。',
+      (i) => {
+        let art = caption(180, 22, '碳 14 · 质子 6 个，中子 8 个') + carbon(180, 61, 6)
+        if (!i)
+          return (
+            art +
+            arrow(180, 90, 180, 141, gray, 2.3) +
+            t(214, 119, 'β⁻', blue) +
+            caption(180, 171, '子核的质量数、电荷数？', gray)
+          )
+        if (i === 1)
+          return (
+            art +
+            charge(61, 129, 0, 12) +
+            arrow(86, 129, 132, 129, teal, 2.5) +
+            charge(155, 129, 1, 11) +
+            t(180, 134, '+') +
+            charge(207, 129, -1, 10) +
+            t(230, 134, '+') +
+            t(289, 134, '反中微子', gray) +
+            caption(180, 177, '核内一个中子变成一个质子', teal)
+          )
+        return (
+          art +
+          arrow(180, 90, 180, 117, teal, 2.3) +
+          carbon(180, 145, 7) +
+          charge(284, 105, -1, 9) +
+          t(278, 87, '放出电子', blue, 13) +
+          caption(180, 193, '氮 14 · 质子 7 个，中子 7 个', teal)
+        )
+      },
+      [
+        ['跟踪一个中子', 'β⁻ 衰变时，核内一个中子变成一个质子，另有电子和反中微子放出。核子总数不变。'],
+        [
+          '检查电荷守恒',
+          tex`子核的质量数为 14。设子核电荷数为 $Z$，放出的电子电荷数为 $-1$，反中微子不带电，所以 $6=Z-1$，得 $Z=7$。`,
+        ],
+      ],
+      211
+    )
+    workFigure(
+      'P27-1_1',
+      '初始母核质量八十毫克，半衰期六小时，考察十八小时末。',
+      (i) => {
+        if (i === 2)
+          return (
+            halfChart('母核质量 / mg', 80, 3, 3, 'h') + caption(180, 215, '时间单位 h · 末态约剩 10 mg', teal)
+          )
+        return (
+          caption(180, 23, '母核初始质量 80 mg') +
+          panel(39, 58, 45, 44, 'slate') +
+          r(44, 63, 35, 34, '#20394a') +
+          rep(8, (j) => ball(49 + (j % 4) * 8, 72 + 14 * Math.floor(j / 4), 4, 'ochre')) +
+          arrow(103, 80, 282, 80, gray, 2) +
+          label(193, 66, '经过 18 h', gray) +
+          label(309, 85, '?', blue, 20) +
+          l(60, 144, 316, 144, ink, 2) +
+          rep(4, (j) => {
+            const x = 60 + (256 * j) / 3
+            return !i && j === 2 ? '' : l(x, 138, x, 150, ink, 2) + t(x, 169, 6 * j + ' h', ink, 13)
+          }) +
+          caption(180, 213, i ? '分成三个等长时段' : '每段半衰期 6 h', i ? teal : gray)
+        )
+      },
+      [
+        ['数减半次数', tex`$t/T=18/6=3$。每一段都从上一段末尾剩余的母核质量开始算。`],
+        ['读剩余质量', tex`依次剩余约 40、20、10 mg。也可直接用 $80\times(1/2)^3=10\ \mathrm{mg}$。`],
+      ],
+      233
+    )
+    workFigure(
+      'P27-1_2',
+      '比较链首、链末的质量数和电荷数，确定两类衰变各有几次。',
+      (i) => {
+        const box = (x, y, a, z) =>
+          panel(x - 39, y - 37, 78, 74, 'slate') +
+          r(x - 34, y - 32, 68, 64, ivory) +
+          t(x, y - 8, 'A=' + a, blue) +
+          t(x, y + 20, 'Z=' + z, brick)
+        let art =
+          box(58, 71, 238, 92) +
+          box(302, 71, 206, 82) +
+          arrow(109, 71, 251, 71, gray, 2.3) +
+          label(180, 47, i ? 'ΔA = −32' : '多次衰变', i ? blue : gray) +
+          label(180, 101, i === 2 ? 'ΔZ = −10' : 'α 与 β⁻', i === 2 ? brick : gray)
+        if (!i) return art + caption(180, 151, '两类衰变各发生几次？') + t(180, 188, '先后次序未知', gray)
+        if (i === 1)
+          return (
+            art +
+            rep(8, (j) => panel(40 + j * 35, 138, 32, 14, 'azure')) +
+            t(180, 178, '每格为一个 α 粒子的 4 个核子', blue) +
+            caption(180, 209, '质量数减少 32 · 共 8 次 α', teal)
+          )
+        return (
+          art +
+          arrow(256, 147, 64, 147, blue, 2.8) +
+          arrow(64, 163, 136, 163, brick, 2.8) +
+          t(256, 139, '92', gray) +
+          t(64, 139, '76', blue) +
+          t(136, 183, '82', brick) +
+          caption(180, 206, '电荷数合计减少 16 再补回 6', teal)
+        )
+      },
+      [
+        ['先看质量数', tex`只有 $\alpha$ 衰变减少质量数，每次减少 4。由 $238-206=32$ 得知需要 8 次。`],
+        [
+          '分开合计电荷数',
+          tex`8 次 $\alpha$ 使电荷数合计减少 16，而实际只减少 10。每次 $\beta^-$ 使电荷数加一，故有 6 次。图中两段只用于合计，不能推出真实衰变顺序。`,
+        ],
+      ],
+      227
+    )
+    workFigure(
+      'P27-1_3',
+      '同一个探测器记录放射源和空白样本的每分钟计数。',
+      (i) => {
+        let art = caption(180, 24, i ? '每分钟计数 · 深色为本底' : '每分钟总计数')
+        const data = i === 2 ? [420, 120, 45] : [420, 120, 20]
+        for (let j = 0; j < 3; j++) {
+          const x = 83,
+            y = 62 + j * 51,
+            w = 0.49 * data[j]
+          art +=
+            t(40, y + 4, i === 2 || j < 2 ? 12 * j + ' h' : '空白') +
+            r(x, y - 11, w, 22, i ? teal : blue) +
+            (i ? r(x, y - 11, 0.49 * 20, 22, ink) : '') +
+            t(321, y + 4, round(data[j])) +
+            (i && data[j] > 20
+              ? t(j ? 199 : 169, y + 5, '净计数 ' + (data[j] - 20), j ? teal : white, 13)
+              : '')
+        }
+        art += caption(
+          180,
+          214,
+          ['空白样本用于确定稳定本底', '净计数变为四分之一 · 经过两个 T', '24 h 时净计数再加回本底'][i],
+          i ? teal : gray
+        )
+        return art
+      },
+      [
+        [
+          '先扣掉固定本底',
+          tex`放射源的净计数率从每分钟 $420-20=400$ 次减至 $120-20=100$ 次。12 h 经过两个半衰期，因此 $T=6\ \mathrm h$。`,
+        ],
+        [
+          '最后把本底加回来',
+          tex`再过 12 h，净计数率又减至前值的四分之一，即每分钟 25 次。总计数率为每分钟 $25+20=45$ 次。`,
+        ],
+      ],
+      231
+    )
+    workFigure(
+      'P27-1_4',
+      '封闭矿物中子核与母核的现存数之比为七比一，形成时只有母核。',
+      (i) => {
+        const chips = (y, n) => rep(8, (j) => ball(43 + j * 39, y, 13, j < n ? 'ochre' : 'azure'))
+        if (i === 2)
+          return (
+            caption(180, 23, '每行代表相同总数的核') +
+            rep(4, (j) => {
+              const n = 8 / 2 ** j
+              return (
+                rep(8, (k) => ball(38 + k * 30, 55 + 39 * j, 11, k < n ? 'ochre' : 'azure')) +
+                t(301, 60 + 39 * j, j ? j + ' T' : '初始', gray)
+              )
+            }) +
+            caption(180, 216, '3 × 1.2 亿年 = 3.6 亿年', teal)
+          )
+        return (
+          caption(180, 24, '金色为母核 · 蓝色为稳定子核') +
+          (i ? chips(62, 8) + arrow(180, 83, 180, 116, gray, 2.3) : t(180, 80, '形成时 · 只有母核', gray)) +
+          chips(139, 1) +
+          t(180, 177, '现在 · 子核 7 份，母核 1 份') +
+          caption(180, 214, i ? '总数始终是 8 份' : '半衰期为 1.2 亿年', i ? teal : gray)
+        )
+      },
+      [
+        [
+          '把今天的子核还原成母核',
+          '每个子核来自一个母核。没有流失，初始母核数就等于现存母核数与子核数的和。每颗球代表同样多的核。',
+        ],
+        ['数还剩几分之一', tex`母核剩余比例为 $1/(7+1)=1/8$，对应 3 个半衰期。矿物年龄约为 3.6 亿年。`],
+      ],
+      233
+    )
+  }
+
+  {
+    // Nucleon locations are counters only. No nucleus is to scale.
+    const bundle = (x, y, a = 4, z = 2, s = 11) => {
+      const sites =
+        a === 4
+          ? [
+              [-1, -1],
+              [1, 1],
+              [1, -1],
+              [-1, 1],
+            ]
+          : a === 3
+            ? [
+                [-1, 0.8],
+                [1, 0.8],
+                [0, -1],
+              ]
+            : a === 2
+              ? [
+                  [-1, 0],
+                  [1, 0],
+                ]
+              : [[0, 0]]
+      return sites.map(([u, v], j) => charge(x + s * u, y + s * v, j < z ? 1 : 0, s)).join('')
+    }
+    fieldFigure(
+      'P27-2',
+      '从同一组自由核子出发比较结合能',
+      '竖直方向表示系统静能。把两个质子和两个中子分开静置作为共同参照。每个核子的静能只计一次。',
+      (i) => {
+        let art =
+          caption(180, 21, '共同参照 · 两质子和两中子') +
+          l(28, 70, 335, 70, gray, 1.9) +
+          rep(4, (j) => charge(97 + 55 * j, 47, j < 2 ? 1 : 0, 10))
+        if (!i)
+          return (
+            art +
+            arrow(38, 173, 38, 92, ink, 2.3) +
+            t(68, 144, '静能') +
+            t(211, 136, '不同结合方式', gray) +
+            caption(180, 212, '相同的自由核子静能之和')
+          )
+        art +=
+          bundle(88, 111, 2, 1) +
+          bundle(141, 111, 2, 1) +
+          l(51, 91, 171, 91, blue, 2.4) +
+          arrow(38, 70, 38, 91, blue, 2) +
+          t(113, 150, '两个氘核', blue)
+        if (i === 2)
+          art +=
+            l(200, 202, 322, 202, teal, 2.4) +
+            arrow(331, 70, 331, 202, teal, 2.2) +
+            bundle(261, 139) +
+            t(261, 187, '一个氦 4 核', teal) +
+            label(256, 102, '结合得更紧', teal)
+        return (
+          art + caption(i === 1 ? 180 : 106, 202, i === 1 ? '质量亏损对应结合能' : '下降越多，结合越紧', teal)
+        )
+      },
+      [
+        ['同一参照'],
+        [
+          '分成两个氘核',
+          tex`相对于自由核子，结合后核的静能较低。质量亏损为 $\Delta m$ 时，结合能为 $\Delta mc^2$。两颗氘核的结合能要相加。`,
+        ],
+        [
+          '合成一个氦 4 核',
+          '图中能级按氘核每核子约 1.1 MeV、氦 4 核每核子约 7.1 MeV 示意。氦 4 的总结合能更大。产物静能更低，差额可转给动能或辐射。',
+        ],
+      ],
+      224
+    )
+    workFigure(
+      'P27-2_0',
+      '一个重核分裂和两个轻核结合，比较前后核子结合的紧密程度。',
+      (i) => {
+        if (!i)
+          return (
+            caption(180, 23, '裂变和聚变 · 过程示意') +
+            ball(72, 73, 30, 'slate') +
+            arrow(120, 73, 224, 73, gray, 2.2) +
+            ball(255, 73, 21, 'azure') +
+            ball(303, 73, 18, 'azure') +
+            t(171, 59, '重核裂变') +
+            ball(51, 152, 11, 'ochre') +
+            ball(90, 152, 11, 'ochre') +
+            arrow(120, 152, 224, 152, gray, 2.2) +
+            ball(278, 152, 17, 'clay') +
+            t(171, 138, '轻核聚变') +
+            caption(180, 209, '省略其他产物，图形不按比例', gray)
+          )
+        let art =
+          axis(44, 174, 333, 24, '', '') +
+          caption(105, 21, '比结合能') +
+          t(300, 197, '质量数', gray) +
+          p('M49 173Q56 74 74 63Q97 42 117 42Q223 50 319 73', teal, 2.7) +
+          t(169, 34, '中等质量', teal)
+        if (i === 1)
+          return (
+            art +
+            t(82, 132, '轻核', blue) +
+            t(292, 106, '重核', brick) +
+            caption(180, 223, '一般趋势 · 忽略局部起伏', gray)
+          )
+        art +=
+          arrow(56, 128, 78, 59, blue, 2.6) +
+          arrow(321, 75, 183, 48, brick, 2.6) +
+          label(108, 107, '聚变', blue) +
+          label(242, 107, '裂变', brick) +
+          caption(180, 223, '总结合能增加时可以放能', teal)
+        return art
+      },
+      [
+        [
+          '看每个核子平均结合多紧',
+          '比结合能是总结合能除以质量数。图中只画总体趋势，中等质量的原子核一般比很轻、很重的原子核有更大的比结合能。',
+        ],
+        [
+          '累加所有产物',
+          '若各产物总结合能之和增加，系统静能就能下降，差额转化为动能或辐射。两类过程都可能满足此条件。计算时不能漏掉其他产物。',
+        ],
+      ],
+      241
+    )
+    workFigure(
+      'P27-2_1',
+      '反应前后对应的总静质量减少了零点零二零个原子质量单位。',
+      (i) => {
+        let art =
+          l(46, 59, 167, 59, blue, 2.3) +
+          l(194, 156, 315, 156, teal, 2.3) +
+          t(103, 42, '反应前', blue) +
+          t(254, 183, '反应后', teal) +
+          dash(167, 59, 311, 59, gray) +
+          dash(52, 156, 194, 156, gray) +
+          dim(105, 59, 105, 156, brick) +
+          label(251, 113, ['Δm = 0.020 u', 'Q = Δm c²', 'Q = 18.63 MeV'][i], i ? teal : brick, 16)
+        if (i) art += arrow(179, 65, 179, 146, teal, 2.5)
+        return (
+          art +
+          caption(
+            180,
+            219,
+            ['总静质量变化示意', '1 u 对应静能 931.5 MeV', '减少的静能转为释放的能量'][i],
+            i ? teal : gray
+          )
+        )
+      },
+      [
+        [
+          '换成静能差',
+          tex`用反应前减去反应后得到 $\Delta m>0$。释放能量 $Q=\Delta m c^2$，题中的 931.5 MeV 已给出 $1\ \mathrm u$ 对应的静能。`,
+        ],
+        ['一次换算即可', tex`$Q=0.020\times931.5\ \mathrm{MeV}=18.63\ \mathrm{MeV}$。不应再乘一次 $c^2$。`],
+      ],
+      237
+    )
+    function linked(i, split) {
+      const start = split ? 1.1 : 1.11,
+        end = split ? 7.1 : 2.57,
+        count = split ? 4 : 3
+      const deuterons = (x, y) => bundle(x - 35, y, 2, 1) + t(x, y + 4, '+') + bundle(x + 35, y, 2, 1)
+      const helium = (x, y) =>
+        split ? bundle(x, y) : bundle(x - 28, y, 3, 2) + t(x + 5, y + 4, '+') + bundle(x + 34, y, 1, 0)
+      const a = (4 * start).toFixed(split ? 1 : 2),
+        b = (count * end).toFixed(split ? 1 : 2)
+      if (i < 2)
+        return (
+          caption(180, 25, i ? '总结合能 / MeV' : '每核子结合能 / MeV') +
+          deuterons(83, 87) +
+          helium(274, 87) +
+          arrow(split ? 199 : 158, 87, split ? 158 : 199, 87, gray, 2.4) +
+          t(83, 142, '两个氘核') +
+          t(274, 142, split ? '氦 4' : '氦 3 和中子') +
+          label(83, 174, i ? `4 × ${start} = ${a}` : String(start), blue) +
+          label(274, 174, i ? `${count} × ${end} = ${b}` : split ? String(end) : `${end} 与 0`, teal) +
+          caption(180, 213, '红色为质子，灰色为中子', gray)
+        )
+      const Y = (t) => 68 + (t * 92) / b,
+        d = Y(a)
+      return (
+        caption(180, 22, '总静能 · 以自由核子为共同参照') +
+        l(58, d, 151, d, blue, 2.5) +
+        l(214, 160, 304, 160, teal, 2.5) +
+        label(105, d - 13, '两个氘核', blue) +
+        label(264, 187, split ? '氦 4' : '氦 3 和中子', teal) +
+        dash(151, d, 218, d, gray) +
+        dash(153, 160, 214, 160, gray) +
+        arrow(178, split ? 160 : d, 178, split ? d : 160, brick, 2.7) +
+        label(258, (160 + d) / 2 + 4, split ? '输入 24' : '释放 3.27', brick) +
+        caption(180, 220, split ? '28.4 − 4.4 = 24 MeV' : '7.71 − 4.44 = 3.27 MeV', teal)
+      )
+    }
+    workFigure(
+      'P27-2_2',
+      '两个氘核聚变后形成氦三核和一个自由中子，比较总结合能。',
+      (i) => linked(i, false),
+      [
+        [
+          '先把平均值乘回去',
+          tex`初态四个核子都在氘核内。末态只有三个核子结合在氦 3 核内，自由中子的结合能为 0。初态总结合能 $4\times1.11=4.44\ \mathrm{MeV}$，末态为 $3\times2.57=7.71\ \mathrm{MeV}$。`,
+        ],
+        ['看总静能降低多少', '总结合能增加了 3.27 MeV，系统静能相应减少 3.27 MeV。这一差额就是释放的能量。'],
+      ],
+      237
+    )
+    workFigure(
+      'P27-2_3',
+      '静止母核发生二体衰变，子核质量是 α 粒子的五十倍。',
+      (i) => {
+        let art = caption(180, 24, '释放 5.10 MeV · 全部转为动能')
+        if (!i)
+          return (
+            art +
+            ball(180, 71, 25, 'slate') +
+            label(237, 76, '静止', gray) +
+            arrow(164, 100, 112, 134, gray, 2) +
+            arrow(197, 100, 245, 134, gray, 2) +
+            bundle(87, 147, 4, 2, 8) +
+            ball(274, 147, 24, 'slate') +
+            t(87, 193, 'α 粒子 · m') +
+            t(274, 193, '子核 · 50m')
+          )
+        if (i === 1)
+          return (
+            art +
+            bundle(129, 95, 4, 2, 8) +
+            ball(231, 95, 24, 'slate') +
+            arrow(129, 95, 31, 95, blue, 2.9) +
+            arrow(231, 95, 329, 95, blue, 2.9) +
+            label(79, 75, 'p', blue, 16) +
+            label(280, 75, 'p', blue, 16) +
+            t(129, 139, 'm') +
+            t(231, 139, '50m') +
+            caption(180, 186, '总动量为零 · 动量大小相等', teal)
+          )
+        return (
+          art +
+          caption(180, 66, '动能与质量成反比') +
+          r(29, 91, 300, 22, teal) +
+          r(329, 91, 6, 22, brick) +
+          t(178, 107, 'α 粒子 · 50 份', white) +
+          p('M332 115V140H288', brick, 1.7) +
+          t(248, 146, '子核 1 份', brick) +
+          caption(180, 192, 'α 得 5.00 MeV · 子核得 0.10 MeV', teal)
+        )
+      },
+      [
+        [
+          '用反冲定动量',
+          '内力改变两物体各自的动量，总动量保持为零。只有两个产物，两者的动量大小相等，方向相反。',
+        ],
+        [
+          '按质量反比分能量',
+          tex`非相对论近似下 $E_k=p^2/(2m)$。因此较轻的 $\alpha$ 粒子分得 50 份，子核分得 1 份，每份 $5.10/51=0.10\ \mathrm{MeV}$。`,
+        ],
+      ],
+      213
+    )
+    workFigure(
+      'P27-2_4',
+      '把一个氦四核拆成两个氘核，核子种类和数目保持不变。',
+      (i) => linked(i, true),
+      [
+        [
+          '两侧都用总结合能',
+          tex`氦 4 核的总结合能为 $4\times7.1=28.4\ \mathrm{MeV}$。两个氘核共有 4 个核子，结合能合计为 $4\times1.1=4.4\ \mathrm{MeV}$。`,
+        ],
+        ['总结合能减小', '拆分后系统静能升高。若无额外动能等支出，至少要提供两者总结合能之差 24 MeV。'],
+      ],
+      237
+    )
+  }
+
+  {
+    // P28 · What does the evidence support, and over what interval?
+    function starField(x, y, w, h, count = 31) {
+      return (
+        r(x, y, w, h, '#132e46') +
+        pixels((put) => {
+          for (let j = 0; j < count; j++) {
+            const z = j % 4 ? 1.4 : 2
+            put(
+              [ice, '#86b8df', ivory][j % 3],
+              x + 6 + ((j * 127) % (w - 12)),
+              y + 6 + ((j * j * 41 + 35 * j) % (h - 12)),
+              z,
+              z
+            )
+          }
+        })
+      )
+    }
+    const jupiter = (x, y, a) =>
+      g(
+        x,
+        y,
+        tile(
+          -10,
+          -10,
+          [
+            '.......111111.......',
+            '.....1144443311.....',
+            '....143333333221....',
+            '...12322211221211...',
+            '..1443433333233211..',
+            '.133333444443333211.',
+            '.134444445444443321.',
+            '12312222222222222211',
+            '14444323323323223321',
+            '14555434555544444321',
+            '14433443343443333221',
+            '12221222222122222211',
+            '12323332212220022211',
+            '.144443332222223321.',
+            '.134443334333333211.',
+            '..1322232322212211..',
+            '...13333333333221...',
+            '....123332232221....',
+            '.....1122222211.....',
+            '.......111111.......',
+          ],
+          ['#994126', '#734843', '#bc7755', '#e7b981', '#ffdaa3', '#fff2cf'],
+          1
+        ),
+        0,
+        a
+      )
+    function lamp(x, y, k, c = 'ochre') {
+      return g(
+        x,
+        y,
+        ball(0, 0, 15, c) +
+          panel(-7, 11, 14, 15, 'slate') +
+          rep(4, (j) => r(-8, 11 + 4 * j, 16, 2, ink)) +
+          rep(5, (j) => l(...xy(0, 0, 21, -180 + 45 * j), ...xy(0, 0, 28, -180 + 45 * j), honey, 2.6)),
+        0,
+        k
+      )
+    }
+    function flywheel(x, y, n = 6) {
+      return (
+        o(x, y, 22, warm, ink, 3) +
+        o(x, y, 19, ivory, rust, 3) +
+        rep(n, (j) => l(x, y, ...xy(x, y, 18, 20 + (j * 360) / n), ink, 2.1)) +
+        ball(x, y, 6, 'ochre')
+      )
+    }
+    function steamEngine(x, y) {
+      return g(
+        x,
+        y,
+        panel(-60, 17, 120, 11, 'slate') +
+          panel(-55, -23, 64, 43, 'clay') +
+          panel(-47, -47, 15, 30, 'sand') +
+          panel(-50, -53, 21, 8, 'slate') +
+          panel(-31, -34, 25, 17, 'slate') +
+          panel(-44, 0, 28, 19, 'slate') +
+          r(-40, 4, 20, 11, ink) +
+          crisp(r(-39, 10, 15, 4, orange) + r(-34, 7, 5, 5, sun)) +
+          panel(3, -3, 46, 19, 'slate') +
+          flywheel(35, -3) +
+          l(1, 6, 38, 7, gray, 5) +
+          ball(38, 7, 4, 'slate') +
+          ball(-40, -63, 7, 'slate') +
+          ball(-28, -72, 6, 'slate')
+      )
+    }
+    fieldFigure(
+      'P28-1',
+      '两台设备耗电一样，供电条件也一样吗',
+      '一条小型供电线路最多稳定输出 3 kW。设备甲以 2 kW 连续工作 4 h，耗电 8 kW·h。设备正在运行时，供电功率足够。',
+      (i) => {
+        const x = 63,
+          y = 167,
+          w = i === 0 ? 252 : 126,
+          h = i === 0 ? 56 : 112
+        let art =
+          axis(x, y, 339, 20, '', '') +
+          t(102, 19, 'P / kW', gray) +
+          t(325, 209, 't / h', gray) +
+          rep(4, (j) => t(39, y + 5 - 28 * (j + 1), j + 1, gray)) +
+          rep(5, (j) => t(x + 63 * j, 188, j, gray))
+        if (i === 2)
+          art += r(x, 111, 252, 56, ice) + r(x, 55, 126, 56, peach) + label(123, 76, '缺 1 kW', brick)
+        else art += r(x, y - h, w, h, i ? warm : ice)
+        art +=
+          p(`M63 ${y - h}h${w}v${h}`, i ? rust : blue, 2.4) +
+          dash(x, 83, 321, 83, teal, 2.2) +
+          label(260, 75, '供电上限', teal) +
+          label(i ? 123 : 181, 144, i ? '乙' : '甲', i ? rust : blue)
+        if (i === 2) art += p('M63 111H315V167', blue, 2.4) + t(253, 144, '甲', blue)
+        return (
+          art +
+          caption(180, 222, ['甲 · 2 × 4 = 8 kW·h', '乙 · 4 × 2 = 8 kW·h', '面积相等，峰值功率不同'][i], teal)
+        )
+      },
+      [
+        ['设备甲'],
+        [
+          '设备乙',
+          '乙以 4 kW 工作 2 h，电功率图线下的矩形面积也为 8 kW·h。检查供电，还要看运行时的功率能否达到 4 kW。',
+        ],
+        [
+          '与上限比较',
+          '相同电量下，乙需要更大的瞬时功率。只有这条线路供电时，乙比上限高出 1 kW，不能按题设方式运行。',
+        ],
+      ],
+      239
+    )
+    workFigure(
+      'P28-1_0',
+      '望远镜中几颗卫星绕木星运动，判断这一观测支持的结论。',
+      (i) => {
+        if (!i)
+          return (
+            caption(180, 23, '望远镜视野示意') +
+            starField(17, 36, 326, 137, 60) +
+            jupiter(179, 103, 3.6) +
+            [41, 99, 264, 307].map((x, j) => ball(x, 103 + (j - 1) * 2, [5, 7, 6, 5][j], 'slate')).join('') +
+            t(180, 201, '木星与它的卫星 · 大小和距离示意', gray)
+          )
+        let art = caption(180, 24, '追踪卫星与木星的相对位置') + starField(17, 36, 326, 136, 39)
+        for (const [j, a] of [51, 79, 111, 147].entries()) {
+          const b = a * 0.42,
+            q = [145, -45, 23, 201][j] * degree
+          art +=
+            ellipse(180, 102, a, b, 'none', j === 1 ? mint : light, 1.4) +
+            ball(180 + a * Math.cos(q), 102 + b * Math.sin(q), 6, 'ochre')
+        }
+        if (i === 2) art += o(180, 102, 22, 'none', sun, 2.5) + t(304, 56, '共同绕转', sun)
+        return (
+          art +
+          jupiter(180, 102, 1.6) +
+          t(180, 198, i === 1 ? '示意轨迹 · 不能确定精确轨道形状' : '至少有天体绕地球以外的中心运动', teal)
+        )
+      },
+      [
+        [
+          '只看这一组的运动',
+          '图中示意几颗卫星在木星附近绕它运动。运动关系能从观测得到。轨道的精确形状还需要更多位置数据。',
+        ],
+        [
+          '限定结论范围',
+          '一组绕木星运动的实例，就足以说明并非所有天体都只绕地球运动。要推断整个宇宙的结构，还需要其他证据。',
+        ],
+      ],
+      218
+    )
+    workFigure(
+      'P28-1_1',
+      '蒸汽机在一小时内消耗的燃料放热四百五十兆焦，有效机械输出二十五千瓦。',
+      (i) => {
+        if (i === 2)
+          return (
+            caption(180, 25, '同一小时的能量 · MJ') +
+            dim(32, 55, 327, 55, ink) +
+            t(180, 49, '燃料放热 450') +
+            r(32, 73, 59, 42, teal) +
+            r(91, 73, 236, 42, warm) +
+            t(61, 99, '90', white) +
+            t(205, 99, '其余 360', brick) +
+            t(61, 139, '机械功', teal) +
+            caption(180, 186, '90 ÷ 450 = 20%', teal)
+          )
+        return (
+          caption(180, 24, '计时 1 h') +
+          steamEngine(180, 123) +
+          arrow(43, 104, 112, 104, brick, 2.6) +
+          arrow(247, 104, 316, 104, teal, 2.6) +
+          label(70, 85, '450 MJ', brick) +
+          label(283, 85, i ? '90 MJ' : '25 kW', teal) +
+          caption(180, 187, i ? '25 kJ/s × 3600 s = 90 MJ' : '热量输入 · 机械输出', i ? teal : gray)
+        )
+      },
+      [
+        [
+          '把功率还原为同一小时的功',
+          tex`$1\ \mathrm{kW}=1\ \mathrm{kJ/s}$。有效机械功为 $25\times3600=90\,000\ \mathrm{kJ}=90\ \mathrm{MJ}$。`,
+        ],
+        [
+          '求有用输出所占的比例',
+          '热效率比较同一段时间内的有用机械输出与燃料总放热。有效输出占五分之一，热效率为 20%。',
+        ],
+      ],
+      205
+    )
+    workFigure(
+      'P28-1_2',
+      '等亮度的两种灯，功率六十瓦和十瓦，共更换一百盏。',
+      (i) => {
+        if (!i)
+          return (
+            caption(180, 24, '同亮度 · 共换 100 盏') +
+            lamp(83, 90, 1.35) +
+            lamp(277, 90, 1.35, 'azure') +
+            arrow(142, 90, 218, 90, gray, 2) +
+            t(83, 153, '60 W') +
+            t(277, 153, '10 W') +
+            caption(180, 196, '每天点亮 5 h · 一个月按 30 天计')
+          )
+        if (i === 1)
+          return (
+            caption(180, 24, '全部灯的功率 / kW') +
+            rep(2, (j) => {
+              const y = 70 + 64 * j
+              return (
+                lamp(45, y, 0.78, j ? 'azure' : 'ochre') +
+                r(93, y - 11, j ? 38 : 228, 22, j ? teal : honey) +
+                t(j ? 152 : 283, y + 5, j ? '1' : '6')
+              )
+            }) +
+            dim(131, 161, 321, 161, teal) +
+            caption(225, 194, '总共节省 5 kW', teal)
+          )
+        return (
+          caption(180, 24, '每格一天 · 每天节电 25 kW·h') +
+          rep(30, (j) => panel(43 + (j % 10) * 28, 43 + 32 * Math.floor(j / 10), 22, 24, 'jade')) +
+          t(180, 158, '30 天共节电 750 kW·h') +
+          caption(180, 194, '按每度 0.6 元 · 节省 450 元', teal)
+        )
+      },
+      [
+        [
+          '先合计功率差',
+          tex`每盏节省 $60-10=50\ \mathrm W$，100 盏共少用 $5000\ \mathrm W=5\ \mathrm{kW}$。`,
+        ],
+        [
+          '按实际点亮时间累计',
+          tex`每日电量差 $5\times5=25\ \mathrm{kW\cdot h}$。30 天节电 750 度，按每度 0.6 元，节省 $750\times0.6=450$ 元。`,
+        ],
+      ],
+      214
+    )
+    workFigure(
+      'P28-1_3',
+      '比较避难所白天的发电和负荷，再看电池夜间可用的电量。',
+      (i) => {
+        const key = ['发电 6 kW', '发电 6 kW', '发电 7 kW'][i]
+        if (!i)
+          return (
+            caption(180, 24, '每段各 6 h · 其余时段无负载') +
+            r(19, 40, 151, 123, warm) +
+            r(190, 40, 151, 123, '#19364d') +
+            ball(54, 73, 15, 'ochre') +
+            ball(227, 73, 14, 'slate') +
+            dot(232, 68, 13, '#19364d') +
+            t(113, 77, '白天') +
+            t(287, 77, '夜间', ice) +
+            t(94, 114, key) +
+            t(94, 144, '用电 2 kW') +
+            t(266, 114, '无发电', ice) +
+            t(266, 144, '用电 4 kW', ice) +
+            caption(180, 202, '电池初始为空 · 往返效率 80%', gray)
+          )
+        let art =
+          caption(180, 23, '每段电量 · kW·h') +
+          t(45, 67, '白天') +
+          t(45, 143, '夜间') +
+          r(81, 48, 72, 30, blue) +
+          t(117, 68, '用 12', white) +
+          r(153, 48, i === 1 ? 144 : 180, 30, honey) +
+          t(222, 68, i === 1 ? '充入 24' : '充入 30') +
+          arrow(190, 82, 190, 121, gray, 2) +
+          t(240, 107, '× 80%', gray) +
+          r(81, 124, i === 1 ? 115.2 : 144, 30, teal) +
+          t(137, 145, i === 1 ? '供 19.2' : '供 24', white) +
+          dim(81, 167, 225, 167, ink) +
+          t(153, 188, '需求 24')
+        if (i === 1) art += r(196.2, 124, 28.8, 30, peach) + t(276, 145, '缺 4.8', brick)
+        return art + caption(180, 220, i === 1 ? '发电 6 kW · 夜间仍有缺口' : '发电下限 42 ÷ 6 = 7 kW', teal)
+      },
+      [
+        [
+          '分开直供和储能',
+          tex`白天发 36 度，直供 12 度，余下 24 度充入电池。夜间只能取出 $24\times80\%=19.2$ 度，距离所需的 24 度还差 4.8 度。`,
+        ],
+        [
+          '从夜间需求倒推',
+          tex`要取出 24 度，需充入 $24/0.8=30$ 度。白天还要直接供应 12 度，发电功率下限为 $(30+12)/6=7\ \mathrm{kW}$。`,
+        ],
+      ],
+      237
+    )
+    workFigure(
+      'P28-1_4',
+      '利用五十米水位差发电，连续四小时维持五千瓦应急照明。',
+      (i) => {
+        let art =
+          caption(180, 23, ['夜间发电 · 效率 80%', '输出的电能', '需要储备的重力势能'][i]) +
+          water(83, 65, 89, 27) +
+          water(236, 169, 100, 24) +
+          p('M78 49V99H179V49M228 151V198H341V149', ink, 3.6) +
+          p('M151 85H175L254 157V178', ink, 11) +
+          p('M151 85H175L254 157V178', sea, 6) +
+          arrow(183, 73, 229, 115, teal, 2.4) +
+          flywheel(254, 145) +
+          dash(45, 65, 83, 65) +
+          dash(45, 169, 233, 169) +
+          dim(51, 65, 51, 169, blue) +
+          label(51, 119, '50 m', blue) +
+          t(128, 51, i === 2 ? '180 m³' : '上水库', i === 2 ? teal : blue) +
+          p('M277 145H306V91', ink, 2) +
+          lamp(306, 68, 0.9)
+        art += caption(
+          180,
+          223,
+          ['照明 5 kW · 连续 4 h', '20 kW·h = 7.2 × 10⁷ J', '9.0 × 10⁷ J · 每立方米 5 × 10⁵ J'][i],
+          i ? teal : gray
+        )
+        if (i) art += label(118, 154, i === 2 ? 'ρVgh' : '电能 Pt', teal, 15)
+        return art
+      },
+      [
+        [
+          '按输出计算电能',
+          tex`照明需要 $5\times4=20\ \mathrm{kW\cdot h}=7.2\times10^7\ \mathrm J$。发电效率只作用在由水的重力势能转化成电能的阶段。`,
+        ],
+        [
+          '由势能反求水量',
+          tex`水应释放的重力势能至少为 $7.2\times10^7/0.8=9.0\times10^7\ \mathrm J$。每立方米水释放 $\rho gh=5\times10^5\ \mathrm J$，因此至少要有 $180\ \mathrm{m^3}$ 可用水量。`,
+        ],
+      ],
+      240
     )
   }
 })()
@@ -94020,314 +100784,533 @@ const guideChem = (() => {
 'use strict'
 ;(() => {
   const {
-    t,
-    l,
-    b,
-    p,
-    g,
-    rep,
-    o,
-    arrow,
     ink,
-    teal,
-    rust,
-    sky,
-    pale,
+    edge,
     gray,
+    ivory,
+    teal,
+    ice,
     blue,
-    white,
-    warm,
-    lab,
-    dim,
-    draw,
+    brick,
+    sun,
+    rep,
+    p,
+    l,
+    g,
+    tint,
+    r,
+    t,
+    label,
+    chip,
     dash,
-    guide,
-    axis,
-    vector,
-    band,
-    atom,
-    res,
-    solid,
-    aqua,
-    grn,
-    jar,
-    gas,
-    bubble,
-    electrode,
-    daniell,
-    droplet,
-    dc,
-  } = guideKit
-  draw(
+    arrow,
+    dim,
+    ball,
+    panel,
+  } = islandInk
+
+  const { face } = benchInk
+  const { vessel, bubbles, strip, daniell, glass } = inkLab
+  const { thermo, flame } = benchChem
+  const { min } = Math
+  const { read, proof, route, plot, ghost, measure } = studyInk
+
+  const { link, res } = inkCircuit
+
+  const { charge } = inkStation
+
+  const { node, twin, aqua, arrowNote, sign } = guideChem
+
+  function piston(x, y, action) {
+    return g(
+      x,
+      y,
+      vessel(0, 0, 87, 99, 0, 'water', '', false) +
+        r(-40, -61, 80, 58, '#fde6c5') +
+        strip(-40, -75, 80, 15, 'slate') +
+        strip(-8, -119, 16, 44) +
+        rep(8, (i) => ball(-27 + ((21 * i) % 63) + (i % 2) * 6, -49 + 21 * Math.floor(i / 4), 5, 'ochre')) +
+        label(0, -10, '体系', ink, 13) +
+        (action ? dash(-42, -49, 42, -49, gray, 1.5) + arrow(23, -53, 23, -101, teal, 2.6) : '')
+    )
+  }
+  read(
     'CA11a',
-    '反应体系同时向环境传热和做功，比较内能变化',
-    () =>
-      b(119, 37, 122, 78, pale, teal) +
-      t(180, 70, '反应体系') +
-      guide(180, 96, 'ΔU ＝ ？', teal) +
-      vector(116, 73, 22, 73, '60 kJ', rust) +
-      guide(69, 99, '放热') +
-      vector(244, 73, 338, 73, '5 kJ', blue) +
-      guide(288, 99, '做功'),
-    139
+    '反应体系同时向外放热和对外做功，观察两条能量传递路径',
+    '向外放热和对外做功都使体系损失能量，体系内能减少六十五千焦',
+    (show) => {
+      return (
+        piston(180, 142, false) +
+        sign(131, 90, 23, '放热', show ? '−60 kJ' : '60 kJ', brick) +
+        sign(229, 64, 337, '对外做功', show ? '−5 kJ' : '5 kJ', teal) +
+        (show ? label(290, 124, '两项同号', brick) : '') +
+        proof(show, '把反应物和产物看作体系，逐项判断能量流向', '体系内能变化 ΔU = −60 − 5 = −65 kJ')
+      )
+    }
   )
-  draw(
+  read(
     'CA11b',
-    '恒压膨胀时体系内能减少，并有体积功输出',
-    () =>
-      p('M78 25V121H218V25', ink, 2) +
-      band(79, 43, 138, 77, pale) +
-      b(79, 31, 138, 12, solid, ink, 2) +
-      dash(79, 70, 218, 70) +
-      t(146, 99, 'ΔU＝−30 kJ') +
-      arrow(243, 70, 243, 32, rust) +
-      guide(292, 41, '对外做功') +
-      t(294, 67, '4 kJ', rust) +
-      guide(150, 143, '恒压')
+    '恒压膨胀时内能减少三十千焦，体系对外做功四千焦，求反应焓变',
+    '内能减少量中四千焦用于做功，余下二十六千焦以热传出，因此焓变是负二十六千焦',
+    (show) => {
+      return (
+        piston(78, 139, true) +
+        t(236, 30, '内能减少 30 kJ', ink, 16) +
+        panel(146, 52, 192, 35, 'ochre') +
+        (show
+          ? panel(312, 52, 26, 35, 'azure') +
+            t(226, 112, '放热 26 kJ', brick, 14) +
+            l(325, 91, 325, 105, blue, 2) +
+            t(290, 132, '做功 4 kJ', blue, 13)
+          : label(240, 74, '放热与做功', ink, 14) + t(239, 119, '膨胀功 4 kJ', teal, 14)) +
+        proof(show, '只做体积功，内能减少量中有多少用于放热？', 'ΔH = ΔU + pΔV = −30 + 4 = −26 kJ')
+      )
+    }
   )
-  draw(
+  read(
     'CA12a',
-    '从反应物和生成物各自出发到同一个能垒顶端，标出活化能',
-    () =>
-      axis(36, 130, 315, 11, '', 'E') +
-      p('M55 88H88C133 88 140 24 183 24C230 24 222 124 272 124H293', teal, 2.4) +
-      dash(67, 24, 291, 24) +
-      rep(2, (i) => {
-        const x = 67 + 221 * i
-        return arrow(x, 84 + 36 * i, x, 26, rust, 1.6) + t(x + (i ? -24 : 22), 52, i ? '125' : '80', rust)
-      }) +
-      guide(181, 112, 'kJ/mol', gray) +
-      guide(299, 147, '反应进程'),
-    157
+    '正反应与逆反应经过同一能量峰，活化能分别为八十和一百二十五千焦每摩尔',
+    '从同一峰顶量到左右两端，终态比初态低四十五千焦每摩尔，反应放热',
+    (show) => {
+      const peak = 25,
+        start = 89,
+        end = 125
+      return (
+        arrow(27, 137, 336, 137, edge) +
+        arrow(27, 138, 27, 12, edge) +
+        t(34, 18, '能量 / (kJ/mol)', ink, 13, 'start') +
+        t(292, 151, '反应进程', edge, 13) +
+        p(`M38 ${start}H80C131 ${start} 128 ${peak} 180 ${peak}S236 ${end} 282 ${end}H320`, teal, 2.8) +
+        dash(85, peak, 283, peak, gray, 1.3) +
+        dim(82, peak, 82, start, blue, 5) +
+        label(60, 63, '80', blue, 13) +
+        dim(283, peak, 283, end, brick, 5) +
+        label(308, 79, '125', brick, 13) +
+        (show
+          ? measure(80, start, 255, start) +
+            measure(178, end, 281, end) +
+            arrow(181, start, 181, end, brick, 2.7) +
+            label(211, 111, '−45', brick, 14)
+          : '') +
+        proof(show, '正、逆反应活化能都量到同一个峰顶', '终态较低，ΔH = 80 − 125 = −45 kJ/mol', 177)
+      )
+    },
+    196
   )
-  draw(
+  read(
     'CA12b',
-    '原热化学方程式和改写后的方程式，比较反应方向与物质的量',
-    () =>
-      t(180, 26, '2H₂(g) ＋ O₂(g) → 2H₂O(l)') +
-      guide(180, 50, 'ΔH＝−572 kJ/mol', teal) +
-      arrow(180, 61, 180, 80, gray) +
-      t(180, 105, 'H₂O(l) → H₂(g) ＋ ½ O₂(g)') +
-      guide(180, 132, 'ΔH ＝ ？', rust)
+    '氢气和氧气生成二摩尔液态水，反向并改变系数求一摩尔液态水分解的焓变',
+    '反向时焓变改号，系数减半时焓变也减半，结果为正二百八十六千焦每摩尔',
+    (show) => {
+      return (
+        rep(2, (j) => {
+          const y = 42 + 72 * j
+          return (
+            chip(13, y - 30, 334, 61, j ? ice : ivory) +
+            t(73, y + 4, j ? 'H₂O(l)' : '2H₂(g) + O₂(g)', ink, 14) +
+            sign(137, y, 216, j ? '分解' : '化合', j ? (show ? '+286' : '?') : '−572', j ? teal : brick) +
+            t(282, y + 4, j ? 'H₂(g) + ½O₂(g)' : '2H₂O(l)', ink, 14)
+          )
+        }) + proof(show, '两条热化学方程式的 ΔH 单位均为 kJ/mol', '先反向再减半，ΔH = +572 ÷ 2 = +286 kJ/mol')
+      )
+    }
   )
-  draw(
+  read(
     'CA12c',
-    '盖斯定律焓变图，比较直达和经过中间状态两条路径',
-    () =>
-      atom(63, 105, 'A', 18) +
-      atom(182, 31, 'B', 18) +
-      atom(298, 105, 'C', 18) +
-      arrow(83, 93, 162, 43, teal) +
-      arrow(200, 43, 279, 93, rust) +
-      arrow(86, 105, 275, 105, teal) +
-      t(92, 58, '−50', teal) +
-      t(275, 58, '？', rust) +
-      t(180, 97, '−130', teal) +
-      guide(180, 136, '单位 kJ/mol', gray)
+    '已知从 A 到 B 和从 A 到 C 的焓变，求从 B 到 C 的焓变',
+    '从 B 到 A 是正五十，再由 A 到 C 是负一百三十，合计负八十千焦每摩尔',
+    (show) => {
+      return (
+        node(178, 28, 'A', 19, 'slate') +
+        node(58, 118, 'B', 20, 'jade') +
+        node(299, 118, 'C', 20, 'ochre') +
+        (show ? arrow(79, 102, 155, 43, teal) : arrow(155, 43, 79, 102, edge)) +
+        label(88, 52, show ? '+50' : '−50', teal, 15) +
+        arrow(201, 43, 278, 102, edge) +
+        label(278, 52, '−130', brick, 15) +
+        arrowNote(88, 118, 268, show ? '−80' : '?', blue) +
+        proof(show, '图中各段 ΔH 的单位为 kJ/mol，追踪 B → C', 'B → A → C，所以 ΔH = +50 − 130 = −80 kJ/mol')
+      )
+    }
   )
-  draw(
+  read(
     'CA12d',
-    '已知一定量甲烷的燃烧放热，换算每摩尔燃烧焓',
-    () =>
-      gas(70, 72, 'CH₄', pale, teal) +
-      guide(70, 124, '0.25 mol') +
-      vector(130, 73, 225, 73, '完全燃烧') +
-      lab(290, 73, '222.5 kJ', 102, true) +
-      guide(290, 124, '放出的热'),
-    145
+    '四份等量的零点二五摩尔甲烷合起来是一摩尔，按标准燃烧焓换算',
+    '每摩尔甲烷燃烧放热八百九十千焦，标准摩尔燃烧焓取负号',
+    (show) => {
+      return (
+        rep(4, (j) => {
+          const x = 58 + 81 * j
+          return (
+            panel(x - 34, 34, 68, 46, 'slate') +
+            label(x, 64, '0.25', ink, 15) +
+            (!j || show
+              ? flame(x, 128, 1.23) + t(x, 147, '222.5 kJ', brick, 13)
+              : label(x, 117, '?', edge, 16))
+          )
+        }) +
+        t(178, 22, '甲烷的物质的量 / mol', ink, 14) +
+        proof(show, '四份相同的甲烷，完全燃烧共放出多少热量？', '每摩尔放热 890 kJ，标准燃烧焓为 −890 kJ/mol')
+      )
+    }
   )
-  draw(
+  read(
     'CA12e',
-    '简易量热装置，给出溶液质量、温升和生成水的量',
-    () =>
-      b(54, 35, 111, 98, warm, rust) +
-      jar(109.5, 127, 92, 82, sky) +
-      b(47, 29, 125, 12, solid, ink, 2) +
-      b(86, 8, 8, 97, white, ink, 3) +
-      l(90, 51, 90, 104, rust, 3) +
-      o(90, 104, 5, rust, rust) +
-      p('M131 13V102h16', teal, 2.6) +
-      t(257, 45, '100 g 溶液') +
-      t(257, 75, '升高 5.0 ℃', rust) +
-      guide(257, 111, '生成 0.040 mol H₂O')
+    '混合液温度升高五摄氏度，计算每生成一摩尔水时反应的焓变',
+    '溶液吸热二点一千焦，反应放热二点一千焦，折合每摩尔水负五十二点五千焦',
+    (show) => {
+      return (
+        vessel(85, 133, 118, 92, 0.75, 'water') +
+        thermo(55, 110, 101, show ? 0.8 : 0.46) +
+        label(102, 61, '升温 5 ℃', brick, 13) +
+        label(102, 108, '100 g', ink, 14) +
+        route(
+          [
+            ['溶液吸热', show ? '+2.1 kJ' : 'mcΔT', brick],
+            ['反应放热', show ? '2.1 kJ' : '？', blue],
+            ['生成水', '0.040 mol', ink],
+          ],
+          155,
+          14,
+          194,
+          43
+        ) +
+        proof(show, '忽略散热，溶液温度升高，反应的热量谁吸收了？', 'ΔH = −2.1 ÷ 0.040 = −52.5 kJ/mol')
+      )
+    }
   )
-  draw(
+  read(
     'CA12f',
-    '混合盐酸和氢氧化钠溶液，根据投料和生成水的量求放热',
-    () =>
-      rep(2, (i) => {
-        const x = 84 + i * 192
+    '稀酸和稀碱按一比一中和，比较各自能提供的氢离子和氢氧根',
+    '盐酸的物质的量较少，生成水零点零五摩尔，总放热二点八五千焦',
+    (show) => {
+      return (
+        rep(2, (j) => {
+          const y = 34 + 77 * j
+          return (
+            t(50, y + 4, j ? 'OH⁻' : 'H⁺', j ? blue : brick, 15) +
+            rep(
+              j ? 8 : 5,
+              (i) =>
+                panel(96 + i * 30, y - 16, 26, 29, j ? 'azure' : 'clay') +
+                (show && i < 5 && !j ? arrow(109 + i * 30, y + 19, 109 + i * 30, y + 54, teal, 2.1) : '')
+            ) +
+            t(j ? 244 : 170, y + 35, j ? '0.080 mol' : show ? '' : '0.050 mol', ink, 13)
+          )
+        }) +
+        (show ? label(282, 35, '盐酸耗尽', teal, 13) : '') +
+        proof(show, '每格 0.010 mol，比较能配成几份水', '按生成水计算，总放热量为 0.050 × 57 = 2.85 kJ')
+      )
+    }
+  )
+
+  function bath(show, c = 'water', left = 'slate', right = 'slate', unknown = false) {
+    return (
+      vessel(180, 144, 268, 99, 0.77, c, '', false) +
+      link('M83 62V25H140M220 25H277V62') +
+      face(136, 7, 88, 36, 'slate', ivory) +
+      t(180, 31, '直流', ink, 13) +
+      rep(2, (j) => {
+        const x = 83 + 194 * j
         return (
-          jar(x, 94, 86, 66, i ? sky : warm) +
-          t(x, 76, i ? 'NaOH' : 'HCl') +
-          guide(x, 120, i ? '0.080 mol' : '0.050 mol')
+          strip(x - 12, 52, 24, 80, j ? right : left) +
+          (show || !unknown ? label(x + (j ? -20 : 20), 44, j ? '−' : '+', j ? teal : brick, 16) : '')
         )
-      }) + t(180, 70, '＋', gray, 20),
-    139
-  )
-  const bath = (left, right, f = sky, a = solid, b = solid) =>
-    jar(180, 137, 214, 82, f) +
-    p('M113 42V21H247V42', ink, 2) +
-    dc(180, 21) +
-    electrode(113, 41, left, a, 34, 80) +
-    electrode(247, 41, right, b, 34, 80)
-  draw(
+      })
+    )
+  }
+  read(
     'CA13a',
-    '金属离子到工件表面析出为金属，电源极性待定',
-    () =>
-      bath('', '工件') +
-      guide(285, 33, '？', rust) +
-      arrow(185, 95, 224, 95) +
-      t(164, 100, 'Mⁿ⁺', blue) +
-      l(229, 82, 229, 118, rust, 4) +
-      guide(318, 98, '镀层', rust)
+    '直流电源接到电解槽两端，右侧工件上有金属离子得电子，判断该接哪个极',
+    '工件上发生还原反应，在电解池中是阴极，与电源负极相连',
+    (show) => {
+      return (
+        bath(show, 'water', 'slate', 'ochre', true) +
+        label(278, 86, '工件', ink, 14) +
+        rep(3, (j) => node(144 + (j % 2) * 29, 83 + j * 21, 'Mⁿ⁺', 15, 'azure')) +
+        arrowNote(195, 115, 252, '还原', teal) +
+        (show
+          ? arrow(277, 28, 277, 50, brick, 2.6) +
+            label(302, 33, 'e⁻', brick, 14) +
+            strip(261, 90, 6, 41, 'sand') +
+            label(307, 115, '阴极', teal, 13)
+          : '') +
+        proof(show, '工件上不断有金属析出，电子从哪里来？', '工件得电子，接电源负极，在电解池中称为阴极')
+      )
+    }
   )
-  draw(
+  read(
     'CA13b',
-    '氧气在碱性溶液中的阴极表面得到电子',
-    () =>
-      jar(214, 127, 202, 77, sky) +
-      electrode(153, 40, '阴极', solid, 35, 74) +
-      guide(43, 33, 'O₂', teal) +
-      p('M33 37H126V53', teal, 2) +
-      arrow(126, 53, 126, 82, teal) +
-      bubble(124, 100, 3, teal) +
-      arrow(153, 11, 153, 37, rust) +
-      t(187, 27, '4e⁻', rust) +
-      t(241, 98, '碱性介质'),
-    143
+    '碱性水溶液中氧气在阴极按四电子路径还原，核对电荷和氢氧原子',
+    '一个氧分子和两个水分子共获得四个电子生成四个氢氧根，氧、氢和电荷均守恒',
+    (show) => {
+      return (
+        strip(160, 11, 25, 130) +
+        label(172, 78, '阴极', ink, 13) +
+        twin(47, 38, 'O', 12, -25) +
+        arrowNote(78, 39, 144, 'O₂', teal) +
+        rep(2, (j) => aqua(46 + j * 40, 99, 1.1, j * 45)) +
+        (show
+          ? t(69, 139, '2H₂O', blue, 14) +
+            rep(4, (i) => node(288 + 10 * (i % 2), 24 + i * 34, 'OH⁻', 16, 'jade')) +
+            arrowNote(197, 88, 261, '4OH⁻', teal)
+          : t(68, 138, '水溶液', ink, 14) + t(282, 103, '还原产物？', ink, 14)) +
+        arrow(243, 27, 188, 27, brick) +
+        label(216, 49, '4e⁻', brick, 14) +
+        proof(show, '碱性水溶液中用 H₂O、OH⁻ 配平', 'O₂ + 2H₂O + 4e⁻ → 4OH⁻')
+      )
+    }
   )
-  guideScene(
+  read(
     'CA13c',
-    '锌与银离子反应形成原电池，观察两极各自变化',
-    () => daniell(true, 'Ag', 'Ag⁺', sky),
-    162
+    '锌银原电池负极每消耗一摩尔锌，判断正极银离子和电子的变化',
+    '负极每摩尔锌给出两摩尔电子，正极上两摩尔银离子恰好得到这些电子析出银',
+    (show) => {
+      return (
+        daniell(true, 'Ag', 'Ag⁺', show ? 'e' : 'test') +
+        proof(show, 'Zn 作负极，Zn → Zn²⁺ + 2e⁻', '正极为 2Ag⁺ + 2e⁻ → 2Ag，消耗 2 mol Ag⁺', 180)
+      )
+    },
+    198
   )
-  draw(
+  read(
     'CA13d',
-    '两室用离子选择膜分开，外电路的电量已知',
-    () =>
-      jar(180, 130, 230, 88, sky) +
-      p('M99 45V32H261V45', ink, 2) +
-      electrode(99, 40, '', solid, 19) +
-      electrode(261, 40, '', solid, 19) +
-      t(180, 21, '0.60 mol e⁻') +
-      b(176, 49, 8, 81, grn, teal, 0) +
-      t(134, 101, 'Mg²⁺', blue) +
-      t(221, 101, 'Mg²⁺', blue) +
-      guide(180, 149, '仅允许 Mg²⁺ 通过', teal),
-    158
+    '两室由只允许镁离子通过的膜隔开，外电路转移零点六摩尔电子',
+    '每个镁离子带两个单位正电荷，跨膜物质的量为零点三摩尔',
+    (show) => {
+      return (
+        vessel(180, 144, 277, 91, 0.8, 'water', '', false) +
+        link('M68 60V24H293V59') +
+        rep(2, (j) => strip(56 + 225 * j, 50, 23, 78)) +
+        rep(9, (i) => r(175, 55 + 10 * i, 10, 8, teal)) +
+        label(181, 28, '0.60 mol e⁻', ink, 15) +
+        (show
+          ? rep(2, (j) => charge(100 + j * 159, 24, true)) +
+            node(180, 100, 'Mg²⁺', 22, 'azure') +
+            label(180, 138, '每 2 个电子对应 1 个镁离子', teal, 13)
+          : rep(2, (j) => node(122 + 118 * j, 101, 'Mg²⁺', 22, 'azure'))) +
+        proof(show, '只有 Mg²⁺ 能过膜，不计电荷积累', '1 mol Mg²⁺ 带 2 mol 正电荷，过膜 0.30 mol')
+      )
+    }
   )
-  draw(
+  read(
     'CA13e',
-    '层状电极放电时有锂离子从电极中脱出',
-    () =>
-      rep(4, (i) => b(31, 20 + i * 28, 130, 7, solid, ink, 1)) +
-      rep(3, (i) => t(75 + (i % 2) * 43, 42 + i * 28, 'Li⁺', teal)) +
-      vector(151, 65, 224, 65, 'Li⁺', teal) +
-      t(285, 71, '0.20 mol') +
-      guide(96, 137, 'LiC₆') +
-      guide(269, 118, '电极质量 ？', rust)
+    '层状电极放电时脱出零点二摩尔锂离子，忽略电子的质量',
+    '锂离子离开电极，减少的质量近似等于零点二摩尔锂的质量，即一点四克',
+    (show) => {
+      return (
+        rep(
+          4,
+          (j) => strip(22, 14 + 39 * j, 143, 12) + rep(9, (k) => ball(32 + 15.5 * k, 20 + j * 39, 5, 'slate'))
+        ) +
+        rep(3, (j) => {
+          const x = 74 + 45 * (j % 2),
+            y = 40 + 39 * j
+          return (
+            (show ? ghost(node(x, y, 'Li⁺', 12, 'iris')) : node(x, y, 'Li⁺', 12, 'iris')) +
+            arrow(x + 17, y, 202, y, teal) +
+            (show ? node(221, y, 'Li⁺', 15, 'iris') : '')
+          )
+        }) +
+        t(289, 62, '放电', ink, 14) +
+        t(289, 92, '0.20 mol', teal, 14) +
+        proof(show, '按 LiC₆ → C₆ + Li⁺ + e⁻ 追踪离开的粒子', '脱出 Li⁺，质量约减少 0.20 × 7 = 1.4 g')
+      )
+    }
   )
-  draw(
+  read(
     'CA13f',
-    '电池放电过程保持恒定电流，横轴给出分钟',
-    () =>
-      b(67, 36, 205, 72, pale, 'none', 0) +
-      axis(67, 108, 319, 18, '', '') +
-      l(67, 36, 272, 36, teal, 2.45) +
-      dash(272, 36, 272, 108) +
-      t(39, 21, 'I/A') +
-      t(40, 45, '2.0') +
-      t(272, 131, '30') +
-      guide(324, 132, 't/min')
+    '恒定电流二安培，放电三十分钟，根据电流时间图求总电荷量',
+    '三十分钟是一千八百秒，图下矩形面积为三千六百安培秒，即三千六百库仑',
+    (show) => {
+      return (
+        plot(44, 119, 283, 82, show ? 't / s' : 't / min', 'I / A') +
+        (show ? tint(0.85, r(44, 51, 240, 68, '#ade5cc')) + t(164, 90, 'Q = I × t', teal, 18) : '') +
+        l(44, 51, 284, 51, teal, 3) +
+        dash(284, 51, 284, 119, gray, 1.4) +
+        t(25, 56, '2.0', ink, 13) +
+        t(32, 137, '0', edge, 13) +
+        t(280, 139, show ? '1800' : '30', show ? brick : ink, 13) +
+        proof(show, '先看横轴的时间单位，再计算通过的电荷量', '30 min = 1800 s，电荷量为 2.0 × 1800 = 3600 C')
+      )
+    }
   )
-  draw(
+  read(
     'CA13g',
-    '铜电极接直流电源，电解液为硫酸铜',
-    () =>
-      bath('Cu', 'Cu', aqua, '#f4b590', '#f4b590') +
-      t(180, 110, 'CuSO₄') +
-      t(94, 31, '＋', rust) +
-      t(266, 31, '−', blue)
+    '硫酸铜溶液用铜作两极电解，比较两极使溶液铜离子数如何变化',
+    '通过相同电荷时，阳极溶出和阴极消耗的铜离子一样多，溶液体积不变，浓度近似不变',
+    (show) => {
+      return (
+        bath(show, 'cu', 'sand', 'sand') +
+        rep(2, (j) => label(83 + j * 194, 83, 'Cu', ink, 14)) +
+        (show
+          ? arrow(99, 105, 155, 105, brick) +
+            arrow(208, 105, 261, 105, teal) +
+            label(179, 111, 'Cu²⁺', ink, 14) +
+            label(137, 80, '溶出', brick, 13) +
+            label(225, 80, '析出', teal, 13) +
+            strip(259, 95, 8, 38, 'sand')
+          : label(179, 110, 'CuSO₄ 溶液', ink, 15)) +
+        proof(show, '只发生铜的溶解与析出，体积不变', '同一电流通过两极，Cu²⁺ 等量增减，浓度近似不变')
+      )
+    }
   )
-  draw(
+  read(
     'CA13h',
-    '外电路总电子量中有一部分用于铜离子还原',
-    () =>
-      b(36, 42, 288, 35, white, gray, 1) +
-      b(36, 42, 230.4, 35, pale, teal, 1) +
-      t(150, 64, 'Cu²⁺ → Cu　80%', teal) +
-      dim(36, 99, 324, '总电子量 0.50 mol') +
-      t(296, 64, '其他', gray, 13),
-    137
+    '电解时通过零点五摩尔电子，只有百分之八十用于析铜',
+    '实际用于还原铜离子的电子有零点四摩尔，每摩尔铜需要两摩尔电子，因此析出零点二摩尔铜',
+    (show) => {
+      return (
+        rep(
+          5,
+          (j) =>
+            panel(32 + j * 60, 16, 55, 31, j === 4 && show ? 'slate' : 'azure') +
+            label(59 + j * 60, 37, '0.10', ink, 14)
+        ) +
+        t(181, 68, '各格代表通过的电子量 / mol', edge, 13) +
+        (show
+          ? rep(
+              2,
+              (j) =>
+                arrow(87 + 119 * j, 78, 87 + 119 * j, 102, teal) + node(87 + 119 * j, 125, 'Cu', 19, 'sand')
+            ) + label(295, 116, '副反应', edge, 13)
+          : t(181, 116, '析铜的电流效率为 80%', ink, 15)) +
+        proof(show, '先扣除副反应消耗的电子，再用电子守恒', 'Cu²⁺ + 2e⁻ → Cu，0.50 × 80% ÷ 2 = 0.20 mol')
+      )
+    }
   )
-  draw(
+  read(
     'CA13i',
-    '两个惰性电极电解稀硫酸钠溶液，观察阴极附近的酸碱性',
-    () =>
-      bath('阳极', '阴极') +
-      t(180, 113, 'Na₂SO₄') +
-      p('M266 97H305', rust, 1.2) +
-      guide(324, 91, 'pH ？', rust)
+    '用惰性电极电解稀硫酸钠溶液，观察阴极附近水的变化，忽略混合',
+    '阴极发生水的还原，产生氢气和氢氧根，局部碱性增强',
+    (show) => {
+      return (
+        bath(show) +
+        (show
+          ? bubbles(255, 125, 8) +
+            bubbles(299, 110, 6) +
+            aqua(166, 98, 1.34) +
+            arrow(191, 96, 245, 96, teal) +
+            label(225, 124, 'OH⁻', blue, 14) +
+            label(307, 45, 'H₂', ink, 14)
+          : label(177, 100, '稀 Na₂SO₄', ink, 15)) +
+        label(82, 82, '阳极', brick, 13) +
+        label(277, 82, '阴极', teal, 13) +
+        proof(show, '只考虑电解开始时，暂不混合两极附近溶液', '阴极 2H₂O + 2e⁻ → H₂↑ + 2OH⁻，pH 升高')
+      )
+    }
   )
-  draw(
+
+  read(
     'CA13j',
-    '潮湿空气中氧气参与铁的吸氧腐蚀，两处电极区域在同一铁表面',
-    () =>
-      b(38, 95, 282, 36, solid, ink, 1) +
-      droplet(180, 95, '水膜') +
-      guide(101, 118, 'Fe → Fe²⁺') +
-      guide(260, 118, '正极') +
-      arrow(256, 33, 238, 79, blue) +
-      guide(269, 22, '0.10 mol O₂', blue) +
-      t(100, 41, 'Fe ？', rust)
+    '铁表面形成微电池，铁先转化为二价铁离子，氧气在正极得电子',
+    '每摩尔氧气得四摩尔电子，铁每摩尔失两摩尔电子，二者的反应量之比为一比二',
+    (show) => {
+      return (
+        p('M21 97Q178 -14 339 97Z', glass, 1.8, ice) +
+        panel(15, 95, 330, 50, 'slate') +
+        panel(236, 95, 54, 22, 'sand') +
+        t(265, 110, '正极区', ink, 13) +
+        label(83, 112, '铁', ink, 15) +
+        arrow(86, 92, 86, 56, brick) +
+        label(86, 43, 'Fe²⁺', brick, 14) +
+        twin(266, 29, 'O', 12, -20) +
+        t(177, 27, '0.10 mol O₂', edge, 14) +
+        arrow(265, 50, 265, 90, teal) +
+        (show
+          ? arrow(101, 124, 238, 124, sun, 2.8) +
+            label(173, 140, '0.40 mol e⁻', ink, 13) +
+            label(137, 83, '失 2e⁻', brick, 13) +
+            label(218, 83, '得 4e⁻', teal, 13)
+          : '') +
+        proof(show, '含氧水膜下，正负极转移的电子总量相等', '1 个 O₂ 对应 2 个 Fe，消耗铁 0.20 mol')
+      )
+    }
   )
-  draw(
+  read(
     'CA13k',
-    '两种镀层同样破损，露出少量铁基体，表面均有水膜',
-    () =>
-      rep(2, (i) =>
-        g(
-          90 + 180 * i,
-          0,
-          b(-73, 85, 146, 34, solid, ink) +
-            t(0, 108, 'Fe') +
-            rep(2, (j) => b(-73 + j * 83, 74, 63, 11, i ? warm : pale, i ? rust : teal, 1)) +
-            p('M-58 73Q0 20 58 73H9V84H-9V73Z', blue, 1.35, sky) +
-            guide(0, 28, i ? 'Sn 镀层' : 'Zn 镀层')
-        )
-      ),
-    138
+    '两处潮湿铁板表面的锌层和锡层都有破损，让露出的铁与镀层形成微电池',
+    '破损后锌先作负极被消耗，锡与铁相接时铁更易失去电子而被腐蚀',
+    (show) => {
+      return (
+        rep(2, (j) => {
+          const x = 91 + j * 177
+          return (
+            p(`M${x - 71} 74q71 -103 142 0l-57 2v19h-28v-19Z`, glass, 1.4, ice) +
+            strip(x - 75, 92, 150, 37) +
+            rep(
+              2,
+              (i) =>
+                panel(x - 75 + 91 * i, 68, 59, 25, j ? 'iris' : 'jade') +
+                label(x - 46 + 91 * i, 86, j ? 'Sn' : 'Zn', ink, 13)
+            ) +
+            label(x, 117, 'Fe', ink, 15) +
+            (show
+              ? arrow(x + (j ? 0 : -38), j ? 90 : 68, x + (j ? 0 : -33), 42, brick) +
+                label(x, 25, j ? '铁先失电子' : '锌先失电子', brick, 13)
+              : label(x, 22, j ? '镀锡铁' : '镀锌铁', ink, 14))
+          )
+        }) + proof(show, '先比较金属活动性，再确定微电池的负极', '锌比铁活泼，破损后锌优先氧化，铁仍受保护')
+      )
+    }
   )
-  draw(
+  read(
     'CA14a',
-    '均匀镀层的截面，标出覆盖面积、质量与未知厚度',
-    () =>
-      b(42, 74, 242, 45, solid, ink, 1) +
-      b(42, 47, 242, 27, warm, rust, 1) +
-      t(159, 66, '镀层　0.89 g', rust) +
-      t(159, 102, '基体') +
-      p('M290 47H299V74H290', ink, 1.2) +
-      t(323, 66, 'd ？') +
-      guide(151, 30, '覆盖面积 100 cm²'),
-    137
+    '工件表面均匀镀层的质量、密度和总覆盖面积已知，求厚度',
+    '由质量和密度得零点一立方厘米，除以总面积得零点零零一厘米，也就是十微米',
+    (show) => {
+      return (
+        panel(15, 89, 150, 48, 'slate') +
+        panel(15, 58, 150, 31, 'sand') +
+        label(88, 78, '均匀镀层', ink, 13) +
+        label(88, 119, '工件', ink, 14) +
+        dim(179, 58, 179, 89, brick, 4) +
+        label(193, 78, 'h', brick, 14) +
+        t(91, 32, '覆盖 100 cm²', edge, 14) +
+        route(
+          [
+            ['质量', '0.89 g'],
+            ['密度', '8.9 g/cm³'],
+            [show ? '体积' : '厚度', show ? '0.1 cm³' : '?', teal],
+          ],
+          206,
+          16,
+          148,
+          43
+        ) +
+        proof(show, '把均匀镀层展开成薄片，图中厚度已放大', 'h = 体积 ÷ 面积 = 0.0010 cm = 10 μm')
+      )
+    }
   )
-  draw(
+  read(
     'CA14b',
-    '氢氧燃料电池以质子交换膜分隔两侧气体，外电路接负载',
-    () =>
-      b(113, 52, 134, 77, pale, teal, 1) +
-      b(175, 52, 10, 77, sky, blue, 1) +
-      p('M125 53V26H235V53', ink, 2) +
-      res(180, 26, '负载', 55) +
-      rep(2, (i) => electrode(125 + i * 110, 52, '', solid, 18, 77)) +
-      vector(30, 84, 111, 84, 'H₂') +
-      vector(330, 84, 249, 84, 'O₂', rust) +
-      guide(61, 112, '0.60 mol') +
-      guide(300, 112, '？ mol') +
-      guide(181, 148, '质子交换膜'),
-    157
+    '质子交换膜氢氧燃料电池中，负极消耗零点六摩尔氢气，求正极耗氧量',
+    '每摩尔氢气给二摩尔电子，每摩尔氧气消耗四摩尔电子，需零点三摩尔氧气',
+    (show) => {
+      return (
+        link('M121 70V23H239V70') +
+        res(180, 23, '', 48, 'ochre') +
+        rep(
+          2,
+          (j) => panel(111 + j * 117, 54, 24, 82, 'slate') + label(123 + j * 117, 50, j ? '+' : '−', ink, 16)
+        ) +
+        strip(174, 55, 12, 81, 'jade') +
+        twin(53, 55, 'H', 10) +
+        twin(306, 55, 'O', 14, 13) +
+        arrow(55, 80, 104, 80, teal) +
+        arrow(311, 80, 261, 80, teal) +
+        t(53, 111, '0.60 mol', ink, 14) +
+        t(305, 111, show ? '0.30 mol' : '? mol', ink, 14) +
+        (show
+          ? arrow(142, 92, 219, 92, teal) +
+            label(182, 81, 'H⁺', teal, 14) +
+            arrow(129, 23, 150, 23, brick) +
+            label(83, 23, '1.20 mol e⁻', brick, 13) +
+            aqua(267, 134, 1.04)
+          : label(180, 106, '质子膜', teal, 13)) +
+        proof(show, '图中仅标出主要物料，比较两极的电子转移量', '2H₂ + O₂ → 2H₂O，氢气与氧气的用量比为 2∶1')
+      )
+    }
   )
 })()
 ;
@@ -94335,269 +101318,454 @@ const guideChem = (() => {
 'use strict'
 ;(() => {
   const {
-    t,
-    l,
-    b,
-    p,
-    g,
-    rep,
-    o,
-    arrow,
     ink,
-    teal,
-    rust,
-    sky,
-    pale,
+    edge,
     gray,
-    blue,
+    ivory,
     white,
-    warm,
-    lab,
-    dim,
-    split,
-    draw,
-    table,
+    teal,
+    fog,
+    ice,
+    blue,
+    brick,
+    sun,
+    rep,
+    p,
+    l,
+    g,
+    tint,
+    r,
+    dot,
+    t,
+    label,
+    chip,
     dash,
-    guide,
-    axis,
-    vector,
-    band,
-    solid,
-    jar,
-    hinge,
-  } = guideKit
-  draw(
+    arrow,
+    brace,
+    curve,
+    panel,
+  } = islandInk
+
+  const { face } = benchInk
+  const { vessel, bubbles, strip } = inkLab
+
+  const { cos, sin, min } = Math
+  const { read, proof, plot, measure } = studyInk
+
+  const { node, twin, arrowNote, fraction, sign } = guideChem
+
+  read(
     'CA21a',
-    '恒温恒压下给出焓变和熵变，需统一单位判断温度范围',
-    () =>
-      lab(92, 54, '＋40 kJ/mol', 145) +
-      lab(268, 54, '＋100 J/(mol·K)', 153, true) +
-      guide(92, 27, 'ΔH') +
-      guide(268, 27, 'ΔS') +
-      p('M92 78V92H268V78', gray, 1.3) +
-      guide(180, 119, '正向自发的温度范围 ？'),
-    137
+    '焓变和熵变都为正，用吉布斯自由能随温度变化的关系判定正向自发的温度范围',
+    '统一为千焦后自由能等于四十减去零点一乘热力学温度，超过四百开尔文时自由能变化为负',
+    (show) => {
+      return (
+        plot(52, 127, 263, 90, 'T / K', 'ΔG / (kJ/mol)', 97) +
+        t(35, 54, '40', ink, 13) +
+        t(35, 102, '0', ink, 13) +
+        (show
+          ? tint(0.45, r(212, 98, 103, 29, '#b2e2d0')) +
+            l(52, 49, 312, 127, teal, 3) +
+            dot(212, 97, 4, brick) +
+            label(211, 117, '400', brick, 13) +
+            label(224, 53, 'ΔG = 40 − 0.100 T', ink, 14) +
+            label(280, 93, 'ΔG ＜ 0', teal, 13)
+          : t(191, 59, 'ΔH = +40 kJ/mol', ink, 14) + t(191, 84, 'ΔS = +100 J/(mol·K)', ink, 14)) +
+        proof(show, '恒温恒压只做体积功，把 ΔH、TΔS 的单位统一', '令 ΔG ＜ 0，得 T ＞ 400 K。临界点不取等号')
+      )
+    }
   )
-  draw(
+  read(
     'CA21b',
-    '三个过程里的物态和反应计量信息',
-    () =>
-      rep(
-        3,
-        (i) =>
-          band(32, 11 + i * 42, 296, 39, i % 2 ? white : pale) +
-          t(
-            180,
-            36 + i * 42,
-            ['H₂O(g) → H₂O(l)', 'N₂(g) ＋ 3H₂(g) → 2NH₃(g)', 'CaCO₃(s) → CaO(s) ＋ CO₂(g)'][i]
-          )
-      ),
-    145
-  )
-  draw(
-    'CA21c',
-    '同一温度下，反应方向和方程式计量数都发生变化',
-    () =>
-      rep(2, (i) => {
-        const y = 37 + i * 62
-        return (
-          lab(72, y, i ? '4B' : 'A', 86, !!i) +
-          hinge(138, y + 6) +
-          lab(199, y, i ? '2A' : '2B', 79, !i) +
-          t(295, y + 6, i ? 'K′ ？' : 'K＝4')
-        )
-      }) + dash(23, 68, 336, 68),
-    135
-  )
-  draw(
-    'CA21d',
-    '可逆反应的当前浓度和该温度下的平衡常数',
-    () =>
-      rep(
-        3,
-        (i) => lab(66 + 114 * i, 56, ['0.20', '0.50', '0.30'][i], 82) + guide(66 + 114 * i, 26, 'ABC'[i])
-      ) +
-      t(122, 61, '＋') +
-      hinge(237, 62) +
-      guide(180, 113, '当前浓度 / (mol·L⁻¹)　　 Kc＝5'),
-    134
-  )
-  table(
-    'CA21e',
-    '记录 A 与 B 在初始、变化和平衡三个阶段的物质的量',
-    ['2 L', 'A (g)', '2B (g)'],
-    [
-      ['起始 / mol', '1.0', '0'],
-      ['变化 / mol', '？', '？'],
-      ['平衡 / mol', '？', '0.80'],
-    ]
-  )
-  draw(
-    'CA21f',
-    '原料 A 在反应后分成未反应、目标反应和其他反应三部分',
-    () =>
-      lab(84, 73, 'A　100 mol', 123) +
-      rep(3, (i) => {
-        const y = 29 + 45 * i
-        return (
-          arrow(151, 74, 211, y, i === 1 ? teal : gray) +
-          lab(278, y, ['剩余 20 mol', '目标 60 mol', '其他 ？'][i], 125, i === 1)
-        )
-      })
-  )
-  draw(
-    'CA21g',
-    '按气体物质的量表示混合比例，一格代表一摩尔',
-    () =>
-      b(30, 27, 300, 56, white, gray, 3) +
-      rep(
-        6,
-        (i) =>
-          b(34 + i * 49, 31, 45, 48, i < 2 ? pale : i === 2 ? warm : sky, 'none', 1) +
-          guide(56 + i * 49, 61, i < 2 ? 'A' : i === 2 ? 'B' : '惰性')
-      ) +
-      dim(30, 94, 330, '总压 300 kPa') +
-      guide(179, 139, '每格 1 mol', gray)
-  )
-  draw(
-    'CA21h',
-    '充入氩气时温度和总压保持不变，活塞可移动',
-    () =>
-      p('M107 15V125H301V15', ink, 2) +
-      band(109, 60, 190, 63, pale) +
-      b(108, 49, 192, 13, solid, ink, 1) +
-      t(208, 101, 'N₂ ＋ 3H₂ ⇌ 2NH₃') +
-      guide(205, 35, 'T、p 恒定') +
-      vector(20, 92, 118, 92, 'Ar', blue),
-    143
-  )
-  draw(
-    'CA21i',
-    '同一反应在两种温度下的平衡常数，测量点之间未做插值',
-    () =>
-      axis(51, 115, 308, 12, '', 'K') +
-      rep(2, (i) => {
-        const x = 125 + i * 131,
-          y = 27 + i * 66
-        return (
-          dash(x, y, 51, y) +
-          dash(x, y, x, 115) +
-          o(x, y, 5, white, i ? rust : teal) +
-          guide(x, 136, i ? '500 K' : '400 K') +
-          guide(x + 24, y + 5, i ? '2.0' : '8.0')
-        )
-      }) +
-      t(319, 121, 'T')
-  )
-  table(
-    'CA22a',
-    '比较两次初始浓度和初速率',
-    ['比较项', '实验 1', '实验 2'],
-    [
-      ['c(A)', 'a', '3a'],
-      ['c(B)', 'b', 'b'],
-      ['初速率', 'v', '9v'],
-    ]
-  )
-  draw(
-    'CA22b',
-    '相同质量的碳酸钙，粉末和块状接触相同的过量盐酸',
-    () =>
-      rep(2, (i) => {
-        const x = 90 + i * 182
-        return (
-          jar(x, 114, 103, 81, sky) +
-          guide(x, 24, '同温　盐酸') +
-          guide(x, 137, i ? '粉末' : '大块') +
-          (i
-            ? rep(35, (j) => o(x - 42 + (j % 12) * 7.5, 109 - Math.floor(j / 12) * 6.5, 3, white, gray, 1))
-            : b(x - 17, 83, 34, 30, white, gray, 2))
-        )
-      }) + split()
-  )
-  draw(
-    'CA22c',
-    '两步反应的相对能量，依次经过两个峰和一个中间态',
-    () =>
-      arrow(40, 131, 320, 131, ink) +
-      arrow(40, 131, 40, 16, ink) +
-      t(26, 21, 'E') +
-      p('M52 82H75C93 82 99 30 124 30S151 108 184 108S216 43 243 43S272 95 292 95H317', teal, 2.4) +
-      [
-        [63, 75, '0'],
-        [124, 21, '80'],
-        [183, 125, '−40'],
-        [243, 34, '60'],
-        [307, 86, '−20'],
+    '对比碳酸钙分解、水蒸气凝结和合成氨，先看气体是否增加',
+    '碳酸钙变为氧化钙并产生二氧化碳气体，体系可实现的微观状态增多，熵明显增大',
+    (show) => {
+      const entries = [
+        ['CaCO₃(s)', 'CaO(s) + CO₂(g)', '多 1 份'],
+        ['H₂O(g)', 'H₂O(l)', '少 1 份'],
+        ['N₂ + 3H₂', '2NH₃', '少 2 份'],
       ]
-        .map((a) => guide(...a))
-        .join('') +
-      guide(292, 147, 'kJ/mol', gray),
-    156
+      return (
+        rep(3, (j) => {
+          const y = 32 + j * 46
+          return (
+            chip(8, y - 22, 344, 43, show && !j ? fog : ivory) +
+            t(60, y + 5, entries[j][0], ink, 14) +
+            arrow(113, y, 148, y, edge) +
+            t(212, y + 5, entries[j][1], ink, 13) +
+            (show ? t(313, y + 5, entries[j][2], j ? brick : teal, 13) : '')
+          )
+        }) + proof(show, '第三行均为气体。比较每一行气体的计量数', 'CaCO₃ 分解放出气体，体系熵显著增大')
+      )
+    }
   )
-  draw(
-    'CA22d',
-    '反应已经开始五秒才密闭收集，比较计时与实际收集区间',
-    () =>
-      arrow(34, 72, 331, 72, ink) +
-      rep(3, (i) => {
-        const x = [55, 157, 294][i]
-        return o(x, 72, 4.5, white, i === 1 ? rust : teal) + guide(x, 50, ['反应开始', '密闭收集', '读数'][i])
-      }) +
-      dim(55, 95, 157, '5 s', rust) +
-      dim(157, 95, 294, '实际收集', teal) +
-      guide(160, 21, '计时从反应开始算'),
-    136
+  read(
+    'CA21c',
+    '从一份甲变为两份乙的可逆反应出发，换成四份乙变为两份甲',
+    '反应逆向平衡常数取倒数，系数扩大到原来的两倍再平方，结果为十六分之一',
+    (show) => {
+      return (
+        rep(3, (j) => {
+          const x = 63 + j * 118
+          return (
+            panel(x - 50, 19, 100, 41, j === 2 ? 'azure' : 'slate') +
+            label(x, 45, ['A ⇌ 2B', '2B ⇌ A', '4B ⇌ 2A'][j], ink, 15) +
+            t(
+              x,
+              129,
+              j === 0 ? 'K = 4' : show ? (j === 1 ? 'K = 1/4' : 'K = 1/16') : 'K = ?',
+              j === 2 ? teal : ink,
+              14
+            )
+          )
+        }) +
+        arrowNote(72, 93, 168, show ? '反向' : '？', brick) +
+        arrowNote(194, 93, 286, show ? '系数加倍' : '？', teal) +
+        proof(show, '同一温度、同一约定，对照三条反应式', '先取倒数，再平方，K = (1/4)² = 1/16')
+      )
+    }
   )
-  draw(
-    'CA23a',
-    '只记录一分钟时的产率高低，尚未达到平衡',
-    () =>
-      axis(63, 116, 294, 19, 't', '') +
-      guide(33, 24, '产率') +
-      dash(176, 26, 176, 116) +
-      guide(176, 139, '1 min') +
-      rep(2, (i) => {
-        const y = 42 + i * 47
-        return o(176, y, 5, i ? pale : warm, i ? teal : rust) + guide(217, y + 5, i ? '350 K' : '400 K')
-      }) +
-      guide(257, 23, '均未平衡', gray)
+  read(
+    'CA21d',
+    '浓度已知，比较反应商与给定平衡常数五的大小',
+    '反应商等于零点三除以零点二与零点五的乘积，结果为三，小于五，反应正向进行',
+    (show) => {
+      return (
+        t(103, 24, 'A + B ⇌ C', ink, 16) +
+        rep(3, (j) => {
+          const x = 43 + 66 * j,
+            c = [0.2, 0.5, 0.3][j]
+          return (
+            panel(x - 19, 120 - 126 * c, 38, 126 * c, j === 2 ? 'azure' : 'jade') +
+            t(x, 114 - 126 * c, c.toFixed(2), edge, 13) +
+            t(x, 141, 'ABC'[j], ink, 14)
+          )
+        }) +
+        (show
+          ? fraction(271, 65, '0.30', '0.20 × 0.50', 112, ink) + t(272, 120, 'Q = 3 ＜ 5', teal, 15)
+          : t(271, 70, 'Kc = 5', teal, 16) + t(269, 106, 'Q = ?', ink, 15)) +
+        proof(show, '柱高表示当前浓度，单位 mol/L，同一约定下比较', 'Q ＜ K，产物相对不足，反应净向右进行')
+      )
+    }
   )
-  table(
-    'CA23b',
-    '同温同压下两种催化剂的反应和选择性数据',
-    ['催化剂', '转化率', '选择性'],
-    [
-      ['甲', '90%', '60%'],
-      ['乙', '80%', '80%'],
-    ]
+  function amountStrip(y, title, a, b, c = ink) {
+    return (
+      chip(12, y - 16, 336, 29, y % 2 ? ivory : ice) +
+      t(67, y + 4, title, edge, 13) +
+      t(177, y + 4, a, c, 14) +
+      t(285, y + 4, b, c, 14)
+    )
+  }
+  read(
+    'CA21e',
+    '恒容二升，反应为一份甲生成两份乙，利用平衡时乙的量补齐三段式',
+    '生成零点八摩尔乙，消耗零点四摩尔甲，平衡时甲乙的浓度分别是零点三和零点四摩尔每升',
+    (show) => {
+      return (
+        t(68, 22, '量 / mol', ink, 13) +
+        t(177, 22, 'A', ink, 16) +
+        t(231, 22, '⇌', edge, 17) +
+        t(285, 22, '2B', ink, 16) +
+        amountStrip(47, '起始', '1.0', '0') +
+        amountStrip(78, '变化', show ? '−0.40' : '−x', show ? '+0.80' : '+2x', brick) +
+        amountStrip(109, '平衡', show ? '0.60' : '?', '0.80', teal) +
+        t(180, 145, show ? '平衡浓度分别为 0.30、0.40 mol/L' : '容器体积为 2.0 L', ink, 14) +
+        proof(show, '先按变化量之比填表，再换算成浓度', '按题设单位，Kc = 0.40² ÷ 0.30 ≈ 0.533')
+      )
+    }
   )
-  draw(
-    'CA24a',
-    '恒温压缩二氧化氮平衡体系，比较压缩后的瞬间和稍后的颜色',
-    () =>
-      rep(2, (i) => {
-        const x = 76 + i * 207
-        return (
-          p(`M${x - 51} 21V108H${x + 51}V21`, ink, 2) +
-          b(x - 50, 54, 100, 52, i ? white : '#eed0ae', 'none', 2) +
-          b(x - 50, 42, 100, 12, solid, ink, 1) +
-          guide(x, 134, i ? '稍后' : '刚压缩完') +
-          (i ? t(x, 87, '？', rust, 19) : '')
+  read(
+    'CA21f',
+    '一百摩尔原料中剩余二十摩尔，用于目标反应的有六十摩尔',
+    '消耗的原料为八十摩尔，选择性以消耗量为分母，等于百分之七十五',
+    (show) => {
+      return (
+        t(179, 23, '初始 100 mol A', ink, 15) +
+        panel(28, 37, 180, 46, 'jade') +
+        panel(208, 37, 60, 46, 'ochre') +
+        panel(268, 37, 60, 46, 'slate') +
+        label(119, 65, '目标 60', ink, 15) +
+        label(238, 65, show ? '副 20' : '副反应', ink, 13) +
+        label(298, 65, '剩 20', ink, 13) +
+        (show
+          ? brace(28, 102, 268, '已消耗 80 mol', teal) + label(300, 137, '未消耗', edge, 13)
+          : t(180, 125, '哪些原料要计入分母？', edge, 14)) +
+        proof(show, '各块宽度表示对应的 A 的物质的量，单位 mol', '按消耗量算，选择性为 60 ÷ 80 = 75%')
+      )
+    }
+  )
+  read(
+    'CA21g',
+    '密闭容器中有两摩尔A、一摩尔 B和三摩尔惰性气体，按理想气体模型求分压',
+    '包括惰性组分在内总量为六摩尔，A 占三分之一，分压为一百千帕',
+    (show) => {
+      return (
+        face(14, 10, 184, 134, 'slate', ice) +
+        rep(6, (i) => {
+          const x = 48 + (i % 3) * 57 + 8 * sin(i),
+            y = 44 + 62 * Math.floor(i / 3) + 7 * cos(i)
+          return node(
+            x,
+            y,
+            !i || i === 4 ? 'A' : i === 2 ? 'B' : '惰',
+            19,
+            !i || i === 4 ? 'ochre' : i === 2 ? 'jade' : 'slate'
+          )
+        }) +
+        t(273, 35, '总压 300 kPa', ink, 15) +
+        (show
+          ? fraction(273, 83, '2', '2 + 1 + 3', 93, ink) + t(274, 135, 'A 占 1/3', teal, 14)
+          : t(276, 89, 'A 的分压？', ink, 15)) +
+        proof(show, '每球代表 1 mol 气体，注意把惰性气体计入总量', 'A 的分压 = 300 × 2/6 = 100 kPa')
+      )
+    }
+  )
+  read(
+    'CA21h',
+    '合成氨平衡体系恒温恒压充入氩气，比较体积和原有气体的分压',
+    '恒压加入惰性气体体积增大，原有气体各自分压降低，平衡向气体计量数较大的一侧移动',
+    (show) => {
+      return (
+        rep(2, (j) => {
+          const x = 77 + 201 * j,
+            top = show && j ? 27 : 62
+          return (
+            vessel(x, 140, 126, 120, 0, 'water', '', false) +
+            (j && !show
+              ? label(x, 81, '体积？', ink, 16)
+              : strip(x - 61, top, 122, 12) +
+                strip(x - 8, 8, 16, top - 8) +
+                twin(x - 33, 110, 'N', 10) +
+                twin(x + 22, 91, 'H', 7, -32) +
+                label(x + 25, 126, 'NH₃', ink, 13) +
+                (j
+                  ? node(x - 27, 58, 'Ar', 13, 'iris') +
+                    node(x + 29, 61, 'Ar', 13, 'iris') +
+                    dash(x - 57, 69, x + 57, 69, gray, 1.4)
+                  : ''))
+          )
+        }) +
+        sign(145, 80, 210, '充 Ar', '恒压') +
+        proof(show, 'N₂ + 3H₂ ⇌ 2NH₃，气体只示种类，不表示配比', '体积增大，原有气体分压降低，平衡向左移动')
+      )
+    }
+  )
+  read(
+    'CA21i',
+    '温度由四百开尔文升至五百开尔文时，同一反应式的平衡常数由八变为二',
+    '升温后平衡常数减小，说明升温有利于逆反应，所以正反应放热',
+    (show) => {
+      return (
+        plot(49, 121, 257, 79, 'T / K', 'K') +
+        r(64, 115, 14, 12, white) +
+        p('M63 121l4 -5l5 10l6 -5', edge, 1.5) +
+        rep(2, (j) => {
+          const x = 97 + j * 160,
+            y = 49 + j * 54
+          return (
+            measure(x, y, x, 121) +
+            measure(49, y, x, y) +
+            t(32, y + 5, j ? '2' : '8', edge, 13) +
+            dot(x, y, 5, j ? brick : teal) +
+            t(x, 142, j ? '500' : '400', ink, 14)
+          )
+        }) +
+        (show ? arrow(111, 51, 241, 96, brick, 2.8) + label(236, 56, '升温，K 减小', brick, 13) : '') +
+        proof(show, '两个点表示测得的 K，不假设线性关系', '升温有利于吸热方向，故逆反应吸热、正反应放热')
+      )
+    }
+  )
+
+  read(
+    'CA22a',
+    '同温保持 B 的浓度不变，A 的浓度变成原来的三倍，初速变成原来的九倍',
+    '速率方程中其他量不变，三的指数次方等于九，所以反应级数为二',
+    (show) => {
+      return (
+        rep(2, (j) => {
+          const y = 19 + j * 68
+          return (
+            t(57, y + 8, j ? '初速率' : 'A 的浓度', ink, 14) +
+            panel(114, y - 7, 22, 20, 'slate') +
+            arrow(143, y + 4, 165, y + 4, edge) +
+            rep(j ? 9 : 3, (i) => panel(171 + 18 * i, y - 7, 17, 20, j ? 'jade' : 'azure')) +
+            t(184, y + 38, j ? '增至 9 倍' : '增至 3 倍', j ? teal : blue, 14)
+          )
+        }) + proof(show, '同一温度，B 的浓度不变，比较两行的倍数', '初速率之比为 3ᵐ = 9，故 m = 2')
+      )
+    }
+  )
+  read(
+    'CA22b',
+    '相同质量的碳酸钙大块和粉末分别与过量盐酸反应，比较起始产气速度',
+    '粉碎后的质量和成分相同，增加的是暴露在盐酸中的有效接触面积',
+    (show) => {
+      return (
+        rep(2, (j) => {
+          const x = 92 + 175 * j
+          return (
+            vessel(x, 120, 138, 96, 0.78, 'acid', '', false) +
+            bubbles(x - 19, 81, j ? 7 : 2) +
+            bubbles(x + 20, 85, j ? 6 : 2) +
+            (j
+              ? rep(9, (i) =>
+                  panel(x - 53 + (i % 5) * 22, 101 - 18 * Math.floor(i / 5) + (i % 2) * 3, 13, 13, 'slate')
+                )
+              : panel(x - 21, 77, 39, 39, 'slate')) +
+            (show
+              ? j
+                ? rep(5, (i) =>
+                    l(x - 53 + i * 22, 101 + (i % 2) * 3, x - 42 + i * 22, 101 + (i % 2) * 3, sun, 2.4)
+                  )
+                : l(x - 20, 77, x + 17, 77, brick, 2.5)
+              : '') +
+            t(x, 142, j ? '粉末，放气较快' : '大块，放气较慢', ink, 13)
+          )
+        }) + proof(show, '等质量、同温、盐酸相同且过量，比较反应界面', '粉碎使有效接触面积增大，初始反应更快')
+      )
+    }
+  )
+  read(
+    'CA22c',
+    '两步反应能量图，第二步从中间体出发，比较相邻谷底与峰顶',
+    '第二步能垒是六十与负四十之差，即一百千焦每摩尔',
+    (show) => {
+      return (
+        plot(39, 130, 274, 93, '反应进程', '能量') +
+        t(254, 20, '单位 kJ/mol', edge, 13) +
+        p('M41 98H67C79 98 85 38 108 38 S135 128 168 128 S214 53 241 53 S276 113 296 113H309', teal, 3) +
+        label(58, 90, '0', ink, 13) +
+        label(108, 30, '80', ink, 13) +
+        label(162, 147, '−40', ink, 13) +
+        label(242, 43, '60', ink, 13) +
+        label(303, 104, '−20', ink, 13) +
+        (show
+          ? measure(168, 128, 266, 128) +
+            measure(169, 53, 239, 53) +
+            arrow(169, 124, 169, 54, brick, 2.5) +
+            label(189, 83, '100', brick, 14)
+          : '') +
+        proof(
+          show,
+          '各点的能量相对同一个起点，第二步从哪里开始？',
+          '从中间体到第二个峰，60 − (−40) = 100 kJ/mol'
         )
-      }) +
-      vector(141, 74, 218, 74, '恒温') +
-      guide(180, 24, '2NO₂ ⇌ N₂O₄')
+      )
+    }
   )
-  table(
+  read(
+    'CA22d',
+    '反应开始五秒以后才开始收集气体，计时却从反应一开始就计入',
+    '气体漏收一段，总用时没有相应扣减，所以按收集量算出的平均产气速率偏小',
+    (show) => {
+      return (
+        arrow(23, 63, 339, 63, edge) +
+        panel(36, 44, 82, 20, 'clay') +
+        panel(118, 44, 195, 20, 'jade') +
+        t(36, 34, '开始', ink, 13) +
+        t(124, 34, '5 s 密闭', ink, 13) +
+        t(302, 34, '读数', edge, 13) +
+        brace(36, 108, 313, '计入的时间', blue) +
+        (show
+          ? label(73, 86, '漏收', brick, 14) + label(219, 86, '收集的气体', teal, 14)
+          : label(74, 85, '气体逸出', brick, 13) + label(219, 85, '收集气体', teal, 13)) +
+        proof(show, '时间轴示意，仅按收集的气体体积计算平均速率', '少算了气体体积，时间仍用全程，结果偏小')
+      )
+    }
+  )
+  read(
+    'CA23a',
+    '相同反应均未达平衡，一分钟时四百开尔文的产率较高，区分定时值和最终值',
+    '定时产率同时受速率、平衡限制影响，放热反应可在高温下起步更快而平衡产率较低',
+    (show) => {
+      const cold = (u) => [45 + u, 122 - 87 * (1 - Math.exp(-u / 91))],
+        hot = (u) => [45 + u, 122 - 56 * (1 - Math.exp(-u / 29))]
+      return (
+        plot(45, 122, 276, 91, '时间', '产率') +
+        curve(hot, 0, show ? 274 : 67, brick, 2.8) +
+        curve(cold, 0, show ? 274 : 67, teal, 2.8) +
+        dash(112, 36, 112, 122, edge, 1.4) +
+        t(112, 143, '1 min', ink, 13) +
+        dot(...hot(67), 4, brick) +
+        dot(...cold(67), 4, teal) +
+        (show
+          ? label(265, 33, '350 K', teal, 13) + label(263, 87, '400 K', brick, 13)
+          : label(162, 70, '400 K', brick, 14) + label(162, 94, '350 K', teal, 14)) +
+        proof(show, '曲线为示意，一分钟时两组都未达到平衡', '图示一种可能，初期产率较高不代表平衡产率更高')
+      )
+    }
+  )
+  read(
+    'CA23b',
+    '两种催化剂下转化率、目标选择性不同，比较相同投料时的目标收率',
+    '甲的目标收率百分之五十四，乙为百分之六十四，乙的目标产物更多',
+    (show) => {
+      return (
+        rep(2, (j) => {
+          const y = 37 + j * 69,
+            k = j ? 0.8 : 0.9,
+            s = j ? 0.8 : 0.6
+          return (
+            t(31, y + 5, j ? '乙' : '甲', ink, 15) +
+            face(55, y - 19, 283, 32, 'slate', ivory) +
+            r(59, y - 15, 275 * k, 24, '#9dc5d6') +
+            (show ? r(59, y - 15, 275 * k * s, 24, '#7bceb3') : '') +
+            label(136, y + 2, show ? (j ? '目标 64%' : '目标 54%') : j ? '转化 80%' : '转化 90%', ink, 14) +
+            t(177, y + 32, j ? '目标选择性 80%' : '目标选择性 60%', edge, 13)
+          )
+        }) + proof(show, '每个外框为相同投入量，按转化量算目标份额', '收率 = 转化率 × 选择性，乙的收率较高')
+      )
+    }
+  )
+  read(
+    'CA24a',
+    '固定光程，恒温压缩二氧化氮和四氧化二氮平衡混合物，对比压缩前、压缩瞬间和随后',
+    '与刚压缩完相比，平衡向气体计量数较小的方向调整，二氧化氮减少，颜色逐渐变浅',
+    (show) => {
+      return (
+        rep(3, (j) => {
+          const x = 63 + 118 * j,
+            top = !j ? 36 : 67
+          return (
+            vessel(x, 119, 88, 96, 0, 'water', '', false) +
+            strip(x - 43, top, 86, 12) +
+            strip(x - 7, 8, 14, top - 8) +
+            (j !== 2 || show
+              ? r(x - 41, top + 12, 82, 104 - top, ['#dbab8a', '#9c4d2c', '#b87348'][j])
+              : label(x, 105, '?', edge, 18)) +
+            t(x, 141, ['压缩前', '刚压缩完', '重新平衡'][j], ink, 13)
+          )
+        }) +
+        proof(show, '看后两个时刻。光程不变，颜色仅表示浓度趋势', '压缩后 2NO₂ ⇌ N₂O₄ 正移，较刚压缩完时变浅')
+      )
+    }
+  )
+  read(
     'CA24b',
-    '反应前后 A 的投入和 C 的生成量，均以摩尔计',
-    ['实验 / mol', '甲', '乙'],
-    [
-      ['初始 A', '1.0', '2.0'],
-      ['初始 C', '0', '0'],
-      ['平衡 C', '0.60', '0.80'],
-    ]
+    '按一比一计量的可逆反应中，两次初始投料量不同，比较甲乙两组 A 的转化率',
+    '产物增多而原料投入更多，生成量与投料量之比从百分之六十降为百分之四十',
+    (show) => {
+      return (
+        rep(2, (j) => {
+          const y = 24 + j * 69,
+            w = 134 * (j + 1),
+            z = j ? 107.2 : 80.4
+          return (
+            t(27, y + 15, j ? '乙' : '甲', ink, 14) +
+            panel(54, y, w, 24, 'slate') +
+            (show
+              ? panel(54, y, z, 24, 'jade') + label(54 + z / 2, y + 17, j ? '40%' : '60%', ink, 14)
+              : label(54 + w / 2, y + 16, j ? '2 mol A' : '1 mol A', ink, 13)) +
+            t(135, y + 47, j ? '生成 C 0.80 mol' : '生成 C 0.60 mol', edge, 13)
+          )
+        }) +
+        proof(
+          show,
+          'A + B ⇌ C，开始没有 C，按各自的 A 投料量比较',
+          '甲为 0.60 ÷ 1 = 60%，乙为 0.80 ÷ 2 = 40%'
+        )
+      )
+    }
   )
 })()
 ;
@@ -94605,348 +101773,563 @@ const guideChem = (() => {
 'use strict'
 ;(() => {
   const {
-    t,
-    l,
-    b,
-    p,
-    g,
-    rep,
-    ellipse,
-    drop,
-    arrow,
     ink,
-    teal,
-    rust,
-    sky,
-    pale,
-    gray,
-    blue,
+    edge,
+    ivory,
     white,
-    warm,
-    lab,
-    split,
-    draw,
-    table,
+    teal,
+    fog,
+    ice,
+    blue,
+    brick,
+    sun,
+    plum,
+    rep,
+    p,
+    l,
+    o,
+    g,
+    r,
+    dot,
+    t,
+    label,
+    chip,
     dash,
-    guide,
-    ticks,
-    vector,
-    band,
-    flask,
-    solid,
-    jar,
-    bottle,
-    vol,
-    gas,
-    pile,
-    hinge,
-    pipette,
-  } = guideKit
-  draw(
+    arrow,
+    brace,
+    ball,
+    panel,
+  } = islandInk
+
+  const { face, meter } = benchInk
+  const { vessel, tube, conical, volumetric, sediment, burette, strip, glass, clear } = inkLab
+  const { ppt } = benchChem
+
+  const { read, proof, scaleLine } = studyInk
+
+  const { charge } = inkStation
+
+  const { node, aqua, vial, arrowNote, fraction, sign } = guideChem
+
+  read(
     'CA31a',
-    '碳酸钠水溶液电荷守恒式的两侧，系数未给',
-    () =>
-      band(24, 25, 127, 95, pale) +
-      band(184, 14, 155, 117, sky) +
-      t(87, 53, 'Na⁺') +
-      t(87, 77, '＋', gray, 12) +
-      t(87, 101, 'H⁺') +
-      t(167, 78, '＝') +
-      t(258, 56, '＋', gray, 12) +
-      t(258, 100, '＋', gray, 12) +
-      t(258, 34, 'HCO₃⁻') +
-      t(258, 78, '？ × CO₃²⁻', rust) +
-      t(258, 122, 'OH⁻') +
-      guide(180, 149, '按各离子浓度计'),
-    158
+    '列出碳酸钠水溶液的主要离子，按每个粒子携带的电荷量计数',
+    '每一个碳酸根带两个单位负电荷，电荷守恒式中碳酸根浓度的系数是二',
+    (show) => {
+      return (
+        rep(2, (j) => {
+          const x = 95 + j * 172
+          return (
+            face(x - 79, 11, 157, 132, 'slate', j ? ice : ivory) +
+            t(x, 34, j ? '负电荷' : '正电荷', j ? blue : brick, 14) +
+            (j ? ['OH⁻', 'HCO₃⁻', 'CO₃²⁻'] : ['Na⁺', 'H⁺'])
+              .map((ion, i) => {
+                const y = 59 + i * 33
+                return (
+                  t(x - 16, y + 4, ion, ink, 15) +
+                  (show ? rep(i === 2 ? 2 : 1, (k) => charge(x + 32 + 20 * k, y, !!j)) : '')
+                )
+              })
+              .join('')
+          )
+        }) +
+        proof(show, '按每个离子的电荷数比较，不按离子种类求和', '每个 CO₃²⁻ 带 2 个单位负电荷，浓度要乘 2')
+      )
+    }
   )
-  draw(
+  read(
     'CA31b',
-    '醋酸钠溶液中两种含碳物种共同构成初始的总浓度',
-    () =>
-      lab(79, 74, 'CH₃COONa', 127) +
-      guide(80, 111, '0.10 mol/L') +
-      rep(2, (i) => {
-        const y = 37 + i * 66
-        return (
-          arrow(147, 73, 209, y, gray) +
-          lab(277, y, i ? 'CH₃COO⁻' : 'CH₃COOH', 116, !!i) +
-          guide(277, y + 36, i ? '？ mol/L' : 'x mol/L')
+    '醋酸钠溶液中含碳物种只有醋酸和醋酸根，按物料守恒合并两种浓度',
+    '两种含碳粒子都含两个碳原子，两者浓度之和等于初始浓度，故醋酸根浓度是零点一减去 x',
+    (show) => {
+      return (
+        brace(41, 17, 319, '总浓度 0.10 mol/L', edge) +
+        panel(41, 54, 100, 43, 'ochre') +
+        panel(141, 54, 178, 43, 'jade') +
+        label(91, 81, 'CH₃COOH', ink, 14) +
+        label(230, 81, 'CH₃COO⁻', ink, 14) +
+        t(91, 128, 'x', brick, 17) +
+        t(230, 128, show ? '0.10 − x' : '?', teal, 17) +
+        proof(
+          show,
+          '只画含碳物种，分界位置示意，浓度用 mol/L',
+          '醋酸和醋酸根各含 2 个碳，总浓度为 0.10 mol/L'
         )
-      })
+      )
+    }
   )
-  draw(
+  read(
     'CA31c',
-    '弱酸盐水解体系中标出两种水离子的浓度，追踪 HA',
-    () =>
-      jar(179, 126, 220, 107, pale, 0.7) +
-      guide(180, 42, 'NaA 溶液') +
-      t(124, 78, 'c(H⁺)＝a') +
-      t(229, 78, 'c(OH⁻)＝b') +
-      t(180, 110, 'c(HA) ＝ ？', teal)
+    '电荷守恒式与钠、酸根的物料守恒式有共同的项，消去它们',
+    '消去钠离子和酸根，得到酸的浓度等于氢氧根浓度减去氢离子浓度',
+    (show) => {
+      return (
+        rep(2, (j) => {
+          const y = 39 + j * 69
+          return (
+            chip(11, y - 25, 338, 52, j ? ivory : ice) +
+            t(49, y + 5, j ? '物料' : '电荷', edge, 14) +
+            t(120, y + 5, 'c(Na⁺)', ink, 14) +
+            t(168, y + 5, '=', ink, 14) +
+            t(207, y + 5, 'c(A⁻)', ink, 14) +
+            t(289, y + 5, j ? '+ c(HA)' : '+ b − a', j ? teal : brick, 14) +
+            (show ? [120, 207].map((x) => l(x - 19, y + 8, x + 18, y - 8, brick, 2)).join('') : '')
+          )
+        }) + proof(show, '把 c(H⁺) 记为 a，c(OH⁻) 记为 b', '两式相减，公共项消去，c(HA) = b − a')
+      )
+    }
   )
-  draw(
+  read(
     'CA32a',
-    '一元弱酸电离平衡的初始浓度与常数，待求氢离子浓度',
-    () =>
-      t(180, 45, 'HA  ⇌  H⁺ ＋ A⁻', teal, 17) +
-      dash(30, 67, 330, 67) +
-      guide(98, 94, '初始 0.10 mol/L') +
-      guide(259, 94, 'Kₐ＝1.0×10⁻⁵') +
-      guide(180, 128, '小电离近似')
+    '初始浓度为零点一摩尔每升的一元弱酸电离，忽略水的电离，近似计算酸度',
+    '令氢离子浓度为 x，用小电离近似得 x 平方约等于十的负六次方，故 pH 约为三',
+    (show) => {
+      return (
+        rep(
+          3,
+          (j) =>
+            t(80 + 100 * j, 27, ['HA', 'H⁺', 'A⁻'][j], ink, 16) +
+            t(80 + 100 * j, 53, j ? 'x' : '0.10 − x', teal, 15)
+        ) +
+        t(130, 28, '⇌', edge, 16) +
+        t(230, 28, '+', edge, 16) +
+        fraction(94, 102, 'x²', show ? '0.10' : '0.10 − x', 104, ink) +
+        t(180, 106, show ? '≈' : '=', edge, 16) +
+        t(260, 107, '1.0 × 10⁻⁵', ink, 15) +
+        proof(show, '浓度用 mol/L，x 为电离的 HA 的浓度', 'x ≈ 10⁻³，电离约 1%，pH ≈ 3.0')
+      )
+    }
   )
-  draw(
+  read(
     'CA32b',
-    '用水稀释同种一元弱酸，比较两种溶液的氢离子浓度',
-    () =>
-      rep(2, (i) => {
-        const x = 83 + i * 194
-        return jar(x, 101, 81, 71, pale) + t(x, 80, 'HA') + guide(x, 128, i ? '0.0010 mol/L' : '0.10 mol/L')
-      }) +
-      vector(136, 64, 225, 64, '稀释', blue) +
-      guide(181, 89, 'c(H⁺) ？') +
-      guide(181, 148, '浓度对比，液体体积未按比例', gray),
-    159
+    '弱酸的初浓度变为原来的百分之一，小电离近似始终成立，比较氢离子浓度',
+    '氢离子浓度近似正比于弱酸初浓度的平方根，稀释一百倍后约为原来的十分之一',
+    (show) => {
+      return (
+        vessel(66, 119, 83, 73, 0.74, 'acid') +
+        vessel(281, 119, 118, 109, 0.83, 'acid') +
+        t(65, 142, '0.10 mol/L', ink, 14) +
+        t(281, 142, '0.0010 mol/L', ink, 14) +
+        sign(119, 67, 210, '加水', '稀释 100 倍') +
+        label(66, 94, 'c(H⁺)', ink, 14) +
+        label(283, 91, show ? '原来的 1/10' : 'c′(H⁺) ?', teal, 14) +
+        proof(show, '容器大小示意，始终用小电离近似比较浓度', 'c(H⁺) ≈ √(Kₐc₀)，变为原来的 √(1/100) = 1/10')
+      )
+    }
   )
-  draw(
+  read(
     'CA32c',
-    '同一溶液里给出的 pH 和弱酸常数，待求两种形态的平衡浓度比',
-    () =>
-      lab(83, 57, 'HA', 95) +
-      hinge(180, 64) +
-      lab(277, 57, 'A⁻ ＋ H⁺', 116, true) +
-      guide(81, 101, 'pKₐ＝5') +
-      guide(278, 101, 'pH＝6'),
-    130
+    '弱酸及其酸根共存，溶液的酸碱度和酸的电离常数已知，比较两种形态的量',
+    '酸根与弱酸的浓度比等于酸电离常数除以氢离子浓度，即十比一',
+    (show) => {
+      return (
+        t(180, 27, 'HA ⇌ H⁺ + A⁻', ink, 16) +
+        fraction(78, 79, 'c(A⁻)', 'c(HA)', 85, teal) +
+        t(141, 85, '=', edge, 17) +
+        fraction(205, 79, show ? '10⁻⁵' : 'Kₐ', show ? '10⁻⁶' : 'c(H⁺)', 83, ink) +
+        (show
+          ? t(297, 84, '= 10', brick, 17) +
+            rep(11, (j) => ball(53 + 25 * j, 131, 9, j === 10 ? 'ochre' : 'jade'))
+          : t(192, 137, 'pKₐ = 5，pH = 6', edge, 15)) +
+        proof(show, '先把 Kₐ 表达式中的浓度比单独写出来', '绿色为 A⁻，黄色为 HA，二者的浓度比为 10∶1')
+      )
+    }
   )
-  draw(
+  read(
     'CA32d',
-    '用给定温度下水的离子积判断中性点位置',
-    () =>
-      guide(174, 25, 'Kw＝1.0×10⁻¹²') +
-      ticks(42, 82, 252, 12, ink, 10) +
-      rep(7, (i) => guide(42 + i * 42, 109, 2 * i)) +
-      arrow(178.5, 61, 178.5, 81, rust) +
-      t(179, 54, 'pH＝6.5', rust) +
-      guide(324, 102, 'pH') +
-      guide(174, 138, '中性点 ？', teal)
+    '某温度水的离子积为十的负十二次方，用该温度的中性点判断溶液酸碱性',
+    '中性时氢离子与氢氧根浓度相等，中性点为六，样品六点五在碱性一侧',
+    (show) => {
+      return (
+        face(15, 10, 330, 132, 'slate', ivory) +
+        t(84, 37, 'Kw = 10⁻¹²', ink, 15) +
+        (show
+          ? r(37, 71, 144, 17, '#f6b399') +
+            r(181, 71, 144, 17, '#a1def2') +
+            l(181, 54, 181, 84, teal, 2.4) +
+            t(181, 129, '中性', teal, 13)
+          : '') +
+        scaleLine(37, 86, 288, 12, 2) +
+        rep(7, (j) => t(37 + 48 * j, 105, 3 + j, edge, 13)) +
+        arrow(205, 45, 205, 68, brick, 2.6) +
+        label(254, 40, 'pH 6.5', brick, 14) +
+        proof(show, '横轴为 pH，先确定该温度的中性点', '中性 pH = 12 ÷ 2 = 6，样品 pH ＞ 6，显碱性')
+      )
+    }
   )
-  draw(
+  read(
     'CA32e',
-    '同一杯盐酸中的氢离子来自溶质和水，pH 给出合计信息',
-    () =>
-      rep(2, (i) => {
-        const y = 36 + i * 70
-        return lab(75, y, i ? '水电离' : '盐酸', 104, !!i) + arrow(134, y, 211, 71, i ? rust : teal)
-      }) +
-      jar(275, 111, 100, 79, sky) +
-      t(275, 90, 'H⁺') +
-      guide(271, 135, 'pH＝2')
+    '稀盐酸中，氢离子有两种来源，氢氧根只来自水，追踪水电离出的氢离子',
+    '水电离产生的氢离子与氢氧根等量，按离子积求出氢氧根为十的负十二次方摩尔每升',
+    (show) => {
+      return (
+        vial(49, 128, '盐酸', 'acid', 64, 83) +
+        t(51, 26, 'pH = 2', ink, 14) +
+        t(163, 34, 'HCl', brick, 15) +
+        aqua(162, 105, 1.35) +
+        arrow(185, 34, 267, 34, brick) +
+        arrow(183, 92, 266, 42, teal) +
+        arrow(188, 113, 267, 113, teal) +
+        node(294, 34, 'H⁺', 20, 'clay') +
+        node(294, 113, 'OH⁻', 21, 'jade') +
+        (show ? label(233, 104, '10⁻¹²', teal, 13) + label(245, 84, '等量', edge, 13) : '') +
+        proof(show, '只看 H⁺ 和 OH⁻ 的来源，浓度单位 mol/L', '水贡献的 c(H⁺) = c(OH⁻) = 10⁻¹⁴ ÷ 10⁻² = 10⁻¹²')
+      )
+    }
   )
-  draw(
+  read(
     'CA32f',
-    '同浓度的酸和碱，分别取十毫升酸和二十毫升碱比较反应物的量',
-    () =>
-      rep(2, (i) => {
-        const x = 87 + i * 184
-        return (
-          jar(x, 114, 84, 86, i ? sky : warm, i ? 0.8 : 0.4) +
-          t(x, 102, i ? 'NaOH' : 'HCl') +
-          guide(x, 139, i ? '20 mL' : '10 mL')
-        )
-      }) +
-      t(177, 96, '＋') +
-      guide(178, 19, '均为 0.30 mol/L')
+    '二十五摄氏度时混合相同浓度的十毫升盐酸和二十毫升氢氧化钠，判断混合液酸碱度',
+    '碱过量三毫摩尔，除以三十毫升得到零点一摩尔每升，pH 为十三',
+    (show) => {
+      return (
+        rep(2, (j) => {
+          const y = 43 + j * 69
+          return (
+            t(57, y + 5, j ? '20 mL 碱' : '10 mL 酸', ink, 14) +
+            rep(
+              j ? 6 : 3,
+              (i) =>
+                panel(111 + 38 * i, y - 17, 35, 32, j ? 'azure' : 'clay') +
+                label(128 + 38 * i, y + 5, j ? 'OH⁻' : 'H⁺', ink, 13) +
+                (show && !j ? arrow(129 + 38 * i, y + 18, 129 + 38 * i, 93, edge) : '')
+            )
+          )
+        }) +
+        (show ? label(279, 70, '剩余 3 mmol', teal, 13) : '') +
+        proof(show, '每格为 1 mmol，先中和，再看溶液总体积', 'c(OH⁻) = 3 mmol ÷ 30 mL = 0.10 mol/L，pH = 13')
+      )
+    }
   )
-  draw(
+  read(
     'CA32g',
-    '在两次 pH 读数之间有细小变化，选择合适的测量工具',
-    () =>
-      ticks(45, 72, 270, 30, ink, 12) +
-      rep(7, (i) => guide(45 + 45 * i, 107, (5.4 + i * 0.05).toFixed(2))) +
-      guide(180, 28, '关注的 pH 区间') +
-      arrow(45, 50, 270, 50, teal) +
-      l(45, 45, 45, 60, teal, 1.2),
-    131
+    '需要区分五点四零和五点六五两个读数，对比广泛试纸与校准后的仪器',
+    '差别仅零点二五，广泛试纸的比色精度不够，宜用校准且精度合适的酸度计',
+    (show) => {
+      return (
+        face(13, 15, 145, 99, 'slate', ivory) +
+        rep(
+          4,
+          (j) =>
+            r(27 + 30 * j, 29, 26, 47, ['#ea9372', '#f3bb78', '#ede491', '#acd779'][j]) +
+            t(41 + 30 * j, 96, String(j + 4), ink, 13)
+        ) +
+        t(84, 139, '广泛 pH 试纸', edge, 13) +
+        meter(192, 14, 99, 'pH', show ? '5.65' : '5.40', 'azure') +
+        p('M292 37H321V64', edge, 3) +
+        vessel(298, 129, 78, 65, 0.57, 'water', '', false) +
+        strip(315, 55, 12, 58) +
+        label(229, 140, 'pH 计', ink, 14) +
+        proof(show, '从 pH 5.40 变化到 5.65，怎样跟踪细节？', '相差 0.25，选用经过校准、精度合适的 pH 计')
+      )
+    }
   )
-  draw(
+  read(
     'CA33a',
-    '一对共轭酸碱的电离常数和水解常数',
-    () =>
-      t(137, 41, 'HA ⇌ H⁺ ＋ A⁻') +
-      guide(275, 41, 'Kₐ＝10⁻⁵', teal) +
-      t(134, 85, 'A⁻ ＋ H₂O ⇌ HA ＋ OH⁻') +
-      guide(275, 85, 'Kₕ ＝ ？', rust) +
-      dash(28, 104, 327, 104) +
-      guide(180, 132, '25 ℃　水的离子积为 10⁻¹⁴')
+    '列出弱酸的电离平衡和酸根的水解平衡，考察两反应相加后的结果',
+    '电离常数和水解常数相乘等于水的离子积，水解常数为十的负九次方',
+    (show) => {
+      return (
+        rep(2, (j) => {
+          const y = 32 + 46 * j
+          return (
+            chip(11, y - 20, 338, 39, j ? ice : ivory) +
+            t(127, y + 5, j ? 'A⁻ + H₂O ⇌ HA + OH⁻' : 'HA ⇌ H⁺ + A⁻', ink, 15) +
+            t(277, y + 5, j ? (show ? 'Kh = 10⁻⁹' : 'Kh = ?') : 'Kₐ = 10⁻⁵', j ? teal : brick, 14)
+          )
+        }) +
+        l(29, 111, 332, 111, edge, 1.45) +
+        t(180, 138, show ? 'H₂O ⇌ H⁺ + OH⁻' : '两步相加，哪些粒子被消去？', ink, 15) +
+        proof(show, '25 ℃，Kw = 1.0 × 10⁻¹⁴', 'Kₐ × Kh = Kw，故 Kh = 10⁻¹⁴ ÷ 10⁻⁵ = 10⁻⁹')
+      )
+    }
   )
-  draw(
+  read(
     'CA33b',
-    '两性微粒既可以继续电离，也可以水解，比较对应常数',
-    () =>
-      lab(177, 73, 'HA⁻', 72) +
-      hinge(118, 79) +
-      hinge(238, 79) +
-      gas(60, 73, 'H₂A', pale, teal, 65, 37) +
-      gas(294, 73, 'A²⁻', warm, rust, 65, 37) +
-      guide(60, 27, 'Kₐ₁＝10⁻⁵') +
-      guide(296, 27, 'Kₐ₂＝10⁻¹¹') +
-      guide(178, 127, 'NaHA 溶液'),
-    140
+    '二元弱酸的酸式盐中酸式根既可给出质子又可接受质子，比较两个过程',
+    '水解常数十的负九次方大于二级电离常数十的负十一次方，水解占优，溶液显碱性',
+    (show) => {
+      return (
+        node(178, 74, 'HA⁻', 26, 'ochre') +
+        rep(2, (j) => {
+          const x = 44 + j * 271
+          return (
+            node(x, 74, j ? 'A²⁻' : 'H₂A', 21, j ? 'iris' : 'jade') +
+            arrowNote(j ? 213 : 144, 74, j ? 287 : 71, j ? '电离' : '水解', j ? brick : teal) +
+            t(j ? 261 : 97, 127, j ? 'Kₐ₂ = 10⁻¹¹' : show ? 'Kh = 10⁻⁹' : 'Kh = Kw/Kₐ₁', j ? brick : teal, 14)
+          )
+        }) +
+        proof(show, '同一 HA⁻ 的两种去向，分别比较对应常数', 'Kh ＞ Kₐ₂，水解占优，通常浓度下溶液显碱性')
+      )
+    }
   )
-  draw(
+
+  read(
     'CA33c',
-    '醋酸钠水解后，比较溶液中的钠离子和醋酸根浓度',
-    () =>
-      jar(180, 124, 237, 105, sky) +
-      t(180, 39, 'CH₃COONa 溶液') +
-      t(124, 83, 'Na⁺', blue) +
-      t(231, 83, 'CH₃COO⁻', blue) +
-      guide(177, 112, '少量 CH₃COOH')
+    '醋酸钠在水中电离，追踪少量醋酸根水解之后钠离子与醋酸根的数量关系',
+    '钠离子仍全部留在溶液，少数醋酸根转化成醋酸，所以钠离子浓度略大于醋酸根',
+    (show) => {
+      return (
+        t(180, 21, show ? '平衡后，水解部分已放大' : '先按完全电离计，暂不考虑水解', ink, 15) +
+        rep(2, (j) => {
+          const y = 55 + 52 * j
+          return (
+            t(61, y + 6, j ? 'CH₃COO⁻' : 'Na⁺', ink, 14) +
+            panel(109, y - 12, j && show ? 185 : 212, 24, j ? 'jade' : 'azure') +
+            (show && j
+              ? panel(294, y - 12, 27, 24, 'ochre') + label(291, 141, '少量变为醋酸', brick, 13)
+              : '')
+          )
+        }) +
+        proof(show, '考虑水解后，哪一种离子的浓度会减小？', 'c(Na⁺) = c(CH₃COO⁻) + c(CH₃COOH)')
+      )
+    }
   )
-  draw(
+  read(
     'CA33d',
-    '加水稀释后，比较盐的水解程度和溶液酸碱性',
-    () =>
-      jar(83, 119, 103, 74, sky) +
-      drop(83, 29) +
-      guide(120, 28, 'H₂O', blue) +
-      t(83, 98, 'Na₂CO₃') +
-      arrow(151, 86, 207, 49, gray) +
-      arrow(151, 86, 207, 112, gray) +
-      lab(273, 49, '水解程度 ？', 113) +
-      lab(273, 112, 'pH ？', 113, true)
+    '把碳酸钠溶液加水稀释，分别比较水解程度和 pH 的变化',
+    '加水使水解程度增大，但单位体积中的氢氧根浓度下降，pH 从碱性一侧接近七',
+    (show) => {
+      return (
+        vessel(61, 119, 76, 100, 0.51, 'water') +
+        vessel(305, 119, 76, 100, 0.89, 'water') +
+        arrowNote(113, 46, 252, '加水稀释', blue) +
+        label(180, 82, show ? '水解程度 ↑' : '水解程度？', teal, 15) +
+        label(180, 117, show ? 'pH ↓' : 'pH ？', brick, 15) +
+        t(60, 141, 'Na₂CO₃', ink, 14) +
+        t(307, 141, '25 ℃', ink, 14) +
+        proof(show, '一个看水解的比例，一个看溶液的碱性', '盐的水解比例增大，OH⁻ 浓度反而下降，pH 接近 7')
+      )
+    }
   )
-  draw(
+  read(
     'CA34a',
-    '氟化钙在水中建立沉淀溶解平衡，求摩尔溶解度',
-    () =>
-      jar(104, 119, 139, 88, sky) +
-      rep(6, (i) => b(52 + i * 17, 107 - 3 * (i % 2), 12, 10, white, gray, 1)) +
-      t(104, 78, 'Ca²⁺、F⁻') +
-      guide(106, 141, 'CaF₂ (s)') +
-      guide(266, 60, 'Kₛₚ＝4.0×10⁻¹²') +
-      lab(264, 101, 's ＝ ？', 93, true)
+    '氟化钙在纯水中达到沉淀溶解平衡，按化学式确定两种离子的浓度关系',
+    '钙离子浓度是摩尔溶解度，氟离子浓度是它的两倍，溶度积为溶解度立方的四倍',
+    (show) => {
+      return (
+        vessel(70, 129, 102, 98, 0.84, 'water', sediment(10, 95, 81, 16, white)) +
+        label(72, 87, 'CaF₂', ink, 15) +
+        t(234, 28, 'CaF₂(s) ⇌ Ca²⁺ + 2F⁻', ink, 16) +
+        node(188, 75, 'Ca²⁺', 22, 'iris') +
+        rep(2, (i) => node(259 + i * 47, 75, 'F⁻', 17, 'jade')) +
+        t(188, 129, 's', ink, 16) +
+        t(281, 129, show ? '2s' : '?', teal, 16) +
+        proof(show, 'Ksp = 4.0 × 10⁻¹²，用 s 表示两种离子的浓度', 'Ksp = s(2s)² = 4s³，s = 1.0 × 10⁻⁴ mol/L')
+      )
+    }
   )
-  draw(
+  read(
     'CA34b',
-    '等体积溶液混合，比较混合后的离子积与溶度积',
-    () =>
-      rep(2, (i) => {
-        const x = 72 + 216 * i
-        return jar(x, 105, 84, 70, sky) + t(x, 88, i ? 'NaCl' : 'AgNO₃') + guide(x, 128, '等体积 V')
-      }) +
-      arrow(125, 77, 161, 77) +
-      arrow(235, 77, 199, 77) +
-      t(180, 83, '？', rust) +
-      guide(178, 22, '原浓度均为 2×10⁻⁵ mol/L')
+    '等体积混合相同浓度的硝酸银和氯化钠溶液，判断是否会产生氯化银沉淀',
+    '两种离子浓度均减半，离子积为一乘十的负十次方，小于溶度积，没有沉淀',
+    (show) => {
+      return (
+        rep(2, (j) => {
+          const x = 53 + 94 * j
+          return (
+            vessel(x, 125, 80, 91, 0.4, 'water', '', false) +
+            label(x, 109, j ? 'Cl⁻' : 'Ag⁺', ink, 14) +
+            t(x, 144, 'V', ink, 14)
+          )
+        }) +
+        arrow(196, 83, 244, 83, teal) +
+        vessel(294, 125, 80, 91, 0.8, 'water', '', false) +
+        t(295, 144, '2V', ink, 14) +
+        t(103, 23, '各 2 × 10⁻⁵ mol/L', ink, 14) +
+        (show
+          ? label(295, 69, '混合后均为', blue, 13) + label(295, 98, '10⁻⁵ mol/L', blue, 13)
+          : label(295, 91, '沉淀？', edge, 14)) +
+        proof(show, '先算混合后、反应前的浓度，再比较 Q 和 Ksp', 'Q = 10⁻¹⁰ ＜ 1.8 × 10⁻¹⁰，不产生沉淀')
+      )
+    }
   )
-  table(
+  read(
     'CA34c',
-    '比较两种盐开始沉淀的临界条件',
-    ['加 X⁻', 'A⁺', 'B⁺'],
-    [
-      ['c₀ / (mol/L)', '0.0010', '0.10'],
-      ['对应固体', 'AX', 'BX'],
-      ['Kₛₚ', '10⁻¹⁰', '10⁻⁹'],
-    ]
+    '逐步加大阴离子浓度，比较两种一比一沉淀开始析出的临界浓度',
+    '按溶度积除以阳离子浓度求出临界值，乙盐需要的阴离子浓度更低，因此先析出',
+    (show) => {
+      return (
+        rep(2, (j) => {
+          const y = 39 + j * 67
+          return (
+            chip(12, y - 27, 336, 58, j && show ? fog : ivory) +
+            node(45, y, j ? 'B⁺' : 'A⁺', 20, j ? 'jade' : 'iris') +
+            fraction(125, y, j ? '10⁻⁹' : '10⁻¹⁰', j ? '0.10' : '0.0010', 92) +
+            t(194, y + 6, '=', edge, 15) +
+            t(243, y + 5, show ? (j ? '10⁻⁸' : '10⁻⁷') : '?', ink, 15) +
+            t(305, y + 5, show ? (j ? '先析出' : '后析出') : j ? 'BX' : 'AX', j ? teal : edge, 13)
+          )
+        }) +
+        proof(show, '临界 c(X⁻) = Ksp ÷ 阳离子浓度，单位 mol/L', 'BX 所需 c(X⁻) 更低，先达到饱和并开始沉淀')
+      )
+    }
   )
-  draw(
+  read(
     'CA34d',
-    '比较两种一比一型难溶盐的溶解和沉淀转化',
-    () =>
-      lab(85, 52, 'AX(s) ＋ Y⁻', 130) +
-      hinge(180, 59) +
-      lab(273, 52, 'AY(s) ＋ X⁻', 130, true) +
-      guide(86, 103, 'Kₛₚ(AX)＝10⁻⁸') +
-      guide(273, 103, 'Kₛₚ(AY)＝10⁻¹²'),
-    131
+    '一比一盐 AX 变为 AY，先让 AX 溶解，再让 AY 沉淀',
+    '第一步的常数为 AX 的溶度积，第二步为 AY 溶度积的倒数，相乘为一万',
+    (show) => {
+      return (
+        rep(2, (j) => {
+          const x = 51 + 256 * j
+          return (
+            tube(x, 119, 'water', 99, 42, 0.58, ppt(0.74, j ? '#ffdf84' : white)) +
+            t(x, 142, j ? 'AY(s)' : 'AX(s)', ink, 14)
+          )
+        }) +
+        node(179, 76, 'A⁺', 18, 'slate') +
+        sign(85, 76, 152, '溶解', show ? '10⁻⁸' : '', teal) +
+        sign(205, 76, 273, '沉淀', show ? '10¹²' : '', brick) +
+        t(180, 27, '加入 Y⁻，放出 X⁻', ink, 14) +
+        proof(show, '两种沉淀颜色只作区分，注意第二步的方向', 'AX 溶解，AY 析出，K = 10⁻⁸ × 10¹² = 10⁴')
+      )
+    }
   )
-  draw(
+  read(
     'CA35a',
-    '逐步沉淀金属离子，按残留浓度上限判断最低 pH',
-    () =>
-      jar(103, 123, 112, 81, pale) +
-      pile(103, 121, solid) +
-      guide(102, 91, 'M²⁺') +
-      guide(103, 143, 'M(OH)₂') +
-      drop(103, 35) +
-      guide(143, 28, 'OH⁻') +
-      guide(253, 62, '残留 M²⁺ 上限') +
-      lab(254, 96, '10⁻⁶ mol/L', 123, true),
-    155
+    '调节碱性以沉淀二价金属离子，让溶液中残留金属离子浓度不超过给定限值',
+    '临界时氢氧根浓度为十的负六次方摩尔每升，pOH 六，最低 pH 为八',
+    (show) => {
+      return (
+        vessel(77, 137, 110, 105, 0.8, 'water', sediment(7, 102, 95, 17, '#dde3da')) +
+        node(82, 82, 'M²⁺', 17, 'azure') +
+        label(78, 121, 'M(OH)₂', ink, 13) +
+        t(244, 32, 'Ksp = 10⁻¹⁸', ink, 14) +
+        t(247, 67, 'c(M²⁺) ≤ 10⁻⁶ mol/L', ink, 14) +
+        (show
+          ? label(243, 101, 'c²(OH⁻) ≥ 10⁻¹²', teal, 14) + label(244, 133, 'pOH ≤ 6', brick, 14)
+          : t(244, 114, '最低 pH ？', edge, 14)) +
+        proof(show, '25 ℃，按沉淀溶解平衡计算，不计其他反应', 'c(OH⁻) 至少为 10⁻⁶ mol/L，所以 pH 至少为 8')
+      )
+    }
   )
-  draw(
+  read(
     'CA35b',
-    '滴定管向弱酸中加入等浓度的碱，标出两份体积',
-    () =>
-      pipette(124, 68) +
-      drop(124, 81) +
-      flask(124, 147) +
-      guide(235, 41, 'NaOH　10.00 mL') +
-      guide(233, 122, 'HA　20.00 mL') +
-      guide(234, 147, 'pKₐ＝4.8'),
-    158
+    '用等浓度氢氧化钠滴定二十毫升一元弱酸，读出加入十毫升时的中和程度',
+    '加入量为恰好中和所需的一半，未反应的弱酸与生成的酸根几乎等量，所以 pH 约等于四点八',
+    (show) => {
+      return (
+        burette(49, 9, 70, 0.38, true, 'water', true) +
+        conical(49, 147, 'water', 0.78) +
+        t(226, 24, '滴入 NaOH 的体积 / mL', ink, 14) +
+        scaleLine(121, 69, 202, 20, 10) +
+        rep(3, (j) => t(121 + j * 101, 89, ['0', '10.00', '20.00'][j], edge, 13)) +
+        arrow(222, 33, 222, 60, brick) +
+        (show
+          ? rep(
+              2,
+              (j) =>
+                panel(118 + 103 * j, 105, 102, 29, j ? 'jade' : 'ochre') +
+                label(169 + 103 * j, 125, j ? 'A⁻' : 'HA', ink, 14)
+            )
+          : t(224, 124, 'HA 与 NaOH 等浓度', edge, 14)) +
+        proof(show, '弱酸原液 20.00 mL，判断箭头所指的滴定位置', '半中和时 c(A⁻) ≈ c(HA)，pH ≈ pKₐ = 4.8')
+      )
+    }
   )
-  draw(
+  read(
     'CA35c',
-    '从原试液准确分取一份，再用标准溶液滴定',
-    () =>
-      vol(64, 121, pale) +
-      guide(64, 145, '250.0 mL') +
-      vector(105, 71, 200, 71, '取 25.00 mL') +
-      t(150, 107, 'Fe²⁺') +
-      flask(252, 140, pale) +
-      pipette(252, 62) +
-      drop(252, 83, '#8652a1') +
-      guide(302, 22, 'KMnO₄') +
-      guide(310, 49, '20.00 mL'),
-    156
+    '原试液二百五十毫升，取二十五毫升用酸性高锰酸钾滴定，再推回原液',
+    '取出的样品含二价铁零点零零二摩尔，占整份的十分之一，所以原液有二价铁零点零二摩尔',
+    (show) => {
+      return (
+        volumetric(55, 121, 'ferrous', 0.93) +
+        t(53, 142, '250.0 mL', ink, 13) +
+        sign(92, 78, 174, '分取', '25.00 mL') +
+        burette(211, 8, 70, 0.25, true, 'perm') +
+        conical(211, 144, 'ferrous', 0.79) +
+        t(284, 30, 'MnO₄⁻', plum, 14) +
+        t(285, 61, '20.00 mL', ink, 14) +
+        t(285, 86, '0.0200 mol/L', ink, 13) +
+        (show ? label(126, 123, '占 1/10', teal, 13) + label(295, 123, '1 Mn 得 5e⁻', teal, 13) : '') +
+        proof(
+          show,
+          '先求分取试液中的 Fe²⁺，再按体积比例还原',
+          '原液 n(Fe²⁺) = 0.000400 × 5 × 10 = 0.0200 mol'
+        )
+      )
+    }
   )
-  draw(
+  const scale = (x, n, part) => {
+    const y = 25 + 9 * part
+    return g(
+      x,
+      0,
+      r(-33, 9, 66, 120, clear) +
+        r(-30, y, 60, 128 - y, '#bde3ed') +
+        p(`M-30 ${y - 9}Q0 ${y + 9} 30 ${y - 9}V${y}H-30Z`, 'none', 0, '#bde3ed') +
+        rep(2, (i) => l(i ? 31 : -31, 10, i ? 31 : -31, 129, glass, 2)) +
+        rep(12, (j) => l(31, 25 + 9 * j, 31 - (j % 5 ? 9 : 17), 25 + 9 * j, edge, 1.45)) +
+        rep(2, (j) => t(56, 30 + 90 * j, String(n + j), ink, 13)) +
+        p(`M-30 ${y - 9}Q0 ${y + 9} 30 ${y - 9}`, edge, 1.55) +
+        dash(-51, y, 36, y, brick, 1.4) +
+        dot(0, y, 3, brick)
+    )
+  }
+  read(
     'CA36a',
-    '滴定管局部放大，读数从上到下增大，比较初始和终点位置',
-    () =>
-      rep(2, (i) => {
-        const x = 91 + 176 * i,
-          y = 64 + 18 * i
-        return g(
-          x,
-          0,
-          b(-30, 16, 60, 97, white, ink, 1) +
-            p(`M-29 ${y - 8}Q0 ${y + 8} 29 ${y - 8}V112H-29Z`, blue, 1.15, sky) +
-            rep(11, (j) => l(-30, 19 + j * 9, -30 + (j % 5 ? 9 : 16), 19 + j * 9, gray, 1.2)) +
-            dash(0, y, 39, y, rust) +
-            guide(65, y + 5, i ? '20.70' : '0.50', rust) +
-            guide(-48, 24, i ? '20' : '0') +
-            guide(-48, 114, i ? '21' : '1') +
-            guide(0, 137, i ? '终点 / mL' : '初始 / mL')
-        )
-      }) + split()
+    '滴定管刻度向下增大，比较初读数和终点读数，体积单位为毫升',
+    '初读数零点五零、终读数二十点七零，用量二十点二零毫升，算得盐酸为零点一零一零摩尔每升',
+    (show) => {
+      return (
+        scale(76, 0, 5) +
+        scale(259, 20, 7) +
+        t(82, 149, show ? '0.50 mL' : '初读数', ink, 13) +
+        t(266, 149, show ? '20.70 mL' : '终点读数', ink, 13) +
+        proof(show, '刻度向下增大，读无色液体凹液面的最低点', '用量 20.20 mL，盐酸浓度为 0.1010 mol/L', 176)
+      )
+    },
+    195
   )
-  draw(
+  read(
     'CA36b',
-    '滴定管尖嘴放大，初读时有气泡，终点气泡消失',
-    () =>
-      rep(2, (i) =>
-        g(
-          88 + 183 * i,
-          0,
-          p('M-17 13V49L-7 70V110H7V70L17 49V13', ink, 1.5, sky) +
-            b(-24, 43, 48, 11, solid, ink, 1) +
-            (i ? '' : ellipse(0, 86, 6, 12, white, blue)) +
-            guide(0, 136, i ? '终点' : '初始')
-        )
-      ) + split()
+    '酸式滴定管的尖嘴起初有气泡，滴定结束时尖嘴中充满液体',
+    '读数差包括填补气泡的液体，实际到达锥形瓶的酸较少，导致算出的碱浓度偏高',
+    (show) => {
+      return (
+        rep(2, (j) => {
+          const x = 81 + j * 195
+          return (
+            strip(x - 16, 7, 32, 63) +
+            r(x - 12, 5, 24, 57, ice) +
+            strip(x - 29, 38, 58, 15, 'slate') +
+            o(x, 46, 11, sun, edge, 1.6) +
+            p(`M${x - 11} 58v23l6 15v13h10V96l6 -15V58`, edge, 2, ice) +
+            (!j ? o(x, 81, 7.5, white, blue, 1.5) : '') +
+            label(x, 138, !j ? '初读时' : '终点时', edge, 13)
+          )
+        }) +
+        arrowNote(124, 73, 232, '滴定', teal) +
+        (show ? label(178, 110, '先填满尖嘴', brick, 13) : '') +
+        proof(show, '同一支酸式滴定管的尖嘴，留意气泡变化', '读数差比滴入瓶中的体积大，测得碱浓度偏高')
+      )
+    }
   )
-  draw(
+  read(
     'CA36c',
-    '要保持氯化铁溶液澄清，加入少量酸且不引入新阴离子',
-    () =>
-      bottle(100, 122, 'FeCl₃', '#f9dc95') +
-      vector(243, 46, 157, 46, '少量酸 ？', rust) +
-      guide(246, 87, '保持澄清') +
-      guide(241, 116, '不引入新阴离子')
+    '要减少氯化铁水解，同时不增加新的阴离子，选合适的酸',
+    '加盐酸引入的氢离子抑制三价铁水解，氯离子原本就在溶液中',
+    (show) => {
+      return (
+        vial(77, 131, 'FeCl₃', '#ffdd98', 99, 110, 'sand') +
+        (show ? label(241, 24, '加入盐酸', brick, 14) : label(240, 24, '加入哪种酸？', ink, 14)) +
+        rep(2, (j) => {
+          const y = 62 + j * 54
+          return (
+            arrow(184, y, 137, y, teal) +
+            label(
+              253,
+              y + 5,
+              show ? (j ? 'Cl⁻ 原本就有' : 'H⁺ 抑制水解') : j ? '不引入新阴离子' : '抑制水解',
+              j ? blue : brick,
+              14
+            )
+          )
+        }) +
+        proof(show, '同一种试剂要同时满足两项条件', '选择盐酸，既抑制 Fe³⁺ 水解，又不引入新阴离子')
+      )
+    }
   )
 })()
 ;
@@ -100073,10 +107456,16 @@ handlers.applyBackup = () => {
       const width = holder.getBoundingClientRect().width
       if (width <= available + 1) continue
       const ratio = (available - 2) / width
-      if (ratio >= 0.72) scales.push([holder, ratio])
+      if (ratio >= 0.72) scales.push([holder, ratio, available])
       else marks.push(holder)
     }
     for (const [holder, ratio] of scales) holder.style.fontSize = (ratio * 0.99).toFixed(3) + 'em'
+    // Some CJK fallback glyphs have fixed minimum sizes. A proportional
+    // font-size change alone cannot guarantee a fit on narrow screens.
+    // Measure only the scaled formulas, in a separate read pass.
+    for (const [holder, , available] of scales) {
+      if (holder.getBoundingClientRect().width > available + 1) marks.push(holder)
+    }
     for (const holder of marks) holder.classList.add('math-scroll')
   }
 

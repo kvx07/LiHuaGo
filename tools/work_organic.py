@@ -17,7 +17,7 @@ from worked_figures import TRIAL
 
 TOPICS = r"""prefixes=>{
  const topics=Object.keys(bySkill).filter(k=>/^C(1[6-9]|2[0-5])-/.test(k)&&
-   (!prefixes.length||prefixes.some(p=>k.startsWith(p)))&&fieldFigures[k]).sort()
+   (!prefixes.length||prefixes.some(p=>k.startsWith(p)))).sort()
  const exercises=[],frames=[]
  for(const id of topics){
    const f=fieldFigures[id],q=Object.values(questions).filter(q=>q.s.id===id)

@@ -2,12 +2,12 @@
 // __PRECACHE__ contains only same-origin static assets. Progress and file imports
 // never enter Cache Storage. Install succeeds after the whole release verifies.
 const source = {
-  "version": "2060f7aed1ac3998",
+  "version": "2ec5a8a0878b833f",
   "files": {
-    "dist-site/curriculum.js?v=8363e95a6e0a4d": "sha256-g2PpWm4KTREcDzlvyu/9CBv4Q3XHS3qMcTypnTTmk2s=",
-    "dist-site/sources.js?v=336553d2908474": "sha256-M2VT0pCEdJ3OeoSVMEDaAWM34CVtO3UBiAAd5EGP04E=",
+    "dist-site/curriculum.js?v=c4510823191438": "sha256-xFEIIxkUOGSyN3GxmYeOrP0/bMGekqxS4SYKjfCIOeY=",
+    "dist-site/sources.js?v=eb33a26d9fe38a": "sha256-6zOibZ/jii7LKAo9Dlw3HjEF0rc/cP0XWb/Btskd6c0=",
     "dist-site/instruments.js?v=f224f10e740e39": "sha256-8iTxDnQOOTqGFnSQVxWgtFkn9DUDKxQUfBCxHcKj5NA=",
-    "dist-site/island.js?v=e21d6304b7c306": "sha256-4h1jBLfDBsNVziMGGkjKlPe/kA+pyUHaC6clmuM+5AY=",
+    "dist-site/island.js?v=a14bb1c63b7687": "sha256-oUuxxjt2h5OUFCwiJp6OjWsI9wrXq99gTb+tKJVsVDU=",
     "dist-site/layout.css?v=39125f1c0c2edf": "sha256-ORJfHAwu37Jqo8shJQh5HIJ05TX/e3yJ2q0+BO79vYo=",
     "dist-site/lighthouse-192.png": "sha256-V90lsXUT2ob37zb8E1GxieljETRLPxWtEInzXEzPWhQ=",
     "dist-site/lighthouse-512.png": "sha256-MUZHRQLliyeP+8XOhRTfWIL5CRy2LqpMRxM7EwVPnXM=",
@@ -59,25 +59,73 @@ const source = {
     "vendor/katex/katex.min.css": "sha256-AlDsZJcd6Vi4jgzjLxwq7fjpvCbIjRalWV6cuAw7b7E=",
     "vendor/katex/katex.min.js": "sha256-+hQEmLjPyDAsvl58sb28H5Urw4s/oljt4J5z7b+adLw=",
     "vendor/katex/mhchem.min.js": "sha256-qvIBRcC47NRQzPbrDOvs4vd9jmoCww0pHyjBFntXst8=",
-    "./": "sha256-AQwCalURQQyZUgp8CdXerAKOeu6ca17nj5nG0icO+yo="
+    "./": "sha256-rMl1xC9bawXZJRAdfNY6I/nRZedBxDBGoPUmOFTRUXc="
   }
 }
 const root = self.registration.scope
 const prefix = 'lihuago:' + new URL(root).pathname + ':'
 const name = prefix + source.version
 const paths = new Map(Object.entries(source.files).map(([url, sri]) => [new URL(url, root).href, sri]))
+// A previous release may already have the exact same teaching bundles or fonts.
+// Recheck the response bytes against the *new* release before reusing them.
+async function verifiedCopy(cache, previous, href, integrity) {
+  if (!previous || href === root) return false
+  try {
+    const response = await caches.match(href, { cacheName: previous })
+    if (!response?.ok || response.url !== href || response.type !== 'basic') return false
+    const bytes = await response.clone().arrayBuffer()
+    const hash = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes))
+    if ('sha256-' + btoa(String.fromCharCode(...hash)) !== integrity) return false
+    await cache.put(href, response)
+    return true
+  } catch {
+    return false
+  }
+}
+async function storeAsset(cache, previous, [href, integrity]) {
+  if (await verifiedCopy(cache, previous, href, integrity)) return
+  for (const delay of [0, 350, 1400]) {
+    if (delay) await new Promise((resolve) => setTimeout(resolve, delay))
+    try {
+      // First reuse the HTTP cache populated by the initial page load where
+      // possible. Bypass stale CDN/browser entries on a retry.
+      await cache.add(
+        new Request(href, {
+          integrity,
+          cache: delay || href === root ? 'reload' : 'default',
+          credentials: 'same-origin',
+        })
+      )
+      return
+    } catch (e) {
+      if (delay === 1400 || e.name === 'QuotaExceededError') throw e
+    }
+  }
+}
 self.addEventListener('install', (event) => {
   event.waitUntil(
     (async () => {
+      const previous = (await caches.keys()).find((key) => key.startsWith(prefix) && key !== name)
       const cache = await caches.open(name)
-      const requests = [...paths].map(
-        ([href, integrity]) => new Request(href, { integrity, cache: 'reload', credentials: 'same-origin' })
-      )
-      try {
-        await cache.addAll(requests)
-      } catch (e) {
+      const queue = paths.entries()
+      let failure
+      async function lane() {
+        while (!failure) {
+          const item = queue.next()
+          if (item.done) return
+          try {
+            await storeAsset(cache, previous, item.value)
+          } catch (error) {
+            failure = error
+          }
+        }
+      }
+      // Finish in-flight writes before discarding an incomplete release. The
+      // activated worker keeps serving its named cache throughout this step.
+      await Promise.all(Array.from({ length: 5 }, lane))
+      if (failure) {
         await caches.delete(name)
-        throw e
+        throw failure
       }
       await self.skipWaiting()
     })()

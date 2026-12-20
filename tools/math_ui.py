@@ -237,7 +237,7 @@ def run(browser, url):
     page_widths = [320, 360, 375, 390, 540, 768, 1024, 1440]
     for width in page_widths:
         page.set_viewport_size({"width": width, "height": 900})
-        for route in ["handbook/P/" + dynamic[0]["id"], "lesson/" + lesson_samples[0]["id"], "lesson/" + lesson_samples[-1]["id"]]:
+        for route in ["handbook/C/CA21f", "handbook/P/" + dynamic[0]["id"], "lesson/" + lesson_samples[0]["id"], "lesson/" + lesson_samples[-1]["id"]]:
             jumped(route)
             result = js(
                 """()=>({

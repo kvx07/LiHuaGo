@@ -13,6 +13,16 @@ from playwright.sync_api import sync_playwright
 from exercise_all import DOCS
 
 class Handler(SimpleHTTPRequestHandler):
+    def do_GET(self):
+        # Only the worker fetches the font licence. Simulate a transient CDN
+        # failure on one file without interfering with the page's own load.
+        if getattr(self.server,'test_blip',False) and self.path.endswith('/fusion-pixel/OFL.txt'):
+            self.server.blip_count+=1
+            if self.server.blip_count==1:
+                self.send_error(503,'Transient test failure')
+                return
+        return super().do_GET()
+
     def log_message(self,*args):
         if os.getenv('OFFLINE_TRACE'):
             print('server',self.path,args,flush=True)
@@ -56,7 +66,15 @@ def run(browser,url,paths=None):
     version=pg.locator('meta[name=island-release]').get_attribute('content')
     if paths is None:
         assert version in (DOCS/'index.html').read_text()
-    pg.wait_for_function("offline.state()==='active'&&navigator.serviceWorker.controller")
+    try:
+        pg.wait_for_function("offline.state()==='active'&&navigator.serviceWorker.controller",timeout=60000 if paths is None else 20000)
+    except Exception:
+        print(js("""async()=>{
+          const reg=await navigator.serviceWorker.getRegistration()
+          return {state:offline.state(),worker:reg?.active?.state,install:reg?.installing?.state,
+             build:document.querySelector('meta[name=island-release]')?.content,caches:await caches.keys()}
+        }"""),errors[:3],flush=True)
+        raise
     assert js("route==='lesson'&&args[0]==='P14-2'&&document.querySelector('#probeBody').childElementCount>0")
     used=js("""async ()=>{
        const names=(await caches.keys()).filter(x=>x.startsWith('lihuago:'))
@@ -143,7 +161,11 @@ if __name__=='__main__':
                 run(browser,sys.argv[1])
             else:
                 server,url,paths=serve(folder)
+                server.test_blip=True
+                server.blip_count=0
                 run(browser,url,paths)
+                assert server.blip_count==2,server.blip_count
+                print('PASS interrupted asset retried once, verified copy reused across upgrades.')
         finally:
             browser.close()
             if server:
