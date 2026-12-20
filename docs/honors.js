@@ -177,9 +177,9 @@ function honorTile(row, stats, plan) {
     : `${count} / ${total}`
   return `<article class="honor-item${earned ? ' unlocked' : ''}${pinned ? ' pinned' : ''}">
       <div class="honor-mark">${honorCrest(index, earned, 52)}
-       <div><h3>${esc(title)}</h3><small>${earned ? icon('check', 14) : ''}${state}</small></div>
+       <div><h3>${esc(title)}${honorLevelText(row) ? ' · ' + honorLevelText(row) : ''}</h3><small>${earned ? icon('check', 14) : ''}${state}</small></div>
       </div>
-      <p>${esc(desc)}</p>
+      <p>${esc(desc)}${honorLevelText(row) && honorLevel(row) < 3 ? ' 再完成 ' + ((honorLevel(row) === 1 ? 5 : 12) - count) + ' 个不同' + (index === 3 ? '题目' : '考点') + '即可升级。' : ''}</p>
       <div class="honor-actions">
        ${
          earned
@@ -219,4 +219,37 @@ pages.honors = () => {
       </div>
       <div class="honor-list">${stats.medals.map((r) => honorTile(r, stats, plan)).join('')}</div>`
   paintHonor(stats)
+}
+// Levels count different tasks. Replaying the same fast question never
+// increases one, and a later miss never erases an earlier achievement.
+function honorLevel(row) {
+  if (!row.earned) return 0
+  return [2, 3, 8].includes(row.index) ? 1 + Number(row.count >= 5) + Number(row.count >= 12) : 1
+}
+function honorLevelText(row) {
+  return [2, 3, 8].includes(row.index) && row.earned ? ['', '初阶', '进阶', '精通'][honorLevel(row)] : ''
+}
+function achievementBefore() {
+  const stats = honorStats()
+  return { levels: stats.medals.map(honorLevel), rank: stats.rank, light: portLevel(bySkill['C06-2']) }
+}
+function studyAchievement(previous, topic) {
+  if (!previous) return ''
+  const stats = honorStats()
+  const titles = []
+  const level = portLevel(bySkill['C06-2'])
+  if (level > previous.light)
+    titles.push(
+      ['', '电路接通，港口亮起引航灯', '四阶独立通过，灯塔恢复巡航', '完成迁移，灯塔照亮远航线'][level]
+    )
+  const gained = stats.medals.filter((row) => honorLevel(row) > previous.levels[row.index])
+  for (const row of gained) {
+    const level = honorLevelText(row)
+    titles.push(row.title + (level ? ' · ' + level : ''))
+  }
+  if (stats.rank !== previous.rank) titles.push('晋升为' + stats.rank)
+  if (!titles.length) return ''
+  const art = gained.length ? honorCrest(gained[0].index, true, 29) : pixelArt('beacon', 30)
+  const info = gained[0]?.desc || (level > previous.light ? '回到学习台查看修复后的海岸。' : topic.name)
+  return `<div class="earned-now" role="status">${art}<div><b>${esc(titles.join('　'))}</b><small>${esc(info)}</small></div></div>`
 }

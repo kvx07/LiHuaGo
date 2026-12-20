@@ -51,7 +51,9 @@ function questSession(s, n, block, i) {
   arrange()
   save()
   const shape = () => (written ? '纸笔自评' : options ? '单项选择' : '数值填空')
-  let clockId, started
+  let clockId,
+    started,
+    milestone = ''
   function seconds() {
     return Math.max(
       0,
@@ -94,12 +96,15 @@ function questSession(s, n, block, i) {
           const ok = reviewing() && a === gradeKey,
             err = row.result && chosen && a !== gradeKey
           const tone = ok ? 'right' : err ? 'wrong' : chosen ? 'selected' : ''
-          return cmd(
+          const pick = cmd(
             'pick' + j,
             `<b>${letter}</b><span>${esc(options[a])}</span>${ok ? icon('check', 18) : err ? icon('x', 17) : ''}`,
             'quest-choice ' + tone,
             `aria-pressed="${chosen}" aria-keyshortcuts="${letter} ${j + 1}"${!editable() ? ' disabled' : ''}`
           )
+          if (!editable() || n < 5) return pick
+          const excluded = !!row.excluded?.includes(a)
+          return `<div class="quest-option${excluded ? ' ruled' : ''}">${pick}${cmd('omit' + j, icon('strike', 17), 'quest-strike', `aria-label="划去或恢复选项 ${letter}" aria-pressed="${excluded}" aria-keyshortcuts="Shift+${letter}" title="排除选项 · Shift+${letter}"`)}</div>`
         })
         .join('')}</div>`
     if (written) {
@@ -169,19 +174,21 @@ function questSession(s, n, block, i) {
       reviewing() && numeric
         ? `<div class="quest-number-key">参考值　<b>${esc(step.answer)} ${esc(unit)}</b></div>`
         : ''
+    const correction = q && row.result === 'wrong' ? answerGuide(q, row) : ''
     const reason =
-      typeof explain === 'string' && explain !== explanation
+      correction ||
+      (typeof explain === 'string' && explain !== explanation
         ? explain
         : !reviewing()
           ? numeric
             ? '核对题目要求的单位，检查是否把中间量当成了结果。'
             : '先回到题干，核对你用到的条件。'
-          : ''
+          : '')
     return `<div role="status" class="quest-feedback ${success ? 'success' : 'rethink'}" id="questFeedback" tabindex="-1">
         <b>${icon(success ? 'check' : 'bulb', 17)}${verdict}</b>${fixed}
         ${reason ? `<p>${esc(reason)}</p>` : ''}
         ${reviewing() && explanation ? `<p>${esc(explanation)}</p>` : ''}
-      </div>`
+      </div>${q && reviewing() ? answerGuide(q, row) : ''}`
   }
   function footer() {
     const back = cmd('retry', icon('repeat', 15) + '独立重做', 'text')
@@ -203,6 +210,22 @@ function questSession(s, n, block, i) {
               tail ? '补练第 ' + (remedial + 1) + ' 题' : n === 7 ? '变式迁移' : '下一题',
               'go:' + tripRoute(s, n, tail ? remedial : i + 1, block.key)
             )
+    if (n >= 6 && (row.help || row.result === 'shown') && !(tail && remedial === i)) {
+      const nextIndex = tail ? remedial : i + 1
+      const skip =
+        nextIndex >= 0
+          ? btn(
+              '稍后重做，先到下一题' + icon('right', 15),
+              'go:' + tripRoute(s, n, nextIndex, block.key),
+              'text'
+            )
+          : stationAction(s, n)
+      return (
+        `<div class="quest-response">${cmd('retry', icon('repeat', 16) + '遮住解法重做', 'btn primary')}${skip}</div>` +
+        (q && !won(q) ? correction(q) : '') +
+        (n === 7 && tail ? examDebrief(s, block) : '')
+      )
+    }
     const alternative =
       tail && remedial === i
         ? n < 7
@@ -221,13 +244,19 @@ function questSession(s, n, block, i) {
     $('questField')?.focus()
   }
   function responseHTML() {
-    const extra = n === 6 ? star(q) : ''
+    const extra = (n >= 5 ? flowPadButton() : '') + (q ? star(q) : '')
+    const assisted =
+      row.help && !row.result && n >= 5
+        ? '<p class="quest-aid">' +
+          (row.reference ? '已查阅讲解' : row.hints ? '已用提示' : '订正中') +
+          '，本次记为辅助练习。答完后可独立重做。</p>'
+        : ''
     const name = n === 7 ? step.caption : shape()
     return `<div class="quest-type"><small>${esc(name)}</small><span class="spacer"></span>
        ${mode === 'sprint' ? `<span class="quest-timer">${icon('time', 15)}<span id="questClock">${elapsed(seconds())}</span></span>` : ''}${extra}</div>
        <h3 tabindex="-1" id="questPrompt">${esc(step.prompt)}</h3>
-       ${input()}<p role="alert" id="questError"></p>
-       ${readAhead()}${feedback()}${footer()}`
+       ${input()}${assisted}<p role="alert" id="questError"></p>
+       ${readAhead()}${feedback()}${milestone}${footer()}${coachAction(s, n, i, row)}`
   }
   function revealFocus(id) {
     const target = $(id)
@@ -255,6 +284,7 @@ function questSession(s, n, block, i) {
     const help = !!row.help
     const solo = ok && !help
     const logged = row.result === 'wrong'
+    const before = n >= 6 && solo && !logged ? achievementBefore() : null
     const result = ok ? 'correct' : skipped || assess ? 'shown' : 'wrong'
     if (!logged) {
       row.day = today()
@@ -278,6 +308,7 @@ function questSession(s, n, block, i) {
         if (v.paper.drill && v.paper.variant) v.passedPaper = block.key
       }
     }
+    milestone = studyAchievement(before, s)
     row.result = result
     if (skipped) row.revealed = true
     save()
@@ -304,12 +335,17 @@ function questSession(s, n, block, i) {
   }
   function retry(adjust) {
     pause()
+    milestone = ''
     delete row.result
     row.time = 0
     if (adjust) row.help = true
     else {
       row.help = false
       row.hints = 0
+      delete row.reference
+      delete row.excluded
+      delete row.pad
+      delete row.revealed
       delete row.order
       arrange()
     }
@@ -328,20 +364,41 @@ function questSession(s, n, block, i) {
   }
   function choose(j) {
     if (!editable() || !options || row.order[j] == null) return
-    row.value = row.order[j]
+    const a = row.order[j]
+    if (row.excluded) row.excluded = row.excluded.filter((index) => index !== a)
+    row.value = a
     save()
     node.querySelectorAll('.quest-choice').forEach((el, k) => {
+      if (k === j && el.parentElement.classList.contains('quest-option')) {
+        el.parentElement.classList.remove('ruled')
+        el.nextElementSibling.setAttribute('aria-pressed', 'false')
+      }
       el.classList.toggle('selected', k === j)
       el.setAttribute('aria-pressed', String(k === j))
     })
     node.querySelector('[data-quest="answer"]').disabled = false
     harborSound.play('tap')
   }
+  function omit(j) {
+    if (n < 5 || !editable() || !options || row.order[j] == null) return
+    const a = row.order[j]
+    const old = row.excluded || []
+    if (row.value === a) delete row.value
+    row.excluded = old.includes(a) ? old.filter((index) => index !== a) : [...old, a]
+    const target = node.querySelectorAll('.quest-option')[j]
+    target.classList.toggle('ruled', row.excluded.includes(a))
+    target.firstElementChild.setAttribute('aria-pressed', 'false')
+    target.firstElementChild.classList.remove('selected')
+    target.lastElementChild.setAttribute('aria-pressed', String(row.excluded.includes(a)))
+    node.querySelector('[data-quest="answer"]').disabled = !answered()
+    save()
+  }
   function click(e) {
     const b = e.target.closest('[data-quest]')
     if (!b || b.disabled) return
     const name = b.dataset.quest
     if (name.startsWith('pick')) choose(+name.slice(4))
+    else if (name.startsWith('omit')) omit(+name.slice(4))
     else if (name === 'answer') answer()
     else if (name === 'assess' && row.result === 'grading') note(grade(q, row.points), false, true)
     else if (name === 'retry') retry(false)
@@ -377,7 +434,8 @@ function questSession(s, n, block, i) {
       answer()
     } else if (!typing && options && editable() && /^[1-8a-h]$/i.test(e.key)) {
       e.preventDefault()
-      choose(
+      const changeSelection = e.shiftKey && n >= 5 ? omit : choose
+      changeSelection(
         'ABCDEFGH'.indexOf(e.key.toUpperCase()) < 0 ? +e.key - 1 : 'ABCDEFGH'.indexOf(e.key.toUpperCase())
       )
     } else if (

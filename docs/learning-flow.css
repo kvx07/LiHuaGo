@@ -1,0 +1,325 @@
+.study-return {
+  display: flex;
+  gap: 16px;
+  align-items: center;
+  color: var(--muted);
+  font-size: 14px;
+  padding: 0 0 12px;
+  border-bottom: 1px solid var(--line);
+  margin-bottom: 20px;
+}
+.study-return button {
+  flex-shrink: 0;
+}
+.study-return span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.quest-option {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 42px;
+  position: relative;
+}
+.quest-option .quest-choice {
+  grid-area: 1/1/2/-1;
+  padding-right: 49px;
+}
+.quest-strike {
+  grid-area: 1/2;
+  align-self: center;
+  display: grid;
+  place-items: center;
+  height: 44px;
+  z-index: 1;
+  color: var(--muted);
+  border-radius: 6px;
+}
+.quest-strike:hover,
+.quest-strike:focus-visible {
+  color: var(--accent);
+  background-color: var(--light);
+}
+.quest-option.ruled .quest-choice span {
+  text-decoration: line-through;
+  color: var(--muted);
+}
+.quest-option.ruled .quest-strike {
+  color: var(--warm);
+}
+.quest-aid {
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.65;
+  margin: 14px 0 0;
+}
+.quest-type .pad-open {
+  font-size: 13px;
+  flex-shrink: 0;
+  gap: 5px;
+}
+@media (max-width: 470px) {
+  .quest-type {
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+  .quest-type > .spacer {
+    flex: 1;
+  }
+  .study-return {
+    margin-bottom: 10px;
+    gap: 10px;
+    font-size: 13px;
+  }
+}
+.study-budget {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--muted);
+  margin: 16px 0;
+  font-weight: 500;
+  font-size: 14px;
+}
+.study-budget select {
+  margin-left: auto;
+  width: auto;
+  min-width: 105px;
+}
+#rangePreview .range-reason {
+  margin: 4px 0 8px;
+  font-size: 14px;
+  line-height: 1.7;
+  color: var(--muted);
+}
+.harbor-links .island-story {
+  gap: 6px;
+}
+@media (max-width: 530px) {
+  .harbor-links .island-story svg {
+    display: none;
+  }
+  .harbor-links:has(.island-story) {
+    gap: 7px;
+    justify-content: space-between;
+  }
+  .harbor-links:has(.island-story) .spacer {
+    display: none;
+  }
+  .harbor-links:has(.island-story) .text {
+    gap: 4px;
+    padding-inline: 0;
+    font-size: 13px;
+  }
+  .harbor-links:has(.island-story) .harbor-owner > svg:last-child {
+    display: none;
+  }
+}
+@media (max-width: 370px) {
+  .harbor-links:has(.island-story) .harbor-owner span,
+  .harbor-links:has(.island-story) .text small {
+    display: none;
+  }
+}
+
+.daily-quantity:has([data-act='dailyCount:0']) {
+  grid-template-columns: 1.3fr repeat(3, 1fr);
+}
+@media (max-width: 400px) {
+  .daily-quantity button {
+    font-size: 13px;
+  }
+}
+
+.challenge-shortcut {
+  margin-top: 10px;
+  text-align: right;
+}
+.challenge-shortcut button {
+  font-size: 13px;
+}
+.quest-revisit,
+.first-move {
+  border-top: 1px solid var(--line);
+  padding-top: 14px;
+  margin-top: 18px;
+  font-size: 15px;
+}
+.quest-revisit .text {
+  margin-right: 18px;
+  font-size: 14px;
+}
+.quest-revisit p,
+.first-move p {
+  margin: 0 0 10px;
+  line-height: 1.78;
+}
+.first-move h3,
+.first-move summary {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  font-size: 15px;
+  color: var(--accent);
+  margin: 0 0 8px;
+}
+.first-move summary {
+  cursor: pointer;
+  font-size: 14px;
+  list-style: none;
+}
+.first-move details[open] summary svg {
+  transform: rotate(180deg);
+}
+.quest-tutor .other-errors {
+  font-size: 14px;
+}
+.quest-tutor .other-errors dt,
+.quest-tutor .other-errors dd {
+  overflow-wrap: anywhere;
+}
+.quest-tutor .answer-guidance p {
+  margin-bottom: 0;
+}
+.quest-tutor .quest-revisit .text:last-child {
+  margin-right: 0;
+}
+.earned-now {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: var(--deep);
+  margin: 14px 0 0;
+  border: 1px solid var(--line);
+  background: var(--light);
+  border-radius: 9px;
+  padding: 12px 14px;
+  text-align: left;
+  font-size: 15px;
+  line-height: 1.55;
+}
+.earned-now > :first-child {
+  flex: none;
+}
+.earned-now small {
+  display: block;
+  font-size: 13px;
+  margin-top: 3px;
+  color: #425f5b;
+}
+
+/* The setting changes the coast and surrounding materials. Scientific
+   drawings and experiment colour indications keep their own palette. */
+#styleForm .shore-picker div {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+.shore-picker button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  padding: 7px 3px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  font-size: 14px;
+  line-height: 1.35;
+}
+.shore-picker button svg {
+  border-radius: 3px;
+  display: block;
+}
+.shore-picker button[aria-pressed='true'] {
+  box-shadow: inset 0 0 0 1px var(--accent);
+  border-color: var(--accent);
+  background: var(--light);
+  color: var(--accent);
+  font-weight: 650;
+}
+.shore-picker button:hover {
+  border-color: var(--accent);
+}
+[data-season='christmas'] {
+  --paper: #f2f6f7;
+  --accent: #11645b;
+  --deep: #164e49;
+  --line: #d1dfde;
+  --light: #e3f0ed;
+  --orange: #b83e32;
+}
+[data-season='christmas'] .hero {
+  background: #e6f0f3;
+}
+[data-season='spring'] {
+  --paper: #faf6ef;
+  --accent: #8b3427;
+  --deep: #682a21;
+  --line: #eadfd6;
+  --light: #faede2;
+  --orange: #be432f;
+}
+[data-season='spring'] .hero {
+  background: #fbecda;
+}
+[data-season='spring'] .story h1 {
+  color: #622923;
+}
+[data-season='spring'] .story p {
+  color: #6e4838;
+}
+[data-season='night'] {
+  --paper: #e2e9eb;
+  --card: #f2f6f6;
+  --accent: #17597a;
+  --deep: #193d55;
+  --line: #cbd8da;
+  --light: #e3ecf3;
+  --orange: #ffbb66;
+}
+[data-season='night'] #mast:has(.top) {
+  background: #183143;
+  border-color: #274154;
+}
+[data-season='night'] #mast .top :is(.logo, .ico, nav a, .subtle) {
+  color: #d9e6ec;
+}
+[data-season='night'] #mast .top nav a:is([aria-current], :hover) {
+  color: #ffe9be;
+}
+[data-season='night'] #mast nav a[aria-current]:after {
+  background: #ffca87;
+}
+[data-season='night'] .hero {
+  background: #172e40;
+}
+[data-season='night'] .story :is(h1, .text) {
+  color: #fff9e4;
+}
+[data-season='night'] .story .btn.primary {
+  background: #ffe5ac;
+  border-color: #ffe5ac;
+  color: #20333d;
+}
+[data-season='night'] .story p,
+[data-season='night'] .story .slash {
+  color: #d8e8ee;
+}
+[data-season='night'] .story .eyebrow {
+  color: #acdace;
+}
+@media (max-width: 500px) {
+  .hero .story {
+    padding-bottom: clamp(125px, 34vw, 167px);
+  }
+}
+@media (max-width: 370px) {
+  #styleForm .shore-picker div {
+    gap: 4px;
+  }
+  .shore-picker button {
+    font-size: 13px;
+  }
+}

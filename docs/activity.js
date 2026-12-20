@@ -153,20 +153,25 @@ function activeStudy() {
     const place = voyage.stage,
       key = place === 7 ? voyage.paper?.key : undefined
     const record = tripTask(s, place, voyage.spot, key)
-    const pending =
-      record?.result === 'grading' || (record && !record.result && (record.value != null || record.hints))
-    if (!pending && cleared.length === 7) continue
+    const pending = flowResume(s)
+    if (!pending && (cleared.length === 7 || (complete(s) && voyage.passedPaper))) continue
     // An accidental look at a map should not replace an existing study plan.
     if (!pending && !cleared.length && !voyage.controls && !record?.tries) continue
-    const n = pending ? place : tripNext(s)
+    const n = pending?.stage || tripNext(s)
     offer(
       s.code,
-      '海岛探索',
+      n === 6 ? '独立训练' : n === 7 ? '真题挑战' : '海岛探索',
       s.name,
-      mission.title + ' · ' + tripSteps[n] + '，已完成 ' + cleared.length + ' / 7 步。',
-      'go:' + tripRoute(s, n, pending ? voyage.spot : undefined, pending ? key : undefined),
+      pending
+        ? (pending.stage === 7
+            ? pending.spot
+              ? '变式迁移'
+              : '关键一步'
+            : tripSteps[n] + ' · 第 ' + (pending.spot + 1) + ' 题') + '，已保留作答进度。'
+        : mission.title + ' · ' + tripSteps[n] + '，已完成 ' + cleared.length + ' / 7 步。',
+      'go:' + (pending ? flowTaskPath(pending) : tripRoute(s, n)),
       voyage.visited,
-      '继续探索',
+      pending ? '回到本题' : '继续学习',
       topics.has(id)
     )
     tasks.at(-1).voyage = id

@@ -69,21 +69,25 @@ function hintLesson(s) {
     ? `<div class="hintlesson"><b>${esc(n.question)}</b>${teachingVisual(s)}<p>${n.steps.map(esc).join('</p><p>')}</p></div>`
     : ''
 }
-function lessonActions(s) {
+// The reading bar, example and recall card must lead to the same next step.
+function lessonPath(s) {
   const run = currentRun()
+  const inRun = run?.mode === 'lesson' && run.keys.includes(s.qs[0].key)
+  const from = flowOrigin()
+  if (from && from.kind !== 'lesson') return flowReturn(from)
+  if (inRun) return { act: 'resume', label: '继续练习' }
+  if (!islandMissions[s.id]) return { act: 'learn:' + s.id, label: '开始练习' }
+  const stage = tripNext(s)
+  const label =
+    stage === 6 ? '独立练习' : stage === 7 ? '真题挑战' : tripSaved(s)?.stage ? '继续学习' : '开始学习'
+  return { act: 'go:' + tripRoute(s, stage), label, practice: stage === 6 ? '' : 'learn:' + s.id }
+}
+function lessonActions(s) {
+  const { act, label, practice } = lessonPath(s)
   return (
     '<div class="actions">' +
-    (run ? action('继续上一组', 'resume') : '') +
-    (islandMissions[s.id]
-      ? btn(icon('map') + tripLabel(s), 'go:' + tripEntry(s), run ? 'btn' : 'btn primary')
-      : '') +
-    (run?.mode === 'lesson' && run.keys.includes(s.qs[0].key)
-      ? ''
-      : btn(
-          (islandMissions[s.id] ? '只做题' : '开始闯关') + icon('arrow'),
-          'learn:' + s.id,
-          run || islandMissions[s.id] ? 'btn' : 'btn primary'
-        )) +
+    action(label, act) +
+    (practice ? btn('直接练习', practice, 'btn') : '') +
     '</div>'
   )
 }
@@ -205,12 +209,11 @@ function readingBar(s) {
     ['worked', '例题'],
     ['paperPiece', '真题'],
   ]
-  const act =
-    currentRun()?.mode === 'lesson' && currentRun().keys.includes(s.qs[0].key) ? 'resume' : 'learn:' + s.id
+  const { act, label } = lessonPath(s)
   return `<div class="reading-nav" role="group" aria-label="本节导航">
      ${parts.map(([part, label], i) => btn(label, 'readPart:' + part, 'read-link' + (i === 0 ? ' active' : ''), i === 0 ? 'aria-current="location"' : '')).join('')}
      <div class="spacer"></div>${progress(s)}
-     ${btn((act === 'resume' ? '继续' : '闯关') + icon('arrow', 16), act, 'btn primary launch')}</div>`
+     ${btn(label + icon('arrow', 16), act, 'btn primary launch')}</div>`
 }
 function workedExample(s, n) {
   return `<article class="surface pagepiece example-page" id="worked" tabindex="-1">
@@ -230,9 +233,11 @@ pages.lesson = (id) => {
     n = notes[id]
   if (!s || !n) return jump('course', true)
   const a = topicStats[id]
+  const origin = flowOrigin()
+  const back = origin && origin.kind !== 'lesson' ? flowReturn(origin) : null
   $('app').innerHTML = `
     <div class="lessontrail">
-      ${btn(icon('back', 16) + esc(s.ch.book + ' · ' + s.ch.title), 'go:course/' + s.code, 'text muted', 'id="readerBack"')}
+      ${btn(icon('back', 16) + esc(back?.label || s.ch.book + ' · ' + s.ch.title), back?.act || 'go:course/' + s.code, 'text muted', 'id="readerBack"')}
       <span class="muted" id="recallBack" hidden>${subjects[s.sub]}　/　自测</span>
       ${btn(icon('repeat', 16) + '遮住讲解自测', 'flipStudy:' + id, 'text', 'id="unmask" aria-pressed="false"')}
     </div>
@@ -250,8 +255,8 @@ pages.lesson = (id) => {
           <div class="teachingfig">${figureFrame(teachingVisual(s), '放大图解并标注')}</div>
           <div class="reasoning"><ol class="derivation">${n.steps.map((v) => '<li>' + esc(v) + '</li>').join('')}</ol></div>
         </div>
-        <div class="method-strip"><div><b>${icon('bolt', 17)}解题依据</b><strong>${esc(s.rule)}</strong></div>
-        <div><b>${icon('target', 17)}易错条件</b><span>${esc(s.trap)}</span></div></div>
+        ${lessonMethod(s)}
+
       </article>
       ${guideDoor(s)}
       <div class="studygrid">

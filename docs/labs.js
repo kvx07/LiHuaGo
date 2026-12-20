@@ -823,7 +823,7 @@ function practicalPage(index) {
   <div class="bench-next">
    <div class="actions">${labTopics[index].map((id) => btn(icon('book', 16) + esc(bySkill[id].name), 'go:lesson/' + id, 'text')).join('')}
     ${topicStats[reference]?.items?.length ? btn('关联真题' + icon('arrow', 16), 'go:exams/' + ss() + '/' + reference, 'text') : ''}</div>
-   <div class="actions">${currentRun() ? btn('继续训练', 'resume', 'btn') : btn('练习本考点', 'learn:' + skill, 'btn')}
+   <div class="actions">${btn('练习本考点', 'learn:' + skill, 'btn')}
     ${next ? action('下一项实验', 'go:lab/experiment/' + (index + 1)) : action('返回实验室', 'go:lab/experiments/' + ss())}</div>
   </div>
   <p class="examfoot">模拟中的数据按教学模型生成。真实实验请在学校实验室按教师指导完成。</p>`

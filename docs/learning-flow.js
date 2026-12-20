@@ -1,0 +1,242 @@
+'use strict'
+// The URL identifies the task. Only reference pages carry a return address
+// in their history entry. Answers, marks and timers stay in the original log.
+function flowTask(id, stage, spot = 0, paper) {
+  if (!Object.hasOwn(islandMissions, id) || !Number.isInteger(stage) || stage < 1 || stage > 7) return null
+  const s = bySkill[id]
+  if (stage === 7 && !Object.hasOwn(tripPapers(s), paper)) return null
+  const size =
+    stage === 2
+      ? 1
+      : stage === 6
+        ? s.qs.length + Number(!!s.transfer && firstSeen(s) + 7 <= today())
+        : tripCount(s, stage)
+  if (!Number.isInteger(spot) || spot < 0 || spot >= size) return null
+  return { kind: 'quest', id, stage, spot, paper: stage === 7 ? paper : undefined }
+}
+function flowFromURL(id, step, part, key) {
+  if (!/^[1-7]$/.test(step)) return null
+  try {
+    return flowTask(id, +step, part == null ? 0 : Number(part) - 1, key && decodeURIComponent(key))
+  } catch {
+    return null
+  }
+}
+function flowOrigin() {
+  if (route === 'lesson' && args[1] === 'quest' && (args[2] === '2' || !history.state?.learning)) {
+    const explicit = flowFromURL(args[0], ...args.slice(2))
+    if (explicit) return explicit
+  }
+  const from = history.state?.learning
+  if (!from || typeof from.id !== 'string' || !Object.hasOwn(bySkill, from.id)) return null
+  if (from.kind === 'quest') return flowTask(from.id, from.stage, from.spot, from.paper)
+  if (from.kind === 'lesson' && notes[from.id]) return { kind: 'lesson', id: from.id }
+  if (from.kind === 'run') {
+    const r = db.runs[bySkill[from.id].sub]
+    if (r && r.start === from.start && questions[from.key]?.s.id === from.id && r.keys.includes(from.key))
+      return from
+  }
+  return null
+}
+function flowTaskPath(from) {
+  return tripRoute(bySkill[from.id], from.stage, from.stage === 2 ? undefined : from.spot, from.paper)
+}
+function flowReturn(from = flowOrigin()) {
+  if (!from) return null
+  if (from.kind === 'lesson') return { act: 'go:lesson/' + from.id, label: '返回讲解' }
+  if (from.kind === 'run') return { act: 'backToRun', label: '返回本题' }
+  return { act: 'go:' + flowTaskPath(from), label: from.stage === 2 ? '返回操作' : '返回本题' }
+}
+handlers.backToRun = () => {
+  const from = flowOrigin()
+  if (from?.kind !== 'run') return jump('home')
+  db.subject = bySkill[from.id].sub
+  const r = currentRun()
+  r.index = r.keys.indexOf(from.key)
+  save()
+  jump('run')
+}
+function flowHistory(destination) {
+  const [page, id, step] = destination.split('/')
+  const reading = ['lesson', 'item', 'lab', 'handbook', 'pairs'].includes(page)
+  const coaching = page === 'quest' && /^[1-5]$/.test(step)
+  if (!reading && !coaching) return null
+  let from = flowOrigin()
+  if (route === 'quest' && !from) from = flowFromURL(...args)
+  if (route === 'run') {
+    const r = currentRun(),
+      key = r?.keys[r.index]
+    if (key && !r.deferred) from = { kind: 'run', id: questions[key].s.id, start: r.start, key }
+  }
+  if (coaching && from?.stage === 2 && step === '2' && from.id === id) {
+    // The bench has a state of its own. Restore it before returning from
+    // the bench to a numerical problem opened two pages earlier.
+    const prior = history.state?.learning
+    if (prior?.kind === 'quest') from = flowTask(prior.id, prior.stage, prior.spot, prior.paper)
+  }
+  if (coaching && !(from?.kind === 'quest' && from.id === id && from.stage >= 6)) return null
+  if (route === 'lesson' && !from && page !== 'lesson' && notes[args[0]])
+    from = { kind: 'lesson', id: args[0] }
+  if (!from || (from.kind === 'lesson' && page === 'lesson' && id === from.id)) return null
+  return { learning: from }
+}
+// Reading the exam stem is allowed. Opening an explanation, hint or
+// derivation counts as help only on the still ungraded attempt.
+function flowHelp(from = flowOrigin()) {
+  if (!from || from.kind === 'lesson') return
+  if (from.kind === 'run') {
+    const r = db.runs[bySkill[from.id].sub]
+    if (!r.results[from.key] && !r.help[from.key] && !r.deferred) {
+      r.help[from.key] = 1
+      save()
+    }
+    return
+  }
+  if (from.stage < 5) return
+  const row = tripTask(bySkill[from.id], from.stage, from.spot, from.paper)
+  if (!row || row.result || row.reference) return
+  row.reference = row.help = true
+  save()
+}
+function flowAttach() {
+  const from = flowOrigin()
+  if (!from) return
+  if (
+    route === 'lesson' ||
+    (route === 'handbook' && handbook[args[1]]) ||
+    (route === 'quest' && ['3', '4', '5'].includes(args[1]))
+  )
+    flowHelp(from)
+  if (route === 'lesson' && from.kind !== 'lesson') return
+  const back = flowReturn(from)
+  const s = bySkill[from.id]
+  const detail =
+    from.kind === 'quest'
+      ? ' · ' +
+        tripSteps[from.stage] +
+        (from.stage === 7
+          ? from.spot
+            ? ' · 变式'
+            : ' · 关键一步'
+          : from.stage === 2
+            ? ''
+            : ' · 第 ' + (from.spot + 1) + ' 题')
+      : ''
+  $('app').insertAdjacentHTML(
+    'afterbegin',
+    `<div class="study-return">${btn(icon('back', 16) + back.label, back.act, 'text')}<span>${esc(s.name + detail)}</span></div>`
+  )
+}
+function flowHasDraft(row) {
+  return (
+    row?.result === 'grading' ||
+    !!(
+      row &&
+      !row.result &&
+      (String(row.value ?? '').trim() ||
+        row.help ||
+        row.hints ||
+        row.excluded?.length ||
+        row.pad?.grid.length ||
+        row.pad?.figure.length)
+    )
+  )
+}
+function flowResume(s) {
+  const v = tripSaved(s)
+  if (!v) return null
+  for (const stage of new Set([v.stage, 6, 7, 5, 4, 3, 1])) {
+    if (!stage || stage === 2) continue
+    const paper = stage === 7 ? v.paper?.key : undefined
+    const at = stage === v.stage ? v.spot : v.spots?.[stage]
+    const size =
+      stage === 6 ? s.qs.length + Number(!!s.transfer && firstSeen(s) + 7 <= today()) : tripCount(s, stage)
+    for (const i of new Set([at, ...Array.from({ length: size }, (_, j) => j)])) {
+      if (Number.isInteger(i) && i < size && flowHasDraft(tripTask(s, stage, i, paper)))
+        return flowTask(s.id, stage, i, paper)
+    }
+  }
+  return null
+}
+function flowRow() {
+  if (route !== 'quest') return
+  const from = flowFromURL(...args)
+  if (from) return tripTask(bySkill[from.id], from.stage, from.spot, from.paper)
+}
+function flowPadButton() {
+  const pad = flowRow()?.pad
+  return btn(
+    icon('pen', 16) + (pad?.grid.length || pad?.figure.length ? '查看草稿' : '草稿纸'),
+    'scratch',
+    'text pad-open'
+  )
+}
+// The same per-item estimate powers the range preview, the desk and the
+// proposed short set. Use recent unassisted work, with a cold-start estimate.
+const studyBudgets = [0, 5, 10, 20]
+function studyBudget() {
+  return studyBudgets.includes(db.traveler.minutes) ? db.traveler.minutes : 0
+}
+function questionMinutes(q) {
+  const base = q.type === 'written' ? 5 : q.type === 'number' || q.level > 1 ? 2 : 1
+  const durations = []
+  for (const [key, , solo, sec] of db.history) {
+    const other = questions[key]
+    if (solo && other?.type === q.type && other.s.sub === q.s.sub && sec >= 12 && sec <= 900)
+      durations.push(sec)
+    if (durations.length >= 9) break
+  }
+  if (durations.length < 3) return base
+  const middle = durations.sort((a, b) => a - b)[Math.floor(durations.length / 2)]
+  return Math.max(1, Math.min(base * 2, Math.ceil(middle / 60)))
+}
+function nextStudy(tip, minutes = studyBudget()) {
+  const s = tip.s
+  if (tip.target) {
+    const label = tip.transfer
+      ? '做迁移题'
+      : tip.review
+        ? '到期回顾'
+        : tip.tier === 3
+          ? '重做诊断题'
+          : '独立重做'
+    return { label, act: 'retry:' + tip.target.key, time: questionMinutes(tip.target) }
+  }
+  if (tip.group) return { label: '辨清条件', act: 'targetCheck:' + s.id, time: 2 }
+  if (tip.test)
+    return { label: '回到真题', act: itemAct(tip.test), time: Math.ceil(tip.test.points / 2) || 3 }
+  if (tip.recall) return { label: '回忆原理', act: 'go:lesson/' + s.id + '/recall', time: 2 }
+  if (!islandMissions[s.id])
+    return { label: '开始练习', act: 'learn:' + s.id, time: questionMinutes(s.qs[0]) }
+  const stage = tripNext(s)
+  const question = s.qs.find((q) => !won(q)) || s.qs[0]
+  const time = [0, 1, 3, 2, 2, 3, questionMinutes(question), 3][stage]
+  const label = ['', '观察现场', '动手验证', '找规律', '推导原理', '跟做例题', '独立训练', '真题挑战'][stage]
+  return { label: stage === 1 && minutes === 5 ? '先做一问' : label, act: 'go:' + tripRoute(s, stage), time }
+}
+function studyOffer(tip, minutes = studyBudget()) {
+  const step = nextStudy(tip, minutes)
+  return `${step.label}约 ${step.time} 分钟`
+}
+// A single-topic retry must not displace a different, unfinished paper.
+function repeatQuestion(q) {
+  if (!q) return
+  const s = q.s
+  if (!islandMissions[s.id]) return start([q], 'wrong')
+  if (q === s.transfer && firstSeen(s) + 7 > today()) return handlers.learn(s.id)
+  const r = currentRun()
+  if (
+    r &&
+    r.keys.includes(q.key) &&
+    !r.results[q.key] &&
+    !r.deferred &&
+    ['wrong', 'lesson'].includes(r.mode)
+  ) {
+    r.index = r.keys.indexOf(q.key)
+    save()
+    return handlers.resume()
+  }
+  const row = tripTask(s, 6, q.level)
+  if (row?.result && row.result !== 'grading') delete tripState(s).tasks[tripQuestionKey(6, q.level)]
+  jump(tripRoute(s, 6, q.level))
+}

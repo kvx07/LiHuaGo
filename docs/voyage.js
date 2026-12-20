@@ -54,8 +54,10 @@ function tripRepaired(s) {
 function tripNext(s, mode = tripMode()) {
   const v = tripSaved(s)
   if (mode === 'sprint') return (s.transfer && due(s.transfer)) || !complete(s) ? 6 : 7
+  const pending = flowResume(s)
+  if (pending) return pending.stage
+  if (complete(s)) return s.transfer && due(s.transfer) ? 6 : 7
   if (v?.stage && !tripDone(s, v.stage)) return v.stage
-  if (complete(s) && !v?.passedPaper && !v?.stage) return 7
   for (let n = 1; n <= 7; n++) if (!tripDone(s, n)) return n
   return s.transfer && due(s.transfer) ? 6 : 7
 }
@@ -119,6 +121,8 @@ function validVoyages(x) {
     (a.name !== undefined && (!text(a.name, 40) || !a.name.trim() || tripNickname(a.name) !== a.name)) ||
     (a.look !== undefined && !dockArt.validLook(a.look)) ||
     (a.mode !== undefined && !Object.hasOwn(tripModes, a.mode)) ||
+    (a.season !== undefined && (typeof a.season !== 'string' || !Object.hasOwn(shoreSeasons, a.season))) ||
+    (a.minutes !== undefined && !studyBudgets.includes(a.minutes)) ||
     !flag(a.sound) ||
     !flag(a.arrived) ||
     (a.badge !== undefined && !natural(a.badge, 11)) ||
@@ -137,6 +141,8 @@ function validVoyages(x) {
       !map(v.tasks) ||
       !natural(v.stage ?? 0, 7) ||
       !flag(v.shelved) ||
+      (v.spots !== undefined &&
+        (!map(v.spots) || !Object.entries(v.spots).every(([k, i]) => /^[1-7]$/.test(k) && natural(i, 15)))) ||
       !natural(v.visited ?? 0, 1e15) ||
       !natural(v.spot ?? 0, 15) ||
       (v.controls !== undefined && (!map(v.controls) || JSON.stringify(v.controls).length > 1536))
@@ -164,7 +170,7 @@ function validVoyages(x) {
         !natural(r.day ?? 0) ||
         !natural(r.hints ?? 0, 5) ||
         (r.time !== undefined && (!Number.isFinite(r.time) || r.time < 0 || r.time > 86400)) ||
-        ![r.weak, r.passed, r.help, r.solo, r.revealed].every(flag) ||
+        ![r.weak, r.passed, r.help, r.solo, r.revealed, r.reference].every(flag) ||
         (r.result !== undefined && !['wrong', 'correct', 'shown', 'grading'].includes(r.result)) ||
         (r.value !== undefined && !text(r.value, 1600) && !natural(r.value, 12)) ||
         (r.points !== undefined && (!Array.isArray(r.points) || !r.points.every((i) => natural(i, 12)))) ||
@@ -197,6 +203,18 @@ function validVoyages(x) {
       if (
         r.value !== undefined &&
         (opts ? !natural(r.value, opts.length - 1) : !text(r.value, q?.type === 'written' ? 1600 : 96))
+      )
+        return false
+      if (r.reference && !r.help) return false
+      if (r.pad !== undefined && (!map(r.pad) || !validInk({ keys: [key], scratch: { [key]: r.pad } })))
+        return false
+      if (
+        r.excluded !== undefined &&
+        (!opts ||
+          !Array.isArray(r.excluded) ||
+          r.excluded.length > opts.length ||
+          new Set(r.excluded).size !== r.excluded.length ||
+          !r.excluded.every((j) => natural(j, opts.length - 1)))
       )
         return false
       if (r.result === 'grading' && (!r.points || q?.type !== 'written')) return false

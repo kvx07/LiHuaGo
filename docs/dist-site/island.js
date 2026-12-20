@@ -79,8 +79,8 @@ function btn(label, act, cls = 'btn', attrs = '') {
 const action = (label, act, k = 'arrow') => btn(label + icon(k, 17), act, 'btn primary')
 const navs = [
   ['home', '学习台'],
-  ['course', '关卡地图'],
-  ['exams', '真题库'],
+  ['course', '课程'],
+  ['exams', '练习'],
   ['lab', '实验室'],
   ['review', '复习'],
   ['errors', '错题本'],
@@ -99,7 +99,7 @@ function toast(msg) {
 function jump(p, replace = false) {
   const hash = '#/' + p
   if (replace) history.replaceState(null, '', hash)
-  else if (location.hash !== hash) history.pushState(null, '', hash)
+  else if (location.hash !== hash) history.pushState(flowHistory(p), '', hash)
   render()
 }
 function pop(title, body) {
@@ -186,6 +186,7 @@ function render(scroll = true) {
     ) + ' · 理化岛'
   const logo =
     '<a href="#/home" class="logo" aria-label="理化岛"><span class="port-light" aria-hidden="true"><img src="mark.svg" width="36" height="36" alt=""><i></i></span><span>理化岛</span></a>'
+  setShore()
   $('mast').innerHTML =
     route === 'quest' && islandMissions[target]
       ? tripMast(logo, bySkill[target])
@@ -234,7 +235,10 @@ function render(scroll = true) {
     '</div>'
   offline.indicate()
   $('app').className = 'wrap ' + route
+  const token = viewToken
   pages[route](...args)
+  if (token !== viewToken) return
+  flowAttach()
   if (scroll) {
     window.scrollTo(0, 0)
     $('app').focus({ preventScroll: true })
@@ -1018,11 +1022,17 @@ function scopeDialog(isTest, sub, draft = {}) {
   pop(
     isTest ? '入岛诊断' : '调整学习范围',
     `<div class="diagintro">${pixelArt(isTest ? 'compass' : 'map', 51)}
-        <div><b>${isTest ? '用 6 道短题找准第一关' : '让推荐跟上学校进度'}</b>
-        <p>${isTest ? '不限时，不熟悉可以跳过。做完会告诉你先补哪一步。' : '调整后会更新学习路线、今日短练和组卷默认范围。原有记录和复习日程都会保留。'}</p></div>
+        <div><b>${isTest ? '用 6 道短题找准第一关' : '选择学习范围和时间'}</b>
+        <p>${isTest ? '不限时，不熟悉可以跳过。做完会告诉你先补哪一步。' : '同步更新路线与短练，保留原有进度。'}</p></div>
        </div>
        ${isTest ? `<div class="diag-sub">${['P', 'C'].map((k) => btn(pixelArt(k === 'P' ? 'P26' : 'flask', 27) + subjects[k], 'diagSub:' + k, '', `aria-pressed="${sub === k}"`)).join('')}</div>` : ''}
        ${scopeSelect(sub, scope)}
+       ${
+         isTest
+           ? ''
+           : `<label class="study-budget">${icon('time', 16)}本次可用时间
+         <select id="studyMinutes">${studyBudgets.map((m) => `<option value="${m}" ${m === studyBudget() ? 'selected' : ''}>${m ? m + ' 分钟' : '不限'}</option>`).join('')}</select></label>`
+       }
        <div class="actions">${
          isTest
            ? action('开始诊断', 'diagnose') + btn('直接选关', 'skipDiag', 'text')
@@ -1055,8 +1065,8 @@ function scopeDialog(isTest, sub, draft = {}) {
       : `共 ${list.length} 关，已通过 ${n} 关`
     const target = isTest ? null : lessonPlan(sub, chosen)[0]
     const intro =
-      target && !complete(target.s)
-        ? `<div class="scope-start"><small>第一关建议</small><b>${esc(target.s.name)}</b><span>${esc(target.badge)}</span></div>`
+      target && target.tier < 20
+        ? `<div class="scope-start"><small>第一关建议</small><b>${esc(target.s.name)}</b><span>${esc(target.badge)}</span></div><p class="range-reason">${esc(target.detail)} ${esc(studyOffer(target, Number($('studyMinutes').value)))}。</p>`
         : ''
     $('rangePreview').innerHTML = `<div class="diagpath">${pixelArt(end.code, 40)}
          <div><b>${esc(exact ? end.title : subjects[sub] + ' · ' + rangeName(sub, chosen))}</b>
@@ -1065,6 +1075,7 @@ function scopeDialog(isTest, sub, draft = {}) {
   }
   $('diagScope').onchange = update
   $('scopeStyle').onchange = update
+  if (!isTest) $('studyMinutes').onchange = update
   update()
 }
 handlers.diag = () => scopeDialog(true, ss())
@@ -1075,6 +1086,7 @@ handlers.openDiag = () => scopeDialog(true, ss(), { [ss()]: chosenScope() })
 handlers.range = () => scopeDialog(false, ss())
 handlers.saveScope = () => {
   db.scope[ss()] = chosenScope()
+  db.traveler.minutes = Number($('studyMinutes').value)
   courseState.sub = null
   save()
   if (route === 'world') jump('world/' + ss(), true)
@@ -1297,7 +1309,8 @@ function lessonPlan(sub = ss(), scope = currentScope(sub)) {
     const finished = complete(s)
     const { first: related, depth } = foundations(s)
     const needs = !!related && !done(s)
-    const tried = s.qs.filter((q) => stat(q).attempts)
+    const transfer = s.transfer && firstSeen(s) + 7 <= now ? s.transfer : null
+    const tried = [...s.qs, ...(transfer ? [transfer] : [])].filter((q) => stat(q).attempts)
     const missedHere = tried.filter((q) => !won(q) && missed(q) && stat(q).mode !== 'diagnostic')
     const recall = tried.filter((q) => !won(q) && stat(q).help)
     const diagnosis = diagnosisOpen(s)
@@ -1324,10 +1337,6 @@ function lessonPlan(sub = ss(), scope = currentScope(sub)) {
       steps: needs ? depth : 0,
       ...extra,
     })
-    if (finished)
-      return mastered(s)
-        ? model(21, '迁移题已通过', '隔周换一个情境，你仍能独立解答。')
-        : model(20, '本关已通过', '四道分阶题已独立答对，可以按日程巩固。')
     if (missedHere.length) {
       const target = missedHere
         .slice()
@@ -1365,8 +1374,28 @@ function lessonPlan(sub = ss(), scope = currentScope(sub)) {
         '从真题补基础',
         `你做错的${examLabel(test)}主要考查这一模型。学完后回到原题，检验能否独立作答。`
       )
+    if (transfer && due(transfer) && !stat(transfer).attempts)
+      return model(5, '隔周迁移', '距初练已满一周，换个情境检验你能否自己选出方法。', {
+        target: transfer,
+        transfer: true,
+      })
     if (db.seen[s.id] === 1)
-      return model(5, '再想一次原理', '你上次选择了再回忆。先试着说出公式的适用条件，再看例题。')
+      return model(5, '再想一次原理', '你上次选择了再回忆。先试着说出公式的适用条件，再看例题。', {
+        recall: true,
+      })
+    if (dueCount) {
+      const target = tried.filter(due).sort((a, b) => stat(a).due - stat(b).due || a.level - b.level)[0]
+      return model(
+        6,
+        '间隔复习',
+        `上次答对的第 ${target.level + 1} 题到了复习日。先不看原解，重新写出第一步。`,
+        { target, review: true }
+      )
+    }
+    if (finished)
+      return mastered(s)
+        ? model(21, '迁移题已通过', '隔周换一个情境，你仍能独立解答。')
+        : model(20, '本关已通过', '四道分阶题已独立答对，可以按日程巩固。')
     if (activity && s === last && (!selected || direct))
       return model(
         6,
@@ -1420,7 +1449,7 @@ function recommended() {
   return lessonPlan().map((row) => row.s)
 }
 function routePreview(plan = lessonPlan()) {
-  const remaining = plan.filter((row) => !row.finished)
+  const remaining = plan.filter((row) => row.tier < 20)
   return (remaining.length ? remaining : plan).slice(0, 4).map((row) => row.s)
 }
 function whyLesson(id) {
@@ -1446,13 +1475,14 @@ function whyLesson(id) {
     `<div class="plan-why">
      <div class="why-heading">${pixelArt(s.code, 41)}<div><small>${esc(tip.badge)} · ${done(s)} / 4 已通过</small><h3>${esc(s.name)}</h3></div></div>
      <p>${esc(tip.detail)}</p>
+     <small>${esc(studyOffer(tip))}。时间按题型和最近的独立作答估算，可随时保存进度。</small>
      ${tip.needs ? btn(icon('book', 16) + '先看「' + esc(tip.needs.name) + '」', 'go:lesson/' + tip.needs.id, 'text') : ''}
      ${sample}
      <div class="why-range">
        <small>学习范围</small>
        ${btn(esc(rangeName(ss(), currentScope())) + icon('down', 15), 'range', 'text')}
      </div>
-     <div class="actions">${action('看讲解', 'go:lesson/' + s.id)}${btn(tip.target ? '重做这题' : '做题', tip.target ? 'retry:' + tip.target.key : 'learn:' + s.id, 'btn')}</div>
+     <div class="actions">${action(nextStudy(tip).label, nextStudy(tip).act)}${btn('看讲解', 'go:lesson/' + s.id, 'btn')}</div>
      </div>`
   )
 }
@@ -2134,20 +2164,25 @@ function activeStudy() {
     const place = voyage.stage,
       key = place === 7 ? voyage.paper?.key : undefined
     const record = tripTask(s, place, voyage.spot, key)
-    const pending =
-      record?.result === 'grading' || (record && !record.result && (record.value != null || record.hints))
-    if (!pending && cleared.length === 7) continue
+    const pending = flowResume(s)
+    if (!pending && (cleared.length === 7 || (complete(s) && voyage.passedPaper))) continue
     // An accidental look at a map should not replace an existing study plan.
     if (!pending && !cleared.length && !voyage.controls && !record?.tries) continue
-    const n = pending ? place : tripNext(s)
+    const n = pending?.stage || tripNext(s)
     offer(
       s.code,
-      '海岛探索',
+      n === 6 ? '独立训练' : n === 7 ? '真题挑战' : '海岛探索',
       s.name,
-      mission.title + ' · ' + tripSteps[n] + '，已完成 ' + cleared.length + ' / 7 步。',
-      'go:' + tripRoute(s, n, pending ? voyage.spot : undefined, pending ? key : undefined),
+      pending
+        ? (pending.stage === 7
+            ? pending.spot
+              ? '变式迁移'
+              : '关键一步'
+            : tripSteps[n] + ' · 第 ' + (pending.spot + 1) + ' 题') + '，已保留作答进度。'
+        : mission.title + ' · ' + tripSteps[n] + '，已完成 ' + cleared.length + ' / 7 步。',
+      'go:' + (pending ? flowTaskPath(pending) : tripRoute(s, n)),
       voyage.visited,
-      '继续探索',
+      pending ? '回到本题' : '继续学习',
       topics.has(id)
     )
     tasks.at(-1).voyage = id
@@ -2349,13 +2384,27 @@ function dailyForm() {
   return `<section class="surface log-block daily-form">
     <header><h2>${pixelArt('pencil', 29)}今日短练</h2>${btn(esc(rangeName(ss(), currentScope())) + icon('down', 14), 'range', 'text muted')}</header>
     <div class="daily-quantity" role="group" aria-label="最多抽取的题数">
-      ${dailyLimits.map((k) => btn(k + ' 题', 'dailyCount:' + k, '', `aria-pressed="${k === 6}"`)).join('')}
+      ${studyBudget() ? btn(studyBudget() + ' 分钟', 'dailyCount:0', '', 'aria-pressed="true"') : ''}
+      ${dailyLimits.map((k) => btn(k + ' 题', 'dailyCount:' + k, '', `aria-pressed="${k === 6 && !studyBudget()}"`)).join('')}
     </div><div id="dailyPool"></div>
   </section>`
 }
 let dailyChoices = []
-function paintPractice(limit = 6) {
-  const rows = (dailyChoices = dailyPractice(limit))
+function paintPractice(limit) {
+  const minutes = !limit && studyBudget()
+  const rows = (dailyChoices = dailyPractice(limit || (minutes ? 10 : 6)))
+  // Keep the order of due and remedial work, including one longer item
+  // when that is the student's first priority. A manual size overrides it.
+  let expected = 0
+  for (const [i, { q }] of rows.entries()) {
+    const cost = questionMinutes(q)
+    if (minutes && i && expected + cost > minutes) {
+      rows.length = i
+      break
+    }
+    expected += cost
+  }
+  limit ??= minutes ? 0 : 6
   for (const button of document.querySelectorAll('[data-act^="dailyCount:"]'))
     button.setAttribute('aria-pressed', button.dataset.act === 'dailyCount:' + limit)
   const n = rows.length
@@ -2377,7 +2426,8 @@ function paintPractice(limit = 6) {
     rows[0].reason === '提前巩固'
       ? '没有到期或未学题，以下为提前巩固。'
       : `${n} 道题，涉及 ${topics} 个考点。${info.length ? info.join('，') + '。' : '按你的进度选取，先练最值得补的地方。'}`
-  $('dailyPool').innerHTML = `<p>${intro}</p>
+  $('dailyPool').innerHTML =
+    `<p>${intro} 预计约 ${expected} 分钟${minutes && expected > minutes ? '，这道题可以分两次完成' : ''}。</p>
     <div class="daily-types">${[
       ['pick', '选择'],
       ['number', '填空'],
@@ -2543,49 +2593,36 @@ function hero(s, tip, tasks) {
   const sub = ss(),
     run = tasks.find((a) => a.within),
     first = !db.traveler.arrived && !hasStudied() && !run
-  const finished = !run && complete(s)
+  const finished = !run && tip.tier >= 20
+  const step = nextStudy(tip)
+  const fresh = first && !db.scope[sub]
   const heading = run
     ? run.name.length > 18
       ? run.name.slice(0, 17) + '…'
       : run.name
-    : first
-      ? '从哪一关出发？'
-      : finished
-        ? '这一程已通过'
-        : s.name
-  const overline = run ? '接着上次 · ' + run.kind : first ? '初次入岛' : finished ? '进度达成' : tip.badge
+    : finished
+      ? '这一程已通过'
+      : s.name
+  const overline = run
+    ? '接着上次 · ' + run.kind
+    : finished
+      ? '进度达成'
+      : (fresh ? '初次入岛' : tip.badge) + ' · 约 ' + step.time + ' 分钟'
   const desc = run
     ? run.desc
-    : first
-      ? '去港口接第一项任务，或用 6 道短题找到适合你的起点。'
-      : finished
-        ? '已独立完成当前范围的四阶训练。回顾旧题，或扩大范围尝试新关卡。'
-        : tip.target
-          ? tip.detail
-          : s.lead
+    : finished
+      ? '当前范围的分阶练习已全部独立完成。可以回顾旧题，或扩大范围。'
+      : fresh
+        ? s.lead
+        : tip.detail
   const buttons = run
     ? action(run.button, run.act) + btn(icon('list') + '全部记录', 'go:log/' + sub, 'text')
-    : first
-      ? action('开始探索', 'go:arrival') + btn(icon('target') + '入岛诊断', 'diag', 'text')
-      : finished
-        ? action('查看复习', 'go:review') + btn(icon('settings') + '调整范围', 'range', 'text')
-        : tip.target
-          ? action(tip.diagnosis && tip.tier === 3 ? '重做诊断题' : '独立重做', 'retry:' + tip.target.key) +
-            btn(icon('book') + '看讲解', 'go:lesson/' + s.id, 'text')
-          : tip.group
-            ? action('辨清条件', 'targetCheck:' + s.id) +
-              btn(icon('book') + '看讲解', 'go:lesson/' + s.id, 'text')
-            : tip.test
-              ? action('再做这道真题', itemAct(tip.test)) +
-                btn(icon('book') + '看讲解', 'go:lesson/' + s.id, 'text')
-              : islandMissions[s.id]
-                ? action(tripLabel(s), 'go:' + tripEntry(s)) +
-                  btn(icon('book') + '看讲解', 'go:lesson/' + s.id, 'text')
-                : !done(s) && !db.seen[s.id]
-                  ? action('看图学这一关', 'go:lesson/' + s.id) +
-                    btn(icon('play') + '直接闯关', 'learn:' + s.id, 'text')
-                  : action('开始闯关', 'learn:' + s.id) +
-                    btn(icon('book') + '看讲解', 'go:lesson/' + s.id, 'text')
+    : finished
+      ? action('查看复习', 'go:review') + btn(icon('settings') + '调整范围', 'range', 'text')
+      : action(fresh ? '开始学习' : step.label, step.act) +
+        (fresh
+          ? btn(icon('target') + '入岛诊断', 'diag', 'text')
+          : btn(icon('book') + '看讲解', 'go:lesson/' + s.id, 'text'))
   return (
     '<section class="hero"><canvas id="coast" aria-hidden="true"></canvas><div class="story">' +
     '<div class="eyebrow"><span class="signal"></span>' +
@@ -2626,9 +2663,7 @@ function mapCard(s, i, tip) {
     ) +
     '<div class="actions">' +
     btn('看讲解' + icon('book', 16), 'go:lesson/' + s.id, 'text') +
-    (islandMissions[s.id]
-      ? btn(tripModes[tripMode()][0] + icon('arrow', 16), 'go:' + tripEntry(s), 'btn')
-      : btn('闯关' + icon('arrow', 16), 'learn:' + s.id, 'btn')) +
+    btn(nextStudy(tip).label + icon('arrow', 16), nextStudy(tip).act, 'btn') +
     '</div></div></div>'
   )
 }
@@ -2769,7 +2804,11 @@ pages.home = () => {
     s = lessons[0],
     sub = ss()
   $('app').innerHTML =
-    hero(s, plan[0], tasks) +
+    hero(
+      s,
+      plan.find((t) => t.s === s),
+      tasks
+    ) +
     harborLinks() +
     '<div class="split"><section>' +
     '<div class="rowhead"><h2>学习路线</h2>' +
@@ -2783,7 +2822,11 @@ pages.home = () => {
     '</div>' +
     '<div class="surface journey"><div id="routeMap" class="archipelago" role="group" aria-label="推荐关卡，选择岛屿查看详情"></div>' +
     '<div id="mapDetail" aria-live="polite">' +
-    mapCard(s, 0, plan[0]) +
+    mapCard(
+      s,
+      0,
+      plan.find((t) => t.s === s)
+    ) +
     '</div></div></section>' +
     homeLog(tasks) +
     '</div>' +
@@ -2797,7 +2840,11 @@ pages.home = () => {
     0,
     s.ch.i + (sub === 'C' ? 3 : 0),
     (i) => {
-      $('mapDetail').innerHTML = mapCard(lessons[i], i, plan[i])
+      $('mapDetail').innerHTML = mapCard(
+        lessons[i],
+        i,
+        plan.find((t) => t.s === lessons[i])
+      )
       $('extraPath').innerHTML = sideQuest(lessons[i])
     }
   )
@@ -2808,10 +2855,11 @@ function harborLinks() {
   const sites = skills.filter((s) => s.sub === ss() && islandMissions[s.id])
   const lit = sites.filter((s) => portLevel(s)).length
   return `<div class="harbor-links">
-      ${btn(`${dockArt.face(tripLook(), 34)}<span data-tex-skip>${esc(registered ? tripName() : '角色装扮')}</span>${stats.pin === undefined ? icon('pen', 14) : honorCrest(stats.pin, true, 21)}`, 'go:tailor', 'text harbor-owner', 'aria-label="编辑角色和称呼"')}
+      ${btn(`${dockArt.face(tripLook(), 34)}<span data-tex-skip>${esc(registered ? tripName() : '角色装扮')}</span>${stats.pin === undefined ? icon('pen', 14) : honorCrest(stats.pin, true, 21)}`, 'go:tailor/home/' + ss(), 'text harbor-owner', 'aria-label="编辑角色和称呼"')}
       <span class="spacer"></span>
+      ${!registered ? btn(icon('flag', 17) + '入岛故事', 'go:arrival', 'text island-story') : ''}
       ${btn(`${pixelArt('map', 26)}<b>海岛探索</b>${lit ? `<small>${lit} / ${sites.length}</small>` : ''}`, 'go:world/' + ss(), 'text')}
-      ${btn(icon('medal', 19) + '成就', 'go:honors', 'text')}
+      ${btn(icon('medal', 19) + '成就' + (stats.earned ? '<small>' + stats.earned + '</small>' : ''), 'go:honors', 'text')}
     </div>`
 }
 ;
@@ -2848,7 +2896,7 @@ pages.course = (code) => {
     ) +
     '<div class="tools"><label class="search">' +
     icon('search') +
-    '<input id="search" type="search" placeholder="搜全部课程、模型或关键词" aria-label="搜索课程"></label>' +
+    '<input id="search" type="search" placeholder="搜教材册次、题型或实验" aria-label="搜索课程"></label>' +
     '<label class="toggle"><input id="only" type="checkbox">只看主攻</label>' +
     '<div class="view-toggles" aria-label="课程视图"><button type="button" data-act="catalogView:map">' +
     icon('map', 16) +
@@ -2935,14 +2983,89 @@ const searchNames = {
   C18: '官能团 合成 推断',
   C24: '工艺流程 除杂',
 }
-function matchesCourse(s, terms) {
-  if (!terms.length) return true
+const modelAliases = {
+  'P01-1': '参考物 质点 时间间隔 路程和位移',
+  'P01-2': 'vt图 xt图 速度时间图像 加速度方向 运动图像',
+  'P02-1': '打点计时器 逐差法 运动学公式 匀加速直线运动',
+  'P02-2': '刹车陷阱 追击 追及相遇 追上',
+  'P03-2': '动摩擦因数 摩擦力方向',
+  'P03-3': '三力平衡 正交分解 绳结 活结',
+  'P04-1': '牛顿第二定律 探究加速度与力质量的关系',
+  'P04-2': '连接体 电梯 整体法 超重失重',
+  'P04-3': '传送带模型 传输带 皮带输送机 水平传送带 共速时间',
+  'P04-4': '滑块滑板 长木板 板块模型 叠块',
+  'P05-1': '小船过河 最短时间 最短航程',
+  'P05-2': '平抛运动 研究平抛运动 空投 水平抛出 斜面平抛',
+  'P06-1': '皮带轮 自行车 圆锥摆 火车转弯',
+  'P06-2': '绳球 杆球 最高点 过山车',
+  'P07-2': '同步卫星 宇宙速度 航天器 轨道转移',
+  'P08-1': '汽车启动 恒功率启动 匀加速启动',
+  'P08-4': '相对滑动距离 摩擦热',
+  'P10-2': '平行板电容器 动态分析',
+  'P10-3': '带电粒子在电场中的运动 加速和偏转 类平抛 示波管 电子束',
+  'P11-1': '测金属丝电阻率 游标卡尺 螺旋测微器',
+  'P11-3': '内接外接 伏安法测电阻 万用表 欧姆表',
+  'P12-2': '闭合电路欧姆定律 全电路 最大功率',
+  'P12-3': '测电动势和内阻 路端电压',
+  'P14-2': '动量守恒定律 弹性碰撞 完全非弹性碰撞',
+  'P14-3': '人船问题 反冲 火箭',
+  'P15-2': '单摆测重力加速度 周期',
+  'P16-1': '振动图像 波动图像 波形图 波速',
+  'P17-1': '测玻璃的折射率 光的折射',
+  'P18-2': '带电粒子在磁场中的运动 磁偏转 圆形磁场 找圆心',
+  'P18-3': '复合场 速度选择器 质谱仪 回旋加速器',
+  'P19-1': '右手定则 增反减同 反抗变化',
+  'P19-2': '切割磁感线 单棒模型 导轨模型',
+  'P24-1': '理想气体状态方程 玻意耳定律 查理定律 盖吕萨克定律',
+  'P31-2': '滑板木块模型 木板滑块 滑块滑板 长木板',
+  'P32-1': '带电粒子 组合场 电场磁场 串联场',
+  'C01-1': '胶体 丁达尔效应 树状分类法',
+  'C01-4': '双线桥 单线桥 氧化剂 还原剂 氧还反应',
+  'C02-3': '阿伏伽德罗常数 阿伏加德罗 摩尔 物质的量',
+  'C02-5': '配制一定物质的量浓度的溶液 容量瓶',
+  'C03-1': '亚铁离子 三价铁 检验铁离子',
+  'C04-2': '元素周期表 位构性 半径比较',
+  'C05-3': '喷泉实验 氨气的制备',
+  'C06-2': '锌铜原电池 铜锌原电池 伏打电池 电子流向 盐桥 电能',
+  'C06-3': '化学反应速率 化学平衡状态 反应限度',
+  'C09-1': '焓变 热化学方程式 键能 能量变化',
+  'C10-2': '化学平衡 平衡常数 反应商 三段式 平衡转化率',
+  'C10-3': '化学平衡移动 Q与K 浓度商 勒夏特列 平衡图像',
+  'C11-3': '电荷守恒 物料守恒 质子守恒 三大守恒 离子浓度排序',
+  'C11-4': '酸碱中和滴定 滴定终点 指示剂',
+  'C11-5': '难溶电解质 溶度积 沉淀溶解平衡',
+  'C12-1': '盐桥 锌铜原电池 丹尼尔电池 电极反应式 燃料电池',
+  'C12-2': '锂离子电池 充电电池 交换膜 充放电',
+  'C12-3': '电解池 电解原理 电镀 电解精炼',
+  'C13-1': '轨道表示式 电子排布式 基态原子',
+  'C14-1': '价层电子对互斥模型 杂化轨道 分子空间结构',
+  'C15-2': '晶胞计算 均摊法',
+  'C16-2': '氢谱 核磁共振氢谱 有机推断',
+  'C17-1': '同分异构体 等效氢 一氯代物',
+  'C18-3': '有机推断 银氨溶液 银镜反应 醛基',
+  'C18-4': '有机推断 酯的水解 耗NaOH',
+  'C18-5': '有机合成路线 有机推断 有机物推断 有机合成与推断 逆合成法 逆推法',
+  'C20-1': '高分子 单体 加聚反应',
+  'C24-1': '工业流程 工艺流程题 浸取',
+  'C25-2': '氧化还原滴定 滴定分析 高锰酸钾',
+}
+const courseIndex = new WeakMap()
+function cleanCourseName(value) {
+  return String(value)
+    .normalize('NFKC')
+    .toLowerCase()
+    .replace(/[\s·、—_⁻,，]+/g, '')
+    .replaceAll('图象', '图像')
+}
+function courseKeywords(s) {
+  if (courseIndex.has(s)) return courseIndex.get(s)
   const n = notes[s.id]
-  const normalize = (text) => String(text).normalize('NFKC').toLowerCase().replaceAll(' ', '')
-  const haystack = normalize(
+  const labNames = labTopics.flatMap((list, i) => (list.includes(s.id) ? [experimentsList[i][1]] : []))
+  const head = cleanCourseName(
+    [s.id, s.name, modelAliases[s.id] || '', ...labNames, ...guideByLesson(s.id).map((l) => l.name)].join(' ')
+  )
+  const body = cleanCourseName(
     [
-      s.id,
-      s.name,
       s.lead,
       s.why,
       s.rule,
@@ -2956,13 +3079,46 @@ function matchesCourse(s, terms) {
       ...s.qs.map((q) => q.text),
     ].join(' ')
   )
-  return terms.every((term) => haystack.includes(normalize(term)))
+  const index = { head, body }
+  courseIndex.set(s, index)
+  return index
+}
+function courseQuery(value) {
+  let book = ''
+  const raw = String(value)
+    .normalize('NFKC')
+    .replace(/人教(?:版|社)|普通高中(?:教科书|课程标准实验教科书)?|高中(?=物理|化学)/g, '')
+    .replace(/(选择性必修|选择必修|选必|选修|必修)\s*第?\s*([一二三123])\s*册?/g, (_, type, k) => {
+      const digit = Number(k) || '一二三'.indexOf(k) + 1
+      book = (type === '必修' ? '必修' : '选择性必修') + '一二三'[digit - 1]
+      return ' '
+    })
+    .trim()
+    .replace(new RegExp('^' + subjects[ss()] + '(?=\\s|$)'), '')
+  return {
+    book,
+    terms: raw
+      .split(/[\s,，、]+/)
+      .filter(Boolean)
+      .map(cleanCourseName),
+  }
+}
+function courseMatch(s, query) {
+  const { head, body } = courseKeywords(s)
+  if (query.book && !s.ch.book.replace(/第|册/g, '').startsWith(query.book)) return 0
+  if (!query.terms.length) return 1
+  if (query.terms.every((t) => head.includes(t))) return 3
+  if (query.terms.every((t) => head.includes(t) || body.includes(t))) return 2
+  return 0
+}
+function matchesCourse(s, terms) {
+  return !!courseMatch(s, courseQuery(terms.join(' ')))
 }
 function catalog() {
   chartRoutes.clear()
   const st = courseState
-  const terms = st.search.split(/\s+/).filter(Boolean)
-  const viewing = st.book === -2 && !terms.length
+  const query = courseQuery(st.search)
+  const viewing = st.book === -2 && !st.search
   const allowed = schoolChapters()
   const chapterList = viewing
     ? allowed
@@ -2972,15 +3128,23 @@ function catalog() {
   const plan = lessonPlan()
   const rank = new Map(plan.map(({ s }, i) => [s, i]))
   const order = (a, b) =>
-    viewing ? rank.get(a) - rank.get(b) : foundations(a).depth - foundations(b).depth || byFocus(a, b)
+    viewing
+      ? rank.get(a) - rank.get(b)
+      : (st.search && courseMatch(b, query) - courseMatch(a, query)) ||
+        foundations(a).depth - foundations(b).depth ||
+        byFocus(a, b)
   const results = chapterList
     .map((ch) => [
       ch,
       ch.list
-        .filter((s) => (!viewing || !s.custom) && (!st.only || s.priority === 1) && matchesCourse(s, terms))
+        .filter(
+          (s) =>
+            (!viewing || !s.custom) && (!st.only || s.priority === 1) && (!st.search || courseMatch(s, query))
+        )
         .sort(order),
     ])
     .filter(([, list]) => list.length)
+  if (st.search) results.sort((a, b) => courseMatch(b[1][0], query) - courseMatch(a[1][0], query))
   const currentBtn = btn(
     `<div>在学范围<small>${plan.filter((t) => t.finished).length} / ${plan.length} 关</small></div>${icon('right', 14)}`,
     'book:-2',
@@ -4432,7 +4596,7 @@ function practicalPage(index) {
   <div class="bench-next">
    <div class="actions">${labTopics[index].map((id) => btn(icon('book', 16) + esc(bySkill[id].name), 'go:lesson/' + id, 'text')).join('')}
     ${topicStats[reference]?.items?.length ? btn('关联真题' + icon('arrow', 16), 'go:exams/' + ss() + '/' + reference, 'text') : ''}</div>
-   <div class="actions">${currentRun() ? btn('继续训练', 'resume', 'btn') : btn('练习本考点', 'learn:' + skill, 'btn')}
+   <div class="actions">${btn('练习本考点', 'learn:' + skill, 'btn')}
     ${next ? action('下一项实验', 'go:lab/experiment/' + (index + 1)) : action('返回实验室', 'go:lab/experiments/' + ss())}</div>
   </div>
   <p class="examfoot">模拟中的数据按教学模型生成。真实实验请在学校实验室按教师指导完成。</p>`
@@ -7402,7 +7566,7 @@ pages.exams = (sub, id, which) => {
       'surface exam-gateway'
     )
   $('app').innerHTML = `
-   ${title(subjects[ss()] + '真题库', group, btn(icon('chart', 16) + '统计口径', 'examMethod', 'text'))}
+   ${title(subjects[ss()] + '练习与真题', group, '<div class="actions">' + btn(icon('pen', 16) + '今日短练', 'go:log/' + ss() + '/daily', 'btn') + btn('按考点练', 'go:course/current', 'text') + btn(icon('chart', 16) + '统计口径', 'examMethod', 'text') + '</div>')}
    <div class="exam-doors">
     ${gateway('pencil', '原卷实战', '按卷作答 · 核对选项', sheetAct(''))}
     ${comparisonList().length ? gateway('book', '真题对读', '比较条件 · 迁移应用', 'go:pairs/' + ss()) : ''}
@@ -9659,10 +9823,12 @@ function drawItemPage(item) {
   $('seePrompt').onclick = (e) => {
     const hint = $('moveHint')
     hint.hidden = !hint.hidden
+    if (!hint.hidden) flowHelp()
     e.currentTarget.setAttribute('aria-expanded', String(!hint.hidden))
     e.currentTarget.innerHTML = icon('bulb', 15) + (hint.hidden ? '看切入提示' : '收起提示')
   }
   $('openMethod').onclick = () => {
+    flowHelp()
     if (field.value.trim()) {
       state.prior = field.value
       state.draft = ''
@@ -9707,7 +9873,10 @@ function drawItemPage(item) {
   }
   function past() {
     if ($('pastMove'))
-      $('pastMove').onclick = () => pop('上次写下的第一步', `<p class="last-write">${esc(state.prior)}</p>`)
+      $('pastMove').onclick = () => {
+        flowHelp()
+        pop('上次写下的第一步', `<p class="last-write">${esc(state.prior)}</p>`)
+      }
   }
   past()
 }
@@ -10402,21 +10571,25 @@ function hintLesson(s) {
     ? `<div class="hintlesson"><b>${esc(n.question)}</b>${teachingVisual(s)}<p>${n.steps.map(esc).join('</p><p>')}</p></div>`
     : ''
 }
-function lessonActions(s) {
+// The reading bar, example and recall card must lead to the same next step.
+function lessonPath(s) {
   const run = currentRun()
+  const inRun = run?.mode === 'lesson' && run.keys.includes(s.qs[0].key)
+  const from = flowOrigin()
+  if (from && from.kind !== 'lesson') return flowReturn(from)
+  if (inRun) return { act: 'resume', label: '继续练习' }
+  if (!islandMissions[s.id]) return { act: 'learn:' + s.id, label: '开始练习' }
+  const stage = tripNext(s)
+  const label =
+    stage === 6 ? '独立练习' : stage === 7 ? '真题挑战' : tripSaved(s)?.stage ? '继续学习' : '开始学习'
+  return { act: 'go:' + tripRoute(s, stage), label, practice: stage === 6 ? '' : 'learn:' + s.id }
+}
+function lessonActions(s) {
+  const { act, label, practice } = lessonPath(s)
   return (
     '<div class="actions">' +
-    (run ? action('继续上一组', 'resume') : '') +
-    (islandMissions[s.id]
-      ? btn(icon('map') + tripLabel(s), 'go:' + tripEntry(s), run ? 'btn' : 'btn primary')
-      : '') +
-    (run?.mode === 'lesson' && run.keys.includes(s.qs[0].key)
-      ? ''
-      : btn(
-          (islandMissions[s.id] ? '只做题' : '开始闯关') + icon('arrow'),
-          'learn:' + s.id,
-          run || islandMissions[s.id] ? 'btn' : 'btn primary'
-        )) +
+    action(label, act) +
+    (practice ? btn('直接练习', practice, 'btn') : '') +
     '</div>'
   )
 }
@@ -10538,12 +10711,11 @@ function readingBar(s) {
     ['worked', '例题'],
     ['paperPiece', '真题'],
   ]
-  const act =
-    currentRun()?.mode === 'lesson' && currentRun().keys.includes(s.qs[0].key) ? 'resume' : 'learn:' + s.id
+  const { act, label } = lessonPath(s)
   return `<div class="reading-nav" role="group" aria-label="本节导航">
      ${parts.map(([part, label], i) => btn(label, 'readPart:' + part, 'read-link' + (i === 0 ? ' active' : ''), i === 0 ? 'aria-current="location"' : '')).join('')}
      <div class="spacer"></div>${progress(s)}
-     ${btn((act === 'resume' ? '继续' : '闯关') + icon('arrow', 16), act, 'btn primary launch')}</div>`
+     ${btn(label + icon('arrow', 16), act, 'btn primary launch')}</div>`
 }
 function workedExample(s, n) {
   return `<article class="surface pagepiece example-page" id="worked" tabindex="-1">
@@ -10563,9 +10735,11 @@ pages.lesson = (id) => {
     n = notes[id]
   if (!s || !n) return jump('course', true)
   const a = topicStats[id]
+  const origin = flowOrigin()
+  const back = origin && origin.kind !== 'lesson' ? flowReturn(origin) : null
   $('app').innerHTML = `
     <div class="lessontrail">
-      ${btn(icon('back', 16) + esc(s.ch.book + ' · ' + s.ch.title), 'go:course/' + s.code, 'text muted', 'id="readerBack"')}
+      ${btn(icon('back', 16) + esc(back?.label || s.ch.book + ' · ' + s.ch.title), back?.act || 'go:course/' + s.code, 'text muted', 'id="readerBack"')}
       <span class="muted" id="recallBack" hidden>${subjects[s.sub]}　/　自测</span>
       ${btn(icon('repeat', 16) + '遮住讲解自测', 'flipStudy:' + id, 'text', 'id="unmask" aria-pressed="false"')}
     </div>
@@ -10583,8 +10757,8 @@ pages.lesson = (id) => {
           <div class="teachingfig">${figureFrame(teachingVisual(s), '放大图解并标注')}</div>
           <div class="reasoning"><ol class="derivation">${n.steps.map((v) => '<li>' + esc(v) + '</li>').join('')}</ol></div>
         </div>
-        <div class="method-strip"><div><b>${icon('bolt', 17)}解题依据</b><strong>${esc(s.rule)}</strong></div>
-        <div><b>${icon('target', 17)}易错条件</b><span>${esc(s.trap)}</span></div></div>
+        ${lessonMethod(s)}
+
       </article>
       ${guideDoor(s)}
       <div class="studygrid">

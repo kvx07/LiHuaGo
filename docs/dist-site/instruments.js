@@ -3839,6 +3839,13 @@ function drawCoast(canvas, chemistry = false) {
     el.height = h
     return el
   }
+  const season = shoreSeason(),
+    palette = shoreSeasons[season],
+    night = season === 'night',
+    snow = season === 'christmas',
+    spring = season === 'spring'
+  const flags = portFlags()
+  const light = flags[2]
   const sky = layer(),
     floating = layer(),
     horizon = layer(),
@@ -3884,9 +3891,8 @@ function drawCoast(canvas, chemistry = false) {
     red = '#cf5637',
     orange = '#fa9151'
   const fill = ctx.createLinearGradient(0, 0, 0, 106)
-  fill.addColorStop(0, chemistry ? '#94b9d5' : '#73bfd7')
-  fill.addColorStop(0.65, chemistry ? '#ffd4a7' : '#d8eded')
-  fill.addColorStop(1, '#fff2d3')
+  const skyStops = season === 'island' && chemistry ? ['#94b9d5', '#ffd4a7', '#fff2d3'] : palette.sky
+  for (const [i, pos] of [0, 0.65, 1].entries()) fill.addColorStop(pos, skyStops[i])
   rect(0, 0, w, h, fill)
   function cloud(x, y, width) {
     let count = width / 4
@@ -3918,9 +3924,27 @@ function drawCoast(canvas, chemistry = false) {
   halo.addColorStop(0, '#ffea9866')
   halo.addColorStop(1, '#ffe1b100')
   rect(282, 0, 160, 109, halo)
-  disc(359, 43, 15, '#fff1bb')
-  disc(359, 43, 13, '#fff4ce')
-  rect(337, 51, 34, 1, paper)
+  if (!night) {
+    disc(359, 43, 15, '#fff1bb')
+    disc(359, 43, 13, '#fff4ce')
+  }
+  if (night) {
+    for (let dy = -14; dy <= 14; dy++)
+      for (let dx = -14; dx <= 14; dx++) {
+        if (dx * dx + dy * dy > 196 || (dx - 6) ** 2 + (dy + 5) ** 2 < 183) continue
+        rect(359 + dx, 43 + dy, 1, 1, '#fff4ce')
+      }
+    for (let i = 0; i < 72; i++) {
+      const x = 244 + ((i * i * 13 + 17 * i) % 314),
+        y = 3 + ((i * 31) % 65)
+      if (Math.abs(x - 359) < 19 && Math.abs(y - 43) < 19) continue
+      rect(x, y, 1, 1, i % 2 ? '#eddfb4' : '#b5dcf1')
+      if (!(i % 11)) {
+        rect(x - 1, y, 3, 1, '#fff4da')
+        rect(x, y - 1, 1, 3, '#fff4da')
+      }
+    }
+  } else rect(337, 51, 34, 1, paper)
   ctx = horizon.getContext('2d')
   for (let j = 0; j < 3; j++) {
     for (let x = 146; x < 560; x++) {
@@ -4158,17 +4182,90 @@ function drawCoast(canvas, chemistry = false) {
     disc(x, y, 3 + r(8), pine)
     rect(x, y - 6, 5, 2, green)
   }
+  // Apply tints to the cached layers, once per scene. Keep the silhouette
+  // of each tree, the original pixel grid and readable foreground text.
+  function tint(cv, color) {
+    const c = cv.getContext('2d')
+    c.save()
+    c.globalCompositeOperation = 'source-atop'
+    c.fillStyle = color
+    c.fillRect(0, 0, w, h)
+    c.restore()
+  }
+  if (night) {
+    tint(floating, '#385b81d9')
+    tint(horizon, '#0c2548ae')
+    tint(headland, '#11224172')
+    tint(foreground, '#091d3c9e')
+  } else if (snow) {
+    tint(headland, '#96bbe039')
+    tint(horizon, '#6c94b045')
+  } else if (spring) {
+    tint(horizon, '#ca725337')
+    tint(headland, '#ff8d4922')
+  }
+  ctx = headland.getContext('2d')
+  if (snow) {
+    for (let i = 0; i < 32; i++) rect(415 + i * 4, 101 - ((i * 13) % 3), 4, 2, i % 2 ? '#eef6f8' : '#d2e7f4')
+    const x = 521
+    rect(x - 1, 77, 3, 24, navy)
+    for (let i = 0; i < 5; i++) {
+      const y = 54 + i * 8,
+        width = 4 + i * 2
+      for (let j = 0; j < 7; j++) {
+        const a = Math.floor((width * (j + 2)) / 8)
+        rect(x - a, y + 2 * j, a * 2 + 1, 2, j < 3 ? '#e6f6ff' : j < 6 ? pine : navy)
+      }
+      for (let j = 0; j < 3; j++)
+        rect(
+          x - width + 3 + ((i * 9 + j * 5) % (width * 2 - 3)),
+          y + 7 + ((j * 2) % 5),
+          2,
+          2,
+          [red, sun, orange][(j + i) % 3]
+        )
+    }
+    rect(x - 1, 49, 3, 8, '#f6be60')
+    rect(x - 3, 51, 7, 3, '#ffda74')
+    rect(x, 50, 1, 5, '#fffde1')
+  } else if (spring) {
+    for (const x of [405, 525]) {
+      rect(x, 57, 2, 46, navy)
+      rect(x - 6, 56, 14, 2, pine)
+      rect(x - 4, 58, 1, 6, navy)
+      rect(x - 7, 63, 8, 2, navy)
+      rect(x - 9, 65, 12, 11, '#992e2a')
+      rect(x - 8, 66, 10, 9, '#e24832')
+      rect(x - 6, 66, 2, 9, '#ffa24e')
+      rect(x - 3, 66, 2, 9, '#ff6742')
+      rect(x - 7, 75, 8, 2, '#f8bc62')
+      rect(x - 4, 77, 2, 6, red)
+      rect(x - 4, 79, 2, 2, sun)
+    }
+  }
+  if (light >= 1) {
+    for (const x of [378, 386]) {
+      rect(x, 137, 2, 4, navy)
+      rect(x - 1, 135, 4, 2, orange)
+      rect(x, 135, 2, 2, sun)
+    }
+    if (chemistry) {
+      for (let i = 0; i < 5; i++) rect(436 + i * 8, 71, 3, 10, sun)
+    } else {
+      for (const y of [41, 65, 87]) rect(454, y + 1, 2, 4, sun)
+    }
+  }
+  ctx = foreground.getContext('2d')
   const mist = ctx.createLinearGradient(147, 0, 323, 15)
-  mist.addColorStop(0, '#e8f1e9')
-  mist.addColorStop(0.37, '#e8f1e9e8')
-  mist.addColorStop(0.77, '#e8f1e933')
-  mist.addColorStop(1, '#e8f1e900')
+  mist.addColorStop(0, palette.mist)
+  mist.addColorStop(0.37, palette.mist + 'e8')
+  mist.addColorStop(0.77, palette.mist + '33')
+  mist.addColorStop(1, palette.mist + '00')
   rect(0, 0, w, h, mist)
 
   // A few frames of the same explorer used on the map.
   const walker = dockArt.player(tripLook()),
     blink = dockArt.player(tripLook(), 0, true)
-  const flags = portFlags()
   const ripples = Array.from({ length: 82 }, () => [248 + r(190), 108 + r(47), 2 + r(8), r(60)])
   const flock = [
     [319, 36],
@@ -4187,8 +4284,11 @@ function drawCoast(canvas, chemistry = false) {
   function frame(t) {
     const wave = (a, period, phase = 0) => Math.round(a * Math.sin(phase + (t * Math.PI * 2) / period))
     ctx.drawImage(sky, 0, 0)
+    ctx.globalAlpha = night ? 0.4 : 1
     ctx.drawImage(floating, wave(17, 1050), 0)
+    ctx.globalAlpha = 1
     ctx.drawImage(horizon, 0, 0)
+    ctx.globalAlpha = night ? 0.44 : 1
     for (const [x, y, len, phase] of ripples) {
       const d = (phase + t) % 60
       if (d > 44) continue
@@ -4202,6 +4302,7 @@ function drawCoast(canvas, chemistry = false) {
       )
       if (len > 7 && d > 16 && d < 20) rect(u + 3, y - 1, 1, 3, sun)
     }
+    ctx.globalAlpha = 1
     boat(330 + wave(31, 812), 123 + wave(1, 44), 1.2)
     boat(376 - wave(15, 658), 111 + wave(1, 43, 3), 0.7)
     flock.forEach(([x, y], i) => {
@@ -4221,9 +4322,9 @@ function drawCoast(canvas, chemistry = false) {
     // dimmer, the near pass lights the lens, and neither moves the tower.
     const angle = (t * Math.PI * 2) / 196 - 1.55
     const facing = Math.cos(angle)
-    const size = Math.round(102 * Math.sin(angle))
+    const size = Math.round([60, 84, 126, 165][light] * Math.sin(angle))
     if (!chemistry) {
-      ctx.globalAlpha = 0.64 + 0.36 * facing
+      ctx.globalAlpha = (0.64 + 0.36 * facing) * [0.29, 0.64, 0.92, 1][light]
       const glow = ctx.createLinearGradient(456, 28, 456 + (size || 1), 28)
       glow.addColorStop(0, '#fff9b9e0')
       glow.addColorStop(0.45, '#fff7bb96')
@@ -4255,13 +4356,14 @@ function drawCoast(canvas, chemistry = false) {
         rect(457 + j, y, 1, 4, j < 4 ? red : '#c24432')
         rect(457 + j, y, 1, 1, orange)
       }
-      ctx.globalAlpha = 0.23 + 0.77 * Math.max(0, facing) ** 12
+      ctx.globalAlpha = (0.23 + 0.77 * Math.max(0, facing) ** 12) * (light ? 1 : 0.45)
       rect(435, 6, 42, 42, lampGlass)
       ctx.globalAlpha = 1
       const lit = 455 + Math.round(5 * Math.sin(angle))
       rect(lit, 24, 2, 5, facing > 0.94 ? '#fffef5' : sun)
     } else {
       for (let i = 0; i < 5; i++) {
+        if (light) continue
         const d = (t + 14 * i) % 90
         if (d < 51) rect(436 + i * 8, 71, 3, 10, d < 43 ? '#ffca72' : '#f6a859')
       }
@@ -4276,6 +4378,20 @@ function drawCoast(canvas, chemistry = false) {
     ctx.scale(-1, 1)
     ctx.drawImage(t % 99 < 2 ? blink : walker, 0, 0, 28, 40, 0, 0, 20, 29)
     ctx.restore()
+    if (snow)
+      for (let j = 0; j < 35; j++) {
+        const x = 279 + ((j * 43) % 275) + wave(4, 115, j),
+          y = (j * 29 + Math.floor(t / (2 + (j % 2)))) % 150
+        rect(x, y, 1 + (j % 2), 1 + (j % 2), paper)
+      }
+    if (spring)
+      for (let j = 0; j < 10; j++) {
+        const x = 299 + ((j * 57) % 241) + wave(6, 138, j),
+          y = 22 + ((j * 23) % 76) + wave(3, 130, j)
+        if ((x - 359) ** 2 + (y - 43) ** 2 < 360) continue
+        rect(x, y, 3, 3, '#d75435')
+        rect(x + 1, y + 1, 1, 3, '#ffc76e')
+      }
     ctx.drawImage(foreground, 0, 0)
   }
   islandMotion.register(canvas, frame)

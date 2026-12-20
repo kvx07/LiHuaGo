@@ -13605,4 +13605,3003 @@
       293
     )
   }
+
+  {
+    function amidePair(x, y, closed = false, highlight = false) {
+      const R = 35,
+        d = (R * Math.sqrt(3)) / 2,
+        c = highlight ? teal : ink,
+        h = highlight ? brick : ink
+      return g(
+        x,
+        y,
+        bond(d, -17.5, d, 17.5) +
+          bond(d, -17.5, 2 * d, -35) +
+          bond(2 * d, -35, 3 * d - 6, -20, 2) +
+          species(3 * d + 3, -15, 'O', ink, 15) +
+          bond(2 * d, -35, 2 * d, -58) +
+          species(2 * d + 6, -68, 'NH₂', c, 15) +
+          bond(d, 17.5, 2 * d - 9, 30, 2) +
+          species(2 * d, 35, 'O', ink, 15) +
+          (closed
+            ? skeleton(polygon(0, 0, R), [0, 4], ink, 4, 1.95, ink, [1]) +
+              species(0, -R, 'N', c, 15) +
+              species(0, R, 'NH', c, 15) +
+              (highlight ? bulb(-d, -17.5, 5.6, h) + bulb(-d, 17.5, 5.6, h) : '')
+            : bond(d, -17.5, 4, -33) +
+              right(2, -31, 'H₂N', c, 15) +
+              bond(d, 17.5, 4, 33) +
+              right(2, 41, 'H₂N', c, 15))
+      )
+    }
+    examFigure(
+      'C2023-北京-11',
+      'K 和 M 中氮原子的相对位置与成环关系',
+      (i) => {
+        if (i < 2)
+          return (
+            head(i ? '先核对三个氮，再找新增的碳' : '对照 K 与成环产物 M') +
+            amidePair(50, 131, false, !!i) +
+            amidePair(238, 131, true, !!i) +
+            t(78, 213, 'K', ink, 16) +
+            t(266, 213, 'M', ink, 16) +
+            foot(258, i ? '圆圈标出的两个碳都应来自 L' : 'L 能发生银镜反应，反应同时生成水', edge)
+          )
+        return (
+          head('让 L 的两个醛基分别提供一个碳') +
+          rep(2, (j) => {
+            const x = 135 + j * 90
+            return (
+              species(x, 123, 'C', brick, 16) +
+              link(x, 123, x, 73, 2, brick, 10, 11) +
+              species(x, 73, 'O', brick, 16) +
+              link(x, 123, x + (j ? 54 : -54), 123, 1, ink, 11, 11) +
+              species(x + (j ? 54 : -54), 123, 'H', ink, 16)
+            )
+          }) +
+          bond(146, 123, 214, 123) +
+          foot(167, 'L　乙二醛', brick) +
+          t(180, 213, 'K ＋ OHC—CHO → M ＋ 2 H₂O', ink, 16) +
+          foot(259, 'K、L 的化学计量数之比为 1∶1', edge)
+        )
+      },
+      [
+        [
+          '先用氮数建立对应关系',
+          'K 和 M 中都含三个氮。对照右侧未变化的酰胺基和下方的羰基，可看出 M 的六元环左侧多出相连的两个碳。',
+        ],
+        [
+          '由醛基补齐两个碳',
+          String.raw`L 能发生银镜反应，结合成环时要连接两个氮，推得 L 为乙二醛。按图写出一分子 K 和一分子乙二醛生成一分子 M 及两分子水，核对原子守恒，D 正确。`,
+        ],
+      ],
+      282
+    )
+  }
+
+  {
+    function tolylAldehyde(x, y, pos, focus = false) {
+      const R = 25,
+        va = pos * 60,
+        c = focus ? brick : ink
+      return g(
+        x,
+        y,
+        benz(0, 0, R, 0) +
+          (pos
+            ? bond(R, 0, R + 16, 0) +
+              left(R + 18, 5, 'CHO', c, 14) +
+              bond(...xy(0, 0, R, va), ...xy(0, 0, R + 19, va), 1, c) +
+              (focus
+                ? right(-47, 5, 'H₃C', c, 14) +
+                  rep(2, (j) =>
+                    rep(2, (k) => {
+                      const a = (j ? 120 : 60) * (k ? -1 : 1),
+                        col = j ? teal : blue
+                      return (
+                        bond(...xy(0, 0, R, a), ...xy(0, 0, 42, a), 1, col) +
+                        species(...xy(0, 0, 53, a), 'H', col, 14)
+                      )
+                    })
+                  )
+                : '')
+            : bond(R, 0, R + 23, -13) + bond(R + 23, -13, R + 43, 0) + left(R + 45, 5, 'CHO', ink, 14))
+      )
+    }
+    examFigure(
+      'C2023-天津-14',
+      '苯乙酮同分异构体和苯乙烯环氧化产物',
+      (i) => {
+        if (!i)
+          return (
+            head('比较 A 和 D 中苯环右侧的两个碳') +
+            benz(66, 122, 33, 0) +
+            bond(99, 122, 128, 105) +
+            bond(128, 105, 157, 122) +
+            bond(128, 105, 128, 80, 2) +
+            species(128, 70, 'O', ink, 16) +
+            benz(233, 122, 33, 0) +
+            bond(266, 122, 295, 105) +
+            chain([
+              [295, 105],
+              [327, 105],
+              [311, 133],
+              [295, 105],
+            ]) +
+            species(327, 105, 'O', ink, 15) +
+            t(95, 186, 'A', ink, 16) +
+            t(267, 186, 'D', ink, 16) +
+            foot(233, 'A 的异构体须有苯环且能发生银镜反应', edge)
+          )
+        if (i === 1)
+          return (
+            head('苯环外只剩 2 个碳，其中一个用于醛基') +
+            rep(4, (j) => {
+              const x = 68 + 171 * (j % 2),
+                y = 80 + 117 * Math.floor(j / 2)
+              return (
+                tolylAldehyde(x, y, [1, 2, 3, 0][j]) +
+                t(x + 11, y + 66, ['邻位', '间位', '对位', '苯乙醛'][j], edge, 14)
+              )
+            })
+          )
+        if (i === 2)
+          return (
+            head('对位异构体有一条穿过两个取代基的对称轴') +
+            tolylAldehyde(180, 112, 3, true) +
+            foot(193, '环上 2 组，甲基 1 组，醛基 1 组', edge) +
+            foot(235, '共 4 组氢峰，积分面积比 2∶2∶3∶1')
+          )
+        return (
+          head('从 E 的新羧基回看 D 的电羧化') +
+          benz(99, 129, 41, 0) +
+          bond(140, 129, 182, 105) +
+          bond(182, 105, 224, 129) +
+          bond(224, 129, 250, 114, 1, teal) +
+          left(253, 118, 'OH', teal, 16) +
+          bond(182, 105, 182, 75, 1, brick) +
+          left(177, 65, 'COOH', brick, 16) +
+          bulb(182, 105, 6, brick) +
+          foot(211, '羧基碳来自 CO₂，醇羟基氧来自环氧基', edge) +
+          foot(255, '得到电子的反应在阴极进行')
+        )
+      },
+      [
+        [
+          '先按侧链数量分类',
+          String.raw`A 的分子式为 $\ce{C8H8O}$。醛基与甲基直接连在苯环上，有邻、间、对三种排法。也可以把两个碳连成一条 $\ce{-CH2CHO}$ 侧链，共四种。`,
+        ],
+        [
+          '用对称性数等效氢',
+          '对甲基苯甲醛中，两个邻近甲基的芳环氢等效，两个邻近醛基的芳环氢也等效。再加甲基和醛基各一组，恰好四组。',
+        ],
+        [
+          '结合产物检查得失电子',
+          String.raw`D 开环并与 $\ce{CO2}$ 结合，酸化后得到 E。按 E 与 D 的分子组成比较，净增加 $\ce{CO2}$ 和两个氢，配平还需要两个电子，反应在阴极进行。圆圈处的碳连接四种不同基团。`,
+        ],
+      ],
+      285
+    )
+  }
+
+  {
+    function orthoHalogens(x, y, hal = 'F', label = '', c = ink) {
+      const R = 30,
+        d = R * Math.sin(Math.PI / 3)
+      return g(
+        x,
+        y,
+        benz(0, 0, R, 0) +
+          rep(2, (j) => {
+            const dir = j ? 1 : -1
+            return bond(15, dir * d, 26, dir * 45, 1, c) + species(32, dir * 55, hal, c, 15)
+          }) +
+          bond(30, 0, 52, 0) +
+          (label ? left(54, 5, label, ink, 15) : '')
+      )
+    }
+    examFigure(
+      'C2023-山东-19',
+      '氟铃脲中两个芳环和相连的含氮片段',
+      (i) => {
+        if (!i)
+          return (
+            head('沿 G 的两个羰基分别向两端读') +
+            orthoHalogens(65, 113) +
+            bond(117, 113, 117, 87, 2) +
+            species(117, 77, 'O', ink, 15) +
+            bond(117, 113, 140, 126) +
+            species(154, 130, 'NH', ink, 15) +
+            bond(167, 126, 190, 113) +
+            bond(190, 113, 190, 87, 2) +
+            species(190, 77, 'O', ink, 15) +
+            bond(190, 113, 213, 126) +
+            species(227, 130, 'NH', ink, 15) +
+            bond(240, 137, 255, 155) +
+            benz(255, 185, 30) +
+            rep(2, (j) => {
+              const dir = 2 * j - 1
+              return (
+                bond(255 + 26 * dir, 200, 255 + 44 * dir, 210) + species(255 + 56 * dir, 217, 'Cl', ink, 15)
+              )
+            }) +
+            bond(255, 215, 255, 237) +
+            left(249, 251, 'OCF₂CF₂H', ink, 15) +
+            left(34, 226, 'A　C₇H₆Cl₂', edge, 15) +
+            left(34, 260, 'E　C₈H₃F₂NO₂', edge, 15)
+          )
+        if (i === 1)
+          return (
+            head('只展开中间的脲结构，辨认两侧来源') +
+            t(180, 76, 'R₁—NH—C(＝O)—NH—R₂', ink, 16) +
+            rep(2, (j) => {
+              const x = j ? 267 : 93
+              return (
+                arrow(j ? 237 : 122, 95, x, 132, j ? teal : brick, 1.75) +
+                t(x, 164, j ? 'H₂N—R₂' : 'R₁—N＝C＝O', j ? teal : brick, 15) +
+                t(x, 197, j ? '胺端' : '异氰酸酯端', edge, 14)
+              )
+            }) +
+            foot(239, '路线一中，R₁ 包括左侧芳环和酰基碳', edge) +
+            foot(273, '路线二中，两端提供的官能团互换', edge)
+          )
+        return (
+          head('对照侧链两侧的卤素位置') +
+          orthoHalogens(71, 124, 'Cl', 'CH₃', brick) +
+          orthoHalogens(238, 124, 'F', 'CN', teal) +
+          t(93, 220, '起点 A', ink, 15) +
+          t(258, 220, '中间体 C', ink, 15) +
+          foot(258, 'A 中两个氯都与甲基相邻') +
+          foot(283, '按甲基所在位置编号，A 为 2,6-二氯甲苯', edge)
+        )
+      },
+      [
+        [
+          '识别同一条脲链的两种来源',
+          String.raw`中间的羰基与两个氮相连。路线一中，左侧含氟片段 E 提供 $\ce{-N=C=O}$，右侧 F 提供氨基。路线二中，左侧 D 的酰胺氮与右侧 J 的异氰酸酯基相接。`,
+        ],
+        [
+          '从左环反查起始取代位置',
+          '左环上的两个氟都与连有酰基的环碳相邻。往前追踪，这两个位置在 A 中连氯，侧链则是甲基。以甲基所在环碳为 1 号，得到 2,6-二氯甲苯。',
+        ],
+      ],
+      307
+    )
+  }
+
+  function cyclopentyl(x, y, tail = '', R = 31, c = ink) {
+    return g(
+      x,
+      y,
+      skeleton(polygon(0, 0, R, 5, 0)) +
+        (tail ? bond(R, 0, R + 24, 0, 1, c) + left(R + 26, 5, tail, c, 15) : '')
+    )
+  }
+  examFigure(
+    'C2023-广东-20',
+    '环戊醇、侧链醇及一氧化碳参与成酯的片段',
+    (i) => {
+      if (!i)
+        return (
+          head('先区分两种醇中羟基所在的位置') +
+          cyclopentyl(130, 92, 'OH') +
+          t(36, 98, 'ⅰ', ink, 16) +
+          cyclopentyl(130, 191, 'CH₂CH₂OH') +
+          t(36, 197, 'ⅴ', ink, 16) +
+          foot(262, '环的大小相同，侧链长度不同', edge)
+        )
+      if (i === 1)
+        return (
+          head('寻找只有两组氢峰的 C₅H₁₀O') +
+          t(180, 68, '两端都接乙基', edge, 14) +
+          species(180, 156, 'C', ink, 16) +
+          link(180, 156, 180, 108, 2, ink, 10, 10) +
+          species(180, 108, 'O', ink, 16) +
+          rep(2, (j) => {
+            const dir = j ? 1 : -1
+            return (
+              link(180, 156, 180 + 59 * dir, 188, 1, ink, 10, 16) +
+              species(180 + 59 * dir, 188, 'CH₂', teal, 15) +
+              link(180 + 59 * dir, 188, 180 + 128 * dir, 156, 1, ink, 17, 16) +
+              species(180 + 128 * dir, 156, j ? 'CH₃' : 'H₃C', brick, 15)
+            )
+          }) +
+          foot(238, '3-戊酮　甲基 6 个氢，亚甲基 4 个氢', edge) +
+          foot(273, '两个乙基由对称性相互对应')
+        )
+      if (i === 2)
+        return (
+          head('ⅴ 的两碳侧链能怎样变化？') +
+          cyclopentyl(130, 78, 'CH₂CH₂OH') +
+          rep(2, (j) => {
+            const x = j ? 261 : 83,
+              c = j ? teal : brick
+            return (
+              arrow(j ? 220 : 142, 119, x, 173, c, 1.75) +
+              t(x, 145, j ? '氧化' : '消去', c, 14) +
+              t(x, 208, j ? '—CH₂CHO' : '—CH＝CH₂', c, 16) +
+              t(x, 242, j ? '醛基' : '碳碳双键', ink, 14)
+            )
+          }) +
+          foot(278, '只画侧链，环戊基保持不变', edge)
+        )
+      if (i === 3)
+        return (
+          head('环戊醇中连羟基的碳是否为手性碳？') +
+          cyclopentyl(145, 134, 'OH', 52) +
+          arrow(182, 120, 165, 98, teal, 2) +
+          arrow(182, 148, 165, 170, teal, 2) +
+          t(245, 95, '两条环路', teal, 14) +
+          t(245, 181, '完全等效', teal, 14) +
+          foot(236, '此碳不符合手性碳的条件', edge) +
+          foot(274, '相互平行的 p 轨道侧向重叠形成 π 键', edge)
+        )
+      return (
+        head('从目标酯追踪 CO 中的碳') +
+        benz(64, 125, 30, 0) +
+        chain([
+          [94, 125],
+          [126, 106],
+          [158, 125],
+          [190, 106],
+        ]) +
+        bond(190, 106, 190, 76, 2, brick) +
+        species(190, 66, 'O', brick, 15) +
+        species(190, 106, 'C', brick, 15) +
+        chain(
+          [
+            [195, 109],
+            [222, 125],
+            [254, 106],
+            [286, 125],
+          ],
+          [],
+          teal
+        ) +
+        species(222, 125, 'O', teal, 15) +
+        dash(164, 93, 180, 124, brick, 1.6) +
+        dash(203, 132, 217, 104, teal, 1.6) +
+        t(180, 183, '左侧　C₆H₅CH₂CH₂I', ink, 15) +
+        t(180, 216, '右侧　CH₃CH₂OH', teal, 15) +
+        foot(262, '羰基来自 CO，两侧分别来自卤代烃和醇', edge)
+      )
+    },
+    [
+      [
+        '用分子对称性构造异构体',
+        String.raw`环戊醇的分子式为 $\ce{C5H10O}$。把一个环换成一个羰基，两侧各连乙基，可得 3-戊酮。甲基等效、亚甲基也等效，所以氢谱只有两组峰。乙烯变为环氧乙烷时需补入的元素是氧。`,
+      ],
+      [
+        '看羟基所在碳和相邻碳',
+        'ⅴ 末端是伯醇，可氧化到醛。与羟基相连的碳旁边也有带氢的碳，因而可以消去水形成烯键。',
+      ],
+      [
+        '同时检查手性与成键',
+        String.raw`ⅰ 中沿环的两个方向看到完全相同的碳链，连羟基的碳不具手性。$\ce{CO}$ 中的 π 键是 p 轨道侧向重叠形成的。判断错误选项时选 C、D。`,
+      ],
+      [
+        '把目标酯拆成三个来源',
+        String.raw`把来自 $\ce{CO}$ 的羰基单独标出。左侧是苯乙基，可由溴苯借环氧乙烷开环延长两个碳，再将醇转为相应碘代物。右侧乙氧基来自乙烯水合生成的乙醇。`,
+      ],
+    ],
+    302
+  )
+
+  {
+    function cyclooctyne(step) {
+      const R = 35,
+        d = (R * Math.sqrt(3)) / 2,
+        c = step ? teal : ink,
+        h = step ? brick : ink
+      return g(
+        0,
+        101,
+        ring(92, 0, R, [1, 3, 5]) +
+          ring(226, 0, R, [1, 3, 5]) +
+          bond(92 + d, -17.5, 145, -40) +
+          bond(145, -40, 173, -40, 3, c) +
+          bond(173, -40, 226 - d, -17.5) +
+          chain([
+            [92 + d, 17.5],
+            [142, 37],
+            [176, 37],
+            [226 - d, 17.5],
+          ]) +
+          species(176, 37, 'N', h, 15) +
+          bond(176, 47, 176, 72, 1, h) +
+          bond(176, 72, 155, 84, 2, h) +
+          species(146, 89, 'O', h, 15) +
+          chain([
+            [176, 72],
+            [206, 90],
+            [236, 72],
+            [266, 90],
+          ]) +
+          bond(266, 90, 266, 113, 2, h) +
+          species(266, 124, 'O', h, 15) +
+          bond(266, 90, 289, 77, 1, h) +
+          left(291, 81, 'OH', h, 15) +
+          (step ? dash(160, 58, 192, 58, h, 1.9) : '')
+      )
+    }
+    examFigure(
+      'C2023-广东-8',
+      '含环炔结构的点击化学分子与羧基侧链',
+      (i) => {
+        if (i < 2)
+          return (
+            head(i ? '把炔键与两处含氧官能团分开看' : '观察环中的氮和侧链上的两个羰基') +
+            cyclooctyne(i) +
+            foot(270, i ? '绿色炔键可加成，红色两处都能耗碱' : '沿羰基碳的单键找相邻原子', edge)
+          )
+        return (
+          head('沿酰胺键断开，追踪含两个羰基的片段') +
+          t(180, 81, '—C(＝O)—CH₂—CH₂—COOH', ink, 16) +
+          rep(2, (j) => {
+            const x = j ? 273 : 89,
+              c = j ? teal : brick
+            return arrow(x, 97, x, 151, c, 1.8) + t(x + (j ? -34 : 34), 128, j ? '中和' : '水解', c, 14)
+          }) +
+          t(180, 190, '⁻OOC—CH₂—CH₂—COO⁻', ink, 16) +
+          foot(233, '两处各消耗 1 份 NaOH', edge) +
+          foot(265, '1 mol 原料最多消耗 2 mol NaOH')
+        )
+      },
+      [
+        [
+          '两处羰基分别属于什么结构',
+          '顶部碳碳三键能与溴加成。氮下方的羰基碳直接连着氮，属于酰胺结构。右下角的羰基碳还连着羟基，构成羧基。',
+        ],
+        [
+          '由最终的羧酸根数核对耗碱量',
+          String.raw`羧基中和与酰胺碱性水解各形成一个羧酸根，各消耗一份碱。图中只画含双羰基的侧链，省略另一侧生成的胺及钠离子。最多消耗两倍物质的量的 $\ce{NaOH}$，故 B 错。`,
+        ],
+      ],
+      292
+    )
+  }
+
+  {
+    function protectedXylenol(x, y, step) {
+      const R = 33,
+        d = (R * Math.sqrt(3)) / 2,
+        c = step ? teal : ink,
+        h = step === 2 ? brick : ink
+      return g(
+        x,
+        y,
+        benz(0, 0, R) +
+          bond(-d, 16.5, -2 * d, 33) +
+          bond(0, -33, 0, -61, 1, h) +
+          (step === 2 ? left(-5, -65, 'CH₂Br', h, 15) : '') +
+          bond(d, 16.5, 2 * d, 33, 1, c) +
+          (!step
+            ? left(2 * d + 2, 39, 'OH', ink, 15)
+            : species(2 * d, 33, 'O', c, 15) +
+              bond(2 * d + 8, 29, 3 * d, 16.5, 1, c) +
+              bond(3 * d, 16.5, 3 * d, -7, 2, c) +
+              species(3 * d, -17, 'O', c, 15) +
+              bond(3 * d, 16.5, 4 * d, 33, 1, c))
+      )
+    }
+    examFigure(
+      'C2023-江苏-15',
+      '甲基取代的苯酚在 A、C、D 中的结构变化',
+      (i) => {
+        if (!i)
+          return (
+            head('A　先比较两个甲基和羟基的位置') +
+            protectedXylenol(162, 133, 0) +
+            foot(224, 'A ＋ B → C　　B 为 C₂H₃OCl', ink, 15) +
+            foot(266, '随后对苯环所连的侧链进行改造', edge)
+          )
+        if (i === 1)
+          return (
+            head('A 到 C　酚羟基先形成乙酸酯') +
+            protectedXylenol(138, 133, 1) +
+            t(180, 211, 'A ＋ CH₃COCl → C ＋ HCl', teal, 15) +
+            foot(250, '酚羟基中的氢与乙酰氯中的氯形成 HCl', edge) +
+            foot(280, '三乙胺结合生成的 HCl', edge)
+          )
+        return (
+          head('C 到 D　比较两个原来等效的苄位') +
+          protectedXylenol(138, 140, 2) +
+          arrow(226, 65, 192, 71, brick, 1.8) +
+          left(233, 69, '苄位取代', brick, 14) +
+          foot(226, '上方 —CH₃ 变为 —CH₂Br', brick) +
+          foot(264, '酚羟基仍受保护，后续可水解恢复', edge)
+        )
+      },
+      [
+        [
+          '由乙酸酯推断 B',
+          String.raw`对照 A 和 C，酚羟基的氢被乙酰基取代。结合 B 的分子式，可得 B 为乙酰氯 $\ce{CH3COCl}$。三乙胺能结合反应生成的 $\ce{HCl}$。`,
+        ],
+        [
+          '区分苄位取代和芳环取代',
+          'C 的两个甲基对称等效。NBS 使其中一个甲基上的氢被溴取代，变化发生在与芳环直接相连的饱和碳上。酯基保留，后续水解可恢复酚羟基。',
+        ],
+      ],
+      303
+    )
+  }
+
+  {
+    function succinate(x, y, dimethyl) {
+      return g(
+        x,
+        y,
+        chain([
+          [-60, 0],
+          [-20, -23],
+          [20, 0],
+          [60, -23],
+        ]) +
+          bond(-60, 0, -60, 26, 2) +
+          species(-60, 36, 'O', ink, 15) +
+          bond(-60, 0, -90, -17, 1, teal) +
+          right(-92, -13, 'H₃CO', teal, 15) +
+          bond(60, -23, 60, -48, 2) +
+          species(60, -58, 'O', ink, 15) +
+          bond(60, -23, 90, -6, 1, dimethyl ? teal : brick) +
+          left(92, 0, dimethyl ? 'OCH₃' : 'OH', dimethyl ? teal : brick, 15)
+      )
+    }
+    function dhta(x, y, ion = false) {
+      const R = 38,
+        d = Math.sqrt(3) * 19
+      return g(
+        x,
+        y,
+        benz(0, 0, R) +
+          rep(2, (j) => {
+            const dir = j ? 1 : -1
+            return (
+              bond(d * dir, 19, dir * 2 * d, 38, 1, j ? brick : teal) +
+              bond(d * dir, -19, dir * 2 * d, -38, 1, j ? teal : brick)
+            )
+          }) +
+          right(-2 * d - 2, -34, ion ? '⁻OOC' : 'H₃COOC', brick, 15) +
+          right(-2 * d - 2, 44, ion ? '⁻O' : 'HO', teal, 15) +
+          left(2 * d + 2, -34, ion ? 'O⁻' : 'OH', teal, 15) +
+          left(2 * d + 2, 44, ion ? 'COO⁻' : 'COOCH₃', brick, 15)
+      )
+    }
+    examFigure(
+      'C2023-河北-18',
+      '从五元环酸酐到丁二酸酯和芳香二羧酸衍生物',
+      (i) => {
+        if (!i)
+          return (
+            head('分别观察 B 中两个羰基的位置') +
+            skeleton(polygon(180, 126, 53, 5, -90)) +
+            species(180, 73, 'O', ink, 16) +
+            rep(2, (j) => {
+              const dir = j ? 1 : -1
+              return (
+                bond(180 + dir * 50.4, 110, 180 + dir * 80, 101, 2) +
+                species(180 + dir * 91, 97, 'O', ink, 16)
+              )
+            }) +
+            foot(218, 'B → C → D　两步都与甲醇反应', ink, 15) +
+            foot(258, '已知 C 的分子式为 C₅H₈O₄', edge)
+          )
+        if (i === 1)
+          return (
+            head('先开环得单酯，再把另一端酯化') +
+            succinate(180, 108, false) +
+            succinate(180, 234, true) +
+            t(24, 94, 'C', ink, 16) +
+            t(24, 220, 'D', ink, 16) +
+            foot(309, 'D 的名称为丁二酸二甲酯', edge)
+          )
+        if (i === 2)
+          return (
+            head('从目标酸的两个羧基反推 G 的甲酯') +
+            dhta(180, 125) +
+            t(180, 217, '2 个酯基　水解', brick, 15) +
+            t(180, 254, '2 个酚羟基　与碱成盐', teal, 15) +
+            foot(299, '每摩尔 G 共消耗 4 mol NaOH', edge)
+          )
+        return (
+          head('G 与足量 NaOH 反应，检查离子电荷') +
+          dhta(180, 121, true) +
+          t(180, 197, 'H 的有机阴离子', ink, 15) +
+          foot(237, '另有 4 个 Na⁺，溶液中总电荷守恒', edge) +
+          foot(278, '还生成 2 份甲醇和 2 份水', edge)
+        )
+      },
+      [
+        [
+          '数两个羰基碳有几个已酯化',
+          '环状酸酐 B 与一分子甲醇反应后开环，C 的一端为甲酯，另一端仍为羧基。再与甲醇酯化得到丁二酸二甲酯，两端相同。',
+        ],
+        [
+          '注意酚羟基也消耗碱',
+          'G 已芳构化，两个羟基直接连接苯环。除了两处酯基的碱性水解，两个酚羟基也各消耗一份碱。',
+        ],
+        [
+          '核对生成物和系数',
+          String.raw`足量碱作用下，两处生成羧酸盐，两处生成酚盐。每摩尔 G 消耗 $4\,\mathrm{mol}$ 的 $\ce{NaOH}$，生成 $2\,\mathrm{mol}$ 甲醇和 $2\,\mathrm{mol}$ 水。最后酸化才得到 DHTA。`,
+        ],
+      ],
+      328
+    )
+  }
+
+  {
+    function nitroaniline(x, y, b = false, c = false) {
+      const d = (31 * Math.sqrt(3)) / 2
+      return g(
+        x,
+        y,
+        benz(0, 0, 31) +
+          bond(d, -15.5, 2 * d, -31, 1, b ? brick : ink) +
+          left(2 * d + 1, -28, b ? 'NHCH₃' : 'Cl', b ? brick : ink, 14) +
+          bond(d, 15.5, 2 * d, 31, 1, c ? teal : ink) +
+          left(2 * d + 1, 38, c ? 'NH₂' : 'NO₂', c ? teal : ink, 14) +
+          bond(-d, 15.5, -2 * d, 31) +
+          right(-2 * d - 1, 38, 'O₂N', ink, 14)
+      )
+    }
+    function glutaricRing(x, y, mark) {
+      const R = 41,
+        d = (Math.sqrt(3) * R) / 2,
+        c = mark ? brick : ink
+      return g(
+        x,
+        y,
+        ring(0, 0, R, [], ink, ink, 0) +
+          species(R, 0, 'O', ink, 15) +
+          rep(2, (j) => {
+            const dir = j ? 1 : -1
+            return (
+              bond(R / 2, dir * d, 36, dir * 61, 2, c) +
+              species(42, dir * 70, 'O', c, 15) +
+              (mark ? species(R / 2, dir * d, 'C', c, 14) : '')
+            )
+          })
+      )
+    }
+    examFigure(
+      'C2023-浙江（1月）-21',
+      '芳环取代变化、环状酸酐和氢谱对称性',
+      (i) => {
+        if (!i)
+          return (
+            head('分别追踪芳环和含氧六元环') +
+            nitroaniline(127, 98) +
+            t(35, 102, 'A', ink, 16) +
+            glutaricRing(127, 244, false) +
+            t(35, 250, 'E', ink, 16) +
+            left(195, 253, '由 D 转化得到', edge, 14) +
+            left(195, 285, 'D 含 3 个碳', edge, 14)
+          )
+        if (i === 1)
+          return (
+            head('先看原来连氯的碳，再看相邻的硝基') +
+            nitroaniline(159, 108, true) +
+            t(44, 114, 'B', ink, 16) +
+            nitroaniline(159, 221, true, true) +
+            t(44, 227, 'C', ink, 16) +
+            foot(298, 'B 到 C 是硝基还原成氨基', edge)
+          )
+        if (i === 2)
+          return (
+            head('E 的六元环由几个碳和几个氧组成？') +
+            glutaricRing(144, 117, true) +
+            left(226, 94, '2 个羰基碳', brick, 14) +
+            left(226, 129, '3 个亚甲基', ink, 14) +
+            left(226, 164, '1 个环内氧', ink, 14) +
+            foot(224, '补回一分子水，打开酸酐环', edge) +
+            t(180, 264, 'HOOC—CH₂—CH₂—CH₂—COOH', ink, 16) +
+            foot(307, '比较 D，需在碳链两端各增加 1 个碳', edge)
+          )
+        return (
+          head('第 6 问　举例检查氢的化学环境') +
+          benz(180, 155, 51) +
+          [1, 3, 5].map((j) => species(...xy(180, 155, 51, -90 + j * 60), 'N', ink, 16)).join('') +
+          bond(180, 104, 180, 78) +
+          left(174, 69, 'OC(＝O)CH₃', brick, 16) +
+          rep(2, (j) => {
+            const s = 2 * j - 1
+            return (
+              bond(180 + s * 44.17, 180.5, 180 + s * 77, 199.5, 1, teal) +
+              species(180 + s * 97, 207, j ? 'CH₃' : 'H₃C', teal, 16)
+            )
+          }) +
+          foot(260, '两个绿色甲基等效，红色甲基单列', edge) +
+          foot(301, '共 2 组氢，不含氮氢键')
+        )
+      },
+      [
+        [
+          '比较两个步骤的反应类型',
+          'A 到 B 时，原来连氯的环碳转而与氮相连，属于取代。B 到 C 时，与这个位置相邻的硝基变成氨基，属于还原。',
+        ],
+        [
+          '逆推关环前的碳数',
+          'E 是六元环酸酐，环中有一个氧，因此碳链含五个碳。开环得戊二酸，两个羧基之间的三个亚甲基与 D 的三碳链对应。两端新增的羧基碳可由题给的两个氰基碳提供。',
+        ],
+        [
+          '用对称性筛选一个异构体',
+          String.raw`C 的分子式为 $\ce{C7H9N3O2}$。图中六元环含三个氮，没有氮氢键。环上的两个甲基等效，另有一个乙酰基的甲基，氢谱两组峰的积分面积比为 $6:3$。`,
+        ],
+      ],
+      340
+    )
+  }
+
+  {
+    function paraHydroxybenzaldehyde(x, y, side, upper, focus = false) {
+      const c = focus ? teal : ink
+      return g(
+        x,
+        y,
+        benz(0, 0, 30, 0) +
+          bond(-30, 0, -58, 0) +
+          right(-60, 5, upper, ink, 15) +
+          bond(30, 0, 54, 0, 1, c) +
+          (focus
+            ? species(63, 0, 'O', c, 15) + bond(72, 0, 101, 0, 1, c) + left(103, 5, side, c, 15)
+            : left(56, 5, side, c, 15))
+      )
+    }
+    examFigure(
+      'C2023-浙江（6月）-21',
+      '依托比利路线中芳环两侧官能团的变化',
+      (i) => {
+        if (!i)
+          return (
+            head('对照 B、D 中同一苯环的两端') +
+            paraHydroxybenzaldehyde(155, 93, 'OH', 'OHC') +
+            paraHydroxybenzaldehyde(117, 190, 'OCH₂CH₂N(CH₃)₂', 'OHC') +
+            t(35, 99, 'B', ink, 16) +
+            t(13, 196, 'D', ink, 16) +
+            foot(255, '另一种原料 C 的分子式为 C₄H₁₀ClN', edge)
+          )
+        if (i === 1)
+          return (
+            head('原来与芳环相连的氧保留在醚键中') +
+            paraHydroxybenzaldehyde(106, 102, 'CH₂CH₂N(CH₃)₂', 'OHC', true) +
+            dash(192, 84, 192, 120, brick, 1.9) +
+            arrow(240, 133, 219, 174, brick, 1.75) +
+            t(180, 199, 'ClCH₂CH₂N(CH₃)₂', brick, 17) +
+            foot(245, '虚线右侧补回 Cl，即原料 C', edge)
+          )
+        if (i === 2)
+          return (
+            head('D 中的醛基如何变成肟？') +
+            t(180, 74, 'Ar—CHO ＋ H₂N—OH', ink, 16) +
+            arrow(180, 91, 180, 143, edge, 1.7) +
+            left(199, 123, '脱水', edge, 14) +
+            t(180, 174, 'Ar—CH＝N—OH ＋ H₂O', brick, 16) +
+            foot(213, 'E 的分子式为 C₁₁H₁₆N₂O₂', edge) +
+            foot(252, 'Ar 表示保留原来醚侧链的芳基', edge)
+          )
+        return (
+          head('还原时，同时考虑氨基和水中的氢') +
+          t(180, 65, 'E　Ar—CH＝N—OH', ink, 16) +
+          arrow(180, 88, 180, 148, teal, 1.8) +
+          left(201, 123, '＋ 2 H₂', teal, 16) +
+          t(180, 174, 'F　Ar—CH₂—NH₂　＋　H₂O', ink, 16) +
+          foot(222, '主产物比 E 多 2 个氢，水中还有 2 个氢') +
+          foot(258, '故每摩尔 E 需 2 mol H₂', edge)
+        )
+      },
+      [
+        [
+          '按氧的位置断开醚侧链',
+          String.raw`B 含有酚羟基和醛基。对照 D，保留原来的酚氧原子，断开它与乙基链段之间的新键，在断口补回氯，得 C 为 $\ce{ClCH2CH2N(CH3)2}$。`,
+        ],
+        [
+          '由醛基与羟胺的反应推出 E',
+          String.raw`D 的醛基与羟胺缩合，脱去一分子水，形成 $\ce{-CH=N-OH}$。把含醚键的芳基记为 $\ce{Ar}$，后续还原也不改变这个部分。`,
+        ],
+        [
+          '用氢、氧守恒配平',
+          String.raw`E 还原后，主产物 F 中的侧链是 $\ce{-CH2NH2}$。E 中多出的一个氧还要生成一分子水，故共需补四个氢原子，即 $\ce{E + 2H2 -> F + H2O}$。`,
+        ],
+      ],
+      283
+    )
+  }
+
+  {
+    function cinnamate(x, y, trans) {
+      const c = trans ? teal : brick
+      return g(
+        x,
+        y,
+        species(-31, 0, 'C', ink, 15) +
+          species(31, 0, 'C', ink, 15) +
+          bond(-21, 0, 21, 0, 2) +
+          rep(2, (j) => {
+            const dir = 2 * j - 1,
+              top = j && trans ? 1 : -1
+            return (
+              bond(39 * dir, 6 * top, 66 * dir, 26 * top, 1, c) +
+              bond(39 * dir, -6 * top, 66 * dir, -26 * top) +
+              species(75 * dir, -33 * top, 'H', ink, 15) +
+              (j ? left(68, 32 * top + 6, 'COOC₂H₅', c, 14) : right(-68, 32 * top + 6, 'C₆H₅', c, 14))
+            )
+          })
+      )
+    }
+    examFigure(
+      'C2023-海南-18',
+      '福莫卡因路线中芳环侧链的双键和酯基',
+      (i) => {
+        if (!i)
+          return (
+            head('由 B 的碳链推断 A 的含氧官能团') +
+            benz(75, 108, 36, 0) +
+            bond(111, 108, 139, 108) +
+            left(141, 114, 'CH＝CHCOOC₂H₅', ink, 16) +
+            t(180, 181, 'A　C₇H₆O', ink, 15) +
+            t(180, 218, '另一种原料　CH₃COOC₂H₅', ink, 15) +
+            foot(273, 'B 中双键两端分别连着哪些基团？', edge)
+          )
+        if (i === 1)
+          return (
+            head('逆推新双键两端各来自哪种原料') +
+            benz(76, 105, 32, 0) +
+            bond(108, 105, 137, 105) +
+            left(139, 110, 'CHO', brick, 15) +
+            t(196, 110, '＋', ink, 15) +
+            left(214, 110, 'CH₃COOC₂H₅', teal, 15) +
+            arrow(180, 137, 180, 176, gray, 1.7) +
+            left(197, 161, '脱水', edge, 14) +
+            t(180, 210, 'C₆H₅CH＝CHCOOC₂H₅', ink, 16) +
+            foot(270, 'A 的分子式和官能团与苯甲醛相符', edge)
+          )
+        if (i === 2)
+          return (
+            head('比较苯基和酯基在双键两侧的位置') +
+            cinnamate(158, 100, false) +
+            left(20, 105, '顺', brick, 15) +
+            cinnamate(158, 217, true) +
+            left(20, 222, '反', teal, 15) +
+            foot(290, '较大的基团分居两侧，反式构型较稳定', edge)
+          )
+        return (
+          head('B 到 C　两个部位都要比较') +
+          t(180, 66, 'C₆H₅CH＝CHCOOC₂H₅', ink, 16) +
+          rep(2, (j) => {
+            const x = 103 + j * 154
+            return arrow(x, 91, x, 159, teal, 1.8) + t(x + (j ? 35 : -34), 127, j ? '还原' : '加氢', teal, 14)
+          }) +
+          t(180, 191, 'C₆H₅CH₂CH₂CH₂OH', ink, 16) +
+          foot(237, '烯键变为单键，酯端变为醇羟基', edge) +
+          foot(278, '该步属于还原反应', edge)
+        )
+      },
+      [
+        [
+          '沿双键逆推醛',
+          String.raw`B 含有碳碳双键和酯基。保留乙酸乙酯中的酯基，并把靠苯环的烯碳还原为原来的醛基碳。A 是苯甲醛 $\ce{C6H5CHO}$。`,
+        ],
+        [
+          '以两个氢为参照判顺反',
+          '两个烯碳上各有一个氢。两个氢在同侧是顺式，在异侧是反式。反式中，苯基和酯基也在两侧，空间排斥较小，故较稳定。',
+        ],
+        [
+          '同时追踪烯键与羰基',
+          'B 到 C 后烯键加氢，酯基中的羰基碳变成伯醇中与羟基相连的碳。综合两个变化，属于还原反应。图中省略其他产物。',
+        ],
+      ],
+      314
+    )
+  }
+
+  {
+    function bicyclicDione(x, y, mode) {
+      const R = 35,
+        d = (R * Math.sqrt(3)) / 2
+      return g(
+        x,
+        y,
+        ring(0, 0, R, [4]) +
+          bond(-d, R / 2, -2 * d, R) +
+          rep(2, (j) => {
+            const s = j ? 1 : -1,
+              c = mode ? (j === mode - 1 ? brick : teal) : ink
+            if (!mode)
+              return (
+                bond(d, (s * R) / 2, 2 * d, s * R) +
+                bond(2 * d, s * R, 2 * d, s * 58, 2) +
+                species(2 * d, s * 68, 'O', ink, 15) +
+                bond(2 * d, s * R, 3 * d, (s * R) / 2)
+              )
+            const a = d + 33
+            return (
+              bond(d, (s * R) / 2, a, s * 28) +
+              bond(a, s * 28, a + 22, 0, j === mode - 1 ? 2 : 1, c) +
+              (j === mode - 1
+                ? bond(a, s * 28, a + 11, s * 59, 1, c)
+                : bond(a, s * 28, a + 9, s * 52, 2, c) + species(a + 13, s * 62, 'O', c, 15))
+            )
+          })
+      )
+    }
+    examFigure(
+      'C2023-湖北-17',
+      '从支链醇、二烯到含两个乙酰基的 H',
+      (i) => {
+        if (!i)
+          return (
+            head('H 中两处乙酰基的相对位置') +
+            bicyclicDione(162, 130, 0) +
+            foot(243, '考虑分子内缩合时，哪一端能提供氢？', edge) +
+            foot(278, '比较已知产物 Ⅰ 和另一种产物 J', edge)
+          )
+        if (i === 1)
+          return (
+            head('第 2 问　先找 9 个等效的氢') +
+            species(142, 138, 'C', ink, 16) +
+            rep(3, (j) => {
+              const a = j * 90 + 90
+              return (
+                link(142, 138, ...xy(142, 138, 66, a), 1, teal, 10, j === 1 ? 19 : 10) +
+                species(...xy(142, 138, 66, a), j === 1 ? 'H₃C' : 'CH₃', teal, 16)
+              )
+            }) +
+            bond(152, 138, 204, 138) +
+            species(221, 138, 'CH₂', brick, 16) +
+            bond(240, 138, 271, 138) +
+            species(289, 138, 'OH', ink, 16) +
+            foot(256, '三个甲基完全等效，峰面积比 9∶2∶1', edge)
+          )
+        if (i === 2)
+          return (
+            head('E 氧化断裂与 F 脱水是两条思路') +
+            t(180, 66, 'E　CH₃CH＝C(CH₃)₂', ink, 16) +
+            arrow(180, 81, 180, 118, teal, 1.7) +
+            left(197, 102, '氧化断裂', teal, 14) +
+            t(180, 146, 'CH₃COOH ＋ CH₃COCH₃', ink, 16) +
+            dash(27, 172, 333, 172, gray, 1.3) +
+            t(180, 201, 'F　CH₃CH(OH)C(OH)(CH₃)₂', ink, 15) +
+            arrow(180, 216, 180, 252, brick, 1.7) +
+            left(197, 239, '脱去 2 H₂O', brick, 14) +
+            t(180, 278, 'G　CH₂＝CH—C(CH₃)＝CH₂', ink, 16)
+          )
+        return (
+          head('相反的缩合方向给出两个五元环产物') +
+          bicyclicDione(75, 126, 1) +
+          bicyclicDione(250, 126, 2) +
+          t(91, 220, 'I　主要产物', ink, 14) +
+          t(263, 220, 'J　另一产物', ink, 14) +
+          foot(255, '红色为连着甲基的烯碳，绿色为保留的羰基', edge) +
+          foot(285, '改变提供氢的一端，上下两个位置互换', edge)
+        )
+      },
+      [
+        [
+          '按碳骨架分组计数',
+          String.raw`戊醇的三种碳架分别可画出 $3$、$4$、$1$ 种醇。除去 D 后有 $7$ 种。峰面积比 $9:2:1$ 指向三个等效甲基，再接一个 $\ce{-CH2OH}$。`,
+        ],
+        [
+          '抓住烯键两端和羟基邻碳',
+          'E 的双键被强氧化剂断开。带一个氢的一端生成乙酸，连两个甲基的一端生成丙酮。F 的两个羟基分别与外侧邻碳上的氢消去两分子水，形成共轭二烯 G。',
+        ],
+        [
+          '由另一端的甲基参与缩合',
+          'H 的两个乙酰基都能提供 α-H。换一端提供氢，原来被保留的羰基与转变为烯碳的位置互换。两条反应相互竞争，降低目标产物对应的原料利用率，也增加了分离难度。',
+        ],
+      ],
+      306
+    )
+  }
+
+  {
+    function methoxyBenzyne(x, y, mode = 0) {
+      const R = 34,
+        d = (Math.sqrt(3) * R) / 2
+      return g(
+        x,
+        y,
+        (mode === 2 ? ring(0, 0, R, [3, 5]) : benz(0, 0, R)) +
+          bond(-d, -17, -2 * d, -34) +
+          right(-2 * d - 1, -30, 'H₃CO', ink, 15) +
+          (mode === 2
+            ? bond(d, 17, d, -17, 1, brick) +
+              bond(d - 5, 14, d - 5, -14, 1, brick) +
+              bond(d + 5, 14, d + 5, -14, 1, brick)
+            : bond(d, 17, 2 * d, 34) +
+              left(2 * d + 2, 40, mode ? 'O—Ts' : 'OH', ink, 15) +
+              bond(d, -17, 2 * d, -34) +
+              left(2 * d + 2, -30, 'Br', ink, 15))
+      )
+    }
+    function directedToluene(x, y, sulfonate, ortho) {
+      return g(
+        x,
+        y,
+        benz(0, 0, 25) +
+          bond(0, -25, 0, -44) +
+          species(0, -55, 'CH₃', ink, 15) +
+          (sulfonate ? bond(0, 25, 0, 44, 1, teal) + species(10, 55, 'SO₃H', teal, 14) : '') +
+          (ortho ? bond(21.65, -12.5, 39, -22, 1, brick) + left(40, -17, 'Br', brick, 14) : '')
+      )
+    }
+    examFigure(
+      'C2023-湖南-18',
+      '含氧稠环路线中的消去、成环和甲苯的取代位置',
+      (i) => {
+        if (!i)
+          return (
+            head('对照 A 和 F 的芳环取代位置') +
+            benz(91, 101, 30) +
+            bond(65, 86, 48, 76) +
+            right(47, 80, 'H₃CO', ink, 14) +
+            bond(117, 116, 138, 128) +
+            left(139, 135, 'OH', ink, 15) +
+            methoxyBenzyne(238, 101, 1) +
+            t(91, 183, 'A', ink, 16) +
+            t(238, 183, 'F 的局部', ink, 15) +
+            foot(240, 'Ts 代表对甲苯磺酰基', edge)
+          )
+        if (i === 1)
+          return (
+            head('F 消去后形成活泼中间体') +
+            methoxyBenzyne(163, 127, 2) +
+            arrow(275, 127, 211, 127, brick, 1.75) +
+            t(286, 108, '新键', brick, 14) +
+            foot(212, '相邻两个取代基离去，形成苯炔结构', edge) +
+            foot(253, 'B 应保留酚羟基，在其邻位引入 Br', edge)
+          )
+        if (i === 2)
+          return (
+            head('再对照呋喃的四碳片段') +
+            skeleton(polygon(60, 132, 37, 5), [1, 3]) +
+            species(60, 95, 'O', ink, 15) +
+            arrow(107, 132, 148, 132, teal, 1.7) +
+            benz(224, 132, 33) +
+            chain([
+              [195.42, 115.5],
+              [177, 105],
+            ]) +
+            right(175, 109, 'H₃CO', ink, 14) +
+            chain(
+              [
+                [252.58, 115.5],
+                [281.16, 99],
+                [309.74, 115.5],
+                [309.74, 148.5],
+                [281.16, 165],
+                [252.58, 148.5],
+              ],
+              [2],
+              teal,
+              brick
+            ) +
+            bond(281.16, 99, 281.16, 165, 1, teal) +
+            species(281.16, 132, 'O', teal, 15) +
+            foot(213, '加成后，氧把两个碳连接成桥', edge) +
+            foot(251, 'G 中仍有碳碳双键，也含醚键', edge)
+          )
+        return (
+          head('末问　先用磺酸基暂时占据甲基的对位') +
+          directedToluene(47, 122, true, false) +
+          directedToluene(163, 122, true, true) +
+          directedToluene(281, 122, false, true) +
+          arrow(82, 122, 124, 122, teal, 1.8) +
+          arrow(217, 122, 244, 122, teal, 1.8) +
+          t(49, 224, '先磺化', ink, 14) +
+          t(169, 224, '再溴代', brick, 14) +
+          t(288, 224, '脱磺酸基', ink, 14) +
+          foot(267, '溴最终留在甲基邻位', edge)
+        )
+      },
+      [
+        [
+          '消去发生在相邻的芳环碳上',
+          'F 中溴与连氧的取代基相邻。消去后出现题给的苯炔中间体，甲氧基保留。向前对照 B，其酚羟基和溴也应相邻。',
+        ],
+        [
+          '找加成后保留的键',
+          '苯炔中间体与呋喃发生环加成。图中绿色标出呋喃参与构成的桥环，红色是保留的烯键。呋喃中的氧仍连接两个碳，属于醚键。',
+        ],
+        [
+          '用暂时引入的取代基控制位置',
+          '参照 C 到 D，先把磺酸基引到甲基对位。再取代时，甲基的两个邻位等效，可减少对位溴代产物。最后脱去磺酸基，留下邻溴甲苯。',
+        ],
+      ],
+      289
+    )
+  }
+
+  {
+    function lactam(x, y, stage) {
+      const R = 30,
+        p = polygon(0, 0, R, 5, 90),
+        pre = stage < 2
+      return g(
+        x,
+        y,
+        skeleton(p, pre ? [] : [1]) +
+          species(0, 30, 'N', ink, 15) +
+          bond(0, 39, 0, 52) +
+          species(0, 63, pre ? 'H' : 'Boc', ink, 15) +
+          (pre ? bond(...p[1], -48, 16, 2) + species(-57, 20, 'O', ink, 15) : '') +
+          bond(...p[4], 48, 16, 1, stage === 3 ? teal : ink) +
+          left(49, 24, ['COOH', 'COOC₂H₅', 'COOC₂H₅', 'CONH₂'][stage], stage === 3 ? teal : ink, 14)
+      )
+    }
+    examFigure(
+      'C2023-福建-14',
+      '沙格列汀中间体中环内氮和环外羰基的位置',
+      (i) => {
+        if (!i)
+          return (
+            head('比较 A、B 的五元环和羰基侧链') +
+            lactam(135, 69, 0) +
+            t(43, 75, 'A', ink, 16) +
+            lactam(135, 191, 1) +
+            t(43, 197, 'B', ink, 16) +
+            foot(301, '分开看环内和环外两处含氧结构', edge)
+          )
+        if (i === 1)
+          return (
+            head('比较羧酸和酯的结构差别') +
+            rep(2, (j) => {
+              const y = 111 + j * 100
+              return (
+                t(37, y + 5, j ? 'B' : 'A', ink, 15) +
+                species(97, y, 'R', ink, 16) +
+                link(97, y, 160, y, 1, ink, 10, 10) +
+                species(160, y, 'C', ink, 16) +
+                link(160, y, 160, y - 45, 2, ink, 10, 10) +
+                species(160, y - 45, 'O', ink, 16) +
+                bond(170, y, 212, y, 1, teal) +
+                left(216, y + 5, j ? 'OC₂H₅' : 'OH', teal, 16)
+              )
+            }) +
+            foot(263, '环上酰胺结构不变，侧链羧基酯化', edge) +
+            foot(300, 'A 中的羧基有利于溶解，A 比 B 易溶于水', edge)
+          )
+        if (i === 2)
+          return (
+            head('为什么三乙胺可以结合氯化氢？') +
+            species(164, 153, 'N', ink, 17) +
+            rep(3, (j) => {
+              const a = 90 + 120 * j
+              return (
+                link(164, 153, ...xy(164, 153, 85, a), 1, ink, 12, j ? 22 : 10) +
+                species(...xy(164, 153, 85, a), j === 1 ? 'H₅C₂' : 'C₂H₅', ink, 15)
+              )
+            }) +
+            dot(159, 135, 2.75, brick) +
+            dot(169, 135, 2.75, brick) +
+            arrow(164, 118, 164, 83, brick, 1.8) +
+            species(164, 66, 'H⁺', brick, 16) +
+            left(186, 91, '接受质子', brick, 14) +
+            foot(288, '氮上的一对孤电子可形成配位键', edge)
+          )
+        return (
+          head('对照 E、F 中环外酯基的变化') +
+          lactam(142, 66, 2) +
+          t(43, 72, 'E', ink, 16) +
+          lactam(142, 192, 3) +
+          t(43, 198, 'F', ink, 16) +
+          foot(301, 'Boc 留在氮上，乙酯变为酰胺', edge)
+        )
+      },
+      [
+        [
+          '区分两处羰基',
+          String.raw`A 的环内羰基碳与氮相连，有酰胺结构。环外的 $\ce{-COOH}$ 在 B 中变为 $\ce{-COOC2H5}$，属于酯化。羧基可与水形成氢键并发生电离，有利于溶解。`,
+        ],
+        [
+          '用孤电子对解释碱性',
+          String.raw`三乙胺中，氮原子与三个乙基相连，还有一对孤电子。它可接受 $\ce{H+}$，与氯化氢反应生成三乙胺盐酸盐。图示只表示连接关系。`,
+        ],
+        [
+          '从环外的酰基追踪末步',
+          String.raw`E 与甲酰胺反应，环外的乙氧基换成氨基，生成酰胺 F。核对另一产物，乙氧基转入甲酸乙酯 $\ce{HCOOC2H5}$。氮上的 Boc 和环内的双键均保留。`,
+        ],
+      ],
+      324
+    )
+  }
+
+  {
+    function gallate(x, y, stage, small = false) {
+      const R = small ? 25 : 35,
+        d = (R * Math.sqrt(3)) / 2,
+        a = stage ? teal : ink,
+        h = stage > 1 ? brick : ink
+      const label = stage < 3 ? 'COOCH₃' : stage === 3 ? 'CH₂OH' : 'CHO'
+      return g(
+        x,
+        y,
+        benz(0, 0, R) +
+          bond(0, -R, 0, -R - 22, 1, a) +
+          left(-6, -R - 28, stage ? 'OCH₃' : 'OH', a, 15) +
+          rep(2, (j) => {
+            const dir = j ? 1 : -1
+            return (
+              bond(dir * d, -R / 2, dir * (d + 19), -R / 2 - 11, 1, h) +
+              (j
+                ? left(d + 21, -R / 2 - 8, stage > 1 ? 'OBn' : 'OH', h, 14)
+                : right(-d - 21, -R / 2 - 8, stage > 1 ? 'BnO' : 'HO', h, 14))
+            )
+          }) +
+          bond(0, R, 0, R + 20) +
+          left(-6, R + 36, label, stage > 2 ? brick : ink, 15)
+      )
+    }
+    examFigure(
+      'C2023-辽宁-19',
+      '三个酚羟基与酯基在加兰他敏中间体中的位置',
+      (i) => {
+        if (i < 3)
+          return (
+            head(
+              ['A　比较三个酚羟基与酯基的位置', 'B　先找发生甲基化的羟基', 'C　再看另外两个羟基的保护方式'][i]
+            ) +
+            gallate(180, 128, i) +
+            (i === 2 ? foot(240, 'Bn 表示苄基　—CH₂C₆H₅', brick) : '') +
+            foot(
+              279,
+              ['从 C 反查 B 中哪个羟基先发生反应', '变为甲氧基的羟基处在酯基对位', '两个酚羟基都转化为苄醚'][
+                i
+              ],
+              edge
+            )
+          )
+        return (
+          head('D 到 E　只改变与苯环相连的醇端') +
+          gallate(91, 124, 3, true) +
+          gallate(263, 124, 4, true) +
+          t(91, 228, 'D　伯醇', ink, 15) +
+          t(263, 228, 'E　醛', ink, 15) +
+          arrow(147, 173, 235, 173, brick, 1.85) +
+          foot(281, '醛基再与伯胺缩合，形成 C＝N 键', edge)
+        )
+      },
+      [
+        [
+          '由 C 倒查先反应的位置',
+          'A 中有三个酚羟基。把酯基画在苯环的下方，C 上方的甲氧基来自第一次反应。因此与碘代烷反应活性较高的羟基在酯基对位。',
+        ],
+        [
+          '区分甲醚与苄醚',
+          'B 中余下两个酚羟基都位于酯基间位。它们与题给苄基试剂反应，形成两个苄醚，使这两处羟基受到保护。',
+        ],
+        [
+          '看后续发生变化的侧链',
+          String.raw`C 中的酯基经还原变为 D 的 $\ce{-CH2OH}$。D 再经氧化成为醛 E。根据已知反应，E 的醛基与 F 的氨基缩合，失去水，形成碳氮双键。`,
+        ],
+      ],
+      304
+    )
+  }
+
+  {
+    function triphenylamine(x, y, formyl = false) {
+      return g(
+        x,
+        y,
+        species(0, 0, 'N', ink, 17) +
+          rep(3, (j) => {
+            const dir = 90 + 120 * j
+            return (
+              link(0, 0, ...xy(0, 0, 32, dir), 1, ink, 11, 0) +
+              benz(...xy(0, 0, 62, dir), 30, dir) +
+              (formyl && j
+                ? bond(...xy(0, 0, 92, dir), ...xy(0, 0, 117, dir), 1, brick) +
+                  (j === 1 ? right(-103, -56, 'OHC', brick, 15) : left(103, -56, 'CHO', brick, 15))
+                : '')
+            )
+          })
+      )
+    }
+    function pyranJ(x, y, c = brick) {
+      const d = 32 * Math.sin(Math.PI / 3)
+      return g(
+        x,
+        y,
+        ring(0, 0, 32, [1, 4]) +
+          species(0, 32, 'O', ink, 15) +
+          bond(-d, 16, -2 * d, 32) +
+          bond(d, 16, 2 * d, 32) +
+          bond(2 * d, 32, 2 * d + 22, 16) +
+          bond(2 * d, 32, 2 * d + 23, 44) +
+          bond(2 * d, 32, 2 * d, 59) +
+          bond(0, -32, 0, -62, 2) +
+          rep(2, (j) => {
+            const dir = 2 * j - 1
+            return (
+              bond(0, -62, dir * 24, -76) + (j ? left(26, -74, 'CN', c, 15) : right(-26, -74, 'NC', c, 15))
+            )
+          })
+      )
+    }
+    examFigure(
+      'C2023-重庆-18',
+      '发光材料 M 的分子式与三苯胺、J 的结构关系',
+      (i) => {
+        if (!i)
+          return (
+            head('末问所给的两种有机原料') +
+            triphenylamine(91, 122) +
+            pyranJ(254, 142, ink) +
+            t(92, 249, 'N　三苯胺', ink, 14) +
+            t(263, 249, 'J', ink, 15) +
+            foot(294, 'M 的分子式为 C₄₆H₃₉N₅O₂', edge)
+          )
+        if (i === 1)
+          return (
+            head('从 5 个氮原子中找出 J 的贡献') +
+            pyranJ(175, 146) +
+            t(180, 243, '三苯胺含 1 个氮，每个 J 含 2 个氮', ink, 14) +
+            foot(281, '(5 − 1) ÷ 2 ＝ 2　　需要 2 份 J', brick, 15)
+          )
+        if (i === 2)
+          return (
+            head('每份 J 需要一个醛基参与缩合') +
+            triphenylamine(180, 132, true) +
+            foot(264, '分别在两个苯环的对位引入醛基', edge) +
+            foot(295, '中间体为 C₂₀H₁₅NO₂', ink, 15)
+          )
+        return (
+          head('用碳、氢、氧三种原子再核对一次') +
+          rep(3, (j) => t(183 + j * 62, 67, 'CHO'[j], ink, 16)) +
+          rep(4, (j) => {
+            const y = 106 + j * 42
+            return (
+              left(28, y, ['二醛', '2 份 J', '减去 2 份水', 'M'][j], j === 3 ? teal : ink, 14) +
+              rep(3, (k) =>
+                t(
+                  183 + k * 62,
+                  y,
+                  [
+                    [20, 15, 2],
+                    [26, 28, 2],
+                    [0, '−4', '−2'],
+                    [46, 39, 2],
+                  ][j][k] + '',
+                  j === 3 ? teal : ink,
+                  16
+                )
+              )
+            )
+          }) +
+          l(25, 206, 335, 206, gray, 1.3) +
+          foot(290, '两次缩合，共失去 2 个水分子', edge)
+        )
+      },
+      [
+        [
+          '先用氮原子数定比例',
+          'J 的两个氰基各有一个氮。按题给缩合规律，产物保留三苯胺和 J 的氮。M 中五个氮除去三苯胺的一个，另四个需由两份 J 提供。',
+        ],
+        [
+          '沿对位甲酰化规律定位',
+          String.raw`依据信息，在与中心氮相连的芳环上，甲酰基引入对位。选两个苯环各引入一个 $\ce{-CHO}$，给两份 J 各提供一个缩合位置。`,
+        ],
+        [
+          '核对是否恰好两次脱水',
+          String.raw`J 的分子式为 $\ce{C13H14N2O}$。一分子二醛与两分子 J 缩合，合计失去两分子水。所得 $\ce{C46H39N5O2}$ 与题给 M 一致。`,
+        ],
+      ],
+      316
+    )
+  }
+
+  {
+    function diesterRow(x, y, cut) {
+      const c = cut ? brick : ink,
+        h = cut ? teal : ink
+      return g(
+        x,
+        y,
+        benz(0, 0, 23, 0) +
+          benz(153, 0, 23, 0) +
+          rep(2, (j) => {
+            const dir = 2 * j - 1,
+              u = 47 * dir,
+              v = 153 + 47 * dir
+            return (
+              bond(23 * dir, 0, u, 0, 1, c) +
+              bond(u, 0, u, -24, 2, c) +
+              species(u, -34, 'O', c, 15) +
+              bond(153 + 23 * dir, 0, v, 0, 1, h) +
+              species(v, 0, 'CH', h, 14) +
+              bond(v, 10, v, 31, 1, h) +
+              species(v, 41, 'CH₃', h, 14)
+            )
+          }) +
+          bond(-47, 0, -82, 0) +
+          bond(47, 0, 74, 0) +
+          species(74, 0, 'O', h, 15) +
+          bond(82, 0, 93, 0, 1, h) +
+          bond(213, 0, 247, 0, 1, h) +
+          species(225, 0, 'O', h, 15) +
+          rep(2, (j) => {
+            const a = j ? 236 : -66,
+              b = j ? -6 : 6
+            return (
+              l(a + b, -51, a, -51, edge, 1.6) + l(a, -51, a, 55, edge, 1.6) + l(a, 55, a + b, 55, edge, 1.6)
+            )
+          }) +
+          t(242, 67, 'n', ink, 14) +
+          (cut ? rep(2, (j) => dash(60 - 117 * j, -15, 60 - 117 * j, 15, brick, 1.7)) : '')
+      )
+    }
+    function paraDialcohol(x, y, mode) {
+      const c = mode === 2 ? teal : mode ? brick : ink
+      return g(
+        x,
+        y,
+        benz(0, 0, 31, 0) +
+          rep(2, (j) => {
+            const dir = j ? 1 : -1
+            return (
+              bond(31 * dir, 0, 62 * dir, 0, 1, c) +
+              (mode === 2
+                ? species(72 * dir, 0, 'CH', c, 15) +
+                  bond(72 * dir, 11, 72 * dir, 30, 1, c) +
+                  species(72 * dir, 41, 'CH₃', c, 14) +
+                  bond(85 * dir, 0, 105 * dir, 0, 1, c) +
+                  (j ? left(107, 5, 'OH', c, 15) : right(-107, 5, 'HO', c, 15))
+                : j
+                  ? left(65, 5, mode ? 'COOH' : 'CHO', c, 15)
+                  : right(-65, 5, mode ? 'HOOC' : 'OHC', c, 15))
+            )
+          })
+      )
+    }
+    examFigure(
+      'C2024-上海-9',
+      '瑞格列奈路线中的醛、醇与末问聚酯的重复单元',
+      (i) => {
+        if (i < 2)
+          return (
+            head(i ? '按水解的方向，在酯基内找断键处' : '聚酯的重复单元') +
+            diesterRow(97, 110, i) +
+            (i
+              ? t(180, 217, '羰基碳补 —OH，单键氧补 H', ink, 15) +
+                foot(267, '羰基所在片段给出二酸，另一片段给出二醇', edge)
+              : t(180, 203, '两种有机原料', edge, 14) +
+                paraDialcohol(136, 253, 0) +
+                t(295, 258, 'CH₃MgBr', ink, 15))
+          )
+        if (i === 2)
+          return (
+            head('两个单体都可以从对苯二甲醛得到') +
+            paraDialcohol(180, 84, 1) +
+            t(180, 142, '两个醛基都氧化', brick, 14) +
+            paraDialcohol(180, 205, 2) +
+            t(180, 284, '两个醛基都与甲基加成，再水解', teal, 14)
+          )
+        return (
+          head('回到 C → D，连羟基的碳变成羰基碳') +
+          rep(2, (j) => {
+            const y = 112 + j * 122,
+              c = j ? brick : teal
+            return (
+              t(43, y + 5, j ? 'D' : 'C', ink, 16) +
+              benz(115, y, 29) +
+              bond(140.1, y + 14.5, 164, y + 28) +
+              left(168, y + 35, 'F', ink, 15) +
+              chain([
+                [140.1, y - 14.5],
+                [173, y - 33.5],
+                [206, y - 14.5],
+                [239, y - 33.5],
+                [272, y - 14.5],
+              ]) +
+              bond(239, y - 33.5, 239, y - 62) +
+              bond(173, y - 33.5, 173, y - 55, j ? 2 : 1, c) +
+              species(173, y - 66, j ? 'O' : 'OH', c, 15)
+            )
+          }) +
+          foot(294, 'D　C₁₁H₁₃OF，含酮羰基', edge)
+        )
+      },
+      [
+        [
+          '从酯基找单体的分界',
+          String.raw`把相邻链节接起来看，虚线处都是酯基中的酰氧键。按水解的方向，在羰基碳上补 $\ce{-OH}$，在单键氧上补氢，得到对苯二甲酸和一个二元醇。`,
+        ],
+        [
+          '分别改变两个醛基',
+          String.raw`对苯二甲醛氧化得到二酸。另一份二醛的两个羰基碳各接一个来自 $\ce{CH3MgBr}$ 的甲基，水解后得到图中二醇。二酸与二醇缩聚，链节两端的键要伸出括号。`,
+        ],
+        [
+          '核对原路线的醛、醇、酮',
+          '原路线中 A 的醛基与有机镁试剂加成，水解后得到仲醇 C。C 中与羟基相连的碳仍带一个氢，氧化后成为酮 D。邻位的氟和支链的位置不变。',
+        ],
+      ],
+      311
+    )
+  }
+
+  {
+    function herbicideArene(x, y, mode) {
+      const R = 35,
+        d = (R * Math.sqrt(3)) / 2,
+        c = mode ? teal : ink,
+        h = mode ? brick : ink
+      return g(
+        x,
+        y,
+        benz(0, 0, R) +
+          bond(d, -17.5, 2 * d, -35, 1, c) +
+          left(2 * d + 2, -31, mode === 1 ? 'COOH' : 'COOCH₃', c, 15) +
+          bond(d, 17.5, 2 * d, 35) +
+          left(2 * d + 2, 42, 'Cl', ink, 15) +
+          bond(-d, 17.5, -2 * d, 35) +
+          species(-2 * d - 9, 40, 'F', ink, 15) +
+          (mode !== 1
+            ? bond(-d, -17.5, -2 * d, -35, 1, h) + right(-2 * d - 2, -31, mode === 2 ? 'H₂N' : 'O₂N', h, 15)
+            : '')
+      )
+    }
+    function ketoesterK(x, y, effect) {
+      return g(
+        x,
+        y,
+        chain([
+          [-87, 0],
+          [-48, -23],
+          [-9, 0],
+          [30, -23],
+          [69, 0],
+        ]) +
+          right(-88, 6, 'F₃C', effect ? brick : ink, 16) +
+          left(69, 6, 'OC₂H₅', ink, 16) +
+          rep(
+            2,
+            (j) => bond(-48 + j * 78, -23, -48 + j * 78, -52, 2) + species(-48 + j * 78, -62, 'O', ink, 16)
+          ) +
+          (effect
+            ? rep(2, (j) => {
+                const u = -9 + 24 * (j ? 1 : -1)
+                return bond(-9, 0, u, 32, 1, teal) + species(u + (j ? 7 : -7), 41, 'H', teal, 15)
+              }) +
+              dot(-9, 0, 6, paper) +
+              species(-9, 0, 'C', ink, 15) +
+              arrow(-68, -32, -103, -14, brick, 1.8)
+            : species(-9, 0, 'CH₂', teal, 15))
+      )
+    }
+    examFigure(
+      'C2024-北京-17',
+      '苯嘧磺草胺中间体路线中的芳环和含氟酯',
+      (i) => {
+        if (!i)
+          return (
+            head('由 D 向前、向后追踪取代基') +
+            herbicideArene(162, 115, 0) +
+            t(180, 198, 'D', ink, 16) +
+            foot(241, 'A　C₇H₄ClFO₂　　　E　C₈H₇ClFNO₂', edge)
+          )
+        if (i === 1)
+          return (
+            head('用芳环上的 Cl 和 F 对准取代位置') +
+            herbicideArene(158, 88, 1) +
+            herbicideArene(158, 207, 2) +
+            t(23, 94, 'A', ink, 16) +
+            t(23, 213, 'E', ink, 16) +
+            foot(290, 'A 中的羧基成酯，D 中的硝基被还原', edge)
+          )
+        if (i === 2)
+          return (
+            head('另一支路　从两种酯找 K 的结构') +
+            t(180, 71, 'CF₃COOC₂H₅ ＋ CH₃COOC₂H₅', ink, 16) +
+            arrow(180, 88, 180, 125, teal, 1.75) +
+            left(200, 115, '脱去乙醇', teal, 14) +
+            ketoesterK(180, 218, false) +
+            foot(270, 'K 中的亚甲基来自乙酸乙酯的甲基', edge)
+          )
+        return (
+          head('夹在两个羰基之间的氢是 α-H') +
+          ketoesterK(180, 131, true) +
+          left(41, 67, '吸电子', brick, 14) +
+          foot(216, '—CF₃ 有较强的吸电子作用', brick, 15) +
+          foot(258, '该处的氢更易以 H⁺ 形式脱去', edge)
+        )
+      },
+      [
+        [
+          '依次对照酯基和含氮基团',
+          String.raw`D 的含氧官能团是硝基和酯基。A 与甲醇酯化，再硝化得到 D。D 中的 $\ce{-NO2}$ 被还原为 $\ce{-NH2}$，氮在苯环上的位置不变。`,
+        ],
+        [
+          '按题给的酯缩合规律拼接',
+          String.raw`I 与乙醇生成乙酸乙酯 J。用 $\ce{CF3}$ 代入题给反应的 $R^1$，三氟乙酰基连接到 J 的甲基上。所得 K 的碳原子总数为 6。`,
+        ],
+        [
+          '解释氟对 α-H 的影响',
+          String.raw`两个羰基之间的亚甲基碳是 α 碳。氟的电负性大，三氟甲基的吸电子作用使该处的氢更易以 $\ce{H+}$ 形式脱去，α-H 活性增强。`,
+        ],
+      ],
+      311
+    )
+  }
+
+  {
+    function triol(x, y, kind, colored = false, R = 36) {
+      const mark = [
+        [0, 2, 4],
+        [5, 0, 1],
+        [0, 1, 3],
+      ][kind]
+      return g(
+        x,
+        y,
+        benz(0, 0, R) +
+          rep(6, (j) => {
+            const angle = -90 + 60 * j,
+              oh = mark.includes(j)
+            const c = !colored ? ink : [teal, brick, blue, plum, blue, brick][j]
+            const [u, v] = xy(0, 0, R + 22, angle)
+            if (!oh && !colored) return ''
+            return (
+              bond(...xy(0, 0, R, angle), u, v, 1, c) +
+              (j === 0 || j === 3
+                ? species(u, v + (j ? 12 : -12), oh ? 'OH' : 'H', c, 15)
+                : j < 3
+                  ? left(u + 1, v + 5, oh ? 'OH' : 'H', c, 15)
+                  : right(u - 1, v + 5, oh ? 'HO' : 'H', c, 15))
+            )
+          })
+      )
+    }
+    function trione(x, y, ketone) {
+      const R = 36,
+        d = (R * Math.sqrt(3)) / 2
+      return g(
+        x,
+        y,
+        ring(0, 0, R, ketone ? [] : [0], ink, teal) +
+          bond(0, -36, 0, -58, ketone ? 2 : 1, teal) +
+          species(0, -69, ketone ? 'O' : 'OH', teal, 14) +
+          bond(-d, 18, -2 * d, 36) +
+          right(-2 * d - 1, 42, 'HO', ink, 14) +
+          bond(d, 18, 2 * d, 36, 2) +
+          species(2 * d + 9, 42, 'O', ink, 14) +
+          chain([
+            [d, -18],
+            [2 * d, -36],
+            [3 * d, -18],
+            [4 * d, -36],
+            [5 * d, -18],
+          ]) +
+          bond(2 * d, -36, 2 * d, -58, 2) +
+          species(2 * d, -69, 'O', ink, 14) +
+          (ketone
+            ? bond(d, -18, d - 17, -6, 1, brick) + species(d - 24, -1, 'H', brick, 14)
+            : arrow(13, -64, 30, -30, brick, 1.8))
+      )
+    }
+    examFigure(
+      'C2024-天津-14',
+      '苯三酚的取代位置和天然物 P 的两种结构',
+      (i) => {
+        if (!i)
+          return (
+            head('A　苯环的三个羟基间隔分布') +
+            triol(180, 129, 0, false, 46) +
+            t(180, 232, '1,3,5-苯三酚', ink, 15) +
+            foot(270, '若只改变羟基位置，还可以怎样排列？', edge)
+          )
+        if (i === 1)
+          return (
+            head('旋转或翻转后重合的结构只算一种') +
+            triol(91, 128, 1, false, 30) +
+            triol(269, 128, 2, false, 30) +
+            t(91, 221, '1,2,3-苯三酚', ink, 14) +
+            t(269, 221, '1,2,4-苯三酚', ink, 14) +
+            foot(266, '除 A 外，另有这两种位置异构体', edge)
+          )
+        if (i === 2)
+          return (
+            head('找出有四组氢峰的异构体') +
+            triol(180, 132, 1, true, 46) +
+            dash(180, 73, 180, 189, gray, 1.45) +
+            foot(248, '1,2,3-苯三酚有左右对称的结构', edge) +
+            foot(282, '酚羟基氢分两组，苯环上的氢也分两组')
+          )
+        return (
+          head('P 与 P′　沿同一侧环路比较') +
+          trione(133, 111, false) +
+          trione(133, 249, true) +
+          t(26, 117, 'P', ink, 16) +
+          t(26, 255, 'P′', ink, 16) +
+          foot(336, '烯醇羟基上的氢转移到邻碳，同时双键移位', edge)
+        )
+      },
+      [
+        [
+          '按三个羟基之间的间隔分类',
+          '沿苯环走一圈，A 的三个间隔分别有一个未取代碳。若两个羟基相邻，剩下的一个可以与它们连成一排，也可以隔开。利用苯环的对称性，只剩图中两种排法。',
+        ],
+        [
+          '用对称性给氢分组',
+          '同色氢彼此等效。居中的羟基氢为一组，两侧的羟基氢为一组。苯环上的三个氢也分成一组两个和一组一个，共四组。',
+        ],
+        [
+          '同时追踪氢和双键的位置',
+          String.raw`P 中的 $\ce{C=C-OH}$ 变成 P′ 中的 $\ce{CH-C(=O)}$ 片段，二者为互变异构体。P′ 中两个带氢的环上次甲基碳各自沿环的两条路径都等效，因此没有手性碳，错误项为 d。`,
+        ],
+      ],
+      358
+    )
+  }
+
+  {
+    function imidazoleAlcohol(x, y, mode = 0) {
+      const R = 33,
+        d = (R * Math.sqrt(3)) / 2,
+        k = mode ? brick : ink
+      const pent = polygon(3 * d + 31, 0, 29, 5, 198)
+      return g(
+        x,
+        y,
+        benz(0, 0, R) +
+          bond(0, -R, 0, -56) +
+          species(0, -67, 'CH₃', ink, 14) +
+          bond(-d, -R / 2, -2 * d, -R) +
+          right(-2 * d - 1, -29, 'H₃C', ink, 14) +
+          chain([[d, -R / 2], [2 * d, -R], pent[0]]) +
+          bond(2 * d, -R, 2 * d, -57, mode === 1 ? 2 : 1, k) +
+          species(2 * d, -68, mode === 1 ? 'O' : 'OH', k, 15) +
+          (mode === 2 ? bond(2 * d, -R, 2 * d, -9, 1, teal) + species(2 * d, 3, 'CH₃', teal, 14) : '') +
+          skeleton(pent, [1, 4]) +
+          species(...pent[1], 'N', ink, 15) +
+          species(...pent[3], 'N', ink, 15) +
+          bond(pent[3][0], pent[3][1] + 9, pent[3][0], pent[3][1] + 27) +
+          species(pent[3][0] + 8, pent[3][1] + 39, 'CPh₃', ink, 14)
+      )
+    }
+    examFigure(
+      'C2024-安徽-18',
+      '含咪唑环的醇 G 与溶剂中的活泼氢',
+      (i) => {
+        if (!i)
+          return (
+            head('G　观察两个环之间的碳') +
+            imidazoleAlcohol(130, 123) +
+            t(180, 232, 'G → H → I', ink, 16) +
+            foot(278, '由 H 得到 I 时引入一个甲基', edge)
+          )
+        if (i < 3)
+          return (
+            head(i === 1 ? '从 G 的仲醇氧化到 H' : '由 I 的新甲基验证 H 的羰基位置') +
+            imidazoleAlcohol(130, 123, i) +
+            (i === 1
+              ? t(180, 232, 'H 的羰基两侧都连着碳', brick, 15) + foot(277, '原来的仲醇被氧化成酮', edge)
+              : t(180, 232, 'I 中，甲基连在原羰基碳上', teal, 15) + foot(277, '水解后形成叔醇', edge))
+          )
+        return (
+          head('溶剂中的氧、氮是否直接连着氢？') +
+          left(30, 88, 'b', ink, 16) +
+          right(193, 88, 'CH₃OCH₂CH₂', ink, 16) +
+          bond(195, 83, 218, 83) +
+          species(228, 83, 'O', brick, 16) +
+          bond(238, 83, 268, 83, 1, brick) +
+          species(278, 83, 'H', brick, 16) +
+          left(30, 177, 'c', ink, 16) +
+          ring(191, 172, 37, [], ink, ink, 0) +
+          species(154, 172, 'O', ink, 16) +
+          species(228, 172, 'N', brick, 16) +
+          bond(238, 172, 268, 172, 1, brick) +
+          species(278, 172, 'H', brick, 16) +
+          t(180, 247, 'RMgX ＋ HY → RH ＋ MgXY', ink, 15) +
+          foot(285, 'b、c 中的活泼氢会消耗有机镁试剂', edge)
+        )
+      },
+      [
+        [
+          '按氧化前后连接关系推出 H',
+          'A 到 B 是伯醇氧化成醛。G 的羟基所在碳连着两个环上的碳，另有一个氢。氧化时羟基失去氢，碳上也失去氢，得到的是酮 H。',
+        ],
+        [
+          '由加成产物反向检查',
+          String.raw`按题给信息，来自 $\ce{CH3MgBr}$ 的甲基与羰基碳形成新键。原羰基氧经水解变成羟基。把 I 中这处甲基移去并恢复羰基，恰好回到 H。`,
+        ],
+        [
+          '辨别能消耗试剂的活泼氢',
+          String.raw`b 中有 $\ce{O-H}$，c 中有 $\ce{N-H}$。二者都会使有机镁试剂转变为烃，故不能用作该反应的溶剂。a、d 中的氧都只与碳成键。`,
+        ],
+      ],
+      309
+    )
+  }
+
+  {
+    function cyanoBiphenyl(x, y, tail, mark = false) {
+      const R = 29,
+        u = 2 * R + 25,
+        d = (R * Math.sqrt(3)) / 2
+      return g(
+        x,
+        y,
+        benz(0, 0, R, 0) +
+          benz(u, 0, R, 0) +
+          bond(R, 0, u - R, 0, 1, mark ? brick : ink) +
+          bond(R / 2, d, R, 2 * d) +
+          left(R, 2 * d + 7, 'CN', ink, 14) +
+          bond(u + R, 0, u + R + 24, 0, 1, mark ? teal : ink) +
+          left(u + R + 26, 5, tail, mark ? teal : ink, 14) +
+          (mark ? dash(R + 12, -17, R + 12, 17, brick, 1.8) : '')
+      )
+    }
+    examFigure(
+      'C2024-山东-17',
+      '缬沙坦中间体的联苯骨架和两条反应支路',
+      (i) => {
+        if (!i)
+          return (
+            head('观察 F 中两个苯环和侧链的相对位置') +
+            cyanoBiphenyl(67, 97, 'CH₂NHR') +
+            t(180, 197, 'R 代表 F 中连在氮上的另一段碳链', edge, 14) +
+            foot(244, 'A　C₇H₄ClN　　　C　C₁₄H₁₀BrN', ink, 15)
+          )
+        if (i === 1)
+          return (
+            head('按偶联反应的已知条件拆开联苯') +
+            cyanoBiphenyl(67, 78, 'CH₂Br', true) +
+            t(25, 84, 'C', ink, 15) +
+            benz(130, 207, 31, 0) +
+            bond(161, 207, 190, 207, 1, brick) +
+            left(194, 212, 'Cl', brick, 15) +
+            bond(145.5, 234, 160.5, 260) +
+            left(161, 267, 'CN', ink, 15) +
+            t(43, 213, 'A', ink, 15) +
+            left(242, 211, '邻氯苯甲腈', edge, 14) +
+            foot(302, 'B → C 是侧链甲基上的取代反应', edge)
+          )
+        if (i === 2)
+          return (
+            head('在苄基与氮之间断开，得到 D 的结构') +
+            t(180, 70, 'Ar—CH₂—NH—CH(COOCH₃)—CH(CH₃)₂', ink, 14) +
+            dash(111, 52, 111, 81, brick, 1.8) +
+            arrow(181, 89, 181, 126, teal, 1.8) +
+            species(156, 190, 'CH', teal, 16) +
+            species(89, 190, 'H₂N', ink, 16) +
+            bond(107, 190, 142, 190) +
+            bond(171, 190, 201, 190) +
+            left(204, 195, 'COOCH₃', ink, 15) +
+            bond(156, 179, 156, 148) +
+            bond(156, 148, 125, 130) +
+            bond(156, 148, 187, 130) +
+            t(139, 184, '*', brick, 17) +
+            foot(243, 'D 的氨基提供氮，星号标出手性碳', edge) +
+            foot(282, '制备 E 时，需使 —CH₂OH 只氧化到 —CHO', edge)
+          )
+        return (
+          head('用 6∶6∶1 检查含硝基的异构体') +
+          bond(147, 139, 213, 139) +
+          species(137, 139, 'C', ink, 16) +
+          species(223, 139, 'C', ink, 16) +
+          rep(2, (j) => {
+            const dir = j ? 1 : -1,
+              x = 180 + 43 * dir,
+              c = j ? teal : brick
+            return (
+              rep(2, (k) => {
+                const y = 139 + (2 * k - 1) * 55
+                return (
+                  link(x, 139, x + 56 * dir, y, 1, c, 10, 18) +
+                  species(x + 56 * dir, y, j ? 'CH₃' : 'H₃C', c, 16)
+                )
+              }) +
+              bond(x, 149, x, 186) +
+              species(x, 198, j ? 'H' : 'NO₂', ink, 15)
+            )
+          }) +
+          foot(249, '每一侧的两个甲基等效，各有 6 个氢', edge) +
+          foot(286, '右边的次甲基另有 1 个氢', edge)
+        )
+      },
+      [
+        [
+          '先找联苯的连接位置，再找溴代位置',
+          String.raw`已知反应中含氯的芳环用原来连接氯的碳与另一芳环相连。F 的氰基在这条键的邻位，所以 A 是邻氯苯甲腈。C 要在侧链与胺反应，可知溴代发生在另一环的甲基上。`,
+        ],
+        [
+          '辨认胺和手性碳',
+          String.raw`图中 $\ce{Ar}$ 表示带氰基的联苯基。D 是缬氨酸甲酯，氮与苄基相连后，F 中仍只有一个碳连着四种不同基团。另一支路经苄醇生成醛 E，高锰酸钾会继续把醛氧化成酸。`,
+        ],
+        [
+          '给六个碳安排对称的甲基',
+          String.raw`D 的分子式为 $\ce{C6H13NO2}$。图中四个甲基按位置分为两对，每对贡献六个氢。与硝基直接相连的碳没有氢，另一个中央碳带一个氢，满足题给比例。`,
+        ],
+      ],
+      323
+    )
+  }
+
+  {
+    function phenylethyl(x, y, kind) {
+      const c = kind === 1 ? brick : teal
+      return g(
+        x,
+        y,
+        benz(0, 0, 33, 0) +
+          chain(
+            [
+              [33, 0],
+              [68, -20],
+              [103, 0],
+            ],
+            kind === 0 ? [1] : []
+          ) +
+          (kind === 0
+            ? ''
+            : bond(68, -20, 68, -47, kind === 1 ? 2 : 1, c) +
+              species(68, -58, kind === 1 ? 'O' : 'OH', c, 15)) +
+          (kind === 2 ? t(79, -23, '*', brick, 17) : '')
+      )
+    }
+    examFigure(
+      'C2024-广东-20',
+      '苯乙烯侧链转化和乙酸异丙酯中的碳链',
+      (i) => {
+        if (!i)
+          return (
+            head('三个结构中的苯环都保持不变') +
+            phenylethyl(135, 73, 0) +
+            t(57, 79, 'Ⅰ', ink, 16) +
+            phenylethyl(135, 182, 1) +
+            t(57, 188, 'Ⅱ', ink, 16) +
+            foot(257, '比较侧链上两个碳的成键方式', edge)
+          )
+        if (i === 1)
+          return (
+            head('Ⅱ 的同分异构体能发生银镜反应') +
+            benz(180, 121, 40) +
+            bond(180, 81, 180, 59) +
+            species(190, 50, 'CHO', brick, 15) +
+            bond(180, 161, 180, 181) +
+            species(190, 193, 'CH₃', teal, 15) +
+            rep(2, (j) => {
+              const dir = 2 * j - 1
+              return rep(2, (k) => {
+                const v = 2 * k - 1,
+                  col = k ? plum : blue
+                return (
+                  bond(180 + 34.64 * dir, 121 + 20 * v, 180 + 64 * dir, 121 + 37 * v, 1, col) +
+                  species(180 + 73 * dir, 121 + 42 * v, 'H', col, 15)
+                )
+              })
+            }) +
+            foot(236, '对甲基苯甲醛　苯环氢分为两组', edge) +
+            foot(273, '加上醛基氢和甲基氢，共四组', edge)
+          )
+        if (i === 2)
+          return (
+            head('Ⅱ 的酮羰基被还原成醇羟基') +
+            phenylethyl(135, 116, 2) +
+            t(180, 190, 'Ⅲ　星号碳连有四种不同基团', ink, 14) +
+            foot(226, '苯基、甲基、羟基、氢原子', teal, 15) +
+            foot(268, '葡萄糖转化为内酯时被氧化', edge)
+          )
+        return (
+          head('把酯中五个碳分成两碳和三碳两组') +
+          right(132, 101, 'CH₃', brick, 16) +
+          bond(134, 96, 168, 96, 1, brick) +
+          species(177, 96, 'C', brick, 16) +
+          bond(177, 86, 177, 64, 2, brick) +
+          species(177, 54, 'O', brick, 16) +
+          bond(186, 96, 218, 96) +
+          left(220, 101, 'OCH(CH₃)₂', teal, 16) +
+          dash(202, 75, 202, 117, edge, 1.8) +
+          t(94, 150, 'CH₃COOH', brick, 16) +
+          t(266, 150, 'HOCH(CH₃)₂', teal, 16) +
+          arrow(94, 205, 94, 167, brick, 1.75) +
+          arrow(266, 205, 266, 167, teal, 1.75) +
+          t(94, 231, '丙烯氧化断裂', brick, 14) +
+          t(266, 231, '水解', teal, 14) +
+          foot(278, '两条支路的有机起点都是 2-溴丙烷', edge)
+        )
+      },
+      [
+        [
+          '用银镜和氢谱确定取代方式',
+          String.raw`Ⅰ 是苯乙烯，分子式 $\ce{C8H8}$。Ⅱ 为苯乙酮，把它改写成含醛基的异构体并保留苯环。对甲基苯甲醛中，醛基两侧的环氢等效，甲基两侧的环氢也等效，符合四组峰。`,
+        ],
+        [
+          '辨别氧化还原和手性',
+          String.raw`Ⅰ 到Ⅱ既有 π 键断裂也有 π 键形成。Ⅱ 到Ⅲ时羰基碳和氧的杂化均改变，并出现一个手性碳。葡萄糖能与水形成氢键，转变为葡萄糖酸内酯时被氧化。应选 A、C、D。`,
+        ],
+        [
+          '从酯的两侧倒推碳链',
+          String.raw`一份 2-溴丙烷水解得到异丙醇，另一份消去得到丙烯，烯键氧化断裂可得乙酸。最后让乙酸与异丙醇酯化。若直接合成异丙醇，丙酮加氢和丙烯水合的原子利用率都为 $100\%$。`,
+        ],
+      ],
+      301
+    )
+  }
+
+  {
+    function protectedAldehyde(x, y, mode) {
+      const R = 25,
+        d = Math.sqrt(3) * 12.5
+      const cap = mode === 1 ? brick : teal
+      return g(
+        x,
+        y,
+        benz(0, 0, R) +
+          bond(-d, -12.5, -1.8 * d, -22.5) +
+          right(-1.8 * d - 1, -18.5, 'H₃CO', ink, 14) +
+          bond(d, -12.5, 1.8 * d, -22.5) +
+          left(1.8 * d + 1, -18.5, 'CHO', ink, 14) +
+          bond(0, -25, 0, -57, 1, mode ? cap : ink) +
+          (!mode
+            ? species(4, -68, 'OH', ink, 15)
+            : species(0, -67, 'O', cap, 15) +
+              chain(
+                [
+                  [8, -72],
+                  [32, -86],
+                  [64, -67],
+                ],
+                [],
+                cap
+              ) +
+              (mode === 1
+                ? bond(32, -86, 32, -110, 2, cap) + species(32, -120, 'O', cap, 15)
+                : species(64, -67, 'O', cap, 15) + bond(72, -72, 96, -86, 1, cap)))
+      )
+    }
+    examFigure(
+      'C2024-广西-18',
+      '姜黄素类似物路线中两种酚羟基保护方式',
+      (i) => {
+        if (!i)
+          return (
+            head('A　先认清三个含氧取代基的位置') +
+            protectedAldehyde(180, 129, 0) +
+            t(180, 213, '两种设想都会经历 NaOH 溶液处理', ink, 14) +
+            foot(258, '保护基要保留到哪一步？', edge)
+          )
+        if (i === 1)
+          return (
+            head('比较酚氧原子右侧连接的碳') +
+            protectedAldehyde(93, 173, 2) +
+            protectedAldehyde(263, 173, 1) +
+            t(90, 242, 'B　连亚甲基', teal, 14) +
+            t(258, 242, 'I　连羰基碳', brick, 14) +
+            foot(283, '右边是酚酯，遇碱易水解', edge)
+          )
+        if (i === 2)
+          return (
+            head('按碱性水解规律追踪酚酯') +
+            t(180, 85, 'Ar—O—C(＝O)—CH₃', ink, 16) +
+            dash(157, 61, 157, 99, brick, 1.8) +
+            arrow(180, 107, 180, 159, edge, 1.8) +
+            left(201, 139, '足量碱', edge, 14) +
+            t(180, 193, 'Ar—O⁻　＋　CH₃COO⁻', brick, 16) +
+            foot(241, '酯基在形成 J 前就会受影响', edge) +
+            foot(280, '此时无法按图保留乙酰基', edge)
+          )
+        return (
+          head('原路线中，保护基在什么时候脱去？') +
+          rep(3, (j) => {
+            const y = 69 + 84 * j
+            return (
+              t(38, y + 6, 'BEF'[j], ink, 16) +
+              left(80, y + 6, j === 2 ? 'Ar—OH' : 'Ar—O—CH₂—O—CH₃', j === 2 ? brick : teal, 16) +
+              (j < 2
+                ? arrow(108, y + 17, 108, y + 62, edge, 1.65) +
+                  left(131, y + 45, j ? '酸性条件' : '经 D，保留醚键', edge, 14)
+                : '')
+            )
+          }) +
+          foot(287, 'Ar 仅表示各步与酚氧相连的芳基部分', edge)
+        )
+      },
+      [
+        [
+          '比较酯与醚的连接方式',
+          'A 含酚羟基、醚键和醛基。原路线 B 在酚氧之后接亚甲基，改进设想中的 I 在酚氧之后接羰基碳，形成酚酯。两种连接方式对碱的稳定性不同。',
+        ],
+        [
+          '检查保护基与下一步的条件是否相容',
+          String.raw`I 到 J 要用 $\ce{NaOH}$ 溶液。酚酯会发生碱性水解，在足量碱中形成酚盐和乙酸盐。J 按图仍保留原酯基，因而这条设想不合理。图中省略了钠离子。`,
+        ],
+        [
+          '把保护和恢复放回路线',
+          '原路线在碱性条件下能保留酚氧上的保护基，到 E 转化为 F 时再在酸性条件下恢复酚羟基。F 到 G 另将酮羰基还原为醇羟基，不能与脱保护混为一谈。',
+        ],
+      ],
+      310
+    )
+  }
+
+  {
+    function quaternaryKetone(x, y, mode) {
+      return g(
+        x,
+        y,
+        benz(0, 0, 27, 0) +
+          bond(-27, 0, -49, 0) +
+          right(-51, 5, 'H₃CO', ink, 14) +
+          chain(
+            [
+              [27, 0],
+              [54, -16],
+              [81, 0],
+              [108, -16],
+            ],
+            mode === 2 ? [2] : [],
+            ink,
+            teal
+          ) +
+          bond(54, -16, 54, -37, 2) +
+          species(54, -47, 'O', ink, 15) +
+          (mode === 2
+            ? ''
+            : bond(108, -16, 128, -4, 1, mode ? brick : ink) +
+              left(130, 5, 'N⁺(CH₃)₃', mode ? brick : ink, 14) +
+              t(162, 36, 'OH⁻', ink, 14)) +
+          (mode === 1
+            ? bond(81, 0, 81, 20, 1, brick) +
+              species(81, 30, 'H', brick, 14) +
+              dash(121, -24, 110, -1, brick, 1.75)
+            : '')
+      )
+    }
+    function fiveMemberedProtection(x, y, atom) {
+      const h = atom === 'O' ? teal : brick
+      const pts = polygon(0, 0, 36, 5, 0)
+      return g(
+        x,
+        y,
+        skeleton(pts) +
+          species(...pts[1], atom, h, 16) +
+          species(...pts[4], atom, h, 16) +
+          bond(36, 0, 60, -21) +
+          bond(36, 0, 60, 21) +
+          (atom === 'O'
+            ? bond(...pts[3], -53, -42) + right(-54, -38, 'R', ink, 15)
+            : left(62, -16, 'R¹', ink, 14) + left(62, 26, 'R²', ink, 14))
+      )
+    }
+    examFigure(
+      'C2024-江苏-15',
+      '松柏基化合物中间体的带电侧链和五元环',
+      (i) => {
+        if (i < 2)
+          return (
+            head(i ? '在与带氮碳相邻的碳上补画一个氢' : 'C 和 D 共有的芳环与羰基') +
+            quaternaryKetone(114, 101, i) +
+            t(20, 77, 'C', ink, 15) +
+            quaternaryKetone(114, 221, 2) +
+            t(20, 197, 'D', ink, 15) +
+            foot(277, i ? '脱去氢和含氮基团，两个相邻碳间形成双键' : '沿羰基向右比较两个碳之间的键', edge)
+          )
+        if (i === 2)
+          return (
+            head('核对 C 到 D 还生成了什么') +
+            species(154, 100, 'N⁺', brick, 17) +
+            rep(3, (j) => {
+              const a = j * 75 - 105
+              return (
+                link(154, 100, ...xy(154, 100, 49, a + 30), 1, ink, 11, 18) +
+                species(...xy(154, 100, 49, a + 30), 'CH₃', ink, 14)
+              )
+            }) +
+            right(85, 105, '—CH₂', ink, 15) +
+            bond(85, 100, 142, 100, 1, brick) +
+            dash(111, 83, 111, 117, brick, 1.8) +
+            left(237, 105, 'OH⁻ ＋ H⁺', teal, 15) +
+            arrow(154, 171, 154, 207, brick, 1.8) +
+            arrow(272, 131, 272, 207, teal, 1.8) +
+            t(154, 230, 'N(CH₃)₃', brick, 16) +
+            t(272, 230, 'H₂O', teal, 16) +
+            foot(279, '三甲胺的氮只有三个碳氮单键', edge)
+          )
+        return (
+          head('类比 E → F 的五元环') +
+          fiveMemberedProtection(92, 127, 'O') +
+          fiveMemberedProtection(251, 127, 'S') +
+          t(92, 202, 'F 中的缩酮', teal, 14) +
+          t(251, 202, '含硫的对应结构', brick, 14) +
+          foot(246, '右图中两个硫共同连接的碳来自羰基', edge) +
+          foot(282, 'R、R¹、R² 表示未画出的其余片段', edge)
+        )
+      },
+      [
+        [
+          '寻找发生消去的两个相邻碳',
+          'A 含有醚键和酮羰基。比较 C、D，羰基保留，连接季铵氮的碳与它的相邻碳之间变成双键。后一碳还失去一个氢，故为消去反应。',
+        ],
+        [
+          '用氮原子的成键数核对副产物',
+          String.raw`C 中季铵氮连着三个甲基和一条碳链，共四个键，带一个正电荷。与侧链的键断裂后得到中性三甲胺 $\ce{N(CH3)3}$，氢氧根离子接受相邻碳上脱去的质子，形成水。`,
+        ],
+        [
+          '从成环位置追溯羰基',
+          String.raw`E 中相邻的两个羟基与丙酮形成五元环。F 中同时连接两个氧的碳来自丙酮的羰基。按题给的硫醇与醇性质相似这一条件，含硫五元环也可按同样的原子对应关系拆回羰基和 $\ce{HSCH2CH2SH}$。`,
+        ],
+      ],
+      305
+    )
+  }
+
+  {
+    function tolvaptanCore(mode) {
+      const c = mode ? brick : ink,
+        d = 13 * Math.sqrt(3)
+      return (
+        benz(65, 101, 26) +
+        bond(65 - d, 88, 23, 77) +
+        right(22, 82, 'Cl', ink, 14) +
+        chain([
+          [65 + d, 88],
+          [111, 70],
+          [140, 76],
+          [156, 101],
+          [143, 128],
+          [114, 131],
+          [65 + d, 114],
+        ]) +
+        bond(111, 70, 107, 51, 2) +
+        species(105, 42, 'O', ink, 14) +
+        species(114, 131, 'N', ink, 15) +
+        bond(114, 140, 114, 160) +
+        bond(114, 160, 91, 164, 2) +
+        species(81, 166, 'O', ink, 15) +
+        bond(114, 160, 158 - d, 173) +
+        benz(158, 186, 26) +
+        bond(158 - d, 199, 112, 213) +
+        bond(158 + d, 199, 202, 212, 1, c) +
+        (mode === 1
+          ? left(204, 218, 'NH₂', c, 15)
+          : mode === 2
+            ? left(204, 218, 'NO₂', c, 15)
+            : species(207, 212, 'N', ink, 15) +
+              species(207, 232, 'H', ink, 14) +
+              bond(214, 208, 232, 197) +
+              bond(232, 197, 232, 176, 2) +
+              species(232, 166, 'O', ink, 15) +
+              bond(232, 197, 276 - d, 210) +
+              benz(276, 223, 26) +
+              bond(276 - d, 236, 231, 249) +
+              (mode === 3 ? dash(213, 190, 228, 216, brick, 1.8) : ''))
+      )
+    }
+    examFigure(
+      'C2024-江西-18',
+      '托伐普坦前体的七元环与两个酰胺片段',
+      (i) => {
+        if (!i)
+          return (
+            head('L　从七元环沿侧链找到最右侧的苯环') +
+            g(0, 11, tolvaptanCore(0)) +
+            foot(290, 'I → J → L　比较每一步中氮的连接方式', edge)
+          )
+        if (i === 1)
+          return (
+            head('I 中的硝基与 B 中的硝基发生相同变化') +
+            g(0, 11, tolvaptanCore(2)) +
+            arrow(222, 236, 222, 265, teal, 1.65) +
+            right(200, 254, 'SnCl₂', teal, 15) +
+            t(222, 285, 'NH₂', teal, 15) +
+            left(254, 285, 'J', ink, 15)
+          )
+        if (i === 2)
+          return (
+            head('在 J → L 时新形成的酰胺键处断开') +
+            g(0, 11, tolvaptanCore(3)) +
+            left(35, 248, '左侧补 H 得 J', edge, 14) +
+            foot(293, '右侧的羰基碳补 Cl 得 K', brick)
+          )
+        return (
+          head('K 水解只改变酰氯中的氯') +
+          rep(2, (j) => {
+            const x = 81 + j * 195
+            return (
+              benz(x, 140, 37) +
+              bond(x, 103, x, 76, 1, j ? teal : brick) +
+              species(x + 12, 63, j ? 'COOH' : 'COCl', j ? teal : brick, 15) +
+              bond(x - 32, 121.5, x - 56, 108) +
+              t(x, 218, j ? '2-甲基苯甲酸' : 'K', ink, 15)
+            )
+          }) +
+          arrow(137, 131, 207, 131, teal, 1.8) +
+          t(173, 115, '水解', edge, 14) +
+          foot(277, '甲基与羧基相邻，也叫邻甲基苯甲酸', edge)
+        )
+      },
+      [
+        [
+          '借助相同结构选择反应物',
+          String.raw`I 到 J 的变化集中在芳环上的硝基，$\ce{-NO2}$ 还原成 $\ce{-NH2}$。借用 B 到 C 的反应条件，X 可写作 $\ce{SnCl2}$。`,
+        ],
+        [
+          '从新形成的键反推 K',
+          'L 有两个酰胺片段。与 J 对照，连着七元环氮的那个早已存在，新形成的是右侧氨基与酰氯之间的酰胺键。沿虚线断开，只处理右侧的芳香酰基。',
+        ],
+        [
+          '由水解产物确定名称',
+          String.raw`K 为邻甲基苯甲酰氯，符合分子式 $\ce{C8H7ClO}$。水解后 $\ce{-COCl}$ 变成 $\ce{-COOH}$，邻位甲基保留，有机产物是邻甲基苯甲酸。`,
+        ],
+      ],
+      317
+    )
+  }
+
+  {
+    function pNitroArene(x, y, group, c = ink) {
+      return g(
+        x,
+        y,
+        benz(0, 0, 33, 0) +
+          bond(-33, 0, -62, 0) +
+          right(-64, 5, 'O₂N', ink, 15) +
+          bond(33, 0, 62, 0, 1, c) +
+          left(64, 5, group, c, 15)
+      )
+    }
+    function oxygenSlots(y, pos) {
+      const slots = [69, 140, 211, 289]
+      return rep(4, (j) => {
+        const label = j === pos ? 'C' : ['Ar', 'CH₂', 'CH₂', 'CH₃'][j]
+        return (
+          species(slots[j], y, label, ink, 15) +
+          (j === pos
+            ? bond(slots[j], y - 10, slots[j], y - 30, 2) + species(slots[j], y - 41, 'O', ink, 15)
+            : '') +
+          (j === 3
+            ? ''
+            : link(slots[j], y, slots[j + 1], y, 1, ink, 17, 17) +
+              dot((slots[j] + slots[j + 1]) / 2, y, 4.6, brick))
+        )
+      })
+    }
+    examFigure(
+      'C2024-河北-18',
+      '甲磺司特合成中间体 I 的谱图条件与异构体',
+      (i) => {
+        if (!i)
+          return (
+            head('I 的同分异构体　按峰面积比找等效氢') +
+            t(180, 71, '核磁共振氢谱　4 组峰', ink, 15) +
+            rep(
+              4,
+              (j) =>
+                dots(70 + 73 * j, 131, j ? 2 : 3, j ? 'jade' : 'clay', 8, 19) +
+                t(70 + 73 * j, 173, j ? '2' : '3', ink, 16)
+            ) +
+            foot(214, '圆点仅表示氢数之比，不表示化学位移', edge) +
+            foot(261, '另有羰基和对硝基苯基的红外吸收', edge)
+          )
+        if (i === 1)
+          return (
+            head('先扣除芳环上已有的两组氢') +
+            pNitroArene(151, 132, 'R', teal) +
+            rep(2, (j) => {
+              const dir = j ? 1 : -1,
+                c = j ? blue : brick
+              return rep(2, (k) => {
+                const d = k ? 1 : -1
+                return (
+                  bond(151 + dir * 16.5, 132 + d * 28.58, 151 + dir * 32, 132 + d * 55, 1, c) +
+                  species(151 + dir * 37, 132 + d * 65, 'H', c, 15)
+                )
+              })
+            }) +
+            foot(230, 'R 还应有 3 个碳、5 个氢和 2 个氧', edge) +
+            foot(272, '5 个氢分为一个甲基和一个亚甲基', edge)
+          )
+        if (i === 2)
+          return (
+            head('先排羰基，红点是另一个氧可插入的位置') +
+            oxygenSlots(106, 1) +
+            oxygenSlots(200, 2) +
+            foot(248, 'Ar 代表对硝基苯基', edge) +
+            foot(282, '每种骨架有 3 个位置，共 2 × 3 ＝ 6 种', brick)
+          )
+        return (
+          head('哪一种酯水解后给出对硝基苯酚？') +
+          pNitroArene(111, 92, 'O', brick) +
+          bond(189, 92, 216, 92, 1, brick) +
+          left(218, 97, 'COCH₂CH₃', brick, 15) +
+          dash(202, 71, 202, 110, edge, 1.7) +
+          arrow(180, 128, 180, 174, teal, 1.7) +
+          left(197, 157, '水解', teal, 14) +
+          pNitroArene(151, 214, 'OH', teal) +
+          foot(282, '让酯基中的单键氧直接连接芳环', edge)
+        )
+      },
+      [
+        [
+          '先给苯环分配氢谱峰',
+          String.raw`由 I 数得分子式 $\ce{C9H9NO4}$。红外信息表明结构中有对硝基苯基，两个不同取代基处于对位，四个环氢分为两对。其余五个氢的峰面积比为 $3:2$。`,
+        ],
+        [
+          '枚举侧链中两种羰基位置',
+          String.raw`把甲基、亚甲基和羰基排成链，末端是甲基，羰基有两个位置。再把剩下的氧插入各条单键中，得到六种结构。其中也有含醚键和酮羰基的结构。`,
+        ],
+        [
+          '按水解产物反查单键氧的位置',
+          String.raw`H 是对硝基苯酚。要在水解后得到酚羟基，水解前氧就应与苯环相连，还应连接羰基碳。满足要求的结构为 图中上方的丙酸对硝基苯酯，水解的另一产物是丙酸。`,
+        ],
+      ],
+      305
+    )
+  }
+
+  {
+    function lactide(x, y, R, cut) {
+      return g(
+        x,
+        y,
+        ring(0, 0, R, [], ink, ink, 0) +
+          rep(2, (j) => {
+            const dir = j ? 1 : -1,
+              c = cut ? brick : ink,
+              h = cut ? teal : ink
+            const u = (dir * R) / 2,
+              v = (-dir * R * Math.sqrt(3)) / 2
+            return (
+              species(dir * R, 0, 'O', h, 16) +
+              bond(u, v, u + dir * 12, v - dir * 21, 2, c) +
+              species(u + dir * 17, v - dir * 30, 'O', c, 16) +
+              bond(-u, v, -u - dir * 15, v - dir * 26) +
+              (cut
+                ? dash(1.5 * u - dir * 12, v / 2 + dir * 7, 1.5 * u + dir * 12, v / 2 - dir * 7, c, 1.8)
+                : '')
+            )
+          })
+      )
+    }
+    function lactateUnit(x, y, color) {
+      return g(
+        x,
+        y,
+        species(-59, 0, 'C', color, 15) +
+          bond(-59, -10, -59, -33, 2, color) +
+          species(-59, -44, 'O', color, 15) +
+          species(0, 0, 'CH', color, 15) +
+          bond(0, 10, 0, 32, 1, color) +
+          species(0, 43, 'CH₃', color, 15) +
+          species(59, 0, 'O', color, 15) +
+          bond(-84, 0, -69, 0, 1, color) +
+          bond(-50, 0, -14, 0, 1, color) +
+          bond(14, 0, 50, 0, 1, color) +
+          bond(68, 0, 84, 0, 1, color)
+      )
+    }
+    examFigure(
+      'C2024-浙江（1月）-21',
+      '聚乳酸中的链节和开环聚合的原料 X',
+      (i) => {
+        if (i < 2)
+          return (
+            head(i ? '找环中两处羰基碳与单键氧之间的键' : '由 X 开环得到聚乳酸') +
+            lactide(180, 133, 49, i) +
+            (i
+              ? foot(249, '按虚线断开，两半的组成和连接方式相同', edge) +
+                foot(287, '每一半都有 3 个碳、2 个氧', edge)
+              : t(180, 243, 'X　观察两个甲基和两个羰基的位置', ink, 14) +
+                foot(287, '一个环能提供几个链节？', edge))
+          )
+        if (i === 2)
+          return (
+            head('用两种颜色标出聚乳酸中的两个链节') +
+            lactateUnit(96, 109, teal) +
+            lactateUnit(264, 109, brick) +
+            right(129, 211, 'HO—', ink, 16) +
+            t(180, 211, 'C(＝O)—CH', ink, 16) +
+            left(230, 211, '—OH', ink, 16) +
+            bond(216, 220, 216, 240) +
+            species(216, 250, 'CH₃', ink, 15) +
+            foot(293, '补回羧基和醇羟基，得到乳酸', edge)
+          )
+        return (
+          head('从乳酸回到 X，核对成环时的脱水数') +
+          t(180, 63, '2 CH₃CH(OH)COOH', ink, 15) +
+          arrow(180, 76, 180, 124, teal, 1.8) +
+          left(198, 107, '− 2 H₂O', teal, 15) +
+          lactide(180, 192, 37, false) +
+          foot(286, '2 C₃H₆O₃ − 2 H₂O　与 C₆H₈O₄ 相符', edge)
+        )
+      },
+      [
+        [
+          '先把两个酯基分别标出',
+          '在 X 中，两个氧是环的一部分，各与一个羰基碳直接相连。沿图中两条虚线拆分，便可看出 X 由两个相同的三碳片段构成。',
+        ],
+        [
+          '把链节与成环前的小分子区分开',
+          String.raw`X 开环后相当于提供两个 $\ce{-CO-CH(CH3)-O-}$ 链节。按水解的方向，在一个链节的羰基碳上补羟基，在单键氧上补氢，得到 $\ce{CH3CH(OH)COOH}$，即乳酸。`,
+        ],
+        [
+          '按原子数核对环状二酯',
+          String.raw`两个乳酸分子先形成一个酯基，再由两端的羟基和羧基形成另一个酯基。共脱去两分子水，得到六元环状二酯 X。从乙炔的两个碳到乳酸的三个碳，还须考虑增加一个碳。`,
+        ],
+      ],
+      312
+    )
+  }
+
+  function indoleFrame(x, y, R, detailed = false) {
+    const d = (R * Math.sqrt(3)) / 2
+    const a = d + R * Math.cos(Math.PI / 10),
+      b = R / 2 + R * Math.sin(Math.PI / 10)
+    const tip = a + R * Math.cos((3 * Math.PI) / 10)
+    const pent = [
+      [d, -R / 2],
+      [a, -b],
+      [tip, 0],
+      [a, b],
+      [d, R / 2],
+    ]
+    return g(
+      x,
+      y,
+      benz(0, 0, R) +
+        skeleton(pent, [1], ink, 4, 1.95, detailed ? teal : ink, [4]) +
+        species(a, b, 'N', ink, 15)
+    )
+  }
+  {
+    function indomethacin(focus) {
+      const R = 33,
+        d = (R * Math.sqrt(3)) / 2
+      return g(
+        117,
+        115,
+        indoleFrame(0, 0, R, focus === 2) +
+          bond(-d, -16.5, -2 * d, -33) +
+          right(-2 * d - 1, -28, 'H₃CO', ink, 15) +
+          bond(60, -26.7, 75, -53) +
+          left(76, -50, focus === 2 ? 'CH₂COOCH₃' : 'CH₂COOH', ink, 15) +
+          bond(79.4, 0, 108, 0) +
+          left(111, 5, 'CH₃', ink, 15) +
+          bond(60, 36, 60, 65) +
+          bond(60, 65, 89, 65, 2) +
+          species(99, 65, 'O', ink, 15) +
+          bond(60, 65, 60, 94) +
+          benz(60, 123, 29) +
+          bond(60, 152, 60, 174) +
+          species(60, 184, 'Cl', ink, 15) +
+          (focus === 1 ? dash(43, 50, 77, 50, brick, 1.9) : '') +
+          (focus === 2 ? dot(60, -26.7, 5.1, teal) + dot(79.4, 0, 5.1, brick) : '')
+      )
+    }
+    examFigure(
+      'C2024-浙江（6月）-21',
+      '消炎痛的含氯芳环、酰基和吲哚环',
+      (i) => {
+        if (i < 2)
+          return (
+            head(i ? '对照 F 的苯环，断开酰基与氮之间的键' : '从消炎痛的两个苯环分别向外找取代基') +
+            indomethacin(i) +
+            (i ? right(156, 184, '酰基碳', brick, 14) + left(236, 245, '来自 G', brick, 14) : '')
+          )
+        if (i === 2)
+          return (
+            head('由 F 的羧基反推 G 的酰氯基团') +
+            rep(2, (j) => {
+              const x = 84 + 192 * j,
+                c = j ? brick : teal
+              return (
+                benz(x, 164, 38) +
+                bond(x, 126, x, 92, 1, c) +
+                bond(x, 92, x + 25, 78, 2, c) +
+                species(x + 34, 73, 'O', c, 15) +
+                bond(x, 92, x - 25, 78, 1, c) +
+                right(x - 27, 81, j ? 'Cl' : 'HO', c, 15) +
+                bond(x, 202, x, 227) +
+                species(x, 238, 'Cl', ink, 15) +
+                t(x, 275, j ? 'G' : 'F', ink, 15)
+              )
+            }) +
+            arrow(136, 164, 224, 164, teal, 1.7) +
+            foot(308, 'G　对氯苯甲酰氯　C₇H₄Cl₂O', edge)
+          )
+        return (
+          head('按成环信息，把两个相邻碳映射回 B') +
+          indomethacin(2) +
+          t(63, 170, 'B 中的', edge, 14) +
+          t(63, 198, '酮羰基碳', brick, 14) +
+          t(63, 227, '相邻亚甲基碳', teal, 14) +
+          left(237, 190, 'I 水解前', edge, 14) +
+          left(237, 217, '仍为甲酯', edge, 14)
+        )
+      },
+      [
+        [
+          '从末端向前找酰基',
+          '从目标分子的含氯苯环出发，氯的对位连着羰基碳，羰基碳再与氮成键。沿虚线断开，在酰基一侧补氯，便可确定 G 的连接方式。',
+        ],
+        [
+          '区分苯环上的氯和酰基上的氯',
+          String.raw`F 是对氯苯甲酸，官能团为羧基和碳氯键。酰氯形成时，羧基中的羟基被氯取代，芳环上的氯保留。因此 G 有两个氯原子。`,
+        ],
+        [
+          '标出五元环上的两个碳来自哪里',
+          String.raw`按题给成环规律，B 的酮羰基碳成为邻氮的红点碳，保留甲基。它旁边的亚甲基碳成为绿点碳，保留 $\ce{-CH2COOCH3}$。最后一步水解才把甲酯变成羧酸。`,
+        ],
+      ],
+      327
+    )
+  }
+
+  {
+    function metaAryl(x, y, group) {
+      return g(
+        x,
+        y,
+        benz(0, 0, 32) +
+          bond(0, -32, 0, -54) +
+          species(8, -65, 'CH₃', ink, 15) +
+          bond(-27.72, 16, -51, 29, 1, brick) +
+          right(-54, 35, group, brick, 15)
+      )
+    }
+    function benzophenone(x, y, tail, para = false, c = ink) {
+      const d = 16 * Math.sqrt(3)
+      return g(
+        x,
+        y,
+        rep(2, (j) => {
+          const dir = 2 * j - 1
+          return (
+            benz(2 * d * dir, 0, 32) +
+            bond(d * dir, 16, 0, 32) +
+            (para
+              ? bond(3 * d * dir, -16, 4 * d * dir, -32, 1, c) +
+                (j ? left(4 * d + 1, -28, 'CH₃', c, 15) : right(-4 * d - 1, -28, 'H₃C', c, 15))
+              : '')
+          )
+        }) +
+          bond(0, 32, 0, 56, 2) +
+          species(0, 67, 'O', ink, 15) +
+          (para ? '' : bond(2 * d, -32, 2 * d, -56, 1, c) + species(2 * d + 10, -67, tail, c, 15))
+      )
+    }
+    examFigure(
+      'C2024-海南-18',
+      '由两个芳环上的取代位置追踪消炎药中间体',
+      (i) => {
+        if (!i)
+          return (
+            head('C　比较羰基和甲基在同一苯环上的位置') +
+            benzophenone(171, 128, 'CH₃') +
+            t(180, 241, 'A　C₈H₁₀　　　B 含一个羧基', ink, 15)
+          )
+        if (i === 1)
+          return (
+            head('从 B 反推 A，保留原来的间位关系') +
+            metaAryl(111, 136, 'H₃C') +
+            metaAryl(290, 136, 'HOOC') +
+            arrow(160, 121, 226, 121, teal, 1.7) +
+            t(193, 103, '氧化', teal, 14) +
+            t(90, 218, 'A　间二甲苯', ink, 15) +
+            t(267, 218, 'B　间甲基苯甲酸', ink, 14) +
+            foot(265, '一个甲基氧化成羧基，另一个保持不变', edge)
+          )
+        if (i === 2)
+          return (
+            head('C → D　光照时发生苄位取代') +
+            benzophenone(171, 128, 'CH₂Br', false, brick) +
+            foot(239, 'D 含有酮羰基和碳溴键', edge) +
+            foot(277, 'Br 连在侧链碳上，芳环氢未被取代', edge)
+          )
+        return (
+          head('X 的氢谱只有三组峰，尽量保持对称') +
+          benzophenone(180, 123, '', true, teal) +
+          dash(180, 62, 180, 144, gray, 1.6) +
+          foot(226, '两个甲基等效，一共 6 个氢', teal) +
+          foot(266, '两个芳环上的 8 个氢分成两组', edge)
+        )
+      },
+      [
+        [
+          '逆推甲基所在的位置',
+          String.raw`B 的羧基与甲基互为间位。由原料的分子式 $\ce{C8H10}$ 和氧化条件可知，羧基来自侧链甲基，A 是 1,3-二甲苯。`,
+        ],
+        [
+          '区分侧链取代和芳环取代',
+          String.raw`C 到 D 时，芳环旁的甲基失去一个氢，变为 $\ce{-CH2Br}$。溴与苄位碳直接相连，两个芳环之间的酮羰基保持不变。`,
+        ],
+        [
+          '用对称性验证异构体',
+          String.raw`把两个苯环分置于羰基两侧，各在羰基的对位安排一个甲基。图中 X 的分子式为 $\ce{C15H14O}$。两个甲基等效，环氢又分成邻羰基和间羰基两组，共有三组峰。`,
+        ],
+      ],
+      298
+    )
+  }
+
+  {
+    function ketoamineE(focus) {
+      const c = focus ? brick : ink,
+        h = focus ? teal : ink
+      return g(
+        168,
+        178,
+        chain([
+          [-83, 26],
+          [-42, 2],
+          [0, 26],
+          [42, 2],
+          [84, 26],
+          [126, 2],
+          [168, 26],
+        ]) +
+          species(84, 26, 'O', h, 16) +
+          bond(-42, 2, -42, -32, 2, c) +
+          species(-42, -43, 'O', c, 16) +
+          bond(42, 2, 42, -32, 2, h) +
+          species(42, -43, 'O', h, 16) +
+          chain([
+            [0, 26],
+            [0, 73],
+            [42, 96],
+            [84, 73],
+            [113, 90],
+          ]) +
+          bond(42, 96, 42, 125) +
+          left(114, 96, 'NH₂', focus ? teal : ink, 15)
+      )
+    }
+    function cyclicEnamine(x, y, reduced) {
+      const d = 19 * Math.sqrt(3)
+      return g(
+        x,
+        y,
+        ring(0, 0, 38, reduced ? [] : [3], ink, teal) +
+          bond(0, -38, 0, -65) +
+          bond(0, 38, 0, 65) +
+          species(d, 19, 'N', ink, 15) +
+          left(d + 7, 24, 'H', ink, 15) +
+          chain([
+            [-d, 19],
+            [-2 * d, 38],
+            [-3 * d, 19],
+            [-4 * d, 38],
+            [-5 * d, 19],
+          ]) +
+          species(-3 * d, 19, 'O', ink, 16) +
+          bond(-2 * d, 38, -2 * d, 63, 2, teal) +
+          species(-2 * d, 73, 'O', teal, 16) +
+          (reduced
+            ? bond(-d, 19, -d - 21, 4, 1, brick) +
+              species(-d - 29, -2, 'H', brick, 15) +
+              bond(0, 38, 0, 9, 1, brick) +
+              species(0, -1, 'H', brick, 15)
+            : '')
+      )
+    }
+    examFigure(
+      'C2024-湖北-19',
+      '含氨基的酮酯 E 和环状产物 G 的官能团',
+      (i) => {
+        if (!i)
+          return (
+            head('E　观察氨基与两个羰基之间的距离') +
+            g(-13, -70, ketoamineE(0)) +
+            foot(279, '从氮出发，沿碳链依次辨认两处羰基', edge)
+          )
+        if (i === 1)
+          return (
+            head('先分清酮羰基和酯基的反应') +
+            g(-13, -70, ketoamineE(3)) +
+            t(63, 69, '酮羰基', brick, 14) +
+            t(268, 71, '酯基', teal, 14) +
+            foot(276, 'E → F 由氨基进攻酯基，形成环状酰胺', edge)
+          )
+        if (i === 2)
+          return (
+            head('用双键的位置解释 G 的稳定性') +
+            cyclicEnamine(227, 119, false) +
+            foot(232, 'G 中　O＝C—C＝C—NH', teal, 16) +
+            foot(276, '羰基与环内的双键构成共轭体系', edge)
+          )
+        return (
+          head('用分子式检验 H 中的饱和六元环') +
+          cyclicEnamine(227, 119, true) +
+          foot(226, 'C₁₀H₁₉NO₂　不饱和度为 2', brick, 15) +
+          foot(272, '一个环和一个酯羰基恰好占用两处', edge)
+        )
+      },
+      [
+        [
+          '先看氮与哪个羰基成键',
+          'E 中左边是酮羰基，右边是酯基。若氨基与酯基发生分子内取代，脱去乙醇，形成内酰胺 F。因此 E 到 F 不属于加成反应。',
+        ],
+        [
+          '再看亚胺与烯胺的关系',
+          String.raw`若氨基与酮羰基缩合，则可先形成含 $\ce{C=N}$ 的环状亚胺。氢和双键位置变化后得到 G。此时环内双键与酯羰基相邻，形成共轭体系，有利于稳定。`,
+        ],
+        [
+          '由不饱和度核对副产物',
+          String.raw`氨基质子化后亲核性减弱，分子内缩合受到抑制。若环状亚胺继续被还原，可得图中 H。与 G 比较时，相当于在它的碳碳双键两端各补一个氢。H 的不饱和度为 $(2\times10+2+1-19)/2=2$。`,
+        ],
+      ],
+      304
+    )
+  }
+
+  {
+    function benzodioxane(x, y, mode, mute = false) {
+      const R = 32,
+        d = 16 * Math.sqrt(3),
+        c = mute ? ink : teal,
+        h = mute ? ink : brick
+      return g(
+        x,
+        y,
+        benz(0, 0, R) +
+          bond(0, -32, 0, -53) +
+          species(0, -63, 'Cl', ink, 15) +
+          (mode === 0
+            ? bond(-d, 16, -2 * d, 32, 1, c) +
+              right(-2 * d - 1, 38, 'HO', c, 15) +
+              bond(0, 32, 0, 54, 1, c) +
+              species(5, 65, 'OH', c, 15)
+            : chain(
+                [
+                  [-d, 16],
+                  [-2 * d, 32],
+                  [-2 * d, 64],
+                  [-d, 80],
+                  [0, 64],
+                  [0, 32],
+                ],
+                [],
+                c
+              ) +
+              species(-2 * d, 32, 'O', c, 15) +
+              species(0, 64, 'O', c, 15)) +
+          bond(d, 16, 2 * d, 32, 1, h) +
+          (mode === 2
+            ? species(2 * d + 3, 33, 'O', h, 15) +
+              bond(2 * d + 12, 28, 3 * d, 16, 1, h) +
+              bond(3 * d, 16, 3 * d, -7, 2, h) +
+              species(3 * d, -17, 'O', h, 15) +
+              bond(3 * d, 16, 4 * d, 32, 1, h) +
+              species(4 * d + 8, 37, 'H', h, 15)
+            : left(2 * d + 2, 37, mode === 3 ? 'OH' : 'CHO', h, 15))
+      )
+    }
+    examFigure(
+      'C2024-湖南-17',
+      '苯并呋喃路线中相邻酚羟基和醛基的位置',
+      (i) => {
+        if (!i)
+          return (
+            head('C　反应③、④的先后顺序有何影响？') +
+            benzodioxane(175, 125, 0, true) +
+            foot(239, '对照两个相邻的羟基和旁边的醛基', edge)
+          )
+        if (i === 1)
+          return (
+            head('③ 让两个相邻羟基共同成环') +
+            benzodioxane(175, 125, 1) +
+            t(180, 245, 'D　含有醚键和醛基', ink, 15) +
+            foot(284, '原来两处酚羟基都转为醚键，避免被氧化', edge)
+          )
+        if (i === 2)
+          return (
+            head('④ 氧化醛基，注意新增的氧在哪里') +
+            benzodioxane(157, 125, 2) +
+            t(180, 244, 'E　—CHO 变成 —OCHO', brick, 15) +
+            foot(281, '绿色六元环保持不变，右侧生成甲酸酯', edge)
+          )
+        return (
+          head('⑤ 先水解再酸化，在原醛基位置形成羟基') +
+          benzodioxane(175, 125, 3) +
+          t(180, 245, 'F　红色酚羟基在环的右侧', brick, 15) +
+          foot(282, '绿色两个氧仍在六元环中', teal)
+        )
+      },
+      [
+        [
+          '先保护邻苯二酚结构',
+          'C 中相邻的两个酚羟基易被氧化。先进行③，使两个氧通过一个二碳链段连接，形成含两个醚键的六元环，可避免原有酚羟基在④中同时被氧化。',
+        ],
+        [
+          '再追踪醛基的氧化',
+          String.raw`对照 D、E，氧化后在苯环与醛基碳之间多了一个氧，生成甲酸酯 $\ce{Ar-O-CHO}$。此时相邻两个酚羟基仍受保护。`,
+        ],
+        [
+          '按苯环位置区分羟基来源',
+          '甲酸酯水解、酸化，原来连接醛基的苯环碳上出现酚羟基。沿苯环数位置可见，F 中这个酚羟基与 C 中原有两个酚羟基的位置均不同。',
+        ],
+      ],
+      307
+    )
+  }
+
+  {
+    function orchinol(x, y, ester) {
+      const d = 15 * Math.sqrt(3)
+      return g(
+        x,
+        y,
+        ring(0, 0, 30, [4], ink, ink, 0) +
+          benz(-45, d, 30, 0) +
+          benz(45, d, 30, 0) +
+          bond(-75, d, -98, d) +
+          right(-100, d + 5, 'CH₃O', ink, 14) +
+          bond(75, d, 98, d) +
+          left(100, d + 5, 'OCH₃', ink, 14) +
+          bond(-30, 2 * d, -17, 2 * d + 22) +
+          left(-17, 2 * d + 32, 'OCH₃', ink, 14) +
+          bond(60, 2 * d, 73, 2 * d + 22, 1, ester ? brick : teal) +
+          left(73, 2 * d + 32, ester ? 'OCOCH₃' : 'OH', ester ? brick : teal, 14)
+      )
+    }
+    function dimethoxytoluene(x, y, s, h) {
+      const d = 15 * Math.sqrt(3)
+      return g(
+        x,
+        y,
+        benz(0, 0, 30) +
+          bond(-d, 15, -d - 15, 24) +
+          right(-d - 16, 28, 'CH₃O', ink, 14) +
+          bond(d, 15, d + 15, 24) +
+          left(d + 16, 28, 'OCH₃', ink, 14) +
+          bond(0, -30, 0, -53, 1, h) +
+          species(9, -65, s, h, 15)
+      )
+    }
+    examFigure(
+      'C2024-甘肃-18',
+      '山药素合成前后的苄位和稠环上的含氧基团',
+      (i) => {
+        if (!i)
+          return (
+            head('由Ⅱ的苄位取代基回到Ⅰ') +
+            dimethoxytoluene(170, 127, 'CH₂Cl', ink) +
+            t(180, 208, 'Ⅰ　C₉H₁₂O₂　　　Ⅱ　如图所示', ink, 15) +
+            foot(259, '光照下，氯原子取代了哪里的氢？', edge)
+          )
+        if (i === 1)
+          return (
+            head('保留两个甲氧基，仅把氯换回氢') +
+            dimethoxytoluene(170, 122, 'CH₃', teal) +
+            t(180, 207, 'Ⅰ　3,5-二甲氧基甲苯', ink, 15) +
+            foot(256, '—CH₃ → —CH₂Cl　属于取代反应', teal, 15)
+          )
+        if (i === 2)
+          return (
+            head('V → Ⅵ　检查双键两端的原子') +
+            t(181, 109, 'Ar—C＝CH—Ar′', ink, 17) +
+            bond(155, 88, 155, 66, 1, brick) +
+            species(170, 54, 'COOH', brick, 15) +
+            arrow(179, 130, 179, 176, teal, 1.8) +
+            left(205, 158, '− CO₂', brick, 15) +
+            t(180, 210, 'Ar—CH＝CH—Ar′', ink, 17) +
+            foot(263, '两个芳环保留，脱羧处补入一个氢', edge)
+          )
+        return (
+          head('Ⅶ → 山药素-Ⅰ　比较右下角的基团') +
+          orchinol(180, 69, true) +
+          orchinol(180, 214, false) +
+          arrow(58, 133, 58, 195, teal, 1.7) +
+          left(71, 171, '碱性水解，再酸化', edge, 14) +
+          foot(342, '酚酯先生成酚盐，酸化后得到酚羟基', edge)
+        )
+      },
+      [
+        [
+          '利用光照条件确定反应位置',
+          String.raw`Ⅱ 中氯在苄位。将其换回氢，得到含两个甲氧基和一个甲基的Ⅰ，分子式与题给一致。Ⅰ 到Ⅱ是取代反应，与选项 A、D 同类。`,
+        ],
+        [
+          '按碳的四价核对脱羧',
+          String.raw`图中 $\ce{Ar}$ 与 $\mathrm{Ar}'$ 代表两侧保留的芳基。V 中连羧基的烯碳与芳基形成单键，与相邻碳形成双键。脱去 $\ce{CO2}$ 后，该烯碳还要连一个氢。`,
+        ],
+        [
+          '注意酸化之前酚羟基的存在形式',
+          String.raw`Ⅶ 中酚羟基以乙酸酯形式存在。先用碱促进酯基充分水解，生成酚盐和乙酸盐。再酸化，使酚氧负离子接受质子，恢复目标物的酚羟基。`,
+        ],
+      ],
+      366
+    )
+  }
 })()

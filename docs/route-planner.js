@@ -123,7 +123,8 @@ function lessonPlan(sub = ss(), scope = currentScope(sub)) {
     const finished = complete(s)
     const { first: related, depth } = foundations(s)
     const needs = !!related && !done(s)
-    const tried = s.qs.filter((q) => stat(q).attempts)
+    const transfer = s.transfer && firstSeen(s) + 7 <= now ? s.transfer : null
+    const tried = [...s.qs, ...(transfer ? [transfer] : [])].filter((q) => stat(q).attempts)
     const missedHere = tried.filter((q) => !won(q) && missed(q) && stat(q).mode !== 'diagnostic')
     const recall = tried.filter((q) => !won(q) && stat(q).help)
     const diagnosis = diagnosisOpen(s)
@@ -150,10 +151,6 @@ function lessonPlan(sub = ss(), scope = currentScope(sub)) {
       steps: needs ? depth : 0,
       ...extra,
     })
-    if (finished)
-      return mastered(s)
-        ? model(21, '迁移题已通过', '隔周换一个情境，你仍能独立解答。')
-        : model(20, '本关已通过', '四道分阶题已独立答对，可以按日程巩固。')
     if (missedHere.length) {
       const target = missedHere
         .slice()
@@ -191,8 +188,28 @@ function lessonPlan(sub = ss(), scope = currentScope(sub)) {
         '从真题补基础',
         `你做错的${examLabel(test)}主要考查这一模型。学完后回到原题，检验能否独立作答。`
       )
+    if (transfer && due(transfer) && !stat(transfer).attempts)
+      return model(5, '隔周迁移', '距初练已满一周，换个情境检验你能否自己选出方法。', {
+        target: transfer,
+        transfer: true,
+      })
     if (db.seen[s.id] === 1)
-      return model(5, '再想一次原理', '你上次选择了再回忆。先试着说出公式的适用条件，再看例题。')
+      return model(5, '再想一次原理', '你上次选择了再回忆。先试着说出公式的适用条件，再看例题。', {
+        recall: true,
+      })
+    if (dueCount) {
+      const target = tried.filter(due).sort((a, b) => stat(a).due - stat(b).due || a.level - b.level)[0]
+      return model(
+        6,
+        '间隔复习',
+        `上次答对的第 ${target.level + 1} 题到了复习日。先不看原解，重新写出第一步。`,
+        { target, review: true }
+      )
+    }
+    if (finished)
+      return mastered(s)
+        ? model(21, '迁移题已通过', '隔周换一个情境，你仍能独立解答。')
+        : model(20, '本关已通过', '四道分阶题已独立答对，可以按日程巩固。')
     if (activity && s === last && (!selected || direct))
       return model(
         6,
@@ -246,7 +263,7 @@ function recommended() {
   return lessonPlan().map((row) => row.s)
 }
 function routePreview(plan = lessonPlan()) {
-  const remaining = plan.filter((row) => !row.finished)
+  const remaining = plan.filter((row) => row.tier < 20)
   return (remaining.length ? remaining : plan).slice(0, 4).map((row) => row.s)
 }
 function whyLesson(id) {
@@ -272,13 +289,14 @@ function whyLesson(id) {
     `<div class="plan-why">
      <div class="why-heading">${pixelArt(s.code, 41)}<div><small>${esc(tip.badge)} · ${done(s)} / 4 已通过</small><h3>${esc(s.name)}</h3></div></div>
      <p>${esc(tip.detail)}</p>
+     <small>${esc(studyOffer(tip))}。时间按题型和最近的独立作答估算，可随时保存进度。</small>
      ${tip.needs ? btn(icon('book', 16) + '先看「' + esc(tip.needs.name) + '」', 'go:lesson/' + tip.needs.id, 'text') : ''}
      ${sample}
      <div class="why-range">
        <small>学习范围</small>
        ${btn(esc(rangeName(ss(), currentScope())) + icon('down', 15), 'range', 'text')}
      </div>
-     <div class="actions">${action('看讲解', 'go:lesson/' + s.id)}${btn(tip.target ? '重做这题' : '做题', tip.target ? 'retry:' + tip.target.key : 'learn:' + s.id, 'btn')}</div>
+     <div class="actions">${action(nextStudy(tip).label, nextStudy(tip).act)}${btn('看讲解', 'go:lesson/' + s.id, 'btn')}</div>
      </div>`
   )
 }

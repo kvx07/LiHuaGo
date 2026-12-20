@@ -592,6 +592,6 @@ handlers.bookReset = () => {
   render(false)
 }
 handlers.errtab = (i) => jump(+i === 0 ? 'errors' : 'errors/' + bookTabs[i][0], true)
-handlers.retry = (k) => start([questions[k]], 'wrong')
+handlers.retry = (k) => repeatQuestion(questions[k])
 handlers.retryGroup = () => start(markedQuestions(), errorTab === 2 ? 'favorite' : 'wrong')
 handlers.printBook = () => worksheet(markedQuestions(), bookTabs[errorTab][1] + ' · 重做题单')

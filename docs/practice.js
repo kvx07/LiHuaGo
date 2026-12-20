@@ -78,7 +78,12 @@ handlers.replace = () => {
 handlers.resume = () => jump('run')
 handlers.learn = (id) => {
   const s = bySkill[id]
-  if (s) start(s.qs, s.custom ? 'custom' : 'lesson', s.name)
+  if (!s) return
+  if (!islandMissions[s.id]) return start(s.qs, s.custom ? 'custom' : 'lesson', s.name)
+  const existing = currentRun()
+  if (existing?.mode === 'lesson' && existing.keys.includes(s.qs[0].key)) return handlers.resume()
+  const from = flowOrigin()
+  jump(from?.kind === 'quest' && from.id === id && from.stage === 6 ? flowTaskPath(from) : tripRoute(s, 6))
 }
 handlers.leave = () => {
   pauseTime()
@@ -154,7 +159,7 @@ handlers.error = (key, i, el) => {
   const reason = stat(questions[key]).error === errTypes[i] ? '' : errTypes[i]
   db.answers[key].error = reason
   const pending = currentRun()?.results[key]
-  if (pending) pending.reason = reason
+  if (pending && pending.attempt === stat(questions[key]).attempts) pending.reason = reason
   save()
   el.closest('.reason').outerHTML = correction(questions[key])
   if (route === 'errors') updateNotebookReason(questions[key])

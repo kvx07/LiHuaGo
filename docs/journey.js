@@ -155,11 +155,17 @@ function scopeDialog(isTest, sub, draft = {}) {
   pop(
     isTest ? '入岛诊断' : '调整学习范围',
     `<div class="diagintro">${pixelArt(isTest ? 'compass' : 'map', 51)}
-        <div><b>${isTest ? '用 6 道短题找准第一关' : '让推荐跟上学校进度'}</b>
-        <p>${isTest ? '不限时，不熟悉可以跳过。做完会告诉你先补哪一步。' : '调整后会更新学习路线、今日短练和组卷默认范围。原有记录和复习日程都会保留。'}</p></div>
+        <div><b>${isTest ? '用 6 道短题找准第一关' : '选择学习范围和时间'}</b>
+        <p>${isTest ? '不限时，不熟悉可以跳过。做完会告诉你先补哪一步。' : '同步更新路线与短练，保留原有进度。'}</p></div>
        </div>
        ${isTest ? `<div class="diag-sub">${['P', 'C'].map((k) => btn(pixelArt(k === 'P' ? 'P26' : 'flask', 27) + subjects[k], 'diagSub:' + k, '', `aria-pressed="${sub === k}"`)).join('')}</div>` : ''}
        ${scopeSelect(sub, scope)}
+       ${
+         isTest
+           ? ''
+           : `<label class="study-budget">${icon('time', 16)}本次可用时间
+         <select id="studyMinutes">${studyBudgets.map((m) => `<option value="${m}" ${m === studyBudget() ? 'selected' : ''}>${m ? m + ' 分钟' : '不限'}</option>`).join('')}</select></label>`
+       }
        <div class="actions">${
          isTest
            ? action('开始诊断', 'diagnose') + btn('直接选关', 'skipDiag', 'text')
@@ -192,8 +198,8 @@ function scopeDialog(isTest, sub, draft = {}) {
       : `共 ${list.length} 关，已通过 ${n} 关`
     const target = isTest ? null : lessonPlan(sub, chosen)[0]
     const intro =
-      target && !complete(target.s)
-        ? `<div class="scope-start"><small>第一关建议</small><b>${esc(target.s.name)}</b><span>${esc(target.badge)}</span></div>`
+      target && target.tier < 20
+        ? `<div class="scope-start"><small>第一关建议</small><b>${esc(target.s.name)}</b><span>${esc(target.badge)}</span></div><p class="range-reason">${esc(target.detail)} ${esc(studyOffer(target, Number($('studyMinutes').value)))}。</p>`
         : ''
     $('rangePreview').innerHTML = `<div class="diagpath">${pixelArt(end.code, 40)}
          <div><b>${esc(exact ? end.title : subjects[sub] + ' · ' + rangeName(sub, chosen))}</b>
@@ -202,6 +208,7 @@ function scopeDialog(isTest, sub, draft = {}) {
   }
   $('diagScope').onchange = update
   $('scopeStyle').onchange = update
+  if (!isTest) $('studyMinutes').onchange = update
   update()
 }
 handlers.diag = () => scopeDialog(true, ss())
@@ -212,6 +219,7 @@ handlers.openDiag = () => scopeDialog(true, ss(), { [ss()]: chosenScope() })
 handlers.range = () => scopeDialog(false, ss())
 handlers.saveScope = () => {
   db.scope[ss()] = chosenScope()
+  db.traveler.minutes = Number($('studyMinutes').value)
   courseState.sub = null
   save()
   if (route === 'world') jump('world/' + ss(), true)

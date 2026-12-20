@@ -73,13 +73,27 @@ function dailyForm() {
   return `<section class="surface log-block daily-form">
     <header><h2>${pixelArt('pencil', 29)}今日短练</h2>${btn(esc(rangeName(ss(), currentScope())) + icon('down', 14), 'range', 'text muted')}</header>
     <div class="daily-quantity" role="group" aria-label="最多抽取的题数">
-      ${dailyLimits.map((k) => btn(k + ' 题', 'dailyCount:' + k, '', `aria-pressed="${k === 6}"`)).join('')}
+      ${studyBudget() ? btn(studyBudget() + ' 分钟', 'dailyCount:0', '', 'aria-pressed="true"') : ''}
+      ${dailyLimits.map((k) => btn(k + ' 题', 'dailyCount:' + k, '', `aria-pressed="${k === 6 && !studyBudget()}"`)).join('')}
     </div><div id="dailyPool"></div>
   </section>`
 }
 let dailyChoices = []
-function paintPractice(limit = 6) {
-  const rows = (dailyChoices = dailyPractice(limit))
+function paintPractice(limit) {
+  const minutes = !limit && studyBudget()
+  const rows = (dailyChoices = dailyPractice(limit || (minutes ? 10 : 6)))
+  // Keep the order of due and remedial work, including one longer item
+  // when that is the student's first priority. A manual size overrides it.
+  let expected = 0
+  for (const [i, { q }] of rows.entries()) {
+    const cost = questionMinutes(q)
+    if (minutes && i && expected + cost > minutes) {
+      rows.length = i
+      break
+    }
+    expected += cost
+  }
+  limit ??= minutes ? 0 : 6
   for (const button of document.querySelectorAll('[data-act^="dailyCount:"]'))
     button.setAttribute('aria-pressed', button.dataset.act === 'dailyCount:' + limit)
   const n = rows.length
@@ -101,7 +115,8 @@ function paintPractice(limit = 6) {
     rows[0].reason === '提前巩固'
       ? '没有到期或未学题，以下为提前巩固。'
       : `${n} 道题，涉及 ${topics} 个考点。${info.length ? info.join('，') + '。' : '按你的进度选取，先练最值得补的地方。'}`
-  $('dailyPool').innerHTML = `<p>${intro}</p>
+  $('dailyPool').innerHTML =
+    `<p>${intro} 预计约 ${expected} 分钟${minutes && expected > minutes ? '，这道题可以分两次完成' : ''}。</p>
     <div class="daily-types">${[
       ['pick', '选择'],
       ['number', '填空'],

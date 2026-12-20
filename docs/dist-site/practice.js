@@ -8567,6 +8567,10 @@ function figureFrame(raw, caption = '放大图示') {
 function workingDrawing() {
   if (route === 'cases') return caseDrawing()
   if (route === 'recite' && $('recitalPrompt')) return recitalDrawing()
+  if (route === 'quest') {
+    const row = flowRow()
+    return row ? (row.pad ??= { grid: [], figure: [] }) : null
+  }
   if (route !== 'run') return null
   const r = currentRun()
   if (!r) return null
@@ -8583,7 +8587,8 @@ function padButton(q) {
     'text pad-open'
   )
 }
-handlers.scratch = () => showDrawing(document.querySelector('.prompt-side .artboard svg'), 'grid')
+handlers.scratch = () =>
+  showDrawing(document.querySelector('.prompt-side .artboard svg, .quest-illustration .artboard svg'), 'grid')
 handlers.inspect = (el) => showDrawing(el.closest('.artboard').querySelector('svg'), 'figure')
 const penColours = ['#c44921', '#1b64b1', '#142f39']
 function showDrawing(original, initial) {
@@ -8691,7 +8696,11 @@ function showDrawing(original, initial) {
     }
     $('paperHint').textContent =
       (pen < 0 ? '点 + 放大，拖动查看。选彩笔后可在图上标注。' : '用手指、手写笔或鼠标书写。') +
-      (record ? (route === 'cases' ? '草稿保留至本题重做。' : '本组交卷前保留草稿。') : '关闭后清除标注。')
+      (record
+        ? ['cases', 'quest'].includes(route)
+          ? '草稿保留至本题重做。'
+          : '本组交卷前保留草稿。'
+        : '关闭后清除标注。')
   }
   function display() {
     zoom = 1
@@ -8716,6 +8725,7 @@ function showDrawing(original, initial) {
     if (!record) return
     save()
     const toggle = document.querySelector('.pad-open')
+    if (toggle && route === 'quest') toggle.outerHTML = flowPadButton()
     if (toggle && route === 'run') toggle.outerHTML = padButton(currentQ())
     if (toggle && route === 'recite') toggle.outerHTML = recitalPad(db.recitals[ss()])
   }
@@ -9166,7 +9176,12 @@ handlers.replace = () => {
 handlers.resume = () => jump('run')
 handlers.learn = (id) => {
   const s = bySkill[id]
-  if (s) start(s.qs, s.custom ? 'custom' : 'lesson', s.name)
+  if (!s) return
+  if (!islandMissions[s.id]) return start(s.qs, s.custom ? 'custom' : 'lesson', s.name)
+  const existing = currentRun()
+  if (existing?.mode === 'lesson' && existing.keys.includes(s.qs[0].key)) return handlers.resume()
+  const from = flowOrigin()
+  jump(from?.kind === 'quest' && from.id === id && from.stage === 6 ? flowTaskPath(from) : tripRoute(s, 6))
 }
 handlers.leave = () => {
   pauseTime()
@@ -9242,7 +9257,7 @@ handlers.error = (key, i, el) => {
   const reason = stat(questions[key]).error === errTypes[i] ? '' : errTypes[i]
   db.answers[key].error = reason
   const pending = currentRun()?.results[key]
-  if (pending) pending.reason = reason
+  if (pending && pending.attempt === stat(questions[key]).attempts) pending.reason = reason
   save()
   el.closest('.reason').outerHTML = correction(questions[key])
   if (route === 'errors') updateNotebookReason(questions[key])

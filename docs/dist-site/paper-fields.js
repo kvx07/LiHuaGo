@@ -323,6 +323,138 @@
     return l(x, y, x + w, y - (closed ? 0 : 18), c, 2.3) + terminal(x, y, c) + terminal(x + w, y, c)
   }
 
+  // A measured plot uses a single map for the ticks, observations and
+  // construction lines. A graph may start at a nonzero ordinate.
+  function chart(xMax, yMax, xTitle, yTitle, xTicks, yTicks, options = {}) {
+    const { left = 48, right = 292, top = 41, bottom = 169, xMin = 0, yMin = 0 } = options
+    const x = (q) => left + ((q - xMin) * (right - left)) / (xMax - xMin),
+      y = (q) => bottom - ((q - yMin) * (bottom - top)) / (yMax - yMin)
+    const markAt = (a, b, c = brick, s = 3.3) => dot(x(a), y(b), s, c)
+    const seg = (a, b, u, v, c = teal, w = 2.6, d = 'none') => l(x(a), y(b), x(u), y(v), c, w, d)
+    const sx = (q) => (typeof q === 'number' ? q : q[0]),
+      st = (q) => (typeof q === 'number' ? String(q) : q[1])
+    const axes =
+      xTicks
+        .map(
+          (v) =>
+            l(x(sx(v)), top, x(sx(v)), bottom, line, 1) +
+            l(x(sx(v)), bottom, x(sx(v)), bottom - 5, ink, 1.3) +
+            t(x(sx(v)), bottom + 20, st(v), gray, 13)
+        )
+        .join('') +
+      yTicks
+        .map(
+          (v) =>
+            l(left, y(sx(v)), right, y(sx(v)), line, 1) +
+            l(left, y(sx(v)), left + 5, y(sx(v)), ink, 1.3) +
+            t(left - 7, y(sx(v)) + 4, st(v), gray, 13, 'end')
+        )
+        .join('') +
+      axis(left, bottom, right + 17, top - 13, '', '') +
+      t(left - 25, 19, yTitle, ink, 14, 'start') +
+      t(350, bottom + 5, xTitle, ink, 14, 'end')
+    return { axes, x, y, seg, markAt }
+  }
+  function slide(x, y, u, w, c = ink, h = 28) {
+    return res(x, y, '', w, c) + arrow(u, y - h, u, y - 12, c, 2.2, 7)
+  }
+  function micrometer(mm, n, show = false) {
+    // Detail of a standard 0.5 mm/turn sleeve. mm is the last visible
+    // half-millimetre mark and n is the reading in 0.01 mm steps.
+    const z = (mm < 1 ? 110 : 57) - Math.max(0, Math.floor(mm - 3)) * 40,
+      x = z + mm * 40,
+      d = x + n * 0.4 + (n < 4 ? 3 : 0),
+      b = 102
+    const a = Math.floor(n)
+    return (
+      panel(19, 47, d, 110, 'slate') +
+      r(29, 55, d - 23, 94, ice) +
+      l(29, b, d, b, ink, 1.7) +
+      rep(Math.round(mm * 2) + 1, (j) => {
+        const u = z + j * 20
+        if (u < 38) return ''
+        return (
+          l(
+            u,
+            b,
+            u,
+            b + (j % 2 ? 17 : -22),
+            show && abs(u - x) < 0.1 ? brick : ink,
+            show && abs(u - x) < 0.1 ? 2.8 : 1.8
+          ) + (j % 2 ? '' : t(u, b - 27, String(j / 2), ink, 13))
+        )
+      }) +
+      panel(d, 27, 337 - d, 148, 'slate') +
+      r(d + 2, 35, 82, 131, ivory) +
+      rep(17, (j) => {
+        const k = a + j - 8,
+          v = b + (n - k) * 7,
+          idx = (k + 50) % 50
+        return (
+          l(d + 2, v, d + (idx % 5 ? 23 : 38), v, show && abs(v - b) < 3.5 ? brick : ink, 1.5) +
+          (idx % 5 ? '' : t(d + 56, v + 4, String(idx), ink, 13))
+        )
+      }) +
+      rep(Math.max(0, Math.floor((337 - d - 94) / 8)), (j) => r(d + 90 + 8 * j, 42, 3, 116, light)) +
+      (show ? dash(d - 17, b, d + 47, b, brick, 2, '3 3') + label(x - 22, 141, round(mm) + ' mm', brick) : '')
+    )
+  }
+
+  // Each vernier step is exactly (N−1)/N mm. Zooming into the portion
+  // that straddles the two relevant marks preserves their alignment.
+  function vernier(mm, k, N, i, uniform = 15, x0 = 88, offset = 3) {
+    const x = x0 + (uniform * k) / N,
+      dp = (uniform * (N - 1)) / N,
+      y = 96
+    const left = Math.min(offset, Math.floor((x0 - 28) / uniform)),
+      n = Math.floor((329 - x0) / uniform)
+    const scale = i === 1 ? teal : i === 2 ? brick : ink
+    const lo = N === 50 ? 5 : N === 20 ? 2 : 1
+    return (
+      panel(13, 27, 334, 76, 'slate') +
+      r(20, 34, 320, 62, ice) +
+      rep(left + n + 1, (h) => {
+        const u = x0 + (h - left) * uniform,
+          q = mm + h - left
+        const focus = (i === 1 && q === mm) || (i === 2 && q === mm + k),
+          c = focus ? scale : ink
+        return (
+          l(u, y, u, y - (q % 5 ? 21 : 32), c, focus ? 2.5 : 1.25) +
+          (q % 5 === 0 ? t(u, 54, String(q), ink, 13) : '')
+        )
+      }) +
+      panel(x - 23, y, 366 - x, 65, 'slate') +
+      r(x - 17, y + 2, 353 - x, 55, ivory) +
+      rep(Math.min(N, Math.floor((330 - x) / dp)) + 1, (h) => {
+        const u = x + h * dp,
+          focus = (i === 1 && !h) || (i === 2 && h === k),
+          c = focus ? scale : ink
+        return (
+          l(u, y, u, y + (h % lo ? 16 : 25), c, focus ? 2.5 : 1.25) +
+          (h % lo === 0 ? t(u, 142, String(h / lo), c, 13) : '')
+        )
+      }) +
+      label(34, 20, 'mm', gray) +
+      (i === 1
+        ? arrow(x, 176, x, 146, teal) + label(174, 20, '零线左边是 ' + mm + ' mm', teal)
+        : i === 2
+          ? arrow(x + k * dp, 174, x + k * dp, 146, brick) + label(188, 20, '对齐第 ' + k + ' 格', brick)
+          : label(187, 20, N + ' 分度游标局部图')) +
+      label(179, 193, '每小格 ' + round(1 / N, 3) + ' mm', gray)
+    )
+  }
+
+  function dcRight(x, y) {
+    return (
+      r(x - 14, y - 6, 28, 12, '#f5faf7') +
+      l(x + 5, y - 15, x + 5, y + 15, ink, 2.5) +
+      l(x - 7, y - 8, x - 7, y + 8, ink, 4) +
+      l(x - 15, y, x - 7, y, ink, 2.2) +
+      l(x + 5, y, x + 15, y, ink, 2.2) +
+      t(x + 18, y - 7, '+', brick)
+    )
+  }
+
   {
     // Equal conductors, static induction and equilibrium
     examFigure(
@@ -10363,4 +10495,1703 @@
       244
     )
   }
+
+  {
+    examFigure(
+      'P2022-浙江（1月）-18',
+      '合金丝定电流测量时的电压表指针和两行刻度',
+      (i) => {
+        if (i < 2) {
+          const pos = (j, d) => xy(180, 187, d, 220 + 2.5 * j)
+          return (
+            panel(17, 12, 326, 182, 'slate') +
+            r(25, 20, 310, 166, ivory) +
+            arc(180, 187, 128, 220, 320, ink) +
+            rep(41, (j) =>
+              l(...pos(j, 128), ...pos(j, j % 10 ? (j % 5 ? 135 : 139) : 143), ink, j % 10 ? 1 : 1.8)
+            ) +
+            rep(5, (j) => {
+              const [x, y] = pos(10 * j, 155),
+                [u, v] = pos(10 * j, 111)
+              return t(x, y + 5, String(5 * j - 5), gray) + caption(u, v + 5, String(j - 1), i ? teal : ink)
+            }) +
+            l(180, 184, ...pos(23.2, 141), brick, 1.9) +
+            dot(180, 184, 5, ink) +
+            label(140, 158, 'V') +
+            (i
+              ? tag(251, 143, '每格 0.1 V', pine, 14, 95, fog) +
+                caption(251, 169, '1.32 V', brick) +
+                stripe('小阻值变阻器更便于微调电流', 221)
+              : stripe('改变接入长度，每次调到同一电流', 221, gray, 310, ice))
+          )
+        }
+        const { axes, x, y, seg } = chart(
+          0.5,
+          8,
+          'l/m',
+          '(U/I)/Ω',
+          [0, 0.1, 0.2, 0.3, 0.4, 0.5],
+          [2, 4, 6, 8]
+        )
+        const a = (u) => 1.2 + 14.1 * u,
+          b = (u) => 0.6 + 3.9 * u
+        const both =
+          axes +
+          seg(0.1, a(0.1), 0.45, a(0.45)) +
+          label(x(0.46) + 3, y(a(0.45)) - 7, 'a', teal) +
+          seg(0.1, b(0.1), 0.44, b(0.44), plum) +
+          label(x(0.46), y(b(0.44)) + 4, 'b', plum)
+        if (i === 2)
+          return (
+            both +
+            seg(0.1, a(0.1), 0.4, a(0.1), brick, 1.6, '4 3') +
+            seg(0.4, a(0.1), 0.4, a(0.4), brick, 1.6, '4 3') +
+            label(x(0.24), y(a(0.1)) + 17, '0.30 m', brick) +
+            label(276, 94, '≈ 4.2 Ω', brick) +
+            label(126, 55, '只用增量', brick) +
+            stripe('图线 a 的斜率约为 14 Ω/m', 221)
+          )
+        const mid = b(0.1) + (14.1 * 0.34) / 2
+        return (
+          both +
+          seg(0.1, b(0.1), 0.44, mid, brick, 1.8, '5 3') +
+          label(272, y(mid) - 5, '一半斜率', brick) +
+          ampere(67, 40, 149, 40, 0.85) +
+          label(169, 44, '甲', teal) +
+          ampere(67, 61, 149, 61, 1.36) +
+          label(169, 65, '乙', plum) +
+          stripe('并联后用两根丝的总截面积', 221)
+        )
+      },
+      [
+        [
+          '先认清量程',
+          tex`对比原图中 $U/I$ 的数量级，限流变阻器用 $0\! \sim\!20\,\Omega$ 便于调节。按 $3\,\mathrm V$ 量程，从 $1.3$ 向右估读到 $1.32\,\mathrm V$。`,
+        ],
+        [
+          '用斜率消去固定电阻',
+          tex`电压表还跨过电流表。固定部分只抬高截距，$k_a=\Delta(U/I)/\Delta l=\rho/S_\text{甲}$。用相距较远的两点得 $\rho\approx0.99\times10^{-6}\,\Omega\cdot\mathrm m$。`,
+        ],
+        [
+          '给并联图线添一条比较线',
+          tex`同材同长的两根丝并联，$k_b=\rho/(S_\text{甲}+S_\text{乙})$。从 b 上一点画斜率为 $k_a/2$ 的虚线。b 更平，故 $S_\text{乙}>S_\text{甲}$。`,
+        ],
+      ],
+      239
+    )
+
+    examFigure(
+      'P2022-湖北-13',
+      '圆柱形样品直径的螺旋测微器读数局部放大',
+      (i) => {
+        if (i < 2)
+          return (
+            micrometer(3.5, 20, i) +
+            stripe(i ? '3.5 mm + 20.0 × 0.01 mm' : '固定刻度与可动刻度分别读多少', 209, i ? teal : gray)
+          )
+        const { x, y, axes, seg, markAt } = chart(
+          30,
+          4.5,
+          'R/Ω',
+          '(1/I)/A⁻¹',
+          [0, 5, 10, 15, 20, 25, 30],
+          [1.5, 2, 2.5, 3, 3.5, 4, 4.5],
+          { yMin: 1.5 }
+        )
+        const plot =
+          axes +
+          seg(0, 2, 30, 4.5) +
+          [2.42, 2.84, 3.25, 3.68, 4.1, 4.5].map((v, j) => markAt(5 * j + 5, v)).join('')
+        if (i === 2)
+          return (
+            plot +
+            seg(0, 2, 30, 2, plum, 1.6, '4 3') +
+            seg(30, 2, 30, 4.5, plum, 1.6, '4 3') +
+            label(318, 94, '2.50', plum) +
+            label(172, 139, '30 Ω', plum) +
+            markAt(0, 2, teal) +
+            label(135, 59, '截距为 2.0 A⁻¹', teal) +
+            stripe('斜率 = 1/E，截距含表内阻', 220)
+          )
+        return (
+          plot +
+          seg(0, 2.5, 6, 2.5, blue, 2, '4 3') +
+          seg(6, 2.5, 6, 1.5, blue, 2, '4 3') +
+          markAt(6, 2.5, blue, 4) +
+          label(x(6) + 23, 154, '6.0 Ω', blue) +
+          arrow(x(6), y(2.5) - 4, x(6), y(3.5), brick) +
+          arrow(x(6), y(3.5), x(18), y(3.5), brick) +
+          arrow(x(18), y(3.5), x(18), y(1.5), brick, 1.7, 7, '4 3') +
+          label(118, 58, '老化后示意', brick) +
+          label(239, 153, '读数偏大', brick) +
+          stripe('0.400 A 对应纵坐标 2.50 A⁻¹', 220)
+        )
+      },
+      [
+        [
+          '查半毫米线',
+          tex`套筒边缘已越过 $3.5\,\mathrm{mm}$ 线，可动刻度估读到 $20.0$。直径 $D=3.700\,\mathrm{mm}$，面积用 $\pi D^2/4$。`,
+        ],
+        [
+          '把电流取倒数',
+          tex`串联时 $1/I=R/E+(20.0+1.0+r)/E$。斜率约为 $2.50/30$，得 $E=12\,\mathrm V$。截距乘 $E$ 后再扣除保护电阻与表内阻，$r=3.0\,\Omega$。`,
+        ],
+        [
+          '用旧刻度反查',
+          tex`换样品后沿蓝线读 $R_x=6.0\,\Omega$，故 $\rho=\pi D^2R_x/(4L)$。电源老化后同一电阻的电流减小，倒数增大。沿红箭头在旧线上反查，会高估电阻。`,
+        ],
+      ],
+      237
+    )
+
+    examFigure(
+      'P2023-北京-13',
+      '真空绝缘管轴线与横向匀强磁场，正粒子沿轴线入射',
+      (i) => {
+        const x = 47,
+          y = 106,
+          a = 44
+        let art =
+          magnetic(28, 37, 316, 123, true, 8, 3) +
+          rep(2, (j) => panel(x, y + (2 * j - 1) * a - 4, 335 - x, 8, 'slate')) +
+          dash(28, y, 334, y, gray) +
+          vec(10, y, x, y, 'v', 28, 93, teal) +
+          charge(x, y, 1, 7) +
+          label(294, 25, 'B 向外', blue)
+        if (!i)
+          return (
+            art +
+            dim(317, y, 317, y + a) +
+            label(304, 134, 'a') +
+            brace(x, 176, 335, 'l 远大于 a') +
+            label(101, 25, '每秒进入 n 个粒子') +
+            stripe('光滑管壁，弹性碰撞', 225, gray, 284, ice)
+          )
+        art +=
+          turn(x, y + a, a, -78, 0, teal, 2.7) +
+          rep(2, (j) => turn(x + 2 * (j + 1) * a, y + a, a, -180, 0, teal, 2.7)) +
+          turn(x + 6 * a, y + a, a, -180, -57, teal, 2.7)
+        if (i === 1)
+          return (
+            art +
+            dash(x, y, x, y + a, brick) +
+            dash(x, y + a, x + a, y + a, brick) +
+            mark(x, y + a, 'O', 0, 23, brick) +
+            label(x + 14, 135, 'a', brick) +
+            right(x + a, y + a, 180, 9, brick) +
+            vec(x + 3, y + 10, x + 3, y + 40, 'F', 26, 130, brick) +
+            label(114, 25, '碰前速度垂直管壁') +
+            label(152, 187, '圆心落在管壁上', brick) +
+            stripe('半径 a 决定质量 m = Bqa/v', 225)
+          )
+        return (
+          art +
+          label(95, 25, '电流 I = nq', teal) +
+          rep(3, (j) => arrow(x + (1 + 2 * j) * a, y + a, x + (1 + 2 * j) * a, 179, brick)) +
+          brace(x + a, 183, x + 3 * a, '2a', brick) +
+          label(270, 201, '每撞一次 2mv', brick) +
+          stripe('每秒 n 个，每个约撞 l/(2a) 次', 225)
+        )
+      },
+      [
+        [
+          '从速度画半径',
+          tex`正粒子向右入射，磁场向外，洛伦兹力向下。初速与碰壁速度各自的垂线相交于管壁，故 $r=a$。用 $qvB=mv^2/a$ 得 $m=Bqa/v$。`,
+        ],
+        [
+          '分清每秒与每立方米',
+          tex`$n$ 已是每秒进入的粒子数，故 $I=nq$。碰壁前后法向速度反向，给壁冲量 $2mv$。平均力约 $n\cdot l/(2a)\cdot2mv=Bnql$，错误项为 C。`,
+        ],
+      ],
+      242
+    )
+  }
+
+  {
+    examFigure(
+      'P2023-北京-15',
+      '用纯油酸体积与水面展开面积估计单层厚度',
+      (i) => {
+        if (i < 2) {
+          const film =
+            r(34, 123, 292, 48, ice) +
+            l(34, 123, 326, 123, blue, 1.5) +
+            steel(31, 55, 31, 179, 10) +
+            steel(329, 55, 329, 179, 10) +
+            steel(27, 176, 334, 176, 11) +
+            rep(10, (j) => ball(72 + j * 24, 111, 12, 'ochre')) +
+            label(180, 156, '水', blue) +
+            brace(60, 84, 300, '铺开面积 S', teal, -11)
+          if (i)
+            return (
+              film +
+              dim(47, 99, 47, 123, brick) +
+              label(47, 92, 'd', brick) +
+              label(177, 31, '单分子层只有一个分子厚', brick) +
+              stripe('同一份纯油酸，V = Sd', 216)
+            )
+          return (
+            film +
+            label(175, 30, '一滴溶液中的纯油酸体积为 V') +
+            stripe('另有金属丝接在分压电路中', 216, gray, 302, ice)
+          )
+        }
+        const bad = i === 3,
+          c = bad ? brick : teal,
+          P = bad ? 190 : 99
+        const loop =
+          trace('M36 69H275V107H278M36 69V185H318V140H259M36 69V25H170V69') +
+          gauge(101, 25, 'V') +
+          res(102, 69, 'Rₓ') +
+          gauge(225, 69, 'A') +
+          point(36, 69) +
+          point(170, 69) +
+          r(58, 181, 62, 8, '#f5faf7') +
+          knife(59, 185, bad, 58) +
+          label(90, 207, 'S') +
+          g(179, 185, dc(0, 0), 180) +
+          label(179, 170, 'E') +
+          label(333, 174, 'a') +
+          steel(77, 107, 279, 107, 7, bad ? 'clay' : 'azure') +
+          label(295, 104, 'c') +
+          res(179, 140, '', 160) +
+          arrow(P, 107, P, 128, ink, 2, 7) +
+          panel(P - 8, 100, 16, 14, 'ochre') +
+          label(P + 13, 123, 'P') +
+          label(85, 160, 'M') +
+          label(271, 160, 'N') +
+          l(36, bad ? 107 : 140, bad ? 77 : 99, bad ? 107 : 140, c, 2.5) +
+          point(36, bad ? 107 : 140, c) +
+          terminal(77, 107, c) +
+          terminal(279, 107, c) +
+          terminal(99, 140, c) +
+          terminal(259, 140) +
+          label(56, bad ? 98 : 132, 'b', c)
+        return (
+          loop +
+          (bad
+            ? trace('M36 69V107H77M279 107H275V69H249', brick, 2.7) +
+              label(296, 33, '接错时', brick) +
+              stripe('滑杆连通两端，两表示数都为零', 225, brick, 312, warm)
+            : label(296, 33, '正确接法', teal) + stripe('闭合前先让 P 到 M，分压从零起', 225))
+        )
+      },
+      [
+        [
+          '把微观厚度放回体积',
+          tex`按紧密单层估算，体积等于面积乘厚度。用纯油酸的体积 $V$ 除以油膜面积 $S$，得分子直径 $d=V/S$。`,
+        ],
+        [
+          '沿金属丝的两端找节点',
+          tex`电源接在下方固定端 M、N 之间。测量支路取 M 与滑片 P 间的电压，闭合前让 P 靠 M，起始电压为零。`,
+        ],
+        [
+          '追踪导线 b 接到了哪里',
+          tex`接错后 b、c 分接在同一根金属滑杆的两端，测量支路被导线短接。移动 P 也不能给这条支路提供电压，两表都无示数。`,
+        ],
+      ],
+      243
+    )
+
+    examFigure(
+      'P2023-河北-12',
+      '用电阻箱补偿绕线变阻器改变的接入长度，电压表两次读数相同',
+      (i) => {
+        if (i === 0)
+          return (
+            trace('M39 101H70V71H133V87M39 101V30H315V101H176M39 101V190H315V190') +
+            slide(139, 101, 133, 74, ink, 30) +
+            label(96, 117, 'a') +
+            label(183, 121, 'b') +
+            label(133, 61, 'P') +
+            res(246, 101, 'R₀') +
+            gauge(173, 30, 'V') +
+            label(236, 33, '2.00 V', teal) +
+            trace('M39 151H315V190M315 101V128H178') +
+            slide(173, 151, 178, 86, ink, 23) +
+            point(39, 101) +
+            point(39, 151) +
+            point(315, 101) +
+            label(149, 126, 'Rₓ') +
+            label(115, 147, 'R₁') +
+            dc(166, 190) +
+            knife(226, 190, true) +
+            stripe('保持 R₁ 不动，调 P 让电压复原', 224, gray, 302, ice)
+          )
+        if (i === 1) {
+          const { x, y, axes, seg, markAt } = chart(
+            20,
+            85,
+            'R/Ω',
+            'l/mm',
+            [0, 5, 10, 15, 20],
+            [20, 40, 60, 80]
+          )
+          return (
+            axes +
+            seg(0, 0, 20, 80) +
+            [0, 20.3, 36.8, 60.5, 81.1].map((v, j) => markAt(j * 5, v, j === 2 ? brick : blue)).join('') +
+            o(x(10), y(36.8), 8.7, 'none', brick, 1.6) +
+            label(124, 65, 'l ≈ 4.0R', teal) +
+            arrow(227, 137, x(10) + 8, y(36.8) + 6, brick, 1.5) +
+            label(252, 152, '第 3 组偏低', brick) +
+            stripe('电阻箱增加 R，绕线部分少接 R', 224)
+          )
+        }
+        if (i === 2)
+          return (
+            panel(31, 60, 298, 52, 'slate') +
+            rep(26, (j) => panel(50 + j * 10, 52, 10, 68, 'ochre')) +
+            steel(40, 34, 318, 34, 6) +
+            panel(221, 26, 18, 25, 'azure') +
+            label(251, 23, 'P') +
+            brace(50, 136, 230, 'l = 80.0 mm', teal, 19) +
+            label(36, 55, 'a') +
+            label(104, 20, '密绕示意') +
+            label(282, 151, '共 133 匝', plum) +
+            label(177, 190, '每匝占 2r，半径约 0.30 mm') +
+            stripe('导线全长要按匝数乘周长计算', 224)
+          )
+        return (
+          caption(180, 24, '放大一匝的导线截面') +
+          o(114, 109, 61, warm, brick, 2) +
+          o(114, 109, 47, ice, blue, 2) +
+          l(114, 109, 114, 48, brick, 2) +
+          point(114, 109) +
+          label(104, 86, 'r', brick) +
+          label(114, 135, '金属芯', blue) +
+          l(169, 90, 207, 58, brick, 1.4) +
+          label(251, 63, '绝缘层', brick) +
+          label(252, 107, '实际导电面积', blue) +
+          label(251, 131, '小于 πr²', blue) +
+          label(175, 190, '每匝用线 L，l 内共有 l/(2r) 匝') +
+          stripe('把外皮也算作金属，电阻率偏大', 224, brick, 305, warm)
+        )
+      },
+      [
+        [
+          '比较等压时的总电阻',
+          tex`分压器位置不动，电压复原时，电阻箱与接入线圈的串联电阻也复原。故退出的导线电阻为 $R$，轴向长度 $l=kR$。第 3 组离直线最远。`,
+        ],
+        [
+          '分开轴向长度和导线长度',
+          tex`密绕时 $2r=80.0/133\,\mathrm{mm}$。每匝线长 $L=90.0\,\mathrm{mm}$，退出部分的线长是 $lL/(2r)$。`,
+        ],
+        [
+          '用金属芯的面积解释偏差',
+          tex`先忽略绝缘层，$R=\rho lL/(2\pi r^3)$，故 $\rho=2\pi r^3/(kL)\approx4.7\times10^{-7}\,\Omega\cdot\mathrm m$。用带绝缘层的外半径算导电面积会高估电阻率。`,
+        ],
+      ],
+      242
+    )
+
+    examFigure(
+      'P2023-辽宁-12',
+      '导电漆制成方截面细条，四根探针中丙的位置可以移动',
+      (i) => {
+        if (i === 2) {
+          const { axes, x, y, seg } = chart(
+            2.4,
+            0.15,
+            'L/cm',
+            'U/V',
+            [0, 0.5, 1, 1.5, 2],
+            [0.05, 0.1, 0.15],
+            { right: 283 }
+          )
+          return (
+            axes +
+            seg(0, 0, 2.2, 0.143) +
+            seg(0, 0.13, 2, 0.13, brick, 1.8, '4 3') +
+            seg(2, 0.13, 2, 0, brick, 1.8, '4 3') +
+            label(128, y(0.13) - 6, '0.13 V', brick) +
+            label(x(2) + 13, 125, '2.0 cm', brick) +
+            label(112, 81, '取拟合线', teal) +
+            stripe('k = 0.13 V / 0.020 m = 6.5 V/m', 220)
+          )
+        }
+        const tips = [48, 106, 226, 308],
+          py = 139
+        return (
+          trace('M48 123V32H308V123M106 123V85H226V123') +
+          gauge(92, 32, 'A') +
+          dc(154, 32) +
+          r(193, 28, 40, 8, white) +
+          knife(198, 32, !!i, 31) +
+          res(268, 32, 'R', 39) +
+          gauge(169, 85, 'V', i ? teal : ink) +
+          steel(24, 147, 332, 147, 21) +
+          tips
+            .map(
+              (x, j) =>
+                panel(x - 5, 109, 10, 24, 'ochre') +
+                edgePath(
+                  [
+                    [x - 5, 132],
+                    [x + 5, 132],
+                    [x, py],
+                  ],
+                  ink,
+                  1.2,
+                  honey
+                ) +
+                label(x - 15, 127, '甲乙丙丁'[j], i && [1, 2].includes(j) ? teal : ink)
+            )
+            .join('') +
+          arrow(185, 109, 269, 109, gray, 1.5, 6, '', true) +
+          (i
+            ? trace('M106 111V85H150M188 85H226V111', teal, 2.6) +
+              r(106, 141, 120, 9, mint) +
+              brace(106, 171, 226, '取 L', teal) +
+              vec(50, 172, 95, 172, 'I', 56, 194, brick) +
+              vec(235, 172, 307, 172, 'I', 297, 194, brick) +
+              stripe('乙丙段电阻为 ρL/a²', 220)
+            : label(100, 190, '电流调至 0.40 A') +
+              r(248, 171, 29, 29, ice) +
+              res(263, 186, '', 25) +
+              label(307, 190, '边长 a') +
+              stripe('电压随移动探针的位置怎样变化', 220, gray, 306, ice))
+        )
+      },
+      [
+        [
+          '用表笔确定测量范围',
+          tex`甲、丁负责通电，电压表两端接乙、丙，故 $L$ 从乙量到丙。电压表近似不取电流，$U=I\rho L/a^2$。`,
+        ],
+        [
+          '将每厘米换成每米',
+          tex`斜率 $k=I\rho/a^2=6.5\,\mathrm{V/m}$。截面边长 $a=2.0\times10^{-3}\,\mathrm m$，代入 $\rho=ka^2/I=6.5\times10^{-5}\,\Omega\cdot\mathrm m$。`,
+        ],
+      ],
+      238
+    )
+  }
+
+  {
+    examFigure(
+      'P2024-山东-14',
+      '两种铅笔芯的直径近似相同，截取螺旋测微器刻度',
+      (i) => {
+        if (!i) return micrometer(2, 45) + stripe('读出直径，再判断两个电表怎样接', 218, gray, 313, ice)
+        if (i === 1)
+          return (
+            caption(180, 24, '2 mm + 45.0 × 0.01 mm = 2.450 mm') +
+            trace('M32 148H329M68 148V64H163L196 96V148M283 148V96H239') +
+            gauge(110, 64, 'V', teal) +
+            gauge(241, 148, 'A') +
+            res(131, 148, '铅笔芯', 77) +
+            terminal(163, 64) +
+            terminal(196, 96) +
+            terminal(239, 96) +
+            l(163, 64, 196, 96, teal, 3) +
+            label(183, 59, 'K', teal) +
+            label(188, 118, '1', teal) +
+            label(237, 117, '2') +
+            point(68, 148) +
+            point(196, 148) +
+            point(283, 148) +
+            brace(68, 174, 196, '电压表测这一段', teal) +
+            label(272, 62, '电压变化明显', brick) +
+            stripe('选 1，让电流表接在电压表外', 218)
+          )
+        if (i === 2) {
+          const { axes, x, y, seg, markAt } = chart(
+            3,
+            1.5,
+            'U/V',
+            'I/A',
+            [0, 0.5, 1, 1.5, 2, 2.5, 3],
+            [0.5, 1, 1.5]
+          )
+          return (
+            axes +
+            seg(0, 0, 2.5, 1.31) +
+            seg(0, 1.31, 2.5, 1.31, brick, 1.6, '4 3') +
+            seg(2.5, 1.31, 2.5, 0, brick, 1.6, '4 3') +
+            markAt(2.5, 1.31) +
+            label(124, y(1.31) - 5, '1.31 A', brick) +
+            label(x(2.5) + 33, 135, '2.50 V', brick) +
+            label(126, 95, '型号 Y', teal) +
+            stripe('用横坐标除以纵坐标，Rᵧ ≈ 1.91 Ω', 218)
+          )
+        }
+        return (
+          [40.68, 60.78]
+            .map((v, j) => {
+              const y = 49 + 97 * j,
+                u = 51 + 4.28 * v
+              return (
+                label(28, y + 4, j ? 'Y' : 'X') +
+                steel(51, y, u, y, 17) +
+                brace(51, y + 22, u, round(v) + ' mm', gray) +
+                label((51 + u) / 2, y - 16, j ? '1.91 Ω' : '1.70 Ω', ink) +
+                r(51, y - 4, 4.28 * 40.68, 6, j ? mint : peach)
+              )
+            })
+            .join('') + stripe('每米电阻约为 X 41.8 Ω，Y 31.4 Ω', 218)
+        )
+      },
+      [
+        [
+          '切换触点看哪只表变化大',
+          tex`固定刻度的下一条半毫米线还没有露出，直径为 $2.450\,\mathrm{mm}$。切换时电压变化更明显，电流表分压影响大，应将 K 掷向 1。`,
+        ],
+        [
+          '辨明图线的纵轴',
+          tex`纵轴是 $I$。图线斜率表示电导，求电阻要取倒数。读 Y 线上相距原点较远的点，$R_Y=2.50/1.31\,\Omega\approx1.91\,\Omega$。`,
+        ],
+        [
+          '把两支笔芯换算到同一长度',
+          tex`用 $\rho=RS/L$。直径近似相同，比较 $R/L$ 即可。X 整段电阻较小，但每米电阻较大，所以 $\rho_X>\rho_Y$。`,
+        ],
+      ],
+      236
+    )
+
+    examFigure(
+      'P2024-广西-6',
+      '等截面导体接合后，从 M 起测得的电压随滑动距离变化',
+      (i) => {
+        const { axes, x, y, seg, markAt } = chart(
+          1,
+          0.5,
+          'x/m',
+          'U/V',
+          [0, 0.25, 0.5, 0.75, 1],
+          [0.1, 0.2, 0.3, 0.4, 0.5]
+        )
+        const graph =
+          axes + seg(0, 0, 0.25, 0.2, teal) + seg(0.25, 0.2, 1, 0.5, plum) + markAt(0.25, 0.2, brick)
+        if (!i)
+          return (
+            graph +
+            seg(0.25, 0.2, 0.25, 0, gray, 1.5, '4 3') +
+            label(115, 67, '两段串联') +
+            stripe('电压表从 M 端量到滑片 P', 220, gray, 301, ice)
+          )
+        if (i === 1)
+          return (
+            graph +
+            seg(0, 0.2, 0.25, 0.2, teal, 1.6, '4 3') +
+            seg(0.25, 0.2, 1, 0.2, plum, 1.6, '4 3') +
+            seg(1, 0.2, 1, 0.5, plum, 1.6, '4 3') +
+            label(96, 100, '0.20 V', teal) +
+            label(322, 79, '0.30 V', plum) +
+            brace(x(0.25), y(0.2) + 17, x(1), '0.75 m', plum) +
+            stripe('第二段只增加 0.50 − 0.20 = 0.30 V', 220)
+          )
+        return (
+          caption(180, 23, '相同的长度增量，比较电压增量') +
+          steel(41, 62, 110, 62, 21, 'jade') +
+          steel(110, 62, 317, 62, 21, 'iris') +
+          label(27, 67, 'M') +
+          label(333, 67, 'N') +
+          brace(41, 86, 110, '0.25 m', teal) +
+          brace(110, 86, 179, '0.25 m', plum) +
+          arrow(208, 35, 279, 35, brick) +
+          label(294, 40, 'I', brick) +
+          [0, 1]
+            .map(
+              (j) =>
+                r(41 + j * 69, 183 - 33 * (2 - j), 69, 33 * (2 - j), j ? lilac : fog) +
+                label(76 + j * 69, 169, j ? '0.10 V' : '0.20 V', j ? plum : teal)
+            )
+            .join('') +
+          label(259, 142, '电流 I 相同') +
+          label(260, 168, '截面积 S 相同') +
+          stripe('斜率比就是电阻率比，约为 2∶1', 220)
+        )
+      },
+      [
+        [
+          '先扣掉接头前的电压',
+          tex`折点在 $x=0.25\,\mathrm m$。第一段斜率 $0.20/0.25=0.80\,\mathrm{V/m}$，第二段取增量，斜率 $0.30/0.75=0.40\,\mathrm{V/m}$。`,
+        ],
+        [
+          '让每段取一样长',
+          tex`理想电压表不分流。每多接入一小段，$\Delta U=I\rho\Delta x/S$。相同 $I$、$S$ 和 $\Delta x$ 下，第一段多出的电压是第二段的两倍，选 B。`,
+        ],
+      ],
+      237
+    )
+
+    examFigure(
+      'P2024-江苏-12',
+      '金属薄块可沿厚度或长度方向通电，分别测量两组电阻',
+      (i) => {
+        if (!i)
+          return (
+            edgePath(
+              [
+                [54, 101],
+                [110, 53],
+                [310, 53],
+                [254, 101],
+              ],
+              ink,
+              1.8,
+              ice
+            ) +
+            edgePath(
+              [
+                [54, 101],
+                [254, 101],
+                [254, 122],
+                [54, 122],
+              ],
+              ink,
+              1.8,
+              light
+            ) +
+            edgePath(
+              [
+                [254, 101],
+                [310, 53],
+                [310, 74],
+                [254, 122],
+              ],
+              ink,
+              1.8,
+              gray
+            ) +
+            l(181, 18, 181, 77, ink, 2) +
+            l(181, 122, 181, 179, ink, 2) +
+            l(28, 85, 74, 85, ink, 2) +
+            l(281, 88, 335, 88, ink, 2) +
+            label(164, 28, 'A') +
+            label(163, 177, 'B') +
+            label(30, 75, 'D') +
+            label(330, 80, 'C') +
+            label(93, 157, 'AB 间 4 Ω', teal) +
+            stripe('比较沿 AB、CD 两方向测量的精度', 218, gray, 317, ice)
+          )
+        if (i === 1) {
+          const pos = (r, d) => xy(180, 233, d, 300 - 12 * ((15 * r) / (15 + r)))
+          return (
+            panel(27, 18, 306, 160, 'slate') +
+            r(34, 25, 292, 146, ivory) +
+            curve((z) => pos(z, 150), 0, 9, ink, 1.6) +
+            rep(19, (j) => l(...pos(j / 2, 150), ...pos(j / 2, j % 2 ? 159 : 165), ink, 1.5)) +
+            [0, 2, 3, 4, 5, 7, 9]
+              .map((j) => {
+                const [x, y] = pos(j, 182)
+                return t(x, y + 5, String(j))
+              })
+              .join('') +
+            l(...pos(3.2, 69), ...pos(3.2, 161), brick, 2.4) +
+            label(103, 132, '欧姆挡局部', blue) +
+            label(100, 157, '×100', blue) +
+            label(254, 140, '约 3.2', brick) +
+            stripe('约 320 Ω，限流用 50 Ω 变阻器', 218)
+          )
+        }
+        if (i === 2)
+          return (
+            trace('M41 85H313V147H281M41 85V176H98M137 176H166M267 176H313V147M41 85V31H313V85') +
+            l(159, 176, 182, 176, ink, 2.2) +
+            g(190, 176, dc(0, 0), 180) +
+            l(205, 176, 239, 176, ink, 2.2) +
+            knife(98, 176, false, 39) +
+            slide(259, 176, 281, 64, ink, 29) +
+            gauge(117, 85, 'A₂') +
+            res(228, 85, 'CD') +
+            point(41, 85) +
+            point(313, 85) +
+            gauge(136, 31, 'V', teal) +
+            trace('M155 31H313V85', teal, 2.5) +
+            l(163, 31, 163, 85, brick, 1.8, '4 3') +
+            label(226, 20, '改到右端', teal) +
+            label(211, 63, '原接法 ②', brick) +
+            label(278, 136, '滑到最右', teal) +
+            stripe('内接法先测总电阻，再减电流表内阻', 218)
+          )
+        return (
+          caption(180, 23, '同用 3 V 量程，比较可用的读数') +
+          [0, 1]
+            .map((j) => {
+              const y = 72 + 83 * j
+              return (
+                label(27, y + 5, j ? 'CD' : 'AB') +
+                panel(55, y - 14, 276, 28, 'slate') +
+                r(60, y - 9, 264, 18, ivory) +
+                r(60, y - 9, 264 * (j ? 324 / (324 + 50 + (324 * 50) / 3000) : 1 / 6), 18, j ? mint : peach) +
+                rep(4, (n) => l(60 + n * 88, y - 11, 60 + n * 88, y + 11, ink, 1.4)) +
+                label(190, y + 36, j ? '限流最大时仍超过半偏' : '电流到满偏也只有 0.50 V', j ? teal : brick)
+              )
+            })
+            .join('') +
+          stripe('绝对读数误差相近时，偏转大更有利', 222)
+        )
+      },
+      [
+        [
+          '先乘欧姆挡倍率',
+          tex`在欧姆刻度估读到约 $3.2$，倍率 $\times100$，故 $R_{CD}\approx320\,\Omega$。两只变阻器中 $50\,\Omega$ 的限流调节范围较大。`,
+        ],
+        [
+          '让电压表跨过整条测量支路',
+          tex`原接法②只测了电流表分压。把正端移至金属块右接线柱。题图变阻器取左端到滑片的电阻，闭合前滑到最右。用 $R=U/I-R_A$ 扣表阻。`,
+        ],
+        [
+          '用量程估读数误差',
+          tex`AB 间即使电流到 $0.10\,\mathrm A$，电压也只有 $0.10(4+1)=0.50\,\mathrm V$。CD 间可超过半偏。表阻已知时，CD 的电压相对读数误差更小。`,
+        ],
+      ],
+      240
+    )
+  }
+
+  {
+    examFigure(
+      'P2024-江西-12',
+      '长方形水槽中两电极距离可调，分别测量两种温度下的水柱电阻',
+      (i) => {
+        if (!i) {
+          return (
+            edgePath(
+              [
+                [27, 90],
+                [86, 39],
+                [328, 39],
+                [269, 90],
+              ],
+              ink,
+              1.6,
+              white
+            ) +
+            edgePath(
+              [
+                [27, 150],
+                [86, 99],
+                [328, 99],
+                [269, 150],
+              ],
+              ink,
+              1.6,
+              ice
+            ) +
+            edgePath(
+              [
+                [27, 106],
+                [86, 55],
+                [328, 55],
+                [269, 106],
+                [269, 150],
+                [27, 150],
+              ],
+              blue,
+              1.4,
+              '#bce9f3'
+            ) +
+            edgePath(
+              [
+                [269, 106],
+                [328, 55],
+                [328, 99],
+                [269, 150],
+              ],
+              blue,
+              1.6,
+              '#93cfdc'
+            ) +
+            rep(2, (j) => {
+              const x = 56 + 168 * j
+              return (
+                edgePath(
+                  [
+                    [x, 150],
+                    [x + 59, 99],
+                    [x + 59, 21],
+                    [x, 72],
+                  ],
+                  ink,
+                  1.7,
+                  light
+                ) + steel(x + 45, 41, x + 45, 13, 6, 'ochre')
+              )
+            }) +
+            l(27, 90, 269, 90, ink, 1.2) +
+            l(27, 90, 27, 150, ink, 1.2) +
+            l(269, 90, 269, 150, ink, 1.2) +
+            label(143, 127, '自来水', blue) +
+            brace(56, 167, 224, '电极间距 l') +
+            dim(338, 55, 338, 99) +
+            label(348, 81, 'h') +
+            dim(275, 162, 334, 110) +
+            label(319, 150, 'd') +
+            stripe('d = 0.07 m，h = 0.03 m', 219, gray, 307, ice)
+          )
+        }
+        if (i === 1)
+          return (
+            trace('M35 90V31H315V90H35V190H64M108 190H315V145H35M315 90V119H143') +
+            gauge(173, 31, 'V', teal) +
+            label(220, 23, '3 V', teal) +
+            res(122, 90, '水柱', 68, blue) +
+            gauge(249, 90, 'A') +
+            point(35, 90) +
+            point(315, 90) +
+            label(242, 62, '2500 Ω', brick) +
+            slide(182, 145, 143, 111, ink, 26) +
+            label(130, 125, 'P') +
+            point(35, 145) +
+            label(211, 172, '分压器') +
+            knife(64, 190, false, 44) +
+            dcRight(248, 190) +
+            stripe('电流表内接，Rₓ = U/I − 2500 Ω', 222)
+          )
+        if (i === 2) {
+          const { axes, x, y, seg } = chart(
+            0.7,
+            14,
+            'l/m',
+            'Rₓ/kΩ',
+            [0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7],
+            [2, 4, 6, 8, 10, 12, 14]
+          )
+          return (
+            axes +
+            seg(0, 0, 0.7, 14, blue) +
+            seg(0, 0, 0.7, 8, brick) +
+            seg(0, 8, 0.7, 8, brick, 1.5, '4 3') +
+            seg(0.7, 8, 0.7, 0, brick, 1.5, '4 3') +
+            label(162, 69, '甲 26 ℃', blue) +
+            label(244, 142, '乙 65 ℃', brick) +
+            label(318, y(8) + 4, '8 kΩ', brick) +
+            stripe('乙线较平，同长同截面时电阻较小', 222)
+          )
+        }
+        return (
+          caption(180, 24, '只在题设模型中计算') +
+          edgePath(
+            [
+              [27, 73],
+              [139, 73],
+              [139, 121],
+              [27, 121],
+            ],
+            blue,
+            2,
+            ice
+          ) +
+          brace(27, 137, 139, 'd', blue) +
+          dim(16, 73, 16, 121, blue) +
+          label(16, 64, 'h', blue) +
+          arrow(159, 97, 195, 97, ink) +
+          o(269, 97, 54, ice, blue, 2) +
+          dim(215, 97, 323, 97, blue) +
+          label(266, 84, 'd₀', blue) +
+          label(84, 181, '截面积 dh', blue) +
+          label(269, 181, '截面积 πd₀²/4', blue) +
+          stripe('现实用电不能靠水柱限流保护', 222, brick, 309, warm)
+        )
+      },
+      [
+        [
+          '在低压测量中扣表阻',
+          tex`实验电源为 $3\,\mathrm V$，电压表用 $3\,\mathrm V$ 量程，跨过水柱和电流表。用测得的总电阻减去已知的电流表内阻，得到 $R_x$。`,
+        ],
+        [
+          '取较小的电阻率',
+          tex`由 $R_x=\rho l/(dh)$ 得 $\rho=kdh$。高温线斜率较小，水更易导电。用 $65\,^\circ\mathrm C$ 线计算，$\rho=(8000/0.70)\times0.07\times0.03=24\,\Omega\cdot\mathrm m$。`,
+        ],
+        [
+          '改用圆截面和电流上限',
+          tex`题设忽略其他电阻，$\rho l/S\geq U/I_0$。换成圆面积 $S=\pi d_0^2/4$，得模型下限约 $0.46\,\mathrm m$。这个结果不能当作实际防触电方案。`,
+        ],
+      ],
+      239
+    )
+
+    examFigure(
+      'P2025-四川-12',
+      '合金丝上两只金属夹固定接入区间，区间内三处测量直径',
+      (i) => {
+        if (i < 2) {
+          const x = 31,
+            u = 31 + 2.98 * 20,
+            v = 31 + 2.98 * 70
+          return (
+            panel(19, 78, 322, 67, 'sand') +
+            r(27, 85, 306, 52, ivory) +
+            rep(101, (j) => {
+              const h = x + j * 2.98
+              return (
+                l(h, 86, h, j % 10 ? (j % 5 ? 95 : 100) : 110, ink, 1) +
+                (j % 10 ? '' : t(h, 127, String(j), ink, 13))
+              )
+            }) +
+            steel(22, 74, 338, 74, 7) +
+            steel(u, 74, v, 74, 7, 'ochre') +
+            [u, v].map((q) => panel(q - 8, 39, 16, 45, 'slate') + panel(q - 3, 55, 6, 21, 'ochre')).join('') +
+            brace(u, 30, v, i ? '50.00 cm' : '两夹之间', teal, -9) +
+            [0, 1, 2]
+              .map((j) => {
+                const a = 60 + 120 * j
+                return label(a, 178, ['0.499', '0.498', '0.503'][j] + ' mm', i ? teal : ink)
+              })
+              .join('') +
+            stripe(i ? '三处平均直径为 0.500 mm' : '电阻箱和合金丝轮流接入', 219, i ? teal : gray)
+          )
+        }
+        if (i === 2)
+          return (
+            trace('M31 93V38H74M114 38H319V161H122M31 93H74M114 93H319M31 93V130H95') +
+            knife(74, 38, true, 40, teal) +
+            knife(74, 93, false, 40) +
+            label(94, 23, 'S₁', teal) +
+            label(94, 119, 'S₂') +
+            steel(159, 38, 282, 38, 9, 'ochre') +
+            label(213, 23, '样品') +
+            res(220, 93, '电阻箱', 89) +
+            point(31, 93) +
+            point(319, 93) +
+            gauge(263, 161, 'mA', teal) +
+            label(284, 146, '+', brick) +
+            dc(206, 161) +
+            slide(122, 161, 95, 97, ink, 31) +
+            label(115, 146, 'a') +
+            label(67, 181, 'b') +
+            label(258, 197, '15.0 mA', teal) +
+            stripe('限流接上端 a，闭合前滑到最左', 225)
+          )
+        return (
+          caption(180, 24, '等电流替代，保持滑片不动') +
+          panel(23, 47, 314, 100, 'slate') +
+          [0, 0, 3, 2]
+            .map((v, j) => {
+              const x = 65 + 77 * j
+              return (
+                o(x, 86, 27, ivory, ink, 2) +
+                rep(10, (n) => l(...xy(x, 86, 19, -90 + n * 36), ...xy(x, 86, 24, -90 + n * 36), gray, 1.5)) +
+                caption(x, 91, String(v), j > 1 ? brick : ink) +
+                label(x, 136, ['×100', '×10', '×1', '×0.1'][j])
+              )
+            })
+            .join('') +
+          label(180, 177, '3 × 1 + 2 × 0.1 = 3.2 Ω', brick) +
+          stripe('换更细分度，分段测量再取平均', 219)
+        )
+      },
+      [
+        [
+          '只算两夹之间的部分',
+          tex`两夹间距 $l=70.00-20.00=50.00\,\mathrm{cm}$。三处直径先取平均，$d=0.500\,\mathrm{mm}$，截面积为 $\pi d^2/4$。`,
+        ],
+        [
+          '让电流从正接线柱流入',
+          tex`变阻器右下端已接电源，电流表正端接上端 a。闭合前滑到最左，限流电阻最大。只闭合 $S_1$，调到 $15.0\,\mathrm{mA}$。`,
+        ],
+        [
+          '把电阻箱调到电流复原',
+          tex`只闭合 $S_2$。其余部分不动，电流相同说明 $R=3.2\,\Omega$。由 $\rho=\pi d^2R/(4l)$ 得 $1.3\times10^{-6}\,\Omega\cdot\mathrm m$。提高电阻箱分辨率和换等长区间多测均有效。`,
+        ],
+      ],
+      241
+    )
+
+    examFigure(
+      'P2025-广西-6',
+      '同种材料的导体 a 与两段 b 组成并联支路',
+      (i) => {
+        if (i === 1)
+          return (
+            caption(180, 22, '从一段金属导体的截面数电子') +
+            r(67, 62, 215, 74, ice) +
+            ellipse(67, 99, 24, 37, ice, blue) +
+            ellipse(282, 99, 24, 37, ice, blue) +
+            l(67, 62, 282, 62, blue, 2) +
+            l(67, 136, 282, 136, blue, 2) +
+            ellipse(179, 99, 24, 37, fog, teal, 1.7) +
+            label(179, 104, 'S', teal) +
+            rep(6, (j) =>
+              charge(106 + 23 * (j % 2) + 7 * Math.floor(j / 2), 76 + 23 * Math.floor(j / 2), -1, 7)
+            ) +
+            vec(102, 45, 179, 45, 'v', 194, 50, teal) +
+            vec(268, 45, 217, 45, 'I', 282, 50, brick) +
+            brace(103, 159, 179, 'vΔt', teal) +
+            label(255, 171, '体积 SvΔt', blue) +
+            stripe('电流大小 I = neSv', 218)
+          )
+        const c = i ? teal : ink
+        return (
+          trace('M39 47H321V171H240M201 171H39V47M39 112H321') +
+          point(39, 112) +
+          point(321, 112) +
+          dc(120, 171) +
+          knife(201, 171, !!i, 39) +
+          res(178, 47, 'a', 106, c) +
+          res(119, 112, 'b', 74, c) +
+          res(238, 112, 'b', 74, c) +
+          label(179, 24, i ? 'U = neρvₐl₁' : 'l₁，S₁', c) +
+          label(178, 91, i ? 'U = neρvᵦ × 2l₂' : '每段 l₂，S₂', c) +
+          (i
+            ? brace(84, 139, 275, '总长 2l₂', teal, 16) + stripe('同材同压，vₐl₁ = 2vᵦl₂', 218)
+            : stripe('闭合开关，比较电子定向移动速率', 218, gray, 309, ice))
+        )
+      },
+      [
+        [
+          '把漂移速率写进电流',
+          tex`短时间 $\Delta t$ 内等效通过截面的电子数为 $nSv\Delta t$，故 $I=neSv$。和 $R=\rho l/S$ 相乘后截面积约掉，得 $U=ne\rho vl$。`,
+        ],
+        [
+          '对整个并联支路列式',
+          tex`同种材料的 $n$ 和 $\rho$ 相同，上下支路电压相等。下方两个 b 串联，总长为 $2l_2$，所以 $v_a/v_b=2l_2/l_1$，选 B。`,
+        ],
+      ],
+      237
+    )
+  }
+
+  {
+    examFigure(
+      'P2025-河北-3',
+      '放大游标左侧的刻线与主尺作比较，单位为毫米',
+      (i) =>
+        vernier(17, 10, 50, i, 16, 82) +
+        stripe(
+          [
+            '看游标零线以及两尺刻线的相对位置',
+            '零线已过 17 mm，未到 18 mm',
+            '17 mm + 10 × 0.02 mm = 17.20 mm',
+          ][i],
+          223,
+          i ? teal : gray,
+          319,
+          i ? fog : ice
+        ),
+      [
+        ['看游标零刻线', tex`读主尺要以游标的零线为准。它刚过 $17\,\mathrm{mm}$，还没到 $18\,\mathrm{mm}$。`],
+        [
+          '数清每个数字间的格数',
+          tex`每两个相邻标数之间有 5 个小格。标数 2 在第 10 格，恰与主尺对齐，故读数为 $17.20\,\mathrm{mm}$。保留末位零，选 C。`,
+        ],
+      ],
+      240
+    )
+
+    examFigure(
+      'P2026-浙江（1月）-8',
+      '带负电的塑料棒在磁场中沿自身轴线匀速运动',
+      (i) => {
+        if (!i)
+          return (
+            magnetic(23, 48, 314, 105, true, 9, 3) +
+            panel(53, 79, 211, 44, 'azure') +
+            r(60, 85, 197, 31, ice) +
+            rep(6, (j) => charge(75 + j * 32, 101, -1, 8)) +
+            ellipse(263, 101, 13, 22, ice, ink, 1.7) +
+            label(264, 105, 'S') +
+            vec(155, 29, 240, 29, 'v', 252, 32, teal) +
+            brace(53, 166, 263, 'l') +
+            stripe('N 个电子均匀分布，B 垂直于棒', 217, gray, 300, ice)
+          )
+        return (
+          [0, 1]
+            .map((j) => {
+              const x = 31 + 149 * j,
+                y = 67 + 82 * j
+              return (
+                panel(x, y - 14, 149, 28, 'azure') +
+                r(x + 5, y - 9, 139, 18, ice) +
+                rep(6, (k) => charge(x + 14 + 24 * k, y, -1, 6)) +
+                label(j ? 83 : 268, y + 4, j ? '棒尾刚通过' : '棒头刚到达')
+              )
+            })
+            .join('') +
+          dash(180, 37, 180, 173, brick, 2) +
+          label(180, 23, '固定截面', brick) +
+          (i === 1
+            ? vec(34, 107, 180, 107, '位移 l', 96, 131, teal) + stripe('通过时间 Δt = l/v', 217)
+            : vec(224, 105, 100, 105, '等效电流 I', 149, 128, brick) +
+              vec(218, 178, 323, 178, 'v', 335, 181, teal) +
+              stripe('电荷量大小 Ne，电流大小 Nev/l', 217))
+        )
+      },
+      [
+        [
+          '选一个固定截面',
+          tex`从棒头到达开始，到棒尾离开结束。棒沿轴线移动了自身长度 $l$，经过的时间为 $\Delta t=l/v$。`,
+        ],
+        [
+          '通过的是整根棒的电荷',
+          tex`题给的是总个数 $N$。因此 $I=Ne/\Delta t=Nev/l$，方向与电子运动方向相反，选 B。棒沿自身长度运动，磁力沿棒的分量为零。`,
+        ],
+      ],
+      236
+    )
+
+    examFigure(
+      'P2026-浙江（6月）-14',
+      '双缝实验的光路和测量头位置，另有滑动变阻器绕线测量',
+      (i) => {
+        if (i < 2) {
+          const d = 24,
+            X = 139,
+            E = 291
+          const eye = (x, y, a) =>
+            o(x, y, 39, ink, ink, 2) +
+            o(x, y, 35, white, ink, 1.2) +
+            rep(5, (j) => {
+              const dx = (j - 2) * 13,
+                h = sqrt(35 ** 2 - dx ** 2)
+              return l(x + dx, y - h + 2, x + dx, y + h - 2, ink, 4.8)
+            }) +
+            g(x, y, l(0, -33, 0, 33, brick, 1.7) + l(-33, 0, 33, 0, brick, 1.7), a)
+          return (
+            beamGun(54, 59, 'ochre') +
+            ellipse(72, 59, 6, 27, ice, blue, 1.6) +
+            panel(96, 26, 9, 29, 'slate') +
+            panel(96, 63, 9, 27, 'slate') +
+            panel(X, 26, 9, 17, 'slate') +
+            panel(X, 51, 9, 16, 'slate') +
+            panel(X, 75, 9, 17, 'slate') +
+            panel(E, 25, 10, 68, 'slate') +
+            panel(326, 40, 13, 36, 'azure') +
+            rep(2, (j) =>
+              p(`M54 ${51 + 16 * j}L72 ${42 + j * 34}L100 59L144 ${47 + j * d}L291 59`, rust, 1.5)
+            ) +
+            [100, 144, 296, 333]
+              .map((x, j) => label(x, 19, i ? ['单缝', '双缝', '屏', '目镜'][j] : ['①', '②', '③', '④'][j]))
+              .join('') +
+            (i
+              ? brace(X + 4, 104, E + 5, '条纹间距公式中的 L', teal) +
+                eye(62, 146, -15) +
+                arrow(108, 146, 157, 163, teal) +
+                eye(202, 171, 0) +
+                label(297, 161, '转测量头', teal) +
+                stripe('先让分划线与条纹平行', 228)
+              : eye(75, 149, -15) +
+                label(231, 126, '分划线与条纹不平行') +
+                label(236, 166, '如何校准并量出距离 L') +
+                stripe('另测绕线变阻器金属丝的电阻率', 228, gray, 315, ice))
+          )
+        }
+        if (i === 2) {
+          const { axes, x, y, seg, markAt } = chart(10, 3, 'I/mA', 'U/V', [0, 2, 4, 6, 8, 10], [1, 2, 3])
+          return (
+            axes +
+            seg(0, 0, 10, 2.55) +
+            seg(0, 2.55, 10, 2.55, brick, 1.7, '4 3') +
+            seg(10, 2.55, 10, 0, brick, 1.7, '4 3') +
+            markAt(10, 2.55) +
+            label(x(3), y(2.55) - 5, '2.55 V', brick) +
+            label(219, 154, '内接，多用表 57.0 Ω', teal) +
+            stripe('图线斜率约 255 Ω，减表阻得 198 Ω', 228)
+          )
+        }
+        if (i === 3) return vernier(60, 2, 10, 2, 22, 88, 2) + stripe('陶瓷管直径 60.2 mm = 6.02 cm', 228)
+        return (
+          caption(180, 23, '绕线局部放大') +
+          panel(40, 58, 279, 67, 'slate') +
+          rep(20, (j) => panel(59 + j * 12, 48, 12, 87, 'ochre')) +
+          dim(334, 58, 334, 125, teal) +
+          label(346, 97, 'd', teal) +
+          brace(59, 146, 299, '轴向总长 L，共 n 匝', plum) +
+          label(180, 191, '线径 L/n，每匝用线约 πd', teal) +
+          stripe('总长约 nπd，截面积约 π(L/n)²/4', 228)
+        )
+      },
+      [
+        [
+          '把光路与量距端点对上',
+          tex`左侧先单缝、后双缝。左右拨动并沿光轴调光源或透镜，让光会聚在单缝。半边暗时调光源，刻线歪时旋转测量头。$\Delta x=L\lambda/d$ 的 $L$ 从双缝量到屏。`,
+        ],
+        [
+          '认出电流表分压',
+          tex`电学部分 P 接 b，让电压包含多用表分压。闭合前分压滑片移到最左。用 $\Delta U/\Delta I$ 得总阻值约 $255\,\Omega$，减 $57.0\,\Omega$ 得 $R_1\approx198\,\Omega$。`,
+        ],
+        [
+          '先读管径',
+          tex`游标零线越过主尺 $60\,\mathrm{mm}$，第 2 格对齐。管径 $d=60.2\,\mathrm{mm}$。此处 $d$ 和光学实验的双缝间距表示不同物理量。`,
+        ],
+        [
+          '再算线径和导线总长',
+          tex`用密绕模型，$\rho=R_1 L^2/(4n^3d)\approx6\times10^{-7}\,\Omega\cdot\mathrm m$。若互换两变阻器，待测小电阻上的电压相对表分压过小，扣表阻后的相对误差明显增大。`,
+        ],
+      ],
+      246
+    )
+  }
+
+  {
+    examFigure(
+      'P2026-海南-15',
+      '合金丝直径的螺旋测微器刻度和有效长度',
+      (i) => {
+        if (!i) return micrometer(0.5, 0) + stripe('合金丝有效长度 62.50 cm', 221, gray, 300, ice)
+        if (i === 1) {
+          const { axes, x, y, seg, markAt } = chart(
+            0.5,
+            2.5,
+            'I/A',
+            'U/V',
+            [0, 0.1, 0.2, 0.3, 0.4, 0.5],
+            [0.5, 1, 1.5, 2, 2.5]
+          )
+          return (
+            axes +
+            seg(0, 0, 0.5, 2.5) +
+            [0.99, 1.26, 1.51, 1.74, 1.99, 2.25].map((v, j) => markAt(0.2 + 0.05 * j, v)).join('') +
+            label(128, 44, 'd = 0.500 mm', teal) +
+            label(230, 153, '斜率 5.0 Ω', teal) +
+            stripe('U/I 给合金丝电阻，面积用 πd²/4', 221)
+          )
+        }
+        if (i === 2)
+          return (
+            trace('M36 83H321V116H178M36 83V28H185V83M36 83V111H19V190H321V144H36V165H300V190') +
+            gauge(108, 28, 'V') +
+            res(109, 83, 'Rₓ') +
+            gauge(254, 83, 'A') +
+            point(185, 83) +
+            point(36, 83) +
+            slide(178, 144, 178, 138) +
+            label(197, 115, 'P') +
+            label(98, 134, 'x', teal) +
+            label(257, 134, '20 − x', plum) +
+            trace('M109 144H36V165H300V190H321V144H247', brick, 2.8) +
+            point(300, 190, brick) +
+            dcRight(164, 190) +
+            label(246, 184, '同一节点', brick) +
+            stripe('看误接图，两段变阻丝并联', 223, brick, 313, warm)
+          )
+        return (
+          trace('M39 109H138V47H300V109H326V167H39V109M138 109H300') +
+          point(138, 109) +
+          point(300, 109) +
+          res(220, 47, '10 Ω', 66, teal) +
+          res(220, 109, '10 Ω', 66, plum) +
+          res(84, 109, '5 Ω', 60) +
+          label(83, 83, '金属丝') +
+          brace(138, 24, 300, '滑片居中', brick, -7) +
+          gauge(245, 167, 'A') +
+          dcRight(85, 167) +
+          label(153, 155, 'r = 0.5 Ω') +
+          label(249, 201, '表阻 0.5 Ω') +
+          stripe('总电阻约 11 Ω，金属丝功率最小', 229)
+        )
+      },
+      [
+        [
+          '把测量值放在同一条直线上',
+          tex`固定刻度已到半毫米，可动刻度对零，故 $d=0.500\,\mathrm{mm}$。原电路电压表只跨合金丝，图线给 $R_x=5.0\,\Omega$，用 $\rho=R_x\pi d^2/(4L)$ 得 $1.6\times10^{-6}\,\Omega\cdot\mathrm m$。`,
+        ],
+        [
+          '给误接导线涂同一颜色',
+          tex`变阻器两端都接到电源正极，滑片把变阻丝分成并联的两部分。设一部分为 $x$，另一部分为 $20-x$，等效电阻为 $x(20-x)/20$。`,
+        ],
+        [
+          '取并联阻值的最大值',
+          tex`两段各 $10\,\Omega$ 时等效值最大，为 $5\,\Omega$。忽略电压表分流，计入表阻和电源内阻，$P_\text{min}\approx(3/11)^2\times5\,\mathrm W=0.37\,\mathrm W$。`,
+        ],
+      ],
+      246
+    )
+
+    examFigure(
+      'P2026-湖北-11',
+      '滑片 P 沿铅笔芯移动，电压表跨接在 B 与 P 之间',
+      (i) => {
+        if (!i)
+          return (
+            trace('M49 95V31H184V68M49 95H305V176H49V95') +
+            point(49, 95) +
+            gauge(116, 31, 'V') +
+            gauge(49, 137, 'A') +
+            dc(126, 176) +
+            res(305, 132, 'R₀', 48, ink, true) +
+            r(180, 171, 53, 9, white) +
+            knife(185, 176, false, 42) +
+            steel(76, 95, 275, 95, 16) +
+            arrow(184, 67, 184, 87, ink) +
+            label(203, 70, 'P') +
+            label(75, 78, 'B') +
+            label(277, 78, 'C') +
+            brace(76, 123, 184, 'L', teal) +
+            stripe('测量多个位置的 U、I、L', 219, gray, 296, ice)
+          )
+        if (i === 1) return micrometer(0.5, 0, true) + stripe('d = 0.500 mm，R = U/I', 219)
+        const { axes, x, y, seg, markAt } = chart(
+          70,
+          2.5,
+          '',
+          'U/V',
+          [0, 10, 20, 30, 40, 50, 60, 70],
+          [0.5, 1, 1.5, 2, 2.5],
+          { right: 282, bottom: 164 }
+        )
+        const data = axes + seg(0, 0, 70, 2.28) + label(256, 203, 'IL / (10⁻³ A·m)')
+        if (i === 2)
+          return (
+            data +
+            seg(0, 2.28, 70, 2.28, brick, 1.6, '4 3') +
+            seg(70, 2.28, 70, 0, brick, 1.6, '4 3') +
+            label(119, y(2.28) - 5, '≈ 2.28 V', brick) +
+            label(269, 139, '0.070 A·m', brick) +
+            stripe('斜率 U/(IL) = ρ/S', 232)
+          )
+        return (
+          data +
+          markAt(54, (2.28 * 54) / 70, teal, 4) +
+          markAt(25, (2.28 * 25) / 70, brick, 4) +
+          arrow(x(54) - 2, y((2.28 * 54) / 70) + 13, x(25) + 3, y((2.28 * 25) / 70) + 13, brick) +
+          label(105, 75, '内阻增大', brick) +
+          label(241, 142, '固定 L 示意', teal) +
+          stripe('工作点沿原线移动，斜率不变', 232)
+        )
+      },
+      [
+        [
+          '只用电压表跨过的长度',
+          tex`螺旋测微器读得 $d=0.500\,\mathrm{mm}$。取 BP 段，$U/I=\rho L/S$，$S=\pi d^2/4$，得 $\rho=\pi d^2U/(4IL)$。`,
+        ],
+        [
+          '把 IL 看成一个横坐标',
+          tex`每次的电流和长度要先相乘。横轴每单位为 $10^{-3}\,\mathrm{A\cdot m}$。斜率约为 $32.6\,\Omega/\mathrm m$，再乘截面积得 $6.4\times10^{-6}\,\Omega\cdot\mathrm m$。`,
+        ],
+        [
+          '用同一段铅笔芯做比较',
+          tex`按题设模型，电池内阻增大使电流减小，BP 段电压也按比例减小。同次测得的 $U/I$ 仍是该段电阻，故电阻率不变。`,
+        ],
+      ],
+      249
+    )
+
+    examFigure(
+      'P2026-贵州-12',
+      '同种材料导电膜的双电压表电路，比较不同厚度样品',
+      (i) => {
+        if (i === 2)
+          return (
+            caption(180, 24, '长度、宽度和材料相同') +
+            [36.2, 20.2, 70.5]
+              .map((v, j) => {
+                const x = 44 + 109 * j,
+                  h = (70 * 20.2) / v
+                return (
+                  panel(x - 14, 134, 86, 12, 'slate') +
+                  panel(x - 6, 134 - h, 70, h, j === 1 ? 'jade' : 'sand') +
+                  label(x + 29, 119 - h, v + ' Ω', j === 1 ? teal : ink) +
+                  label(x + 29, 169, ['样品一', '样品二', '样品三'][j])
+                )
+              })
+              .join('') +
+            stripe('厚度示意，截面积大则阻值小', 218)
+          )
+        return (
+          trace('M36 92V28H314V92H36M68 92V147H185V92M36 92V185M314 185V92') +
+          gauge(174, 28, 'V₂') +
+          gauge(125, 147, 'V₁', i ? plum : ink) +
+          point(36, 92) +
+          point(314, 92) +
+          point(68, 92) +
+          point(185, 92) +
+          res(126, 92, 'Rₓ') +
+          res(246, 92, i ? '36.2 Ω' : 'R₀', 72, i ? teal : ink) +
+          [36, 314]
+            .map((x, j) => terminal(x, 185) + label(x + (j ? -24 : 24), 191, j ? '＋' : '−'))
+            .join('') +
+          (i
+            ? label(245, 41, '3.62 V', blue) +
+              label(125, 181, '1.81 V', plum) +
+              vec(295, 68, 202, 68, 'I₀', 252, 60, teal) +
+              (i === 3
+                ? arrow(184, 118, 184, 144, plum) +
+                  label(221, 141, 'Iᵥ', plum) +
+                  vec(163, 67, 88, 67, 'Iₓ', 133, 59, brick) +
+                  stripe('在节点分流，Iₓ = I₀ − Iᵥ', 220)
+                : stripe('电阻箱与样品两端各分得 1.81 V', 220))
+            : stripe('只画测量支路，接分压器输出端', 220, gray, 301, ice))
+        )
+      },
+      [
+        [
+          '先按理想电压表分析',
+          tex`电阻箱为 $30+6+0.2=36.2\,\Omega$。它分得 $U_2-U_1=1.81\,\mathrm V$，恰好等于 $U_1$。先忽略分流，得样品一的测量值为 $36.2\,\Omega$。`,
+        ],
+        [
+          '用横截面积比较厚度',
+          tex`薄膜电阻 $R=\rho l/(wh)$。长度 $l$ 与宽度 $w$ 相同，电阻越小，厚度 $h$ 越大。样品二为 $20.2\,\Omega$，最厚。`,
+        ],
+        [
+          '修正表的分流',
+          tex`电阻箱电流 $I_0=(U_2-U_1)/R_0$，减去 $I_V=U_1/R_{V1}$ 才是样品电流，故 $R_x=U_1/(I_0-I_V)$。各次测量电阻的倒数都扣同一个 $1/R_{V1}$，排序不变。`,
+        ],
+      ],
+      239
+    )
+  }
+})()
+;(() => {
+  const {
+    ink,
+    blue,
+    teal,
+    gray,
+    rust,
+    ice,
+    white,
+    l,
+    r,
+    t,
+    ball,
+    bulb,
+    p,
+    dash,
+    label,
+    tag,
+    arrow,
+    vec,
+    arc,
+    dim,
+    rep,
+    arcArrow,
+    tint,
+  } = islandInk
+  const field = (x, y, w, h) =>
+    r(x, y, w, h, ice) +
+    tint(
+      0.52,
+      rep(Math.floor(w / 25), (i) =>
+        rep(Math.floor(h / 25), (j) => {
+          const cx = x + 14 + i * 25,
+            cy = y + 12 + j * 25
+          return l(cx - 3, cy - 3, cx + 3, cy + 3, blue, 1) + l(cx - 3, cy + 3, cx + 3, cy - 3, blue, 1)
+        })
+      )
+    )
+  examFigure(
+    'P2023-海南-2',
+    '正电小球竖直向下进入方向垂直纸面向里的磁场',
+    (k) =>
+      field(16, 39, 328, 120) +
+      t(180, 23, '磁场垂直纸面向里', blue) +
+      ball(135, 77, 13, 'clay') +
+      t(135, 82, '+', ink, 18) +
+      vec(86, 77, 86, 141, 'v', 70, 137, teal) +
+      (!k
+        ? tag(238, 85, '磁力指向哪里？', ink)
+        : vec(149, 77, 235, 77, '洛伦兹力', 212, 62, rust) +
+          p('M151 77V93H135', gray, 1.3) +
+          (k === 2
+            ? vec(135, 90, 135, 131, 'mg', 156, 126, ink) +
+              label(260, 115, 'F磁 ⟂ v', rust) +
+              label(260, 141, 'W磁 = 0', teal)
+            : '')) +
+      t(180, 183, ['先看电荷符号和入射方向', '按正电荷运动方向使用左手定则', '重力与磁力要分开考虑'][k]),
+    [
+      [
+        '判断磁力',
+        '正电荷向下运动，磁场垂直纸面向里。左手手心迎向磁感线，四指向下，大拇指指向右侧。刚进入时的洛伦兹力水平向右。',
+      ],
+      [
+        '单独看做功',
+        '磁场力始终垂直瞬时速度，不对小球做功。重力可改变速率，磁场力会随速度改变，不能认为速度或加速度恒定。选 A。',
+      ],
+    ],
+    199
+  )
+  examFigure(
+    'P2024-广西-5',
+    '正粒子从 O 向右入场，离开水平边界后以与 y 轴成 45° 的方向通过 P',
+    (k) => {
+      const x = 145,
+        y = 166,
+        R = 53,
+        c = y - R,
+        d = R / Math.sqrt(2),
+        v = c - d,
+        a = x + d,
+        b = c - 2 * d
+      return (
+        field(18, v, 320, 116) +
+        dash(18, v, 338, v, blue) +
+        dash(18, v + 116, 338, v + 116, blue) +
+        arrow(33, y, 332, y, ink, 1.5) +
+        arrow(x, 196, x, 10, ink, 1.5) +
+        t(342, y + 5, 'x') +
+        t(x + 14, 18, 'y') +
+        label(x - 14, y + 16, 'O') +
+        label(x + 15, b + 4, 'P') +
+        bulb(x, b, 3, rust) +
+        bulb(x, y, 3, teal) +
+        vec(x + 4, y, x + 74, y, 'v', x + 58, y - 9, teal) +
+        arrow(x - 3, b - 3, x - 27, b - 27, rust, 2) +
+        arc(x, b, 19, -135, -90, rust) +
+        label(x - 48, 26, '45°', rust) +
+        label(266, 105, 'B 向里', blue) +
+        (k
+          ? arc(x, c, R, 90, -45, teal, 2.4) +
+            l(a, v, x, b, rust, 2.3) +
+            label(a + 16, v, 'A', rust) +
+            bulb(a, v, 3, rust) +
+            bulb(x, c, 3, ink) +
+            label(x - 15, c + 5, 'C') +
+            l(x, c, a, v, rust, 2) +
+            p(`M${a - 7} ${v - 7}l-7 7 7 7`, rust, 1.5) +
+            label(x + 17, c + 29, 'r', teal) +
+            label(x + 34, c - 9, 'r', rust)
+          : '') +
+        (k === 2
+          ? dim(65, b, 65, c) +
+            dash(65, b, x - 7, b, gray) +
+            dash(65, c, x - 13, c, gray) +
+            label(65, 79, '√2 r', rust) +
+            arc(x, c, 22, -90, -45, blue) +
+            label(x + 13, c - 30, '45°', blue)
+          : '') +
+        t(
+          180,
+          218,
+          ['图区分场内与场外，先找出射位置', '出场后匀速直线运动，CA 垂直 AP', 'OP 由半径 OC 和线段 CP 组成'][
+            k
+          ]
+        )
+      )
+    },
+    [
+      [
+        '找圆心与切点',
+        String.raw`初始磁场力向上，圆心 C 在正 $y$ 轴上。由 $qvB=mv^2/r$ 得 $OC=CA=r=mv/(qB)$。将经过 P 的直线反向延长至上边界，出射点 A 处有 $CA\perp AP$。`,
+      ],
+      [
+        '直角三角形',
+        String.raw`在直角三角形 CAP 中，$\angle CPA=45^\circ$，故 $CP=\sqrt2\,r$。所以 $OP=OC+CP=(1+\sqrt2)mv/(qB)$。选 C。`,
+      ],
+    ],
+    233
+  )
+})()
+;(() => {
+  const {
+    ink,
+    blue,
+    teal,
+    gray,
+    rust,
+    ice,
+    white,
+    l,
+    r,
+    t,
+    ball,
+    bulb,
+    p,
+    dash,
+    label,
+    tag,
+    arrow,
+    vec,
+    arc,
+    dim,
+    rep,
+    arcArrow,
+    tint,
+    tile,
+  } = islandInk
+  examFigure(
+    'P2024-重庆-14',
+    '带正电粒子从 M 向右发射，收集器 K 在 O 正上方，开关决定磁场何时出现',
+    (k) => {
+      const x = 180,
+        y = 186,
+        R = 19,
+        d = Math.sqrt(12) * R,
+        m = x - d,
+        n = x + d,
+        h = y - 2 * R,
+        c = y - 4 * R
+      const circle = (z, col) => dash(z, c, z, y, col) + dash(z, c, x, h, col) + bulb(z, c, 3, col)
+      return (
+        r(7, 10, 346, 214, '#e9f5f4') +
+        (k
+          ? tint(
+              0.44,
+              rep(12, (i) => rep(6, (j) => p(`M${21 + 28 * i} ${28 + j * 26}l6 6m0 -6l-6 6`, blue, 1.1)))
+            )
+          : '') +
+        arrow(32, y, 334, y, ink, 1.4) +
+        t(340, y + 5, 'N') +
+        dash(x, 53, x, y, gray) +
+        p(`M${x + 10} ${y}v-10h-10`, gray, 1.2) +
+        tile(
+          m - 42,
+          y - 12,
+          [
+            '.kkkkkkkkk.....',
+            'kaaabbbaakkkkkk',
+            'kaaccbbaaaaaaak',
+            'kaaccbbaaaaaaak',
+            'kaaabbbaakkkkkk',
+            '.kkkkkkkkk.....',
+            '...kk.kk.......',
+            '..kk...kk......',
+          ],
+          { k: ink, a: teal, b: blue, c: ice },
+          2.6
+        ) +
+        tag(81, 27, k ? '开场后 B 向里' : '初始无磁场', blue) +
+        (k === 0
+          ? vec(m + 5, y - 14, m + 48, y - 14, 'v', m + 26, y - 24, teal) +
+            t(225, 76, '可改变速率和开场时刻', gray)
+          : k === 1
+            ? arcArrow(x, y - R, R, 90, -90, teal, 2.4) +
+              bulb(x, y - R, 2, teal) +
+              label(x - 22, y - R + 3, 'r', teal) +
+              dim(233, h, 233, y) +
+              label(253, y - R + 5, '2r', teal) +
+              label(252, 63, '到 O 时开场', ink)
+            : k === 2
+              ? circle(m, teal) +
+                arcArrow(m, c, 4 * R, 90, 30, teal, 2.4) +
+                label(m - 16, c + 2, 'C₁') +
+                label(m - 20, h + 4, '4r', teal) +
+                label(156, 119, '4r', teal) +
+                label(253, 64, '从 M 出发即开场', ink) +
+                label(198, 134, '2r', gray)
+              : circle(n, rust) +
+                circle(m, teal) +
+                arcArrow(n, c, 4 * R, 90, -210, rust, 2.3) +
+                label(m - 15, c + 2, 'C₁') +
+                label(n + 16, c + 2, 'C₂') +
+                label(n, y + 18, 'M′', rust) +
+                arrow(m + 3, y, n - 4, y, blue, 2.3) +
+                label(120, 56, '先直行到 M′', blue) +
+                label(120, 76, '再沿长弧到 K', rust)) +
+        ball(x, h, 5, 'sand') +
+        label(x - 13, h - 6, 'K', rust) +
+        bulb(m, y, 3, teal) +
+        bulb(x, y, 3, ink) +
+        label(m, y + 18, 'M') +
+        label(x, y + 18, 'O') +
+        t(
+          180,
+          241,
+          [
+            '开启磁场后，空间中处处有匀强磁场',
+            '速度 v₀，轨迹从 O 到 K 为半圆',
+            '速度 4v₀，直角三角形的斜边为 4r',
+            '两圆心关于 OK 对称，直行距离等于 2MO',
+          ][k]
+        )
+      )
+    },
+    [
+      [
+        '用半圆定高度',
+        String.raw`令 $r=mv_0/(qB)$。正粒子水平向右，向纸内的磁场使它向上偏转。在 O 开场时，圆心在 OK 上，K 与 O 是直径两端，$OK=2r$。`,
+      ],
+      [
+        '确定发射点',
+        String.raw`速率变为 $4v_0$，半径为 $4r$。若在 M 开场，圆心在 M 正上方，与 K 高度差为 $4r-2r=2r$。勾股定理给出 $MO=\sqrt{(4r)^2-(2r)^2}=2\sqrt3\,r$。`,
+      ],
+      [
+        '找第二个开关位置',
+        String.raw`另一个圆心关于 OK 对称，粒子须先直行到 $M'$，开场后沿较长的圆弧到达 K。题目只问开场时刻，$t=2MO/(4v_0)=\sqrt3\,m/(qB)$，不加圆周运动时间。`,
+      ],
+    ],
+    256
+  )
 })()

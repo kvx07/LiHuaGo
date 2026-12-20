@@ -674,6 +674,70 @@
     )
   }
 
+  function layers(draw) {
+    let body = ''
+    draw((c, x, y, w, h) => (body += r(x, y, w, h, c)))
+    return crisp(body)
+  }
+
+  function coil(x, y, u, v, h = 6, n = 9, c = edge) {
+    const d = Math.hypot(u - x, v - y),
+      a = (Math.atan2(v - y, u - x) * 180) / Math.PI
+    return g(x, y, spring(0, 0, d, h, n, c), a)
+  }
+  function ceiling(x, y, u) {
+    return (
+      panel(x, y - 9, u - x, 10, 'slate') +
+      l(x, y, u, y, ink, 2) +
+      rep(Math.floor((u - x - 5) / 10), (j) => l(x + 3 + j * 10, y - 2, x + 9 + j * 10, y - 8, gray, 1.4))
+    )
+  }
+  function hoop(x, y, w, shade = 'slate') {
+    const c = pal(shade)
+    return ellipse(x, y, w, 12, c[2], ink) + ellipse(x, y - 1, w - 5, 8, c[4], edge)
+  }
+  function hinge(x, y, k = 1) {
+    return g(x, y, o(0, 0, 6, ink, ivory, 1.3) + o(0, 0, 3, honey, edge, 1.2), 0, k)
+  }
+  function carrier(x, y, k = 1, color = 'sand') {
+    return g(
+      x,
+      y,
+      panel(-9, -12, 18, 12, 'slate') +
+        panel(-17, -6, 34, 29, color) +
+        r(-13, -2, 26, 4, ivory) +
+        r(-14, 16, 28, 3, edge),
+      0,
+      k
+    )
+  }
+
+  function outlined(x, y, u, v, c = teal, w = 3, head = 8) {
+    return arrow(x, y, u, v, ivory, w + 2, head + 3) + arrow(x, y, u, v, c, w, head)
+  }
+  function skeletonSled(x, y, k = 1, a = 15) {
+    return g(
+      x,
+      y,
+      crisp(
+        panel(-40, -10, 79, 8, 'slate') +
+          r(-36, -9, 69, 4, honey) +
+          rep(2, (j) => r(-27 + j * 40, -4, 12, 4, ink)) +
+          panel(-35, -20, 54, 12, 'azure') +
+          r(-30, -18, 28, 4, skyBlue) +
+          r(-14, -16, 30, 5, pal('jade')[4]) +
+          r(-39, -19, 7, 7, ink) +
+          panel(15, -26, 18, 18, 'clay') +
+          r(25, -22, 8, 7, ink) +
+          r(27, -21, 5, 3, ice) +
+          panel(-45, -23, 15, 10, 'slate')
+      ),
+      a,
+      k
+    )
+  }
+  const skyBlue = '#8cf4ea'
+
   {
     function paddle(x, y, a = 0, k = 1) {
       return g(
@@ -3566,11 +3630,6 @@
       ],
       231
     )
-    function layers(draw) {
-      let body = ''
-      draw((c, x, y, w, h) => (body += r(x, y, w, h, c)))
-      return crisp(body)
-    }
     function jet(x, y, k = 1) {
       return g(
         x,
@@ -3771,28 +3830,6 @@
   }
 
   {
-    function skeletonSled(x, y, k = 1, a = 15) {
-      return g(
-        x,
-        y,
-        crisp(
-          panel(-40, -10, 79, 8, 'slate') +
-            r(-36, -9, 69, 4, honey) +
-            rep(2, (j) => r(-27 + j * 40, -4, 12, 4, ink)) +
-            panel(-35, -20, 54, 12, 'azure') +
-            r(-30, -18, 28, 4, skyBlue) +
-            r(-14, -16, 30, 5, pal('jade')[4]) +
-            r(-39, -19, 7, 7, ink) +
-            panel(15, -26, 18, 18, 'clay') +
-            r(25, -22, 8, 7, ink) +
-            r(27, -21, 5, 3, ice) +
-            panel(-45, -23, 15, 10, 'slate')
-        ),
-        a,
-        k
-      )
-    }
-    const skyBlue = '#8cf4ea'
     examFigure(
       'P2022-浙江（1月）-19',
       '钢架雪车先在水平直道加速，再进入十五度斜道',
@@ -6284,4 +6321,1493 @@
       233
     )
   }
+
+  {
+    function lotus(x, y, k = 1) {
+      return g(
+        x,
+        y,
+        layers((q) => {
+          for (let j = 0; j < 51; j++) {
+            const u = Math.round(4 * Math.sin(j * 0.11))
+            q('#256659', u, j, 2, 2)
+          }
+          for (const d of [-7, 7, -4, 4, 0]) {
+            for (let j = 0; j < 14; j++) {
+              const w = Math.max(1, Math.round(4 * Math.sin((j * Math.PI) / 13)))
+              const a = Math.round((d * (14 - j)) / 11)
+              const b = j - 14 + Math.abs(d)
+              q('#963f67', a - w, b, 2 * w + 1, 1)
+              if (w > 1) q(j > 7 ? '#e15f87' : '#f6a1b4', a - w + 1, b, 2 * w - 1, 1)
+              if (j < 9) q('#ffdfd1', a, b, 1, 1)
+            }
+          }
+          q('#d87722', -4, 1, 9, 4)
+          q(honey, -3, 1, 7, 3)
+          q(sun, -2, 0, 4, 2)
+        }),
+        0,
+        k
+      )
+    }
+    function koi(x, y, k = 1, a = 0) {
+      return g(
+        x,
+        y,
+        layers((q) => {
+          const red = '#cd4624',
+            coral = '#f27f35'
+          for (let j = 0; j < 12; j++) {
+            q(ink, -12 + j, -25 + 2 * j, 9, 2)
+            q(red, -10 + j, -25 + 2 * j, 6, 2)
+            q(ink, 5 - j, -28 + j, 8, 2)
+            q(coral, 6 - j, -28 + j, 5, 2)
+          }
+          for (let j = 0; j < 38; j++) {
+            const w = 2 + Math.round(7 * Math.sin((Math.PI * (j + 2)) / 40) ** 1.1)
+            const d = Math.round(2 * Math.cos(j * 0.16)),
+              v = j - 46
+            q(ink, d - w, v, 2 * w + 1, 1)
+            if (j > 0 && j < 37) {
+              q((j > 4 && j < 13) || (j > 26 && j < 31) ? coral : '#fff3d7', d - w + 1, v, 2 * w - 1, 1)
+              q((j > 4 && j < 13) || j > 26 ? red : '#c09064', d - w + 1, v, Math.max(w - 3, 1), 1)
+            }
+          }
+          q(ink, 3, -43, 5, 1)
+          q(ink, 1, -40, 4, 4)
+          q(white, 3, -40, 1, 1)
+          q(coral, -3, -46, 5, 3)
+          q(coral, -6, -24, 5, 5)
+          for (let j = 0; j < 7; j++) {
+            q(ink, -j, -30 + j, 6, 2)
+            q(coral, 1 - j, -30 + j, 4, 1)
+          }
+          for (let j = 0; j < 10; j++)
+            for (const sign of [-1, 1]) {
+              const u = sign * Math.round(0.9 * j)
+              q(ink, u - 3, -10 + j, 7, 1)
+              if (j < 9) q(j > 5 ? red : coral, u - 2, -10 + j, 5, 1)
+            }
+        }),
+        a,
+        k
+      )
+    }
+    function pond(h = 125) {
+      return (
+        coast(190) +
+        r(0, h, 360, 190 - h, '#74bdba') +
+        pixels((q) => {
+          for (let j = 0; j < 62; j++)
+            q(j % 2 ? '#92d2c6' : '#b8e8cf', (j * 47) % 345, h + 3 + ((j * 71) % (187 - h)), 8 + (j % 8), 1)
+        }) +
+        [
+          [49, h + 6],
+          [80, 175],
+          [291, h + 19],
+        ]
+          .map(([x, y], j) =>
+            g(
+              x,
+              y,
+              layers((q) => {
+                for (let i = 0; i < 10; i++) {
+                  const w = Math.round(23 * Math.sqrt(1 - ((i - 4.5) / 5) ** 2))
+                  q(i > 7 ? pine : teal, -w, i - 5, 2 * w, 1)
+                  if (i < 5) q('#87c56c', -w + 2, i - 5, 2 * w - 4, 1)
+                  if (i >= 5) q('#74bdba', -2, i - 5, i * 2, 1)
+                }
+              }),
+              0,
+              j === 1 ? 1.4 : 1
+            )
+          )
+          .join('')
+      )
+    }
+    examFigure(
+      'P2022-浙江（6月）-3',
+      '荷塘中，鱼摆尾击水跃起取食花瓣',
+      (i) => {
+        if (!i)
+          return (
+            pond() +
+            lotus(192, 51, 2.2) +
+            koi(138, 156, 2.25, 20) +
+            rep(6, (j) => r(91 + j * 16, 132 + (j % 3) * 4, 12, 3, ice)) +
+            label(270, 64, '荷花', ink, 14) +
+            label(69, 98, '摆尾', ink, 14) +
+            legend(220, '从击水到跃起，观察鱼与水的相互作用')
+          )
+        if (i === 1)
+          return (
+            pond(82) +
+            koi(174, 131, 2.32, 8) +
+            outlined(146, 120, 116, 60, brick, 3.6) +
+            outlined(146, 120, 176, 180, blue, 3.6) +
+            bright(146, 120, ink) +
+            label(78, 48, '水推鱼尾', brick, 15) +
+            label(223, 177, '鱼尾推水', blue, 15) +
+            legend(219, '两支箭头分别画在鱼和水上，方向相反')
+          )
+        return (
+          pond(154) +
+          lotus(189, 42, 2.6) +
+          koi(139, 139, 2.15, 22) +
+          outlined(163, 83, 163, 146, brick, 3) +
+          label(125, 120, '重力', brick, 15) +
+          label(264, 99, '腾空瞬间', ink, 15) +
+          legend(219, '腾空后仍受重力，上升不代表受力平衡')
+        )
+      },
+      [
+        [
+          '分别圈出鱼和水',
+          '鱼尾向下后方推水，水同时反向推鱼尾，两个力大小相等。只研究鱼的运动时，画水对鱼的力。鱼对水的力作用在水上，不能拿来抵消。',
+        ],
+        [
+          '区分击水与腾空',
+          '出水时排开水的体积减小，浮力随之减小。鱼靠击水获得向上的速度，腾空后仍受重力。研究摆尾动作还得保留身体各部分，不能把整条鱼缩成质点。选 C。',
+        ],
+      ],
+      234
+    )
+    function relay(x, y, k, rear) {
+      const pose = rear
+        ? [
+            [-11, -29],
+            [-7, -24],
+            [4, -15],
+            [-17, -20],
+            [-26, -16],
+            [-15, -23],
+            [-25, -17],
+            [-5, -9],
+            [-10, -2],
+            [13, -10],
+            [22, -3],
+          ]
+        : [
+            [-13, -31],
+            [-9, -25],
+            [4, -15],
+            [-14, -17],
+            [-10, -12],
+            [-16, -20],
+            [-22, -16],
+            [-8, -12],
+            [-16, -2],
+            [9, -9],
+            [7, -2],
+          ]
+      const ankles = rear ? [-10, 22] : [-16, 7]
+      return g(
+        x,
+        y,
+        athlete(0, -4, 1, pose) +
+          crisp(
+            panel(pose[0][0] - 4, pose[0][1] - 8, 9, 5, rear ? 'clay' : 'azure') +
+              r(pose[0][0] - 4, pose[0][1] - 3, 5, 2, ink) +
+              ankles
+                .map((u, j) => g(u, rear && j ? -1 : 0, r(-4, -5, 8, 3, edge) + r(-6, -2, 13, 2, ink)))
+                .join('')
+          ),
+        0,
+        k
+      )
+    }
+    function rink() {
+      return (
+        r(0, 0, 360, 179, '#cfebe9') +
+        layers((q) => {
+          for (let i = 0; i < 70; i++) {
+            q(i % 5 ? '#7499a0' : '#bb7767', (i * 53) % 350, 29 + ((i * 71) % 46), 9, 9)
+            q('#e8c299', ((i * 53) % 350) + 2, 24 + ((i * 71) % 46), 5, 6)
+          }
+        }) +
+        r(0, 65, 360, 19, blue) +
+        r(0, 71, 360, 8, ice) +
+        r(0, 82, 360, 4, honey) +
+        r(0, 86, 360, 108, '#e1f5f7') +
+        p('M0 129Q103 158 360 122', sea, 2.1) +
+        p('M0 172Q165 204 360 169', brick, 1.8)
+      )
+    }
+    examFigure(
+      'P2022-海南-1',
+      '短道速滑接力中，甲从后方推乙完成交接',
+      (i) => {
+        if (i === 2) {
+          const fn = (s, j) => [61 + 242 * s, 104 + (j ? 1 : -1) * 55 * Math.sin(Math.PI * s) ** 2]
+          return (
+            grid(61, 37, 242, 130, 22, 13) +
+            rep(
+              2,
+              (j) =>
+                band((s) => fn(s, j), 0, 1, 104, j ? warm : fog) +
+                curve((s) => fn(s, j), 0, 1, j ? brick : teal, 2.7)
+            ) +
+            axis(61, 104, 334, 16, 't', 'F', 177) +
+            label(182, 37, 'F₁', teal, 15) +
+            label(182, 182, 'F₂', brick, 15) +
+            label(61, 125, '开始', ink, 14) +
+            label(300, 125, '分开', ink, 14) +
+            legend(205, '示例曲线，两块面积大小相同、符号相反') +
+            legend(232, '同一接触时间内，两力的冲量等大反向')
+          )
+        }
+        return (
+          rink() +
+          relay(125, 164, 3, false) +
+          relay(225, 164, 3, true) +
+          label(111, 39, '乙', ink, 16) +
+          label(230, 39, '甲', ink, 16) +
+          (i
+            ? outlined(144, 104, 66, 104, teal, 3.5) +
+              outlined(144, 104, 222, 104, brick, 3.5) +
+              bright(144, 104, ink) +
+              label(76, 129, 'F₁', teal, 16) +
+              label(211, 129, 'F₂', brick, 16) +
+              legend(228, '甲对乙的力指向前，乙对甲的力同时指向后')
+            : arrow(154, 185, 70, 185, blue, 2.6) +
+              label(222, 190, '滑行方向', blue, 14) +
+              legend(228, '甲推乙的力记作 F₁，乙推甲的力记作 F₂'))
+        )
+      },
+      [
+        [
+          '找手与背的接触',
+          '甲的手推乙，乙同时反推甲。相互作用的两个力分别作用在乙、甲身上，每一时刻都大小相等、方向相反，与谁加速更快无关。',
+        ],
+        [
+          '把整个交接过程算进去',
+          String.raw`取滑行方向为正。即使推力随时间变化，每一小段时间都有 $F_1\Delta t=-F_2\Delta t$。全程相加，两个冲量也等大反向，选 A。`,
+        ],
+      ],
+      246
+    )
+    function bag(x, y, k = 1) {
+      return g(
+        x,
+        y,
+        crisp(
+          panel(-7, -5, 14, 10, 'ochre') +
+            rep(13, (j) => {
+              const w = 7 + Math.min(j * 2, 11, 41 - j * 3)
+              return (
+                r(-w, j * 2 + 5, 2 * w, 3, ink) +
+                r(2 - w, j * 2 + 5, 2 * w - 4, 2, j < 7 ? '#82cab0' : '#4e9f90')
+              )
+            }) +
+            r(-12, 31, 24, 2, ink) +
+            r(-9, 10, 4, 8, pale)
+        ),
+        0,
+        k
+      )
+    }
+    function coins(x, y, stacks = 1, n = 5) {
+      return g(
+        x,
+        y,
+        crisp(
+          rep(stacks, (j) =>
+            rep(n, (h) =>
+              g(
+                31 * j,
+                -6 * h,
+                panel(-13, -7, 26, 7, 'ochre') + r(-10, -5, 20, 1, sun) + r(-4, -5, 2, 3, ivory)
+              )
+            )
+          )
+        )
+      )
+    }
+    examFigure(
+      'P2022-湖南-11',
+      '用一元硬币逐组标定橡皮筋，再将玩具放入同一个袋子',
+      (i) => {
+        if (!i)
+          return (
+            table(185) +
+            panel(44, 21, 11, 164, 'slate') +
+            panel(27, 18, 161, 12, 'slate') +
+            l(130, 30, 130, 120, ink, 8) +
+            l(130, 30, 130, 120, orange, 4) +
+            bag(130, 126, 1.65) +
+            dim(86, 30, 86, 120, edge) +
+            label(87, 82, 'l', ink, 16) +
+            coins(212, 186, 4) +
+            coins(228, 155, 3) +
+            label(256, 89, '每枚 6.05 g', ink, 15) +
+            label(257, 115, '每组五枚', ink, 14) +
+            legend(224, '逐次加硬币，稳定后测橡皮筋的长度')
+          )
+        if (i === 2)
+          return (
+            legend(25, '换上玩具后，放大观察两端的刻度') +
+            rep(2, (j) => {
+              const x = 57 + 161 * j,
+                y = j ? 55 : 67,
+                u = j ? y + 24.5 : y
+              return (
+                r(x, 44, 77, 129, '#f3daab') +
+                rep(j ? 16 : 15, (k) => {
+                  const v = y + k * 7
+                  return (
+                    l(x, v, x + (k % 10 === 0 ? 30 : k % 5 ? 14 : 21), v, ink, 1.5) +
+                    (k % 10 ? '' : label(x + 52, v + 5, '' + (j * 15 + k / 10), ink, 14))
+                  )
+                }) +
+                r(x - 25, j ? 41 : u, 13, j ? u - 41 : 161 - u, orange) +
+                l(x - 32, u, x + 26, u, brick, 2.1) +
+                label(x + 14, 197, j ? '15.35 cm' : '0.00 cm', brick, 15)
+              )
+            }) +
+            legend(228, '毫米刻度尺，要再估读一位')
+          )
+        const X = (n) => 52 + 8.8 * n,
+          Y = (z) => 169 - 18.5 * (z - 10),
+          xx = X(21),
+          yy = Y(15.35)
+        return (
+          grid(52, 39.5, 264, 129.5, 22, 9.25) +
+          axis(52, 169, 337, 18, '', '') +
+          label(42, 18, 'l/cm', ink, 14) +
+          label(327, 210, 'n/枚', ink, 14) +
+          rep(7, (j) => label(X(j * 5), 190, '' + j * 5, ink, 14)) +
+          [10, 12, 14, 16].map((z) => label(31, Y(z) + 4, '' + z, ink, 14)).join('') +
+          l(X(3.4), Y(8.997 + 0.3026 * 3.4), X(26.4), Y(8.997 + 0.3026 * 26.4), blue, 2.7) +
+          [10.51, 12.02, 13.54, 15.05, 16.56].map((z, j) => bright(X(5 * (j + 1)), Y(z), blue)).join('') +
+          (i === 1
+            ? label(136, 51, '实测五组数据', blue, 14) + legend(229, '横轴为硬币数，纵轴为橡皮筋长度')
+            : arrow(52, yy, xx, yy, brick, 2.1) +
+              arrow(xx, yy, xx, 169, brick, 2.1) +
+              bright(xx, yy, brick) +
+              label(115, yy - 9, '15.35 cm', brick, 14) +
+              label(270, 136, '约 21 枚', brick, 14) +
+              legend(229, '相同长度对应相同载荷，袋子自身的影响抵消'))
+        )
+      },
+      [
+        [
+          '先用硬币标定',
+          String.raw`每次多加 5 枚，橡皮筋增长约 $1.51\,\mathrm{cm}$。在测量范围里，五个点接近直线。画一条贴近各点的线，无需强迫它经过坐标原点。`,
+        ],
+        [
+          '读橡皮筋两端',
+          String.raw`上端对齐零线。下端在 $15.3$ 与 $15.4\,\mathrm{cm}$ 两条刻线中间，估读为 $15.35\,\mathrm{cm}$。`,
+        ],
+        [
+          '从长度反查硬币数',
+          String.raw`沿 $15.35\,\mathrm{cm}$ 水平找到直线，再竖直向下读得 $n\approx21$。同一个袋子、同样的橡皮筋长度，玩具质量约为 $21\times6.05=127.05\,\mathrm g$，保留三位有效数字得 $127\,\mathrm g$。`,
+        ],
+      ],
+      244
+    )
+  }
+
+  {
+    function plateStack(x, y, n, k = 1) {
+      return g(
+        x,
+        y,
+        panel(-79, 26, 10, 145, 'slate') +
+          panel(69, 26, 10, 145, 'slate') +
+          hoop(0, 169, 80) +
+          hoop(0, 24, 81, 'ochre') +
+          rep(2, (j) => coil(j ? 57 : -57, 22, j ? 57 : -57, 67 + 14 * n, 7, 10)) +
+          hoop(0, 69 + 14 * n, 65, 'slate') +
+          panel(-38, 18 + 14 * n, 76, 50, 'azure') +
+          r(-32, 22 + 14 * n, 10, 41, cold) +
+          rep(n, (j) => {
+            const h = 20 + 14 * (n - j - 1)
+            return (
+              f('M-48 ' + h + 'h96l-9 14h-78Z', '#dceae9') +
+              p('M-48 ' + h + 'l9 14h78l9 -14', edge, 1.5) +
+              ellipse(0, h, 48, 8, ivory, edge)
+            )
+          }) +
+          coil(0, 34, 0, 79 + 14 * n, 7, 10),
+        0,
+        k
+      )
+    }
+    examFigure(
+      'P2023-山东-2',
+      '暖盘车三根相同弹簧悬吊托盘，取走一个盘子后余盘升高',
+      (i) => {
+        if (!i)
+          return (
+            plateStack(126, 14, 6) +
+            dim(223, 34, 223, 48, edge) +
+            label(278, 47, '1.0 cm', ink, 14) +
+            label(280, 94, '每个盘子', ink, 14) +
+            label(280, 116, '300 g', ink, 15) +
+            label(282, 156, '三根弹簧', teal, 14) +
+            legend(225, '稳定后最上面的盘子恰好恢复到原来的高度')
+          )
+        if (i === 1)
+          return (
+            plateStack(87, 32, 6, 0.81) +
+            plateStack(265, 32, 5, 0.81) +
+            dash(19, 48.2, 341, 48.2, teal, 1.8) +
+            label(87, 24, '取走前', ink, 14) +
+            label(265, 24, '取走后', ink, 14) +
+            dash(139, 155.93, 235, 155.93, brick) +
+            dash(199, 144.59, 242, 144.59, brick) +
+            arrow(186, 189, 186, 156, brick, 2.4) +
+            legend(222, '少一个盘子的重量，托盘和三根弹簧下端都升高 1 cm')
+          )
+        return (
+          ceiling(35, 29, 325) +
+          rep(3, (j) => {
+            const x = 86 + 94 * j
+            return (
+              coil(x, 29, x, 118, 10, 7) +
+              arrow(x + 22, 96, x + 22, 59, teal, 2.5) +
+              label(x, 154, '少 1 N', brick, 15)
+            )
+          }) +
+          panel(54, 117, 252, 12, 'slate') +
+          label(181, 189, '合计减小 3 N', brick, 15) +
+          legend(226, '每根弹簧的伸长量减少 0.010 m')
+        )
+      },
+      [
+        [
+          '比较两次静止状态',
+          String.raw`取走一个盘子后，托盘总重减少 $0.300\times10=3.0\,\mathrm N$。取走前后最上面高度相同，说明托盘升高一个盘距，三根弹簧各缩短 $1.0\,\mathrm{cm}$。`,
+        ],
+        [
+          '分担力的变化',
+          String.raw`三根弹簧的弹力都减小 $k\Delta x$，合起来 $3k\Delta x=3.0\,\mathrm N$。每根分担 $1.0\,\mathrm N$，故 $k=1.0/0.010=100\,\mathrm{N/m}$。`,
+        ],
+      ],
+      241
+    )
+    function hoist() {
+      const x = 135,
+        y = 96,
+        z = 15,
+        a = (48 * Math.PI) / 180,
+        s = Math.sin(a),
+        c = Math.cos(a)
+      const h = 105,
+        u = x + 2 * z * c + h * s,
+        v = y + 2 * z * s - h * c
+      const L = x - z * c - ((y + z * s - 21) * s) / c
+      return (
+        table(183) +
+        ceiling(17, 21, 334) +
+        l(u, 21, u, v, edge, 3) +
+        hinge(L, 21) +
+        pulley(x, y, z) +
+        pulley(u, v, z) +
+        l(L, 21, x - z * c, y + z * s, ink, 2.1) +
+        arc(x, y, z, 42, 138, ink, 2.1) +
+        l(x + z * c, y + z * s, u - z * c, v - z * s, ink, 2.1) +
+        arc(u, v, z, 222, 360, ink, 2.1) +
+        l(u + z, v, u + z, 129, ink, 2.1) +
+        l(x, y, x, 139, ink, 2.3) +
+        carrier(x, 148, 1.09) +
+        athlete(293, 182, 2.6, [
+          [-1, -32],
+          [-1, -25],
+          [1, -15],
+          [-10, -20],
+          [-17, -21],
+          [-8, -17],
+          [-17, -27],
+          [-8, -9],
+          [-10, -2],
+          [7, -8],
+          [11, -2],
+        ])
+      )
+    }
+    examFigure(
+      'P2023-海南-3',
+      '工人向下拉绳，通过斜绳支承的动滑轮缓慢提升重物',
+      (i) => {
+        if (!i)
+          return (
+            hoist() +
+            label(89, 119, '动滑轮', ink, 14) +
+            label(287, 56, '定滑轮', ink, 14) +
+            arrow(200, 172, 200, 126, teal, 2.8) +
+            label(59, 164, '缓慢上升', teal, 14) +
+            legend(222, '比较人、绳与滑轮之间的作用力')
+          )
+        if (i === 1)
+          return (
+            hoist() +
+            outlined(248, 109, 248, 64, teal, 3.4) +
+            outlined(248, 109, 248, 154, brick, 3.4) +
+            bright(248, 109, ink) +
+            label(197, 82, '绳拉人', teal, 14) +
+            label(201, 147, '人拉绳', brick, 14) +
+            legend(222, '人还受绳的拉力，支持力与重力不能单独平衡')
+          )
+        return (
+          legend(24, '只看两段绳支承动滑轮的作用') +
+          rep(2, (j) => {
+            const x = j ? 262 : 98,
+              y = 94,
+              a = j ? 56 : 30,
+              h = 42,
+              dx = h * Math.tan((a * Math.PI) / 180)
+            return (
+              pulley(x, y, 12) +
+              dash(x, y - 58, x, y, edge) +
+              rep(2, (n) => outlined(x, y, x + (n ? dx : -dx), y - h, teal, 2.7)) +
+              arc(x, y, 25, -90, -90 + a, brick, 1.6) +
+              label(x + (j ? 18 : 12), y - 30, 'θ', brick, 14) +
+              arrow(x, y, x, y + 2 * h, brick, 2.7) +
+              label(x + 22, y + 46, 'G', brick, 14) +
+              label(x, 194, j ? '夹角较大' : '夹角较小', ink, 14)
+            )
+          }) +
+          legend(228, '竖直分量之和固定，绳越斜，张力越大')
+        )
+      },
+      [
+        [
+          '交换施力与受力物体',
+          '人向下拉绳，绳同时向上拉人，这是同一次相互作用的两个力，选 B。工人静止，支持力与绳的拉力一起平衡重力。',
+        ],
+        [
+          '再看绳的倾斜角',
+          String.raw`把重物与动滑轮作为整体，总重记为 $G$。缓慢提升时近似平衡，两段绳与竖直方向夹角为 $\theta$，则 $2T\cos\theta=G$。动滑轮升高时夹角增大，张力随之增大。`,
+        ],
+      ],
+      242
+    )
+    function springPair(y, base = 167, h = 107) {
+      return (
+        rep(2, (j) => {
+          const x = 180 + (j ? h : -h)
+          return (
+            panel(x - 4, base - 20, 8, 40, 'slate') + coil(x, base, 180, y, 5.4, 10) + hinge(x, base, 0.93)
+          )
+        }) + ball(180, y, 12, 'ochre')
+      )
+    }
+    examFigure(
+      'P2024-安徽-6',
+      '两根轻弹簧原长时水平，把中间的小球缓慢提到 P 再撤去拉力',
+      (i) => {
+        if (!i)
+          return (
+            tint(0.53, springPair(167)) +
+            springPair(68) +
+            arrow(180, 55, 180, 14, blue, 3.1) +
+            label(227, 37, 'F = 2mg', blue, 15) +
+            dash(180, 80, 180, 153, edge) +
+            label(209, 74, 'P', ink, 15) +
+            label(46, 173, 'M', ink, 15) +
+            label(314, 173, 'N', ink, 15) +
+            label(180, 198, 'O', ink, 15) +
+            legend(228, 'O 处弹簧均为原长，P 处保持静止')
+          )
+        if (i === 1)
+          return (
+            grid(20, 19, 320, 157, 20, 20) +
+            rep(2, (j) => {
+              const x = 91 + 166 * j,
+                y = 112,
+                m = 21,
+                n = (m * 107) / 99
+              return (
+                ball(x, y, 11, 'ochre') +
+                outlined(x, y, x, y + 2 * m, brick, 3) +
+                label(x + 29, y + 42, 'mg', brick, 14) +
+                rep(2, (k) => outlined(x, y, x + (k ? n : -n), y + m, teal, 2.8)) +
+                (j
+                  ? label(x, 50, '撤力后', ink, 15)
+                  : outlined(x, y, x, y - 4 * m, blue, 3) + label(x + 29, 41, '2mg', blue, 14)) +
+                label(x, 196, j ? '合力向下' : '合力为零', ink, 14)
+              )
+            }) +
+            legend(229, '只撤掉向上的 2mg，弹簧形变瞬间不变')
+          )
+        const h = 107,
+          b = 179,
+          z = 99
+        return (
+          tint(0.34, springPair(b - z, b, h)) +
+          springPair(b - 0.53 * z, b, h) +
+          dash(73, b, 287, b, edge) +
+          dash(180, b - z, 180, b, edge) +
+          label(180, 53, '越靠近 O，弹簧越接近原长', ink, 14) +
+          label(202, b - z + 4, 'P', ink, 14) +
+          label(180, b + 20, 'O', ink, 14) +
+          outlined(180, 137, 180, 174, brick, 2.7) +
+          label(212, 167, '向下', brick, 14) +
+          legend(230, '向下加速度由 2g 减至 g，速率持续增加')
+        )
+      },
+      [
+        [
+          '先研究撤力瞬间',
+          String.raw`撤力前小球静止，向上拉力 $2mg$ 平衡重力和两弹簧的竖直分力之和。撤力瞬间弹簧长度不变，合力立即变为向下 $2mg$，加速度大小为 $2g$。`,
+        ],
+        [
+          '分辨速度和加速度',
+          String.raw`越接近 O，弹簧伸长量越小，弹力在竖直方向的占比也越小。到 O 时弹力为零。向下加速度一直为正，尽管从 $2g$ 减至 $g$，速率仍然增大，选 A。`,
+        ],
+      ],
+      244
+    )
+  }
+
+  {
+    function scissors(x, y, k = 1) {
+      return g(
+        x,
+        y,
+        rep(2, (j) =>
+          g(
+            0,
+            0,
+            l(-15, 0, 23, 0, ink, 3.6) + l(-14, 0, 21, 0, light, 1.5) + o(-19, 0, 5, ivory, brick, 2.6),
+            j ? 23 : -23
+          )
+        ) + hinge(0, 0, 0.52),
+        0,
+        k
+      )
+    }
+    function linkedChain(x) {
+      return (
+        ceiling(x - 44, 18, x + 44) +
+        l(x, 18, x, 45, ink, 2) +
+        coil(x, 45, x, 102, 6, 5) +
+        l(x, 102, x, 150, ink, 2) +
+        coil(x, 150, x, 207, 6, 5) +
+        [45, 102, 150, 207]
+          .map(
+            (y, j) =>
+              ball(x, y, 10, ['slate', 'jade', 'ochre', 'azure'][j]) +
+              label(x - 26, y + 5, 'ABCD'[j], ink, 14) +
+              label(x + 29, y + 5, ['4m', '3m', '2m', 'm'][j], ink, 14)
+          )
+          .join('')
+      )
+    }
+    examFigure(
+      'P2024-湖南-3',
+      '四球由细线与弹簧串接静止悬挂，准备剪断 B、C 间的细线',
+      (i) => {
+        if (!i)
+          return (
+            linkedChain(182) +
+            label(123, 33, 'O', ink, 14) +
+            scissors(162, 126, 1.03) +
+            label(83, 131, '剪断处', brick, 14) +
+            label(235, 78, '轻弹簧', teal, 14) +
+            label(238, 187, '轻弹簧', teal, 14) +
+            legend(246, '球从上到下质量依次为 4m、3m、2m、m')
+          )
+        if (i === 1)
+          return (
+            r(61, 82, 103, 143, fog) +
+            r(65, 189, 96, 35, warm) +
+            linkedChain(109) +
+            dash(159, 72, 231, 72, teal) +
+            dash(159, 177, 231, 177, brick) +
+            label(265, 51, '悬挂 B、C、D', teal, 14) +
+            label(264, 77, '6mg', teal, 15) +
+            label(265, 151, '只悬挂 D', brick, 14) +
+            label(263, 182, 'mg', brick, 15) +
+            legend(246, '剪断前，分别取每根弹簧下方的球为整体')
+          )
+        return (
+          rep(2, (j) => {
+            const x = j ? 255 : 93,
+              y = 113,
+              k = 14
+            return (
+              ball(x, y, 10, j ? 'ochre' : 'jade') +
+              label(x - 32, y + 5, j ? 'C' : 'B', ink, 15) +
+              (j
+                ? outlined(x + 8, y, x + 8, y + k, teal, 2.8, 6) + label(x + 37, y + 26, 'mg', teal, 14)
+                : outlined(x, y, x, y - 6 * k, teal, 3) + label(x + 33, 46, '6mg', teal, 14)) +
+              outlined(x - (j ? 7 : 0), y, x - (j ? 7 : 0), y + (j ? 2 : 3) * k, brick, 3) +
+              label(j ? x - 36 : x + 34, y + 39, j ? '2mg' : '3mg', brick, 14) +
+              label(x, 193, j ? '合力向下 3mg' : '合力向上 3mg', ink, 14) +
+              label(x, 219, j ? 'a = 1.5g' : 'a = g', j ? brick : teal, 15)
+            )
+          }) +
+          label(258, 54, '重力、弹力同向', ink, 14) +
+          legend(248, '线的张力消失，弹簧的弹力在这一瞬间保留')
+        )
+      },
+      [
+        [
+          '先算静止时的弹力',
+          String.raw`上弹簧托住 B、C、D，弹力为 $(3+2+1)mg=6mg$。下弹簧只托住 D，弹力为 $mg$。剪线瞬间，弹簧长度还来不及改变。`,
+        ],
+        [
+          '分开研究 B、C',
+          String.raw`B 的合力向上，$a_B=(6mg-3mg)/(3m)=g$。下弹簧对 C 向下拉，和重力相加，$a_C=(2mg+mg)/(2m)=1.5g$，方向向下。`,
+        ],
+      ],
+      262
+    )
+    function bucket(x, y, k = 1) {
+      return g(
+        x,
+        y,
+        p('M-19 21L0 0L19 21', ink, 2.2) +
+          hinge(0, 0, 0.61) +
+          crisp(
+            panel(-20, 20, 40, 37, 'slate') +
+              r(-15, 26, 7, 23, light) +
+              panel(-24, 18, 48, 8, 'ochre') +
+              r(-17, 51, 35, 3, edge)
+          ),
+        0,
+        k
+      )
+    }
+    function beaker(x, y, k = 1) {
+      return g(
+        x,
+        y,
+        crisp(
+          panel(-20, -54, 40, 54, 'slate') +
+            r(-17, -51, 34, 46, ice) +
+            r(-17, -37, 34, 32, sea) +
+            r(-15, -36, 5, 27, cold) +
+            r(-24, -55, 47, 3, edge) +
+            rep(8, (j) => r(12 - (j % 2) * 4, -46 + 5 * j, 6 + (j % 2) * 4, 1.5, ink))
+        ),
+        0,
+        k
+      )
+    }
+    examFigure(
+      'P2025-四川-11',
+      '弹簧平放在桌面，细绳跨过光滑金属杆后悬挂可加水的小桶',
+      (i) => {
+        if (!i)
+          return (
+            table(96, 26, 235, 70) +
+            panel(21, 27, 11, 69, 'slate') +
+            l(32, 86, 62, 86, ink, 2) +
+            hinge(34, 86, 0.86) +
+            coil(62, 86, 191, 86, 9, 10) +
+            l(191, 86, 236, 86, ink, 2) +
+            ball(236, 94, 8, 'slate') +
+            l(244, 94, 244, 130, ink, 2) +
+            bucket(244, 130, 1) +
+            beaker(312, 179, 0.94) +
+            label(121, 55, '弹簧水平', ink, 14) +
+            label(245, 46, '光滑金属杆', ink, 14) +
+            label(304, 109, '量水', blue, 14) +
+            legend(220, '每次加入 50 mL 水，稳定后再量长度')
+          )
+        if (i === 1) {
+          const z = 82 + 110 * 1.14
+          return (
+            legend(26, '原长读数，左端系绳点已对齐零线') +
+            coil(19, 82, z, 82, 12, 10) +
+            l(z, 82, 330, 82, ink, 2) +
+            bright(z, 82, brick) +
+            r(36, 102, 301, 59, '#f6d9a1') +
+            rep(27, (j) => {
+              const x = 38 + j * 11
+              return l(x, 102, x, (j - 4) % 10 === 0 ? 133 : (j - 4) % 5 === 0 ? 126 : 116, ink, 1.3)
+            }) +
+            rep(3, (j) => label(82 + j * 110, 151, String(j + 12), ink, 14)) +
+            dash(z, 84, z, 165, brick, 2) +
+            label(z, 187, '13.14 cm', brick, 15) +
+            legend(226, '毫米刻度尺，估读到 0.01 cm')
+          )
+        }
+        const X = (s) => 71 + s * 0.76,
+          Y = (v) => 166 - 1900 * v
+        return (
+          grid(71, 33, 228, 133, 38, 19) +
+          axis(71, 166, 335, 16, '', '') +
+          label(64, 17, 'x/m', ink, 14) +
+          label(291, 207, 'V / (10⁻⁶ m³)', ink, 14) +
+          rep(4, (j) => label(X(j * 100), 188, '' + j * 100, ink, 14)) +
+          l(X(0), Y(0.0056), X(300), Y(0.0656), blue, 2.8) +
+          (i === 2
+            ? dash(X(50), Y(0.0156), X(250), Y(0.0156), brick, 1.6) +
+              dash(X(250), Y(0.0156), X(250), Y(0.0556), brick, 1.6) +
+              label(133, 53, '斜率 200 m⁻²', blue, 15) +
+              label(201, 130, '体积变化', brick, 14) +
+              label(304, 106, 'Δx', brick, 14) +
+              legend(232, '横轴用立方米，斜率等于 ρg/k')
+            : bright(X(0), Y(0.0056), brick) +
+              label(36, 159, '0.0056', brick, 14) +
+              label(151, 54, '空桶也有重量', ink, 14) +
+              arrow(180, 88, 82, Y(0.0056) - 5, brick, 2.4) +
+              legend(232, '水体积为零时，截距给出空桶引起的伸长量'))
+        )
+      },
+      [
+        [
+          '先找不受拉时的长度',
+          String.raw`平放时看两个系绳点。左端在零线，右端在 $13.1$ 与 $13.2\,\mathrm{cm}$ 间，估读原长 $l_0=13.14\,\mathrm{cm}$。之后每次用 $x=l-l_0$ 作图。`,
+        ],
+        [
+          '用斜率求劲度系数',
+          String.raw`平衡时 $kx=(m+\rho V)g$。将 $V$ 用立方米表示，斜率 $\rho g/k=200\,\mathrm{m^{-2}}$，故 $k=1000\times9.8/200=49\,\mathrm{N/m}$。`,
+        ],
+        [
+          '用截距求空桶质量',
+          String.raw`令 $V=0$，此时弹簧仍伸长 $x_0=0.0056\,\mathrm m$。由 $kx_0=mg$ 得 $m=49\times0.0056/9.8=0.028\,\mathrm{kg}$。`,
+        ],
+      ],
+      246
+    )
+    examFigure(
+      'P2025-甘肃-8',
+      '弹簧悬挂 A，A 下方用细线悬挂 B，静止后剪线',
+      (i) => {
+        if (!i)
+          return (
+            ceiling(100, 20, 244) +
+            coil(172, 20, 172, 112, 9, 8) +
+            l(172, 112, 172, 192, edge, 2) +
+            ball(172, 112, 17, 'ochre') +
+            ball(172, 192, 12, 'jade') +
+            scissors(150, 151, 1.12) +
+            label(123, 117, 'A', ink, 15) +
+            label(217, 117, '2m', ink, 15) +
+            label(124, 197, 'B', ink, 15) +
+            label(215, 197, 'm', ink, 15) +
+            label(228, 65, 'k', teal, 16) +
+            legend(231, '剪断两球间的线，弹簧上端仍固定')
+          )
+        if (i === 1)
+          return (
+            rep(2, (j) => {
+              const x = j ? 268 : 92,
+                y = 102
+              return (
+                ball(x, y, 16, 'ochre') +
+                outlined(x, y, x, y - 66, teal, 3.2) +
+                label(x + 33, 50, '3mg', teal, 14) +
+                outlined(x - 7, y, x - 7, y + 44, brick, 3) +
+                label(x - 42, 139, '2mg', brick, 14) +
+                (j
+                  ? arrow(x + 48, 142, x + 48, 98, blue, 2.6) + label(x + 52, 87, 'a', blue, 15)
+                  : outlined(x + 8, y, x + 8, y + 22, blue, 2.9) + label(x + 37, 129, 'mg', blue, 14)) +
+                label(x, 188, j ? '剪后瞬间' : '剪前平衡', ink, 15)
+              )
+            }) + legend(231, '只看 A，向下的细线拉力突然消失')
+          )
+        return (
+          ceiling(19, 20, 257) +
+          [1, 2, 3]
+            .map((j, n) => {
+              const x = 47 + n * 84,
+                y = 61 + 38 * j
+              return coil(x, 20, x, y, 7, 6) + ball(x, y, 13, n === 1 ? 'jade' : 'ochre')
+            })
+            .join('') +
+          ['原长', '最高点', '平衡点', '最低点']
+            .map((s, j) => {
+              const y = 61 + 38 * j
+              return dash(j ? 47 + 84 * (j - 1) : 30, y, 273, y, edge) + label(308, y + 5, s, ink, 14)
+            })
+            .join('') +
+          rep(3, (j) => dim(269, 61 + j * 38, 269, 99 + j * 38, teal)) +
+          legend(210, '相邻水平线相差 mg/k') +
+          legend(235, '最高点和最低点关于新平衡点对称')
+        )
+      },
+      [
+        [
+          '只去掉细线拉力',
+          String.raw`剪前弹簧托住总质量 $3m$，向上弹力为 $3mg$。剪后瞬间伸长不变，A 的合力变成向上的 $mg$，所以 $a_A=mg/(2m)=g/2$。`,
+        ],
+        [
+          '以新平衡点为中心',
+          String.raw`剪线后 A 单独振动，平衡伸长为 $2mg/k$，经过这里时速率最大。初始最低点伸长 $3mg/k$，振幅 $mg/k$。最高点仍伸长 $mg/k$，没有到达原长，选 B、C。`,
+        ],
+      ],
+      250
+    )
+    function screw(x, y, k = 1) {
+      return g(
+        x,
+        y,
+        crisp(
+          panel(-9, -115, 18, 15, 'slate') +
+            panel(-18, -105, 36, 62, 'slate') +
+            panel(-20, -98, 40, 31, 'jade') +
+            r(-15, -63, 30, 17, ivory) +
+            rep(10, (j) => r(-13 + j * 3, -54, 1, j % 5 ? 8 : 12, ink)) +
+            panel(-10, -45, 20, 20, 'sand') +
+            panel(-6, -25, 12, 25, 'slate') +
+            r(-4, -22, 4, 19, ivory) +
+            r(-10, -33, 20, 4, edge)
+        ),
+        0,
+        k
+      )
+    }
+    examFigure(
+      'P2025-重庆-11',
+      '竖直安装螺旋测微器，测微螺杆将弹簧压在压力传感器上',
+      (i) => {
+        if (!i)
+          return (
+            table(195, 26, 321) +
+            panel(53, 24, 10, 171, 'slate') +
+            panel(42, 83, 136, 12, 'slate') +
+            screw(155, 129, 0.97) +
+            coil(155, 129, 155, 173, 10, 6) +
+            panel(112, 173, 86, 22, 'jade') +
+            r(122, 180, 36, 8, ink) +
+            label(252, 119, '测微螺杆', ink, 14) +
+            label(227, 153, '弹簧', ink, 14) +
+            label(269, 189, '压力传感器', ink, 14) +
+            legend(232, '改变弹簧长度，记录对应弹力')
+          )
+        if (i === 1) {
+          const x = (z) => 42 + 23.8 * z,
+            u = x(7.415),
+            y = (n) => 105 + (41.5 - n) * 13.5
+          return (
+            panel(13, 58, 302, 101, 'slate') +
+            r(18, 63, 292, 90, ivory) +
+            l(20, 105, 315, 105, ink, 1.8) +
+            rep(
+              8,
+              (j) =>
+                l(x(j), 105, x(j), 125, ink, 1.6) +
+                (j < 7 ? l(x(j + 0.5), 105, x(j + 0.5), 85, ink, 1.6) : '') +
+                (j % 5 ? '' : label(x(j), 145, '' + j, ink, 14))
+            ) +
+            panel(u, 25, 128, 155, 'slate') +
+            r(u + 4, 30, 119, 145, '#daefef') +
+            rep(10, (j) => {
+              const n = 37 + j
+              return (
+                l(u, y(n), u + (n % 5 ? 40 : 64), y(n), ink, 1.6) +
+                (n % 5 ? '' : label(u + 87, y(n) + 5, '' + n, ink, 15))
+              )
+            }) +
+            l(184, 105, u + 44, 105, brick, 2.2) +
+            label(112, 43, '固定刻度 7 mm', teal, 14) +
+            label(300, 110, '41.5 格', brick, 14) +
+            legend(205, '7.5 mm 的半毫米刻线尚未露出') +
+            legend(233, '7.000 mm + 0.415 mm = 7.415 mm')
+          )
+        }
+        const X = (n) => 50 + 18 * (n - 4),
+          Y = (z) => 171 - 49 * z,
+          F = (n) => 0.184 * (17.6 - n)
+        return (
+          grid(50, 24, 252, 147, 18, 24.5) +
+          axis(50, 171, 336, 13, '', '') +
+          label(37, 17, 'F/N', ink, 14) +
+          label(323, 208, 'l/mm', ink, 14) +
+          rep(3, (j) => label(30, Y(j) + 5, '' + j, ink, 14)) +
+          [4, 6, 8, 10, 12, 14, 16].map((a) => label(X(a), 191, '' + a, ink, 14)).join('') +
+          l(X(5.4), Y(F(5.4)), X(17.6), Y(0), blue, 2.5) +
+          (i === 2
+            ? [6, 16].map((a) => bright(X(a), Y(F(a)), teal)).join('') +
+              dash(X(6), Y(F(6)), X(6), Y(F(16)), teal) +
+              dash(X(6), Y(F(16)), X(16), Y(F(16)), teal) +
+              label(146, 133, '10.0 mm', teal, 15) +
+              label(200, 52, '下降约 1.84 N', blue, 14) +
+              legend(231, '两点取自拟合直线，横向变化换成 0.0100 m')
+            : bright(X(17.6), 171, brick) +
+              label(X(17.6), 191, '17.6', brick, 14) +
+              arrow(254, 103, X(17.6), 163, brick, 2.3) +
+              label(207, 69, '弹力降为零', brick, 15) +
+              legend(231, '直线与长度轴相交的位置对应弹簧原长'))
+        )
+      },
+      [
+        [
+          '两部分相加',
+          String.raw`固定刻度露出 $7\,\mathrm{mm}$，还没到 $7.5\,\mathrm{mm}$。基准线约对准第 $41.5$ 格，补上 $41.5\times0.01=0.415\,\mathrm{mm}$，合计 $7.415\,\mathrm{mm}$。`,
+        ],
+        [
+          '斜率取绝对值',
+          String.raw`受压时 $F=k(l_0-l)$，长度增加，弹力减小。沿直线从 $6.0$ 到 $16.0\,\mathrm{mm}$，弹力约减小 $1.84\,\mathrm N$。所以 $k\approx1.84/0.0100=184\,\mathrm{N/m}$。`,
+        ],
+        [
+          '横截距读原长',
+          String.raw`当 $F=0$ 时，弹簧恰好恢复原长。延长拟合直线到横轴，读得 $l_0=17.6\,\mathrm{mm}$，保留三位有效数字。`,
+        ],
+      ],
+      249
+    )
+    examFigure(
+      'P2026-浙江（1月）-3',
+      '运动员俯卧在钢架雪车上，沿有阻力的斜赛道滑行',
+      (i) => {
+        const h = 109,
+          s = Math.sin(Math.PI / 10),
+          c = Math.cos(Math.PI / 10)
+        const track = () =>
+          l(170 - 153 * c, h - 153 * s, 170 + 160 * c, h + 160 * s, edge, 4) + skeletonSled(170, h, 1.35, 18)
+        if (!i)
+          return (
+            coast(176) +
+            rep(5, (j) => fir(28 + j * 28, 57 + j * 7, 1.1)) +
+            f('M0 59L360 171V198H0Z', '#c4dde2') +
+            l(0, 59, 360, 171, ivory, 8) +
+            l(0, 59, 360, 171, edge, 2) +
+            skeletonSled(164, 110, 1.71, 17.28) +
+            arrow(229, 90, 306, 114, blue, 2.8) +
+            label(271, 78, '滑行方向', blue, 14) +
+            legend(227, '赛道倾斜，运动员与钢架雪车一起滑行')
+          )
+        if (i === 1)
+          return (
+            track() +
+            g(170, h, outlined(0, -12, 0, -88, teal, 3.4), 18) +
+            g(170, h, outlined(-35, 0, -109, 0, brick, 2.9), 18) +
+            outlined(174, 98, 174, 184, blue, 3.2) +
+            label(251, 38, '支持力', teal, 15) +
+            label(66, 55, '阻力', brick, 15) +
+            label(205, 174, '重力', blue, 15) +
+            legend(205, '重力竖直，支持力垂直赛道，两者不共线') +
+            legend(232, '有阻力做负功，转弯时速度方向也变化')
+          )
+        return (
+          track() +
+          g(
+            170,
+            h,
+            outlined(0, 0, 0, -85, teal, 3.5) + outlined(0, 0, 0, 85, brick, 3.5) + hinge(0, 0, 0.76),
+            18
+          ) +
+          label(257, 40, '赛道推车', teal, 15) +
+          label(85, 166, '车压赛道', brick, 15) +
+          legend(229, '同一接触处，沿法线方向等大反向')
+        )
+      },
+      [
+        [
+          '先检查整体受力',
+          '赛道倾斜，重力与支持力方向并不相反。阻力做负功，整体机械能减少。转弯时即便速率不变，速度方向仍改变，所以有加速度。',
+        ],
+        [
+          '交换施力和受力对象',
+          '单看雪车与赛道的接触面。赛道对雪车有垂直于赛道的支持力，雪车同时对赛道有等大的压力，方向相反，作用在两个物体上。选 D。',
+        ],
+      ],
+      248
+    )
+  }
+})()
+;(() => {
+  const { t, r, l, dot, g, vec, tag, arc, arrow, axis, grid, label, dash, ink, teal, blue, gray, rust } =
+    islandInk
+  const { belt, crate, spring } = inkMachines
+  examFigure(
+    'P2024-安徽-4',
+    '物块从下端静止放上传送带，带面匀速上行，中途达到带速',
+    (k) => {
+      const a = k === 2 ? 135 : 51,
+        cx = 41 + a * Math.cos(Math.PI / 6) - 6,
+        cy = 150 - a / 2 - 12 * Math.cos(Math.PI / 6)
+      const system = g(
+        41,
+        150,
+        belt(0, 0, 176, 17) +
+          crate(a, 0, 30, 24, 'sand') +
+          (k ? arrow(a, -12, a + (k === 2 ? 26.5 : 43), -12, rust) + arrow(a, -12, a, -58, teal) : ''),
+        -30
+      )
+      return (
+        r(0, 0, 360, 184, '#eef7f1') +
+        dash(41, 150, 137, 150) +
+        arc(41, 150, 48, -30, 0, gray) +
+        t(110, 137, 'θ', gray) +
+        system +
+        arrow(87, 164, 133, 137, blue) +
+        label(159, 158, '带速 v₀', blue) +
+        (k
+          ? dot(cx, cy, 2.8, ink) +
+            vec(cx, cy, cx, cy + 53, 'mg', cx + 16, cy + 53, ink) +
+            label(cx - 33, cy - 36, 'N', teal) +
+            label(cx + 27, cy - 35, k === 2 ? '静摩擦' : '滑动摩擦', rust)
+          : label(45, 92, '轻放', ink)) +
+        (k
+          ? grid(233, 49, 95, 88, 19, 22) +
+            axis(233, 137, 338, 37, 't', 'v') +
+            t(219, 77, 'v₀', blue) +
+            dash(233, 73, 330, 73, blue) +
+            dash(283, 73, 283, 137, gray) +
+            t(283, 154, 't₀') +
+            l(233, 137, 283, 73, teal, 2.7) +
+            (k === 2 ? l(283, 73, 329, 73, teal, 2.7) : '') +
+            dot(283, 73, 3, teal)
+          : tag(274, 74, 't₀ 时共速') + t(274, 102, '之后如何运动？', teal)) +
+        t(
+          180,
+          200,
+          k === 0 ? '沿斜面向上取正方向' : k === 1 ? '共速前，合力沿斜面向上' : '共速后，沿斜面合力为零',
+          ink
+        )
+      )
+    },
+    [
+      [
+        '滑动阶段',
+        String.raw`取物块为研究对象。带面相对物块向上，滑动摩擦力沿斜面向上。由能加速上行可知 $a=\mu g\cos\theta-g\sin\theta>0$，且 $a$ 恒定。`,
+      ],
+      [
+        '检查共速后',
+        String.raw`共速后所需静摩擦力为 $mg\sin\theta$，小于原滑动摩擦力，能保持同速。$v$ 先线性增大再保持不变，$a$ 在 $t_0$ 由正值突变为零。选 C。`,
+      ],
+    ],
+    213
+  )
+  examFigure(
+    'P2025-福建-8',
+    '长水平带上由轻弹簧相连的 A、B，带速 1 m/s，初速分别为 2 m/s 和零',
+    (k) => {
+      const a = 82,
+        b = k === 0 ? 270 : 225
+      return (
+        r(0, 0, 360, 150, '#eaf6f3') +
+        belt(29, 105, 331, 24) +
+        crate(a, 105, 48, 34, 'sand', 'A') +
+        crate(b, 105, 58, 38, 'jade', 'B') +
+        spring(a + 24, 85, b - 29, 8, 8) +
+        vec(140, 141, 205, 141, '带速 1 m/s', 260, 146, blue) +
+        (k === 0
+          ? vec(a, 46, a + 110, 46, '2 m/s', 136, 34, teal) +
+            tag(b, 30, '静止', gray) +
+            t(82, 65, '1 kg') +
+            t(b, 61, '2 kg') +
+            t(180, 177, '初始弹簧处于原长', gray)
+          : k === 1
+            ? vec(a, 58, a - 53, 58, '5 N', 54, 46, rust) +
+              vec(b, 57, b + 53, 57, '5 N', 252, 45, rust) +
+              t(180, 20, '共速前，相对带面滑动方向相反') +
+              t(180, 171, '两摩擦力抵消，弹簧力是内力', teal) +
+              t(180, 193, '1 × 2 = 1 × 1 + 2vB', ink)
+            : t(180, 21, 'A 首次与带同速') +
+              vec(a, 58, a + 70, 58, '1 m/s', 121, 46, teal) +
+              vec(b, 53, b + 35, 53, '0.5 m/s', 279, 37, teal) +
+              t(180, 170, '两道划痕之和由摩擦生热确定', ink) +
+              t(180, 192, '再逐时比较两块相对带面的速率', rust))
+      )
+    },
+    [
+      [
+        '两物块和弹簧',
+        String.raw`A 相对带面向右滑，B 相对带面向左滑，两摩擦力各 $5\ \mathrm N$。系统水平动量守恒，$v_A+2v_B=2$。A 首次达到 $1\ \mathrm{m/s}$ 时，B 的速度为 $0.5\ \mathrm{m/s}$。`,
+      ],
+      [
+        '划痕分配',
+        String.raw`初动能 $2\ \mathrm J$，末动能和弹性势能各 $0.75\ \mathrm J$，差值为摩擦热，故两划痕总长 $0.5/5=0.10\ \mathrm m$。除初始时刻，$v_A-1<1-v_B=v_A/2$，A 的划痕短于 $0.05\ \mathrm m$。选 B、D。`,
+      ],
+    ],
+    208
+  )
+})()
+;(() => {
+  const {
+    t,
+    r,
+    p,
+    g,
+    ball,
+    dim,
+    vec,
+    arrow,
+    label,
+    curve,
+    dash,
+    rep,
+    ink,
+    teal,
+    blue,
+    gray,
+    rust,
+    pine,
+    mint,
+    peach,
+    tile,
+    bulb,
+    dot,
+  } = islandInk
+  const { coast, pier, wheel } = inkMachines
+  function rider(x, y) {
+    return g(
+      x,
+      y,
+      wheel(-13, -6, 6) +
+        wheel(13, -6, 6) +
+        p('M-13 -6L-2 -7L6 -16L13 -6M-2 -7L-9 -16', rust, 2.8) +
+        tile(
+          -13,
+          -33,
+          [
+            '......aaa..',
+            '.....abbba.',
+            '.....abccc.',
+            '.....aadd..',
+            '...eeeaa...',
+            '..efeeed...',
+            '.efee.aaddd',
+            '..aaa......',
+            'aaaaaa.....',
+            '.....aa....',
+            '....aa.....',
+            '....aaa....',
+          ],
+          { a: ink, b: peach, c: '#dcf9ff', d: rust, e: blue, f: mint },
+          2
+        )
+    )
+  }
+  examFigure(
+    'P2024-海南-3',
+    '骑车人从左侧平台水平飞出，跨过 25 m 宽的河流，落在右侧较低平台',
+    (k) => {
+      const x = 70,
+        y = 86,
+        u = 295,
+        z = 131
+      return (
+        coast(156, 360) +
+        pier(0, y, x, 70) +
+        pier(u, z, 65, 25) +
+        dash(x, y, u + 33, y, gray) +
+        dim(320, y, 320, z) +
+        label(338, 114, k === 2 ? '5 m' : 'h', rust, 13) +
+        rider(x - 20, y) +
+        vec(x, y - 25, x + 90, y - 25, '25 m/s', 115, 49, teal) +
+        dim(x, 27, u, 27) +
+        label(182, 20, '河宽 25 m', ink) +
+        (k === 1
+          ? arrow(x, y + 9, u, y + 9, blue) + label(183, 113, '水平方向用时 1 s', blue)
+          : curve((i) => [x + 225 * i, y + 45 * i * i], 0, 1, teal, 2.2, 48, k ? 'none' : '5 4')) +
+        (k === 2
+          ? rep(5, (i) => ball(x + (225 * i) / 4, y + 45 * (i / 4) ** 2, 4, 'clay')) +
+            vec(204, 102, 204, 143, 'g', 219, 140, rust)
+          : '') +
+        t(
+          180,
+          178,
+          ['忽略阻力，把人和车视为一个质点', '水平方向不受力，速度不变', '竖直初速度为零，重力使它下落'][k]
+        )
+      )
+    },
+    [
+      [
+        '水平定时间',
+        String.raw`忽略空气阻力，离开平台后只有重力。水平方向有 $25\ \mathrm m=(25\ \mathrm{m/s})t$，过河的时间为 $1\ \mathrm s$。`,
+      ],
+      [
+        '竖直求落差',
+        String.raw`同一秒内，竖直初速度为零，$h=gt^2/2=5\ \mathrm m$。两平台高度差是这段时间内的竖直位移大小。选 B。`,
+      ],
+    ],
+    192
+  )
+  examFigure(
+    'P2024-浙江（1月）-8',
+    '水从离地 2h 处水平喷出，穿过高 h 的桶口中心，落到桶底远端 A',
+    (k) => {
+      const start = 49,
+        end = 283,
+        bottom = 156,
+        top = 34,
+        mid = 95
+      const center = start + (end - start) / Math.sqrt(2),
+        left = 2 * center - end
+      const pt = (t) => [start + (end - start) * t, top + (bottom - top) * t * t]
+      return (
+        r(0, 0, 360, 167, '#e8f6f5') +
+        r(0, 24, 47, 21, ink) +
+        r(0, 26, 47, 17, '#7a9b9c') +
+        r(0, 27, 45, 4, '#c8dcd7') +
+        r(39, 21, 10, 27, ink) +
+        r(41, 23, 5, 23, gray) +
+        r(left, mid, end - left, 61, '#d9ecdc') +
+        p(`M${left} 95V156H283V95`, pine, 4) +
+        r(left - 4, mid, 11, 5, teal) +
+        r(end - 6, mid, 11, 5, teal) +
+        dim(21, top, 21, bottom) +
+        label(22, 100, '2h') +
+        dim(322, mid, 322, bottom) +
+        label(336, 131, 'h') +
+        dash(46, top, 302, top, gray) +
+        dash(55, mid, end + 25, mid, gray) +
+        dash(center, mid, center, bottom, teal) +
+        dim(left, 174, end, 174) +
+        label(center, 178, 'D') +
+        curve(pt, 0, 1, blue, 2.7) +
+        rep(10, (j) => dot(...pt((j + 1) / 10), 2.6, '#408faa')) +
+        bulb(center, mid, 4, teal) +
+        label(center + 6, mid - 13, k ? 't₁' : '中心', teal) +
+        dot(end, bottom, 4, rust) +
+        label(end + 16, bottom + 6, 'A', rust) +
+        (k
+          ? arrow(58, top, 110, top, teal) +
+            label(85, 25, 'v₀', teal) +
+            label(252, 23, '到桶口下落 h', ink) +
+            label(252, 55, '到桶底下落 2h', ink) +
+            label(304, 139, 't₂', rust)
+          : '') +
+        (k === 2
+          ? arrow(center, 125, end, 125, rust, 2, 7, '', true) + label((center + end) / 2, 119, 'D/2', rust)
+          : '') +
+        t(180, 204, ['只研究一个水滴的运动', '两个时刻都从离开管口算起', '桶内的水平位移对应时间差'][k])
+      )
+    },
+    [
+      [
+        '从同一起点计时',
+        String.raw`水滴刚离开管口时竖直速度为零。到桶口中心的时间 $t_1=\sqrt{2h/g}$，到底的时间 $t_2=\sqrt{4h/g}$。经过桶口时竖直速度已经不为零。`,
+      ],
+      [
+        '取桶内一段',
+        String.raw`从桶口中心到桶底边沿的水平位移是 $D/2$，满足 $v_0(t_2-t_1)=D/2$，所以 $v_0=\dfrac{D}{2(2-\sqrt{2})}\sqrt{g/h}$。选 C。`,
+      ],
+    ],
+    217
+  )
+})()
+;(() => {
+  const {
+    t,
+    r,
+    tile,
+    dash,
+    arrow,
+    vec,
+    curve,
+    tag,
+    ink,
+    teal,
+    mint,
+    pine,
+    blue,
+    gray,
+    rust,
+    peach,
+    bulb,
+    label,
+    dim,
+    rep,
+  } = islandInk
+  const frog = (x, y) =>
+    tile(
+      x - 16,
+      y - 18,
+      [
+        '...kk..kk...',
+        '..kwkggkwk..',
+        '..kggggggk..',
+        '.kgghhhgggk.',
+        'kgkggkkggkk.',
+        'kgghhhhhhgk.',
+        '.kkggggggk..',
+        'kkk.k...kkk.',
+      ],
+      { k: ink, g: '#6dac56', h: '#dfeda7', w: '#fff' },
+      2.4
+    )
+  const bug = (x, y) =>
+    tile(
+      x - 8,
+      y - 10,
+      ['.bb..bb.', 'bwwbbwbb', '.bbkkbb.', '..kyyk..', '.kkyykk.', '..kkkk..'],
+      { k: ink, b: blue, w: '#fff', y: peach },
+      2
+    )
+  examFigure(
+    'P2022-重庆-14',
+    '蛙从 M 水平跳出，虫从 x 轴静止起飞，向左上方做匀加速直线运动',
+    (k) => {
+      // Use H as a common scale. For k=3/4 draw both admissible meetings.
+      const x = 101,
+        y = 159,
+        H = 113
+      const source = [1.68, 1 + (2 * Math.sqrt(2)) / 3, 4 / 3, 26 / 15, 14 / 15][k]
+      const sourceX = x + H * source
+      function paths(z, c, txt) {
+        const dx = H * (source - (4 * z) / 3),
+          h = H * (1 - z)
+        const px = x + dx,
+          py = y - H * z
+        return (
+          curve((a) => [x + dx * a, y - H + h * a * a], 0, 1, c, 2.2, 55) +
+          dash(px, py, sourceX, y, c, 1.7, '5 3') +
+          bulb(px, py, 4, c) +
+          label(px + (dx < 0 ? -16 : 18), py - 7, txt, c)
+        )
+      }
+      return (
+        r(0, 0, 360, 185, '#eaf7f1') +
+        r(0, 159, 360, 4, '#afdbb7') +
+        arrow(18, y, 343, y, ink, 1.4) +
+        arrow(x, y + 7, x, 15, ink, 1.4) +
+        t(346, 177, 'x') +
+        t(86, 17, 'y') +
+        t(x - 9, y + 18, 'O') +
+        dim(35, y - H, 35, y) +
+        label(35, 102, 'H', teal) +
+        dash(35, y - H, x, y - H, gray) +
+        t(x - 32, y - H - 7, 'M') +
+        frog(x, y - H) +
+        bug(sourceX, y) +
+        t(sourceX, y + 19, '虫起点', rust, 13) +
+        (!k
+          ? vec(x + 21, y - H, x + 84, y - H, 'v', x + 52, 37, teal) +
+            vec(sourceX - 6, y - 4.5, sourceX - 62, y - 46.5, 'a', sourceX - 49, y - 57, rust) +
+            label(sourceX - 53, y - 11, '37°', rust) +
+            tag(218, 80, '蛙、虫计时起点不同')
+          : k === 1
+            ? paths(0.75, teal, '相遇') +
+              dash(x, y - H * 0.75, x + H * (source - 1), y - H * 0.75, gray) +
+              label(65, y - H * 0.75 + 5, '3H/4', blue)
+            : k === 2
+              ? r(28, y - H * 0.25, 297, H * 0.25, '#ffceba66') +
+                dash(35, y - H * 0.25, 321, y - H * 0.25, rust) +
+                label(167, 150, '蛙不能先出发', rust) +
+                paths(0.5, teal, '相遇')
+              : paths(0.4, teal, '①') + paths(0.85, blue, '②')) +
+        t(
+          180,
+          203,
+          [
+            '向右为正，分别记录蛙和虫的用时',
+            '从相遇高度分别倒推竖直位移',
+            '虫的用时至少等于蛙的用时',
+            '同一出发点，两次向右平跳',
+            '另一个出发点，第二次向左平跳',
+          ][k]
+        )
+      )
+    },
+    [
+      [
+        '最大速率',
+        String.raw`相遇高度为 $3H/4$，蛙下落 $H/4$，故 $t=\sqrt{H/(2g)}$。虫沿直线飞行，水平位移大小为 $(3H/4)\cot37^\circ=H$。由位移比得蛙的最大速率 $4\sqrt{gH}/3$。`,
+      ],
+      [
+        '限制出发范围',
+        String.raw`设相遇高度 $zH$。虫竖直加速度为 $g/3$，飞行时间至少等于蛙的下落时间，故 $1/4\le z\le 1$。允许的虫起点满足 $|x/H-4z/3|\le4\sqrt{2(1-z)}/3$。左端最小值在 $z=1/4$ 取得，右端最大值在 $z=1/2$ 取得，故 $(1-\sqrt6)H/3\le x\le2H$。`,
+      ],
+      [
+        '两次同向',
+        String.raw`设虫用时为蛙的 $k$ 倍，则 $H=gt^2/2+gk^2t^2/6$。当 $k=\sqrt2$、$\sqrt{17}$ 时，虫的水平位移大小依次为 $8H/15$、$17H/15$，蛙的跳跃时间之比为 $2:1$。两次都向右则 $x-8H/15=2(x-17H/15)$，解得 $x=26H/15$，$v=\sqrt{30gH}/5$。`,
+      ],
+      [
+        '两次反向',
+        String.raw`若起点在两个临界横坐标之间，第一次向右、第二次向左。$x-8H/15=2(17H/15-x)$，得 $x=14H/15$，$v=\sqrt{30gH}/15$。若都向左，第一次的水平距离反而较短，与用时比矛盾。`,
+      ],
+    ],
+    218
+  )
 })()

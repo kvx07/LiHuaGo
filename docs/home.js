@@ -3,49 +3,36 @@ function hero(s, tip, tasks) {
   const sub = ss(),
     run = tasks.find((a) => a.within),
     first = !db.traveler.arrived && !hasStudied() && !run
-  const finished = !run && complete(s)
+  const finished = !run && tip.tier >= 20
+  const step = nextStudy(tip)
+  const fresh = first && !db.scope[sub]
   const heading = run
     ? run.name.length > 18
       ? run.name.slice(0, 17) + '…'
       : run.name
-    : first
-      ? '从哪一关出发？'
-      : finished
-        ? '这一程已通过'
-        : s.name
-  const overline = run ? '接着上次 · ' + run.kind : first ? '初次入岛' : finished ? '进度达成' : tip.badge
+    : finished
+      ? '这一程已通过'
+      : s.name
+  const overline = run
+    ? '接着上次 · ' + run.kind
+    : finished
+      ? '进度达成'
+      : (fresh ? '初次入岛' : tip.badge) + ' · 约 ' + step.time + ' 分钟'
   const desc = run
     ? run.desc
-    : first
-      ? '去港口接第一项任务，或用 6 道短题找到适合你的起点。'
-      : finished
-        ? '已独立完成当前范围的四阶训练。回顾旧题，或扩大范围尝试新关卡。'
-        : tip.target
-          ? tip.detail
-          : s.lead
+    : finished
+      ? '当前范围的分阶练习已全部独立完成。可以回顾旧题，或扩大范围。'
+      : fresh
+        ? s.lead
+        : tip.detail
   const buttons = run
     ? action(run.button, run.act) + btn(icon('list') + '全部记录', 'go:log/' + sub, 'text')
-    : first
-      ? action('开始探索', 'go:arrival') + btn(icon('target') + '入岛诊断', 'diag', 'text')
-      : finished
-        ? action('查看复习', 'go:review') + btn(icon('settings') + '调整范围', 'range', 'text')
-        : tip.target
-          ? action(tip.diagnosis && tip.tier === 3 ? '重做诊断题' : '独立重做', 'retry:' + tip.target.key) +
-            btn(icon('book') + '看讲解', 'go:lesson/' + s.id, 'text')
-          : tip.group
-            ? action('辨清条件', 'targetCheck:' + s.id) +
-              btn(icon('book') + '看讲解', 'go:lesson/' + s.id, 'text')
-            : tip.test
-              ? action('再做这道真题', itemAct(tip.test)) +
-                btn(icon('book') + '看讲解', 'go:lesson/' + s.id, 'text')
-              : islandMissions[s.id]
-                ? action(tripLabel(s), 'go:' + tripEntry(s)) +
-                  btn(icon('book') + '看讲解', 'go:lesson/' + s.id, 'text')
-                : !done(s) && !db.seen[s.id]
-                  ? action('看图学这一关', 'go:lesson/' + s.id) +
-                    btn(icon('play') + '直接闯关', 'learn:' + s.id, 'text')
-                  : action('开始闯关', 'learn:' + s.id) +
-                    btn(icon('book') + '看讲解', 'go:lesson/' + s.id, 'text')
+    : finished
+      ? action('查看复习', 'go:review') + btn(icon('settings') + '调整范围', 'range', 'text')
+      : action(fresh ? '开始学习' : step.label, step.act) +
+        (fresh
+          ? btn(icon('target') + '入岛诊断', 'diag', 'text')
+          : btn(icon('book') + '看讲解', 'go:lesson/' + s.id, 'text'))
   return (
     '<section class="hero"><canvas id="coast" aria-hidden="true"></canvas><div class="story">' +
     '<div class="eyebrow"><span class="signal"></span>' +
@@ -86,9 +73,7 @@ function mapCard(s, i, tip) {
     ) +
     '<div class="actions">' +
     btn('看讲解' + icon('book', 16), 'go:lesson/' + s.id, 'text') +
-    (islandMissions[s.id]
-      ? btn(tripModes[tripMode()][0] + icon('arrow', 16), 'go:' + tripEntry(s), 'btn')
-      : btn('闯关' + icon('arrow', 16), 'learn:' + s.id, 'btn')) +
+    btn(nextStudy(tip).label + icon('arrow', 16), nextStudy(tip).act, 'btn') +
     '</div></div></div>'
   )
 }
@@ -229,7 +214,11 @@ pages.home = () => {
     s = lessons[0],
     sub = ss()
   $('app').innerHTML =
-    hero(s, plan[0], tasks) +
+    hero(
+      s,
+      plan.find((t) => t.s === s),
+      tasks
+    ) +
     harborLinks() +
     '<div class="split"><section>' +
     '<div class="rowhead"><h2>学习路线</h2>' +
@@ -243,7 +232,11 @@ pages.home = () => {
     '</div>' +
     '<div class="surface journey"><div id="routeMap" class="archipelago" role="group" aria-label="推荐关卡，选择岛屿查看详情"></div>' +
     '<div id="mapDetail" aria-live="polite">' +
-    mapCard(s, 0, plan[0]) +
+    mapCard(
+      s,
+      0,
+      plan.find((t) => t.s === s)
+    ) +
     '</div></div></section>' +
     homeLog(tasks) +
     '</div>' +
@@ -257,7 +250,11 @@ pages.home = () => {
     0,
     s.ch.i + (sub === 'C' ? 3 : 0),
     (i) => {
-      $('mapDetail').innerHTML = mapCard(lessons[i], i, plan[i])
+      $('mapDetail').innerHTML = mapCard(
+        lessons[i],
+        i,
+        plan.find((t) => t.s === lessons[i])
+      )
       $('extraPath').innerHTML = sideQuest(lessons[i])
     }
   )
@@ -268,9 +265,10 @@ function harborLinks() {
   const sites = skills.filter((s) => s.sub === ss() && islandMissions[s.id])
   const lit = sites.filter((s) => portLevel(s)).length
   return `<div class="harbor-links">
-      ${btn(`${dockArt.face(tripLook(), 34)}<span data-tex-skip>${esc(registered ? tripName() : '角色装扮')}</span>${stats.pin === undefined ? icon('pen', 14) : honorCrest(stats.pin, true, 21)}`, 'go:tailor', 'text harbor-owner', 'aria-label="编辑角色和称呼"')}
+      ${btn(`${dockArt.face(tripLook(), 34)}<span data-tex-skip>${esc(registered ? tripName() : '角色装扮')}</span>${stats.pin === undefined ? icon('pen', 14) : honorCrest(stats.pin, true, 21)}`, 'go:tailor/home/' + ss(), 'text harbor-owner', 'aria-label="编辑角色和称呼"')}
       <span class="spacer"></span>
+      ${!registered ? btn(icon('flag', 17) + '入岛故事', 'go:arrival', 'text island-story') : ''}
       ${btn(`${pixelArt('map', 26)}<b>海岛探索</b>${lit ? `<small>${lit} / ${sites.length}</small>` : ''}`, 'go:world/' + ss(), 'text')}
-      ${btn(icon('medal', 19) + '成就', 'go:honors', 'text')}
+      ${btn(icon('medal', 19) + '成就' + (stats.earned ? '<small>' + stats.earned + '</small>' : ''), 'go:honors', 'text')}
     </div>`
 }

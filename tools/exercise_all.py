@@ -244,6 +244,8 @@ def retention(browser):
         window.testSkill=s
         jump('course/'+s.code)
         uiTest.click('learn:'+s.id)
+        uiTest.check(route==='quest'&&args[1]==='6','direct topic practice')
+        start(s.qs,'lesson',s.name)
         uiTest.completeRun()
         uiTest.check(complete(s) && !mastered(s) && !due(s.transfer), 'premature mastery')
     }""")

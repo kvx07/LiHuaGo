@@ -158,10 +158,12 @@ function drawItemPage(item) {
   $('seePrompt').onclick = (e) => {
     const hint = $('moveHint')
     hint.hidden = !hint.hidden
+    if (!hint.hidden) flowHelp()
     e.currentTarget.setAttribute('aria-expanded', String(!hint.hidden))
     e.currentTarget.innerHTML = icon('bulb', 15) + (hint.hidden ? '看切入提示' : '收起提示')
   }
   $('openMethod').onclick = () => {
+    flowHelp()
     if (field.value.trim()) {
       state.prior = field.value
       state.draft = ''
@@ -206,7 +208,10 @@ function drawItemPage(item) {
   }
   function past() {
     if ($('pastMove'))
-      $('pastMove').onclick = () => pop('上次写下的第一步', `<p class="last-write">${esc(state.prior)}</p>`)
+      $('pastMove').onclick = () => {
+        flowHelp()
+        pop('上次写下的第一步', `<p class="last-write">${esc(state.prior)}</p>`)
+      }
   }
   past()
 }

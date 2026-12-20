@@ -4,7 +4,7 @@
 function voyageNav(s, n) {
   return `<div class="quest-heading"><h1>${esc(s.name)}</h1><div>
       ${btn(icon('map', 16) + '<span>现场地图</span>', 'go:' + tripRoute(s), 'text', 'aria-label="现场地图" title="现场地图"')}
-      ${btn(icon('book', 16) + '<span>知识讲解</span>', 'go:lesson/' + s.id, 'text', 'aria-label="知识讲解" title="知识讲解"')}
+      ${btn(icon('book', 16) + '<span>知识讲解</span>', 'go:lesson/' + s.id + '/quest/' + args.slice(1).join('/'), 'text', 'aria-label="知识讲解" title="知识讲解"')}
       ${journalButton(s.id)}
     </div></div>
     <div class="quest-stops" role="group" aria-label="学习步骤，可直接进入任一步">
@@ -82,14 +82,17 @@ function questOperation(s, mission) {
     complete(note = '', help = false) {
       if (!active() || finished) return
       finished = true
+      const improved = !v.operation || (!help && !v.operation.solo)
+      const before = improved ? achievementBefore() : null
       v.operation = {
         day: today(),
         note: typeof note === 'string' ? note.slice(0, 120) : '',
         solo: !help || !!v.operation?.solo,
       }
-      logStudy('mission', !help, 1, s.sub)
+      if (improved) logStudy('mission', !help, 1, s.sub)
       save()
       end(true)
+      exit.insertAdjacentHTML('beforeend', studyAchievement(before, s))
       markQuestSteps(s, 2)
     },
     saved: v.controls ? JSON.parse(JSON.stringify(v.controls)) : null,
@@ -116,7 +119,7 @@ function missionQuestion(q) {
     unit: q.unit,
     decimals: q.decimals,
     why: q.solution,
-    hints: [q.hint],
+    hints: learningHints(q),
     caption: stages[q.level] || '迁移',
   }
 }
@@ -129,7 +132,7 @@ function missionSet(s, n, request) {
       steps: qs.map(missionQuestion),
       lead: transfer
         ? '前四题检验本关，第五题是相隔至少一周的新情境。'
-        : '四道题从识别条件到独立应用。需要帮助时可以看提示，进度与分阶训练互通。',
+        : '先独立尝试。用过提示的题，合上解法后再做一次。',
       figure: (i, done) => solvedGraphic(qs[i], done),
     }
   }
@@ -191,12 +194,12 @@ function tripResume(s, n, block, pref) {
   if (Number.isInteger(pref) && pref >= 0 && pref < list.length) return pref
   const v = tripState(s)
   const underWay = (i) => tripTally(s, n, block, i) !== 2
-  if (v.stage === n && v.spot < list.length) {
-    const row = tripTask(s, n, v.spot, block.key)
-    if (row?.result === 'grading' || (!row?.result && (row?.value != null || row?.hints))) return v.spot
-  }
+  const at = v.stage === n ? v.spot : v.spots?.[n]
+  if (at < list.length && flowHasDraft(tripTask(s, n, at, block.key))) return at
+  const draft = list.findIndex((_, j) => flowHasDraft(tripTask(s, n, j, block.key)))
+  if (draft >= 0) return draft
   if (n === 6 && complete(s) && list.length === 5 && due(s.transfer)) return 4
-  if (v.stage === n && v.spot < list.length && underWay(v.spot)) return v.spot
+  if (at < list.length && underWay(at)) return at
   if (n === 6 && tripMode() === 'sprint') {
     const q = list.findIndex(({ q }) => missed(q) || stat(q).help || due(q))
     if (q >= 0) return q
@@ -269,6 +272,8 @@ pages.quest = (id, step, part, key) => {
   const block = n !== 2 ? missionSet(s, n, preferred) : null
   const i = block ? tripResume(s, n, block, Number(part) - 1) : 0
   delete v.shelved
+  v.spots ??= {}
+  v.spots[n] = i
   Object.assign(v, { stage: n, spot: i, visited: Date.now() })
   // Keep an implicit 'continue' route stable when switching modes or
   // reopening the page. A new visit from the map can choose another paper.

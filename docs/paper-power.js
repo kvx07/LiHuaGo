@@ -2127,4 +2127,448 @@
     ],
     204
   )
+
+const rawCopper=['#592f28','#8b402f','#b35231','#df7647','#ffa06a','#ffe0b0']
+  const silverMetal=['#294552','#607782','#a8bbbe','#d9dfde','#f2fbf8','#ffffff']
+  function meterHead(x,y,value,color=teal){
+    return crisp(chip(x-35,y-17,70,34,ink,4)+chip(x-33,y-15,66,29,edge,3)+r(x-29,y-11,58,21,white)+r(x-26,y-9,52,17,fog)+r(x-19,y+15,7,4,ink)+r(x+12,y+15,7,4,ink))+t(x,y+5,value,color,14)
+  }
+  function phAssembly(x,val){
+    return beaker(x-55,81,110,77,.8,'water','',false)+
+      crisp(r(x+6,54,20,82,glass)+r(x+8,56,16,77,clear)+r(x+9,72,14,60,'#a5d7e5')+r(x+12,128,8,10,gray)+r(x+11,129,10,2,light))+lamina(x+16,51,115,silverMetal,8)+
+      crisp(r(x-31,56,24,73,glass)+r(x-29,58,20,71,white)+r(x-27,78,16,55,peach)+r(x-21,43,5,72,ink)+r(x-19,52,2,58,light)+r(x-27,92,2,24,sun)+
+        r(x+15,43,3,14,ink))+
+      o(x-19,130,16,'#fef7de',glass,2)+o(x-19,130,13,peach,orange,1.3)+
+      crisp(r(x-26,117,15,5,peach)+r(x-21,107,5,18,ink)+r(x-19,107,2,17,light)+r(x-29,126,3,6,white))+
+      meterHead(x,29,val)
+  }
+  examFigure('C2022-浙江（1月）-21','pH 计的玻璃薄膜球、内液与另一支参比电极',i=>{
+    if(!i)return phAssembly(103,'E / V')+
+      p('M124 69H186V52H214',edge,1.4)+t(275,56,'Ag–AgCl 电极',edge)+
+      p('M76 89H49V33H24',edge,1.4)+t(25,25,'内液',edge,13)+
+      p('M92 145L105 162H188V129H206',edge,1.5)+t(266,133,'玻璃薄膜球',pine)+
+      t(268,94,'外侧为待测液')+
+      tag(180,189,'pH = (E − 常数) / 0.059',blue,15,239,ice)
+    if(i===1)return split(180,13,149)+phAssembly(89,'E₁')+phAssembly(270,'E₂')+
+      t(89,185,'标准液 · pH₁ 已知',pine)+t(270,185,'待测液 · pH₂ 待求',brick)
+    return t(180,24,'同一温度，同一支电极')+
+      axis(53,156,299,45,'pH','E')+
+      l(65,149,280,43,teal,2.7)+
+      dash(108,128,108,156)+dash(248,59,248,156)+
+      arrow(109,128,247,128,blue,2.2)+arrow(248,128,248,59,rust,2.2)+
+      probeDot(108,128,teal)+probeDot(248,59,rust)+
+      label(177,119,'ΔpH',blue)+label(282,98,'ΔE',brick)+
+      label(84,106,'标准液',pine)+label(205,52,'待测液',brick)+
+      t(180,187,'pH₂ − pH₁ = (E₂ − E₁) / 0.059',ink,15)
+  },[['用同一套电极测两次','固定温度，先测已知 pH 的标准液，按相同条件再测待测液。把题给关系改写为 $E=0.059\\,\\mathrm{pH}+b$，两次测量的常数 $b$ 相同。'],['两式相减','待测值减标准值，常数恰好抵消。图示 $E_2>E_1$ 的情形。若 $E$ 每增大 $0.059\\,\\mathrm V$，pH 就增大 1。若电动势更小，差值要带负号。']],207)
+  function seaModule(turn) {
+    const wall=crisp(r(27,56,306,101,ink)+r(31,60,124,93,light)+r(148,60,7,93,gray)+rep(14,n=>r(37+(n%5)*20,67+18*Math.floor(n/5),12,2,rim))+
+      r(177,60,129,93,white)+r(177,74,129,79,'#b8e9ed')+
+      rep(8,k=>r(177+k*16,72+2*(k%2),16,2,sea)))
+    return loadWire(57,302,62,turn?1:0,'用电器',27)+wall+strip(33,58,20,97,'slate')+
+      strip(302,58,27,97,'slate')+separator(161,57,156,'sand')+separator(175,57,156)+t(28,45,'M')+t(331,45,'N')+
+      (turn?pole(77,76,false)+pole(282,77,true)+
+        t(96,104,'Li → Li⁺ + e⁻',ink,13)+
+        arrow(124,126,216,126,teal,2.5)+label(231,131,'Li⁺',pine)+
+        droplet(256,98,'#5aafd1',1.2)+arrow(239,96,191,96,blue,2,7,'4 3')+l(185,88,185,104,brick,3)+
+        t(180,185,'允许 Li⁺ 通过，隔开水与金属锂',pine)
+      :t(95,111,'金属锂',ink,15)+t(240,111,'海水',blue,15)+
+        p('M161 156v12H98',edge,1.4)+p('M175 156v12h47',edge,1.4)+t(72,173,'隔膜')+t(265,173,'玻璃陶瓷')+t(180,202,'外电路、隔离层、海水各起什么作用？',pine,13))
+  }
+  examFigure('C2022-湖南-8','锂海水电池中的 M、N 两端和隔膜、玻璃陶瓷层',i=>{
+    if(i<2)return seaModule(i)
+    return t(180,23,'水和溶解氧都可能在正极得电子')+split(180,35,129)+
+      hWater(88,56)+fuelAtoms(271,65,'O')+
+      t(89,100,'2H₂O',blue)+t(270,100,'O₂ + 2H₂O',brick)+
+      rep(2,j=>arrow(88+j*182,108,88+j*182,143,teal,2.6)+t(113+182*j,130,j?'+4e⁻':'+2e⁻',pine,13))+
+      t(89,166,'H₂ + 2OH⁻',ink,15)+t(270,166,'4OH⁻',ink,15)+
+      tag(180,200,'海水可提供多种反应物',pine,14,225,fog)
+  },[['先确定负极','M 侧锂失电子，外电路的电子由 M 流向 N。隔离层既要让锂离子迁移，又要防止海水直接接触金属锂。'],['检查“只发生”','水可以得到电子生成氢气。海水中若有溶解氧，还可能有 $\\ce{O2 + 2H2O + 4e- -> 4OH-}$。找到一种可能的反应，就足以排除“只放出氢气”。']],218)
+  function copperCoupon(x,y,state,w=68,h=43){
+    const coat=state===1?silverMetal:state===2?'ochre':rawCopper
+    return strip(x-w/2,y-h/2,w,h,coat)+rep(4,n=>r(x-w/2+10+n*10,y+h/2-8,6,2,pal(coat)[2]))
+  }
+  function zincBath(x,contact){
+    return beaker(x-60,62,120,91,.73,'acid','',false)+
+      (contact?rep(10,j=>ball(x-48+10*j,143-4*(j%2),6,'slate')):'')+
+      strip(x+12,47,16,contact?89:80,rawCopper)+
+      (contact?strip(x+11,88,18,46,silverMetal):'')+
+      label(x-15,111,'锌配离子',edge,13)
+  }
+  examFigure('C2023-天津-15','铜片接触剩余锌粉，出现银白色金属后再变黄',i=>{
+    if(!i)return zincBath(78,true)+label(69,34,'铜片接触锌粉')+
+      arrow(148,104,186,104,edge,2.1)+
+      copperCoupon(244,47,1)+t(310,51,'银白')+
+      arrow(244,78,244,124,edge,2.1)+label(286,106,'受热',brick)+
+      copperCoupon(244,154,2)+t(310,158,'黄色')+
+      t(180,199,'表面金属从哪里来？过滤后还能出现吗？',pine,13)
+    if(i===1)return t(180,23,'铜片与锌粉直接接触')+
+      strip(41,115,123,33,'slate')+strip(164,115,156,33,rawCopper)+
+      rep(7,j=>ball(181+j*20,107,9,silverMetal))+
+      label(100,138,'锌粉',ink)+label(257,138,'铜片',ink)+
+      arrow(86,102,86,67,teal,2.4)+t(85,56,'[Zn(OH)₄]²⁻',pine)+
+      arrow(250,66,250,95,rust,2.4)+t(251,56,'[Zn(OH)₄]²⁻',brick)+
+      p('M88 150v19H253v-19',ink,1.7)+arrow(136,169,219,169,rust,2.5)+label(180,191,'电子经接触处移向铜片',brick)
+    return split(180,12,150)+t(89,29,'保留锌粉')+t(272,29,'过滤除去锌粉')+
+      zincBath(89,true)+zincBath(270,false)+t(89,178,'得到电子 · 析锌',pine)+
+      t(270,178,'失去电子来源',brick)+caption(180,204,'银白层是锌，黄色表层是铜锌合金',edge)
+  },[['找准电子来源','锌在负极失电子，生成 $\\ce{[Zn(OH)4]^2-}$。铜片表面可发生 $\\ce{[Zn(OH)4]^2- + 2e- -> Zn + 4OH-}$，水也能得电子析出氢气。'],['用过滤作对照','银白色镀锌层和铜在受热时形成黄色的黄铜。过滤后的清液仍含锌的配离子，但没有锌粉供电子，铜也不能把锌置换出来。']],220)
+
+function chamberPair({left='slate',right='slate',fillL='water',fillR=fillL,dir=0,reader='lamp',height=159,labels=['',''],sep='jade',pad=47,sw=17}={}){
+    const a=pad,b=360-pad
+    return loadWire(a,b,63,dir,reader,29)+
+      beaker(a-19,65,199-a,height-65,.81,fillL,'',false)+
+      beaker(180,65,199-a,height-65,.81,fillR,'',false)+separator(180,58,height,sep)+
+      lamina(a,55,height-12,left,sw)+lamina(b,55,height-12,right,sw)+
+      (labels[0]?label(a+36,52,labels[0],edge,13):'')+
+      (labels[1]?label(b-36,52,labels[1],edge,13):'')
+  }
+  function ionPair(x,y,name,col=teal){
+    return o(x,y,16,col===blue?ice:col===brick?warm:fog,col,1.4)+t(x,y+5,name,col,13)
+  }
+  function atomBadge(x,y,name,c='slate',large=false){
+    return ball(x,y,large?20:17,c)+label(x,y+5,name,ink,14)
+  }
+  examFigure('C2023-山东-11','两室同加硫酸铜溶液，甲室另加氨水，隔膜分开两极',i=>{
+    if(!i)return chamberPair({left:rawCopper,right:rawCopper,fillL:'#b7e6f8',reader:'A'})+
+      arrow(104,54,104,96,teal,2.5)+t(137,61,'NH₃',pine)+label(75,47,'Cu',edge,13)+label(285,47,'Cu',edge,13)+
+      rep(2,j=>t(115+j*130,129,'CuSO₄',blue)+t(114+j*130,182,j?'乙室':'甲室'))+
+      t(180,208,'两室起始时的电镀液相同',edge)
+    if(i===1)return chamberPair({left:rawCopper,right:rawCopper,fillL:'#96bbea',fillR:'#b7e6f8',reader:'A',dir:1})+
+      pole(22,49,false)+pole(338,49,true)+t(103,56,'失电子',pine)+t(256,56,'得电子',brick)+
+      arrow(61,112,86,112,teal,2.4)+label(129,117,'[Cu(NH₃)₄]²⁺',ink,13)+
+      ionPair(232,114,'Cu²⁺',blue)+arrow(251,114,297,114,teal,2)+rep(5,j=>ball(298,94+j*11,5,rawCopper))+
+      t(107,183,'甲 · 铜溶解',pine)+t(254,183,'乙 · 铜析出',brick)+
+      t(180,209,'Cu²⁺ + 4NH₃ → [Cu(NH₃)₄]²⁺')
+    return t(180,22,'乙室也进入氨时')+
+      separator(180,57,164)+
+      rep(2,j=>beaker(29+j*160,57,143,108,.73,j?'#bfdcf5':'#9cbcf5','',false))+
+      rep(4,j=>ball(119+35*j,45,7,'jade'))+
+      arrow(116,68,251,68,pine,2.2,8,'5 4')+label(71,53,'NH₃',pine)+
+      label(101,116,'甲 · 先配位',ink)+label(263,111,'乙 · 也配位',ink)+
+      label(260,138,'游离 Cu²⁺ 减少',blue,13)+
+      caption(180,195,'两侧游离 Cu²⁺ 的浓度差缩小，电动势改变',pine)
+  },[['两边的铜为什么行为不同','氨与铜离子形成配离子，甲室游离铜离子浓度下降，铜更容易失电子。甲为负极，乙侧铜离子得电子析出铜。把两极反应相加消去等量的铜。'],['把氨的扩散算进去','总反应为 $\\ce{Cu^2+ + 4NH3 -> [Cu(NH3)4]^2+}$。氨若扩散到乙室，也会与铜离子配位，改变两极间的电动势。图中每个绿色小球表示一个氨分子。']],224)
+  function carbonGrains(y,w=301,x=30){
+    return crisp(r(x,y,w,37,ink)+rep(Math.floor((w-3)/10),n=>rep(3,k=>{
+      const u=x+3+10*n,v=y+3+10*k
+      return r(u,v,8,8,[edge,gray,'#35626c','#0c2a37'][(7*n+k*5)%4])+r(u+1,v+1,3,2,(n+3*k)%5?edge:light)
+    })))
+  }
+  function carbonContacts(reveal){
+    return chip(29,18,302,123,'#dfefed')+
+      rep(10,j=>r(31+30*j,17+(j%2)*2,30,2,shade))+
+      t(180,43,'酸性溶液',edge)+
+      ball(87,138,36,'slate')+ball(274,135,44,silverMetal)+
+      label(87,127,'Pt',ink,15)+label(274,120,'Ag',ink,15)+
+      carbonGrains(140)+
+      fuelAtoms(87,52,'O')+arrow(87,72,87,97,blue,2.2)+label(55,70,'O₂',blue)+
+      ionPair(272,47,'Cl⁻',blue)+arrow(272,66,272,87,blue,2.2)+
+      (reveal?
+        arrow(252,158,104,158,sun,3,10)+t(176,135,'电子',brick)+
+        rep(6,j=>ball(241+13*j,98-7*Math.sin(j*Math.PI/5),6,['#77857b','#acb5a0','#b8c6b0','#e6eada','#fffff0','#fffffe']))+
+        label(311,80,'AgCl',edge,13)+
+        t(181,199,'Ag + Cl⁻ → AgCl + e⁻',brick,15)
+      :t(180,200,'两种金属共用一层活性炭',pine))
+  }
+  examFigure('C2023-广东-6','负载铂和银的活性炭表面，氧气和氯离子的来向',i=>{
+    if(i<2)return carbonContacts(i)
+    return t(180,26,'用电子数把两极联系起来')+
+      fuelAtoms(53,92,'O')+t(53,141,'1 个 O₂',blue)+
+      rep(4,j=>ionPair(297,54+j*34,'Cl⁻',blue)+arrow(276,54+j*34,221,54+j*34,rust,2.1)+t(246,47+j*34,'e⁻',brick,13))+
+      p('M210 53h-8v104h8',edge,1.6)+arrow(199,104,90,104,rust,2.6)+
+      label(147,93,'共 4e⁻',brick)+
+      t(180,188,'11.2 L O₂（标况）最多除去 2 mol Cl⁻',pine,14)
+  },[['从沉淀判断电子流向','银与氯离子结合形成氯化银，Ag 从 0 价升为 +1 价。电子从 Ag 出发，经活性炭流向 Pt。'],['氧气在酸性条件下得电子','Pt 上发生 $\\ce{O2 + 4H+ + 4e- -> 2H2O}$。每消耗 1 mol 氧气，就要有 4 mol 银失电子，最多能除去 4 mol 氯离子。标况下 11.2 L 氧气对应 0.50 mol。']],215)
+  examFigure('C2024-江西-11','处理甲醛和硝酸盐的双室电池，电子从 CuAg 移向 CuRu',i=>{
+    if(!i)return chamberPair({dir:1,left:rawCopper,right:'slate',labels:['CuAg','CuRu'],fillL:'acid',height:170})+
+      t(180,56,'质子交换膜',edge,13)+
+      label(114,105,'HCOO⁻、H₂',pine,13)+label(114,154,'HCHO',blue)+
+      p('M90 141Q58 125 90 112',edge,1.6)+arrow(77,120,94,110,edge,1.75,6)+
+      label(236,105,'NH₃',pine)+label(236,154,'NO₃⁻',blue)+
+      p('M257 141Q287 125 257 112',edge,1.6)+arrow(271,120,254,110,edge,1.75,6)+
+      caption(180,198,'两室电解质均为 KOH 溶液',pine)
+    if(i===1)return t(180,23,'电子到达 CuRu 极，含氮粒子被还原')+
+      atomBadge(60,86,'N','azure',true)+atomBadge(298,86,'N','azure',true)+
+      t(60,55,'NO₃⁻',ink)+t(298,55,'NH₃',ink)+
+      t(60,133,'+5',blue,18)+t(298,133,'−3',brick,18)+
+      rep(8,j=>ball(112+19*j,89,7,'ochre'))+t(180,69,'得到 8 个电子',brick)+arrow(89,127,271,127,teal,2.6)+
+      caption(180,177,'一个 N 的化合价降低 8',pine)
+    return t(180,22,'碱性溶液 · 用 H₂O 和 OH⁻ 配平')+
+      tag(180,58,'NO₃⁻ + 6H₂O + 8e⁻ → NH₃ + 9OH⁻',ink,15,324,ice)+rep(3,j=>{
+        const row=96+j*32
+        return t(99,row,['3 + 6','6 × 2','−1 − 8'][j],blue)+t(180,row,['氧','氢','电荷'][j],edge)+t(264,row,['9','3 + 9','−9'][j],brick)+
+        l(132,row-5,156,row-5,light,1.5)+l(203,row-5,227,row-5,light,1.5)
+      })+t(180,198,'两侧氧、氢原子数和总电荷都相等',pine)
+  },[['按电子箭头定位','电子流入右侧 CuRu 极，硝酸根在这里被还原成氨。氮元素从 +5 价降到 −3 价，一份硝酸根需要 8 份电子。'],['先平电荷，再平原子','左边一个硝酸根加 8 个电子，电荷数为 −9。生成物一侧要补 9 个氢氧根。右边有 9 个氧原子，左边还缺 6 个氧，补 6 个水分子，再检查氢原子总数。']],215)
+
+const graphiteTone=['#13242f','#223846','#2b4754','#425965','#7c99a3','#9bc8c9']
+  function carbonU(mid,powered,gas=false){
+    const path=`M${mid-37} 61V137Q${mid-37} 172 ${mid} 172Q${mid+37} 172 ${mid+37} 137V61`
+    const liquid=path.replace(' 61V',' 89V').replace('137V61','137V89')
+    return p(path,glass,33)+p(path,clear,29)+p(liquid,'#ace3eb',29)+p(liquid,ice,19)+
+      p(`M${mid-37} 66V27H${mid+37}V66`,edge,2.3)+
+      (powered?r(mid-6,12,12,28,ivory)+l(mid-6,12,mid-6,42,ink,3)+l(mid+6,19,mid+6,35,ink,4)+
+        label(mid-23,22,'+',brick)+label(mid+24,22,'−',teal):
+        o(mid,27,14,ivory,ink,2)+t(mid,33,'V',ink,16))+
+      rep(2,j=>{
+        const x=mid-37+74*j
+        return strip(x-7,58,14,78,graphiteTone)+clamp(x,54)+
+          t(x+(j?25:-25),56,powered?(j?'2':'1'):(j?'Ⅱ':'Ⅰ'),gas?(j?teal:brick):edge,14)+
+          (gas?rep(j?6:3,k=>ball(x+(j?-1:1)*(k%2?10:-10),97+8*k,4,j?'jade':'clay')):'')
+      })
+  }
+  examFigure('C2025-北京-14','两根石墨电极先接电源，再与新石墨进行替换比较',i=>{
+    if(!i)return carbonU(84,true)+carbonU(274,false)+
+      process(149,211,107,'替换')+
+      t(84,209,'电解 Na₂SO₄ 溶液',ink,13)+t(274,209,'新溶液中测电压',ink,13)
+    if(i===1)return carbonU(94,true,true)+
+      tag(257,55,'石墨 1 · 阳极',brick,14,128,warm)+
+      t(254,83,'生成并吸附 O₂',ink)+
+      tag(257,149,'石墨 2 · 阴极',pine,14,128,fog)+
+      t(254,177,'生成并吸附 H₂',ink)
+    return t(180,24,'固定电极Ⅱ，比较实验 iii 和 iv')+
+      t(56,52,'实验',edge)+t(150,52,'电极Ⅰ',edge)+t(254,52,'电极Ⅱ',edge)+t(318,52,'电压',edge)+
+      chip(219,61,70,102,fog)+rep(2,j=>{
+       const y=85+54*j
+       return t(56,y+6,j?'iv':'iii')+
+         strip(102,y-17,18,36,graphiteTone)+t(168,y+6,j?'石墨 1':'新石墨',j?brick:ink)+
+         (j?rep(3,m=>ball(124,y-13+12*m,5,'clay')):'')+
+         t(254,y+6,'石墨 2',pine)+t(318,y+6,j?'d':'c',brick,15)
+      })+arrow(319,117,319,100,rust,2)+
+      tag(180,198,'d > c · 换入的石墨 1 带来更多氧气',brick,14,305,warm)
+  },[['先确定电极携带的气体','电解时石墨 1 接电源正极，水失电子产生氧气。石墨 2 接负极，水得电子产生氢气。石墨能吸附这些气体，断开电源后可组成燃料电池。'],['只比较发生替换的一侧','实验 iii 和 iv 的右侧都是石墨 2。左侧换回石墨 1，氧气供应更充分，电压由 $c$ 增至 $d$。把这个变化解释为石墨 1 吸附的氢气更多，和电解时的产物不符。']],226)
+  function siteBar(x,y,count){
+    return crisp(rep(count,n=>strip(x+n*20,y,19,13,'slate'))+r(x,y+13,count*20-1,5,ink))
+  }
+  examFigure('C2025-广东-16','质子交换膜两侧的燃料电极和表面催化循环',i=>{
+    if(!i)return chamberPair({height:148,fillL:'acid',labels:['Ⅰ','Ⅱ']})+
+      fuelAtoms(111,94,'O')+fuelAtoms(247,94,'H')+
+      t(111,129,'O₂',brick)+t(247,129,'H₂',pine)+
+      caption(180,171,'质子交换膜',edge)+
+      t(180,201,'表面循环一次，各自转移几份电子？',pine)
+    if(i===1)return split(180,10,162)+t(90,25,'Ⅰ · 氧气侧')+t(270,25,'Ⅱ · 氢气侧')+
+       fuelAtoms(90,52,'O')+fuelAtoms(270,52,'H')+
+       rep(2,j=>siteBar(51+180*j,70,4)+
+         (j?arrow(270,92,270,124,rust,2.5):arrow(90,124,90,92,teal,2.5))+
+         rep(j?2:4,k=>ball(60+180*j+(j?20:0)+20*k,138,8,'ochre'))+
+         t(90+180*j,166,j?'每次给出 2e⁻':'每次接收 4e⁻',j?brick:pine))+
+       t(180,202,'电子数相同，Ⅱ 循环次数为 Ⅰ 的两倍',ink)
+    return loadWire(58,300,61,-1,'灯泡',27)+
+      separator(160,59,174,'sand')+strip(44,57,27,105,graphiteTone)+strip(286,57,27,105,graphiteTone)+
+      label(92,69,'Ⅰ',teal)+label(264,69,'Ⅱ',brick)+
+      fuelAtoms(244,87,'H')+arrow(268,87,283,87,teal,2.4)+
+      rep(2,j=>ionPair(234,121+j*33,'H⁺',brick)+arrow(212,121+j*33,111,121+j*33,rust,2.1))+
+      label(160,84,'质子膜',edge,13)+
+      caption(180,199,'氢气进入负极，等质量的氢以 H⁺ 迁出',pine)
+  },[['按一次循环数电子','Ⅰ 侧每消耗一个氧分子，需要四个电子。Ⅱ 侧每消耗一个氢分子，给出两个电子。同一电路通过的电子数相同，不能推成两侧完成的循环次数相同。'],['只看负极室的质量收支','负极发生 $\\ce{H2 -> 2H+ + 2e-}$。按题设的理想稳态，进入负极的氢气转化为质子并穿膜迁出。忽略电子质量，负极室溶液质量保持不变。']],218)
+  function nickelGrid(x,y,occupied){
+    const k=25
+    return rep(3,a=>l(x+a*k,y,x+a*k,y+2*k,teal,3.4)+l(x,y+a*k,x+2*k,y+a*k,teal,3.4))+
+      rep(9,n=>ball(x+(n%3)*k,y+Math.floor(n/3)*k,6,n%2?'slate':'azure'))+
+      (occupied?rep(4,n=>ball(x+(n%2+.5)*k,y+(Math.floor(n/2)+.5)*k,8,'ochre')):'')
+  }
+  examFigure('C2025-江西-9','锌极和铜基普鲁士蓝电极之间的电路与含镍水溶液',i=>{
+    if(!i)return chamberPair({right:'azure',labels:['Zn','CuHCF'],height:157})+
+      t(110,129,'Zn²⁺ 溶液',blue)+ionPair(244,115,'Ni²⁺',blue)+arrow(265,115,299,115,teal,2)+
+      t(180,182,'重金属离子被右侧电极捕获')+
+      t(180,206,'怎样让这个电极再次使用？',pine)
+    if(i===1)return chamberPair({right:'azure',dir:1,fillR:'#c5e8ef',height:163})+
+      pole(25,53,false)+pole(335,53,true)+
+      t(113,106,'Zn → Zn²⁺',teal)+t(116,140,'产生阳离子',ink)+
+      t(244,106,'Ni²⁺ 进入电极',blue,13)+t(245,140,'减少阳离子',ink)+
+      arrow(257,178,107,178,teal,2.5)+caption(180,204,'阴离子经膜向左迁移，维持电中性',pine)
+    return t(180,22,'CuHCF 电极的两种状态 · 局部示意')+
+      nickelGrid(43,78,true)+nickelGrid(268,78,false)+
+      process(115,248,77,'洗脱',false,teal)+
+      ball(121,102,8,'ochre')+t(187,107,'Ni²⁺ 进入洗脱液',edge,13)+
+      arrow(246,138,116,138,blue,2.4)+label(180,159,'再次捕获',blue)+
+      caption(180,194,'原图不足以区分表面吸附和内部嵌入',edge)
+  },[['用电荷变化判断膜','锌极失电子，左室增加正电荷。右室的镍离子被电极捕获，正电荷减少。两室为维持电中性，需要阴离子从右室向左迁移。'],['分清捕获和再生','黄色粒子代表被捕获的镍。洗脱时镍离子进入洗脱液，电极再生。仅凭示意图很难确定镍离子所处的具体位置。此版本对吸附状态有歧义，只研读循环原理。']],220)
+
+const phosphateRow=(x,y,n,present=true)=>rep(n,k=>{
+    const u=x+18*k
+    return crisp(r(u,y,16,56,edge)+r(u+2,y+2,12,51,'#9fbec6')+r(u+3,y+3,5,47,ice))+
+      rep(2,j=>ball(u+8,y+17+22*j,6,present?'ochre':'slate'))
+  })
+  examFigure('C2025-黑吉辽蒙-13','储氯电池两极材料与溶液的流向',i=>{
+    if(i<2)return loadWire(61,299,68,i,'负载',26)+
+      chip(46,73,269,84,ink)+r(54,75,249,80,'#d3f3f6')+
+      strip(46,60,30,106,i?'clay':rawCopper)+strip(283,60,30,106,'slate')+
+      label(43,50,'a',ink,14)+label(317,50,'b',ink,14)+
+      (!i?arrow(118,56,118,100,teal,2.3)+arrow(242,100,242,56,teal,2.3)+t(179,120,'NaCl 溶液',blue)+
+        t(62,190,'Cu₂O',brick)+t(267,190,'NaTi₂(PO₄)₃',edge)+
+        t(180,215,'放电时，a、b 两极都增重',pine):
+        pole(22,108,false)+pole(336,108,true)+
+        ionPair(160,96,'Cl⁻',blue)+arrow(139,95,90,95,blue,2.2)+
+        ionPair(195,132,'Na⁺',teal)+arrow(216,132,270,132,teal,2.2)+
+        t(84,188,'a · Cu₂(OH)₃Cl',brick,13)+t(274,188,'b · Na₃Ti₂(PO₄)₃',pine,13)+
+        caption(180,215,'两种离子都进入电极固相',edge))
+    return t(180,26,'把 a 换成 Ag / AgCl 电极')+
+      strip(41,58,33,105,silverMetal)+rep(5,j=>ball(78,70+19*j,9,'slate'))+
+      ionPair(173,108,'Cl⁻',blue)+arrow(152,108,96,108,blue,2.2)+
+      p('M58 58V44H302V95',ink,2.2)+arrow(222,44,271,44,rust,2.6)+label(248,63,'e⁻',brick)+
+      t(303,115,'正极',edge)+
+      t(58,185,'银',ink)+t(134,144,'生成 AgCl',blue)+
+      tag(206,191,'Ag + Cl⁻ → AgCl + e⁻',pine,14,196,fog)
+  },[['两极都增重，吸收了什么','a 侧铜从 +1 升至 +2 价，氯离子进入固体。b 侧放电时嵌入钠离子。两极分别吸收盐中的阴、阳离子，溶液得以脱盐。'],['另换材料，重写半反应','银被氧化时可与氯离子形成难溶的氯化银。替换后的负极仍能把氯离子固定在固相中，因而电池仍能储氯。']],231)
+  function magCut(){
+    return crisp(chip(43,23,117,139,ink,7)+r(47,27,109,131,light)+r(55,27,16,129,white)+r(65,27,6,129,gray)+
+      r(74,33,69,121,ivory)+r(145,31,8,125,edge)+r(85,28,59,125,'#d4e9e2')+r(86,35,31,114,'#414650')+
+      rep(7,j=>r(118+7*(j%3),40+16*j,8,4,shade))+
+      rep(10,j=>r(93+7*(j%2),40+11*j,8,3,'#afb6b9'))+
+      r(86,16,8,135,ink)+r(84,13,14,9,edge)+r(82,12,18,3,light)+
+      r(140,31,4,125,'#f5c575')+rep(20,j=>r(141,35+j*6,3,3,'#875732')))+
+      [148,142,128,105].map((x,j)=>dot(x,45+j*31,3,rust)+l(x+2,45+j*31,189,45+j*31,gray,1.4)+t(201,50+j*31,['镁合金','多孔纸','MgBr₂ 电解质','MnO₂'][j],ink,14,'start')).join('')
+  }
+  examFigure('C2026-江苏-8','镁锰干电池中从外到内的四层材料',i=>{
+    if(!i)return magCut()+t(180,192,'Mg + 2MnO₂ + H₂O → Mn₂O₃ + Mg(OH)₂',ink,14)
+    if(i===1)return t(180,24,'先找氧化数发生变化的元素')+
+      rep(2,j=>{
+        const y=67+69*j
+        return atomBadge(47,y,j?'Mn':'Mg',j?'azure':'slate')+t(99,y+5,j?'+4':'0',ink,16)+
+          process(126,225,y,j?'得到 1e⁻':'失去 2e⁻',false,j?teal:rust)+
+          t(253,y+5,j?'+3':'+2',ink,16)+t(308,y+5,j?'正极':'负极',j?blue:brick)
+      })+caption(180,195,'放电时 Br⁻ 向镁合金一侧迁移',pine)
+    return t(180,25,'两份 MnO₂ 对应两份电子')+
+      rep(2,j=>atomBadge(80,78+j*62,'Mn','azure')+t(119,83+62*j,'+4',blue)+
+        ball(174,69+j*62,8,'ochre')+arrow(143,86+j*62,205,86+j*62,teal,2.2)+
+        t(230,83+j*62,'+3',pine)+atomBadge(269,78+62*j,'Mn','jade'))+
+      tag(180,195,'1 mol MnO₂ 对应 1 mol 电子',pine,14,269,fog)
+  },[['确定内外电路的方向','Mg 在负极失电子，MnO₂ 中的 Mn 在正极得电子。Br⁻ 在电解质中向负极迁移，和通常运动到正极的阳离子方向相反。'],['不要再乘一次 2','在 $\\ce{Mn2O3}$ 中锰的化合价为 +3。每个 Mn 从 +4 降到 +3 只得到一个电子。反应式里两份二氧化锰共得到两份电子，所以 1 mol 二氧化锰只对应 1 mol 电子。']],212)
+  function coinCore(i){
+    const shell=crisp(chip(40,60,280,92,ink,9)+chip(45,63,270,83,white,6)+
+      r(49,70,101,69,'#e4b77e')+
+      rep(4,j=>rep(5,n=>r(55+n*18+4*(j%2),75+j*16,11,7,'#ba7045')))+
+      r(165,66,49,79,ice)+r(215,70,92,69,light)+r(225,77,73,10,white)+
+      r(285,56,32,11,ink)+r(289,58,24,4,gray)+r(208,56,28,12,'#795e3d')+r(208,147,25,8,'#795e3d'))+
+      separator(156,62,145,'slate')+separator(211,62,145,'jade')
+    return loadWire(66,296,63,i?-1:0,'负载',26)+shell+
+      (i?pole(22,93,true)+pole(338,93,false)+
+        ionPair(260,109,'Li⁺',teal)+arrow(234,109,117,109,teal,2.7)+
+        t(101,179,'左侧正极',brick)+t(261,179,'右侧负极',pine)+
+        caption(180,207,'电子走外电路，Li⁺ 从电池内部穿过',edge)
+      :label(99,110,'Ag₂CrO₄')+label(265,110,'Li')+
+        p('M156 147v20H112',gray,1.6)+p('M211 147v20h21',gray,1.6)+
+        t(84,172,'隔膜',edge,14)+t(283,172,'多孔聚丙烯',edge)+
+        t(180,204,'有机溶剂中的扣式电池 · 局部示意',pine,13))
+  }
+  examFigure('C2026-湖南-7','有机电解质扣式电池的铬酸银、隔膜和锂',i=>{
+    if(i<2)return coinCore(i)
+    return t(180,23,'按 Ag₂CrO₄ 的组成数粒子')+
+      atomBadge(57,73,'Ag⁺',silverMetal)+atomBadge(300,73,'Ag⁺',silverMetal)+
+      tag(179,78,'CrO₄²⁻',brick,15,100,warm)+dash(77,74,130,74,gray,1.5)+dash(229,74,278,74,gray,1.5)+
+      rep(2,j=>arrow(57+243*j,98,57+243*j,133,teal,2)+t(j?268:89,121,'+e⁻',pine)+
+        t(57+243*j,153,'Ag',ink,16))+
+      t(180,153,'CrO₄²⁻',brick,16)+arrow(180,98,180,133,teal,2.3)+
+      tag(180,193,'Ag₂CrO₄ + 2e⁻ → 2Ag + CrO₄²⁻',ink,15,297,ice)
+  },[['锂在负极失电子','右侧锂被氧化为锂离子。电子通过负载到达左侧，锂离子通过电解质向正极迁移。'],['回到题中电极材料','正极活性物质是难溶的铬酸银。两个 +1 价的 Ag 各得一个电子，铬酸根留在产物一侧。只写 $\\ce{Ag+ + e- -> Ag}$ 会漏掉真实反应物和另一种产物。']],220)
+  examFigure('C2026-陕晋青宁-13','多孔碳电极上的 S 和 Cu₂S 以及两种不同的电解液',i=>{
+    if(!i)return chamberPair({left:graphiteTone,right:graphiteTone,labels:['a','b'],reader:'负载',fillL:'#b5e3f7',fillR:'water'})+
+      rep(5,j=>ball(60,93+12*j,6,'ochre')+ball(299,93+12*j,6,'slate'))+
+      label(86,81,'S',brick)+label(265,81,'Cu₂S',edge)+
+      t(119,112,'CuSO₄',blue)+t(241,112,'过量氨水',pine)+rep(2,j=>t(119+j*122,140,'Li₂SO₄',edge,13))+
+      t(180,186,'工作时生成的 S 与 Cu₂S 物质的量相等',pine,13)
+    if(i===1)return t(180,24,'先看有 Cu²⁺ 的一侧')+
+      atomBadge(51,87,'S','ochre')+rep(2,k=>ionPair(108,62+k*49,'Cu²⁺',blue))+
+      process(134,231,89,'得到 4e⁻')+
+      atomBadge(284,88,'S','ochre')+rep(2,j=>atomBadge(263+42*j,115,'Cu',rawCopper))+
+      t(180,157,'S + 2Cu²⁺ + 4e⁻ → Cu₂S',ink,16)+caption(180,191,'S 得 2e⁻，两个 Cu²⁺ 各得 1e⁻',pine)
+    return t(180,23,'左右相加，先消去重复的物质和电子')+
+    t(32,59,'左',teal)+t(190,59,'S + 2Cu²⁺ + 4e⁻ → Cu₂S',ink,15)+
+    t(32,94,'右',teal)+t(190,94,'Cu₂S + 8NH₃ → S + 2[Cu(NH₃)₄]²⁺ + 4e⁻',ink,14)+
+    l(18,108,342,108,edge,1.5)+
+    t(180,137,'2Cu²⁺ + 8NH₃ → 2[Cu(NH₃)₄]²⁺',edge,15)+
+    arrow(180,145,180,163,teal,2.2)+t(213,158,'÷ 2',pine)+
+    tag(180,190,'Cu²⁺ + 4NH₃ → [Cu(NH₃)₄]²⁺',pine,15,309,fog)
+  },[['把硫、铜两种变价都算进去','左侧每生成 1 mol 硫化亚铜，硫得到 2 mol 电子，另外两份二价铜各得到 1 mol 电子。合计消耗 4 mol 电子，电极 a 是正极。'],['写出右侧再相加','右侧发生 $\\ce{Cu2S + 8NH3 -> S + 2[Cu(NH3)4]^2+ + 4e-}$。两式相加，硫、硫化亚铜和电子全部消去。剩余各项的系数再同除以 2。']],213)
+
+function flowDrum(x,y,dye,wide=50,tall=66){
+    const a=wide/2
+    return crisp(chip(x-a,y,wide,tall,ink,7)+chip(x-a+2,y+3,wide-4,tall-6,clear,5)+
+      chip(x-a+3,y+18,wide-6,tall-21,colors[dye]||dye,4)+
+      r(x-a+6,y+7,3,tall-15,white)+r(x-a+7,y+18,wide-13,2,shade)+
+      r(x+a-9,y+22,5,tall-29,'#78a79d')+r(x-a+4,y+tall-6,wide-8,2,shade)+
+      r(x-8,y-4,16,5,edge)+r(x-5,y+tall-2,10,4,edge))
+  }
+  function feedLoop(x,u,dye,top=70,sign=1){
+    const where=(x+u)/2
+    const path=`M${u} ${top+18}V${top-14}H${x}V${top+82}H${u}V${top+54}`
+    return p(path,edge,7)+p(path,clear,3)+flowDrum(x,top,dye)+
+      o(where,top+82,12,ivory,ink,2)+
+      f(`M${where-6*sign} ${top+75}l${14*sign} 7 ${-14*sign} 7z`,teal)
+  }
+  function sodiumVacancies(x,y,occupied,col='azure',num=3){
+    return rep(num,j=>{
+      const u=x+43*j
+      return strip(u,y,39,8,col)+strip(u,y+46,39,8,col)+
+      (j<occupied?ionPair(u+20,y+27,'Na⁺',teal):o(u+20,y+27,13,white,light,2,'4 3'))
+    })
+  }
+  function chlorine(x,y){
+    return l(x-13,y,x+13,y,edge,3)+rep(2,k=>ball(x-14+k*28,y,11,'jade'))
+  }
+  examFigure('C2022-广东-16','无离子交换膜的双液循环氯流电池，b 极在左、a 极在右',i=>{
+    if(!i)return feedLoop(39,116,'chlorine')+feedLoop(321,244,'water',70,-1)+
+      loadWire(164,256,91,0,'接线端',24)+
+      crisp(r(91,76,179,72,ink)+r(94,80,65,64,'#d3eeae')+r(165,80,93,64,'#c6e8ea'))+
+      strip(157,65,16,85,graphiteTone)+strip(248,70,17,80,'slate')+
+      label(145,53,'b')+label(277,47,'a')+t(126,108,'Cl₂')+t(126,131,'CCl₄',edge,13)+
+      t(210,108,'NaCl')+t(210,131,'溶液',edge,13)+
+      t(180,181,'充电时 a 极嵌入 Na⁺',pine)+t(180,204,'放电时，哪种离子进出溶液？',edge,13)
+    if(i===1)return t(180,23,'只看 a 极的材料')+
+      t(74,56,'NaTi₂(PO₄)₃',edge,14)+t(283,56,'Na₃Ti₂(PO₄)₃',edge,14)+
+      sodiumVacancies(12,77,1)+sodiumVacancies(222,77,3)+
+      arrow(143,91,217,91,teal,2.3)+label(180,80,'充电',pine,13)+
+      arrow(217,121,143,121,rust,2.3)+label(180,142,'放电',brick,13)+
+      caption(180,176,'每个化学式单位放出 2Na⁺ 和 2e⁻',pine)+t(180,201,'每转移 2 mol 电子，a 极减轻 46 g',edge,13)
+    return t(180,24,'放电时，盐溶液同时得到阴、阳离子')+
+      beaker(109,59,143,97,.8,'water','',false)+strip(84,49,19,108,graphiteTone)+strip(259,49,19,108,'slate')+
+      t(90,41,'b · 正极',brick)+t(270,41,'a · 负极',pine)+chlorine(43,99)+t(43,134,'Cl₂')+
+      sodiumVacancies(297,76,1,'azure',1)+rep(2,k=>ionPair(162,95+37*k,'Cl⁻',blue)+ionPair(201,95+37*k,'Na⁺',teal)+
+        arrow(99,95+37*k,140,95+37*k,blue,2.2)+arrow(262,95+37*k,221,95+37*k,teal,2.2))+
+      t(180,190,'NaCl 浓度增大',pine,16)
+  },[['把题给反应倒过来','放电时 $\\ce{Na3Ti2(PO4)3 -> NaTi2(PO4)3 + 2Na+ + 2e-}$。钠离子进入溶液。示意图按化学式数钠离子，不代表实际的晶体结构。'],['两极的离子合起来看','b 极放电时 $\\ce{Cl2 + 2e- -> 2Cl-}$，两种离子都增多。反过来，充电每产生 1 mol 氯气，a 极嵌入 2 mol 钠离子，增重 $2\\times 23=46\\,\\mathrm g$。']],222)
+  function polymerSites(x,y,charged){
+    return chip(x-38,y-41,77,82,ice)+
+      rep(2,j=>{
+        const k=y-18+37*j
+        return bond(x-35,k,x-18,k,charged?1:2,edge,4,2)+species(x-10,k,charged?'N⁻':'N',ink)+
+          l(x-11,k-8,x-11,k-16,edge,1.85)+
+          (charged?ionPair(x+21,k,'K⁺',teal):o(x+22,k,12,clear,light,1.3))
+      })
+  }
+  examFigure('C2022-福建-9','含氮有机电极的重复单元，放电和接触空气时的两种状态',i=>{
+    if(!i)return t(180,23,'只追踪两个含氮位点 · 简图')+polymerSites(62,97,false)+polymerSites(298,97,true)+
+      arrow(113,80,249,80,teal,2.4)+t(180,68,'放电 · K⁺',pine)+
+      arrow(249,115,113,115,rust,2.4)+t(180,140,'自充电 · O₂',brick)+
+      t(180,175,'电解质含 KOH 和乙酸锌',edge)+
+      t(180,200,'接触空气，无需外接电源',edge,13)
+    if(i===1)return t(180,24,'自充电时，含氮位点交出电子')+
+      polymerSites(65,95,true)+fuelAtoms(286,62,'O')+t(285,97,'氧气',brick)+
+      rep(2,k=>ionPair(176,111+k*36,'K⁺',teal)+arrow(111,98+k*36,155,111+k*36,teal,2.2))+
+      arrow(112,61,248,61,rust,2.6)+label(180,52,'e⁻',brick)+
+      arrow(286,105,286,125,teal,2.4)+t(286,149,'OH⁻',blue,16)+
+      caption(180,192,'O₂ + 2H₂O + 4e⁻ → 4OH⁻',pine)
+    return t(180,25,'放电时，K⁺ 进入正极材料')+
+      ionPair(59,89,'K⁺',teal)+t(58,124,'0.02 mol',pine)+
+      process(91,212,89,'与电子等量')+polymerSites(274,98,true)+
+      t(180,164,'Δm = 0.02 mol × 39 g/mol',edge,15)+
+      tag(180,196,'正极增重 0.78 g',pine,15,173,fog)
+  },[['对照左右两种状态','自充电时，钾离子离开有机正极材料，氧气接受电子，与水反应生成氢氧根。判断的是有机电极的化学再生，不需要假定有外接电源。'],['对放电方向单独计量','放电时，图中每个重复单元接收两个电子的同时结合两个钾离子。通过 0.02 mol 电子对应 0.02 mol 钾离子，正极增重 0.78 g。']],218)
+  examFigure('C2022-辽宁-14','整理版所列钠钛磷酸盐和氯气的反应粒子，装置原图缺失',i=>{
+    if(!i)return tag(180,24,'题源缺图 · 按所列物质研读',edge,14,269,ice)+
+      split(180,47,101)+sodiumVacancies(29,62,3)+chlorine(270,90)+
+      t(92,143,'Na₃Ti₂(PO₄)₃')+t(270,143,'Cl₂')+
+      t(180,184,'放电时，检查电子出现在等号哪一侧',pine,13)
+    if(i===1)return t(180,24,'负极氧化 · 对照两种固体的化学式')+
+      sodiumVacancies(18,54,3)+sodiumVacancies(213,54,1)+arrow(152,81,204,81,teal,2.4)+
+      t(79,133,'Na₃Ti₂(PO₄)₃')+t(278,133,'NaTi₂(PO₄)₃')+
+      rep(2,n=>ionPair(111+n*36,173,'Na⁺',teal)+ball(215+21*n,173,7,'ochre'))+t(272,178,'2e⁻',brick)
+    return t(180,23,'正极还原 · 氯气被消耗')+chlorine(69,86)+
+      process(114,227,86,'得到 2e⁻')+
+      rep(2,n=>ionPair(258+n*43,86,'Cl⁻',blue))+
+      t(180,132,'Cl₂ + 2e⁻ → 2Cl⁻',ink,16)+
+      tag(180,178,'每转移 1 mol 电子，消耗 0.5 mol Cl₂',pine,14,306,fog)
+  },[['先核对负极','钠钛磷酸盐脱出两个钠离子，同时失去两个电子。$\\ce{Na3Ti2(PO4)3 -> NaTi2(PO4)3 + 2Na+ + 2e-}$。固体中的钛由 +3 价变为 +4 价。'],['分清消耗和吸收','按氯气在正极被还原的模型，放电消耗原先储存的氯气。每转移 1 mol 电子消耗 0.5 mol 氯气。原图缺失，本图只复核反应关系。']],208)
 })()

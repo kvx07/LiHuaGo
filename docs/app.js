@@ -76,8 +76,8 @@ function btn(label, act, cls = 'btn', attrs = '') {
 const action = (label, act, k = 'arrow') => btn(label + icon(k, 17), act, 'btn primary')
 const navs = [
   ['home', '学习台'],
-  ['course', '关卡地图'],
-  ['exams', '真题库'],
+  ['course', '课程'],
+  ['exams', '练习'],
   ['lab', '实验室'],
   ['review', '复习'],
   ['errors', '错题本'],
@@ -96,7 +96,7 @@ function toast(msg) {
 function jump(p, replace = false) {
   const hash = '#/' + p
   if (replace) history.replaceState(null, '', hash)
-  else if (location.hash !== hash) history.pushState(null, '', hash)
+  else if (location.hash !== hash) history.pushState(flowHistory(p), '', hash)
   render()
 }
 function pop(title, body) {
@@ -183,6 +183,7 @@ function render(scroll = true) {
     ) + ' · 理化岛'
   const logo =
     '<a href="#/home" class="logo" aria-label="理化岛"><span class="port-light" aria-hidden="true"><img src="mark.svg" width="36" height="36" alt=""><i></i></span><span>理化岛</span></a>'
+  setShore()
   $('mast').innerHTML =
     route === 'quest' && islandMissions[target]
       ? tripMast(logo, bySkill[target])
@@ -231,7 +232,10 @@ function render(scroll = true) {
     '</div>'
   offline.indicate()
   $('app').className = 'wrap ' + route
+  const token = viewToken
   pages[route](...args)
+  if (token !== viewToken) return
+  flowAttach()
   if (scroll) {
     window.scrollTo(0, 0)
     $('app').focus({ preventScroll: true })

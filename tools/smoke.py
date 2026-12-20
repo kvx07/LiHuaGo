@@ -92,6 +92,9 @@ def run(browser, url):
     go('course')
     page.fill('#search','电偏转')
     act('learn:P10-3')
+    assert js("route === 'quest' && args[0]==='P10-3' && args[1]==='6'")
+    # Old saved lesson groups are still resumable, including during import.
+    js("start(bySkill['P10-3'].qs,'lesson',bySkill['P10-3'].name)")
     act('item:3')
     page.fill('#answer','先画图')
     act('submit')

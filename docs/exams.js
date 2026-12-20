@@ -303,7 +303,7 @@ pages.exams = (sub, id, which) => {
       'surface exam-gateway'
     )
   $('app').innerHTML = `
-   ${title(subjects[ss()] + '真题库', group, btn(icon('chart', 16) + '统计口径', 'examMethod', 'text'))}
+   ${title(subjects[ss()] + '练习与真题', group, '<div class="actions">' + btn(icon('pen', 16) + '今日短练', 'go:log/' + ss() + '/daily', 'btn') + btn('按考点练', 'go:course/current', 'text') + btn(icon('chart', 16) + '统计口径', 'examMethod', 'text') + '</div>')}
    <div class="exam-doors">
     ${gateway('pencil', '原卷实战', '按卷作答 · 核对选项', sheetAct(''))}
     ${comparisonList().length ? gateway('book', '真题对读', '比较条件 · 迁移应用', 'go:pairs/' + ss()) : ''}

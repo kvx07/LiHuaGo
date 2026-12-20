@@ -12378,7 +12378,7 @@
     ],
     207
   )
-  function syringe(x, y, h = 58, shift = 0, stand = true) {
+  function syringe(x, y, h = 58, shift = 0, stand = true, open = stand) {
     return g(
       x,
       y,
@@ -12394,6 +12394,12 @@
             [-21, 0],
             [-4, 0],
             [-4, 10],
+          ],
+          edge,
+          2.1
+        ) +
+        wire(
+          [
             [4, 10],
             [4, 0],
             [21, 0],
@@ -12402,6 +12408,7 @@
           edge,
           2.1
         ) +
+        (open ? '' : l(-4, 10, 4, 10, edge, 2.1)) +
         panel(-5, -h - 71, 10, 64, 'slate') +
         panel(-21, -h - 10, 42, 10, 'slate') +
         rep(19, (j) => l(-20, -5 - j * 5, -(j % 5 ? 15 : 9), -5 - j * 5, edge, 1.4)) +
@@ -13559,5 +13566,2170 @@
       ],
     ],
     237
+  )
+
+  examFigure(
+    'P2024-江苏-13',
+    '带观测台的密闭容器移到月球，体积保持不变，内部气温降低',
+    (i) => {
+      if (i === 2)
+        return (
+          panel(68, 114, 205, 28, 'slate') +
+          panel(91, 142, 16, 35, 'slate') +
+          panel(232, 142, 16, 35, 'slate') +
+          rep(4, (j) => arrow(91 + j * 53, 112, 91 + j * 53, 65, teal, 2.7)) +
+          label(173, 44, '观测台对气体的压力', teal) +
+          t(170, 133, '0.06 m²', white, 15) +
+          label(173, 174, 'F = pS', edge, 17) +
+          note('取观测台与气体接触的一面，压力垂直于台面', i, 213)
+        )
+      if (i === 1) {
+        const { axes, X, Y, pos, mark, lineAt, trace } = chart({
+          x: 57,
+          w: 219,
+          h: 124,
+          y: 108,
+          bottom: 0,
+          hi: 340,
+          top: 117,
+          xt: [240, 300],
+          yt: [80, 100],
+          vLabel: 'p/kPa',
+          hLabel: 'T/K',
+        })
+        return (
+          axes +
+          trace((T) => T / 3, 0, 320, blue) +
+          lineAt(0, 80, 240, 80) +
+          lineAt(0, 100, 300, 100) +
+          [240, 300].map((v) => lineAt(v, 0, v, v / 3) + mark(v, v / 3, v === 300 ? brick : teal)).join('') +
+          arrow(...pos(287, 287 / 3), ...pos(257, 257 / 3), teal, 2.4) +
+          label(133, 33, '容器密闭且等容', edge) +
+          note('外部是真空，密封气体仍有压强', i, 213)
+        )
+      }
+      return (
+        globe(63, 51, 31) +
+        globe(302, 52, 24, true) +
+        arrow(111, 49, 255, 49, teal, 2.4) +
+        [0, 1]
+          .map((j) => {
+            const x = 20 + j * 181
+            return (
+              gasBox(x, 97, 136, 76, { hide: true }) +
+              panel(x + 21, 147, 94, 12, 'slate') +
+              panel(x + 57, 159, 23, 14, 'slate') +
+              label(x + 68, 119, j ? '240 K' : '300 K', j ? blue : brick) +
+              label(x + 68, 139, j ? '密闭容器' : '100 kPa', edge, 13)
+            )
+          })
+          .join('') +
+        label(181, 34, '移至月球', teal) +
+        note('观测台面积为 0.06 m²，气体体积不变', i, 213)
+      )
+    },
+    [
+      [
+        '先求月球上的内压',
+        String.raw`容器密闭，气体体积不变。$p_2=p_1T_2/T_1=10^5\times240/300=8\times10^4\ \mathrm{Pa}$。`,
+      ],
+      [
+        '从压强算压力',
+        String.raw`气体对台面的压力大小为 $p_2S$。由牛顿第三定律，观测台对气体的压力大小相等，$F=8\times10^4\times0.06=4800\ \mathrm N$。`,
+      ],
+    ],
+    226
+  )
+  function solidFlask(x, y, h) {
+    return g(
+      x,
+      y,
+      o(0, 0, 44, ice, ink, 2.4) +
+        r(-8, -44 - h, 16, 49 + h, ice) +
+        l(-9, -130, -9, -42, edge, 2.3) +
+        l(9, -130, 9, -42, edge, 2.3) +
+        panel(-10, -54 - h, 20, 12, 'slate') +
+        poly(
+          [
+            [-26, 24],
+            [-24, 11],
+            [-11, 1],
+            [3, 6],
+            [10, -2],
+            [24, 11],
+            [26, 24],
+            [13, 39],
+            [-8, 42],
+            [-19, 35],
+            [-26, 24],
+          ],
+          rust,
+          2,
+          honey
+        ) +
+        area(
+          [
+            [-21, 21],
+            [-8, 11],
+            [7, 16],
+            [1, 22],
+          ],
+          ivory
+        )
+    )
+  }
+  examFigure(
+    'P2024-浙江（6月）-17',
+    '容器内放有一块不规则固体，玻璃管中活塞封住气体，受热后上移',
+    (i) => {
+      if (i === 1)
+        return (
+          panel(91, 94, 109, 16, 'slate') +
+          l(87, 22, 87, 185, edge, 3) +
+          l(204, 22, 204, 185, edge, 3) +
+          vec(118, 41, 118, 91, 'p₀S', 142, 58, edge) +
+          vec(182, 75, 182, 91, 'mg', 183, 47, brick) +
+          vec(145, 179, 145, 113, 'pS', 172, 150, blue) +
+          label(272, 28, '力示意图', edge) +
+          label(277, 66, '缓慢移动', edge) +
+          label(277, 104, '压强不变', teal) +
+          label(278, 154, '体积增大', blue) +
+          note('分子总数不变，每单位体积内的分子数减少', i, 222)
+        )
+      if (i === 3) {
+        const w = 286,
+          q = (10.3 / 14.4) * w
+        return (
+          brace(36, 64, 322, '吸热 14.4 J', teal, -19) +
+          r(36, 85, q, 45, fog) +
+          r(36 + q, 85, w - q, 45, warm) +
+          l(36 + q, 85, 36 + q, 130, ink, 1.8) +
+          label(36 + q / 2, 113, '内能增加 10.3 J', teal) +
+          label(36 + (w + q) / 2, 113, '4.1 J', brick) +
+          label(278, 155, '对外做功', brick) +
+          label(179, 185, '体积增加 4 × 10⁻⁵ m³', edge) +
+          note('加热时，气体需要克服大气压力和活塞重力', i, 222)
+        )
+      }
+      return (
+        [0, 1]
+          .map((j) => {
+            const x = 69 + j * 174,
+              h = j ? 60 : 40
+            return (
+              solidFlask(x, 155, h) +
+              dim(x + 24, 112 - h, x + 24, 112, teal) +
+              label(x + 59, 116 - h / 2, i ? (j ? '120 cm³' : '80 cm³') : j ? '0.3 m' : '0.2 m', teal, 13) +
+              label(x - 29, 23, j ? '350 K' : '300 K', j ? brick : blue) +
+              label(x, 178, i ? 'V' : '固体', ink, 13)
+            )
+          })
+          .join('') +
+        (i
+          ? label(155, 136, '余下空隙', edge, 13)
+          : arrow(107, 49, 202, 49, brick, 2.4) + label(154, 34, '加热', brick)) +
+        note(i ? '两态中，容器留下的空隙相同' : '容器容积 200 cm³，管内截面积 4 cm²', i, 222)
+      )
+    },
+    [
+      [
+        '活塞受力定压强',
+        String.raw`缓慢上移时近似平衡，$p=p_0+mg/S=1.025\times10^5\ \mathrm{Pa}$。器壁单位面积受力不变，气体体积增大，分子数密度变小。`,
+      ],
+      [
+        '总容积要扣除固体',
+        String.raw`用立方厘米计，容器内空隙为 $200-V$，管内气体体积由 80 增至 120。等压时 $\dfrac{280-V}{300}=\dfrac{320-V}{350}$，解得 $V=40\ \mathrm{cm^3}=4\times10^{-5}\ \mathrm{m^3}$。`,
+      ],
+      [
+        '热量分作两部分',
+        String.raw`体积增量 $\Delta V=S(l_2-l_1)=4.0\times10^{-5}\ \mathrm{m^3}$。取 $g=10\ \mathrm{m/s^2}$，气体做功 $p\Delta V=4.1\ \mathrm J$，故 $Q=\Delta U+p\Delta V=14.4\ \mathrm J$。`,
+      ],
+    ],
+    235
+  )
+  function canThermometer(x, y, length) {
+    return g(
+      x,
+      y,
+      r(-126, -41, 109, 82, mint) +
+        ellipse(-126, 0, 14, 41, mint, edge, 2.4) +
+        r(-124, -40, 105, 80, mint) +
+        l(-126, -41, -18, -41, edge, 2.3) +
+        l(-126, 41, -18, 41, edge, 2.3) +
+        p('M-106 39Q-94 -13 -57 -40M-68 40Q-55 -14 -20 -38', teal, 4.1) +
+        ellipse(-17, 0, 17, 41, line, edge, 2.2) +
+        ellipse(-17, 0, 13, 35, ivory, edge, 1.3) +
+        r(-17, 0, 17, 13, ice) +
+        r(0, 0, length, 13, ice) +
+        l(-17, 0, 139, 0, ink, 2) +
+        l(-17, 13, 139, 13, ink, 2) +
+        r(length - 3, 0.6, 6, 11.8, orange) +
+        l(length - 3, 1, length - 3, 12, rust, 1.7)
+    )
+  }
+  examFigure(
+    'P2024-海南-7',
+    '水平吸管和易拉罐密封相连，初始油柱在罐外吸管的中点',
+    (i) => {
+      if (i === 2) {
+        const temp = (h) => (300 * (330 + 0.5 * h)) / 335 - 273
+        const { axes, trace, mark, lineAt } = chart({
+          x: 61,
+          w: 202,
+          h: 122,
+          y: 97,
+          bottom: 21,
+          top: 33,
+          hi: 21,
+          base: 21,
+          vLabel: 't/℃',
+          hLabel: 'l/cm',
+          xt: [0, 10, 20],
+          yt: [[temp(0), '22.5'], 27, [temp(20), '31.5']],
+        })
+        return (
+          axes +
+          trace(temp, 0, 20, teal) +
+          [0, 10, 20]
+            .map(
+              (q) => lineAt(0, temp(q), q, temp(q)) + lineAt(q, 21, q, temp(q)) + mark(q, temp(q), teal, 4)
+            )
+            .join('') +
+          label(160, 28, '刻度均匀', teal) +
+          label(179, 193, '油柱到罐口和管端时达到两端读数', edge, 13) +
+          note('温度变化量与油柱移动的距离成正比', i, 217)
+        )
+      }
+      const length = i ? 139 : 69.5
+      return (
+        canThermometer(166, 101, length) +
+        brace(166, 63, 305, '20 cm', edge, -12) +
+        label(89, 107, '330 cm³', ink) +
+        (i
+          ? label(238, 145, '管内 10 cm³', blue) +
+            label(291, 91, '油柱', rust) +
+            label(176, 180, '总气体体积 340 cm³', teal)
+          : brace(166, 128, 235.5, '10 cm', blue, 18) +
+            label(239, 95, '油柱', rust) +
+            label(176, 184, '截面积 0.5 cm²，初温 27 ℃', edge)) +
+        note(i ? '油柱恰好到达管端，对应最高可测温度' : '长度从罐口向外量，不计油柱本身的长度', i, 217)
+      )
+    },
+    [
+      [
+        '把罐内气体也算上',
+        String.raw`设油柱距罐口 $l$ 厘米。总气体体积为 $(330+0.5l)\ \mathrm{cm^3}$。初态为 335 cm³，油柱到管端时为 340 cm³。`,
+      ],
+      [
+        '用等压关系定量程',
+        '压强不变，$T=300(330+0.5l)/335$。从 $l=0$ 到 20 cm，温度约为 22.5 ℃ 到 31.5 ℃，刻度均匀。若等温慢慢拉出薄吸管，罐外气柱长度不变。',
+      ],
+    ],
+    230
+  )
+  function lightBalloon(x, y, R = 54) {
+    return g(
+      x,
+      y,
+      ellipse(0, 0, R, R * 0.94, ice, blue, 2.4) +
+        arc(-4, 0, R * 0.76, -152, -108, white, 5) +
+        area(
+          [
+            [-9, -R * 0.89],
+            [0, -R * 1.13],
+            [9, -R * 0.89],
+          ],
+          teal
+        ) +
+        panel(-8, -R * 0.89 - 5, 16, 9, 'jade')
+    )
+  }
+  examFigure(
+    'P2024-湖南-13',
+    '充气的薄壁气球放在电子天平上，天平示数略大于气球本身的质量',
+    (i) => {
+      if (i === 1)
+        return (
+          lightBalloon(90, 104, 48) +
+          lightBalloon(265, 104, 63) +
+          label(90, 108, 'p，V', blue, 16) +
+          label(265, 108, 'p₀，V₀', blue, 16) +
+          arrow(144, 103, 195, 103, teal) +
+          label(170, 75, '等温', teal) +
+          label(181, 186, '同一份气体，折算到大气压', edge) +
+          note('与环境等温时，可用空气密度 ρ₀ 计算质量', i, 218)
+        )
+      if (i === 2)
+        return (
+          lightBalloon(89, 97, 49) +
+          panel(25, 143, 130, 12, 'slate') +
+          panel(43, 155, 94, 35, 'slate') +
+          r(51, 161, 78, 23, ivory) +
+          label(90, 177, '8.66 g', teal) +
+          dash(211, 103, 279, 103, edge) +
+          pin(245, 103, edge, 4.6) +
+          vec(211, 103, 211, 65, '浮力', 211, 51, teal) +
+          vec(245, 108, 245, 196, '总重', 282, 184, brick) +
+          vec(279, 103, 279, 53, '支持力', 279, 39, blue) +
+          label(88, 27, '气球整体受力', edge) +
+          note('天平示数受浮力影响，不能直接当作总质量', i, 218)
+        )
+      if (i === 3) {
+        const w = 270
+        return (
+          brace(44, 50, 44 + w, '(p − p₀)V = 20 J', teal, -18) +
+          r(44, 71, w * 0.1, 44, warm) +
+          r(44 + w * 0.1, 71, w * 0.9, 44, fog) +
+          l(44 + w * 0.1, 71, 44 + w * 0.1, 115, edge, 2) +
+          label(191, 98, '18 J', teal, 16) +
+          dim(44, 131, 71, 131, brick) +
+          label(56, 156, '2 J', brick) +
+          label(196, 144, '占总量的 9/10', teal) +
+          label(180, 184, '无张力时的最大容积占 V 的 1/10', edge, 13) +
+          note('两式相除，消去同一个压强差', i, 218)
+        )
+      }
+      return (
+        lightBalloon(123, 82, 62) +
+        panel(36, 139, 175, 14, 'slate') +
+        panel(54, 151, 138, 43, 'slate') +
+        r(72, 160, 100, 25, ivory) +
+        label(123, 177, '8.66 g', teal, 15) +
+        label(121, 88, 'p，V', blue, 16) +
+        label(270, 55, '球皮质量', edge) +
+        label(270, 84, '8.40 g', edge, 16) +
+        label(273, 136, '需考虑浮力', blue) +
+        note('已知气球的压强差与体积满足题给关系', i, 218)
+      )
+    },
+    [
+      [
+        '把球内空气折算到常压',
+        String.raw`等温时 $pV=p_0V_0$，所以 $V_0=pV/p_0$。按球内外空气温度相同处理，球内空气质量就是 $\rho_0V_0$。`,
+      ],
+      [
+        '扣掉排开空气的质量',
+        String.raw`平衡时 $mg+\rho_0Vg=(m_0+\rho_0V_0)g$，所以 $V_0-V=(m-m_0)/\rho_0=2.0\times10^{-4}\ \mathrm{m^3}$。代入可得 $(p-p_0)V=p_0(V_0-V)=20\ \mathrm J$。`,
+      ],
+      [
+        '联立气球的特性关系',
+        String.raw`题给 $(p-p_0)(V-V_{B0})=18\ \mathrm J$。两式相除，$1-V_{B0}/V=18/20$。所以 $V=10V_{B0}=5.0\times10^{-3}\ \mathrm{m^3}$。`,
+      ],
+    ],
+    231
+  )
+
+  examFigure(
+    'P2024-福建-9',
+    '轮胎从夜间到中午升温，气体的质量和体积都不变',
+    (i) => {
+      if (i === 1)
+        return (
+          [290, 300]
+            .map((v, j) => {
+              const x = 48 + 149 * j
+              return (
+                r(x, 171 - v * 0.4, 98, v * 0.4, j ? warm : ice) +
+                wire(
+                  [
+                    [x, 171],
+                    [x, 171 - v * 0.4],
+                    [x + 98, 171 - v * 0.4],
+                    [x + 98, 171],
+                  ],
+                  j ? brick : blue,
+                  2.1
+                ) +
+                label(x + 49, 33, v + ' K', j ? brick : blue) +
+                label(x + 49, 117, j ? '3.0 atm' : '2.9 atm', edge, 15)
+              )
+            })
+            .join('') +
+          l(27, 171, 316, 171, ink, 2.3) +
+          dash(145, 55, 302, 55, blue) +
+          label(176, 193, '图中 atm 表示标准大气压', edge, 13) +
+          note('同体积下，压强与热力学温度成正比', i, 218)
+        )
+      if (i === 2)
+        return (
+          gasBox(47, 45, 153, 122, { moving: true, scale: 1.23, fill: warm, hot: true }) +
+          label(123, 29, '中午的胎内气体', edge) +
+          label(275, 77, '平均动能增大', brick) +
+          arrow(276, 91, 276, 125, teal, 2.5) +
+          label(275, 151, '内能增大', teal) +
+          note('比较内能时，题中的气体质量保持不变', i, 218)
+        )
+      return (
+        wheel(86, 97, true) +
+        wheel(271, 97, false) +
+        arrow(146, 72, 214, 72, brick, 2.4) +
+        label(85, 21, '夜间 17 ℃', blue) +
+        label(265, 21, '中午 27 ℃', brick) +
+        label(83, 183, '2.9 个标准大气压', edge, 13) +
+        label(266, 183, '未漏气', edge) +
+        note('胎内气体温度与环境温度相同', i, 218)
+      )
+    },
+    [
+      [
+        '把摄氏温度换算成开尔文',
+        String.raw`夜间 $T_1=290\ \mathrm K$，中午 $T_2=300\ \mathrm K$。由等容关系 $p_2=p_1T_2/T_1$，得 $p_2=2.9\times300/290=3.0$ 个标准大气压。`,
+      ],
+      [
+        '由温度判断内能',
+        '同一份理想气体的内能只随温度变化。中午温度更高，气体分子热运动平均动能更大，内能也更大。',
+      ],
+    ],
+    231
+  )
+  function waterRocket(x, y) {
+    return g(
+      x,
+      y,
+      panel(-59, -8, 11, 157, 'slate') +
+        panel(48, -8, 11, 157, 'slate') +
+        r(-31, 0, 62, 60, ivory) +
+        r(-31, 60, 62, 52, ice) +
+        area(
+          [
+            [-31, 112],
+            [31, 112],
+            [7, 144],
+            [-7, 144],
+          ],
+          ice
+        ) +
+        wire(
+          [
+            [-7, 144],
+            [-31, 112],
+            [-31, 0],
+            [31, 0],
+            [31, 112],
+            [7, 144],
+          ],
+          ink,
+          2.2
+        ) +
+        surface(-31, 60, 62) +
+        panel(-16, 141, 32, 9, 'slate') +
+        panel(-6, 147, 12, 12, 'slate') +
+        panel(-20, -17, 10, 17, 'slate') +
+        tinyValve(-15, -13, false, true) +
+        panel(10, -17, 8, 16, 'slate') +
+        o(14, -22, 14, ivory, edge, 2.6) +
+        pointer(14, -22, 9, -115, brick, 1.9) +
+        panel(-58, 101, 116, 8, 'slate') +
+        panel(-58, -6, 116, 8, 'slate')
+    )
+  }
+  examFigure(
+    'P2024-贵州-13',
+    '固定容器下部盛水，上部封有空气，先充气，再打开下端的喷水口',
+    (i) => {
+      if (i === 1)
+        return (
+          brace(42, 49, 314, '全部折算到室温和 p₀', edge, -19) +
+          rep(
+            4,
+            (j) =>
+              r(42 + j * 68, 70, 67, 55, j ? fog : ice) + label(75 + j * 68, 102, 'V₀', j ? teal : blue, 16)
+          ) +
+          brace(42, 137, 109, '原有', blue) +
+          brace(110, 137, 314, '新充入', teal) +
+          label(180, 191, '充气后总量相当于 4V₀', edge) +
+          note('先扣掉容器中原有的空气', i, 224)
+        )
+      if (i === 0)
+        return (
+          waterRocket(111, 47) +
+          label(111, 82, '空气', edge) +
+          label(111, 135, '水', blue) +
+          label(37, 32, 'A 充气', edge, 13) +
+          l(64, 29, 86, 32, edge, 1.4) +
+          label(242, 32, 'B 气压计', edge) +
+          l(140, 23, 203, 25, edge, 1.4) +
+          label(260, 95, '充气前 p₀、V₀', teal) +
+          label(260, 129, '充气后 4p₀', teal) +
+          label(260, 185, 'C 喷水', edge) +
+          l(120, 199, 222, 183, edge, 1.5) +
+          note('充气时保持等温，喷水时只有水流出', i, 224)
+        )
+      const { axes, trace, pos, mark, lineAt, X, Y } = chart({
+        x: 55,
+        w: 220,
+        y: 105,
+        h: 134,
+        hi: 3,
+        top: 4.4,
+        bottom: 0,
+        vLabel: 'p',
+        hLabel: 'V',
+        xt: [
+          [1, 'V₀'],
+          [2.57, 'V₁'],
+        ],
+        yt: [
+          [4, '4p₀'],
+          [4 / Math.pow(2.57, 1.08), 'p₁'],
+        ],
+      })
+      // 两条曲线只表示与题图一致的相对高低，实线没有指定具体过程方程。
+      const actual = (v) => 4 / Math.pow(v, 1.08),
+        adi = (v) => 4 / Math.pow(v, 1.4)
+      const a = 2.57
+      const part = (fn) =>
+        Array.from({ length: 49 }, (_, j) => {
+          const u = 1 + (j * (a - 1)) / 48
+          return pos(u, fn(u))
+        })
+      return (
+        (i === 3 ? area([...part(actual), ...part(adi).reverse()], warm) : '') +
+        axes +
+        trace(actual, 1, a, teal, 2.65) +
+        trace(adi, 1, a, blue, 2, 80, '5 4') +
+        lineAt(0, 4, 1, 4) +
+        lineAt(1, 0, 1, 4) +
+        lineAt(0, actual(a), a, actual(a)) +
+        lineAt(a, 0, a, actual(a)) +
+        mark(1, 4, teal, 4) +
+        mark(a, actual(a), teal, 4) +
+        mark(a, adi(a), blue, 4) +
+        label(X(1) + 17, Y(4) - 7, 'M', edge, 15) +
+        label(X(a) + 17, Y(actual(a)) - 5, 'N', teal, 15) +
+        label(X(a) + 17, Y(adi(a)) + 15, 'N′', blue, 15) +
+        (i === 3
+          ? label(243, 41, '实际做功更多', brick) +
+            l(237, 52, 198, 117, brick, 1.6) +
+            label(104, 154, '绝热', blue)
+          : label(240, 39, '实线为实际过程', teal) + label(230, 69, '虚线为绝热过程', blue)) +
+        note(i === 3 ? 'N 比 N′ 温度高，且实际对外做功更多' : '在 M 和 N 两点分别读出压强与体积', i, 224)
+      )
+    },
+    [
+      [
+        '区分总量和充入量',
+        '充气前后温度、容器内气体体积相同，压强变为原来的 4 倍。折算到初始压强 $p_0$，气体总体积为 $4V_0$，充入了 $3V_0$。',
+      ],
+      [
+        '喷水时再比较温度',
+        String.raw`喷水时气体质量不变。由 $pV/T$ 不变，得到 $\dfrac{T_N}{T_M}=\dfrac{p_1V_1}{4p_0V_0}$。`,
+      ],
+      [
+        '借绝热线判断吸放热',
+        String.raw`实际曲线在绝热曲线上方，阴影是多做的功。末态体积相同，N 比 N′ 压强大，内能也较大。按 $Q=\Delta U+W$，实际吸热量大于绝热过程的零，所以吸热。`,
+      ],
+    ],
+    237
+  )
+  function bulbTube(x, y, level, surfaceY) {
+    return g(
+      x,
+      y,
+      r(-64, surfaceY, 128, 187 - surfaceY, ice) +
+        surface(-64, surfaceY, 128) +
+        wire(
+          [
+            [-65, 118],
+            [-65, 187],
+            [65, 187],
+            [65, 118],
+          ],
+          edge
+        ) +
+        o(0, 38, 32, ivory, ink, 2.3) +
+        r(-7, 66, 14, level - 66, ivory) +
+        r(-7, level, 14, 173 - level, sea) +
+        l(-8, 69, -8, 173, ink, 2.2) +
+        l(8, 69, 8, 173, ink, 2.2) +
+        l(-7, level, 7, level, blue, 2.2) +
+        rep(9, (j) => l(11, 74 + j * 8, j % 2 ? 16 : 22, 74 + j * 8, edge, 1.5))
+    )
+  }
+  examFigure(
+    'P2025-云南-9',
+    '玻璃泡连接一根插入水槽的细管，管内液面高于槽中水面，细管体积可忽略',
+    (i) => {
+      const level = [97, 79, 114][i],
+        water = i === 2 ? 161 : 144
+      return (
+        bulbTube(125, 6, level, water) +
+        dim(171, level + 6, 171, water + 6, teal) +
+        label(157, (level + water) / 2 + 11, 'h', teal, 16) +
+        (i === 1
+          ? dash(70, 103, 117, 103, blue) +
+            arrow(90, 103, 90, 85, blue, 2.4) +
+            label(125, 49, '降温', blue) +
+            label(262, 69, '泡内压强减小', blue) +
+            label(272, 112, '高度差增大', teal)
+          : i === 2
+            ? dash(67, 150, 194, 150, edge) +
+              dash(66, 103, 117, 103, edge) +
+              arrow(87, 103, 87, 120, blue, 2.2) +
+              arrow(218, 150, 218, 167, blue, 2.2) +
+              label(125, 49, '等温', edge) +
+              label(263, 87, '高度差不变', teal) +
+              label(275, 130, '两液面同降', blue)
+            : label(125, 49, 'a', edge, 17) +
+              label(100, 110, 'b', edge, 17) +
+              label(252, 37, '硬质玻璃泡', edge) +
+              l(161, 47, 201, 34, edge, 1.5) +
+              label(268, 101, '管内液面', blue) +
+              l(184, 102, 221, 99, blue, 1.5) +
+              label(265, 157, '水槽液面', blue)) +
+        note(
+          [
+            '保持大气压不变，按管内液面位置读温度',
+            '水柱上升，说明温度降低',
+            '蒸发后管内液面下降，按原刻度读数偏高',
+          ][i],
+          i,
+          216
+        )
+      )
+    },
+    [
+      [
+        '先找温度和高度差的关系',
+        String.raw`忽略管内气体体积，可按等容处理。降温使泡内压强 $p$ 减小，由 $p=p_0-\rho gh$ 知 $h$ 增大。槽中水位不变时，管内液面升高。`,
+      ],
+      [
+        '扣除水槽本身的变化',
+        '温度不变时，压强差不变，$h$ 也不变。如果蒸发使槽内水面降低，管内液面会随之同幅度下降。原刻度上低处对应高温，读数偏高。',
+      ],
+    ],
+    229
+  )
+
+  function castingChambers(i) {
+    // 按题干给出的 h₁ 和 h₂ 记号。竖直方向每米 350，横向为装置示意。
+    const z = 350,
+      above = i === 1 ? 0.2 : i === 2 ? 0.04 : 0
+    const upper = 93 - above * z,
+      lower = 145.5 + (above * z) / 4,
+      metal = orange
+    return (
+      r(77, 23, 98, 70, ice) +
+      r(32, 101, 189, lower - 101, ice) +
+      r(32, lower, 189, 198 - lower, metal) +
+      wire(
+        [
+          [121, 23],
+          [77, 23],
+          [77, 93],
+          [121, 93],
+          [121, 185],
+        ],
+        edge,
+        3.5
+      ) +
+      wire(
+        [
+          [131, 185],
+          [131, 93],
+          [175, 93],
+          [175, 23],
+          [131, 23],
+        ],
+        edge,
+        3.5
+      ) +
+      wire(
+        [
+          [45, 88],
+          [45, 101],
+          [32, 101],
+          [32, 198],
+          [221, 198],
+          [221, 101],
+          [55, 101],
+          [55, 88],
+        ],
+        edge
+      ) +
+      r(122, above ? upper : lower, 8, 184 - (above ? upper : lower), metal) +
+      (above ? r(79, upper, 94, 93 - upper, metal) + dash(32, 145.5, 222, 145.5, rust) : '') +
+      l(33, lower, 120, lower, rust, 1.6) +
+      l(133, lower, 220, lower, rust, 1.6) +
+      (i === 2
+        ? panel(117, 17, 18, 12, 'clay')
+        : l(121, 23, 121, 9, edge, 2.4) + l(131, 23, 131, 9, edge, 2.4)) +
+      (i ? arrow(50, 58, 50, 86, teal, 2.3) : '')
+    )
+  }
+  examFigure(
+    'P2025-广东-13',
+    '气室内金属液受压后沿升液管进入上方铸型室，铸型室可通过排气孔和大气相通',
+    (i) => {
+      if (i === 3)
+        return (
+          [0, 1]
+            .map((j) => {
+              const y = j ? 118 : 31,
+                w = j ? 184 : 230
+              return (
+                r(45, y, w, 49, ice) +
+                r(45 + w, y, 230 - w, 49, orange) +
+                wire(
+                  [
+                    [45, y],
+                    [275, y],
+                    [275, y + 49],
+                    [45, y + 49],
+                    [45, y],
+                  ],
+                  edge,
+                  2.1
+                ) +
+                label(45 + w / 2, y + 30, j ? '125 kPa' : '100 kPa', blue, 16) +
+                brace(45, y + 58, 45 + w, j ? '气柱高度 0.16 m' : '气柱高度 0.20 m', edge, 17)
+              )
+            })
+            .join('') + note('上室气体等温压缩，气柱高度变为原来的 4/5', i, 224)
+        )
+      if (i === 1 || i === 2) {
+        const y = i === 1 ? 23 : 79,
+          z = i === 1 ? 163 : 149
+        return (
+          castingChambers(i) +
+          dim(249, y, 249, z, teal) +
+          dash(178, y, 250, y, edge) +
+          dash(221, z, 249, z, edge) +
+          label(293, (y + z) / 2 + 5, i === 1 ? '0.40 m' : '0.20 m', teal) +
+          label(126, 56, i === 1 ? '已充满' : '封闭空气', edge) +
+          label(78, 128, i === 1 ? '120 kPa' : '待求 p₂', blue, 13) +
+          label(291, 182, i === 1 ? '下降 5 cm' : '下降 1 cm', rust) +
+          note(i === 1 ? '排气孔开通，上液面压强等于大气压' : '封孔时，先求上室气体压强再加液柱压强', i, 224)
+        )
+      }
+      return (
+        castingChambers(0) +
+        label(126, 59, '铸型室', edge) +
+        label(84, 126, '气室', blue) +
+        label(78, 175, '金属液', rust) +
+        label(53, 64, '进气', teal) +
+        dim(241, 23, 241, 93, edge) +
+        dim(241, 93, 241, 145.5, blue) +
+        label(291, 65, '0.20 m', edge) +
+        label(292, 126, '0.15 m', blue) +
+        label(185, 16, '排气孔', edge) +
+        note('初态两室气压相同，忽略升液管的体积', i, 224)
+      )
+    },
+    [
+      [
+        '排气孔开通时',
+        String.raw`上室注满所需液体体积为 $S_1h_1=S_2h_2$，下液面下降 $h_2=0.05\ \mathrm m$。上下液面高差为 $0.20+0.15+0.05=0.40$ 米，故 $p_1=p_0+\rho g\times0.40=1.20\times10^5\ \mathrm{Pa}$。`,
+      ],
+      [
+        '封孔后再比液面',
+        String.raw`从原状态重新开始。上室金属液高度为 0.04 m 时，下液面下降 $0.04S_1/S_2=0.01\ \mathrm m$。总高差为 $0.04+0.15+0.01=0.20$ 米，液柱压强为 10 kPa。`,
+      ],
+      [
+        '注意上方气压已变',
+        String.raw`上室封闭气体等温压缩，$p=p_0\times0.20/0.16=125\ \mathrm{kPa}$。再沿液柱向下，到达气室液面处，$p_2=125+10=135\ \mathrm{kPa}$。`,
+      ],
+    ],
+    237
+  )
+  function waterDispenser(empty = false) {
+    const oil = empty ? 181 : 144
+    return (
+      r(57, 77, 141, 111, ivory) +
+      r(57, oil, 141, 188 - oil, ice) +
+      surface(57, oil, 141) +
+      wire(
+        [
+          [110, 42],
+          [110, 77],
+          [57, 77],
+          [57, 188],
+          [198, 188],
+          [198, 77],
+          [146, 77],
+          [146, 42],
+        ],
+        ink,
+        2.4
+      ) +
+      wire(
+        [
+          [128, 184],
+          [128, 39],
+          [210, 39],
+        ],
+        edge,
+        10
+      ) +
+      wire(
+        [
+          [128, 184],
+          [128, 39],
+          [210, 39],
+        ],
+        empty ? sea : ivory,
+        6
+      ) +
+      r(207, 35, 19, 8, empty ? sea : ivory) +
+      l(207, 35, 226, 35, edge, 2) +
+      l(207, 43, 226, 43, edge, 2) +
+      (empty ? '' : l(128, 146, 128, 184, sea, 6)) +
+      panel(94, 14, 68, 39, 'slate') +
+      panel(102, 6, 52, 12, 'jade')
+    )
+  }
+  examFigure(
+    'P2025-江西-6',
+    '桶装水的泵水器向桶内压入空气，出水口比桶身顶部高 l',
+    (i) => {
+      if (i === 2)
+        return (
+          [0, 1]
+            .map((j) => {
+              const y = j ? 131 : 34
+              return (
+                r(43, y, 184, 43, ice) +
+                wire(
+                  [
+                    [43, y],
+                    [227, y],
+                    [227, y + 43],
+                    [43, y + 43],
+                    [43, y],
+                  ],
+                  edge,
+                  2.1
+                ) +
+                label(135, y + 26, j ? '全部空气，压强 p' : '原有空气，压强 p₀', edge, 13) +
+                (j
+                  ? brace(43, y + 51, 227, '体积 SH', teal)
+                  : r(235, y, 83, 43, fog) +
+                    wire(
+                      [
+                        [235, y],
+                        [318, y],
+                        [318, y + 43],
+                        [235, y + 43],
+                        [235, y],
+                      ],
+                      teal,
+                      2
+                    ) +
+                    label(276, y + 26, '压入量', teal) +
+                    label(278, y - 11, 'p₀', teal))
+              )
+            })
+            .join('') +
+          arrow(253, 86, 209, 124, teal) +
+          label(126, 110, '合在一起等温压缩', teal) +
+          note('在最不利的状态下，桶内空气体积约为 SH', i, 225)
+        )
+      return (
+        waterDispenser(!!i) +
+        (i
+          ? dim(241, 39, 241, 183, teal) +
+            label(285, 110, 'H + l', teal, 16) +
+            label(205, 26, 'p₀', edge) +
+            label(90, 120, 'p', blue, 16) +
+            label(293, 183, '最低液面', blue) +
+            arrow(116, 55, 116, 99, teal, 2.45)
+          : dim(245, 39, 245, 77, teal) +
+            dim(245, 77, 245, 188, edge) +
+            label(265, 62, 'l', teal, 17) +
+            label(268, 137, 'H', edge, 16) +
+            label(70, 40, '泵', teal) +
+            label(295, 27, '出水口', edge) +
+            label(90, 113, 'p₀', blue) +
+            label(158, 172, '水', blue)) +
+        note(i ? '临界时，水柱刚好到出水口' : '忽略桶颈和水管的容积，桶身横截面积为 S', i, 225)
+      )
+    },
+    [
+      [
+        '最低液面决定临界压强',
+        String.raw`水位越低，要托起的水柱越高。最低液面接近桶底，水柱高约 $H+l$。出水口压强为 $p_0$，故桶内临界气压为 $p=p_0+\rho g(H+l)$。`,
+      ],
+      [
+        '别漏掉桶内原有空气',
+        String.raw`把按压前和将要压入的空气一起研究。等温时 $p_0(SH+V_{0c})=pSH$。代入临界气压并整理，得 $V_{0c}=\dfrac{\rho gSH(H+l)}{p_0}$。`,
+      ],
+    ],
+    238
+  )
+  function suctionGlass(x, y, hot) {
+    return g(
+      x,
+      y,
+      p('M-46 0L-44 -20C-78 -73 -39 -124 0 -124S78 -73 44 -20L46 0Z', edge, 3, hot ? warm : ice) +
+        p('M-43 -48Q-49 -84 -18 -102', white, 4.7) +
+        panel(-50, -9, 100, 10, 'slate') +
+        r(-38, -10, 76, 12, hot ? warm : ice) +
+        r(-68, 2, 136, 12, peach) +
+        l(-68, 2, 68, 2, rust, 2.3)
+    )
+  }
+  examFigure(
+    'P2025-浙江（6月）-15',
+    '玻璃罐倒扣后封住热空气，空气自然冷却，忽略皮肤形变',
+    (i) => {
+      if (i === 1)
+        return (
+          suctionGlass(97, 168, false) +
+          label(98, 86, '300 K', blue) +
+          label(98, 120, '90 kPa', blue) +
+          label(265, 39, '气体体积不变', edge) +
+          label(265, 78, '对外做功为零', edge) +
+          rep(3, (j) => arrow(161, 100 + j * 14, 218, 100 + j * 14, brick, 2.3)) +
+          label(264, 160, '放热 7.35 J', brick) +
+          note('罐内压强降低，气体内能减少', i, 215)
+        )
+      if (i === 2)
+        return (
+          r(51, 102, 254, 14, peach) +
+          l(51, 102, 305, 102, rust, 2.2) +
+          rep(
+            4,
+            (j) =>
+              arrow(77 + j * 67, 45, 77 + j * 67, 98, blue, 2.5) +
+              arrow(77 + j * 67, 183, 77 + j * 67, 120, teal, 2.5)
+          ) +
+          label(177, 28, '罐内气压 90 kPa', blue) +
+          label(179, 200, '外界气压 105 kPa', teal) +
+          label(176, 114, '压强差 15 kPa', edge, 13) +
+          note('压强差乘罐口面积，得到吸力大小', i, 227)
+        )
+      return (
+        suctionGlass(90, 168, true) +
+        suctionGlass(270, 168, false) +
+        label(91, 91, '77 ℃', brick) +
+        label(90, 124, '105 kPa', brick) +
+        label(269, 91, '27 ℃', blue) +
+        vec(150, 58, 209, 58, '冷却', 178, 38, teal) +
+        label(181, 195, '罐口面积 16 cm²', edge) +
+        note('从刚密封时开始，罐内空气共放热 7.35 J', i, 227)
+      )
+    },
+    [
+      [
+        '冷却时没有体积变化',
+        String.raw`刚倒扣时气压等于大气压。冷却后 $p_2=p_0\times300/350=9.0\times10^4\ \mathrm{Pa}$。没有体积功，故 $\Delta U=Q=-7.35\ \mathrm J$，内能减少。`,
+      ],
+      [
+        '用压强差算作用力',
+        String.raw`罐内外压强之差为 $1.5\times10^4\ \mathrm{Pa}$。用这个差乘罐口面积，$F=(p_0-p_2)S=1.5\times10^4\times1.6\times10^{-3}=24\ \mathrm N$。`,
+      ],
+    ],
+    240
+  )
+
+  examFigure(
+    'P2025-海南-16',
+    '竖直气缸中轻质活塞下封闭一定质量气体，加热和放重物均从初态开始',
+    (i) => {
+      const initial = (x, y) =>
+        cylinderBody(x, y, 142, 100, 80) + label(x, y - 43, '300 K', blue) + label(x, y - 18, '5 L', blue)
+      if (!i)
+        return (
+          initial(115, 177) +
+          rep(3, (j) => arrow(86 + j * 29, 49, 86 + j * 29, 81, edge, 2.3)) +
+          label(111, 26, '100 kPa', edge) +
+          label(259, 71, '活塞质量忽略', edge) +
+          label(259, 120, '面积 0.01 m²', teal) +
+          note('两次操作相互独立，分别从初始状态开始', i, 222)
+        )
+      const h = i === 1 ? 120 : 64
+      return (
+        initial(85, 181) +
+        cylinderBody(271, 181, 142, 100, h, { fill: i === 1 ? warm : ice }) +
+        dash(221, 101, 321, 101, edge) +
+        (i === 1
+          ? label(271, 134, '450 K', brick) +
+            label(271, 161, '7.5 L', brick) +
+            vec(149, 70, 208, 70, '加热', 178, 53, brick) +
+            label(91, 30, '100 kPa', edge) +
+            label(265, 30, '100 kPa', edge)
+          : panel(242, 71, 57, 34, 'ochre') +
+            t(270, 93, '25 kg', ink, 14) +
+            label(271, 141, '300 K', blue) +
+            label(271, 166, '4 L', blue) +
+            vec(148, 70, 207, 70, '加重物', 178, 52, teal) +
+            label(268, 32, '125 kPa', edge) +
+            label(85, 32, '100 kPa', edge)) +
+        note(i === 1 ? '活塞缓慢上升，内压仍等于外界大气压' : '气体温度保持 300 K，重物使压强增大', i, 222)
+      )
+    },
+    [
+      [
+        '等压加热',
+        String.raw`活塞质量忽略，气体压强等于大气压。由等压关系 $T_1/T_0=V_1/V_0$，有 $T_1=300\times7.5/5=450\ \mathrm K$。`,
+      ],
+      [
+        '从初态等温加压',
+        String.raw`放上重物后 $p_2=p_0+mg/S=1.25\times10^5\ \mathrm{Pa}$。由 $p_0V_0=p_2V_2$，解得 $V_2=4.0\times10^{-3}\ \mathrm{m^3}$。`,
+      ],
+    ],
+    235
+  )
+  function trappedAir(x, y, len, water, side = false) {
+    const top = len + water + 28
+    return g(
+      x,
+      y,
+      r(-11, -len, 22, len, ivory) +
+        r(-11, -len - water, 22, water, sea) +
+        wire(
+          [
+            [-12, -top],
+            [-12, 0],
+            [12, 0],
+            [12, -top],
+          ],
+          ink,
+          2.2
+        ) +
+        l(-11, -len, 11, -len, blue, 1.8) +
+        l(-11, -len - water, 11, -len - water, blue, 1.8),
+      side ? 90 : 0
+    )
+  }
+  examFigure(
+    'P2025-湖南-13',
+    '液柱封住细管中的一段空气，开口从竖直向上转至水平',
+    (i) => {
+      const len = i === 2 ? 76 : 86
+      return (
+        trappedAir(91, 181, 76, 40) +
+        trappedAir(177, 149, len, 40, true) +
+        dim(60, 181, 60, 105, teal) +
+        label(39, 148, 'L₁', teal, 16) +
+        dim(60, 65, 60, 105, blue) +
+        label(39, 90, 'h', blue, 16) +
+        brace(177, 178, 177 + len, i === 2 ? 'L₁' : 'L₂', teal) +
+        (i === 1
+          ? label(220, 48, '竖直管内 p₀ + ρgh', blue) +
+            label(231, 94, '水平管内 p₀', edge) +
+            arrow(91, 28, 91, 61, edge) +
+            arrow(341, 149, 307, 149, edge)
+          : i === 2
+            ? label(91, 25, '305.7 K', brick) +
+              label(229, 109, '300.0 K', blue) +
+              label(242, 53, '两次空气柱等长', teal)
+            : arcArrow(158, 94, 37, -117, -10, teal, 2.4) +
+              label(233, 31, '缓慢转到水平', edge) +
+              label(147, 134, '空气', edge) +
+              label(277, 122, '液柱', blue)) +
+        note(
+          ['蓝色液柱封住同一段空气', '旋转后，比较液柱两端的竖直高度差', '调温使空气柱等长，改用等容关系'][i],
+          i,
+          220
+        )
+      )
+    },
+    [
+      [
+        '先做等温实验',
+        String.raw`液柱竖直时 $p_1=p_0+\rho gh$，水平时 $p_2=p_0$。由 $p_1L_1=p_2L_2$，得 $g=\dfrac{p_0(L_2-L_1)}{\rho hL_1}$。`,
+      ],
+      [
+        '再做等长实验',
+        String.raw`管粗不变、气柱等长，初末体积相同，因此 $(p_0+\rho gh)/T_1=p_0/T_2$。解得 $g=\dfrac{p_0}{\rho h}\big(\dfrac{305.7}{300.0}-1\big)=9.5\ \mathrm{m/s^2}$。`,
+      ],
+    ],
+    233
+  )
+  function washingTank(x, y, drain = false) {
+    const level = drain ? 97 : 56,
+      front = drain ? 111 : 94
+    return g(
+      x,
+      y,
+      p('M-77 151Q-78 135 -53 134M62 136Q104 138 104 119V12', edge, 15) +
+        p('M-77 151Q-78 135 -53 134M62 136Q104 138 104 119V12', sea, 11) +
+        r(-66, level, 132, 145 - level, ice) +
+        ellipse(0, 145, 66, 15, ice, edge, 2.1) +
+        ellipse(0, level, 66, 15, '#b9dfec', blue, 1.9) +
+        r(-65, level + 23, 130, 145 - level - 19, ice) +
+        l(-66, 0, -66, 145, edge, 2.1) +
+        l(66, 0, 66, 145, edge, 2.1) +
+        ellipse(0, 0, 66, 15, 'none', edge, 2.2) +
+        r(98, 1, 12, front, ivory) +
+        l(97, 0, 97, front, edge, 2.3) +
+        l(111, 0, 111, front, edge, 2.3) +
+        l(98, front, 110, front, blue, 2.3) +
+        panel(89, -13, 30, 18, 'slate') +
+        r(96, -8, 16, 7, mint)
+    )
+  }
+  examFigure(
+    'P2025-福建-9',
+    '洗衣缸底部与细管相连，细管顶部的压力传感器下封有空气',
+    (i) => {
+      return (
+        washingTank(100, 29, i === 2) +
+        (i === 2
+          ? dash(33, 85, 166, 85, blue) +
+            arrow(99, 87, 99, 119, blue, 2.5) +
+            dash(193, 123, 225, 123, blue) +
+            arrow(233, 122, 233, 140, teal, 2.5) +
+            label(274, 65, '压强减小', blue) +
+            label(272, 101, '气柱变长', teal) +
+            arrow(23, 178, 23, 198, blue, 2.6) +
+            label(88, 170, '排水', blue)
+          : i === 1
+            ? dim(239, 34, 239, 123, teal) +
+              label(261, 84, 'L₁', teal, 16) +
+              label(273, 43, 'p₁', teal, 15) +
+              label(258, 180, '气体体积 V₁ = SL₁', edge)
+            : label(274, 24, '压力传感器', edge) +
+              label(262, 80, '空气柱', edge) +
+              l(214, 76, 231, 76, edge, 1.6) +
+              label(265, 140, '细管', edge) +
+              l(214, 144, 238, 144, edge, 1.6) +
+              label(98, 139, '洗衣缸', blue)) +
+        note(
+          [
+            '排水时，细管内封闭空气的温度不变',
+            '细管粗细均匀，用长度代替体积列式',
+            '水位降低，管内气体膨胀，对外做正功',
+          ][i],
+          i,
+          222
+        )
+      )
+    },
+    [
+      [
+        '由等温关系求气柱长度',
+        '设细管内截面积为 $S$。等温时 $p_1SL_1=p_2SL_2$，消去 $S$ 后得 $L_2=p_1L_1/p_2$。',
+      ],
+      [
+        '沿液面判断功的方向',
+        '洗衣缸排水，水对封闭气柱的压强降低。气柱的下端向下移动，气体膨胀并推动水，对外做正功。',
+      ],
+    ],
+    235
+  )
+
+  function sweetJar(x, y, warmAir = false) {
+    return g(
+      x,
+      y,
+      p('M-27 -54L-40 -40V43Q-40 55 -28 55H28Q40 55 40 43V-40L27 -54Z', edge, 2.5, warmAir ? warm : ice) +
+        panel(-31, -68, 62, 17, 'ochre') +
+        rep(5, (j) => l(-18 + j * 9, -63, -18 + j * 9, -56, rust, 1.7)) +
+        rep(3, (j) =>
+          rep(4 - j, (k) =>
+            ball((k - 1.5) * 19 + j * 10, 43 - j * 17, 9, ['azure', 'jade', 'clay', 'iris'][(j * 2 + k) % 4])
+          )
+        ) +
+        l(-32, -31, -32, 3, white, 4)
+    )
+  }
+  examFigure(
+    'P2025-黑吉辽内-2',
+    '冬日拧紧糖果瓶后，从寒冷的站台进入温暖的列车',
+    (i) => {
+      if (i === 1)
+        return (
+          sweetJar(105, 108, true) +
+          dim(57, 65, 57, 163, edge) +
+          label(241, 66, '瓶盖拧紧', teal) +
+          label(241, 106, '气体体积不变', edge) +
+          label(241, 146, '分子数密度不变', edge) +
+          note('没有气体进出，瓶内空间基本不变', i, 206)
+        )
+      if (i === 2)
+        return (
+          gasBox(49, 36, 159, 125, { fill: warm, hot: true, moving: true, scale: 1.19 }) +
+          rep(3, (j) => arrow(225, 62 + j * 39, 264, 62 + j * 39, brick, 2.6)) +
+          label(292, 58, '温度', edge) +
+          label(292, 97, '内能', edge) +
+          label(292, 138, '压强', edge) +
+          rep(3, (j) => arrow(323, 64 + j * 39, 323, 43 + j * 39, teal, 2.6)) +
+          note('温度升高，平均动能增大，压强也增大', i, 206)
+        )
+      return (
+        sweetJar(76, 110) +
+        sweetJar(282, 110, true) +
+        arrow(133, 109, 229, 109, teal, 2.4) +
+        label(77, 26, '寒冷站台', blue) +
+        label(280, 26, '温暖车厢', brick) +
+        tile(
+          150,
+          62,
+          [
+            '.11111111111..',
+            '1111111111111.',
+            '10220220220221',
+            '10220220220221',
+            '11111111111111',
+            '33333333333333',
+            '11..111111..11',
+            '.0..0....0..0.',
+          ],
+          [ink, blue, ice, rust],
+          4
+        ) +
+        note('观察刚进车厢和放置一段时间后的瓶内气体', i, 206)
+      )
+    },
+    [
+      ['先核实等容条件', '瓶盖密封，气体质量不变。忽略瓶子热胀冷缩，气体体积不变，分子数密度也不变。'],
+      [
+        '温度描述整体统计规律',
+        '等容升温时 $p/T$ 不变，压强升高，气体内能增加。分子的平均动能增大，但单个分子每次碰撞后都可能加速或减速。',
+      ],
+    ],
+    219
+  )
+  examFigure(
+    'P2026-北京-3',
+    '同一份理想气体膨胀，温度保持不变',
+    (i) => {
+      if (i === 1) {
+        const { axes, pos, trace, mark, lineAt } = chart({
+          x: 50,
+          w: 236,
+          y: 100,
+          h: 128,
+          top: 1,
+          bottom: 0,
+          hi: 3.15,
+          vLabel: 'p',
+          hLabel: 'V',
+          xt: [
+            [0.81, 'V₁'],
+            [2.65, 'V₂'],
+          ],
+          yt: [
+            [0.72 / 0.81, 'p₁'],
+            [0.72 / 2.65, 'p₂'],
+          ],
+        })
+        return (
+          axes +
+          trace((v) => 0.72 / v, 0.81, 2.65, teal) +
+          [0.81, 2.65]
+            .map(
+              (v) => lineAt(0, 0.72 / v, v, 0.72 / v) + lineAt(v, 0, v, 0.72 / v) + mark(v, 0.72 / v, teal, 4)
+            )
+            .join('') +
+          arrow(...pos(1.35, 0.72 / 1.35), ...pos(1.61, 0.72 / 1.61), teal) +
+          label(220, 47, 'pV 不变', teal, 16) +
+          note('体积增大，压强减小', i, 209)
+        )
+      }
+      if (i === 2)
+        return (
+          cylinderBody(89, 103, 187, 94, 137, { angle: 90 }) +
+          label(154, 96, '内能', blue) +
+          label(154, 121, '保持不变', blue) +
+          rep(3, (j) => arrow(36, 76 + j * 26, 84, 76 + j * 26, brick, 2.5)) +
+          vec(245, 103, 323, 103, '对外做功', 283, 81, teal) +
+          label(54, 48, '吸热', brick) +
+          label(181, 175, '吸收的热量等于对外做的功', edge) +
+          note('允许气体交换热量，才能在做功时维持等温', i, 209)
+        )
+      return (
+        cylinderBody(49, 101, 253, 102, 130, { angle: 90 }) +
+        dash(127, 50, 127, 152, edge) +
+        arrow(205, 101, 279, 101, teal, 2.6) +
+        label(111, 93, '理想气体', blue) +
+        label(153, 29, '等温膨胀示意', edge) +
+        label(225, 175, '活塞向右', teal) +
+        note('气体质量和温度均保持不变', i, 209)
+      )
+    },
+    [
+      [
+        '从等温关系看压强',
+        '定量理想气体等温变化满足 $p_1V_1=p_2V_2$。当 $V_2>V_1$，有 $p_2<p_1$。温度不变，分子的平均动能也不变。',
+      ],
+      [
+        '从能量守恒看热量',
+        String.raw`等温时理想气体内能不变。若气体膨胀并对外做功 $W>0$，由 $\Delta U=Q-W=0$，可知气体要从外界吸热。`,
+      ],
+    ],
+    222
+  )
+  function springGauge() {
+    return (
+      syringe(309, 105, 53, -90, false, true) +
+      panel(181, 75, 9, 60, 'slate') +
+      wire(
+        [
+          [181, 86],
+          [148, 105],
+          [181, 124],
+        ],
+        edge,
+        1.6
+      ) +
+      p('M116 105H134Q143 87 151 104Q147 119 141 109', edge, 2.3) +
+      panel(40, 78, 78, 54, 'slate') +
+      r(53, 87, 51, 24, mint) +
+      rep(3, (j) => r(54 + j * 17, 116, 14, 8, ivory)) +
+      o(30, 105, 10, 'none', edge, 3) +
+      panel(305, 141, 20, 12, 'clay')
+    )
+  }
+  examFigure(
+    'P2026-四川-11',
+    '水平固定注射器的针筒，挂钩式电子秤通过细线向左拉活塞',
+    (i) => {
+      if (i === 1)
+        return (
+          springGauge() +
+          label(247, 46, '末端敞开', edge) +
+          vec(90, 56, 30, 56, '匀速', 57, 40, teal) +
+          vec(251, 162, 196, 162, '拉力', 225, 184, teal) +
+          vec(252, 162, 307, 162, '摩擦力', 278, 184, brick) +
+          note('两侧气压相同，匀速拉动时拉力等于摩擦力', i, 218)
+        )
+      if (i === 2)
+        return (
+          panel(172, 51, 15, 115, 'slate') +
+          vec(170, 78, 68, 78, 'F', 122, 64, teal) +
+          vec(170, 135, 111, 135, 'pS', 130, 158, blue) +
+          vec(190, 78, 239, 78, 'f', 216, 64, brick) +
+          vec(190, 135, 302, 135, 'p₀S', 247, 158, edge) +
+          label(180, 27, '塞住末端，缓慢向左拉', edge) +
+          label(180, 191, 'F + pS = f + p₀S', teal, 16) +
+          note('摩擦力向右，筒内气体对活塞的推力向左', i, 218)
+        )
+      if (i === 3) {
+        const { axes, trace, mark, X, Y } = chart({
+          x: 54,
+          w: 220,
+          y: 100,
+          h: 121,
+          bottom: 0,
+          top: 100,
+          hi: 35,
+          vLabel: 'p/kPa',
+          hLabel: '',
+          xt: [0, 10, 20, 30],
+          yt: [20, 40, 60, 80, 100],
+        })
+        return (
+          grid(54, 39.5, 220, 121, 220 / 7, 121 / 10) +
+          axes +
+          trace((x) => (100 * x) / 35, 0, 20, gray, 1.7, 30, '5 4') +
+          trace((x) => (100 * x) / 35, 20, 35, teal, 2.8) +
+          label(157, 26, '压强与体积的倒数', edge) +
+          label(238, 196, '1/V 的单位为 L⁻¹', edge, 13) +
+          note('直线延长经过原点，表明压强与体积成反比', i, 218)
+        )
+      }
+      return (
+        springGauge() +
+        label(76, 49, '电子秤', edge) +
+        label(155, 63, '细线', edge) +
+        label(253, 35, '活塞', edge) +
+        l(253, 39, 253, 82, gray, 1.5) +
+        label(313, 57, '小管', edge) +
+        l(314, 63, 314, 93, gray, 1.5) +
+        label(281, 175, '橡胶管塞', brick) +
+        label(95, 169, '水平向左拉', teal) +
+        arrow(150, 184, 47, 184, teal, 2.3) +
+        note('先开口测量摩擦力，再塞住小管进行实验', i, 218)
+      )
+    },
+    [
+      [
+        '开口时测摩擦力',
+        '活塞两边都是大气压，两个压力相抵。让活塞水平匀速滑动，电子秤测出的拉力大小就是滑动摩擦力 $f$。',
+      ],
+      [
+        '密封后重新列平衡式',
+        '密封后要缓慢拉动，方便气体与外界交换热量。忽略加速度，沿拉动方向列式 $F+pS=f+p_0S$，所以 $p=p_0+(f-F)/S$。',
+      ],
+      [
+        '用倒数坐标判关系',
+        '将每次的拉力换算成压强，再以 $1/V$ 为横坐标作图。图中拟合直线的延长线过原点，说明在实验误差范围内，定量气体等温时 $pV$ 不变。',
+      ],
+    ],
+    231
+  )
+
+  examFigure(
+    'P2026-山东-15',
+    '竖直透明管口由物块封住，物块缓慢下沉到上表面与管口相平',
+    (i) => {
+      const state = (x, v) => cylinderBody(x, 181, 135, 61, 135 * v, { thick: 15, piston: 'ochre' })
+      if (i === 1)
+        return (
+          panel(117, 87, 111, 22, 'ochre') +
+          vec(141, 30, 141, 84, 'p₀S', 97, 58, edge) +
+          vec(201, 64, 201, 84, 'mg', 235, 73, brick) +
+          vec(172, 186, 172, 112, 'pS', 199, 153, blue) +
+          label(199, 31, '物块平衡', edge) +
+          label(266, 134, 'p > p₀', edge, 16) +
+          note('气压差乘截面积，正好托住物块', i, 221)
+        )
+      if (i === 2)
+        return (
+          state(81, 1) +
+          state(263, 8 / 9) +
+          label(81, 24, '刚封住', edge) +
+          label(263, 23, '第一次平衡', edge) +
+          label(80, 127, 'p₀', edge, 17) +
+          label(262, 127, 'p', blue, 17) +
+          dim(126, 46, 126, 181, blue) +
+          label(142, 118, 'l', blue, 17) +
+          dim(309, 61, 309, 181, blue) +
+          label(334, 126, '8l/9', blue, 13) +
+          label(179, 73, '等温', teal) +
+          arrow(147, 92, 209, 92, teal) +
+          note('空气柱等温缩短到原来的 8/9', i, 221)
+        )
+      if (i === 3)
+        return (
+          state(77, 8 / 9) +
+          state(260, 0.7) +
+          label(76, 23, '300 K', brick) +
+          label(260, 23, '270 K', blue) +
+          label(77, 125, '8l/9', blue, 15) +
+          label(259, 137, '7l/10', blue, 14) +
+          label(168, 62, '压强相同', teal) +
+          arrow(125, 88, 213, 88, teal) +
+          label(168, 158, '有气体漏出', edge) +
+          note('气体的质量与 V/T 成正比', i, 221)
+        )
+      return (
+        state(68, 1) +
+        state(252, 8 / 9) +
+        dim(113, 31, 113, 46, rust) +
+        label(139, 45, 'l/9', rust) +
+        dim(113, 46, 113, 181, edge) +
+        label(128, 121, 'l', edge, 16) +
+        dash(209, 46, 295, 46, teal) +
+        label(255, 27, '上端齐平', edge) +
+        arrow(143, 93, 210, 93, teal) +
+        label(176, 78, '下沉', teal) +
+        label(69, 115, '空气', blue) +
+        label(253, 115, '空气', blue) +
+        note('从刚封住到第一次静止，无泄漏，温度 300 K', i, 221)
+      )
+    },
+    [
+      ['先由物块算压强差', String.raw`物块质量 $m=\rho Sl/9$。静止时 $pS=p_0S+mg$，因此 $p=p_0+\rho gl/9$。`],
+      [
+        '再由等温压缩求大气压',
+        String.raw`空气柱从 $l$ 缩至 $8l/9$，由 $p_0l=p(8l/9)$ 得 $p=9p_0/8$。代入上一步的平衡关系，解得 $p_0=8\rho gl/9$。`,
+      ],
+      [
+        '不要把降温全部当漏气',
+        String.raw`较长时间后的物块仍平衡，气压与第一次平衡时相同。由 $m\propto pV/T$，剩余气体的质量比为 $\dfrac{7/10}{8/9}\times\dfrac{300}{270}=\dfrac78$。`,
+      ],
+    ],
+    234
+  )
+  // 横截面保周长的气室。两段半圆拼成直径 d 的整圆。
+  function airCushion(x, y) {
+    return g(
+      x,
+      y,
+      panel(-4, -4, 267, 120, 'slate') +
+        r(-4, 3, 259, 19, ice) +
+        rep(10, (j) => {
+          const u = 5 + j * 25
+          return (
+            r(u, 26, 20, 83, ice) +
+            r(u + 2, 31, 4, 70, white) +
+            r(u + 7, 20, 6, 11, ice) +
+            area(
+              [
+                [u + 5, 24],
+                [u + 15, 24],
+                [u + 10, 31],
+              ],
+              teal
+            ) +
+            arrow(u + 10, 45, u + 10, 67, teal, 1.9)
+          )
+        }) +
+        arrow(-23, 12, 239, 12, blue, 2.5)
+    )
+  }
+  function bentSection(x, y, R, d, slices = false) {
+    const len = pi * (R - d / 2)
+    return g(
+      x,
+      y,
+      o(-len / 2, 0, d / 2, warm, rust, 2.1) +
+        o(len / 2, 0, d / 2, warm, rust, 2.1) +
+        r(-len / 2, -d / 2, len, d, slices ? ice : warm) +
+        rep(2, (j) => l(-len / 2, (j - 0.5) * d, len / 2, (j - 0.5) * d, slices ? blue : rust, 2.1)) +
+        (slices ? rep(2, (j) => dash((j - 0.5) * len, -d / 2, (j - 0.5) * len, d / 2, blue)) : '')
+    )
+  }
+  examFigure(
+    'P2026-广东-13',
+    '空气垫有十个相同气室，圆形截面受压后变成两端为半圆的跑道形截面',
+    (i) => {
+      if (i === 1)
+        return (
+          airCushion(42, 59) +
+          label(173, 30, '十个气室平分同一份气体', teal) +
+          dim(318, 85, 318, 168, blue) +
+          label(335, 132, 'h', blue, 16) +
+          label(180, 200, '总容积 = 10 × πr²h', edge) +
+          note('在室温下将原有气体等温充入全部气室', i, 227)
+        )
+      if (i === 2) {
+        const d = 73,
+          R = 73,
+          len = pi * (R - d / 2)
+        return (
+          bentSection(166, 103, R, d, true) +
+          dim(283, 103 - d / 2, 283, 103 + d / 2, brick) +
+          label(302, 108, 'd', brick, 16) +
+          brace(166 - len / 2, 50, 166 + len / 2, '直边长度 L', blue, -16) +
+          label(166, 108, '矩形', blue) +
+          label(167, 170, '两段半圆弧合成长 πd 的圆周', rust) +
+          label(169, 201, '2L + πd = 2πr', teal, 17) +
+          note('周长保持不变，分别算矩形和两个半圆的面积', i, 227)
+        )
+      }
+      if (i === 3) {
+        const { axes, X, Y, lineAt, trace, mark, pos } = chart({
+          x: 56,
+          w: 217,
+          h: 133,
+          y: 107,
+          bottom: 0,
+          top: 1,
+          hi: 1,
+          vLabel: 'p',
+          hLabel: 'T',
+          xt: [
+            [0.48, 'T₀'],
+            [0.85, 'Tc'],
+          ],
+          yt: [
+            [0.48, 'p₂'],
+            [0.85, 'pc'],
+          ],
+        })
+        return (
+          axes +
+          lineAt(0, 0.48, 0.48, 0.48) +
+          lineAt(0.48, 0, 0.48, 0.48) +
+          lineAt(0, 0.85, 0.85, 0.85, brick) +
+          lineAt(0.85, 0, 0.85, 0.85, brick) +
+          trace((q) => q, 0, 0.48, gray, 1.65, 30, '4 4') +
+          trace((q) => q, 0.48, 0.85, teal) +
+          mark(0.48, 0.48, teal, 4) +
+          mark(0.85, 0.85, brick, 4) +
+          arrow(...pos(0.6, 0.6), ...pos(0.73, 0.73), teal, 2.5) +
+          label(170, 31, '达到临界压强', brick) +
+          label(127, 91, '等容', teal) +
+          note('受挤压后的体积固定，从 p₂ 和 T₀ 开始升温', i, 227)
+        )
+      }
+      return (
+        o(91, 106, 48, ice, blue, 2.3) +
+        pin(91, 106, blue, 3) +
+        pointer(91, 106, 48, -44, blue) +
+        label(102, 79, 'r', blue, 16) +
+        arrow(146, 106, 180, 106, teal) +
+        bentSection(257, 106, 48, 52) +
+        dim(333, 80, 333, 132, rust) +
+        label(344, 111, 'd', rust, 16) +
+        label(90, 36, '圆形截面', edge) +
+        label(248, 36, '受挤压后', edge) +
+        label(177, 182, '每个气室的长度 h 与横截面周长不变', edge) +
+        note('充气和挤压过程中温度均为 T₀', i, 227)
+      )
+    },
+    [
+      [
+        '十个圆柱形气室',
+        String.raw`每个气室体积是 $\pi r^2h$。忽略气道体积，等温时 $p_0V_0=p_1\cdot10\pi r^2h$，所以 $p_1=\dfrac{p_0V_0}{10\pi r^2h}$。`,
+      ],
+      [
+        '先守周长，再求面积',
+        String.raw`单条直边 $L=\pi r-\pi d/2$，截面积 $S=Ld+\pi d^2/4=\pi d(4r-d)/4$。挤压时等温，$p_2=\dfrac{p_0V_0}{10Sh}=\dfrac{2p_0V_0}{5\pi dh(4r-d)}$。`,
+      ],
+      [
+        '从压强上限求温度',
+        String.raw`挤压后的气体体积和质量不变，$p_2/T_0=p_c/T_c$。代入上一步的压强，得 $T_c=\dfrac{5\pi dh(4r-d)p_cT_0}{2p_0V_0}$。`,
+      ],
+    ],
+    240
+  )
+
+  function warmSyringe(drawHeat = false) {
+    return g(
+      0,
+      0,
+      panel(25, 71, 10, 56, 'slate') +
+        panel(30, 95, 78, 9, 'slate') +
+        r(115, 80, 108, 40, ice) +
+        wire(
+          [
+            [92, 79],
+            [222, 79],
+            [222, 95],
+            [274, 95],
+          ],
+          edge,
+          2.2
+        ) +
+        wire(
+          [
+            [92, 121],
+            [222, 121],
+            [222, 105],
+            [274, 105],
+          ],
+          edge,
+          2.2
+        ) +
+        r(221, 96, 53, 8, ice) +
+        panel(105, 80, 12, 41, 'slate') +
+        rep(13, (j) => l(123 + j * 7.5, 80, 123 + j * 7.5, j % 3 ? 86 : 91, edge, 1.4)) +
+        panel(273, 72, 65, 58, 'slate') +
+        r(280, 79, 50, 19, mint) +
+        rep(3, (j) => ball(289 + j * 14, 113, 4.5, 'ochre')) +
+        tile(
+          121,
+          42,
+          [
+            '.......000000....',
+            '......01111110...',
+            '.....0112222110..',
+            '....011222222110.',
+            '...0000000222210.',
+            '..012222110222210',
+            '..011111110222210',
+            '...00000000222210',
+            '..........0222210',
+            '..........0222210',
+            '..........0222210',
+            '..........0222210',
+            '..........0222210',
+            '..........0222210',
+            '..........0222210',
+            '..........0222210',
+            '.0000000000222210',
+            '01201201201222210',
+            '01201201201222110',
+            '0110120120122110.',
+            '.00101101101110..',
+            '....0000000000...',
+          ],
+          [rust, peach, warm],
+          5
+        ) +
+        (drawHeat ? rep(3, (j) => pointer(173, 80 + j * 14, 25, 180, brick, 2.1)) : '')
+    )
+  }
+  examFigure(
+    'P2026-广西-12',
+    '实验者用手握住注射器的筒身，注射器通过一段塑料管连接压强传感器',
+    (i) => {
+      if (i === 2) {
+        const { axes, X, Y, pos, trace, mark } = chart({
+          x: 33,
+          w: 241,
+          y: 102,
+          h: 126,
+          bottom: 0,
+          top: 1.15,
+          lo: -0.22,
+          hi: 1,
+          vertical: 0,
+          vLabel: '1/p',
+          hLabel: 'V',
+          xt: [
+            [-0.16, '−a'],
+            [0, 'O'],
+          ],
+        })
+        return (
+          axes +
+          trace((q) => q + 0.16, -0.16, 0.5, edge, 1.6, 20, '4 4') +
+          trace((q) => q + 0.16, 0.5, 0.91, teal, 2.65) +
+          mark(-0.16, 0, brick, 4) +
+          mark(0, 0.16, blue, 3.5) +
+          label(142, 66, '向左延长', edge) +
+          label(227, 144, 'a 是管内体积', teal) +
+          note('注射器读数为 V，实际封闭的气体体积为 V + a', i, 219)
+        )
+      }
+      return (
+        warmSyringe(i === 1) +
+        (i === 1
+          ? label(245, 32, '手向气体传热', brick) +
+            label(85, 157, '同体积下', edge) +
+            label(273, 158, '压强偏大', brick) +
+            label(183, 193, '改用支架，推动后等待读数稳定', edge)
+          : label(101, 30, '手握筒身', edge) +
+            l(126, 32, 171, 56, gray, 1.5) +
+            label(253, 70, '塑料管', edge, 13) +
+            l(247, 76, 247, 93, edge, 1.4) +
+            label(289, 160, '压强传感器', edge) +
+            label(70, 146, '活塞', edge) +
+            label(179, 192, '环境温度 25 ℃', edge)) +
+        note(i ? '缓慢推动活塞，避免手长时间接触筒身' : '由针筒刻度和传感器分别读取体积与压强', i, 219)
+      )
+    },
+    [
+      [
+        '检查握持方式',
+        '缓慢移动活塞是为了保持气体温度不变。手握筒身会向气体传热，同体积下温度高于 25 ℃，测得的压强也偏大。',
+      ],
+      [
+        '解释横轴截距',
+        '设连接管容积为 $a$。等温关系为 $p(V+a)=C$，所以 $1/p=(V+a)/C$。直线向左延长交横轴于 $-a$。可预先测出 $a$，再用总体积 $V+a$ 作横轴。',
+      ],
+    ],
+    232
+  )
+  function monitorTube(left, right, shade = false) {
+    const q = 'M81 140C81 206 202 206 202 140'
+    return (
+      p(q, ink, 36) +
+      p(q, line, 31) +
+      r(65, 32, 32, left - 32, shade ? fog : ivory) +
+      p('M65 32Q65 14 81 14T97 32', 'none', 0, shade ? fog : ivory) +
+      [
+        [81, left],
+        [202, right],
+      ]
+        .map(
+          ([x, y]) =>
+            r(x - 16, y, 32, 140 - y, line) + p('M' + (x - 16) + ' ' + y + 'q16 -11 32 0', edge, 2.1, line)
+        )
+        .join('') +
+      p('M64 140V32Q64 14 81 14T98 32V140M185 140V14M219 140V14', ink, 2.35) +
+      wire(
+        [
+          [169, 43],
+          [235, 43],
+          [235, 103],
+          [169, 103],
+          [169, 43],
+        ],
+        gray,
+        1.4
+      ) +
+      wire(
+        [
+          [235, 59],
+          [252, 59],
+          [252, 86],
+          [235, 86],
+        ],
+        edge
+      ) +
+      panel(251, 42, 91, 66, 'slate') +
+      r(257, 49, 79, 34, mint) +
+      label(297, 72, '监测器', ink, 14) +
+      r(264, 92, 17, 7, honey)
+    )
+  }
+  examFigure(
+    'P2026-河北-3',
+    'U 形管右侧开口并监测液面，左端密封一段空气，环境温度下降且右侧液面上升',
+    (i) => {
+      if (i === 2)
+        return (
+          gasBox(32, 54, 138, 109, { moving: true, scale: 0.75 }) +
+          label(102, 30, '降温后', blue) +
+          label(258, 61, '分子总数不变', edge) +
+          label(258, 97, '平均动能减小', blue) +
+          label(258, 132, '气体内能减小', blue) +
+          label(178, 188, '温度降低，体积增大，气体压强减小', edge) +
+          note('这里的降温和膨胀对压强的影响方向相同', i, 222)
+        )
+      return (
+        monitorTube(i ? 112 : 90, i ? 54 : 76, !!i) +
+        (i
+          ? dash(52, 90, 111, 90, edge) +
+            dash(175, 76, 225, 76, edge) +
+            arrow(44, 90, 44, 112, teal, 2.4) +
+            arrow(153, 76, 153, 54, teal, 2.4) +
+            label(130, 29, '右升', teal) +
+            label(129, 120, '左降', teal) +
+            label(278, 150, '气体膨胀', teal)
+          : label(80, 60, '气体', edge, 13) +
+            label(136, 124, '水银', edge) +
+            l(131, 134, 108, 172, edge, 1.4) +
+            label(272, 24, '右端开口', edge) +
+            label(284, 157, '气温降低', blue)) +
+        note(i ? '空气柱变长，分子数密度减小' : '水银体积不变，两管等粗', i, 222)
+      )
+    },
+    [
+      [
+        '先看水银往哪边移动',
+        '右管液面上升，左管液面就会下降，左管内封闭的空气体积增大。分子总数保持不变，分子数密度 $N/V$ 变小。',
+      ],
+      [
+        '再用降温条件判断',
+        String.raw`温度降低，分子热运动的平均动能减小，气体内能也减少。定量理想气体满足 $p\propto T/V$，温度下降且体积增大，气体压强降低。`,
+      ],
+    ],
+    235
+  )
+  function oilChamber(x, y, expanded = false) {
+    const h = expanded ? 131 : 108
+    return g(
+      x,
+      y,
+      p(
+        'M-9 155Q-8 140 -26 135Q-49 130 -49 103V24Q-49 0 -25 0H25Q49 0 49 24V103Q49 130 26 135Q8 140 9 155Z',
+        edge,
+        2.4,
+        warm
+      ) +
+        p(
+          'M-44 16H44L39 ' + (h - 28) + 'Q38 ' + h + ' 0 ' + h + 'Q-38 ' + h + ' -39 ' + (h - 28) + 'Z',
+          ink,
+          2.3,
+          ice
+        ) +
+        panel(-8, -15, 16, 20, 'slate') +
+        panel(-11, 148, 22, 13, 'slate') +
+        l(-29, 24, -29, 70, white, 3) +
+        (expanded ? '' : rep(3, (j) => l(6 + j * 8, 135 - j * 5, 11 + j * 8, 133 - j * 5, orange, 2.2)))
+    )
+  }
+  examFigure(
+    'P2026-河南-13',
+    '稳压设备的皮囊装有氮气，皮囊外是油腔，气压由 0.25 MPa 降至 0.20 MPa',
+    (i) => {
+      if (i === 1)
+        return (
+          [0, 1]
+            .map((j) => {
+              const x = 87 + j * 182
+              return (
+                oilChamber(x, 34, !!j) +
+                label(x, 89, j ? '7.5 L' : '6 L', blue, 16) +
+                label(x, 112, j ? '0.20 MPa' : '0.25 MPa', edge, 13)
+              )
+            })
+            .join('') +
+          arrow(143, 95, 211, 95, teal) +
+          label(176, 79, '等温', teal) +
+          label(179, 172, '泵出油', rust) +
+          arrow(269, 192, 269, 208, rust, 2.2) +
+          note('气腔膨胀，增加的体积就是排出的油量', i, 226)
+        )
+      if (i === 2)
+        return (
+          [0, 1]
+            .map((j) => {
+              const y = 48 + j * 91
+              return (
+                r(73, y, 207, 34, ice) +
+                wire(
+                  [
+                    [73, y],
+                    [280, y],
+                    [280, y + 34],
+                    [73, y + 34],
+                    [73, y],
+                  ],
+                  edge,
+                  1.9
+                ) +
+                rep(j ? 10 : 9, (k) => ball(84 + 20.5 * k, y + 17, 7, k === 9 ? 'ochre' : 'azure')) +
+                label(35, y + 23, j ? '270 K' : '300 K', edge, 13) +
+                label(316, y + 23, j ? '10 份' : '9 份', edge, 13)
+              )
+            })
+            .join('') +
+          label(177, 26, '两次均保持 0.25 MPa 和 6 L', edge) +
+          label(176, 112, '低温时需补气', teal) +
+          arrow(269, 101, 269, 135, rust, 2.2) +
+          label(170, 199, '按每份氮气的质量相等来分', edge, 13) +
+          note('补入 1 份，占原有 9 份的 1/9', i, 226)
+        )
+      return (
+        oilChamber(124, 37) +
+        label(124, 107, '氮气', blue, 16) +
+        label(220, 27, '充气阀', edge) +
+        l(134, 31, 188, 25, edge, 1.4) +
+        label(269, 80, '初始 6 L', edge) +
+        label(274, 116, '皮囊', edge) +
+        l(164, 108, 245, 112, edge, 1.4) +
+        label(232, 157, '油腔', rust) +
+        l(149, 158, 204, 153, rust, 1.5) +
+        label(232, 191, '进出油口', edge) +
+        l(136, 190, 190, 187, edge, 1.4) +
+        note('泵油时气腔内氮气温度保持在 300 K', i, 226)
+      )
+    },
+    [
+      [
+        '看清是泵入还是泵出',
+        String.raw`气压从 0.25 MPa 降至 0.20 MPa。氮气等温膨胀，由 $p_1V_1=p_2V_2$ 得 $V_2=7.5\ \mathrm L$，泵出的油为 $7.5-6=1.5\ \mathrm L$。`,
+      ],
+      [
+        '比较两个工作状态',
+        '要求在 270 K 下仍满足原来的 $p_1,V_1$，氮气总质量与温度成反比。所需总质量与原质量之比为 $300/270=10/9$，因此补充量占原质量的 $1/9$。',
+      ],
+    ],
+    239
+  )
+
+  function capillaryTube(x, y, d = 15, rise = 23) {
+    return g(
+      x,
+      y,
+      r(-d, -rise, 2 * d, rise + 42, ice) +
+        p('M-' + d + ' 42V-' + (rise + 30) + 'M' + d + ' 42V-' + (rise + 30), edge, 2.2) +
+        p('M-' + (d - 1) + ' -' + rise + 'Q0 ' + (6 - rise) + ' ' + (d - 1) + ' -' + rise, blue, 2.4, ivory)
+    )
+  }
+  examFigure(
+    'P2026-浙江（1月）-15',
+    '活塞上有液体，细管内液面高于管外，随后缓慢移除全部液体',
+    (i) => {
+      if (i === 1)
+        return (
+          [0, 1]
+            .map((j) => {
+              const x = 90 + j * 172,
+                rise = j ? 51 : 27
+              return (
+                r(x - 65, 113, 130, 48, ice) +
+                surface(x - 65, 113, 130) +
+                wire(
+                  [
+                    [x - 65, 90],
+                    [x - 65, 161],
+                    [x + 65, 161],
+                    [x + 65, 90],
+                  ],
+                  edge
+                ) +
+                capillaryTube(x, 113, j ? 9 : 17, rise) +
+                dim(x + 35, 113 - rise, x + 35, 113, teal) +
+                label(x, 23, j ? '内径较小' : '原细管', edge) +
+                label(x, 188, j ? '液柱较高' : '液柱较低', blue)
+              )
+            })
+            .join('') + note('液体浸润管壁，管内呈凹液面', i, 218)
+        )
+      if (i === 2)
+        return (
+          [0, 1]
+            .map((j) => {
+              const x = 91 + j * 174,
+                h = j ? 84 : 80,
+                y = 181 - h
+              return (
+                cylinderBody(x, 181, 152, 105, h) +
+                (j ? '' : r(x - 51, y - 63, 102, 51, '#b9dfec') + surface(x - 51, y - 63, 102)) +
+                label(x, 25, j ? 'B · 移除后' : 'A · 移除前', edge) +
+                label(x, 132, j ? '100 kPa' : '105 kPa', teal) +
+                label(x, 162, j ? '420 cm³' : '400 cm³', blue)
+              )
+            })
+            .join('') +
+          arrow(152, 93, 203, 93, teal, 2.6) +
+          note('液体被移走，活塞上方负载减小', i, 218)
+        )
+      if (i === 3)
+        return (
+          cylinderBody(179, 182, 152, 132, 99) +
+          label(179, 122, '内能不变', edge) +
+          arrow(29, 137, 109, 137, brick, 2.7) +
+          label(62, 115, '2.05 J', brick) +
+          label(61, 162, '吸热', brick) +
+          arrow(179, 69, 179, 21, teal, 2.8) +
+          label(292, 44, '对外做功', teal) +
+          label(293, 67, '2.05 J', teal) +
+          note('等温膨胀时，气体做的功等于吸收的热量', i, 218)
+        )
+      return (
+        cylinderBody(138, 182, 142, 153, 54) +
+        r(63, 66, 150, 50, '#b9dfec') +
+        surface(63, 66, 150) +
+        capillaryTube(138, 66, 9, 21) +
+        label(139, 161, '理想气体', blue) +
+        label(279, 62, '液体 2 kg', blue) +
+        label(279, 125, '活塞 0.4 kg', edge) +
+        l(209, 121, 229, 120, gray, 1.4) +
+        label(197, 27, '细管', edge) +
+        note('活塞能无摩擦滑动，外界温度保持不变', i, 218)
+      )
+    },
+    [
+      [
+        '先读细管内的液面',
+        '管内液面边缘高、中央低，且高于管外液面，说明液体浸润管壁。其他条件相同时，毛细管内径越小，液面上升越高。',
+      ],
+      [
+        '分别求两个平衡压强',
+        String.raw`移除前 $p_A=p_0+(m_1+m_2)g/S=105\ \mathrm{kPa}$，移除后 $p_B=p_0+m_1g/S=100\ \mathrm{kPa}$。等温膨胀后，$V_B=p_AV_A/p_B=420\ \mathrm{cm^3}$。`,
+      ],
+      [
+        '根据能量守恒算功',
+        String.raw`理想气体等温变化，$\Delta U=0$。已知气体吸热 2.05 J，所以对外做功 $W=Q-\Delta U=2.05\ \mathrm J$。`,
+      ],
+    ],
+    231
+  )
+  function stateComparison(x, y, j, solution = false) {
+    const reciprocal = j > 1,
+      even = j % 2 === 0
+    const a = even ? [0.34, 0.56] : [0.5, 0.87],
+      b = even ? [0.84, 0.56] : [0.5, 0.41]
+    const w = 98,
+      h = 64,
+      X = (u) => u * w,
+      Y = (v) => -v * h
+    const point = (q, k) =>
+      pin(X(q[0]), Y(q[1]), k ? blue : teal, 3.6) +
+      label(X(q[0]) + (even ? 4 : 14), Y(q[1]) + (even ? -9 : 4), k ? 'b' : 'a', k ? blue : teal, 14)
+    const shade = ([u, v], c) =>
+      r(0, Y(v), X(u), -Y(v), c) +
+      wire(
+        [
+          [0, Y(v)],
+          [X(u), Y(v)],
+          [X(u), 0],
+        ],
+        c === ice ? blue : teal,
+        1.8
+      )
+    return g(
+      x,
+      y,
+      (solution
+        ? reciprocal
+          ? l(0, 0, X(a[0]), Y(a[1]), teal, 2.4) + l(0, 0, X(b[0]), Y(b[1]), blue, 2.4)
+          : even
+            ? shade(b, ice) + shade(a, fog)
+            : shade(a, fog) + shade(b, ice)
+        : '') +
+        arrow(-3, 0, w + 6, 0, ink, 1.65, 7) +
+        arrow(0, 3, 0, -h - 8, ink, 1.65, 7) +
+        label(-8, -h - 9, 'p', edge) +
+        label(w + 17, 5, reciprocal ? '1/V' : 'V', ink, 13) +
+        label(-17, 18, 'ABCD'[j], edge, 15) +
+        (solution && !reciprocal
+          ? ''
+          : even
+            ? dash(0, Y(a[1]), X(b[0]), Y(a[1]), edge)
+            : dash(X(a[0]), 0, X(a[0]), Y(a[1]), edge)) +
+        point(a, 0) +
+        point(b, 1) +
+        (solution
+          ? label(
+              53,
+              33,
+              reciprocal ? 'Oa 较陡' : even ? 'a 的面积小' : 'a 的面积大',
+              even && !reciprocal ? blue : teal
+            )
+          : '')
+    )
+  }
+  examFigure(
+    'P2026-海南-10',
+    '四幅压强图分别以体积或体积倒数为横轴，每幅图上都标有 a 和 b',
+    (i) => {
+      if (i === 0)
+        return (
+          rep(4, (j) => stateComparison(38 + 172 * (j % 2), 89 + 107 * Math.floor(j / 2), j)) +
+          note('寻找 a 状态温度高于 b 状态的图', i, 239)
+        )
+      return (
+        rep(2, (j) => stateComparison(38 + 172 * j, 132, 2 * i + j - 2, true)) +
+        label(
+          174,
+          29,
+          i === 1 ? '量取原点与状态点围成的矩形面积' : '从原点 O 连接两个状态点，比较斜率',
+          edge
+        ) +
+        label(178, 206, i === 1 ? '体积和压强的乘积就是矩形面积' : '纵坐标 ÷ 横坐标 = p ÷ (1/V) = pV', teal) +
+        note(i === 1 ? 'A 中 a 较冷，B 中 a 较热' : 'C、D 两图中 a 的温度都较高', i, 239)
+      )
+    },
+    [
+      [
+        '横轴为体积时',
+        '定量理想气体的温度与 $pV$ 成正比。A 中等压，a 的体积小，故 $T_a<T_b$。B 中等容，a 的压强大，故 $T_a>T_b$。',
+      ],
+      [
+        '横轴为体积的倒数时',
+        '状态点与原点连线的斜率为 $p/(1/V)=pV$。C、D 中 Oa 都比 Ob 陡，因此两图均有 $T_a>T_b$。综合可选 B、C、D。',
+      ],
+    ],
+    252
+  )
+  examFigure(
+    'P2026-湖北-3',
+    '定量气体的体积比初态小一半，压强为原来的三倍',
+    (i) => {
+      if (i === 1)
+        return (
+          [0, 1]
+            .map((j) => {
+              const x = 39 + 182 * j,
+                w = j ? 58 : 116,
+                h = j ? 129 : 43
+              return (
+                r(x, 165 - h, w, h, j ? warm : ice) +
+                wire(
+                  [
+                    [x, 165],
+                    [x, 165 - h],
+                    [x + w, 165 - h],
+                    [x + w, 165],
+                    [x, 165],
+                  ],
+                  edge,
+                  2
+                ) +
+                label(x + w / 2, 189, j ? 'V/2' : 'V', edge) +
+                label(x + w / 2, 154 - h, j ? '3p' : 'p', edge) +
+                (j
+                  ? rep(2, (k) => dash(x, 79 + 43 * k, x + w, 79 + 43 * k, rust)) +
+                    rep(3, (k) => label(x + w / 2, 64 + k * 43, '½pV', brick, 14))
+                  : dash(x + 58, 122, x + 58, 165, blue) + label(x + w / 2, 149, 'pV', blue, 16))
+              )
+            })
+            .join('') +
+          label(108, 52, '面积表示 pV', edge) +
+          note('末态矩形的面积是初态的 1.5 倍', i, 218)
+        )
+      if (i === 2)
+        return (
+          gasBox(34, 45, 161, 121, { moving: true, hot: true, fill: warm, scale: 1.16 }) +
+          label(115, 27, '末态速度示意', edge) +
+          label(268, 78, '温度升高', brick) +
+          arrow(268, 92, 268, 125, teal, 2.5) +
+          label(271, 157, '平均动能增大', teal) +
+          note('平均值增大，不能推出每个分子都变快', i, 218)
+        )
+      return (
+        cylinderBody(41, 94, 273, 66, 224, { angle: 90 }) +
+        cylinderBody(41, 167, 273, 66, 112, { angle: 90 }) +
+        label(135, 97, '初态  p，V', edge) +
+        label(94, 171, '3p，V/2', edge) +
+        arrow(259, 166, 177, 166, teal, 2.5) +
+        label(193, 34, '同一份理想气体', edge) +
+        note('比较始末状态中的热力学温度和分子运动', i, 218)
+      )
+    },
+    [
+      [
+        '压强和体积一起比较',
+        '定量理想气体满足 $T_2/T_1=p_2V_2/(p_1V_1)$。压强乘 3，体积乘 $1/2$，因此热力学温度变为原来的 $3/2$。',
+      ],
+      [
+        '温度决定平均动能',
+        '温度升高，气体分子热运动的平均动能增大。分子数密度和平均速率也都增大，单位时间内撞击单位面积器壁的分子数更多。',
+      ],
+    ],
+    231
   )
 })()

@@ -135,7 +135,7 @@ def run(browser, url):
     pg.reload()
     assert js("db.scope.C==='C02' && !db.scope.P")
     act('sub:P')
-    js("handlers.learn('P05-2')")
+    js("start(bySkill['P05-2'].qs,'lesson',bySkill['P05-2'].name)")
     pg.keyboard.press('Shift+A')
     assert pg.locator('.choice').first.evaluate("el=>el.classList.contains('excluded')")
     pg.keyboard.press('b')
