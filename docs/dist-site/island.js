@@ -7824,536 +7824,9 @@ function setupChemistryPractical(el, index, saved = labLog(index).live, replacin
 ;
 // exam-draw-p.js
 'use strict'
-// 题号对应 data/papers。仅重绘已知条件，未知量不按图量取。
 function examVisualP(item) {
-  const k = '#193b3c',
-    g = '#09685d',
-    o = '#ac4520',
-    w = '#fff',
-    b = '#dff2ed',
-    p = '#fcede4',
-    m = '#718a85'
-  const l = (d, c = k, z = 1.8, f = 'none', dash = 'none') =>
-    `<path d="${d}" stroke="${c}" stroke-width="${z}" stroke-linecap="round" stroke-linejoin="round" fill="${f}" stroke-dasharray="${dash}"/>`
-  const t = (x, y, a, c = k) =>
-    `<text x="${x}" y="${y}" text-anchor="middle" fill="${c}" font-size="13">${a}</text>`
-  const d = (a) => l(a, m, 1.2, 'none', '4 4')
-  const r = (x, y, u, v, c = b, s = g) =>
-    `<rect x="${x}" y="${y}" width="${u}" height="${v}" rx="2" stroke="${s}" fill="${c}" stroke-width="1.6"/>`
-  const q = (x, y, a = 3, c = o, s = c) =>
-    `<circle cx="${x}" cy="${y}" r="${a}" fill="${c}" stroke="${s}" stroke-width="1.7"/>`
-  const a = (x, y, X, Y, c = g) =>
-    l(`M${x} ${y}L${X} ${Y}`, c, 2.2) +
-    `<path transform="translate(${X} ${Y}) rotate(${(Math.atan2(Y - y, X - x) * 180) / Math.PI})" fill="${c}" d="M-8 -4L1 0L-8 4Z"/>`
-  const many = (n, fn) => Array.from({ length: n }, (_, i) => fn(i)).join('')
-  const plus = (x, y, neg = false) =>
-    q(x, y, 10, neg ? b : p, neg ? g : o) + t(x, y + 4, neg ? '−' : '+', neg ? g : o)
-  const dim = (x, y, X, A) => l(`M${x} ${y - 4}v8m0 -4H${X}m0 -4v8`, m, 1.2) + t((x + X) / 2, y + 17, A)
-  const cross = (x, y, n, u, v) =>
-    many(2 * n, (i) => l(`M${x + u * (i % n) - 3} ${y + Math.floor(i / n) * v - 3}l6 6m0 -6l-6 6`, m, 1.4))
-  const tilt = (x, y, deg, h) => `<g transform="translate(${x} ${y}) rotate(${deg})">${h}</g>`
-  const fig = (title, body) =>
-    `<svg xmlns="http://www.w3.org/2000/svg" role="img" aria-label="真题示意图，${title}" viewBox="0 0 320 144" style="width:100%;max-width:480px;height:auto;display:block;margin:10px auto;background:#fff;border:1px solid #dceae6;border-radius:9px;box-sizing:border-box;font:normal 13px system-ui,sans-serif"><title>${title}</title>${body}</svg>`
-  switch (item.key) {
-    case 'P2022-北京-5':
-      return fig(
-        '质量 m 的物块在倾角为 θ 的斜面上加速下滑',
-        l('M37 17V129H278Z', k, 2, b) +
-          tilt(
-            37,
-            17,
-            24.92,
-            r(85, -28, 47, 28, p, o) + t(108, -10, 'm', o) + a(141, -12, 204, -12) + t(174, -22, '下滑', g)
-          ) +
-          l('M228 129A50 50 0 0 1 233 108', o) +
-          t(213, 121, 'θ', o) +
-          t(104, 110, '动摩擦因数 μ')
-      )
-    case 'P2022-江苏-9':
-      return fig(
-        '正方形顶点的四个等量正电荷，A 沿 OA 的延长线移远',
-        l('M115 40H198V123H115Z') +
-          d('M115 40L198 123M115 123L198 40') +
-          q(156.5, 81.5, 2, k) +
-          t(170, 86, 'O') +
-          plus(115, 40) +
-          plus(198, 40) +
-          plus(198, 123) +
-          plus(115, 123) +
-          t(95, 45, 'A') +
-          t(218, 45, 'B') +
-          t(218, 128, 'C') +
-          t(95, 128, 'D') +
-          a(107, 32, 82, 7, o) +
-          t(47, 25, '移远', o) +
-          t(258, 86, '等量正电', g)
-      )
-    case 'P2022-江苏-12':
-      return fig(
-        '间距 D 的两平行光线入水，反射线与折射线垂直',
-        r(1, 74, 318, 69, b, 'none') +
-          l('M3 74H317', g) +
-          d('M130 7V135') +
-          a(40, 6.5, 130, 74) +
-          a(104, 6.5, 194, 74) +
-          a(130, 74, 210, 14, o) +
-          a(194, 74, 250, 32, o) +
-          a(130, 74, 175, 134) +
-          a(194, 74, 239, 134) +
-          l('M142 65l9 12l-12 9', o, 1.4) +
-          l('M82 38L105.04 7.28M153.04 104.72L194 74', m, 1.4) +
-          l('M108.4 57.8A27 27 0 0 1 130 47', o) +
-          t(82, 21, 'D') +
-          t(114, 47, 'θ', o) +
-          t(178, 104, 'd') +
-          t(276, 23, '空气') +
-          t(61, 109, '水，n', g) +
-          t(268, 62, '反射光', o)
-      )
-    case 'P2022-山东-3':
-      return fig(
-        '半径 R 的带电环在 A 和 B 附近各去掉一小段电荷，D 在 OC 延长线上',
-        q(128, 73, 55, w, g) +
-          d('M100.5 25.37L128 73L100.5 120.63M128 73H238') +
-          q(100.5, 25.37, 6, w) +
-          q(100.5, 120.63, 6, w) +
-          l('M95 28.9L106 22.6M95 117L106 123', o, 2, 'none', '2 3') +
-          q(128, 73, 2, k) +
-          q(183, 73, 2, g) +
-          q(238, 73, 7, p, o) +
-          t(128, 92, 'O') +
-          t(92, 17, 'A') +
-          t(92, 139, 'B') +
-          t(186, 63, 'C') +
-          t(239, 59, 'D') +
-          t(254, 78, 'q', o) +
-          t(155, 65, 'R') +
-          t(249, 115, 'OD = 2R') +
-          t(42, 78, '各去 ΔL', o) +
-          many(8, (i) =>
-            t(
-              128 + 45 * Math.cos(((i + 0.5) * Math.PI) / 4),
-              77 + 45 * Math.sin(((i + 0.5) * Math.PI) / 4),
-              '+',
-              g
-            )
-          )
-      )
-    case 'P2022-广东-11':
-      return fig(
-        '小球下落、反弹时两次经过同一光电门',
-        d('M122 16V116') +
-          q(122, 20, 8, p, o) +
-          r(53, 113, 139, 14, b, g) +
-          t(254, 126, '橡胶材料') +
-          r(49, 54, 25, 26) +
-          r(170, 54, 25, 26) +
-          l('M75 67H169', o, 1.6, 'none', '3 3') +
-          a(101, 34, 101, 95) +
-          a(142, 95, 142, 34, o) +
-          t(86, 47, 't₁', g) +
-          t(157, 47, 't₂', o) +
-          t(214, 23, '静止释放') +
-          l('M195 67H218') +
-          r(218, 47, 86, 40) +
-          t(261, 71, '计时器', g) +
-          t(28, 46, '光电门')
-      )
-    case 'P2023-北京-8':
-      return fig(
-        '等量正电荷固定在 M、N，负电荷从中垂线上的 E 静止释放',
-        d('M39 75H281M160 19V131') +
-          plus(39, 75) +
-          plus(281, 75) +
-          plus(160, 19, true) +
-          q(160, 75, 2, k) +
-          q(160, 131, 3, g) +
-          t(39, 100, 'M') +
-          t(281, 100, 'N') +
-          t(139, 24, 'E') +
-          t(139, 91, 'O') +
-          t(139, 136, 'F') +
-          t(221, 24, '静止释放', g) +
-          t(72, 43, '等量正电', o) +
-          t(226, 117, 'EO = OF')
-      )
-    case 'P2023-北京-9':
-      return fig(
-        '俯视正方形线框从左侧向右穿越宽于线框的磁场',
-        r(133, 12, 125, 104, b, 'none') +
-          cross(150, 34, 4, 30, 61) +
-          l('M133 12V116M258 12V116', m) +
-          l('M20 37H74V91H20Z', o, 2.7) +
-          a(76, 63, 122, 63) +
-          t(101, 52, 'v₀', g) +
-          t(195, 69, 'B 向纸内') +
-          t(47, 114, '正方形') +
-          dim(133, 121, 258, '磁场宽度')
-      )
-    case 'P2023-北京-17':
-      return fig(
-        '小球 A 从距光滑桌面 H 处释放，摆到最低点与等质量静止球 B 正碰粘连',
-        l('M129 15H198M163 15L79 70') +
-          d('M163 15V115M79 77H34M34 122H91') +
-          l('M34 77V122M91 122H296') +
-          q(163, 15, 3, k) +
-          t(181, 30, 'O') +
-          t(113, 34, 'L') +
-          q(79, 70, 7, p, o) +
-          t(76, 54, 'A', o) +
-          q(163, 115, 7, b, g) +
-          t(177, 105, 'B', g) +
-          t(20, 104, 'H') +
-          l('M79 70A100 100 0 0 0 163 115', m, 1.2, 'none', '3 4') +
-          a(108, 115, 154, 115, o) +
-          t(137, 102, 'v', o) +
-          t(256, 56, '两球质量均为 m') +
-          t(246, 138, '光滑桌面')
-      )
-    case 'P2023-山东-15':
-      return fig(
-        '灭火弹以每秒 50 米、仰角 53 度射向水平距离 60 米的高楼',
-        r(205, 8, 48, 103, b, g) +
-          many(6, (i) => r(215 + (i % 2) * 18, 17 + Math.floor(i / 2) * 30, 10, 15, w, g)) +
-          l('M22 111H264') +
-          a(61, 111, 106, 51, o) +
-          l('M97 111A36 36 0 0 0 82.6 82.2', o) +
-          t(110, 96, '53°', o) +
-          t(129, 42, '50 m/s', o) +
-          q(61, 111) +
-          dim(61, 120, 205, '60 m') +
-          t(46, 92, '炮口') +
-          t(286, 54, '击中') +
-          t(286, 76, '高度 H')
-      )
-    case 'P2023-广东-8':
-      return fig(
-        '20 千克货物从四分之一圆弧顶端 P 静止释放，在底端 Q 以每秒 6 米水平运动',
-        l('M76 23A96 96 0 0 0 172 119', g, 3) +
-          d('M76 23H172V119M41 23H76M41 119H172') +
-          l('M45 23V119', m) +
-          q(76, 23, 5) +
-          q(172, 119, 4) +
-          a(176, 119, 263, 119, o) +
-          t(66, 16, 'P') +
-          t(170, 138, 'Q') +
-          t(25, 75, '4 m') +
-          t(227, 109, '6 m/s', o) +
-          t(235, 31, '质量 20 kg') +
-          t(234, 60, '初速为零') +
-          t(235, 83, '圆弧滑道', g)
-      )
-    case 'P2024-北京-7':
-      return fig(
-        '弹簧在 A 点释放物体，物体经光滑水平轨道由 B 点进入竖直半圆，恰好到达 C',
-        l('M23 72V121H218A48 48 0 0 0 218 25', k, 2.5) +
-          d('M218 25V121') +
-          q(218, 73, 2, k) +
-          l('M23 108h6' + many(6, () => 'l2 -7l4 14l2 -7') + 'h6', g) +
-          r(83, 95, 27, 26, p, o) +
-          q(218, 121, 3, g) +
-          q(218, 25, 3, g) +
-          t(96, 138, 'A') +
-          t(218, 138, 'B') +
-          t(202, 25, 'C') +
-          t(84, 46, '由静止释放', o) +
-          t(170, 110, '光滑轨道', g) +
-          t(260, 18, '最高点')
-      )
-    case 'P2024-北京-10':
-      return fig(
-        '物体由静止放上水平匀速传送带，最终随带运动',
-        l('M43 72H278A20 20 0 0 1 278 112H43A20 20 0 0 1 43 72Z', g, 3, b) +
-          q(43, 92, 17, w, m) +
-          q(278, 92, 17, w, m) +
-          q(43, 92, 3, k) +
-          q(278, 92, 3, k) +
-          r(60, 45, 52, 27, p, o) +
-          t(86, 33, '初速度为零', o) +
-          a(156, 56, 254, 56) +
-          t(205, 42, '匀速传送', g) +
-          t(164, 98, '水平传送带') +
-          t(160, 134, '刚放上时')
-      )
-    case 'P2024-北京-11':
-      return fig(
-        '等量异号点电荷 M 与 N 之间的 P、Q 对称分布，MP 等于 QN',
-        l('M37 65H283', m) +
-          plus(37, 65) +
-          plus(283, 65, true) +
-          q(103, 65, 3, k) +
-          q(217, 65, 3, k) +
-          t(37, 43, 'M') +
-          t(283, 43, 'N') +
-          t(103, 49, 'P') +
-          t(217, 49, 'Q') +
-          dim(37, 90, 103, 'MP') +
-          dim(217, 90, 283, 'QN') +
-          t(160, 128, 'MP = QN') +
-          t(160, 23, '等量异号')
-      )
-    case 'P2024-北京-16':
-      return fig(
-        '斜槽碰撞实验，O 是抛出点在地面的投影，P 为小球单独滑落时的平均落点',
-        l('M23 18Q41 66 88 66H107', k, 2.5) +
-          q(33, 22, 6, p, o) +
-          t(51, 19, 'S') +
-          q(107, 60, 6, b, g) +
-          t(122, 49, 'm₂', g) +
-          t(69, 33, 'm₁', o) +
-          d('M107 67V116') +
-          l('M21 116H305', k, 2) +
-          [107, 171, 225, 278]
-            .map((x, i) => q(x, 116, 3, i === 2 ? o : k) + t(x, 136, 'OMPN'[i], i === 2 ? o : k))
-            .join('') +
-          l('M107 60Q166 60 225 116', o, 1.6, 'none', '4 4') +
-          t(233, 28, '单独滑落 → P', o) +
-          t(233, 51, '碰撞后 → M、N') +
-          t(56, 101, '复写纸')
-      )
-    case 'P2024-广东-10':
-      return fig(
-        '甲乙同时从光滑斜面上的不同高度释放，乙在粗糙水平面上追及甲',
-        l('M28 20L148 110Q164 122 184 122H310', k, 2.4) +
-          many(12, (i) => l('M' + (186 + 10 * i) + ' 122l-5 5', m, 1)) +
-          q(44, 32, 5, p, o) +
-          q(108, 80, 5, b, g) +
-          d('M44 32V122H184M108 80V122') +
-          t(57, 28, '乙', o) +
-          t(124, 77, '甲', g) +
-          t(26, 82, 'H乙', o) +
-          t(88, 111, 'H甲', g) +
-          t(183, 139, 'O') +
-          t(240, 47, '等质量，同时释放') +
-          t(237, 69, '初速度均为零') +
-          t(247, 111, '粗糙，μ', o) +
-          t(131, 36, '光滑', g)
-      )
-    case 'P2024-山东-3':
-      return passageAtA()
-
-    case 'P2025-广东-4':
-      return fig(
-        '光垂直射入顶角为 α 的玻璃棱镜，出射光相对原方向偏转 β',
-        l('M106 12L106 128H190Z', k, 2, b) +
-          d('M148 70H307') +
-          a(17, 70, 103, 70) +
-          l('M103 70H148', g, 2.2) +
-          a(148, 70, 288, 116, o) +
-          l('M106 43A31 31 0 0 0 124.2 37.1', k, 1.5) +
-          l('M205 70A57 57 0 0 1 202.2 87.8', o, 1.6) +
-          l('M97 70V61H106', g, 1.2) +
-          t(119, 56, 'α') +
-          t(221, 87, 'β', o) +
-          t(56, 52, '垂直入射', g) +
-          t(140, 116, '玻璃') +
-          t(242, 55, '原方向') +
-          t(264, 130, '出射光', o)
-      )
-    case 'P2025-广东-7':
-      return fig(
-        '小球 M、N 从静止开始在等大反向恒力作用下沿同一直线相向运动',
-        l('M17 92H303', k, 2.3) +
-          q(61, 78, 14, p, o) +
-          q(259, 78, 14, b, g) +
-          t(61, 83, 'M', o) +
-          t(259, 83, 'N', g) +
-          a(76, 78, 140, 78, o) +
-          a(244, 78, 180, 78) +
-          t(108, 64, 'F₁', o) +
-          t(212, 64, 'F₂', g) +
-          t(160, 24, '两球初速度均为零') +
-          t(160, 44, '恒力等大反向') +
-          t(160, 117, '光滑水平面，t₁ 时正碰')
-      )
-    case 'P2025-广东-8':
-      return fig(
-        '冰坑中小球沿水平圆运动，半径 0.4 米，过球的切面倾角为 45 度',
-        l('M35 12Q160 242 285 12', g, 2.4) +
-          d('M160 53V127M92.06 93.03H299') +
-          l('M160 93.03H227.94', g, 1.7) +
-          l('M213 108L293 28', o, 2) +
-          l('M260 93A32 32 0 0 0 250.7 70.4', o) +
-          q(227.94, 93.03, 4, o) +
-          q(160, 93.03, 3, k) +
-          t(275, 79, '45°', o) +
-          t(194, 85, '0.4 m') +
-          t(160, 20, '冰坑竖直剖面') +
-          t(160, 43, '水平圆周运动') +
-          t(212, 127, '小球', o)
-      )
-    case 'P2025-江苏-13':
-      return fig(
-        '两个相同的正粒子从 O 同速射入竖直向下的匀强电场，初速度分别斜向上和斜向下',
-        many(3, (i) => a(210 + 39 * i, 29, 210 + 39 * i, 125, m)) +
-          t(251, 19, 'E 向下') +
-          d('M37 71H184') +
-          a(37, 71, 124, 19, o) +
-          a(37, 71, 124, 123) +
-          q(37, 71, 4, k) +
-          t(19, 76, 'O') +
-          l('M77 47A46.65 46.65 0 0 1 77 95', m, 1.3) +
-          t(97, 62, 'θ') +
-          t(97, 89, 'θ') +
-          t(146, 23, 'a，v₀', o) +
-          t(146, 128, 'b，v₀', g)
-      )
-    case 'P2025-北京-7':
-      return fig(
-        '嫦娥六号在 A 从月球圆轨道 1 变轨至椭圆轨道 2，B 为远月点',
-        q(82, 73, 39, w, g) +
-          '<ellipse cx="122" cy="73" rx="79" ry="68.12" stroke="#ac4520" fill="none" stroke-width="2"/>' +
-          q(82, 73, 17, b, g) +
-          t(82, 78, '月球') +
-          q(43, 73, 3, k) +
-          q(201, 73, 3, k) +
-          t(27, 78, 'A') +
-          t(216, 78, 'B') +
-          t(263, 29, '1 圆轨道', g) +
-          t(263, 50, '2 椭圆轨道', o) +
-          t(261, 106, 'A 变轨') +
-          t(261, 127, 'B 远月点')
-      )
-    case 'P2025-山东-6':
-      return fig(
-        '两舱在圆轨道 P 点分开，返回舱沿运动方向向前弹出，质量比为五比一',
-        q(80, 81, 48, w, g) +
-          q(80, 81, 16, b, g) +
-          t(80, 86, 'M') +
-          d('M80 33V65') +
-          t(68, 58, 'r') +
-          q(80, 33, 4, o) +
-          t(69, 22, 'P') +
-          a(86, 33, 143, 33) +
-          t(116, 20, '向前', g) +
-          d('M160 13V132') +
-          t(238, 23, '分离瞬间') +
-          r(174, 55, 65, 31) +
-          t(206, 75, '轨道舱', g) +
-          r(249, 55, 56, 31, p, o) +
-          t(277, 75, '返回舱', o) +
-          a(252, 46, 308, 46, o) +
-          t(206, 103, '5m') +
-          t(277, 103, 'm') +
-          t(236, 131, '返回舱 2√(GM/r)', o)
-      )
-    case 'P2026-江苏-4':
-      return fig(
-        '俯视排球场，球从同一个 P 点水平击出，落在对侧端线 A、B、C 三点',
-        l('M49 14H277V128H49Z', g, 2, b) +
-          l('M163 14V128', k, 2.7) +
-          q(38, 109, 5, p, o) +
-          t(27, 97, 'P', o) +
-          many(
-            3,
-            (i) =>
-              d('M38 109L277 ' + (27 + 18 * i)) + q(277, 27 + 18 * i, 3, o) + t(294, 32 + 18 * i, 'ABC'[i])
-          ) +
-          t(99, 37, '俯视图') +
-          t(99, 58, '水平击出', o) +
-          t(251, 110, '端线', g) +
-          t(180, 114, '网')
-      )
-    case 'P2026-江苏-11':
-      return fig(
-        '正方形 efgh 外切于圆，小球沿内接正方形 abcd 在圆壁上弹性反射',
-        l('M52 21H154V123H52Z', m, 1.5) +
-          q(103, 72, 51, b, g) +
-          l('M103 21L154 72L103 123L52 72Z', o, 2.1) +
-          [
-            [103, 21, 103, 15],
-            [154, 72, 167, 76],
-            [103, 123, 103, 139],
-            [52, 72, 39, 76],
-          ]
-            .map(([x, y, u, v], i) => q(x, y, 3, o) + t(u, v, 'abcd'[i], o))
-            .join('') +
-          t(41, 22, 'e') +
-          t(165, 22, 'f') +
-          t(165, 130, 'g') +
-          t(41, 130, 'h') +
-          t(243, 41, '圆壁', g) +
-          t(243, 67, '轨迹 abcd', o) +
-          t(243, 95, '碰撞均有弹性')
-      )
-    case 'P2026-山东-5':
-      return fig(
-        '半圆玻璃砖下方是不透光等腰梯形，入射光从左侧水平射到 C，C 高于 AB 两厘米',
-        l('M68 111A94 94 0 0 1 256 111Z', g, 2, b) +
-          l('M115 111L128.77 77.77H195.23L209 111Z', o, 1.7, p) +
-          a(14, 44.53, 95.53, 44.53, o) +
-          d('M95.53 44.53V111M30 44.53V111H68') +
-          q(95.53, 44.53) +
-          q(162, 111, 2.6, k) +
-          t(86, 34, 'C') +
-          t(60, 126, 'A') +
-          t(263, 126, 'B') +
-          t(162, 126, 'O') +
-          t(52, 82, '2 cm') +
-          t(162, 99, '吸光区', o) +
-          t(162, 66, '玻璃', g) +
-          t(260, 28, '半径 2√2 cm')
-      )
-    case 'P2026-北京-16':
-      return fig(
-        '钢球从斜槽离开，多次调整水平挡板，在背板上获得一系列印迹',
-        r(67, 10, 232, 124, b, g) +
-          r(77, 18, 212, 108, w, m) +
-          l('M17 19Q36 57 69 57H94', k, 2.5) +
-          q(30, 25, 6, p, o) +
-          q(94, 51, 5, b, g) +
-          [31, 58, 101, 132, 157].map((x) => q(94 + x, 51 + 56 * (x / 157) ** 2, 2.9, o)).join('') +
-          r(211, 111, 77, 8, b, g) +
-          t(219, 40, '白纸上的印迹', o) +
-          t(219, 60, '多次释放') +
-          t(36, 77, '斜槽') +
-          t(148, 115, '可移动挡板', g) +
-          a(307, 64, 307, 106) +
-          a(307, 64, 307, 22)
-      )
-    case 'P2026-北京-17':
-      return fig(
-        '俯视水平导轨，磁场指向纸内，导体棒 a 在下、b 在上，以初速度向右运动',
-        l('M286 31H56V110H286', k, 2.5) +
-          r(46, 49, 20, 43, p, o) +
-          t(35, 76, 'R', o) +
-          l('M168 19V122', g, 5) +
-          t(155, 22, 'b', g) +
-          t(155, 133, 'a', g) +
-          a(171, 70, 236, 70, o) +
-          t(214, 61, 'v₀', o) +
-          cross(80, 43, 3, 32, 53) +
-          cross(254, 43, 2, 24, 53) +
-          t(113, 75, 'B 向纸内') +
-          l('M294 31H304M294 110H304M299 31V110', m, 1.2) +
-          t(310, 75, 'L') +
-          t(241, 131, '导体棒质量 m')
-      )
-    case 'P2026-北京-18':
-      return fig(
-        '同一根长为 l 的绳，先从偏角 θ 处静止释放，再以固定偏角 θ 做圆锥摆运动',
-        many(2, (i) => {
-          const x = 80 + 157 * i
-          return (
-            l('M' + (x - 40) + ' 15h80M' + x + ' 15l48 78') +
-            d('M' + x + ' 15V109') +
-            q(x, 15, 3, k) +
-            t(x - 14, 31, 'O') +
-            l('M' + x + ' 48a33 33 0 0 0 17.29 -4.89', o, 1.4) +
-            t(x + 13, 62, 'θ', o) +
-            t(x + 37, 54, 'l') +
-            (i
-              ? '<ellipse cx="237" cy="93" rx="48" ry="12" fill="none" stroke="#09685d" stroke-width="1.8"/>'
-              : l('M32 93A91.59 91.59 0 0 0 128 93', g, 1.7, 'none', '3 4')) +
-            q(x + 48, 93, 6, p, o) +
-            t(x, 132, i ? '水平面内匀速转动' : '由静止释放', g)
-          )
-        }) + d('M159 10V135')
-      )
-  }
-  return ''
+  return examScenes[item.key]?.plate(0) || ''
 }
-
 function passageAtA() {
   const {
     g,
@@ -8389,32 +7862,30 @@ function passageAtA() {
   const onTrack = (s, v, picture) =>
     g(px(s) - Math.sin(a) * v, py(s) + Math.cos(a) * v, picture, (a * 180) / Math.PI)
   const z = px(5.6 * L)
-  return fieldPlate(
-    '两次释放时木板下端都在 A 上方距离 L 处，虚线表示由 L 加长为 2L 的部分',
+  return (
     p('M18 44V' + py(5.6 * L) + 'H' + z + 'Z', ink, 1.6, '#deeee8') +
-      rep(6, (i) => l(34 + i * 38, 65 + i * 15.2, 34 + i * 38, py(5.6 * L) - 4, light, 1.4)) +
-      onTrack(0, 0, rail(0, 0, 5.6 * L - 11, 5)) +
-      layer('extension', onTrack(0.4 * L, -19, p('M0 19V0H60V19', teal, 1.7, '#e0f3e7', '5 3'))) +
-      layer('board', onTrack(1.4 * L, -19, shelfPart())) +
-      onTrack(0.4 * L, -29, dim(0, 0, 120, 0, teal)) +
-      label(119, 30, '长板 2L', teal, 14) +
-      onTrack(1.4 * L, -1, dim(0, 12, 60, 12, rust)) +
-      label(116, 118, '短板 L', brick) +
-      layer(
-        'gap',
-        onTrack(
-          2.4 * L,
-          -22,
-          dim(0, 0, L, 0, ink) + l(0, 1, 0, 18, gray, 1, '3 3') + l(L, 1, L, 18, gray, 1, '3 3')
-        )
-      ) +
-      label(191, 78, 'L', ink, 15) +
-      dot(px(at), py(at), 4, ink) +
-      label(px(at) + 14, py(at) - 9, 'A', ink, 16) +
-      t(54, 152, '光滑斜面', edge, 13) +
-      t(268, 29, '下端起点相同', ink, 14) +
-      t(268, 50, '比较通过 A 的时长', gray, 13),
-    184
+    rep(6, (i) => l(34 + i * 38, 65 + i * 15.2, 34 + i * 38, py(5.6 * L) - 4, light, 1.4)) +
+    onTrack(0, 0, rail(0, 0, 5.6 * L - 11, 5)) +
+    layer('extension', onTrack(0.4 * L, -19, p('M0 19V0H60V19', teal, 1.7, '#e0f3e7', '5 3'))) +
+    layer('board', onTrack(1.4 * L, -19, shelfPart())) +
+    onTrack(0.4 * L, -29, dim(0, 0, 120, 0, teal)) +
+    label(119, 30, '长板 2L', teal, 14) +
+    onTrack(1.4 * L, -1, dim(0, 12, 60, 12, rust)) +
+    label(116, 118, '短板 L', brick) +
+    layer(
+      'gap',
+      onTrack(
+        2.4 * L,
+        -22,
+        dim(0, 0, L, 0, ink) + l(0, 1, 0, 18, gray, 1, '3 3') + l(L, 1, L, 18, gray, 1, '3 3')
+      )
+    ) +
+    label(191, 78, 'L', ink, 15) +
+    dot(px(at), py(at), 4, ink) +
+    label(px(at) + 14, py(at) - 9, 'A', ink, 16) +
+    t(54, 152, '光滑斜面', edge, 13) +
+    t(268, 29, '下端起点相同', ink, 14) +
+    t(268, 50, '比较通过 A 的时长', gray, 13)
   )
   function shelfPart() {
     return (
@@ -8432,6 +7903,7 @@ function passageAtA() {
 
 // 由题设重绘局部条件，曲线仅保留原题中已给的数据与走势。
 function examVisualC(item) {
+  if (examScenes[item.key]) return examScenes[item.key].plate(0)
   const ink = '#1b3536',
     green = '#106a60',
     red = '#ae4a26',
@@ -8938,7 +8410,7 @@ function questionCard(item, topic = '') {
   const owner = bySkill[topic || primary]
   return `<article class="examitem" data-paper="${esc(key)}">
    <div class="examinfo"><b>${esc(examLabel(item))}</b><small>${weight < 1 ? '选考 · ' : ''}${points == null ? '题分未标注' : (split ? '约 ' : '') + points + ' 分' + (split ? '（均摊）' : '')}　${difficulty[level]}${p.extra ? ' · 补充例题' : topic && topic !== primary ? ' · 关联考点' : ''}</small></div>
-   <p>${esc(task)}</p>${figure}
+   <p>${esc(task)}</p>${examPreview(item, figure)}
    <details class="solution"><summary>${icon('bolt', 16)}快速解题思路${icon('down', 14)}</summary>
    <p>${esc(method)}</p>${!figure ? companionArt(item) : ''}${sourceCredit(item)}
    <div class="studyvote"><small>这道题的切入点能独立想出吗？</small>${selfRate('exam', key, seen)}</div>
@@ -9299,6 +8771,18 @@ handlers.csv = () => {
   a.click()
   setTimeout(() => URL.revokeObjectURL(file), 3000)
 }
+// Keep answer graphics and their accessible text out of the closed card.
+document.addEventListener(
+  'toggle',
+  (e) => {
+    const target = e.target
+    if (!target.open || !target.matches('details.solution') || target.querySelector('.worked-figure')) return
+    const item = pastItems[target.closest('.examitem')?.dataset.paper]
+    if (item && examScenes[item.key])
+      target.querySelector('summary').insertAdjacentHTML('afterend', examWalk(item))
+  },
+  true
+)
 ;
 // sheets.js
 'use strict'
@@ -10013,7 +9497,7 @@ function showSheetReport(r) {
     <div class="sheet-from">${examSource(it)}${btn('再做这题', sheetAct('one-' + key), 'btn mini')}</div>
     ${r.work[i] ? `<div class="sheet-written"><small>我的演算与思路</small><p>${esc(r.work[i])}</p></div>` : ''}
     ${answerLetters(it) !== r.expected[i] ? `<p>题库现已校订为 ${esc(answerLetters(it))}。上方保留原交卷时的参考答案。</p>` : ''}
-    <div class="sheet-method">${paperDiagram(it)}<p>${esc(it.method)}</p></div>
+    <div class="sheet-method">${examWalk(it) || paperDiagram(it)}<p>${esc(it.method)}</p></div>
     ${sourceCredit(it)}
     ${reason}
     <div class="sheet-after"><small>${esc(plan)}</small><div class="actions">${related.map((s) => btn(icon('book', 15) + esc(s.name), 'go:lesson/' + s.id, 'text')).join('')}${btn('练同类题' + icon('arrow', 15), 'learn:' + it.ids[0], 'text')}</div></div>
@@ -11259,7 +10743,7 @@ function drawItemPage(item) {
   <div class="read-original">
    <section class="surface sheet-task">
    <small>题意摘要</small>
-   <h2>${esc(task)}</h2>${art}
+   <h2>${esc(task)}</h2>${examPreview(item, art)}
    ${unscored ? `<p class="sheet-hint">本题仅供研读。${p.extra ? '补充材料不计入考频。' : '题面或参考答案有疑问，核对时请查看下方说明。'}</p>` : ''}
    <div class="sheet-from">${examSource(item)}</div><div id="sheetSource"></div>
    </section>
@@ -11336,6 +10820,8 @@ function drawItemPage(item) {
     $('seePrompt').hidden = true
     field.readOnly = true
     field.hidden = !field.value
+    if (examScenes[key] && !check.querySelector('.worked-figure'))
+      check.querySelector('.reason-method').insertAdjacentHTML('beforebegin', examWalk(item))
     extra.hidden = check.hidden = false
     check.focus({ preventScroll: true })
     check.scrollIntoView({ block: 'nearest' })
@@ -11794,6 +11280,10 @@ handlers.quickReveal = () => {
   $('quickclock').textContent = elapsed(time)
   const draft = $('retrievalWrite').value.trim()
   const box = document.querySelector('.quick')
+  if (exam && examScenes[it.key]) {
+    const preview = box.querySelector('.island-fig')
+    if (preview) preview.outerHTML = examWalk(it, false)
+  }
   box.querySelector('label').remove()
   $('retrievalWrite').remove()
   box.querySelector(':scope > .actions').outerHTML = `
@@ -13135,6 +12625,78 @@ const inkMachines = (() => {
   return { cloud, coast, fir, pier, rail, wheel, cart, auto, crate, walker, spring, pulley, belt }
 })()
 ;
+// ink-sky.js
+'use strict'
+const inkSky = (() => {
+  const { gray, light, white, ice, sun, l, g, crisp, r, pixels, panel } = islandInk
+
+  function sky(w = 360, h = 220) {
+    return (
+      r(0, 0, w, h, '#112e3e') +
+      r(0, h * 0.61, w, h * 0.39, '#143545') +
+      pixels((q) => {
+        for (let i = 0; i < 50; i++) {
+          const x = 7 + ((i * 79 + Math.round(Math.sin(11 * i) * 23) + 36) % (w - 14))
+          const y = 6 + ((i * i * 47 + 13 * i + 22) % (h - 15))
+          q(i % 4 ? '#3e626f' : '#80a6b2', x, y, 1.65, 1.65)
+          if (i % 14 === 7) q('#8db7bd', x, y, 2.4, 2.4)
+        }
+      })
+    )
+  }
+  function globe(x, y, R = 24, moon = false) {
+    const colors = moon
+      ? ['#627486', '#869aa5', '#adc3c4', '#d9e7d8', '#fff6cf']
+      : ['#1e5877', '#267da2', '#3cacc2', '#79d8d8', '#a3f0d6']
+    const n = 16
+    return g(
+      x,
+      y,
+      pixels((q) => {
+        for (let j = -n; j < n; j++)
+          for (let i = -n; i < n; i++) {
+            const dx = (i + 0.5) / n,
+              dy = (j + 0.5) / n
+            if (dx * dx + dy * dy > 1) continue
+            const c = Math.sqrt(1 - dx * dx - dy * dy) * 0.76 - dx * 0.42 - dy * 0.31
+            const crater =
+              moon &&
+              [
+                [-6, 0, 4],
+                [6, -5, 3],
+                [2, 8, 3],
+                [-4, -9, 2],
+                [-11, 5, 1],
+              ].some(([a, b, R]) => (a - i) ** 2 + (b - j) ** 2 <= R ** 2)
+            const gradient = moon ? c : c + 0.17 * Math.sin(j * 1.8 - 0.39 * i + 0.032 * i * i)
+            const light = Math.max(0, Math.min(4, Math.round(gradient * 4) - (crater ? 1 : 0)))
+            q(colors[light], i, j)
+          }
+      }),
+      0,
+      R / n
+    )
+  }
+  function orbiter(x, y, k = 1, deg = 0) {
+    const wing = (x) =>
+      panel(x, -6, 14, 12, 'azure') + l(x + 7, -4, x + 7, 4, ice, 1) + l(x + 1, 0, x + 13, 0, ice, 1)
+    return g(
+      x,
+      y,
+      crisp(r(-22, -1, 44, 3, light) + r(-6, -6, 12, 13, white)) +
+        wing(-24) +
+        wing(10) +
+        panel(-7, -6, 14, 16, 'ochre') +
+        crisp(
+          r(-4, -10, 8, 4, white) + r(-4, 10, 8, 3, gray) + r(-2, 13, 4, 2, sun) + r(-2, -1, 4, 4, white)
+        ),
+      deg,
+      k
+    )
+  }
+  return { sky, globe, orbiter }
+})()
+;
 // field-kinematics.js
 'use strict'
 ;(() => {
@@ -14048,9 +13610,17 @@ const inkCrystal = (() => {
 // The same diagram is used by a fresh attempt, the paper worksheet, and
 // every locked view. Only the locked view can request steps 1…n.
 const workedScenes = Object.create(null)
+const examScenes = Object.create(null)
 function workFigure(key, title, draw, steps, h = 180) {
   if (!questions[key] || workedScenes[key] || !title || !steps?.length) throw Error('闯关题图 ' + key)
-  workedScenes[key] = {
+  workedScenes[key] = makeStepDiagram(key, title, draw, steps, h)
+}
+function examFigure(key, title, draw, steps, h = 186) {
+  if (!/^[PC]20\d\d-.+-\d+$/.test(key) || examScenes[key] || !steps?.length) throw Error('真题图解 ' + key)
+  examScenes[key] = makeStepDiagram(key, '教学示意 · ' + title, draw, steps, h)
+}
+function makeStepDiagram(key, title, draw, steps, h) {
+  return {
     key,
     steps: [['题图', ''], ...steps],
     plate(i = 0) {
@@ -14063,22 +13633,37 @@ function workFigure(key, title, draw, steps, h = 180) {
 function solvedGraphic(q, locked, first = 1) {
   const scene = workedScenes[q.key]
   if (!locked || !scene) return figureFrame(diagram(q), '放大题图与标注')
+  return stepDiagram(scene, first)
+}
+function examPreview(it, art = paperDiagram(it)) {
+  if (!art) return ''
+  return (
+    '<figure class="exam-preview">' +
+    figureFrame(art, '放大教学示意图') +
+    '<figcaption>教学示意 · 题设与数据以原卷为准</figcaption></figure>'
+  )
+}
+function examWalk(it, zoom = true) {
+  const scene = examScenes[it.key]
+  return scene ? stepDiagram(scene, 1, zoom) : ''
+}
+function stepDiagram(scene, first = 1, zoom = true) {
   const controls = scene.steps
     .map(([name], i) => btn(esc(name), 'workView:' + i, '', `aria-pressed="${i === first}"`))
     .join('')
-  return `<div class="worked-figure" data-figure-key="${esc(q.key)}">
-   <div class="worked-plate">${figureFrame(scene.plate(first), '放大图解与标注')}</div>
+  return `<div class="worked-figure" data-figure-key="${esc(scene.key)}"${zoom ? '' : ' data-flat="1"'}>
+   <div class="worked-plate">${zoom ? figureFrame(scene.plate(first), '放大图解与标注') : pixelFigures.transform(scene.plate(first))}</div>
    <div class="field-switch" role="group" aria-label="逐步读图">${controls}</div>
    <div class="worked-caption" aria-live="polite">${esc(scene.steps[first][1])}</div></div>`
 }
 handlers.workView = (i, el) => {
   const host = el.closest('.worked-figure')
-  const scene = workedScenes[host?.dataset.figureKey]
+  const key = host?.dataset.figureKey
+  const scene = workedScenes[key] || examScenes[key]
   if (!scene?.steps[i] || el.getAttribute('aria-pressed') === 'true') return
-  host.querySelector('.worked-plate').innerHTML = figureFrame(
-    scene.plate(+i),
-    +i ? '放大图解与标注' : '放大题图与标注'
-  )
+  host.querySelector('.worked-plate').innerHTML = host.hasAttribute('data-flat')
+    ? pixelFigures.transform(scene.plate(+i))
+    : figureFrame(scene.plate(+i), +i ? '放大图解与标注' : '放大题图与标注')
   for (const b of host.querySelectorAll(':scope > .field-switch button'))
     b.setAttribute('aria-pressed', String(b === el))
   host.querySelector('.worked-caption').textContent = scene.steps[i][1]
@@ -14089,6 +13674,2297 @@ handlers.showWork = (el) => {
   block.scrollIntoView({ block: 'center' })
   block.querySelector(':scope > .field-switch [aria-pressed=true]').focus({ preventScroll: true })
 }
+;
+// exam-orbits.js
+'use strict'
+;(() => {
+  const {
+    ink,
+    white,
+    teal,
+    brick,
+    sun,
+    rep,
+    o,
+    ellipse,
+    r,
+    dot,
+    t,
+    label,
+    tag,
+    dash,
+    arrow,
+    brace,
+    curve,
+    panel,
+    caption,
+  } = islandInk
+
+  const { sky, globe, orbiter } = inkSky
+  const cold = '#97d0e6',
+    pale = '#adf5d6'
+  examFigure(
+    'P2025-北京-7',
+    '嫦娥六号由环月圆轨道转入椭圆轨道，A 为近月点，B 为远月点',
+    (i) => {
+      const X = 181,
+        Y = 111,
+        a = 131,
+        c = 91,
+        b = Math.sqrt(a * a - c * c),
+        r = a - c,
+        m = X - c
+      const pos = (theta) => [X + a * Math.cos(theta), Y + b * Math.sin(theta)]
+      const text = (x, y, s, h = white) => t(x, y, s, h, 14, 'middle', 600)
+      const theta = 1.52 * Math.PI,
+        A = pos(Math.PI),
+        B = pos(0),
+        P = pos(theta)
+      let base =
+        sky(360, 222) +
+        ellipse(X, Y, a, b, 'none', cold) +
+        o(m, Y, r, 'none', pale, 1.5) +
+        globe(m, Y, 28, true) +
+        text(105, 174, '月球', white) +
+        dot(...A, 3.7, sun) +
+        dot(...B, 3.7, sun) +
+        text(24, 94, 'A', sun) +
+        text(333, 94, 'B', sun)
+      if (!i)
+        return (
+          base +
+          orbiter(...A, 0.78) +
+          text(147, 99, '1', pale) +
+          text(283, 77, '2', cold) +
+          text(212, 133, '从 A 到 B') +
+          text(212, 157, '动能怎样变化？', pale)
+        )
+      if (i === 1)
+        return (
+          base +
+          curve(pos, Math.PI, theta, sun, 2.4) +
+          arrow(...P, P[0] - 50, P[1] + 48, sun, 2.3) +
+          dash(P[0] - 50, P[1] + 48, m, Y, sun) +
+          arrow(...P, P[0] + 70, P[1] + 3.16, pale, 2.3) +
+          orbiter(...P, 0.66, 93) +
+          text(158, 82, '引力', sun) +
+          text(248, 47, 'v', pale) +
+          text(205, 124, '速度有向外分量') +
+          text(205, 152, '引力做负功', sun)
+        )
+      return (
+        base +
+        dash(m, Y, ...B, white) +
+        dot(m, Y, 2.8, ink) +
+        orbiter(311, Y, 0.75, 180) +
+        text(179, 72, '距离增大', white) +
+        text(208, 141, '势能增加', pale) +
+        text(208, 166, '动能减小', sun)
+      )
+    },
+    [
+      [
+        '看做功方向',
+        '离开 A 以后，探测器的速度有沿月心半径向外的分量。月球引力指向月心，对从 A 到 B 的运动做负功。',
+      ],
+      [
+        '沿同一轨道比较',
+        '在轨道 2 上只受万有引力，机械能不变。从 A 到 B，$r$ 增大，$-GMm/r$ 增大，动能逐渐减小。变轨点的两侧需要另比。',
+      ],
+    ],
+    222
+  )
+  examFigure(
+    'P2025-山东-6',
+    '质量比为五比一的两舱绕行星做圆周运动，在 P 点沿运动方向弹射返回舱',
+    (i) => {
+      if (!i)
+        return (
+          sky(360, 206) +
+          o(123, 105, 82, 'none', cold, 1.6) +
+          dash(41, 105, 123, 105, cold) +
+          globe(123, 105, 30) +
+          orbiter(41, 105, 0.89, 22) +
+          dot(41, 105, 2, white) +
+          arrow(41, 83, 41, 37, sun, 2.6) +
+          t(23, 84, 'P', sun) +
+          t(26, 57, 'u', pale) +
+          t(79, 96, 'r', cold) +
+          t(123, 151, 'M', white) +
+          t(273, 54, '轨道舱 5m', pale) +
+          t(273, 84, '返回舱 m', pale) +
+          t(275, 126, '沿切线向前弹出', white) +
+          t(274, 154, '速度为 2u', sun)
+        )
+      if (i === 1)
+        return (
+          sky(360, 206) +
+          tag(180, 25, '沿瞬时切线取正向 →', teal) +
+          orbiter(80, 74, 0.94, 90) +
+          arrow(103, 74, 178, 74, pale, 2.6) +
+          t(142, 65, 'u', pale) +
+          t(35, 79, '合体', white) +
+          t(257, 80, '总动量 6mu', white) +
+          dash(18, 104, 342, 104, cold) +
+          t(35, 147, '分离', white) +
+          orbiter(80, 143, 0.94, 90) +
+          arrow(103, 143, 163, 143, pale, 2.6) +
+          t(133, 135, 'v', pale) +
+          panel(169, 135, 14, 16, 'clay') +
+          arrow(187, 143, 337, 143, sun, 2.6) +
+          t(261, 133, '2u', sun) +
+          t(79, 185, '5m', pale) +
+          t(176, 185, 'm', sun)
+        )
+      return (
+        caption(180, 28, '分离前后的切向动量') +
+        label(44, 76, '分离前') +
+        label(44, 134, '分离后') +
+        rep(
+          6,
+          (j) =>
+            panel(82 + 41 * j, 53, 39, 34, 'slate') + panel(82 + 41 * j, 111, 39, 34, j < 4 ? 'jade' : 'clay')
+        ) +
+        t(203, 45, '6mu', ink) +
+        brace(82, 155, 244, '5mv = 4mu', teal) +
+        brace(247, 155, 326, '2mu', brick)
+      )
+    },
+    [
+      [
+        '先看切线',
+        '圆轨道速率 $u=\\sqrt{GM/r}$。分离时间极短，沿切线的外力冲量可忽略。两舱的速度都以行星为参考。',
+      ],
+      [
+        '再分配动量',
+        '分离前的 $6mu$ 中，向前弹出的返回舱带走 $2mu$，剩下 $4mu$ 归质量 $5m$ 的轨道舱。所以 $v=4u/5$。',
+      ],
+    ],
+    206
+  )
+})()
+;
+// exam-experiments.js
+'use strict'
+;(() => {
+  const {
+    ink,
+    edge,
+    gray,
+    light,
+    ivory,
+    white,
+    teal,
+    blue,
+    brick,
+    orange,
+    rep,
+    p,
+    l,
+    g,
+    f,
+    r,
+    dot,
+    t,
+    sub,
+    label,
+    tag,
+    dash,
+    arrow,
+    grid,
+    curve,
+    xy,
+    arc,
+    ball,
+    panel,
+    shelf,
+    split,
+  } = islandInk
+
+  function ballGate(x, y, active) {
+    return g(
+      x,
+      y,
+      panel(15, 139, 110, 12, 'slate') +
+        panel(28, 5, 7, 136, 'slate') +
+        panel(22, 6, 70, 8, 'slate') +
+        panel(72, 13, 23, 9, 'jade') +
+        panel(23, 74, 44, 10, 'slate') +
+        panel(63, 68, 8, 22, 'ochre') +
+        panel(96, 68, 8, 22, 'ochre') +
+        p('M49 79H9V121H41', edge, 1.8) +
+        panel(14, 102, 44, 25, 'slate') +
+        r(19, 107, 34, 13, '#c7e1c7') +
+        t(36, 118, 'Δt', ink, 12) +
+        dash(83, 22, 83, 132) +
+        l(71, 78, 96, 78, orange, 2.1, '3 2') +
+        panel(64, 130, 39, 9, 'jade') +
+        (active
+          ? arrow(75, 48, 75, 118, blue) +
+            arrow(92, 118, 92, 51, brick) +
+            ball(83, 122, 7, 'clay') +
+            label(57, 57, 't₁', blue) +
+            label(110, 57, 't₂', brick)
+          : ball(83, 29, 7, 'clay') + arrow(83, 43, 83, 61, blue) + t(110, 36, '球', ink, 13))
+    )
+  }
+  // Values come from the same length: 0.5 mm pitch, 50 divisions per turn.
+  function gauge(value, guide = false) {
+    const unit = 20,
+      base = 30,
+      edgeX = base + unit * value,
+      mid = 88
+    const half = Math.floor(value * 2 + 1e-8),
+      divs = (value - half / 2) * 100
+    let marks = l(10, mid, edgeX, mid, ink, 1.5)
+    for (let i = 0; i <= half; i++) {
+      const x = base + (i * unit) / 2
+      marks += l(
+        x,
+        mid,
+        x,
+        mid + (i % 2 ? -19 : i % 10 ? 20 : 31),
+        i === half && guide ? brick : ink,
+        i === half && guide ? 2.5 : 1.5
+      )
+      if (!(i % 10)) marks += t(x, mid + 42, i / 2, ink, 16)
+    }
+    const body =
+      panel(6, 39, edgeX, 99, 'slate') +
+      r(10, 44, edgeX - 10, 87, '#e4ece6') +
+      r(10, 50, edgeX - 10, 13, white) +
+      marks +
+      p(`M${edgeX} 37L${edgeX + 36} 17H326V159H${edgeX + 36}L${edgeX} 139Z`, ink, 2, '#d1e4e2') +
+      r(edgeX + 36, 19, 103, 138, '#afc8c4') +
+      r(edgeX + 36, 43, 103, 81, '#d6e6e3') +
+      r(edgeX + 36, 55, 102, 17, '#f8fffe') +
+      panel(301, 18, 27, 140, 'slate') +
+      rep(15, (j) => r(304, 25 + j * 8, 20, 3, '#9bbab7'))
+    const slide = rep(13, (j) => {
+      const v = Math.round(divs) + 6 - j,
+        y = mid + 8 * (divs - v),
+        n = (v + 50) % 50
+      return (
+        l(edgeX, y, edgeX + (n % 5 ? 27 : 48), y, ink, n % 5 ? 1.4 : 1.9) +
+        (n % 5 ? '' : t(edgeX + 68, y + 6, n, ink, 16))
+      )
+    })
+    return (
+      body +
+      slide +
+      (guide
+        ? dash(edgeX - 31, mid, edgeX + 49, mid, brick, 2.1, '4 2') +
+          arrow(edgeX - 37, 39, base + (half * unit) / 2, 65, brick) +
+          t(103, 31, '7.5 mm', brick) +
+          label(105, 155, '38.4 × 0.01 mm', teal)
+        : '')
+    )
+  }
+  examFigure(
+    'P2022-广东-11',
+    '球从同一光电门下落和反弹，用测微器测球的直径',
+    (i) => {
+      if (!i)
+        return (
+          ballGate(2, 23, false) +
+          split(130, 15, 163) +
+          g(132, 35, gauge(7.884), 0, 0.674) +
+          label(240, 31, '螺旋测微器', teal) +
+          sub(239, 165, '局部放大 · 刻度单位 mm') +
+          t(65, 190, '光电门与橡胶垫', ink, 13)
+        )
+      if (i === 1) return g(13, 3, gauge(7.884, true)) + label(175, 191, '固定刻度 + 可动刻度', teal)
+      return (
+        ballGate(35, 22, true) +
+        label(97, 194, '同一高度', teal) +
+        t(250, 39, '下落　v₁ ≈ d/t₁', blue) +
+        t(250, 76, '反弹　v₂ ≈ d/t₂', brick) +
+        l(179, 103, 329, 103, light, 1.4) +
+        tag(253, 132, '重力势能相同', teal) +
+        t(253, 163, '取两次动能之差')
+      )
+    },
+    [
+      [
+        '估读直径',
+        '最后露出的是 7.5 mm。水平基线对着约 38.4 格，直径约 $7.5+38.4\\times0.01=7.884\\,\\mathrm{mm}$。估读到毫米的千分位。',
+      ],
+      [
+        '同高作差',
+        '先接通计时器。两次过门的势能相同，$\\Delta E\\approx\\frac{md^2}2(1/t_1^2-1/t_2^2)$。把门调高会增加两次过门之间的路程，空气阻力引起的损失被算进碰撞损失。',
+      ],
+    ],
+    208
+  )
+  function slopedTrack(x, y) {
+    return (
+      p(`M${x - 90} ${y - 61}Q${x - 58} ${y} ${x - 30} ${y}H${x}`, ink, 6) +
+      p(`M${x - 90} ${y - 62}Q${x - 58} ${y - 1} ${x - 30} ${y - 1}H${x}`, light, 3.2) +
+      panel(x - 50, y + 3, 10, 27, 'slate') +
+      shelf(x - 90, y + 29, x + 2, 9, 'slate')
+    )
+  }
+  examFigure(
+    'P2024-北京-16',
+    '平抛装置和等长双摆测量碰撞前后动量',
+    (i) => {
+      if (i !== 2) {
+        const U = 117,
+          V = 85,
+          F = 172
+        const ends = [182, 232, 298],
+          colors = [blue, gray, brick]
+        return (
+          slopedTrack(U, V) +
+          shelf(18, F, 334, 7, 'slate') +
+          ball(43, 37, 8, 'sand') +
+          label(28, 39, 'S') +
+          label(64, 35, 'm₁') +
+          ball(U, V - 10, 8, 'azure') +
+          label(116, 54, 'm₂', blue) +
+          dash(U, V + 2, U, F) +
+          ends
+            .map(
+              (x, j) =>
+                curve(
+                  (u) => [U + (x - U) * u, V - 10 + 97 * u * u],
+                  0,
+                  1,
+                  colors[j],
+                  1.8,
+                  45,
+                  j === 1 ? '4 3' : 'none'
+                ) +
+                dot(x, F, 3.1, colors[j]) +
+                label(x, F + 24, 'MPN'[j], colors[j])
+            )
+            .join('') +
+          label(U, F + 24, 'O') +
+          (!i
+            ? label(240, 36, '平抛 · 比较平均落点', teal) + sub(246, 60, 'P 是入射球单独滑落的落点')
+            : tag(240, 34, '同一高度，同一时间', teal) +
+              label(242, 58, '水平速度 ∝ 射程', teal) +
+              label(152, 153, 'm₁', blue) +
+              label(295, 147, 'm₂', brick))
+        )
+      }
+      const Y = 25,
+        L = 130,
+        B = [155, Y + L],
+        C = [171, Y + L]
+      const mark = (x, theta, name, color, tx, ty, dashLine = false) => {
+        const at = xy(x, Y, L, theta)
+        return (
+          l(x, Y, ...at, gray, 1.5, dashLine ? '4 4' : 'none') + ball(...at, 8, color) + label(tx, ty, name)
+        )
+      }
+      const chord = (x, a, v, name, tx, ty, c) => l(...xy(x, Y, L, a), ...v, c, 2) + label(tx, ty, name, c)
+      return (
+        shelf(131, 15, 64 + 131, 7, 'slate') +
+        label(135, 39, 'O') +
+        label(191, 39, 'O′') +
+        dash(155, Y, ...B) +
+        dash(171, Y, ...C) +
+        arc(155, Y, L, 90, 145, gray, 1.3, '4 4') +
+        arc(171, Y, L, 56, 90, gray, 1.3, '4 4') +
+        chord(155, 145, B, 'l₁', 107, 107, brick) +
+        chord(155, 111, B, 'l₂', 127, 171, blue) +
+        chord(171, 56, C, 'l₃', 209, 167, teal) +
+        mark(155, 145, 'A', 'clay', 31, 104) +
+        mark(155, 111, 'A′', 'azure', 88, 149, true) +
+        mark(171, 56, 'D', 'jade', 261, 133) +
+        ball(...B, 8, 'clay') +
+        ball(...C, 8, 'jade') +
+        label(146, 183, 'B') +
+        label(180, 183, 'C') +
+        arrow(110, 192, 63, 192, blue) +
+        label(38, 197, '反弹', blue, 13) +
+        arrow(250, 41, 319, 41, teal) +
+        label(283, 31, '正方向', teal) +
+        label(277, 85, '两绳等长', teal)
+      )
+    },
+    [
+      [
+        '用射程代速度',
+        '调平末端，用等径重球撞轻球，避免反弹。用包围落点的最小圆的圆心估计平均落点。三次飞行等时，检验 $m_1 OP=m_1 OM+m_2 ON$。',
+      ],
+      [
+        '用弦长代速度',
+        '双摆中 $h=l_i^2/(2L)$，故最低点速率为 $l_i\\sqrt{g/L}$。向右为正，轻球反弹，检验式是 $ml_1=-ml_2+Ml_3$。',
+      ],
+    ],
+    211
+  )
+  examFigure(
+    'P2026-北京-16',
+    '在竖直背板上标记平抛轨迹，找等时点并恢复丢失的抛出点',
+    (i) => {
+      if (!i)
+        return (
+          panel(99, 18, 221, 161, 'slate') +
+          r(106, 24, 207, 145, ivory) +
+          grid(107, 28, 204, 132, 12, 12, '#e4e8dc') +
+          slopedTrack(113, 87) +
+          ball(39, 39, 8, 'slate') +
+          ball(115, 77, 7, 'slate') +
+          label(56, 93, '斜槽', ink, 13) +
+          rep(6, (j) => dot(115 + (j + 1) * 27, 77 + 2.1 * (j + 1) ** 2, 2.8, blue)) +
+          shelf(104, 159, 321, 7, 'sand') +
+          ball(277, 152, 7, 'slate') +
+          label(204, 46, '竖直背板', teal) +
+          label(192, 195, '水平挡板', ink) +
+          dash(338, 19, 338, 147) +
+          f('M338 137l-7 12h14Z', ink)
+        )
+      if (i === 1)
+        return (
+          arrow(58, 36, 328, 36, ink) +
+          arrow(58, 36, 58, 188, ink) +
+          label(44, 28, 'O') +
+          label(340, 41, 'x') +
+          label(66, 197, 'y') +
+          curve((t) => [58 + t * 76, 36 + t * t * 15], 0, 3.17, blue, 2.25) +
+          rep(3, (j) => {
+            const n = j + 1,
+              x = 58 + 76 * n,
+              y = 36 + 15 * n * n
+            return (
+              dash(x, 36, x, y) +
+              dash(58, y, x, y) +
+              dot(x, y, 4, brick) +
+              label(37, y + 5, ['h', '4h', '9h'][j], brick) +
+              label(x, 26, ['t', '2t', '3t'][j], teal)
+            )
+          }) +
+          tag(191, 145, '先定落差 1∶4∶9', teal)
+        )
+      const X = 125,
+        Y = 78
+      return (
+        arrow(23, Y, 331, Y, ink) +
+        arrow(X, 17, X, 183, ink) +
+        label(343, 83, 'x') +
+        label(111, 187, 'y') +
+        curve((t) => [49 + 76 * t, 52 + 26 * t * t], 0, 2.26, teal, 2.35) +
+        dash(49, 52, X, 52) +
+        dash(49, 52, 49, Y) +
+        dot(X, Y, 3.5, gray) +
+        label(113, 98, 'O′') +
+        dot(49, 52, 4.5, brick) +
+        label(53, 35, '原抛点', brick) +
+        label(238, 41, 'y/x = kx + b', teal) +
+        label(249, 62, 'y = kx² + bx', ink) +
+        t(282, 127, '顶点处') +
+        t(283, 153, '斜率为 0', brick)
+      )
+    },
+    [
+      [
+        '找等时点',
+        '先调竖直背板和水平槽端，每次从同处静止释放。取向下为正，从抛出点累计的竖直位移满足 $y=gt^2/2$。取 $h,4h,9h$ 后，再检查各段水平距离是否相等。',
+      ],
+      [
+        '还原抛点',
+        '从图线得到 $y=kx^2+bx$。抛出时竖直速度为 0，故要找抛物线顶点。配方得抛出点在新坐标系中为 $(-b/(2k),-b^2/(4k))$。',
+      ],
+    ],
+    207
+  )
+})()
+;
+// exam-circular.js
+'use strict'
+;(() => {
+  const {
+    ink,
+    edge,
+    gray,
+    light,
+    white,
+    teal,
+    blue,
+    brick,
+    peach,
+    plum,
+    rep,
+    p,
+    l,
+    o,
+    ellipse,
+    g,
+    f,
+    r,
+    dot,
+    bulb,
+    t,
+    sub,
+    label,
+    tag,
+    dash,
+    arrow,
+    vec,
+    dim,
+    curve,
+    xy,
+    arc,
+    ball,
+    panel,
+    shelf,
+    split,
+  } = islandInk
+  const { coast, rail, crate, spring } = inkMachines
+
+  const pivot = (x, y) => shelf(x - 23, y - 9, x + 23, 8, 'slate') + o(x, y, 4, peach, ink, 1.6)
+  examFigure(
+    'P2023-北京-17',
+    '摆球 A 从右侧静止释放，与等质量的静止球 B 正碰后粘在一起',
+    (i) => {
+      if (i === 2)
+        return rep(2, (j) => {
+          const y = 86 + j * 85
+          return (
+            label(42, y - 8, j ? '碰后' : '碰前', teal) +
+            shelf(82, y, 328, 8, 'slate') +
+            ball(173, y - 12, 12, 'azure') +
+            ball(j ? 197 : 257, y - 12, 12, 'clay') +
+            vec(j ? 179 : 241, y - 37, j ? 127 : 137, y - 37, j ? 'v/2' : 'v', 181, y - 45, brick) +
+            (!j ? label(133, y - 7, '静止', blue, 13) : label(275, y - 7, '粘在一起', ink, 13))
+          )
+        })
+      const X = 139,
+        Y = 24,
+        L = 128,
+        a = 42,
+        A = xy(X, Y, L, a)
+      const fig =
+        shelf(46, 162, 316, 10, 'sand') +
+        dash(X, Y, X, Y + L) +
+        arc(X, Y, L, a, 90, gray, 1.4, '4 3') +
+        l(X, Y, ...A, edge, 1.9) +
+        label(201, 58, 'L') +
+        pivot(X, Y) +
+        label(117, 41, 'O') +
+        ball(...A, 10, 'clay') +
+        label(257, 111, 'A', brick) +
+        label(115, i ? 172 : 156, 'B', blue)
+      if (!i)
+        return (
+          fig +
+          ball(X, Y + L, 10, 'azure') +
+          dim(289, A[1], 289, 162) +
+          dash(A[0] + 11, A[1], 289, A[1]) +
+          label(305, 142, 'H') +
+          t(71, 84, '质量相等') +
+          sub(75, 107, 'B 静止')
+        )
+      return (
+        fig +
+        vec(X, 151, X, 72, 'F', 123, 78, teal) +
+        vec(X, 152, X, 191, 'mg', 164, 190, brick) +
+        vec(X, 152, 64, 152, 'v', 75, 141, blue) +
+        ball(X, 152, 9, 'clay') +
+        label(69, 49, '碰前一瞬', teal) +
+        label(267, 55, 'F − mg', teal) +
+        label(267, 78, '= mv²/L', teal)
+      )
+    },
+    [
+      ['摆下过程', '忽略球的尺寸，用能量守恒得 $mgH=mv^2/2$。到最低点，向心加速度向上，因此 $F-mg=mv^2/L$。'],
+      [
+        '碰撞过程',
+        '仅看碰撞的短时间，水平方向动量守恒。两球粘住后 $mv=2mu$，$u=v/2$。损失的动能为 $mv^2/2-2mu^2/2=mv^2/4$。',
+      ],
+    ],
+    204
+  )
+  examFigure(
+    'P2023-广东-8',
+    '20 kg 货物沿四分之一圆弧由 P 滑到 Q，圆弧高度为 4 m',
+    (i) => {
+      if (i === 1) {
+        const start = 68,
+          unit = 0.31
+        return (
+          t(181, 26, '从 P 到 Q 的能量去向', ink) +
+          label(34, 65, '重力功', ink, 13) +
+          panel(start, 47, 800 * unit, 22, 'azure') +
+          t(192, 63, '800 J', white, 14, 'middle', 650) +
+          label(34, 119, '分配', ink, 13) +
+          panel(start, 101, 360 * unit, 22, 'jade') +
+          panel(start + 360 * unit, 101, 440 * unit, 22, 'clay') +
+          tag(123, 150, '动能增加', teal) +
+          tag(246, 150, '克服阻力', brick) +
+          dash(start + 360 * unit, 69, start + 360 * unit, 95) +
+          t(123, 174, '360 J', teal) +
+          t(246, 174, '440 J', brick)
+        )
+      }
+      const X = 169,
+        Y = 35,
+        R = 121,
+        A = [X - R, Y],
+        B = [X, Y + R]
+      const slide =
+        coast(164) +
+        arc(X, Y, R + 4, 90, 180, edge, 8) +
+        arc(X, Y, R + 2, 90, 180, light, 3) +
+        g(...A, panel(-5, -6, 10, 8, 'slate')) +
+        rail(169, 156, 215, 8) +
+        dash(...A, X, Y) +
+        dash(X, Y, ...B) +
+        dot(X, Y, 3, ink) +
+        label(183, 31, 'O') +
+        label(39, 24, 'P') +
+        label(149, 180, 'Q') +
+        dim(21, Y, 21, 156, gray) +
+        label(20, 100, 'h')
+      if (!i)
+        return (
+          slide +
+          g(...xy(X, Y, R, 137), crate(0, 0, 30, 22), 43) +
+          label(235, 53, 'h = 4 m', ink) +
+          label(250, 84, 'm = 20 kg', ink) +
+          vec(176, 144, 280, 144, '6 m/s', 265, 135, teal)
+        )
+      return (
+        slide +
+        vec(X, 150, X, 74, 'N', 153, 77, teal) +
+        vec(X, 150, X, 190, 'mg', 194, 190, brick) +
+        ball(X, 150, 6) +
+        t(258, 65, '向心方向向上', teal) +
+        label(265, 94, 'N − mg', teal) +
+        label(265, 117, '= mv²/h', teal)
+      )
+    },
+    [
+      [
+        '动能定理',
+        '重力做功 $mgh=800\\,\\mathrm J$，动能增加 $mv^2/2=360\\,\\mathrm J$，差值 440 J 用来克服阻力。阻力本身做负功。',
+      ],
+      [
+        '底端受力',
+        '圆弧半径就是高度 $h$。在 Q 点沿半径列 $N-mg=mv^2/h=180\\,\\mathrm N$。支持力为 380 N，货物对轨道的压力也为 380 N，方向相反。',
+      ],
+    ],
+    204
+  )
+  examFigure(
+    'P2024-北京-7',
+    '弹簧推动物体进入光滑半圆轨道，恰能到达最高点 C',
+    (i) => {
+      const X = 211,
+        Y = 95,
+        R = 65
+      let body =
+        r(16, 160, 195, 7, edge) +
+        r(16, 161, 195, 2, light) +
+        arc(X, Y, 69, -90, 90, edge, 8) +
+        arc(X, Y, 67, -90, 90, light, 2.5) +
+        panel(17, 115, 10, 45, 'slate') +
+        spring(27, 146, i ? 146 : 84, 8, i ? 10 : 8) +
+        dash(X, Y - R, X, Y + R) +
+        label(225, 181, 'B') +
+        label(230, 23, 'C') +
+        dot(X, Y, 3.2, ink) +
+        label(X + 15, Y + 5, 'O') +
+        dot(X, 160, 3, ink)
+      if (!i)
+        return (
+          body +
+          crate(99, 160, 30, 28, 'sand') +
+          label(98, 182, 'A') +
+          label(94, 51, '弹簧压缩后释放', ink) +
+          arrow(122, 144, 178, 144, teal) +
+          label(195, 130, 'R', teal)
+        )
+      if (i === 1)
+        return (
+          body +
+          vec(X, 37, 140, 37, 'v', 147, 27, blue) +
+          vec(X, 37, X, 88, 'mg', 192, 78, brick) +
+          ball(X, 37, 7) +
+          label(76, 57, '临界接触', teal) +
+          label(76, 82, 'N = 0', teal)
+        )
+      return (
+        body +
+        vec(X, 37, 154, 37, 'v', 158, 24, blue) +
+        ball(X, 37, 7) +
+        label(87, 67, 'v²/R = g', teal) +
+        label(87, 94, 'v = √(gR)', blue) +
+        dim(309, 30, 309, 160, edge) +
+        label(329, 100, '2R')
+      )
+    },
+    [
+      [
+        '最高点受力',
+        '物体沿轨道内侧运动。在 C 点向下是向心方向，$mg+N=mv_C^2/R$。恰好不断开接触，支持力达到下限 0。',
+      ],
+      [
+        '检查临界速度',
+        '此时 $a_C=v_C^2/R=g$，速度仍为 $\\sqrt{gR}$。初始弹性势能还要承担上升 $2R$ 增加的重力势能。',
+      ],
+    ],
+    196
+  )
+  examFigure(
+    'P2025-广东-8',
+    '小球在冰坑内沿水平圆运动，过球心的竖直截面中切线倾角为 45°',
+    (i) => {
+      const x = 95,
+        y = 102
+      const pit =
+        curve((u) => [180 + u, y + (85 * 85 - u * u) / 170], -132, 132, blue, 2.6, 90) +
+        curve((u) => [180 + u, y + 4 + (85 * 85 - u * u) / 170], -132, 132, '#8acede', 4, 85) +
+        l(12, 42, 48, 42, blue, 2.6) +
+        l(312, 42, 348, 42, blue, 2.6)
+      let content =
+        pit +
+        dash(24, y, x, y) +
+        l(46, 53, 121, 128, edge, 1.5) +
+        arc(x, y, 32, 180, 225, brick, 1.6) +
+        label(43, 88, '45°', brick)
+      if (!i)
+        return (
+          content +
+          ellipse(180, y, 85, 21, 'none', teal) +
+          dot(180, y, 3, ink) +
+          l(x, y, 180, y, ink, 1.45) +
+          label(137, 95, 'R') +
+          label(187, 118, 'O') +
+          arrow(156, 81, 199, 81, teal) +
+          arrow(199, 123, 156, 123, teal) +
+          ball(x, y, 7, 'clay') +
+          tag(180, 29, '水平圆 · 半径 0.4 m', teal) +
+          t(180, 177, '光滑冰面　m = 0.1 kg')
+        )
+      content += vec(x, y, 154, 43, 'N', 162, 36, teal) + vec(x, y, x, 161, 'mg', 116, 161, brick)
+      if (i === 1)
+        return (
+          content + ball(x, y, 7, 'clay') + label(227, 62, '只受两个力') + label(227, 88, '合力水平', teal)
+        )
+      return (
+        content +
+        dash(154, 43, x, 43, teal) +
+        dash(154, 43, 154, y, teal) +
+        arrow(x, y, x, 43, blue, 2.25) +
+        arrow(x, y, 154, y, plum, 2.25) +
+        ball(x, y, 7, 'clay') +
+        label(77, 42, 'Nᵧ', blue) +
+        label(141, 120, 'Nₓ', plum) +
+        t(227, 60, 'Nᵧ = mg', blue) +
+        t(228, 87, 'Nₓ = ma', plum) +
+        tag(244, 166, 'a = g tan 45°', teal)
+      )
+    },
+    [
+      ['竖直截面', '取过轨道圆心和球心的竖直平面。支持力垂直于切面，重力竖直向下，合力必须指向水平圆心。'],
+      [
+        '分解支持力',
+        '竖直方向 $N\\cos45^\\circ=mg$，水平有 $N\\sin45^\\circ=ma$。相除得 $a=g=10\\,\\mathrm{m/s^2}$，再算 $\\omega=\\sqrt{a/R}=5\\,\\mathrm{rad/s}$。',
+      ],
+    ],
+    194
+  )
+  examFigure(
+    'P2026-江苏-11',
+    '小球沿圆内接正方形运动，比较碰壁冲量与动量',
+    (i) => {
+      const X = 102,
+        Y = 99,
+        a = 40,
+        R = a * Math.SQRT2
+      let scene =
+        o(X, Y, R, '#e2f3f0', teal, 2) +
+        dot(X, Y, 2.6, ink) +
+        p('M22 99L102 19L182 99L102 179Z', gray, 1.4, 'none', '4 3') +
+        p('M62 59H142V139H62Z', edge, 1.6, 'none', '4 3') +
+        label(46, 53, 'a') +
+        label(160, 53, 'b') +
+        label(160, 153, 'c') +
+        label(46, 153, 'd') +
+        label(11, 104, 'e') +
+        label(119, 23, 'f') +
+        label(193, 104, 'g') +
+        label(119, 188, 'h') +
+        arrow(64, 59, 129, 59, brick, 2.25) +
+        ball(142, 59, 6, 'clay')
+      if (!i)
+        return (
+          scene +
+          t(270, 53, '沿 a → b → c', teal) +
+          t(270, 90, '弹性碰撞') +
+          t(270, 117, '碰前后等速率') +
+          tag(275, 153, '|I| / |p| = ?', brick)
+        )
+      if (i === 1)
+        return (
+          scene +
+          arrow(142, 67, 142, 130, blue, 2.4) +
+          vec(142, 59, 107, 94, 'I', 107, 80, teal) +
+          vec(229, 66, 314, 66, 'p前', 269, 54, brick) +
+          vec(229, 66, 229, 151, 'p后', 228, 170, blue) +
+          vec(314, 66, 229, 151, 'Δp', 286, 127, teal) +
+          p('M241 66V78H229', edge, 1.5) +
+          label(271, 26, '尾端对齐', ink)
+        )
+      return (
+        scene +
+        l(62, 59, 142, 59, brick, 2.8) +
+        l(142, 59, 102, 19, blue, 3) +
+        l(102, 99, 142, 59, blue, 2.4) +
+        g(142, 59, p('M-9 0V9H0', blue, 1.4), 45) +
+        t(274, 56, 'ab = √2 R', brick) +
+        t(274, 86, 'bf = R', blue) +
+        label(274, 126, '|I| = √2 p', teal) +
+        tag(274, 162, 'ab / bf', teal)
+      )
+    },
+    [
+      [
+        '动量作差',
+        '在 b 点，入射动量向右，出射动量向下，大小均为 $p$。把尾端对齐，从初动量箭头指向末动量箭头，得到冲量 $\\Delta\\vec p$。',
+      ],
+      [
+        '对照线段',
+        '前后动量垂直，故 $|\\vec I|/p=\\sqrt2$。内接正方形边长 $ab=\\sqrt2 R$，外切正方形边长为 $2R$，半边 $bf=R$。',
+      ],
+    ],
+    204
+  )
+  examFigure(
+    'P2026-北京-18',
+    '同一绳球分别做单摆和圆锥摆，初始偏角均为 θ',
+    (i) => {
+      const a = 62,
+        L = 122,
+        X = 91,
+        Y = 26
+      const point = (x) => xy(x, Y, L, 180 - a)
+      const pend = (x, cone, show = true) => {
+        const [u, v] = point(x)
+        return (
+          (cone
+            ? ellipse(x, v, x - u, 12, 'none', teal) + dot(x, v, 2.5, ink)
+            : arc(x, Y, L, a, 180 - a, gray, 1.5, '4 4')) +
+          dash(x, Y, x, Y + L + 3) +
+          l(x, Y, u, v, ink, 2) +
+          dash(x, Y, 2 * x - u, v, gray) +
+          pivot(x, Y) +
+          label(x + 19, Y + 6, 'O') +
+          arc(x, Y, 36, 90, 180 - a, brick) +
+          label(x - 14, Y + 52, 'θ', brick) +
+          label(x - 45, Y + 70, 'l') +
+          (show ? ball(u, v, 8, cone ? 'azure' : 'clay') : '') +
+          (!cone && show ? bulb(x, Y + L, 6, teal) : '')
+        )
+      }
+      if (!i)
+        return (
+          pend(X, false) +
+          split(180) +
+          pend(269, true) +
+          label(91, 180, '单摆 · 竖直面内', brick) +
+          label(269, 180, '圆锥摆 · 水平圆', teal)
+        )
+      if (i === 1)
+        return (
+          pend(X, false, false) +
+          dash(...point(X), X, point(X)[1], teal) +
+          dim(22, point(X)[1], 22, Y + L, teal, 3) +
+          label(12, 148, 'h', teal, 12) +
+          vec(X, 148, X, 86, 'F', 104, 90, teal) +
+          vec(X, 148, X, 188, 'mg', 117, 190, brick) +
+          ball(X, 148, 7, 'clay') +
+          label(243, 46, 'h = l (1 − cos θ)', teal) +
+          label(243, 78, '最低点　F − mg = mv²/l') +
+          label(243, 122, '一整周期　Δp = 0', blue) +
+          label(243, 154, 'I绳 与 I重 等大反向', ink, 13)
+        )
+      const [u, v] = point(114),
+        [x, y] = xy(u, v, 75, -62)
+      return (
+        pend(114, true, false) +
+        arrow(u, v, x, y, teal, 2.8) +
+        label(x - 12, y - 8, 'F', teal) +
+        dash(x, y, u, y, blue) +
+        dash(x, y, x, v, blue) +
+        arrow(u, v, x, v, blue, 2.5) +
+        arrow(u, v, u, y, blue, 2.3) +
+        arrow(u, v, u, v + (v - y), brick, 2.2) +
+        ball(u, v, 7, 'azure') +
+        label(u - 20, 188, 'mg', brick) +
+        t(269, 55, 'F cos θ = mg', blue) +
+        t(269, 86, 'F sin θ = mω²r', blue) +
+        label(269, 123, 'r = l sin θ', ink) +
+        tag(269, 161, 'T圆 = T₀ √cos θ', teal)
+      )
+    },
+    [
+      [
+        '单摆',
+        '摆下时 $v^2=2gh$，$F=mg(3-2\\cos\\theta)$。小角度下 $T_0=2\\pi\\sqrt{l/g}$，一整周期动量不变，绳力冲量与重力冲量抵消，大小为 $mgT_0$。',
+      ],
+      [
+        '圆锥摆',
+        '圆锥摆球心高度不变。用水平方向的向心力方程除以竖直平衡方程，代入 $r=l\\sin\\theta$，得 $T_{圆}=2\\pi\\sqrt{l\\cos\\theta/g}<T_0$。图中角度为读图放大。',
+      ],
+    ],
+    214
+  )
+})()
+;
+// exam-motion.js
+'use strict'
+;(() => {
+  const {
+    ink,
+    edge,
+    gray,
+    light,
+    line,
+    ivory,
+    white,
+    teal,
+    fog,
+    ice,
+    blue,
+    brick,
+    orange,
+    peach,
+    sun,
+    rep,
+    p,
+    l,
+    g,
+    f,
+    r,
+    dot,
+    t,
+    sub,
+    label,
+    tag,
+    dash,
+    arrow,
+    vec,
+    dim,
+    brace,
+    grid,
+    axis,
+    curve,
+    arc,
+    hatch,
+    ball,
+    panel,
+    shelf,
+  } = islandInk
+  const { coast, rail, wheel, crate, belt } = inkMachines
+
+  examFigure(
+    'P2024-山东-3',
+    '两次释放时木板下端到 A 的距离均为 L，虚线表示长板多出的部分',
+    (i) => {
+      if (!i) return passageAtA()
+      if (i === 1) {
+        const X = 72,
+          U = 74,
+          A = X + U * 3
+        return (
+          tag(182, 22, '沿斜面展开 · 从静止释放算起', teal) +
+          dash(A, 34, A, 165, brick, 1.6) +
+          dot(A, 73, 3.7, brick) +
+          label(A + 15, 57, 'A', brick) +
+          dot(A, 144, 3.7, brick) +
+          label(A + 15, 131, 'A', brick) +
+          rep(2, (j) => {
+            const y = 73 + j * 71,
+              w = U * (j + 1),
+              a = A - U - w
+            return (
+              t(32, y - 6, j ? '长板' : '短板', j ? teal : brick) +
+              rail(60, y, 334, 6) +
+              panel(a, y - 17, w, 17, j ? 'jade' : 'sand') +
+              arrow(a, y - 27, A, y - 27, j ? teal : brick, 1.85) +
+              label((a + A) / 2, y - 31, j ? '3L' : '2L', j ? teal : brick, 13) +
+              dim(A - U, y + 11, A, y + 11, ink) +
+              label(A - U / 2, y + 26, 'L', ink, 13) +
+              dot(a, y - 9, 3.5, ivory)
+            )
+          })
+        )
+      }
+      const T = (t) => 32 + 151 * Math.sqrt(t)
+      return (
+        label(177, 26, '同加速度　t ∝ √s', teal) +
+        arrow(21, 133, 326, 133, ink, 1.8) +
+        t(337, 138, 't') +
+        [0, 1, 2, 3]
+          .map(
+            (n) =>
+              dash(T(n), n === 3 ? 96 : 47, T(n), 135) +
+              label(T(n), 154, ['0', 't₀', '√2 t₀', '√3 t₀'][n], ink, 13)
+          )
+          .join('') +
+        l(T(1), 59, T(2), 59, brick, 7) +
+        l(T(1), 102, T(3), 102, teal, 7) +
+        label(94, 64, '短板通过', brick) +
+        label(94, 107, '长板通过', teal) +
+        tag(180, 181, '都要减去前端到 A 的时间', teal, 13)
+      )
+    },
+    [
+      [
+        '标出两端',
+        '白点是后端。前端走 $L$ 到达 A，后端分别要走 $2L$ 和 $3L$。木板通过的时间是两端到达时刻之差。',
+      ],
+      [
+        '时间轴做差',
+        '设前端到 A 用时 $t_0$。由 $s=at^2/2$，两段通过时间为 $(\\sqrt2-1)t_0$、$(\\sqrt3-1)t_0$。题目要长板比短板，顺序别颠倒。',
+      ],
+    ],
+    198
+  )
+  examFigure(
+    'P2024-北京-10',
+    '静止物块轻放到匀速水平传送带上',
+    (i) => {
+      if (i === 2)
+        return (
+          grid(44, 26, 280, 120, 28, 24) +
+          axis(44, 146, 326, 16) +
+          dash(44, 50, 308, 50, blue, 2) +
+          l(44, 146, 208, 50, brick, 3) +
+          l(208, 50, 307, 50, teal, 3) +
+          dot(208, 50, 4.2, ink) +
+          dash(208, 50, 208, 146) +
+          label(95, 41, '带速 u', blue) +
+          label(262, 41, '共同匀速', teal) +
+          label(101, 89, '斜率 μg', brick) +
+          label(208, 168, 'u/(μg)', ink) +
+          label(31, 164, 'O')
+        )
+      const x = i ? 166 : 88
+      return (
+        coast(159) +
+        shelf(15, 159, 345, 9, 'slate') +
+        rep(3, (j) => panel(51 + 110 * j, 137, 12, 22, 'slate')) +
+        belt(39, 111, 321, 28) +
+        crate(x, 111, 56, 40, 'sand') +
+        vec(230, 91, 318, 91, '带速 u', 272, 78, blue) +
+        (!i
+          ? label(88, 45, 'v₀ = 0', brick) + tag(244, 36, '轻放上去', teal)
+          : arrow(x, 56, x - 79, 56, brick) +
+            label(112, 42, '相对带向后', brick) +
+            vec(x, 105, x + 47, 105, 'f', 209, 93, teal) +
+            label(250, 29, '地面参考系', ink))
+      )
+    },
+    [
+      [
+        '辨相对运动',
+        '物块刚放上时速度为零，皮带从下方向右滑过。物块相对皮带向左，因此皮带对物块的滑动摩擦力向右，对物块做正功。',
+      ],
+      [
+        '读共速时刻',
+        '滑动时 $f=\\mu mg$、$a=\\mu g$，直到 $v=u$。无其他水平力时此后摩擦力为零。带速越大，斜线升到共速所需时间 $u/(\\mu g)$ 越长。',
+      ],
+    ]
+  )
+  examFigure(
+    'P2024-广东-10',
+    '两个相同的滑块从不同高度同时下滑，在粗糙水平面上弹性碰撞',
+    (i) => {
+      if (i === 1)
+        return (
+          t(181, 24, '沿水平方向碰撞 · 两滑块等质量') +
+          rep(2, (j) => {
+            const y = 87 + 78 * j
+            return (
+              shelf(75, y, 326, 8, 'slate') +
+              label(41, y - 12, j ? '碰后' : '碰前') +
+              crate(116, y, 42, 28, 'jade', '乙') +
+              crate(229, y, 42, 28, 'sand', '甲') +
+              vec(
+                116,
+                y - 36,
+                116 + (j ? 32 : 68),
+                y - 36,
+                j ? 'u甲' : 'u乙',
+                167,
+                y - 41,
+                j ? brick : teal
+              ) +
+              vec(229, y - 36, 229 + (j ? 68 : 32), y - 36, j ? 'u乙' : 'u甲', 280, y - 41, j ? teal : brick)
+            )
+          })
+        )
+      const a = Math.atan(0.64),
+        at = (x) => 152 - (210 - x) * 0.64,
+        block = (x, c, key) => g(x, at(x), crate(0, 0, 38, 24, c, key), (a * 180) / Math.PI)
+      const outline =
+        p('M18 29.12L210 152H344', ink, 2.4) +
+        dash(17, 152, 210, 152) +
+        hatch(211, 152, 344) +
+        label(203, 173, 'O') +
+        label(270, 175, '粗糙 μ', brick, 13)
+      return (
+        coast(152) +
+        f('M18 29.12L210 152H18Z', fog) +
+        outline +
+        dim(62, at(62), 62, 152) +
+        label(40, 110, 'H乙', teal) +
+        block(62, 'jade', '乙') +
+        (!i
+          ? dim(143, at(143), 143, 152) +
+            label(120, 140, 'H甲', brick) +
+            block(143, 'sand', '甲') +
+            label(211, 51, '光滑斜面', teal) +
+            t(262, 78, '同一时刻释放')
+          : arrow(221, 118, 316, 118, teal, 2.7) +
+            label(270, 104, '接续乙的速度', teal, 13) +
+            arrow(251, 136, 210, 136, brick) +
+            label(287, 141, '摩擦', brick) +
+            label(227, 33, '沿乙原来的运动追踪', teal) +
+            label(237, 62, 'mgH乙 = μmgx', ink))
+      )
+    },
+    [
+      [
+        '相同质量弹碰',
+        '两块在斜坡上加速度都为 $g\\sin\\theta$。乙追上甲时，在碰撞的短时间内用动量和动能守恒，等质量正碰后交换速度。',
+      ],
+      [
+        '接续乙的运动',
+        '乙的速度交给甲后，甲在水平面受的摩擦力和乙相同。把碰撞前的乙与碰撞后的甲拼成一段，$mgH_{乙}=\\mu mgx$，所以甲停在 $x=H_{乙}/\\mu$。',
+      ],
+    ],
+    192
+  )
+  examFigure(
+    'P2025-广东-7',
+    '水平恒力始终等大反向，M 和 N 从静止相向运动并反弹',
+    (i) => {
+      if (!i)
+        return (
+          coast(136) +
+          rail(16, 136, 344, 11) +
+          ball(64, 121, 15, 'clay') +
+          ball(296, 121, 15, 'azure') +
+          vec(82, 120, 156, 120, 'F₁', 116, 110, brick) +
+          vec(278, 120, 204, 120, 'F₂', 247, 110, blue) +
+          label(64, 95, 'M') +
+          label(296, 95, 'N') +
+          dash(180, 51, 180, 136) +
+          tag(180, 30, '光滑面 · 从静止开始', teal) +
+          label(180, 173, 't₁ 正碰后各自反向')
+        )
+      const O = 46,
+        X = 194,
+        Y = 94
+      let body =
+        axis(O, Y, 328, 17, 't', 'v', 179) +
+        l(O, Y, X, Y - 44, brick, 2.6) +
+        l(O, Y, X, Y + 66, blue, 2.6) +
+        label(139, 53, 'M', brick) +
+        label(138, 156, 'N', blue) +
+        dash(X, 24, X, 166) +
+        label(X, 184, 't₁') +
+        label(35, 112, 'O')
+      if (i === 1)
+        return (
+          body +
+          label(263, 35, '系统合外力为零') +
+          label(270, 68, '总动量为零', teal) +
+          t(273, 124, '两球速度') +
+          t(273, 146, '方向相反')
+        )
+      return (
+        body +
+        l(X, Y + 22, 268, Y, brick, 2.65) +
+        l(X, Y - 33, 268, Y, blue, 2.65) +
+        label(216, 133, 'M', brick) +
+        label(224, 62, 'N', blue) +
+        dot(268, Y, 3.4, ink) +
+        label(267, 116, '同时停下', teal, 13) +
+        label(254, 26, '一种可能的图像', teal, 13)
+      )
+    },
+    [
+      [
+        '先看系统',
+        '两水平力等大反向，合外力为零。初动量为零，所以任一时刻 $m_Mv_M+m_Nv_N=0$。一球停下时另一球也一定停下。',
+      ],
+      [
+        '检验斜率',
+        '每个球碰撞前后所受的水平恒力不变，其图线斜率必须保持。图中给出一种可能情形，两球反弹速率均减半，故再经过 $t_1/2$ 同时停止。',
+      ],
+    ],
+    200
+  )
+  examFigure(
+    'P2026-江苏-4',
+    '排球从同一点水平发出，落到对侧端线上的三个点',
+    (i) => {
+      const colors = [brick, teal, blue]
+      if (i === 1)
+        return (
+          tag(170, 24, '侧视 · 只看竖直运动', teal) +
+          l(48, 157, 314, 157, ink, 2) +
+          dash(78, 54, 78, 157) +
+          dim(56, 54, 56, 157, gray) +
+          label(42, 110, 'h') +
+          ball(78, 54, 7, 'ochre') +
+          label(78, 41, 'P') +
+          rep(4, (j) => {
+            const y = 54 + 103 * ((j + 1) / 4) ** 2
+            return dash(88, y, 139, y) + ball(78, y, 3 + j, 'ochre')
+          }) +
+          label(233, 84, 'h = gt²/2', teal) +
+          label(234, 118, '落地时间相同', teal) +
+          sub(179, 181, '相邻标记之间的时间相等')
+        )
+      const top = i === 2
+      const map = (u, v) => (top ? [54 + 12 * u, 150 - 12 * v] : [28 + 12 * u + 8 * v, 164 - 7 * v])
+      const line = (u, b, U, B, c = white, width = 1.7) => l(...map(u, b), ...map(U, B), c, width)
+      const [X, Y] = map(0, 0),
+        ys = [8, 5, 2]
+      let s =
+        p(`M${map(0, 0)} L${map(0, 9)} L${map(18, 9)} L${map(18, 0)} Z`, teal, 2, '#aedfd2') +
+        rep(2, (j) => line(6 + j * 6, 0, 6 + j * 6, 9)) +
+        line(9, 0, 9, 9, teal, 2) +
+        rep(5, (j) => line(1 + j * 3, 0, 1.4 + j * 3, 0, edge, 0.9))
+      if (!top) {
+        const [a, b] = map(9, 0),
+          [c, d] = map(9, 9)
+        s =
+          coast(175) +
+          s +
+          rep(10, (j) => {
+            const [xx, yy] = map(9, j)
+            return l(xx, yy, xx, yy - 42, gray, 1)
+          }) +
+          rep(7, (j) => l(a, b - 7 * j, c, d - 7 * j, gray, 1)) +
+          l(a, b - 42, c, d - 42, ink, 2.5) +
+          dash(X, Y - 80, X, Y) +
+          label(28, 64, 'P') +
+          ball(X, Y - 80, 7, 'ochre')
+      } else s += dot(X, Y, 4, ink) + label(X - 17, Y + 5, 'P′') + tag(181, 23, '俯视 · 比较水平射程', teal)
+      for (const [j, z] of ys.entries()) {
+        const [x, y] = map(18, z)
+        s +=
+          (top
+            ? line(0, 0, 18, z, colors[j], 2)
+            : curve(
+                (t) => {
+                  const [x, y] = map(18 * t, z * t)
+                  return [x, y - 80 * (1 - t * t)]
+                },
+                0,
+                1,
+                colors[j],
+                2,
+                50,
+                '4 3'
+              )) +
+          dot(x, y, 4, colors[j]) +
+          label(x + 16, y + 5, 'ABC'[j], colors[j])
+      }
+      return (
+        s +
+        (!top
+          ? tag(165, 26, '同一点水平击出', teal) +
+            l(255, 164, 279, 176, gray, 1.4) +
+            label(298, 185, '端线', gray, 13)
+          : label(180, 183, 'P′A ＞ P′B ＞ P′C', ink))
+      )
+    },
+    [
+      [
+        '同一落差',
+        '三个方向的初速度都水平，竖直分运动完全相同，$t=\\sqrt{2h/g}$。侧视图的相邻标记间隔时间相等，落差逐渐变大。',
+      ],
+      [
+        '转到俯视图',
+        '在地面标出击球点的正下方 P′。同一段时间内，水平位移是各自从 P′ 到落点的直线距离。A 最远，C 最近，故 $v_A>v_B>v_C$。',
+      ],
+    ],
+    201
+  )
+  examFigure(
+    'P2023-山东-15',
+    '灭火弹从消防车斜向上发射，击中水平距离 60 m 的高楼',
+    (i) => {
+      const truck = (x, y) =>
+        g(
+          x,
+          y,
+          panel(-22, -21, 81, 15, 'slate') +
+            panel(28, -43, 31, 27, 'clay') +
+            panel(54, -34, 14, 20, 'clay') +
+            r(31, -39, 15, 9, ice) +
+            r(49, -39, 6, 9, light) +
+            r(57, -26, 8, 5, sun) +
+            r(33, -48, 12, 5, edge) +
+            r(35, -48, 8, 4, orange) +
+            r(-15, -26, 35, 5, teal) +
+            [-12, 9, 52].map((a) => wheel(a, -6, 7)).join('') +
+            g(-2, -27, panel(-5, -31, 10, 38, 'slate') + r(-4, -30, 6, 3, peach), -37)
+        )
+      if (i === 2)
+        return (
+          label(180, 25, '储能电容 → 灭火弹动能') +
+          panel(41, 56, 28, 76, 'slate') +
+          panel(100, 56, 28, 76, 'slate') +
+          rep(
+            3,
+            (j) =>
+              label(55, 77 + j * 22, '+', white, 15, 'middle', edge) +
+              label(114, 77 + j * 22, '−', white, 15, 'middle', edge)
+          ) +
+          dim(69, 139, 100, 139) +
+          label(85, 159, 'U') +
+          t(86, 185, 'C = 0.025 F') +
+          arrow(143, 95, 218, 95, teal, 3) +
+          label(180, 81, '15%', teal) +
+          ball(254, 95, 14, 'clay') +
+          arrow(272, 95, 336, 95, brick, 2.8) +
+          label(302, 78, '50 m/s', brick) +
+          label(253, 131, '3 kg') +
+          label(268, 170, '动能 3750 J', teal)
+        )
+      const point = (z) => [225 - 72 * z, 169 - 2.4 * (40 * z - 5 * z * z)]
+      let view =
+        coast(169) +
+        shelf(11, 169, 349, 8, 'slate') +
+        panel(18, 13, 63, 156, 'slate') +
+        rep(21, (j) => {
+          const x = 24 + 18 * (j % 3),
+            y = 22 + 21 * Math.floor(j / 3)
+          return (
+            r(x, y, 12, 15, ink) +
+            r(x + 1.5, y + 1, 9, 11, j === 2 ? peach : '#b6e0e5') +
+            r(x + 3, y + 2, 5, 3, white)
+          )
+        }) +
+        g(
+          0,
+          i ? 0 : -46,
+          arrow(225, 169, 177, 105, brick, 2.7) +
+            dash(225, 169, 148, 169) +
+            arc(225, 169, 32, 180, 233.13, brick) +
+            label(166, 151, '53°', brick)
+        ) +
+        brace(81, 184, 225, '60 m', ink, 16)
+      if (!i)
+        return (
+          view +
+          g(243, 168, truck(0, 0), 0, 0.86) +
+          dash(225, 123, 225, 178, gray) +
+          label(146, 57, '50 m/s', brick) +
+          label(268, 33, '击中高度 H = ?', ink) +
+          sub(270, 56, '忽略炮口高度')
+        )
+      return (
+        view +
+        curve(point, 0, 2, teal, 2.2, 64, '4 3') +
+        [0, 1, 2].map((k) => ball(...point(k), 5, 'clay')).join('') +
+        dash(81, 25, 309, 25, teal) +
+        dim(320, 25, 320, 169, teal) +
+        label(332, 99, 'H', teal) +
+        arrow(225, 169, 225, 105, blue) +
+        label(266, 127, '40 m/s', blue) +
+        arrow(225, 169, 177, 169, blue) +
+        label(254, 164, '30 m/s', blue) +
+        label(205, 66, '飞行 2 s', teal) +
+        label(175, 48, 'H = 60 m', teal)
+      )
+    },
+    [
+      [
+        '分解初速度',
+        '水平分量为 $30\\,\\mathrm{m/s}$，竖直分量为 $40\\,\\mathrm{m/s}$。匀速水平运动给出 $t=60/30=2\\,\\mathrm s$，竖直上升 $H=40t-5t^2=60\\,\\mathrm m$。',
+      ],
+      [
+        '反推电能',
+        '先换单位，$2.5\\times10^4\\,\\mu\\mathrm F=0.025\\,\\mathrm F$。电能只有 15% 变成动能，$0.15\\times CU^2/2=mv_0^2/2$，所以 $U=1000\\sqrt2\\,\\mathrm V$。',
+      ],
+    ],
+    212
+  )
+})()
+;
+// exam-induction.js
+'use strict'
+;(() => {
+  const {
+    ink,
+    gray,
+    ivory,
+    white,
+    teal,
+    ice,
+    blue,
+    brick,
+    orange,
+    peach,
+    rep,
+    p,
+    l,
+    r,
+    dot,
+    t,
+    label,
+    tag,
+    dash,
+    arrow,
+    vec,
+    dim,
+    brace,
+    axis,
+    curve,
+    xy,
+    arc,
+    panel,
+    split,
+  } = islandInk
+
+  const crosses = (x, y, dx, dy, n, m, rad = 3, c = '#619693') =>
+    rep(n * m, (j) => {
+      const X = x + (j % n) * dx,
+        Y = y + Math.floor(j / n) * dy
+      return l(X - rad, Y - rad, X + rad, Y + rad, c, 1.4) + l(X + rad, Y - rad, X - rad, Y + rad, c, 1.4)
+    })
+  const track = (x, y, u) =>
+    l(x, y, u, y, ink, 6) + l(x, y, u, y, '#67909a', 3.6) + l(x, y - 1, u, y - 1, '#c7ebe6', 1.15)
+  examFigure(
+    'P2026-北京-17',
+    '水平 U 形导轨上的导体棒 ab 向右运动。俯视，磁场竖直向下',
+    (i) => {
+      const rod = 208
+      let base =
+        r(58, 42, 262, 100, ice) +
+        crosses(80, 57, 30, 23, 8, 4) +
+        l(58, 42, 58, 142, ink, 3.6) +
+        panel(50, 68, 16, 48, 'clay') +
+        rep(4, (j) => r(52, 78 + j * 9, 12, 2, ivory)) +
+        track(58, 42, 320) +
+        track(58, 142, 320) +
+        panel(rod - 6, 34, 12, 116, 'ochre') +
+        label(58, 27, 'R', brick) +
+        label(rod, 28, 'b') +
+        label(rod, 170, 'a') +
+        dim(29, 42, 29, 142, gray) +
+        label(18, 96, 'L') +
+        tag(123, 27, '×  B 向里', teal, 13) +
+        vec(rod + 11, 91, 303, 91, i === 2 ? 'v' : 'v₀', 268, 80, blue)
+      if (!i) return base + t(110, 174, '俯视 · 接触良好', gray, 13)
+      if (i === 1)
+        return (
+          base +
+          arrow(rod, 128, rod, 53, brick, 3.1) +
+          arrow(174, 42, 98, 42, brick, 2.8) +
+          arrow(97, 142, 174, 142, brick, 2.8) +
+          arrow(58, 73, 58, 110, white, 2.5) +
+          label(191, 99, 'I', brick) +
+          label(111, 174, 'a → b', brick)
+        )
+      return (
+        base +
+        arrow(rod, 130, rod, 54, brick, 2.5) +
+        vec(rod - 11, 92, 109, 92, 'F安', 155, 82, brick) +
+        rep(3, (j) => p(`M${46 - j * 6} 75q-5 5 0 10t0 10t0 10`, orange, 1.5)) +
+        label(109, 174, '动能 → 热量', brick)
+      )
+    },
+    [
+      [
+        '判断电流',
+        '俯视时磁场向纸内。正电荷随棒向右，受磁场力向上，棒内电流从 a 到 b。切割电动势 $BLv_0$，故 $I_0=BLv_0/R$。',
+      ],
+      [
+        '追踪能量',
+        '安培力向左，初始加速度大小为 $BI_0L/m$，随速度减小而减小。全程摩擦不计，只有 R 发热，所以 $Q=mv_0^2/2$。',
+      ],
+    ],
+    190
+  )
+  examFigure(
+    'P2023-北京-9',
+    '边长 L 的正方形导线框在光滑水平面上完全穿过向下的匀强磁场',
+    (i) => {
+      const x1 = 87,
+        x2 = 273,
+        Y = 61,
+        w = 56
+      const loop = (x, c, dimmed = false) =>
+        p(`M${x} ${Y}h${w}v${w}h-${w}Z`, c, dimmed ? 1.9 : 3.3, 'none', dimmed ? '5 4' : 'none') +
+        (dimmed ? '' : p(`M${x + 1} ${Y + 1}h${w - 2}v${w - 2}`, peach, 1.2))
+      const base =
+        r(x1, 16, x2 - x1, 139, ice) +
+        dash(x1, 12, x1, 157, blue) +
+        dash(x2, 12, x2, 157, blue) +
+        crosses(103, 33, 31, 27, 6, 5)
+      if (!i)
+        return (
+          base +
+          loop(16, brick) +
+          loop(289, blue, true) +
+          arrow(34, 43, 88, 43, teal) +
+          brace(16, 132, 72, 'L') +
+          tag(178, 92, 'B 向里', teal) +
+          t(180, 177, '进入 → 完全在场内 → 穿出')
+        )
+      if (i === 1)
+        return (
+          base +
+          loop(15, gray, true) +
+          r(152, Y, w, w, '#ffdea6') +
+          crosses(165, 75, 30, 27, 2, 2, 3, brick) +
+          loop(152, brick) +
+          loop(289, gray, true) +
+          label(44, 146, 'Φ = 0', ink) +
+          label(180, 145, 'Φ = BL²', brick) +
+          label(316, 146, 'Φ = 0', ink) +
+          arrow(55, 42, 136, 42, teal) +
+          arrow(220, 42, 301, 42, teal) +
+          tag(180, 180, '两次变化量等大', teal)
+        )
+      return (
+        base +
+        loop(59, brick) +
+        loop(245, brick) +
+        arrow(105, 61, 72, 61, blue, 2.5) +
+        arrow(257, 61, 289, 61, blue, 2.5) +
+        arrow(60, 43, 135, 43, brick) +
+        arrow(257, 43, 299, 43, brick) +
+        label(87, 142, '进入快', brick) +
+        label(273, 142, '穿出慢', brick) +
+        tag(180, 177, '电荷量相等，发热不同', teal)
+      )
+    },
+    [
+      [
+        '看磁通量',
+        '线框完全进入前，磁通量从 0 变到 $BL^2$。穿出时再从 $BL^2$ 回到 0。两次变化方向相反，大小相同。',
+      ],
+      [
+        '区分电荷与热量',
+        '蓝箭头是电流，橙箭头是速度。两次通过截面的电荷量均为 $|\\Delta\\Phi|/R$。安培力阻碍运动，进入阶段更快。热量要累加 $I^2R\\Delta t$，仅凭电荷量相等推不出热量相等。',
+      ],
+    ],
+    194
+  )
+  examFigure(
+    'P2024-山东-8',
+    '正方形线圈绕 y 轴转动，比较改变磁场区域前后的电动势',
+    (i) => {
+      const center = 80,
+        z = 52,
+        x = 178,
+        y = 95,
+        u = 328
+      const signal = (t) => [x + (u - x) * t, y - 54 * Math.sin(2 * Math.PI * t)]
+      const chart =
+        axis(x, y, u + 2, 22, 't', 'e', 163) +
+        curve(signal, 0, 1, gray, 1.5, 100, '4 3') +
+        label(x - 10, 55, 'E', gray, 13) +
+        [1 / 6, 2 / 3].map((start) => curve(signal, start, start + 1 / 6, brick, 3.1)).join('') +
+        [
+          [0, 1 / 6],
+          [1 / 3, 2 / 3],
+          [5 / 6, 1],
+        ]
+          .map(([a, b]) => l(signal(a)[0], y, signal(b)[0], y, brick, 3.2))
+          .join('') +
+        label(328, 115, 'T') +
+        label(253, 180, '实线为改变后', brick, 13)
+      if (i === 1)
+        return (
+          axis(60, 98, 322, 22, 't', 'e', 173) +
+          curve((t) => [60 + t * 250, 98 - 66 * Math.sin(2 * Math.PI * t)], 0, 1, gray, 1.7, 100, '4 3') +
+          curve((t) => [60 + t * 250, 98 - 66 * Math.sin(2 * Math.PI * t)], 1 / 6, 1 / 3, brick, 3) +
+          curve((t) => [60 + t * 250, 98 - 66 * Math.sin(2 * Math.PI * t)], 2 / 3, 5 / 6, brick, 3) +
+          dash(60, 40.84, 101.67, 40.84, blue) +
+          dash(101.67, 40.84, 101.67, 98, blue) +
+          dot(101.67, 40.84, 4, blue) +
+          label(29, 44, '√3 E/2', blue, 13) +
+          label(101.67, 119, 'T/6', blue) +
+          label(292, 119, 'T') +
+          tag(220, 35, '首次出现电动势', teal) +
+          label(154, 165, '转角 π/3', teal)
+        )
+      const w = i ? z / 2 : z
+      const model =
+        r(center - w, y - z, w * 2, z * 2, ice) +
+        crosses(center - w + 13, y - z + 13, 26, 26, i ? 2 : 4, 4) +
+        p(`M${center - w} ${y - z}h${2 * w}v${2 * z}h-${2 * w}Z`, teal, 2.2) +
+        axis(center, y, 141, 22, 'x', 'y', 158, 16) +
+        brace(center - w, 159, center + w, i ? 'd' : '2d', teal) +
+        tag(108, 23, i ? '投影' : '原磁区', teal, 12.5)
+      if (!i) return model + chart
+      const O = [249, 106],
+        v = xy(...O, 74, -60),
+        L = xy(...O, 74, 120)
+      return (
+        model +
+        split(162) +
+        l(174, 106, 332, 106, gray, 1.5) +
+        r(212, 100, 74, 12, ice) +
+        l(...L, ...v, brick, 2.7) +
+        dash(...v, 286, 106, blue) +
+        dash(...L, 212, 106, blue) +
+        label(249, 23, '沿转轴俯视', teal) +
+        label(253, 64, 'd', brick) +
+        arc(...O, 25, -60, 0, blue) +
+        label(310, 88, '60°', blue, 13) +
+        brace(212, 118, 286, 'd', teal, 18) +
+        label(251, 183, '2d cos 60° = d', teal, 13)
+      )
+    },
+    [
+      [
+        '定位间断点',
+        '虚线给出原来的 $e=E\\sin\\omega t$。实线从零突变为 $\\sqrt3 E/2$ 时，波形仍在上升，第一次切割对应 $\\omega t=\\pi/3$。',
+      ],
+      [
+        '投影找边界',
+        '两条有效边相距 $2d$。转到 60° 时才进入磁场，水平投影宽度为 $2d\\cos60^\\circ=d$，边界在 $x=\\pm d/2$。',
+      ],
+    ],
+    198
+  )
+})()
+;
+// exam-light.js
+'use strict'
+;(() => {
+  const {
+    ink,
+    edge,
+    gray,
+    white,
+    teal,
+    blue,
+    sea,
+    brick,
+    orange,
+    plum,
+    rep,
+    p,
+    l,
+    g,
+    r,
+    dot,
+    t,
+    sub,
+    label,
+    tag,
+    dash,
+    arrow,
+    dim,
+    path,
+    xy,
+    arc,
+  } = islandInk
+
+  examFigure(
+    'P2022-江苏-12',
+    '两束平行光射入水中，反射光和折射光垂直',
+    (i) => {
+      const th = (54 * Math.PI) / 180,
+        c = Math.cos(th),
+        s = Math.sin(th),
+        A = 130,
+        B = 228,
+        y = 96
+      const incoming = (x, k) => [x + k * s, y + k * c],
+        intoWater = (x, k) => [x + k * c, y + k * s],
+        reflected = (x, k) => [x + k * s, y - k * c]
+      const ray = (fn, x, a, b, k, color) =>
+        l(...fn(x, a), ...fn(x, b), color, 1.85) + arrow(...fn(x, k - 13), ...fn(x, k), color, 1.85, 7)
+      let fig =
+        r(0, 0, 360, y, '#fffdf6') +
+        r(0, y, 360, 100, '#dff3f6') +
+        rep(8, (j) => r(9 + j * 45, y + 9 + (j % 2) * 6, 24, 1.8, '#abdbe4')) +
+        l(0, y, 360, y, sea, 1.8) +
+        t(326, 87, '空气', gray) +
+        t(326, 119, '水', blue)
+      for (const x of [A, B]) {
+        fig +=
+          dash(x, y - 69, x, 184) +
+          ray(incoming, x, -120, 0, -76, brick) +
+          ray(reflected, x, 0, 117, 83, orange) +
+          ray(intoWater, x, 0, 104, 69, blue) +
+          arc(x, y, 25, 216, 270, brick) +
+          label(x - 14, y - 26, 'θ', brick)
+      }
+      fig +=
+        dim(...incoming(A, -32), ...incoming(B, -32 - (B - A) * s), ink) +
+        label(104, 47, 'D', ink) +
+        dim(...intoWater(A, 23 + (B - A) * c), ...intoWater(B, 23), ink) +
+        label(210, 152, 'd')
+      if (i === 1)
+        fig +=
+          g(B, y, p('M12 0V12H0', plum, 1.9), -36) +
+          arc(B, y, 32, -90, -36, orange) +
+          arc(B, y, 34, 54, 90, blue) +
+          label(250, 62, 'θ', brick) +
+          label(245, 143, 'r', blue) +
+          tag(67, 147, 'θ + r = 90°', teal)
+      if (i === 2)
+        fig +=
+          l(A, y, B, y, teal, 3.2) +
+          label((A + B) / 2, y - 8, 'S', teal) +
+          g(...incoming(A, -32), p('M0 -8H8V0', ink, 1.2), 36) +
+          g(...intoWater(B, 23), p('M-8 0V8H0', ink, 1.2), 54) +
+          t(69, 147, 'D = S cos θ', brick) +
+          t(69, 172, 'd = S cos r', blue)
+      return fig
+    },
+    [
+      [
+        '找到余角',
+        '反射角等于入射角。反射光与折射光成直角，所以 $r=90^\\circ-\\theta$。代入折射定律得 $n=\\sin\\theta/\\sin r=\\tan\\theta$。',
+      ],
+      [
+        '投影间距',
+        '设水面上两入射点的距离为 $S$。用垂直于光线的线段量间距，$D=S\\cos\\theta$，$d=S\\cos r$，相除消去 $S$ 得 $d=D\\tan\\theta$。',
+      ],
+    ],
+    196
+  )
+  examFigure(
+    'P2025-广东-4',
+    '光线垂直射入棱镜，在第二面折射后偏转 β',
+    (i) => {
+      const x = 118,
+        y = 112,
+        top = 18,
+        a = 23,
+        b = 17,
+        tx = x + (y - top) * Math.tan((a * Math.PI) / 180),
+        end = 176
+      const prism = `M${x} ${end}V${top}L${x + (end - top) * Math.tan((a * Math.PI) / 180)} ${end}`
+      let body =
+        p(prism, teal, 2, '#ceeef0') +
+        rep(4, (j) => l(x + 8 + j * 14, end - 3, x + 14 + j * 14, end - 9, '#76bec7', 1.5)) +
+        arc(x, top, 44, 90 - a, 90, edge, 1.6) +
+        label(x + 12, 79, 'α', ink) +
+        arrow(14, y, 88, y, orange, 2.3) +
+        l(86, y, tx, y, orange, 2.3) +
+        p(`M${x} ${y - 9}h-9v9`, gray, 1.25) +
+        t(55, y - 12, '入射光', brick) +
+        dash(tx, y, 339, y) +
+        arc(tx, y, 61, 0, b, brick, 1.6) +
+        label(tx + 77, y + 16, 'β', brick) +
+        arrow(tx, y, ...xy(tx, y, 183, b), orange, 2.5, 9) +
+        label(308, 181, '出射光', brick)
+      if (i)
+        body +=
+          dash(...xy(tx, y, 72, 180 - a), ...xy(tx, y, 150, -a), blue, 1.45) +
+          g(tx, y, p('M0 -10H10V0', blue, 1.3), -a) +
+          label(302, 55, '法线', blue) +
+          arc(tx, y, 22, 157, 180, blue, 1.8) +
+          label(tx - 29, y + 17, 'α', blue, 13)
+      if (i === 2)
+        body +=
+          arc(tx, y, 108, -a, b, plum, 2) +
+          label(tx + 131, 99, 'α + β', plum) +
+          tag(228, 32, '玻璃 → 空气', teal)
+      return body
+    },
+    [
+      [
+        '第二面法线',
+        '光垂直进入第一面，没有偏转。两面的法线夹角等于两面夹角，第二面内侧的入射角正好为 $\\alpha$。',
+      ],
+      [
+        '读折射角',
+        '偏转角 $\\beta$ 从原方向量起。空气里的折射角要从法线量，等于 $\\alpha+\\beta$。因此 $n=\\sin(\\alpha+\\beta)/\\sin\\alpha$。',
+      ],
+    ],
+    194
+  )
+  examFigure(
+    'P2026-山东-5',
+    '半圆玻璃砖中，水平入射的光线在 C 点恰好避开吸光材料',
+    (i) => {
+      const x = 178,
+        y = 162,
+        u = 46,
+        R = 2 * Math.SQRT2 * u
+      const at = (a, b) => [x + a * u, y - b * u],
+        C = at(-2, 2),
+        X = at(1, 1),
+        D = at(2.8, 0.4)
+      const shade = p(
+        path((a) => xy(x, y, R, a), 180, 360, 100),
+        edge,
+        2,
+        '#d4f2f2'
+      )
+      let plate =
+        shade +
+        l(23, y, 334, y, ink, 2.2) +
+        p(`M${at(-Math.SQRT2, 0)}L${at(-1, 1)}H${X[0]}L${at(Math.SQRT2, 0)}Z`, ink, 1.65, '#567479') +
+        rep(7, (j) => l(134 + j * 14, 148, 145 + j * 14, 128, '#839da1', 1.3)) +
+        label(178, 144, '吸光区', white, 14, 'middle', '#567479') +
+        dot(x, y, 3, ink) +
+        label(x, 181, 'O') +
+        label(x - R, 181, 'A') +
+        label(x + R, 181, 'B') +
+        arrow(8, C[1], 58, C[1], brick, 2.6) +
+        l(55, C[1], ...C, brick, 2.6) +
+        l(...C, ...D, orange, 2.25) +
+        arrow(...C, ...at(0.35, 2 - 2.35 / 3), orange, 2.25) +
+        label(75, 56, 'C')
+      if (!i)
+        return (
+          plate +
+          dim(24, 70, 24, 162, blue) +
+          label(24, 119, '2 cm', blue, 12.5) +
+          label(204, 64, '半径 2√2 cm', teal) +
+          sub(178, 201, '上底 2 cm　下底 2√2 cm　高 1 cm')
+        )
+      plate += dash(...at(-2.8, 2.8), x, y, blue, 1.65) + dot(...X, 3.3, brick) + label(238, 107, 'P', brick)
+      if (i === 1)
+        return (
+          plate +
+          dash(...C, ...at(-2, 0)) +
+          p(`M86 152h10v10`, gray, 1.25) +
+          arc(...C, 33, 180, 225, plum, 1.9) +
+          label(39, 53, '45°', plum) +
+          label(174, 83, '半径是法线', blue) +
+          tag(180, 202, 'OC = 2√2　竖直落差 2', teal)
+        )
+      return (
+        plate +
+        arc(...C, 58, 18.435, 45, plum, 2.3) +
+        label(139, 111, 'r', plum) +
+        dash(...C, ...at(1, 2), teal) +
+        dash(...at(1, 2), ...X, teal) +
+        label(156, 62, '3 cm', teal) +
+        label(248, 87, '1 cm', teal, 13) +
+        tag(180, 201, 'CP 的斜率大小为 1/3', teal)
+      )
+    },
+    [
+      [
+        '定入射角',
+        '连接 OC 作法线。C 到 AB 的距离是 2 cm，半径为 $2\\sqrt 2$ cm，所以 OC 与水平线成 45°，入射角也是 45°。',
+      ],
+      [
+        '找临界光线',
+        '光线恰好掠过梯形右上角 P。从 C 到 P 向右 3 cm、向下 1 cm。设 CP 与水平夹角为 $\\alpha$，则 $\\tan\\alpha=1/3$，$\\sin r=\\sin(45^\\circ-\\alpha)=1/\\sqrt5$，故 $n=\\sqrt{10}/2$。',
+      ],
+    ],
+    214
+  )
+})()
+;
+// exam-forces.js
+'use strict'
+;(() => {
+  const {
+    ink,
+    edge,
+    gray,
+    light,
+    white,
+    teal,
+    mint,
+    fog,
+    blue,
+    brick,
+    plum,
+    rep,
+    p,
+    l,
+    o,
+    g,
+    f,
+    tint,
+    r,
+    dot,
+    bulb,
+    t,
+    sub,
+    label,
+    tag,
+    dash,
+    arrow,
+    vec,
+    dim,
+    brace,
+    grid,
+    curve,
+    xy,
+    arc,
+    hatch,
+    ball,
+    shelf,
+  } = islandInk
+  const { coast, fir, crate } = inkMachines
+
+  examFigure(
+    'P2022-北京-5',
+    '粗糙斜面上正在加速下滑的物块',
+    (i) => {
+      const a = 23,
+        th = (a * Math.PI) / 180,
+        cs = Math.cos(th),
+        sn = Math.sin(th)
+      const x = 182,
+        y = 165 - (x - 22) * Math.tan(th),
+        cx = x - 16 * sn,
+        cy = y - 16 * cs
+      const base =
+        (i ? whiteScene() : coast(165, 360, false) + fir(23, 163, 0.7) + fir(343, 163, 0.8)) +
+        f('M22 165L332 ' + (165 - 310 * Math.tan(th)) + 'V165Z', fog) +
+        g(22, 165, hatch(0, 0, 310 / cs, teal), -a) +
+        shelf(10, 165, 348, 11, 'slate') +
+        arc(22, 165, 54, -a, 0, brick, 1.8) +
+        label(93, 156, 'θ', brick)
+      function whiteScene() {
+        return grid(0, 0, 360, 180, 20, 20, '#e5f0eb')
+      }
+      if (!i)
+        return (
+          base +
+          g(x, y, crate(0, 0, 50, 32, 'sand', 'm') + arrow(-31, -12, -101, -12, blue, 2.6), -a) +
+          tag(84, 68, '加速下滑', blue) +
+          label(260, 148, '动摩擦因数 μ', edge)
+        )
+      const force =
+        vec(cx, cy, cx, cy + 69, 'mg', cx + 20, cy + 65, brick) +
+        vec(cx, cy, cx - 69 * cs * sn, cy - 69 * cs * cs, 'N', cx - 41, cy - 49, blue) +
+        vec(cx, cy, cx + 69 * 0.26 * cs * cs, cy - 69 * 0.26 * cs * sn, 'f', cx + 27, cy - 10, teal)
+      const pX = cx + 69 * cs * sn,
+        pY = cy + 69 * cs * cs
+      return (
+        base +
+        g(x, y, tint(0.23, crate(0, 0, 44, 32, 'sand')), -a) +
+        (i === 2
+          ? arrow(cx, cy, pX, pY, plum, 2, 7, '4 3') +
+            dash(cx, cy + 69, pX, pY, plum) +
+            l(pX + 4, pY - 3, 220, 128, plum, 1.1) +
+            label(262, 130, 'mg cos θ', plum) +
+            arc(cx, cy, 39, 90 - a, 90, plum) +
+            label(cx + 10, cy + 48, 'θ', plum, 13)
+          : label(270, 130, 'f 沿斜面向上', teal)) +
+        force +
+        dot(cx, cy, 2.8, ink) +
+        tag(65, 28, i === 1 ? '三个力' : '法向平衡', teal)
+      )
+    },
+    [
+      ['隔离物块', '先看接触面。物块相对斜面向下滑，滑动摩擦力沿坡向上。支持力垂直斜面，重力始终竖直向下。'],
+      [
+        '法向投影',
+        '物块没有离开或陷入斜面，法向加速度为零。$N=mg\\cos\\theta$，所以 $f=\\mu mg\\cos\\theta$。紫色虚线只表示重力的分量。',
+      ],
+    ]
+  )
+  examFigure(
+    'P2022-江苏-9',
+    '正方形四个顶点的等量正电荷，沿 OA 延长线移走 A 处的电荷',
+    (i) => {
+      const A = [81, 47],
+        B = [187, 47],
+        C = [187, 153],
+        D = [81, 153],
+        O = [134, 100]
+      const outline =
+        p('M81 47H187V153H81Z', gray, 1.3, 'none', '4 4') +
+        dash(...A, ...C) +
+        dash(...B, ...D) +
+        [A, B, C, D].map(([x, y], j) => label(x + (x < 134 ? -20 : 20), y + 5, 'ABCD'[j])).join('') +
+        label(148, 97, 'O')
+      let scene = outline
+      for (const point of [B, C, D]) scene += electricPoint(...point)
+      if (i === 0)
+        scene += electricPoint(...A) + arrow(71, 37, 48, 14, brick) + tag(279, 69, '向远处移走', brick)
+      if (i === 1)
+        scene +=
+          arrow(134, 100, 151, 117, gray, 1.8, 7, '3 3') +
+          vec(134, 100, 95, 61, 'E余', 96, 86, teal) +
+          electricPoint(52, 18) +
+          label(287, 74, '其余三电荷', teal) +
+          t(287, 102, '等效去掉 A')
+      if (i === 2)
+        scene +=
+          p('M81 47H187 M81 47V153L187 47 M81 47L187 153', light, 1.4, 'none', '4 4') +
+          rep(3, (j) => l(...O, ...[B, C, D][j], teal, 2.4)) +
+          arrow(...O, 86, 52, brick, 2) +
+          bulb(...A, 5, brick) +
+          t(285, 57, 'O → A', brick) +
+          t(285, 84, '到 B、C、D') +
+          t(285, 107, '距离都增加') +
+          tag(285, 142, 'φO ＞ φA', teal)
+      if (!i) scene += t(279, 101, '其余三点固定') + sub(279, 128, '每个电荷均为 +q')
+      if (i === 1) scene += tag(286, 139, '场强指向 A', teal)
+      return (
+        scene +
+        (i === 2 ? [B, C, D].map((point) => electricPoint(...point)).join('') : '') +
+        dot(...O, 3, ink)
+      )
+    },
+    [
+      [
+        '利用对称',
+        '原来中心场强为零。移开 A 后，剩余三个电荷在 O 的合场指向 A。移动电荷在 O 产生的反向场逐渐减弱。',
+      ],
+      [
+        '比较电势',
+        '移到无穷远后，由 O 到 A，离 B、C、D 都越来越远。电势按标量相加，三项 $kq/r$ 都变小，所以 $\\varphi_O>\\varphi_A$。',
+      ],
+    ]
+  )
+  function electricPoint(x, y, sign = 1, R = 10) {
+    const c = sign === 1 ? 'clay' : 'azure'
+    return (
+      ball(x, y, R, c) +
+      o(x, y, R - 2.5, sign === 1 ? brick : blue, 'none', 0) +
+      l(x - 4.5, y, x + 4.5, y, white, 1.9) +
+      (sign > 0 ? l(x, y - 4.5, x, y + 4.5, white, 1.9) : '')
+    )
+  }
+  examFigure(
+    'P2022-山东-3',
+    '正电圆环去掉相隔 120° 的两段小弧，在左侧 D 处补电荷',
+    (i) => {
+      const cx = 192,
+        cy = 89,
+        R = 68
+      const rim =
+        arc(cx, cy, R, 65, 295, edge, 6) +
+        arc(cx, cy, R, -55, 55, edge, 6) +
+        arc(cx, cy, R, 65, 295, mint, 2.8) +
+        arc(cx, cy, R, -55, 55, mint, 2.8)
+      let s =
+        rim +
+        dash(56, cy, cx, cy) +
+        dash(cx, cy, ...xy(cx, cy, R, -60)) +
+        dash(cx, cy, ...xy(cx, cy, R, 60)) +
+        label(177, 79, 'O') +
+        label(111, 80, 'C') +
+        label(56, 68, 'D')
+      for (const a of [-60, 60]) s += label(...xy(cx, cy, R + 18, a), a < 0 ? 'A' : 'B', brick)
+      if (!i)
+        s +=
+          bulb(56, cy, 6, plum) +
+          label(56, 112, 'q') +
+          brace(56, 129, cx, '2R', ink, 16) +
+          arc(cx, cy, 26, -60, 60, gray) +
+          label(234, 94, '120°', ink, 13) +
+          label(303, 56, '每段 ΔL', brick) +
+          sub(302, 79, '取走正电荷') +
+          label(306, 140, 'Eₒ = 0', teal)
+      else {
+        for (const a of [-60, 60]) {
+          s += electricPoint(...xy(cx, cy, R, a), -1, 9) + arrow(cx, cy, ...xy(cx, cy, 47, a), teal, 2.3)
+          s += dash(...xy(cx, cy, 47, a), cx + 47, cy, teal)
+        }
+        s += arrow(cx, cy, cx + 47, cy, brick, 2.6) + label(301, 96, '缺口合场', brick)
+        if (i === 2)
+          s +=
+            electricPoint(56, cy, -1) +
+            arrow(cx, cy, cx - 47, cy, blue, 2.8) +
+            label(151, 110, 'Eᴅ', blue) +
+            tag(64, 127, '负电荷', blue) +
+            tag(304, 143, '|q| = 4Δq', ink)
+        else
+          s += dot(56, cy, 3, gray) + tag(66, 126, '完整环场为零', teal) + label(305, 120, '大小 E₁', brick)
+      }
+      return s + dot(cx, cy, 3, ink)
+    },
+    [
+      [
+        '补全圆环',
+        '把取走的两段看作在完整环上各叠加 $-\\Delta q$，其中 $\\Delta q=Q\\Delta L/(2\\pi R)$。两个等长场矢量夹角为 120°，合场向右、大小等于单个场强。',
+      ],
+      [
+        '补偿合场',
+        'D 在左侧，需加负电荷使场向左。距离加倍，电荷量大小要乘 4。由 $k|q|/(2R)^2=k\\Delta q/R^2$ 得 $q=-2Q\\Delta L/(\\pi R)$。',
+      ],
+    ]
+  )
+  examFigure(
+    'P2023-北京-8',
+    '中垂线上的负电荷从 E 点静止释放，EO 和 OF 相等',
+    (i) => {
+      const Y = 95,
+        lo = 27,
+        hi = 163,
+        X = 132
+      let s =
+        dash(26, Y, 238, Y) +
+        dash(X, 12, X, 180) +
+        electricPoint(39, Y) +
+        electricPoint(225, Y) +
+        label(39, 123, 'M') +
+        label(225, 123, 'N') +
+        label(112, 30, 'E') +
+        label(112, 168, 'F') +
+        label(117, Y + 16, 'O') +
+        dot(X, Y, 2.6, ink) +
+        dot(X, lo, 3, ink) +
+        dot(X, hi, 3, ink) +
+        rep(2, (j) => l(127, 61 + j * 68, 137, 61 + j * 68, gray, 1.4))
+      if (!i)
+        return (
+          s +
+          electricPoint(X, lo, -1) +
+          t(291, 53, '由静止释放', brick) +
+          t(291, 91, 'EO = OF') +
+          sub(291, 127, '比较两段用时')
+        )
+      if (i === 1)
+        return (
+          s +
+          dash(39, Y, X, lo) +
+          dash(225, Y, X, lo) +
+          arrow(X, lo, 85.5, 61, blue, 2.2) +
+          arrow(X, lo, 178.5, 61, blue, 2.2) +
+          arrow(X, lo, X, 93, brick, 2.5) +
+          electricPoint(X, lo, -1) +
+          label(152, 81, 'F合', brick) +
+          tag(293, 49, '向 O 加速', brick) +
+          t(293, 91, '到 O 时') +
+          t(293, 116, '合力为零', blue)
+        )
+      return (
+        s +
+        rep(2, (j) => {
+          const y = 51 + j * 88
+          return arrow(X, y, X, y + 34, blue) + electricPoint(X, y, -1, 8) + label(150, y + 23, 'v', blue)
+        }) +
+        t(291, 53, '对称位置', ink) +
+        t(291, 79, '速率相同', teal) +
+        tag(291, 140, 't₁ = t₂', teal)
+      )
+    },
+    [
+      ['合力方向', 'E 处受到两侧正电荷的吸引，横向分量相消。O 点两力正好相消，此时速率最大。加速度在变化。'],
+      [
+        '对称计时',
+        '关于 O 对称的两点电势能相同，速率相同。把 EO 上的小段和 OF 上的镜像小段一一配对，对应路程和速率都相等，总时间也相等。',
+      ],
+    ],
+    198
+  )
+  examFigure(
+    'P2024-北京-11',
+    '等量异号电荷保持位置不变，比较电荷量加倍前后的场强',
+    (i) => {
+      const X = 114,
+        Y = 93
+      let fig =
+        dash(33, Y, 327, Y) +
+        electricPoint(33, Y) +
+        electricPoint(327, Y, -1) +
+        label(33, 120, 'M') +
+        label(327, 120, 'N') +
+        label(33, 71, i === 2 ? '+2q' : '+q', brick) +
+        label(327, 71, i === 2 ? '−2q' : '−q', blue) +
+        label(X, 116, 'P') +
+        label(246, 116, 'Q') +
+        dot(X, Y, 3.3, ink) +
+        dot(246, Y, 3.3, ink)
+      if (!i) return fig + t(180, 31, 'MP = QN', teal) + t(180, 158, '两端电荷量的大小都变为原来的 2 倍')
+      const k = i === 1 ? 1 : 2,
+        d = 69 * k,
+        e = d * (81 / 213) ** 2
+      return (
+        fig +
+        dash(X, 27, X, 149) +
+        vec(X, 37, X + d, 37, 'E₊', 91, 42, brick) +
+        vec(X, 65, X + e, 65, 'E₋', 91, 70, blue) +
+        vec(X, 143, X + d + e, 143, 'E合', 89, 148, teal) +
+        label(195, 174, i === 1 ? 'P 点两场同向' : '每一项都加倍', teal)
+      )
+    },
+    [
+      [
+        '先定方向',
+        '正电荷在 P 产生的场指向右，负电荷在 P 的场也指向右。把矢量平移到图中上下两行，能看出两者同向相加。',
+      ],
+      ['再看倍数', '到两端的距离没有改变。由 $E=k|q|/r^2$，两项场强都乘 2，合场强也乘 2。'],
+    ],
+    190
+  )
+  examFigure(
+    'P2025-江苏-13',
+    '带正电的两粒子以相反的竖直分速度射入向下的匀强电场',
+    (i) => {
+      const x = 49,
+        y = 71,
+        dx = 165,
+        dy = 34,
+        at = (k, z) => [x + dx * z, y + dy * (z * z + 2 * k * z)]
+      let fig =
+        rep(5, (j) => arrow(19 + j * 76, 18, 19 + j * 76, 188, light, 1.65, 8)) +
+        label(20, 30, 'E', teal) +
+        dash(40, y, x + dx + 8, y) +
+        dot(x, y, 3, ink) +
+        label(33, 76, 'O')
+      for (const k of [-1, 1]) {
+        const color = k > 0 ? brick : blue
+        fig +=
+          curve((z) => at(k, z), 0, 1, color, 1.9, 48, '5 4') +
+          arrow(x, y, x + 59, y + (2 * dy * k * 59) / dx, color, 2.35) +
+          label(103, y + 34 * k + 4, 'v₀', color) +
+          label(203, at(k, 1)[1] - 10, k > 0 ? 'b' : 'a', color) +
+          electricPoint(...at(k, 1), 1, 6)
+      }
+      if (i === 0)
+        return (
+          fig +
+          braceGap() +
+          t(287, 36, '同速率', ink) +
+          t(287, 58, '夹角 ±θ', teal) +
+          arc(x, y, 36, -22.4, 22.4, teal, 1.5) +
+          label(x + 50, y - 5, 'θ', teal, 12) +
+          label(x + 50, y + 14, 'θ', teal, 12)
+        )
+      if (i === 1)
+        return (
+          fig +
+          arrow(x, y, x, y - 24, blue) +
+          dash(x, y - 24, x + 59, y - 24) +
+          vec(214, 37, 256, 37, 'vₓ', 277, 42, blue) +
+          label(276, 77, 'vᵧ = 0', blue) +
+          vec(214, 48, 214, 85, 'a', 230, 82, teal) +
+          label(272, 126, 'a = qE/m', teal)
+        )
+      return (
+        fig +
+        braceGap() +
+        arrow(275, 77, 275, 133, plum) +
+        label(267, 25, '同一水平位移', ink) +
+        label(312, 86, 'Δa = 0', teal) +
+        label(312, 126, '相对匀速', plum) +
+        label(91, 173, '以 a 为参考', plum, 13)
+      )
+      function braceGap() {
+        return dim(240, 37, 240, 173, edge) + label(254, 111, 'H', ink)
+      }
+    },
+    [
+      [
+        '顶点条件',
+        '两粒子加速度均向下，大小 $a=qE/m$。上行粒子的竖直分速度减为零时到达最高点，$t=mv_0\\sin\\theta/(qE)$。',
+      ],
+      [
+        '改看相对运动',
+        '水平速度相同，竖直加速度相同。两粒子间的竖直速度差始终是 $2v_0\\sin\\theta$，故间距 $H=2v_0t\\sin\\theta$。',
+      ],
+    ],
+    200
+  )
+})()
 ;
 // work-kinematics.js
 'use strict'

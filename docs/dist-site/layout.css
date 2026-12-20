@@ -13507,11 +13507,13 @@ svg [data-material] {
   padding: 0;
   border-radius: 9px 9px 0 0;
 }
+.exam-preview .artboard .enlarge,
 .worked-figure .artboard .enlarge {
   inset: -7px -7px 0 0;
   width: calc(100% + 7px);
   height: calc(100% + 7px);
 }
+.exam-preview .artboard .enlarge svg,
 .worked-figure .artboard .enlarge svg {
   margin: 0;
 }
@@ -13539,4 +13541,25 @@ svg [data-material] {
 .see-work {
   margin: 3px 0 0;
   min-height: 36px;
+}
+
+.exam-preview {
+  margin: 14px auto 18px;
+  max-width: 480px;
+}
+.exam-preview .island-fig,
+.exam-preview .artboard {
+  margin: 0;
+}
+.exam-preview figcaption {
+  text-align: center;
+  font-size: 12px;
+  color: var(--muted);
+  line-height: 1.5;
+  margin-top: 6px;
+}
+.worked-figure[data-flat] .worked-plate .island-fig {
+  margin: 0;
+  border: none;
+  border-radius: 9px 9px 0 0;
 }

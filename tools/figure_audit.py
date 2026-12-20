@@ -19,6 +19,8 @@ INVENTORY = r"""()=>{
    const raw=paperDiagram(item)
    if(raw?.includes('<svg'))add('exam/'+item.key,()=>raw)
   }
+  for(const s of Object.values(examScenes))for(let i=1;i<s.steps.length;i++)
+    add('exam/'+s.key+'/'+i,()=>pixelFigures.transform(s.plate(i)))
   for(const [id,fn] of Object.entries(guideSolutions))add('answer/'+id,()=>pixelFigures.transform(fn()))
   for(const f of Object.values(fieldFigures))for(let i=1;i<f.views.length;i++)
      add('variant/'+f.id+'/'+i,()=>pixelFigures.transform(fieldSvg(f.name,f.draw(i),f.h)))

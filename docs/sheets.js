@@ -710,7 +710,7 @@ function showSheetReport(r) {
     <div class="sheet-from">${examSource(it)}${btn('再做这题', sheetAct('one-' + key), 'btn mini')}</div>
     ${r.work[i] ? `<div class="sheet-written"><small>我的演算与思路</small><p>${esc(r.work[i])}</p></div>` : ''}
     ${answerLetters(it) !== r.expected[i] ? `<p>题库现已校订为 ${esc(answerLetters(it))}。上方保留原交卷时的参考答案。</p>` : ''}
-    <div class="sheet-method">${paperDiagram(it)}<p>${esc(it.method)}</p></div>
+    <div class="sheet-method">${examWalk(it) || paperDiagram(it)}<p>${esc(it.method)}</p></div>
     ${sourceCredit(it)}
     ${reason}
     <div class="sheet-after"><small>${esc(plan)}</small><div class="actions">${related.map((s) => btn(icon('book', 15) + esc(s.name), 'go:lesson/' + s.id, 'text')).join('')}${btn('练同类题' + icon('arrow', 15), 'learn:' + it.ids[0], 'text')}</div></div>

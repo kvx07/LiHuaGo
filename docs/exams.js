@@ -91,7 +91,7 @@ function questionCard(item, topic = '') {
   const owner = bySkill[topic || primary]
   return `<article class="examitem" data-paper="${esc(key)}">
    <div class="examinfo"><b>${esc(examLabel(item))}</b><small>${weight < 1 ? '选考 · ' : ''}${points == null ? '题分未标注' : (split ? '约 ' : '') + points + ' 分' + (split ? '（均摊）' : '')}　${difficulty[level]}${p.extra ? ' · 补充例题' : topic && topic !== primary ? ' · 关联考点' : ''}</small></div>
-   <p>${esc(task)}</p>${figure}
+   <p>${esc(task)}</p>${examPreview(item, figure)}
    <details class="solution"><summary>${icon('bolt', 16)}快速解题思路${icon('down', 14)}</summary>
    <p>${esc(method)}</p>${!figure ? companionArt(item) : ''}${sourceCredit(item)}
    <div class="studyvote"><small>这道题的切入点能独立想出吗？</small>${selfRate('exam', key, seen)}</div>
@@ -452,3 +452,15 @@ handlers.csv = () => {
   a.click()
   setTimeout(() => URL.revokeObjectURL(file), 3000)
 }
+// Keep answer graphics and their accessible text out of the closed card.
+document.addEventListener(
+  'toggle',
+  (e) => {
+    const target = e.target
+    if (!target.open || !target.matches('details.solution') || target.querySelector('.worked-figure')) return
+    const item = pastItems[target.closest('.examitem')?.dataset.paper]
+    if (item && examScenes[item.key])
+      target.querySelector('summary').insertAdjacentHTML('afterend', examWalk(item))
+  },
+  true
+)

@@ -19,6 +19,7 @@
 | `field-*.js` | 每个课程的图解数据、各状态的绘制方法和对应题注。行内公式与正文共用离线 KaTeX |
 | `guide-art.js`、`guide-sketch-*.js` | 501 条手册题图。`guideSteps` 接收题图、解析各自的说明和一个按作答状态绘制的函数 |
 | `solution-figures.js`、`work-*.js` | 闯关题的条件图和解题分步图。答前、限时卷和打印题单只调用第 0 幅，提交后可以对照各步 |
+| `exam-*.js`、`ink-sky.js` | `examFigure` 按原卷题号登记题设和分步解析。保留原图索引，手工绘制受力图、轨道、读数与图线 |
 | `notepad.js` | 放大、标注、草稿和晶胞位点分层。位置按钮只突出显示该类粒子 |
 | `pixel-art.js`、`pixel-art.css` | 保持原图的视口、包装、文字、标注顺序。给通用图设置浅底、局部棱边和短标签字体 |
 
@@ -33,6 +34,7 @@ node tools/check_handbook.mjs
 node tools/check_math.mjs
 python3 tools/read_figures.py
 python3 tools/worked_figures.py
+python3 tools/exam_figures.py
 python3 tools/figure_audit.py
 python3 tools/handbook.py
 python3 tools/voyage.py
@@ -44,6 +46,7 @@ python3 tools/check_probes.py
 ```
 
 - `read_figures.py` 遍历课程对照视图和手册答后切换，检查键盘焦点、当前图放大、公式、遮挡和答案锁。另从实际输出读取晶胞位置、共享格数、平抛时刻与位移、滴定计量点 pH 等数值。
+- `exam_figures.py` 检查已登记的真题分步图。覆盖题设与解析分离、研读切换、速练与交卷复盘等路径。
 - `figure_audit.py` 在 300 和 480 像素容器中检查原始视图、答后图及对照状态，覆盖文本相交、图形越界、无效颜色与重复渲染。静态图源包括手册、课程、闯关、真题对读、综合题各步与真题示意图。
 - 启动 `python3 -m http.server --bind 127.0.0.1 --directory docs 3123` 后，可另运行 `CHROMIUM=/usr/bin/chromium python3 tools/check_pixel_figures.py`、`check_pixel_render.py` 和 `check_pixel_perf.py` 复核原图标签、尺寸与转换开销。
 - 实验与交互探针另做逐状态检查。草稿叠加层、首页动景、传送带实时模拟和界面图标各自渲染。

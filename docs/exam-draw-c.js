@@ -2,6 +2,7 @@
 
 // 由题设重绘局部条件，曲线仅保留原题中已给的数据与走势。
 function examVisualC(item) {
+  if (examScenes[item.key]) return examScenes[item.key].plate(0)
   const ink = '#1b3536',
     green = '#106a60',
     red = '#ae4a26',

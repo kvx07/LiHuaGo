@@ -97,7 +97,7 @@ function drawItemPage(item) {
   <div class="read-original">
    <section class="surface sheet-task">
    <small>题意摘要</small>
-   <h2>${esc(task)}</h2>${art}
+   <h2>${esc(task)}</h2>${examPreview(item, art)}
    ${unscored ? `<p class="sheet-hint">本题仅供研读。${p.extra ? '补充材料不计入考频。' : '题面或参考答案有疑问，核对时请查看下方说明。'}</p>` : ''}
    <div class="sheet-from">${examSource(item)}</div><div id="sheetSource"></div>
    </section>
@@ -174,6 +174,8 @@ function drawItemPage(item) {
     $('seePrompt').hidden = true
     field.readOnly = true
     field.hidden = !field.value
+    if (examScenes[key] && !check.querySelector('.worked-figure'))
+      check.querySelector('.reason-method').insertAdjacentHTML('beforebegin', examWalk(item))
     extra.hidden = check.hidden = false
     check.focus({ preventScroll: true })
     check.scrollIntoView({ block: 'nearest' })
