@@ -25,13 +25,16 @@ function emit(file, contents, versioned = false) {
   dependencies[link] = integrity(buf)
   return link
 }
-function script(name, files) {
+function bundle(name, files, boot = false) {
   const bundled =
     `'use strict'\n` +
     files.map((f) => `;\n// ${f}\n${source(f).trim()}\n`).join('') +
-    (name === 'island' ? '\n;if (!window.islandBootFailed) init()\n' : '')
+    (boot ? '\n;if (!window.islandBootFailed) { init(); paperShelf.start() }\n' : '')
   new vm.Script(bundled, { filename: name + '.js' })
-  const url = emit('dist-site/' + name + '.js', bundled, true)
+  return emit('dist-site/' + name + '.js', bundled, true)
+}
+function script(name, files, boot) {
+  const url = bundle(name, files, boot)
   return `<script defer src="${url}" integrity="${dependencies[url]}" onerror="islandLoadProblem()"></script>`
 }
 const template = source('dev.html')
@@ -48,17 +51,61 @@ const scripts = [...template.matchAll(/<script src="([^"]+)"><\/script>/g)]
 const vendorScripts = [...template.matchAll(/<script src="([^"]+)"><\/script>/g)]
   .map((m) => m[1])
   .filter(isVendor)
-const starts = ['core.js', 'data/papers/chem-hebei.js', 'balance.js', 'app.js'].map((s) => scripts.indexOf(s))
-const files = ['curriculum', 'sources', 'instruments', 'island'].map((name, i) => {
-  assert(starts[i] >= 0 && starts[i] < (starts[i + 1] ?? scripts.length), 'missing ' + name)
-  return script(name, scripts.slice(starts[i], starts[i + 1]))
+// Preserve dependency order in the authored application. Group independent
+// content by how often it changes, so updating a plot does not invalidate
+// a saved copy of the question bank, handbook, lessons or island missions.
+const charts = []
+const ids = new Set()
+const eager = scripts.filter((file) => {
+  if (!/^paper-(fields|mechanics|modern|organic|reactions|structure|power)\.js$/.test(file)) return true
+  const text = source(file)
+  const name = file.slice(0, -3)
+  const keys = Array.from(text.matchAll(/["']([PC]20\d\d-[^"'<> \n-]+-\d+)["']/g), (m) => m[1])
+  assert(
+    keys.length && keys.length === text.match(/\bexamFigure\s*\(/g)?.length,
+    'Check diagram registrations in ' + file
+  )
+  for (const key of keys) {
+    assert(!ids.has(key), 'Duplicate original diagram ' + key)
+    ids.add(key)
+  }
+  const url = bundle(name, [file])
+  charts.push({ name, url, sri: dependencies[url], keys })
+  return false
+})
+const groups = [
+  ['curriculum', 'core.js'],
+  ['sources', 'data/papers/chem-hebei.js'],
+  ['challenges', 'data/exam-links.js'],
+  ['instruments', 'balance.js'],
+  ['island', 'app.js'],
+  ['laboratory', 'diagram-kit.js'],
+  ['challenge-art', 'exam-mission-art.js'],
+  ['exercise-art', 'solution-figures.js'],
+  ['lessons', 'field-solution.js'],
+  ['practice', 'comparison-art.js'],
+  ['handbook', 'guide-memory.js'],
+  ['learning', 'handbook.js'],
+  ['harbor', 'voyage.js'],
+  ['workshops', 'zones-mechanics.js'],
+]
+const starts = groups.map(([, first]) => eager.indexOf(first))
+const files = groups.map(([name], i) => {
+  const stop = starts[i + 1] ?? eager.length
+  assert(starts[i] >= 0 && starts[i] < stop, 'missing ' + name)
+  return script(name, eager.slice(starts[i], stop), stop === eager.length)
 })
 assert(starts[0] === 0 && styles.length >= 10)
 const css = emit(
   'dist-site/layout.css',
   // Styles are emitted one level deeper (dist-site/), so rebase relative asset URLs.
   styles
-    .map((f) => `/* ${f} */\n${source(f).trim().replace(/url\((['"])vendor\//g, 'url($1../vendor/')}\n`)
+    .map(
+      (f) =>
+        `/* ${f} */\n${source(f)
+          .trim()
+          .replace(/url\((['"])vendor\//g, 'url($1../vendor/')}\n`
+    )
     .join(''),
   true
 )
@@ -99,6 +146,7 @@ const entry = template
     ${vendorStyles.map((file) => `<link rel="stylesheet" href="${file}" integrity="${dependencies[file]}" onerror="islandLoadProblem()" />`).join('\n    ')}
     <link rel="stylesheet" href="${css}" integrity="${dependencies[css]}" onerror="islandLoadProblem()" />
     ${vendorScripts.map((file) => `<script defer src="${file}" integrity="${dependencies[file]}" onerror="islandLoadProblem()"></script>`).join('\n    ')}
+    <script type="application/json" id="paper-assets">${JSON.stringify(charts)}</script>
     ${files.join('\n    ')}
   </head>`
   )
@@ -139,5 +187,5 @@ for (const [file, data] of outputs) {
   writeFileSync(location, data)
 }
 console.log(
-  `${check ? 'Checked' : 'Built'} ${version}: ${scripts.length} scripts, ${styles.length} styles → ${files.length + 1} bundles, ${bytes} bytes, ${zip} gzip.`
+  `${check ? 'Checked' : 'Built'} ${version}: ${scripts.length} scripts, ${styles.length} styles → ${files.length + 1 + charts.length} bundles, ${bytes} bytes, ${zip} gzip.`
 )

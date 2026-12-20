@@ -167,8 +167,8 @@ handlers.quickReveal = () => {
   $('quickclock').textContent = elapsed(time)
   const draft = $('retrievalWrite').value.trim()
   const box = document.querySelector('.quick')
-  if (exam && examScenes[it.key]) {
-    const preview = box.querySelector('.island-fig')
+  if (exam && paperShelf.includes(it.key)) {
+    const preview = box.querySelector('.island-fig, .paper-wait')
     if (preview) preview.outerHTML = examWalk(it, false)
   }
   box.querySelector('label').remove()

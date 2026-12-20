@@ -174,7 +174,7 @@ function drawItemPage(item) {
     $('seePrompt').hidden = true
     field.readOnly = true
     field.hidden = !field.value
-    if (examScenes[key] && !check.querySelector('.worked-figure'))
+    if (paperShelf.includes(key) && !check.querySelector('.worked-figure, .paper-wait'))
       check.querySelector('.reason-method').insertAdjacentHTML('beforebegin', examWalk(item))
     extra.hidden = check.hidden = false
     check.focus({ preventScroll: true })
@@ -188,6 +188,7 @@ function drawItemPage(item) {
     )
   $('writeAgain').onclick = () => {
     field.value = ''
+    check.querySelector('.worked-figure, .paper-wait')?.remove()
     $('moveHint').hidden = check.hidden = extra.hidden = true
     $('moveCheck').hidden = $('seePrompt').hidden = field.readOnly = field.hidden = false
     $('seePrompt').innerHTML = icon('bulb', 15) + '看切入提示'

@@ -16,7 +16,8 @@ function blankExamView(sub) {
 let examView = blankExamView('')
 function paperDiagram(item) {
   const raw = item.p.sub === 'P' ? examVisualP(item) : examVisualC(item)
-  return raw && typeof pixelFigures !== 'undefined' ? pixelFigures.transform(raw) : raw
+  if (!raw) return paperShelf.slot(item, 'question')
+  return typeof pixelFigures !== 'undefined' ? pixelFigures.transform(raw) : raw
 }
 function examLink(href, label, origin, role) {
   return `<a class="text ${role}" href="${esc(href)}" target="_blank" rel="noopener noreferrer" title="${esc(origin)}">${esc(label)}${icon('external', 15)}</a>`
@@ -457,9 +458,15 @@ document.addEventListener(
   'toggle',
   (e) => {
     const target = e.target
-    if (!target.open || !target.matches('details.solution') || target.querySelector('.worked-figure')) return
+    if (!target.matches('.examitem details.solution')) return
+    const existing = target.querySelector('.worked-figure, .paper-wait')
+    if (!target.open) {
+      existing?.remove()
+      return
+    }
+    if (existing) return
     const item = pastItems[target.closest('.examitem')?.dataset.paper]
-    if (item && examScenes[item.key])
+    if (item && paperShelf.includes(item.key))
       target.querySelector('summary').insertAdjacentHTML('afterend', examWalk(item))
   },
   true

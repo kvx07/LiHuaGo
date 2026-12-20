@@ -14054,6 +14054,24 @@ svg [data-material] {
   border: none;
   border-radius: 9px 9px 0 0;
 }
+
+.paper-wait {
+  margin: 12px auto;
+  max-width: 480px;
+  aspect-ratio: 360 / 192;
+  display: grid;
+  place-items: center;
+  text-align: center;
+  background: #f5faf7;
+  border-radius: 10px;
+  border: 1px solid #dbe8e4;
+  font-size: 14px;
+  color: #365c60;
+}
+.paper-wait .text {
+  display: block;
+  margin: 6px auto;
+}
 /* wayfinding.css */
 /* Compact sprites keep labels visible, including on a 320px screen. */
 .waymark {

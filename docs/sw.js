@@ -2,13 +2,28 @@
 // __PRECACHE__ contains only same-origin static assets. Progress and file imports
 // never enter Cache Storage. Install succeeds after the whole release verifies.
 const source = {
-  "version": "42d355197a43ba06",
+  "version": "3b2759cd827ac260",
   "files": {
+    "dist-site/paper-organic.js?v=1146ef83ea9e98": "sha256-EUbvg+qemFEgifeMEBkOqEtsdD6R+YIPUUfhZvbVOF8=",
+    "dist-site/paper-reactions.js?v=9b51d92adb44b9": "sha256-m1HZKttEuUBq2HtuzzOb8alPIQxnDJwDMgnla0x8fOQ=",
+    "dist-site/paper-structure.js?v=bb09b2dded50ab": "sha256-uwmy3e1Qq9dGjsMAbQG/1zBfc/2u0IE2OMDwZH5q+2Q=",
+    "dist-site/paper-modern.js?v=701293ca45b52c": "sha256-cBKTykW1LOXXnD1YrBxbdPHfzY3ZetLLtDQ1URnOZXI=",
+    "dist-site/paper-fields.js?v=cb8d51ed4b8ccf": "sha256-y41R7UuMzwcBZjtuwZ9Iua/i5cBAzQmSjK0ZUfF9/qY=",
     "dist-site/curriculum.js?v=c390e0db1eb362": "sha256-w5Dg2x6zYpO5AJGk2oiEPSl7yqxQf3I3ENo1tlk7Hck=",
-    "dist-site/sources.js?v=c49892f0669496": "sha256-xJiS8GaUlgIcRdC8zyAgBVrnDS536j6EdBAYlZkchjE=",
+    "dist-site/sources.js?v=0ab133a2df36d9": "sha256-CrEzot822a7jcpHz7kdvY83ATaeJQccv6KWuRphGd3o=",
+    "dist-site/challenges.js?v=d4bb5a694a7e5f": "sha256-1LtaaUp+X5YXUm1cTR7C/xsDV3XXPFwf4b2tPc4o4Pk=",
     "dist-site/instruments.js?v=00bb063a952aa5": "sha256-ALsGOpUqpceKvYaaQTj1pPwvak/gDN5H7HXYnHQRwRQ=",
-    "dist-site/island.js?v=7769bb6013987a": "sha256-d2m7YBOYemV3b2YuQg8X9wRGb0fchIU4OmjMXKNmDXA=",
-    "dist-site/layout.css?v=6488550d6d73ce": "sha256-ZIhVDW1zzlQJybufmQVY1KjG6/+PBSLcsPuTk2aM3ms=",
+    "dist-site/island.js?v=12e2a92668d6ac": "sha256-EuKpJmjWrFABMI90rwTf6I8RzfDC9OyAKO2usFebYf4=",
+    "dist-site/laboratory.js?v=db2d70598c6650": "sha256-2y1wWYxmUCxJ3G0VsGXqKBEn/SKczM/TYURTt6dwhEI=",
+    "dist-site/challenge-art.js?v=a71ed1d8d05b8a": "sha256-px7R2NBbimiOs16XoOY0BIy4alQIINSdpOa9/O7nOGE=",
+    "dist-site/exercise-art.js?v=7acfa024563270": "sha256-es+gJFYycAYY7XsDh59buWGtTFWm2MKY4uGfo1Ar4sg=",
+    "dist-site/lessons.js?v=812c58fc923044": "sha256-gSxY/JIwRGxydVK+E/0YkhQGByi9ICLmd3LPd6gxvy4=",
+    "dist-site/practice.js?v=d3ec38dda0be6e": "sha256-0+w43aC+bhMCVSBz7VM+gT3DSQhknSxpkCN/ZJC3MEk=",
+    "dist-site/handbook.js?v=7f326aeb73adf5": "sha256-fzJq63Ot9WnfBMoG8WXBviQAHyWDhQcYhxFotJfcATw=",
+    "dist-site/learning.js?v=11ca509c84faff": "sha256-EcpQnIT6/3RqnKi7qIqbEFrFPz+vlrUCRGVKp5lofz0=",
+    "dist-site/harbor.js?v=f2c92faa6a3604": "sha256-8skvqmo2BNvvJdziLj6Fe2AUTbDx9PAH/efLBS4J5Ww=",
+    "dist-site/workshops.js?v=ebe8a9f6508080": "sha256-6+ip9lCAgOYAZYSNPkOBVQ5ZivhoYzjcDGOUm+1U4S0=",
+    "dist-site/layout.css?v=8c7af1d6452cc7": "sha256-jHrx1kUsx8aUwtNgG+lNnS4dtjDMkAJS2FapFvhWQeM=",
     "dist-site/lighthouse-192.png": "sha256-V90lsXUT2ob37zb8E1GxieljETRLPxWtEInzXEzPWhQ=",
     "dist-site/lighthouse-512.png": "sha256-MUZHRQLliyeP+8XOhRTfWIL5CRy2LqpMRxM7EwVPnXM=",
     "mark.svg": "sha256-P5jZO/R1bahsFJmhD9BvkfsxhAvnQsEVfnLWVNx1PhA=",
@@ -59,7 +74,7 @@ const source = {
     "vendor/katex/katex.min.css": "sha256-AlDsZJcd6Vi4jgzjLxwq7fjpvCbIjRalWV6cuAw7b7E=",
     "vendor/katex/katex.min.js": "sha256-+hQEmLjPyDAsvl58sb28H5Urw4s/oljt4J5z7b+adLw=",
     "vendor/katex/mhchem.min.js": "sha256-qvIBRcC47NRQzPbrDOvs4vd9jmoCww0pHyjBFntXst8=",
-    "./": "sha256-rRSA5z4Bun+lzSlx/KWwtQKrQ9t8dn5IQ4kVLWV1uwc="
+    "./": "sha256-Ljrwe0ZkD5nAK1hsafby0O26yMIStOz4g8ZWCnXIISU="
   }
 }
 const root = self.registration.scope

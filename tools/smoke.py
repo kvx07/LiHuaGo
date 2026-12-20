@@ -9,6 +9,9 @@ from exercise_all import local, BASE
 def run(browser, url):
     page = browser.new_page(viewport={"width": 1280, "height": 860}, reduced_motion="reduce")
     page.set_default_timeout(6500)
+    # Each import and restore navigates as well. Reuse the opening navigation
+    # budget when the test server is feeding every file through Playwright.
+    page.set_default_navigation_timeout(60000)
     failures=[]
     if url==BASE:
         page.route(BASE+'**',local)

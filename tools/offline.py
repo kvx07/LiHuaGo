@@ -7,6 +7,8 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from threading import Thread
 import os
+import re
+from urllib.parse import urljoin
 import sys
 import shutil
 from playwright.sync_api import sync_playwright
@@ -82,8 +84,14 @@ def run(browser,url,paths=None):
        const cache=await caches.open(names[0])
        return (await cache.keys()).map(r=>r.url)
     }""")
-    vendor_count=sum(1 for p in (DOCS/'vendor').rglob('*') if p.is_file())
-    assert len(used)==10+vendor_count and all(u.startswith(url) for u in used),used
+    # Include late-loading original-paper diagrams and the exact build hashes.
+    # A stale script under the right filename must not pass the cache check.
+    entry=(DOCS/'index.html').read_text()
+    expected={url,url+'mark.svg',url+'manifest.webmanifest'}
+    expected.update(urljoin(url,p.relative_to(DOCS).as_posix()) for p in (DOCS/'vendor').rglob('*') if p.is_file())
+    expected.update(urljoin(url,s) for s in re.findall(r'dist-site/[\w-]+\.(?:js|css)\?v=[0-9a-f]{14}',entry))
+    expected.update(url+'dist-site/lighthouse-'+size+'.png' for size in ('192','512'))
+    assert len(used)==len(expected) and set(used)==expected,sorted(expected.symmetric_difference(used))
     js("handlers.settings()")
     assert '已下载' in pg.inner_text('#offlineSettings')
     assert js("document.querySelector('#modal').scrollWidth<=document.querySelector('#modal').clientWidth+1")

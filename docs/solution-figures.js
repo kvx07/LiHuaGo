@@ -37,7 +37,7 @@ function examPreview(it, art = paperDiagram(it)) {
 }
 function examWalk(it, zoom = true) {
   const scene = examScenes[it.key]
-  return scene ? stepDiagram(scene, 1, zoom) : ''
+  return scene ? stepDiagram(scene, 1, zoom) : paperShelf.slot(it, zoom ? 'steps' : 'flat')
 }
 function stepDiagram(scene, first = 1, zoom = true) {
   const controls = scene.steps
