@@ -2,6 +2,7 @@
 
 // 题图仅呈现已知条件。每张图的标记均为局部元素，整套练习可重复排印。
 function chemistryFig(q) {
+  if (workedScenes[q.key]) return workedScenes[q.key].plate()
   const ink = '#1b3536',
     pine = '#106a60',
     clay = '#c45933',

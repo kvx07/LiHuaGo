@@ -303,6 +303,7 @@ function folioQuestion(item, inNotes = false) {
    ${choiceList(q, ordered)}
    ${inNotes ? '' : `<div class="question-go">${action('重新作答', 'retry:' + q.key)}${journalButton(q.key)}</div>${quote}`}
    <details class="folio-check"><summary>${icon('eye', 16)}${focus ? '回看作答与解析' : '核对解析'}${icon('down', 16)}</summary>
+      ${workedScenes[q.key] ? solvedGraphic(q, true) : ''}
       ${correctionSheet(q, focus)}
       ${focus && !inNotes ? correction(q) : ''}
       <p class="fix-tip" ${obstacleTips[a.error] ? '' : 'hidden'}>${esc(obstacleTips[a.error])}</p>

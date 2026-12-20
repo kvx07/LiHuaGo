@@ -161,9 +161,10 @@ function answerText(q) {
   return esc(q.ans) + (q.unit ? ' ' + esc(q.unit) : '')
 }
 function diagram(q) {
-  const raw = q.s.sub === 'P'
-    ? physicsFig(q) || drawPhysics(q) || physicsSupplement(q)
-    : chemistryFig(q) || drawChemistry(q) || chemistrySupplement(q)
+  const raw =
+    q.s.sub === 'P'
+      ? physicsFig(q) || drawPhysics(q) || physicsSupplement(q)
+      : chemistryFig(q) || drawChemistry(q) || chemistrySupplement(q)
   return raw && typeof pixelFigures !== 'undefined' ? pixelFigures.transform(raw) : raw
 }
 function label(q) {
@@ -240,7 +241,7 @@ function promptView(run, q) {
     '</div></div><h2 class="stem">' +
     esc(q.text) +
     '</h2>' +
-    figureFrame(diagram(q), '放大题图与标注') +
+    solvedGraphic(q, !run.deferred && !!run.results[q.key]) +
     '</div>'
   )
 }
@@ -291,7 +292,9 @@ function afterAnswer(run, q, out) {
     (q.type === 'number' ? '<p><b>正确数值</b>　' + answerText(q) + '</p>' : '') +
     '<p>' +
     esc(q.solution) +
-    '</p></section>' +
+    '</p>' +
+    (workedScenes[q.key] ? btn(icon('layers', 16) + '分步看图', 'showWork', 'text see-work') : '') +
+    '</section>' +
     correctionGuide(q, out) +
     (!out.ok ? correction(q) : '') +
     '<details class="memo" ' +

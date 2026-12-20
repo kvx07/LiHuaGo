@@ -806,3 +806,13 @@ dialog.paper-dialog {
   margin: 4px 0 0;
   color: #405952;
 }
+@media (max-width: 380px) {
+  .run .feedback h3 {
+    font-size: 16px;
+    gap: 7px;
+    text-wrap: balance;
+  }
+  .run .feedback h3 small {
+    white-space: nowrap;
+  }
+}

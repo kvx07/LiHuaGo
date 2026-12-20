@@ -141,7 +141,7 @@ function reportQuestion(r, key) {
   const order = sheetOrder(q, r)
   return `<div class="answer-grid">
    <div class="recap-task"><p class="folio-stem">${esc(q.text)}</p>
-    ${figureFrame(diagram(q), '放大与标注原题图')}${choiceList(q, order)}${order.length && !r.order?.[key] ? '<small>旧记录未保存选项顺序，按选项内容核对。</small>' : ''}</div>
+    ${solvedGraphic(q, true)}${choiceList(q, order)}${order.length && !r.order?.[key] ? '<small>旧记录未保存选项顺序，按选项内容核对。</small>' : ''}</div>
    <div>${correctionSheet(q, out)}</div>
   </div>
    ${weak ? reportReason(r, q) : ''}

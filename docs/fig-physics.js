@@ -1,6 +1,7 @@
 'use strict'
 // Static problem statements. All geometry is local to a 330-unit drawing.
 function physicsFig(q) {
+  if (workedScenes[q.key]) return workedScenes[q.key].plate()
   const ink = '#1b3536',
     sea = '#106a60',
     fire = '#c45933',
@@ -31,39 +32,6 @@ function physicsFig(q) {
   const fig = (label, h, body) =>
     `<div class="physics-fig" style="max-width:480px;width:100%;margin:14px auto;background:#fff;border:1px solid #dbe8e4;border-radius:10px;overflow:hidden"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 330 ${h}" width="100%" role="img" aria-label="${label}" style="display:block;width:100%;height:auto;font:14px system-ui,sans-serif">${body}</svg></div>`
   switch (q.key) {
-    case 'P01-2_3':
-      return fig(
-        '速度时间图，折线经过 (0,4)、(3,−2) 和 (5,−2)',
-        166,
-        arrow(49, 152, 49, 10) +
-          arrow(22, 100, 311, 100) +
-          txt(60, 19, 'v (m/s)', ink, 'start') +
-          txt(308, 119, 't (s)') +
-          guide('M49 132H269V100M181 100V132') +
-          line('M49 36L181 132H269', sea, 2.6) +
-          txt(36, 41, 4) +
-          txt(34, 137, '−2') +
-          txt(37, 116, 0) +
-          txt(181, 92, 3) +
-          txt(269, 92, 5) +
-          dot(49, 36) +
-          dot(181, 132) +
-          dot(269, 132)
-      )
-    case 'P02-1_3': {
-      const pos = [25, 53, 109, 193, 305]
-      return fig(
-        '纸带上五个等时间隔的计数点，连续四段长度分别为 2、4、6、8 cm',
-        111,
-        box(8, 32, 314, 31, '#fbf6e9', '#dfd3b6', 2) +
-          pos
-            .map(
-              (x, i) => dot(x, 48, 3, sea) + txt(x, 23, 'ABCDE'[i]) + (i ? dim(pos[i - 1], 74, x, 2 * i) : '')
-            )
-            .join('') +
-          txt(312, 102, '单位 cm', grey, 'end')
-      )
-    }
     case 'P03-2_3':
       return fig(
         '固定斜面上的木块受到沿斜面向上的拉力 F',

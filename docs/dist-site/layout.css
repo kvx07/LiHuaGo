@@ -3872,6 +3872,16 @@ dialog.paper-dialog {
   margin: 4px 0 0;
   color: #405952;
 }
+@media (max-width: 380px) {
+  .run .feedback h3 {
+    font-size: 16px;
+    gap: 7px;
+    text-wrap: balance;
+  }
+  .run .feedback h3 small {
+    white-space: nowrap;
+  }
+}
 /* reader.css */
 /* A full-width visual proof, followed by a prediction, a worked example and an exam reference. */
 [hidden] {
@@ -13068,4 +13078,55 @@ svg [data-material] {
   flex: 1 1 auto;
   text-wrap: balance;
   min-width: 0;
+}
+
+.worked-figure {
+  margin: 16px auto 10px;
+  max-width: 480px;
+  border: 1px solid #d6e7e0;
+  border-radius: 10px;
+  background: #fff;
+  color: #193d40;
+  text-align: left;
+  break-inside: avoid;
+}
+.worked-figure .worked-plate .artboard,
+.worked-figure .worked-plate .island-fig {
+  margin: 0;
+  border: 0;
+  padding: 0;
+  border-radius: 9px 9px 0 0;
+}
+.worked-figure .artboard .enlarge {
+  inset: -7px -7px 0 0;
+  width: calc(100% + 7px);
+  height: calc(100% + 7px);
+}
+.worked-figure .artboard .enlarge svg {
+  margin: 0;
+}
+.worked-figure > .field-switch {
+  display: flex;
+  align-items: stretch;
+  gap: 3px;
+  padding: 5px;
+  border-top: 1px solid #dfece5;
+}
+.worked-figure > .field-switch button {
+  flex: 1 1 auto;
+  font-size: 13px;
+  text-wrap: balance;
+  min-width: 0;
+}
+.worked-caption:not(:empty) {
+  padding: 9px 13px 12px;
+  color: #2e5152;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+  line-height: 1.72;
+  border-top: 1px solid #e1ede7;
+}
+.see-work {
+  margin: 3px 0 0;
+  min-height: 36px;
 }

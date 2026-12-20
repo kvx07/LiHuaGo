@@ -43,29 +43,6 @@ function physicsSupplement(q) {
   const field = (x, y, cols, rows) =>
     rep(rows, (j) => rep(cols, (i) => g(x + i * 21, y + j * 21, p('M-4 -4L4 4M4 -4L-4 4', '#7ca5a4', 1.2))))
   switch (k) {
-    case 'P01-1_0':
-      return pic(
-        '一列火车及其长度与沿途位置',
-        l(19, 94, 342, 94, gray, 3) +
-          rep(22, (i) => l(23 + i * 15, 98, 30 + i * 15, 98, gray, 2)) +
-          rep(3, (i) =>
-            g(
-              31 + i * 60,
-              57,
-              b(0, 0, 57, 26, pale, ink) +
-                rep(3, (j) => b(6 + j * 16, 5, 11, 10, white, teal, 1)) +
-                o(11, 30, 5, ink) +
-                o(45, 30, 5, ink)
-            )
-          ) +
-          p('M211 57H255L282 79V83H211Z', ink, 1.6, warm) +
-          o(228, 87, 5, ink) +
-          o(263, 87, 5, ink) +
-          b(225, 62, 27, 10, sky, teal, 1) +
-          arrow(228, 35, 306, 35, rust) +
-          dim(31, 110, 282, '车长') +
-          t(318, 70, '前方', gray, 13)
-      )
     case 'P03-3_0':
       return pic(
         '两个共点力，夹角可调',

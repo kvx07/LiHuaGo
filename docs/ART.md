@@ -18,6 +18,7 @@
 | `ink-machines.js`、`ink-lab.js`、`ink-crystal.js` | 机械、器皿、晶胞等可复用图元。晶胞按三维坐标去重、分类投影 |
 | `field-*.js` | 每个课程的图解数据、各状态的绘制方法和对应题注。行内公式与正文共用离线 KaTeX |
 | `guide-art.js`、`guide-sketch-*.js` | 501 条手册题图。`guideSteps` 接收题图、解析各自的说明和一个按作答状态绘制的函数 |
+| `solution-figures.js`、`work-*.js` | 闯关题的条件图和解题分步图。答前、限时卷和打印题单只调用第 0 幅，提交后可以对照各步 |
 | `notepad.js` | 放大、标注、草稿和晶胞位点分层。位置按钮只突出显示该类粒子 |
 | `pixel-art.js`、`pixel-art.css` | 保持原图的视口、包装、文字、标注顺序。给通用图设置浅底、局部棱边和短标签字体 |
 
@@ -31,6 +32,7 @@
 node tools/check_handbook.mjs
 node tools/check_math.mjs
 python3 tools/read_figures.py
+python3 tools/worked_figures.py
 python3 tools/figure_audit.py
 python3 tools/handbook.py
 python3 tools/voyage.py

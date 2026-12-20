@@ -11,6 +11,8 @@ INVENTORY = r"""()=>{
   for(const s of skills) add(s.id,()=>teachingVisual(s))
   for(const x of Object.values(handbook)) add(x.id,()=>guideIllustration(x))
   for(const q of Object.values(questions)) add(q.key,()=>diagram(q))
+  for(const s of Object.values(workedScenes))for(let i=1;i<s.steps.length;i++)
+    add('worked/'+s.key+'/'+i,()=>pixelFigures.transform(s.plate(i)))
   for(const c of Object.values(caseFiles)) for(const i of [-1,0,1,2,3])add('case/'+c.id+'/'+i,()=>caseImage(c,i))
   for(const pair of Object.values(comparisons))for(const i of [0,1])add('pair/'+pair.id+'/'+i,()=>pairedFigure(pair,i))
   for(const item of Object.values(pastItems)){
