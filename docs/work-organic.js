@@ -42,13 +42,14 @@
     dim,
     brace,
     xy,
+    tile,
     ball,
     panel,
     shelf,
     split,
   } = islandInk
-  const { coast, cart } = inkMachines
-  const { beaker, vessel, tube, conical, bubbles, sediment, droplet, glass, clear } = inkLab
+  const { coast, cart, crate } = inkMachines
+  const { beaker, vessel, tube, conical, bubbles, sediment, droplet, glass, rim, clear } = inkLab
   const { polygon, skeleton, ring, bond, species } = inkBonds
   const paper = '#f5faf7',
     night = '#143741'
@@ -7060,6 +7061,1027 @@
         ],
       ],
       267
+    )
+  }
+
+  // C24-1. Arrows between the half-reactions denote electrons, not
+  // material flow. Only the case with peroxide disproportionation has
+  // two separate contributions to the gas yield.
+  {
+    function valence(x, y, n, hue) {
+      return panel(x - 19, y - 15, 38, 30, hue) + label(x, y + 5, n, ink, 15)
+    }
+    function redox(i) {
+      if (i === 2)
+        return (
+          badge(180, 26, '再配氧、氢，最后核对电荷', 251) +
+          t(180, 76, 'MnO₂ ＋ 2Fe²⁺ ＋ 4H⁺', ink, 17) +
+          arrow(180, 92, 180, 123, teal, 2.3) +
+          t(180, 151, 'Mn²⁺ ＋ 2Fe³⁺ ＋ 2H₂O', ink, 17) +
+          t(180, 198, '左侧 2 × (＋2) ＋ 4 = ＋8', edge, 14) +
+          t(180, 232, '右侧 2 ＋ 2 × (＋3) = ＋8', pine, 14)
+        )
+      return (
+        badge(180, 24, i ? '让得失电子数相等' : '先标出转化前后的化合价', 247) +
+        rep(2, (j) => {
+          const x = 88 + 184 * j
+          return (
+            t(x, 69, j ? 'MnO₂' : i ? '2Fe²⁺' : 'Fe²⁺', ink, 16) +
+            valence(x, 102, j ? '＋4' : '＋2', j ? 'slate' : 'jade') +
+            arrow(x, 123, x, 145, edge, 1.8) +
+            valence(x, 165, j ? '＋2' : '＋3', j ? 'slate' : 'jade') +
+            t(x, 205, j ? 'Mn²⁺' : i ? '2Fe³⁺' : 'Fe³⁺', ink, 16)
+          )
+        }) +
+        (i ? arrow(122, 132, 237, 132, brick, 2.3) + t(180, 116, '转移 2e⁻', brick, 14) : '') +
+        t(180, 240, i ? '每 1 mol MnO₂ 消耗 2 mol Fe²⁺' : '铁的化合价升高，锰的化合价降低', pine, 14)
+      )
+    }
+    fieldFigure(
+      'C24-1',
+      '由锰和铁的化合价变化配平酸性浸出反应',
+      String.raw`$\ce{MnO2}$ 中锰为 $+4$ 价，进入溶液后变为 $+2$ 价。铁由 $+2$ 价升到 $+3$ 价。方格内标出发生变化的元素的化合价。`,
+      redox,
+      [
+        ['找变价'],
+        [
+          '配电子',
+          String.raw`每个锰原子得到两个电子，每个亚铁离子失去一个电子。因此还原 $0.40\,\mathrm{mol}$ 二氧化锰需要 $0.80\,\mathrm{mol}$ 亚铁离子。`,
+        ],
+        [
+          '查原子和电荷',
+          String.raw`二氧化锰中的两个氧配成两分子水，需要四个氢离子。核对 $\ce{MnO2 + 2Fe^2+ + 4H+ -> Mn^2+ + 2Fe^3+ + 2H2O}$，方程式两边各种原子数和电荷总数分别相等。`,
+        ],
+      ],
+      261
+    )
+    function phases(i) {
+      if (i === 2)
+        return (
+          badge(180, 25, '过滤分开两相，分别追踪元素', 249) +
+          rep(2, (j) => {
+            const x = j ? 269 : 91
+            return (
+              (j
+                ? panel(x - 55, 127, 110, 12, 'slate') + sediment(x - 43, 127, 86, 22, '#d6e0da')
+                : vessel(x, 139, 88, 71, 0.73, '#ffecb3', '', false)) +
+              t(x, 169, j ? '滤渣' : '滤液', edge, 14) +
+              t(x, 203, j ? 'SiO₂' : 'Zn²⁺ 和 Fe³⁺', ink, 16)
+            )
+          }) +
+          t(180, 240, '锌进入滤液，硅留在滤渣中', pine, 15)
+        )
+      return (
+        badge(180, 26, '矿粉中只有三种氧化物', 227) +
+        rep(3, (j) => {
+          const x = 65 + 115 * j
+          return (
+            consoleFace(x - 47, 54, 94, 57, j === 1 ? 'clay' : 'slate', paper) +
+            t(x, 88, ['ZnO', 'Fe₂O₃', 'SiO₂'][j], ink, 16) +
+            arrow(x, 119, x, 154, edge, 1.8) +
+            t(x, 183, i ? ['Zn²⁺', 'Fe³⁺', 'SiO₂ 固体'][j] : j === 2 ? '不反应' : '全部溶解', edge, 14)
+          )
+        }) +
+        t(180, 230, i ? '过滤前，只有二氧化硅仍是固体' : '用过量稀硫酸浸取，再过滤', pine, 14)
+      )
+    }
+    workFigure(
+      'C24-1_0',
+      '酸浸前后的含锌、铁、硅物质',
+      phases,
+      [
+        [
+          '按题设判断是否溶解',
+          String.raw`氧化锌和氧化铁分别变为可溶的锌盐和铁盐，$\ce{SiO2}$ 不与稀硫酸反应，仍然是固体。`,
+        ],
+        [
+          '按相态判断去向',
+          '过滤时，已溶解的锌、铁随溶液进入滤液，硅随二氧化硅留在滤渣中。锌进入滤液并不表示铁已经分离。',
+        ],
+      ],
+      260
+    )
+    function electrons(i) {
+      if (!i)
+        return (
+          badge(180, 24, '酸性溶液中反应的两组物质', 245) +
+          rep(2, (j) => {
+            const y = 82 + 72 * j
+            return (
+              t(81, y + 5, j ? 'Fe²⁺' : 'MnO₂', ink, 17) +
+              arrow(124, y, 236, y, teal, 2.3) +
+              t(277, y + 5, j ? 'Fe³⁺' : 'Mn²⁺', ink, 17)
+            )
+          }) +
+          t(180, 226, '实际浸出 0.25 mol MnO₂', pine, 15)
+        )
+      return (
+        badge(180, 25, i === 1 ? '按每个粒子的变价数比较' : '按转移电子的总量换算', 245) +
+        rep(2, (k) => {
+          const x = 80 + 200 * k
+          return (
+            t(x, 78, k ? 'MnO₂' : 'Fe²⁺', ink, 16) +
+            t(x, 121, k ? '＋4 → ＋2' : '＋2 → ＋3', edge, 14) +
+            t(x, 168, i === 1 ? (k ? '每个得 2e⁻' : '每个失 1e⁻') : k ? '0.25 mol' : '0.50 mol', ink, 15)
+          )
+        }) +
+        arrow(130, 116, 230, 116, brick, 2.1) +
+        (i === 2 ? t(180, 99, '0.50 mol e⁻', brick, 14) : t(180, 99, '电子', brick, 14)) +
+        t(180, 222, i === 1 ? '每还原 1 个锰，需要 2 个亚铁离子' : '0.25 × 2 = 0.50 mol', pine, 15)
+      )
+    }
+    workFigure(
+      'C24-1_1',
+      '二氧化锰和亚铁离子的电子转移计量',
+      electrons,
+      [
+        [
+          '比较得失电子数',
+          String.raw`锰从 $+4$ 价降至 $+2$ 价，每个得两个电子。$\ce{Fe^2+}$ 变为 $\ce{Fe^3+}$，每个失一个电子。`,
+        ],
+        [
+          '从电子总量换回试剂量',
+          String.raw`$0.25\,\mathrm{mol}$ 二氧化锰共接受 $0.50\,\mathrm{mol}$ 电子，需要等物质的量的亚铁离子提供。`,
+        ],
+      ],
+      244
+    )
+    function zinc(i) {
+      if (i === 2)
+        return (
+          badge(180, 26, '只按锌元素作质量守恒', 219) +
+          t(24, 74, '原有锌 3.25 kg', ink, 14, 'start') +
+          panel(24, 89, 280.8, 36, 'jade') +
+          panel(304.8, 89, 31.2, 36, 'slate') +
+          label(154, 112, '进入浸出液 2.925 kg', ink, 15) +
+          arrow(271, 161, 318, 132, edge, 1.9) +
+          t(261, 174, '留渣 0.325 kg', edge, 14, 'end') +
+          t(180, 223, '2.925 ÷ 3.25 = 90%', pine, 16)
+        )
+      return (
+        badge(180, 26, i ? '两份固体分别乘自己的含锌率' : '原矿与干滤渣的记录', 268) +
+        rep(2, (j) => {
+          const x = 94 + 172 * j
+          return (
+            t(x, 75, j ? '干滤渣' : '原矿', ink, 15) +
+            crate(x, 152, j ? 84 : 132, j ? 37 : 65, j ? 'slate' : 'sand') +
+            label(x, j ? 139 : 125, j ? '2.50 kg' : '10.0 kg', ink, 15) +
+            t(x, 183, j ? '锌占 13.0%' : '锌占 32.5%', edge, 14) +
+            (i ? t(x, 222, j ? '锌 0.325 kg' : '锌 3.25 kg', teal, 15) : '')
+          )
+        }) +
+        (i ? '' : t(180, 226, '除留在渣中的锌外，其余锌都进入浸出液', pine, 14))
+      )
+    }
+    workFigure(
+      'C24-1_2',
+      '原矿含锌率与干滤渣含锌率的基准',
+      zinc,
+      [
+        [
+          '分别换成锌的质量',
+          String.raw`原矿含锌 $10.0\times32.5\%=3.25\,\mathrm{kg}$。干滤渣的 $13.0\%$ 以滤渣为基准，渣中锌为 $2.50\times13.0\%=0.325\,\mathrm{kg}$。`,
+        ],
+        [
+          '扣掉未浸出的锌',
+          String.raw`进入液相的锌为 $3.25-0.325=2.925\,\mathrm{kg}$，浸出率为 $2.925/3.25=90\%$。滤渣中还含有其他成分，不能把它的总质量当成损失的锌。`,
+        ],
+      ],
+      246
+    )
+    function peroxide(i) {
+      if (i === 3)
+        return (
+          badge(180, 27, '选用 ZnO 调高 pH', 205) +
+          t(180, 81, 'ZnO ＋ 2H⁺ → Zn²⁺ ＋ H₂O', ink, 17) +
+          t(180, 122, '消耗 H⁺，引入的仍是目标离子', edge, 14) +
+          dash(22, 145, 338, 145, line, 1.6) +
+          t(180, 186, 'CaO ＋ 2H⁺ → Ca²⁺ ＋ H₂O', ink, 17) +
+          t(180, 226, '若用 CaO 会引入新的 Ca²⁺', brick, 14)
+        )
+      if (i === 2)
+        return (
+          badge(180, 27, '从纯 H₂O₂ 换算到溶液', 224) +
+          t(180, 71, '0.10 mol × 34 g/mol = 3.4 g', ink, 15) +
+          panel(25, 105, 31, 34, 'jade') +
+          panel(56, 105, 279, 34, 'azure') +
+          label(194, 127, '溶剂等占 90.0%', ink, 14) +
+          arrow(77, 176, 41, 145, teal, 2) +
+          t(85, 185, 'H₂O₂ 占 10.0%', teal, 14, 'start') +
+          t(180, 230, '所需溶液 3.4 ÷ 0.100 = 34 g', pine, 15)
+        )
+      return (
+        badge(180, 25, '酸性锌浸出液中除铁', 214) +
+        rep(2, (j) => {
+          const x = j ? 265 : 95
+          return (
+            t(x, 73, j ? 'H₂O₂' : i ? '2Fe²⁺' : 'Fe²⁺', ink, 17) +
+            arrow(x, 91, x, 129, edge, 1.8) +
+            t(x, 158, j ? (i ? '2H₂O' : 'H₂O') : i ? '2Fe³⁺' : 'Fe³⁺', ink, 17) +
+            t(x, 196, j ? (i ? 'H₂O₂ 0.10 mol' : 'H₂O₂ 10.0%') : 'Fe²⁺ 0.20 mol', edge, 14)
+          )
+        }) +
+        (i ? arrow(130, 109, 230, 109, brick, 2.3) + t(180, 94, '2e⁻', brick, 14) : '') +
+        t(180, 235, i ? '酸性条件下左侧还需补 2H⁺' : '氧化后加 ZnO 调节 pH，除铁留锌', pine, 14)
+      )
+    }
+    workFigure(
+      'C24-1_3',
+      '先氧化亚铁离子再调节酸度的计量与选料',
+      peroxide,
+      [
+        [
+          '用电子守恒配平',
+          String.raw`$\ce{2Fe^2+ + H2O2 + 2H+ -> 2Fe^3+ + 2H2O}$。每个亚铁离子失一个电子，每分子过氧化氢得两个电子。处理 $0.20\,\mathrm{mol}$ 亚铁离子需过氧化氢 $0.10\,\mathrm{mol}$。`,
+        ],
+        [
+          '看清质量分数的分母',
+          String.raw`纯过氧化氢质量为 $0.10\times34=3.4\,\mathrm{g}$。这是溶液质量的 $10.0\%$，故所需溶液质量为 $34\,\mathrm{g}$。`,
+        ],
+        [
+          '判断除铁的条件',
+          String.raw`先氧化成 $\ce{Fe^3+}$，使铁在较低 $\mathrm{pH}$ 就能水解沉淀，有利于把锌保留在滤液中。$\ce{ZnO}$ 能消耗氢离子，也不会像 $\ce{CaO}$ 那样引入新的金属离子种类。`,
+        ],
+      ],
+      257
+    )
+    function twoSources(i) {
+      if (i === 1)
+        return (
+          badge(180, 26, '主反应中 H₂O₂ 提供电子', 231) +
+          t(180, 74, 'MnO₂ ＋ H₂O₂ ＋ 2H⁺', ink, 17) +
+          arrow(180, 90, 180, 119, teal, 2.3) +
+          t(180, 146, 'Mn²⁺ ＋ O₂↑ ＋ 2H₂O', ink, 17) +
+          t(180, 191, '锰 ＋4 → ＋2　过氧化物中氧 −1 → 0', edge, 14) +
+          t(180, 233, '0.10 mol MnO₂ 对应 0.10 mol O₂', pine, 15)
+        )
+      return (
+        badge(180, 26, i ? '分别计算两路生成的氧气' : '气体来自两个反应', 241) +
+        rep(2, (j) => {
+          const x = 93 + j * 174
+          return screenPart(x, j, i)
+        }) +
+        t(180, 204, i ? '自行分解 2H₂O₂ → 2H₂O ＋ O₂↑' : '另有的 0.040 mol H₂O₂ 全部自行分解', edge, 14) +
+        t(180, 241, i ? '合计 0.10 ＋ 0.020 = 0.12 mol O₂' : '主反应中 MnO₂ 转为 Mn²⁺', pine, 14)
+      )
+    }
+    function screenPart(x, j, i) {
+      return (
+        consoleFace(x - 73, 53, 146, 122, j ? 'azure' : 'slate', paper) +
+        t(x, 84, j ? '自行分解' : '主反应', ink, 14) +
+        t(x, 117, j ? '0.040 mol H₂O₂' : '0.10 mol MnO₂', edge, 14) +
+        t(x, 151, i ? (j ? 'O₂ 0.020 mol' : 'O₂ 0.10 mol') : 'O₂ 的量待求', teal, 14)
+      )
+    }
+    workFigure(
+      'C24-1_4',
+      '酸性浸出中主反应与过氧化氢自行分解的产气量',
+      twoSources,
+      [
+        [
+          '确定主反应中的作用',
+          String.raw`锰得两个电子，$\ce{H2O2}$ 中两个氧由 $-1$ 价升至 $0$ 价，故过氧化氢在主反应中是还原剂。配平得 $\ce{MnO2 + H2O2 + 2H+ -> Mn^2+ + O2 ^ + 2H2O}$。`,
+        ],
+        [
+          '另算分解产生的氧气',
+          String.raw`主反应产生 $0.10\,\mathrm{mol}$ 氧气。另有过氧化氢按 $\ce{2H2O2 -> 2H2O + O2 ^}$ 分解，产生 $0.040/2=0.020\,\mathrm{mol}$ 氧气。两路合计 $0.12\,\mathrm{mol}$。`,
+        ],
+      ],
+      261
+    )
+  }
+
+  // C24-2. A magnified wet cake shows retained liquid explicitly.
+  // AgCl tests use a fresh portion of the last wash.
+  {
+    function cake(x, y) {
+      return g(
+        x,
+        y,
+        crisp(
+          r(-62, -76, 124, 77, glass) +
+            r(-59, -76, 118, 70, clear) +
+            r(-59, -45, 118, 36, '#b7ddd9') +
+            rep(15, (j) => {
+              const x = -53 + 21 * (j % 5) + (Math.floor(j / 5) % 2) * 5,
+                y = -23 - Math.floor(j / 5) * 13
+              return chip(x, y, 17, 12, '#709a9f', 2) + chip(x + 1.5, y + 1.5, 14, 9, white, 1.4)
+            }) +
+            r(-59, -9, 118, 5, gray) +
+            rep(16, (k) => r(-56 + 7 * k, -9, 3, 5, rim)) +
+            panel(-66, 0, 132, 9, 'slate') +
+            panel(-12, 9, 24, 6, 'slate')
+        )
+      )
+    }
+    function whiteTurbidity() {
+      return rep(47, (j) => r(14 * Math.sin(2.54 * j), -54 + ((j * 13.12) % 38), 3.4, 2.8, white))
+    }
+    function concept(i) {
+      if (!i)
+        return (
+          badge(180, 24, '沉淀阶段　检查硫酸根是否残留', 281) +
+          vessel(85, 160, 97, 86, 0.78, 'water', sediment(4, 82, 89, 13, white), false) +
+          arrow(142, 113, 222, 113, teal, 2) +
+          t(182, 95, '取上清液', edge, 14) +
+          tube(274, 161, 'water', 91, 42, 0.6) +
+          droplet(274, 52, 'water', 1.2) +
+          t(85, 191, '已有 BaSO₄', edge, 14) +
+          t(274, 191, '补加 BaCl₂', edge, 14) +
+          t(180, 231, '观察另取的清液中是否新出现白色浑浊', pine, 14)
+        )
+      if (i === 1)
+        return (
+          badge(180, 26, '洗涤阶段　滤饼的局部放大', 238) +
+          cake(93, 136) +
+          arrow(169, 86, 143, 93, edge, 1.8) +
+          t(176, 88, '白色颗粒为 BaSO₄', ink, 14, 'start') +
+          arrow(170, 135, 145, 125, teal, 1.8) +
+          t(176, 139, '间隙里仍有母液', pine, 14, 'start') +
+          droplet(93, 171, 'water', 1.3) +
+          t(180, 210, '让洗液带走附着的可溶性氯化物', edge, 14) +
+          t(180, 239, '最后一次洗液单独收集', pine, 14)
+        )
+      return (
+        badge(180, 26, '在另取的末次洗液中检验 Cl⁻', 245) +
+        rep(2, (j) => {
+          const x = 89 + 182 * j
+          return (
+            t(x, 68, j ? '再加 AgNO₃' : '先用稀硝酸酸化', edge, 14) +
+            droplet(x, 88, 'water', 1.15) +
+            tube(x, 183, 'water', 79, 43, 0.62)
+          )
+        }) +
+        arrow(132, 135, 228, 135, teal, 2.1) +
+        t(180, 215, '未见白色沉淀，说明未检出 Cl⁻', pine, 14) +
+        t(180, 244, '不能改用盐酸酸化，它也会带来 Cl⁻', brick, 14)
+      )
+    }
+    fieldFigure(
+      'C24-2',
+      '沉淀完全和沉淀洗净，分别该检验哪一份液体',
+      String.raw`以沉淀硫酸钡为例。静置后另取上清液，补加少量氯化钡溶液，检查是否仍有可检出的硫酸根。此时观察的是有没有新沉淀生成。`,
+      concept,
+      [
+        ['取上清液'],
+        [
+          '看滤饼',
+          '即使沉淀已经完全生成，过滤所得固体表面和颗粒间隙仍会夹带母液。若要除去其中的可溶性盐，还须洗涤。',
+        ],
+        [
+          '取末次洗液',
+          String.raw`检查可溶性氯化物，应把末次洗液另取少量，用稀硝酸酸化后加硝酸银。若有 $\ce{Cl-}$，可发生 $\ce{Ag+ + Cl- -> AgCl v}$。判断结果受检出限约束。`,
+        ],
+      ],
+      264
+    )
+    function sulfate(i) {
+      if (!i)
+        return (
+          badge(180, 25, '已加 BaCl₂ 生成白色沉淀', 228) +
+          vessel(180, 162, 136, 98, 0.71, 'water', sediment(4, 94, 128, 22, white), false) +
+          t(180, 196, '原液含 SO₄²⁻，无其他离子干扰', edge, 14) +
+          t(180, 232, '还要判断液体中是否有硫酸根残留', pine, 14)
+        )
+      if (i === 1)
+        return (
+          badge(180, 25, '选对取样位置', 169) +
+          vessel(83, 165, 103, 109, 0.77, 'water', sediment(4, 105, 95, 17, white), false) +
+          l(47, 105, 124, 105, teal, 1.5) +
+          arrow(137, 105, 230, 105, teal, 2.1) +
+          t(186, 86, '取上清液', edge, 14) +
+          tube(269, 165, 'water', 109, 41, 0.48) +
+          t(83, 195, '已有沉淀', edge, 14) +
+          t(269, 195, '另行检验', pine, 14) +
+          t(180, 233, '若取到原沉淀，会妨碍观察新浑浊', edge, 14)
+        )
+      return (
+        badge(180, 25, '向另取的上清液中补加 BaCl₂', 249) +
+        rep(2, (j) => {
+          const x = 91 + j * 178
+          return (
+            droplet(x, 53, 'water', 1.22) +
+            tube(x, 163, 'water', 91, 44, 0.67, j ? '' : whiteTurbidity()) +
+            t(x, 195, j ? '无新浑浊' : '出现新浑浊', ink, 14) +
+            t(x, 230, j ? '未检出 SO₄²⁻' : '仍有 SO₄²⁻', j ? pine : brick, 15)
+          )
+        }) +
+        split(180, 46, 155)
+      )
+    }
+    workFigure(
+      'C24-2_0',
+      '已有硫酸钡沉淀时怎样判断硫酸根是否仍有剩余',
+      sulfate,
+      [
+        [
+          '先避开已有沉淀',
+          '静置，等原来的沉淀沉降，另取少量澄清上层液。原有沉淀的多少和颜色不能直接说明液体中是否还有硫酸根。',
+        ],
+        [
+          '补加沉淀剂',
+          String.raw`滴入少量 $\ce{BaCl2}$ 溶液，若没有新白色沉淀，说明在此检出限下硫酸根已沉淀完全。滴加硫酸钠检验的是钡离子。`,
+        ],
+      ],
+      252
+    )
+    function windowAt(i) {
+      const X = (p) => 81 + (p - 2) * 51
+      return (
+        badge(180, 24, i === 2 ? '先氧化，选择除铁留铜的区间' : '不同含铁离子和铜离子的沉淀界限', 281) +
+        (i === 2 ? r(X(3.2), 44, X(5) - X(3.2), 153, fog) : '') +
+        rep(3, (j) => {
+          const x = X([3.2, 5, 6.2][j]),
+            y = 76 + 47 * j
+          return (
+            t(18, y + 5, ['Fe³⁺', 'Cu²⁺', 'Fe²⁺'][j], ink, 15, 'start') +
+            l(X(2), y, X(7), y, line, 1.6) +
+            (i === 1 && j === 2 ? arrow(x, y + 7, x, y + 24, brick, 2) : '') +
+            t(x, y - 10, ['完全 3.2', '开始 5.0', '开始 6.2'][j], edge, 13) +
+            (j ? ball(x, y, 6, j === 1 ? 'azure' : 'slate') : panel(x - 6, y - 6, 12, 12, 'clay'))
+          )
+        }) +
+        l(X(2), 200, X(7), 200, edge, 1.6) +
+        t(31, 205, 'pH', edge, 14) +
+        rep(6, (j) => l(X(2 + j), 200, X(2 + j), 206, edge, 1.5) + t(X(2 + j), 222, 2 + j, edge, 13)) +
+        (i === 2
+          ? l(X(3.2), 190, X(5), 190, teal, 3) +
+            o(X(3.2), 190, 4, teal, teal, 1.5) +
+            o(X(5), 190, 4, white, teal, 1.7) +
+            dash(X(4), 92, X(4), 186, teal, 1.6)
+          : '') +
+        t(
+          180,
+          258,
+          [
+            'pH 从左到右增大，注意开始与完全的区别',
+            '直接升高 pH 时，铜先于亚铁离子沉淀',
+            '3.2 ≤ pH ＜ 5.0，可取 pH = 4.0',
+          ][i],
+          pine,
+          14
+        )
+      )
+    }
+    workFigure(
+      'C24-2_1',
+      '三种离子开始沉淀或沉淀完全时的酸度',
+      windowAt,
+      [
+        [
+          '先排除直接调节酸度',
+          String.raw`若保留 $\ce{Fe^2+}$，铜离子在 $\mathrm{pH}=5.0$ 就开始沉淀，而亚铁离子到 $6.2$ 才开始沉淀。此时不能靠升高 $\mathrm{pH}$ 先除去铁而保留铜。`,
+        ],
+        [
+          '将下限与上限相交',
+          String.raw`先把 $\ce{Fe^2+}$ 氧化为 $\ce{Fe^3+}$。使铁沉淀完全需 $\mathrm{pH}\ge3.2$，保留铜离子需 $\mathrm{pH}<5.0$。可调至 $4.0$ 再过滤。实心点表示含端点，空心点表示不含端点。`,
+        ],
+      ],
+      278
+    )
+    function ions(i) {
+      if (!i)
+        return (
+          badge(180, 26, '混合两份溶液，按完全反应计算', 263) +
+          rep(2, (j) => {
+            const x = 92 + j * 176
+            return (
+              vessel(x, 136, 75, 74, 0.66, 'water', '', false) +
+              t(x, 168, j ? 'Na₂CO₃' : 'CaCl₂', ink, 16) +
+              t(x, 199, j ? '0.080 mol' : '0.100 mol', edge, 14)
+            )
+          }) +
+          t(180, 237, '过滤并充分洗涤，合并滤液和洗液', pine, 14)
+        )
+      const ns = i === 1 ? [5, 4] : [1, 10]
+      return (
+        badge(180, 26, i === 1 ? '混合前　比较钙离子与碳酸根' : '合并液中只比较钙离子与氯离子', 279) +
+        rep(2, (j) => {
+          const y = 80 + j * 56
+          return (
+            t(20, y + 5, j ? (i === 1 ? 'CO₃²⁻' : 'Cl⁻') : 'Ca²⁺', edge, 15, 'start') +
+            rep(ns[j], (k) => ball(92 + k * 25, y, 9, j ? 'jade' : 'azure')) +
+            (!j && i === 1 ? t(262, y + 5, '0.100 mol', ink, 14) : '')
+          )
+        }) +
+        (i === 1 ? rep(4, (j) => l(92 + j * 25, 94, 92 + j * 25, 122, teal, 2.4)) : '') +
+        t(180, 189, '每个小球表示相应离子 0.020 mol', edge, 14) +
+        t(180, 229, i === 1 ? '碳酸根先用完，钙离子还剩一份' : '0.020 ∶ 0.200 = 1 ∶ 10', pine, 15)
+      )
+    }
+    workFigure(
+      'C24-2_2',
+      '氯化钙和碳酸钠反应后各离子留在何处',
+      ions,
+      [
+        [
+          '按一比一扣去沉淀的钙',
+          String.raw`$\ce{Ca^2+ + CO3^2- -> CaCO3 v}$。碳酸根只有 $0.080\,\mathrm{mol}$，沉淀等量的钙离子，合并液中剩下 $0.020\,\mathrm{mol}$ 钙离子。`,
+        ],
+        [
+          '保留全部氯离子',
+          String.raw`每摩尔氯化钙含两摩尔氯离子。氯离子不进入沉淀，充分洗涤并合并滤液和洗液后仍有 $0.200\,\mathrm{mol}$，所以钙离子与氯离子的物质的量之比为 $1:10$。`,
+        ],
+      ],
+      258
+    )
+    function interference(i) {
+      if (!i)
+        return (
+          badge(180, 25, '碳酸钠稍过量，混合后生成 CaCO₃', 265) +
+          rep(2, (j) => {
+            const x = 88 + 184 * j
+            return (
+              t(x, 79, j ? 'Na₂CO₃' : 'CaCl₂', ink, 16) + arrow(x, 93, 180 + (j ? 17 : -17), 135, edge, 1.8)
+            )
+          }) +
+          vessel(180, 204, 90, 65, 0.7, 'water', sediment(4, 61, 82, 14, white), false) +
+          t(180, 239, '题设要求检验可溶性氯化物是否洗净', pine, 14)
+        )
+      if (i === 1)
+        return (
+          badge(180, 25, '湿滤饼局部放大', 176) +
+          cake(93, 145) +
+          t(175, 87, '颗粒为 CaCO₃', ink, 15, 'start') +
+          t(175, 123, '母液含 NaCl', edge, 14, 'start') +
+          t(175, 159, '也有过量 Na₂CO₃', edge, 14, 'start') +
+          droplet(93, 182, 'water', 1.2) +
+          t(180, 229, '洗去母液，另取末次洗液作检验', pine, 14)
+        )
+      if (i === 2)
+        return (
+          badge(180, 25, '直接加 AgNO₃ 可能出现的干扰', 263) +
+          rep(2, (j) => {
+            const x = 92 + j * 176
+            return (
+              tube(
+                x,
+                151,
+                'water',
+                90,
+                48,
+                0.68,
+                g(
+                  0,
+                  0,
+                  rep(30, (k) =>
+                    r(16 * Math.sin(2.4 * k), -56 + ((k * 11.2) % 38), 4, 3, j ? '#f1dfaa' : white)
+                  )
+                )
+              ) +
+              t(x, 184, j ? 'Ag₂CO₃' : 'AgCl', ink, 15) +
+              t(x, 213, j ? '干扰沉淀' : '目标沉淀', j ? brick : pine, 14)
+            )
+          }) +
+          t(180, 248, '浑浊本身不能证明仍有 Cl⁻', edge, 14)
+        )
+      return (
+        badge(180, 25, '在少量末次洗液中分两步检验', 259) +
+        rep(2, (j) => {
+          const x = 91 + 178 * j
+          return (
+            t(x, 66, j ? '再加 AgNO₃' : '先加足量稀硝酸', ink, 14) +
+            droplet(x, 88, 'water', 1.1) +
+            tube(x, 189, 'water', 82, 45, 0.62, j ? '' : bubbles(0, -14, 5)) +
+            t(x, 219, j ? '观察有无白色沉淀' : '先除去 CO₃²⁻', edge, 14)
+          )
+        }) +
+        arrow(131, 142, 229, 142, teal, 2.2) +
+        t(180, 250, '未见白色沉淀，视为氯离子已洗净', pine, 14)
+      )
+    }
+    workFigure(
+      'C24-2_3',
+      '制备碳酸钙时滤饼的洗涤和末次洗液检验',
+      interference,
+      [
+        [
+          '找母液中的可溶物',
+          '碳酸钙颗粒表面和空隙中有母液，内含反应生成的氯化钠和剩余的碳酸钠。为得到较纯的固体，需要洗涤。',
+        ],
+        [
+          '找出可能的误判',
+          String.raw`若直接滴入硝酸银，剩余的碳酸根也可能与银离子形成难溶的 $\ce{Ag2CO3}$。图中分别表示两种可能产生沉淀的原因。只凭浑浊可能误判为还有氯离子。`,
+        ],
+        [
+          '先除干扰再检验',
+          String.raw`另取少量末次洗液，先加足量稀硝酸除去碳酸根，再滴加硝酸银。若无白色沉淀，说明在此检出限下已检不出氯离子。酸化的是洗液，酸不能直接加到 $\ce{CaCO3}$ 滤饼上。`,
+        ],
+      ],
+      270
+    )
+    function residual(i) {
+      if (i === 2)
+        return (
+          badge(180, 24, '每轮保留上一轮溶质的一半', 252) +
+          rep(4, (j) => {
+            const y = 65 + j * 39
+            return (
+              t(20, y + 5, j ? '第 ' + j + ' 次' : '洗前', ink, 14, 'start') +
+              panel(81, y - 11, 184 / 2 ** j, 23, j ? 'jade' : 'slate') +
+              t(279, y + 5, 100 / 2 ** j + '%', edge, 14, 'start')
+            )
+          }) +
+          t(180, 238, '三次后保留 (1/2)³ = 12.5%', pine, 15)
+        )
+      return (
+        badge(180, 25, i ? '一次充分混匀后再过滤' : '30 mL 纯水分三次等量使用', 253) +
+        (i
+          ? panel(30, 74, 150, 36, 'slate') +
+            panel(180, 74, 150, 36, 'azure') +
+            label(105, 97, '原有 10 mL', ink, 14) +
+            label(255, 97, '加水 10 mL', ink, 14) +
+            l(101, 113, 180, 133, edge, 1.7) +
+            l(259, 113, 180, 133, edge, 1.7) +
+            arrow(180, 133, 105, 153, teal, 2) +
+            arrow(180, 133, 255, 153, edge, 2) +
+            badge(180, 138, '混匀', 61) +
+            t(105, 175, '留在滤饼 10 mL', teal, 14) +
+            t(255, 175, '流出 10 mL', edge, 14) +
+            t(180, 221, '两份液体浓度相同，留下溶质的一半', pine, 14)
+          : cake(91, 151) +
+            rep(3, (j) => droplet(196 + 55 * j, 80, 'water', 1.6) + t(196 + 55 * j, 115, '10 mL', edge, 13)) +
+            t(248, 156, '每次均充分混合', edge, 14) +
+            t(180, 211, '每次过滤后滤饼仍滞留 10 mL 溶液', pine, 14))
+      )
+    }
+    workFigure(
+      'C24-2_4',
+      '滤饼反复洗涤时滞留液和氯化钠剩余量的关系',
+      residual,
+      [
+        [
+          '先算一轮',
+          String.raw`每轮在原有 $10\,\mathrm{mL}$ 液体中加入 $10\,\mathrm{mL}$ 水，混匀后总体积为 $20\,\mathrm{mL}$。过滤后只留一半体积，氯化钠也只留这一轮开始时的一半。`,
+        ],
+        [
+          '逐轮相乘',
+          String.raw`每轮都以当时的剩余量为基准。三次洗涤后，氯化钠的剩余比例为 $\left(\dfrac12\right)^3=12.5\%$。`,
+        ],
+      ],
+      258
+    )
+  }
+
+  // C24-3. Green represents the anhydrous part in mass bars.
+  // Crystal sprites of copper sulfate pentahydrate are blue.
+  {
+    function crystals(x, y, copper = true, k = 1) {
+      return g(
+        x,
+        y,
+        rep(5, (j) => {
+          const [a, b] = [
+            [-24, -3],
+            [-6, -7],
+            [16, -5],
+            [-13, -17],
+            [5, -20],
+          ][j]
+          return tile(
+            a - 9,
+            b - 10,
+            [
+              '....000000',
+              '..00112220',
+              '.033122220',
+              '0333122220',
+              '0333122210',
+              '033312210.',
+              '0333110...',
+              '.00000....',
+            ],
+            copper ? [blue, '#3397cd', '#78caf0', '#bfebfb'] : [gray, '#9cb9bb', '#cadfd5', '#fbfdf2'],
+            2
+          )
+        }),
+        0,
+        k
+      )
+    }
+    function solution(i) {
+      if (!i)
+        return (
+          badge(180, 27, '冷却析出 25 g CuSO₄·5H₂O', 249) +
+          vessel(89, 153, 85, 96, 0.73, 'cu', '', false) +
+          arrow(151, 115, 214, 115, teal, 2) +
+          crystals(270, 143, true, 1.3) +
+          shelf(213, 148, 329, 8, 'slate') +
+          t(89, 186, 'CuSO₄ 48 g', ink, 14) +
+          t(89, 217, '水 118 g', edge, 14) +
+          t(269, 188, '晶体中也有水', blue, 14) +
+          t(269, 219, '无蒸发损失', edge, 14)
+        )
+      if (i === 1)
+        return (
+          badge(180, 26, '每摩尔晶体的组成', 204) +
+          panel(30, 65, 192, 33, 'jade') +
+          panel(222, 65, 108, 33, 'azure') +
+          label(126, 87, 'CuSO₄ 160 g', ink, 14) +
+          label(276, 87, '水 90 g', ink, 14) +
+          arrow(180, 112, 180, 148, edge, 2) +
+          t(197, 135, '取 0.10 mol', edge, 14, 'start') +
+          panel(30, 161, 192, 33, 'jade') +
+          panel(222, 161, 108, 33, 'azure') +
+          label(126, 182, 'CuSO₄ 16 g', ink, 14) +
+          label(276, 182, '水 9 g', ink, 14) +
+          t(180, 235, '两条只比较组成比例，盐与水均随晶体离开', pine, 14)
+        )
+      return (
+        badge(180, 26, '按盐和水分别扣除', 204) +
+        rep(2, (j) => {
+          const y = 80 + j * 64
+          return (
+            t(38, y + 5, j ? '水' : '盐', ink, 15) +
+            t(80, y + 5, j ? '118 − 9' : '48 − 16', edge, 15, 'start') +
+            arrow(157, y, 188, y, edge, 2) +
+            panel(200, y - 15, j ? 130.8 : 38.4, 31, j ? 'azure' : 'jade') +
+            (j ? label(264, y + 5, '109 g', ink, 14) : t(253, y + 5, '32 g', ink, 15, 'start'))
+          )
+        }) +
+        t(180, 199, '母液质量 32 ＋ 109 = 141 g', ink, 15) +
+        t(180, 234, '与总质量 48 ＋ 118 − 25 一致', pine, 14)
+      )
+    }
+    fieldFigure(
+      'C24-3',
+      '析出五水硫酸铜后，水和无水盐各剩多少',
+      String.raw`初始溶液含 $48\,\mathrm{g}$ 无水硫酸铜和 $118\,\mathrm{g}$ 水。析出的晶体是 $\ce{CuSO4 * 5H2O}$，因而盐和水都要分开记。`,
+      solution,
+      [
+        ['看晶体组成'],
+        [
+          '拆分水合盐',
+          String.raw`晶体的摩尔质量为 $250\,\mathrm{g/mol}$。$25\,\mathrm{g}$ 晶体含 $0.10\,\mathrm{mol}$ 硫酸铜和 $0.50\,\mathrm{mol}$ 结晶水，分别为 $16\,\mathrm{g}$ 和 $9\,\mathrm{g}$。`,
+        ],
+        [
+          '核对母液',
+          String.raw`母液中有 $32\,\mathrm{g}$ 无水硫酸铜和 $109\,\mathrm{g}$ 水。若母液恰好饱和，每 $100\,\mathrm{g}$ 水可溶硫酸铜约 $32/109\times100=29.4\,\mathrm{g}$。`,
+        ],
+      ],
+      255
+    )
+    function cool(i) {
+      if (!i)
+        return (
+          badge(180, 25, '题给信息　只比较冷热水中的溶解性', 301) +
+          rep(2, (j) => {
+            const x = 90 + j * 180
+            return (
+              badge(x, 78, j ? '少量杂质' : '目标盐', 126, j ? pine : blue, j ? fog : ice) +
+              t(x, 126, j ? '冷水中极易溶' : '升温时溶解度', ink, 14) +
+              t(x, 163, j ? '热水中也极易溶' : '明显增大', edge, 14)
+            )
+          }) +
+          split(180, 49, 121) +
+          t(180, 218, '起始为目标盐的热浓溶液', pine, 14)
+        )
+      if (i === 1)
+        return (
+          badge(180, 25, '降温时目标盐的溶解度降低', 250) +
+          rep(2, (j) => {
+            const x = 87 + 186 * j
+            return (
+              vessel(x, 153, 101, 90, 0.78, 'water', j ? crystals(52, 83, false, 0.9) : '', false) +
+              t(x, 183, j ? '降温后析出固体' : '热浓溶液', edge, 14)
+            )
+          }) +
+          arrow(155, 109, 205, 109, teal, 2) +
+          t(180, 225, '少量易溶杂质仍能留在母液中', pine, 14)
+        )
+      return (
+        badge(180, 25, '冷却后过滤，分开晶体和母液', 252) +
+        crystals(90, 122, false, 1.35) +
+        shelf(32, 127, 148, 9, 'slate') +
+        vessel(268, 134, 74, 74, 0.7, 'water', '', false) +
+        t(90, 166, '主要为目标盐', edge, 14) +
+        t(268, 166, '母液含可溶杂质', edge, 14) +
+        t(180, 204, '若把母液也蒸干，杂质会一起留下', brick, 14) +
+        t(180, 235, '应优先冷却结晶后过滤', pine, 15)
+      )
+    }
+    workFigure(
+      'C24-3_0',
+      '由两种物质的溶解性选择提纯操作',
+      cool,
+      [
+        [
+          '分析降温后的去向',
+          '热浓溶液降温，目标盐的溶解度明显减小，达到饱和后继续降温便可析出。杂质很少，在冷水中仍然极易溶。',
+        ],
+        [
+          '用过滤分离',
+          '此时过滤，把已析出的目标盐与含杂质的母液分开。若直接蒸干全部母液，溶解的杂质也会成为固体，难以达到提纯目的。',
+        ],
+      ],
+      255
+    )
+    function stages(i) {
+      const mass = [200, 180, 162, 129.6]
+      return (
+        badge(180, 26, '只跟踪目标元素　各步按本步进料计', 298) +
+        rep(4, (j) => {
+          const y = 65 + j * 41,
+            amount = !j || (j < 3 && i) || i === 2
+          const n = amount ? mass[j] : null
+          return (
+            t(14, y + 5, ['原矿', '浸出', '净化', '结晶'][j], edge, 14, 'start') +
+            (n === null
+              ? dash(70, y, 200, y, gray, 1.8)
+              : panel(67, y - 11, 0.84 * n, 22, j === 3 ? 'jade' : 'slate')) +
+            t(
+              248,
+              y + 5,
+              n !== null ? n + ' kg' : ['', '浸出 90%', '损失 10%', '回收 80%'][j],
+              ink,
+              14,
+              'start'
+            )
+          )
+        }) +
+        t(
+          180,
+          239,
+          ['先分清“损失”和“回收”', '净化保留浸出液中目标元素的 90%', '最后 162 × 80% = 129.6 kg'][i],
+          pine,
+          14
+        )
+      )
+    }
+    workFigure(
+      'C24-3_1',
+      '浸出、净化和结晶各步的目标元素去向',
+      stages,
+      [
+        [
+          '逐步更新基准',
+          String.raw`先有 $200\times90\%=180\,\mathrm{kg}$ 目标元素浸出。净化损失的是这 $180\,\mathrm{kg}$ 中的 $10\%$，所以还剩 $180\times90\%=162\,\mathrm{kg}$。`,
+        ],
+        [
+          '再乘结晶回收率',
+          String.raw`结晶以净化液中余下的 $162\,\mathrm{kg}$ 为基准。晶体中的目标元素为 $162\times80\%=129.6\,\mathrm{kg}$。各步基准不同，不能把损失百分数相加。`,
+        ],
+      ],
+      261
+    )
+    function recycle(i) {
+      return (
+        badge(180, 25, '稳定运行，按每小时目标组分计量', 282) +
+        t(61, 80, '新料 90 mol', edge, 14) +
+        arrow(24, 114, 130, 114, teal, 2.3) +
+        consoleFace(135, 60, 91, 81, 'slate') +
+        t(180, 90, '分离器', ivory, 14) +
+        t(180, 121, i === 2 ? '100 mol' : 'x mol', ivory, 14) +
+        arrow(230, 90, 330, 90, teal, 2) +
+        t(280, 73, i === 2 ? '产品 75 mol' : '产品占 75%', ink, 14) +
+        l(181, 145, 181, 186, edge, 2.3) +
+        t(196, 165, i === 2 ? '余 25 mol' : i ? '余 0.25x mol' : '未回收部分', edge, 14, 'start') +
+        arrow(181, 186, 332, 186, edge, 2.3) +
+        t(289, 214, i === 2 ? '排出 15 mol' : '其余排出', edge, 14) +
+        l(181, 186, 73, 186, teal, 2.3) +
+        arrow(73, 186, 73, 114, teal, 2.3) +
+        t(96, 214, ['其中 40% 回流', '回流 0.10x mol', '回流 10 mol'][i], pine, 14) +
+        t(
+          180,
+          254,
+          ['入口目标组分的量待求', '入口满足 x = 90 ＋ 0.10x', '核对外部收支　90 = 75 ＋ 15'][i],
+          pine,
+          15
+        )
+      )
+    }
+    workFigure(
+      'C24-3_2',
+      '连续工艺中分离器进料、产品、排出与回流的关系',
+      recycle,
+      [
+        [
+          '先算未回收部分的回流量',
+          String.raw`设每小时进入分离器的目标组分有 $x$ 摩尔。未回收量为 $0.25x$ 摩尔，其中 $40\%$ 返回入口，回流量为 $0.10x$ 摩尔。`,
+        ],
+        [
+          '在入口列守恒',
+          String.raw`稳态下 $x=90+0.10x$，解得 $x=100$。若把整个流程看成一体，每小时产品 $75\,\mathrm{mol}$ 加排出量 $15\,\mathrm{mol}$，恰等于新料中的 $90\,\mathrm{mol}$。`,
+        ],
+      ],
+      273
+    )
+    function pentahydrate(i) {
+      if (!i)
+        return (
+          badge(180, 26, '250 g 硫酸铜溶液，含 CuSO₄ 94 g', 284) +
+          vessel(85, 145, 91, 84, 0.76, 'cu', '', false) +
+          arrow(149, 104, 211, 104, teal, 2.3) +
+          t(180, 82, '冷却', edge, 14) +
+          crystals(273, 131, true, 1.21) +
+          shelf(222, 136, 326, 8, 'slate') +
+          t(85, 180, '水未蒸发', edge, 14) +
+          t(273, 180, 'CuSO₄·5H₂O', blue, 14) +
+          t(180, 220, '母液饱和，每 100 g 水溶解 25 g CuSO₄', pine, 14)
+        )
+      if (i === 1)
+        return (
+          badge(180, 26, '两处 CuSO₄ 的质量分数不同', 246) +
+          rep(2, (j) => {
+            const y = 79 + 76 * j,
+              u = j ? 60 : 192
+            return (
+              t(30, y - 12, j ? '饱和母液　25 ÷ (100 ＋ 25)' : '水合晶体　160 ÷ 250', edge, 14, 'start') +
+              panel(30, y, u, 28, 'jade') +
+              panel(30 + u, y, 300 - u, 28, 'azure') +
+              label(30 + u / 2, y + 19, j ? '20%' : '64%', ink, 14) +
+              label(180 + u / 2, y + 19, j ? '水 80%' : '水 36%', ink, 14)
+            )
+          }) +
+          t(180, 230, '每条代表相应物质的总质量，绿色为无水盐', pine, 14)
+        )
+      if (i === 2)
+        return (
+          badge(180, 26, '将 94 g 无水盐分到两处', 224) +
+          rep(2, (j) => {
+            const x = 92 + 176 * j
+            return (
+              consoleFace(x - 75, 57, 150, 109, j ? 'azure' : 'jade', paper) +
+              t(x, 86, j ? '母液' : '水合晶体', ink, 14) +
+              t(x, 116, j ? '(250 − x) g' : 'x g', edge, 15) +
+              t(x, 146, j ? '含盐 20%' : '含盐 64%', teal, 14)
+            )
+          }) +
+          t(180, 200, '0.64x ＋ 0.20(250 − x) = 94', ink, 15) +
+          t(180, 236, '解得水合晶体质量 x = 100 g', pine, 15)
+        )
+      return (
+        badge(180, 25, '初始水 250 − 94 = 156 g', 241) +
+        panel(24, 68, 72, 34, 'azure') +
+        panel(96, 68, 240, 34, 'slate') +
+        label(60, 91, '36 g', ink, 14) +
+        label(216, 91, '120 g', ink, 14) +
+        t(60, 139, '结晶水', blue, 14) +
+        t(218, 139, '留在母液中的水', edge, 14) +
+        t(180, 189, '母液中无水盐 120 × 25 ÷ 100 = 30 g', ink, 14) +
+        t(180, 228, '若沿用 156 g 水，就会高估母液中的盐量', pine, 14)
+      )
+    }
+    workFigure(
+      'C24-3_3',
+      '冷却硫酸铜溶液时晶体和母液的组成',
+      pentahydrate,
+      [
+        [
+          '先统一成无水盐质量分数',
+          String.raw`水合晶体中无水盐占 $160/250=64\%$。饱和母液每 $100\,\mathrm{g}$ 水含盐 $25\,\mathrm{g}$，相当于每 $125\,\mathrm{g}$ 溶液中有 $25\,\mathrm{g}$ 盐，质量分数为 $20\%$。`,
+        ],
+        [
+          '按无水盐列式',
+          String.raw`设析出 $x$ 克水合晶体。无蒸发时母液为 $(250-x)$ 克。晶体和母液中的无水盐加起来仍是 $94\,\mathrm{g}$，解得 $x=100$。`,
+        ],
+        [
+          '检查结晶水的去向',
+          String.raw`晶体带走 $100\times36\%=36\,\mathrm{g}$ 水，母液只剩 $120\,\mathrm{g}$ 水，能溶解 $30\,\mathrm{g}$ 硫酸铜。它与晶体中的 $64\,\mathrm{g}$ 相加恰为 $94\,\mathrm{g}$。`,
+        ],
+      ],
+      258
+    )
+    function surface(i) {
+      if (i === 2)
+        return (
+          badge(180, 25, '目标产品是含结晶水的水合盐', 245) +
+          rep(2, (j) => {
+            const y = 77 + j * 73
+            return (
+              t(28, y - 9, j ? '实际回收' : '理论回收', edge, 14, 'start') +
+              panel(28, y, j ? 270 : 300, 28, j ? 'jade' : 'slate') +
+              label(165, y + 18, j ? '72 kg' : '80 kg', ink, 15)
+            )
+          }) +
+          t(180, 225, '产品回收率 72 ÷ 80 = 90%', pine, 15)
+        )
+      return (
+        badge(180, 25, '湿晶体共 75 kg，理论回收量 80 kg', 289) +
+        crystals(123, 147, false, 1.7) +
+        rep(i ? 0 : 3, (j) => droplet(67 + 40 * j, 80 + 16 * Math.abs(j - 1), 'water', 1.03)) +
+        shelf(47, 153, 198, 9, 'slate') +
+        t(263, 96, i ? '扣除附着水' : '表面附着水', edge, 14) +
+        t(263, 133, i ? '3 kg' : '占湿重 4%', ink, 16) +
+        t(180, 200, i ? '保留晶体内部的结晶水' : '其余部分都是目标水合盐', edge, 14) +
+        t(180, 235, i ? '实际水合盐质量 75 − 3 = 72 kg' : '只去掉表面附着水', pine, 15)
+      )
+    }
+    workFigure(
+      'C24-3_4',
+      '湿晶体中的表面附着水和水合盐产品',
+      surface,
+      [
+        [
+          '只扣除表面附着水',
+          String.raw`附着水的质量为 $75\times4\%=3\,\mathrm{kg}$。除去这部分后得到水合盐 $72\,\mathrm{kg}$。结晶水属于产品本身，应当保留。`,
+        ],
+        [
+          '按同一种产品比较',
+          String.raw`分子和分母都按水合盐的质量计，实际为 $72\,\mathrm{kg}$，理论为 $80\,\mathrm{kg}$，故回收率为 $90\%$。`,
+        ],
+      ],
+      255
     )
   }
 })()

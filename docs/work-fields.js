@@ -253,6 +253,104 @@
     return o(x, y, 18, ivory, ink, 2.2) + sinSpace(x - 11, y, 22, 5, 22, teal)
   }
 
+  function beacon(x, y) {
+    return g(
+      x,
+      y,
+      panel(-25, -7, 50, 8, 'slate') +
+        panel(-14, -31, 28, 24, 'slate') +
+        r(-11, -28, 22, 14, ink) +
+        r(-8, -25, 11, 4, mint) +
+        panel(-7, -49, 14, 18, 'sand') +
+        g(
+          0,
+          -49,
+          p('M17 -26 Q-26 0 17 26L14 20Q-13 0 14 -20Z', ink, 2, ice) +
+            l(-2, 2, 18, 0, ink, 2.4) +
+            ball(20, 0, 5, 'ochre'),
+          -19
+        )
+    )
+  }
+  function boat(x, y, shade = 'clay', scale = 1) {
+    return g(
+      x,
+      y,
+      crisp(
+        r(-20, -17, 39, 5, ink) +
+          r(-19, -22, 19, 7, white) +
+          r(-22, -25, 24, 4, ink) +
+          r(-19, -21, 19, 6, ice) +
+          r(-15, -20, 4, 4, blue) +
+          r(-6, -20, 4, 4, blue) +
+          r(-3, -36, 3, 12, ink) +
+          r(0, -35, 12, 7, sun)
+      ) +
+        p('M-33 -13H31L19 0H-24Z', ink, 2, pal(shade)[2]) +
+        l(-27, -8, 22, -8, peach, 2.5) +
+        crisp(r(-36, 1, 74, 3, sea) + r(-27, 4, 33, 3, ice) + r(11, 5, 25, 2, sea)),
+      0,
+      scale
+    )
+  }
+  function water(x, y, width, h) {
+    return (
+      r(x, y, width, h, '#cfecef') +
+      l(x, y, x + width, y, blue, 1.5) +
+      rep(Math.floor(width / 41), (j) => r(x + 5 + 41 * j, y + 4 + (j % 3) * 3, 16, 2, white))
+    )
+  }
+
+  function worker(x, y, k = 2) {
+    return g(
+      x,
+      y,
+      tile(
+        -8,
+        -33,
+        [
+          '......00000.....',
+          '.....0555550....',
+          '....055555550...',
+          '...05555555550..',
+          '..000000000000..',
+          '....011999910...',
+          '....019999990...',
+          '....019099090...',
+          '....009999990...',
+          '.....0999990....',
+          '......00000.....',
+          '....00099000....',
+          '...0422992240...',
+          '..042222222240..',
+          '..022522225220..',
+          '..022555555220..',
+          '..022525525220..',
+          '..022555555220..',
+          '..022222222220..',
+          '..099222222990..',
+          '..099000000990..',
+          '...0011111100...',
+          '....01100110....',
+          '....01100110....',
+          '....01100110....',
+          '....01100110....',
+          '....01100110....',
+          '....01100110....',
+          '....01100110....',
+          '....00000000....',
+          '...0111001110...',
+          '..011110011110..',
+          '..000000000000..',
+        ],
+        [ink, '#345263', teal, sea, mint, honey, rust, gray, ivory, peach],
+        1
+      ),
+      0,
+      k
+    )
+  }
+
   // P09 · Charge, forces and superposition
   {
     function shell(x, y, a) {
@@ -6282,6 +6380,988 @@
         ],
       ],
       206
+    )
+  }
+
+  // P21 · LC exchange
+  {
+    // Charge on the upper capacitor plate defines U. Positive current
+    // follows the top branch to the right and the inductor downwards.
+    function lc(q, i, { x = 70, w = 150, y = 101, from = '', to = '' } = {}) {
+      const coil = x + w
+      let art =
+        trace(`M${x} ${y - 8}V${y - 49}H${coil}V${y - 35}M${coil} ${y + 35}V${y + 49}H${x}V${y + 8}`) +
+        winding(coil, y - 35, 5, 14, ink, 90)
+      for (const j of [0, 1]) {
+        const sign = (j ? -1 : 1) * Math.sign(q),
+          side = j ? 1 : -1
+        art += l(x - 29, y + 8 * side, x + 29, y + 8 * side, sign > 0 ? brick : sign < 0 ? blue : ink, 3.1)
+        if (sign)
+          art += rep(2, (k) => polarity(x + 32 * k - 16, y + side * 19, sign, sign > 0 ? brick : blue, 4.2))
+      }
+      if (i) art += arrow(x + (i > 0 ? 19 : w - 18), y - 49, x + (i > 0 ? w - 18 : 19), y - 49, teal, 2.7)
+      if (from) art += label(x, y + 80, from, blue)
+      if (to) art += label(coil, y + 80, to, brick)
+      return art
+    }
+    function share(x, y, w, a) {
+      return (
+        r(x, y, w * a, 20, blue) +
+        r(x + w * a, y, w * (1 - a), 20, honey) +
+        l(x, y + 21, x + w, y + 21, ink, 1.1)
+      )
+    }
+    const uNames = ['正峰值', '零', '负峰值', '零']
+    fieldFigure(
+      'P21-1',
+      '上极板从正到负，又如何回到正电',
+      tex`理想 LC 回路没有能量损失。以电容器上极板带正电最多时为起点，电压达到正峰值，电流为零。下方蓝色表示电场能，黄色表示磁场能。`,
+      (i) => {
+        const q = [1, 0, -1, 0][i],
+          current = [0, 1, 0, -1][i]
+        let art =
+          lc(q, current, { x: 60, w: 133, y: 92 }) +
+          caption(146, 24, ['起点', '经过 T/4', '经过 T/2', '经过 3T/4'][i])
+        art +=
+          label(281, 72, '电容器电压', gray) +
+          caption(280, 97, uNames[i], blue) +
+          t(279, 133, current ? '电流大小最大' : '电流为零', teal) +
+          share(44, 166, 270, q * q) +
+          t(88, 213, '电场能', blue) +
+          t(265, 213, '磁场能', brick)
+        return art
+      },
+      [
+        ['起点'],
+        [
+          '四分之一周期',
+          '放电时，电流先从上极板经线圈流向下极板。到四分之一周期，电容器电压为零，电流大小与磁场能都达到最大。电流随后继续沿原方向给下极板充电。',
+        ],
+        ['半周期', '上极板带负电最多，电压反向。电流为零，能量再次全部储存在电容器中。'],
+        [
+          '四分之三周期',
+          '电流方向反转。电荷量又一次过零，磁场能再次达到峰值。再经过四分之一周期，回到起点。',
+        ],
+      ],
+      231
+    )
+    workFigure(
+      'P21-1_0',
+      '理想电感电容回路从电容器充满电、线圈电流为零时开始振荡。',
+      (i) => {
+        let art =
+          lc(i ? 0 : 1, i ? 1 : 0, { x: 74, w: 212, y: 100, from: '电容器', to: '线圈' }) +
+          caption(180, 24, i ? '四分之一周期后' : '初始时刻') +
+          label(177, 107, i ? '电压为零' : '电流为零', i ? blue : ink)
+        if (i === 2) art += share(54, 200, 250, 0) + label(181, 216, '全部为磁场能')
+        else art += caption(180, 220, i ? '上极板刚好放完电' : '上极板先带正电', gray)
+        return art
+      },
+      [
+        [
+          '上极板第一次放完电',
+          tex`起点取 $U=U_m$。经过 $T/4$，电容器电荷量第一次过零，电压为零，电场能也为零。`,
+        ],
+        [
+          '能量并未消失',
+          tex`理想回路总能量不变，电场能为零时全部转入线圈。由磁场能 $LI^2/2$ 取最大值得到电流大小此刻最大。`,
+        ],
+      ],
+      238
+    )
+    workFigure(
+      'P21-1_1',
+      '理想电感电容回路原周期六微秒，保持电感不变，电容改为原来的四倍。',
+      (i) => {
+        let art = caption(180, 23, '电感不变 · 比较电流波形')
+        for (const j of [0, 1]) {
+          const y = 73 + 87 * j
+          art += label(31, y + 5, j ? '4C' : 'C') + arrow(62, y, 333, y, gray, 1.4, 6)
+          if (!j || i === 2)
+            art +=
+              sinSpace(62, y, 244, 24, j ? 244 : 122, j ? teal : blue) +
+              brace(62, y + 31, j ? 306 : 184, j ? '12 μs' : '6 μs', gray)
+          else if (i === 1) art += label(186, y - 10, '周期比为 √4', teal)
+          else art += label(184, y - 10, '周期待求', gray)
+        }
+        return art
+      },
+      [
+        [
+          '只比较变化的量',
+          tex`由 $T=2\pi\sqrt{LC}$，电感不变，周期随电容的平方根变化。新旧周期之比为 $\sqrt{4C/C}=2$。`,
+        ],
+        [
+          '在同一时间轴上比较',
+          tex`原回路完成两次振荡的时间，新回路只完成一次。新周期 $T'=2\times6=12\ \mu\mathrm s$。图中纵向各按自身峰值归一化。`,
+        ],
+      ],
+      227
+    )
+    workFigure(
+      'P21-1_2',
+      '理想回路的电容为四微法，电感为一毫亨，电容器电压最大值为十伏。',
+      (i) => {
+        let art =
+          lc(i === 2 ? 0 : 1, i === 2 ? 1 : 0, { x: 68, w: 215, y: 94, from: '4 μF', to: '1 mH' }) +
+          caption(180, 23, i === 2 ? '磁场能最大时' : '电场能最大时') +
+          label(173, 101, i === 2 ? '电流峰值' : '10 V', blue)
+        if (i === 1) art += share(57, 196, 246, 1) + t(180, 211, '电场能 200 μJ', white)
+        else if (i === 2) art += share(57, 196, 246, 0) + label(180, 212, '磁场能 200 μJ · 约 0.63 A')
+        return art
+      },
+      [
+        [
+          '先求总能量',
+          tex`电压最大时，线圈电流为零。总能量为 $CU_m^2/2=4\times10^{-6}\times10^2/2=2.0\times10^{-4}\ \mathrm J$。`,
+        ],
+        [
+          '在另一个时刻反推峰值',
+          tex`电流达到峰值时，$LI_m^2/2=2.0\times10^{-4}\ \mathrm J$。由 $1\ \mathrm{mH}=10^{-3}\ \mathrm H$ 得 $I_m=\sqrt{0.40}\ \mathrm A\approx0.63\ \mathrm A$。`,
+        ],
+      ],
+      234
+    )
+    workFigure(
+      'P21-1_3',
+      '理想回路周期八微秒，电流峰值零点五安。此刻电容器电压为正峰值的零点六倍且正在下降。',
+      (i) => {
+        const x = 54,
+          y = 102,
+          t0 = Math.acos(0.6),
+          T = 247
+        let art = caption(105, 23, '上极板电压', blue) + t(249, 23, '周期 8 μs', gray)
+        if (i === 2) art += sinSpace(x, y, T, 58, T, teal, t0) + label(247, 167, '电流', teal)
+        art +=
+          axis(x, y, 330, 31, '', '', 165) +
+          sinSpace(x, y, T, 58, T, blue, t0 + Math.PI / 2) +
+          dot(x, y - 34.8, 4, ink)
+        art += t(27, y - 29, '0.60', blue, 13) + t(28, y + 5, '0', gray) + t(54, 183, '此刻')
+        if (i === 2) {
+          art +=
+            dot(x, y - 46.4, 4, teal) +
+            t(27, 49, '0.80', teal, 13) +
+            dot(x + T / 2, y + 34.8, 4, ink) +
+            dot(x + T / 2, y + 46.4, 4, teal) +
+            dash(x + T / 2, 42, x + T / 2, 167, gray) +
+            t(x + T / 2, 183, '4 μs 后') +
+            caption(180, 219, '电压、电流均反向 · 大小不变', teal)
+        }
+        if (i === 1) art += share(53, 197, 254, 0.36) + t(100, 212, '电 36%', white) + t(226, 212, '磁 64%')
+        if (!i) art += t(180, 217, '纵轴按峰值归一化', gray)
+        return art
+      },
+      [
+        [
+          '先平方求能量份额',
+          tex`电场能占 $0.60^2=0.36$，余下的 0.64 是磁场能。因此 $|I|=I_m\sqrt{0.64}=0.40\ \mathrm A$。`,
+        ],
+        [
+          '沿横轴移动半个周期',
+          tex`以从上极板放电的电流为正，图中两条曲线各按自身峰值归一化。经过 $4\ \mu\mathrm s=T/2$，电压和电流大小都不变，符号都相反。`,
+        ],
+      ],
+      237
+    )
+    workFigure(
+      'P21-1_4',
+      '磁场能连续两次达到峰值的间隔为五微秒，改装时电容增为原来的四倍，电感不变。',
+      (i) => {
+        let art =
+          caption(95, 24, '磁场能', brick) +
+          caption(260, 24, i === 2 ? '电容改为 4C' : '原回路', gray) +
+          axis(53, 109, 331, 35, '', '') +
+          curve((t) => [53 + 246 * t, 109 - 56 * Math.sin(2 * Math.PI * t) ** 2], 0, 1, brick, 2.6)
+        art +=
+          dash(114.5, 52, 114.5, i === 1 ? 177 : 129) +
+          dash(237.5, 52, 237.5, i === 1 ? 177 : 129) +
+          brace(114.5, i === 1 ? 175 : 126, 237.5, '5 μs', gray)
+        if (i === 1)
+          art +=
+            sinSpace(53, 109, 246, 56, 246, teal) +
+            label(291, 170, '电流', teal) +
+            caption(180, 217, '完整电流周期 10 μs', teal)
+        if (i === 2)
+          return (
+            caption(180, 26, '电流周期比较 · 电感不变') +
+            rep(2, (j) => {
+              const y = 77 + 80 * j
+              return (
+                l(65, y, 324, y, ink, 1.3) +
+                sinSpace(65, y, 244, 23, j ? 244 : 122, j ? teal : blue) +
+                t(32, y + 5, j ? '4C' : 'C') +
+                label(285, y - 22, j ? '20 μs' : '10 μs', gray)
+              )
+            }) +
+            caption(180, 211, '新频率 50 kHz', teal)
+          )
+        if (!i) art += caption(180, 191, '纵轴为线圈储能', gray)
+        return art
+      },
+      [
+        [
+          '一个电流周期中有几次峰值',
+          tex`磁场能与电流平方成正比。正、负电流峰值都给出最大磁场能。因此间隔 $5\ \mu\mathrm s$ 对应半个电流周期，原周期为 $10\ \mu\mathrm s$。`,
+        ],
+        [
+          '用新周期的倒数',
+          tex`电容增为 4 倍，周期增为 2 倍。新频率 $1/(20\times10^{-6})=5.0\times10^4\ \mathrm{Hz}=50\ \mathrm{kHz}$。电流按各自峰值归一化。`,
+        ],
+      ],
+      229
+    )
+  }
+
+  {
+    function amSignal(y, envelope = false) {
+      const x = 44,
+        h = 31,
+        w = 272,
+        mod = (t) => Math.cos(4 * Math.PI * t),
+        A = (t) => h * (0.7 + 0.3 * mod(t))
+      let art = arrow(x - 5, y, x + w + 11, y, gray, 1.25, 5) + t(340, y + 4, 't', gray, 13)
+      art += curve((t) => [x + w * t, y - A(t) * Math.sin(36 * Math.PI * t)], 0, 1, blue, 1.8, 540)
+      if (envelope) art += curve((t) => [x + w * t, y - A(t)], 0, 1, brick, 2.6)
+      return art
+    }
+    fieldFigure(
+      'P21-2',
+      '从载波到音频，信号如何进入收音机',
+      tex`调制前的高频载波振幅恒定。下图的低频波形代表一个音频信号。两图时间轴相同，频率比例仅为示意。`,
+      (i) => {
+        let art = caption(180, 25, i ? '调幅后的高频信号' : '等幅高频载波', blue)
+        if (i === 0) art += sinSpace(44, 69, 272, 29, 272 / 18, blue) + arrow(38, 69, 328, 69, gray, 1.2, 5)
+        else art += amSignal(69, i > 1)
+        if (i <= 1)
+          art +=
+            caption(180, 133, '原音频', teal) +
+            sinSpace(44, 173, 272, 23, 136, teal, Math.PI / 2) +
+            arrow(38, 173, 328, 173, gray, 1.2, 5)
+        if (i === 2) {
+          const X = (f) => 52 + 80 * f
+          art +=
+            axis(52, 194, 326, 114, '', '') +
+            t(294, 215, '频率', gray) +
+            rep(3, (j) => l(X(j + 1), 194, X(j + 1), j === 1 ? 130 : 154, j === 1 ? teal : gray, 3.2)) +
+            curve((a) => [X(a), 194 - 68 / (1 + 80 * (a - 2) ** 2)], 0.2, 3.1, teal, 2.1, 165) +
+            label(148, 131, '选台', teal)
+        }
+        if (i === 3)
+          art +=
+            caption(180, 133, '解调得到音频', teal) +
+            sinSpace(44, 173, 272, 23, 136, teal, Math.PI / 2) +
+            arrow(38, 173, 328, 173, gray, 1.2, 5)
+        return art
+      },
+      [
+        ['调制前'],
+        ['调幅', '让高频载波的振幅随原音频信号变化。低频信号上升时，调幅波的外轮廓也升高。'],
+        [
+          '调谐',
+          tex`下图各竖线示意不同台的中心频率。改变接收回路的电容或电感，使 $1/(2\pi\sqrt{LC})$ 接近所需载频。调谐只负责选取频段。`,
+        ],
+        [
+          '解调',
+          '对这种调幅信号做包络检波，去掉直流成分，可以恢复音频的变化。经放大后，音频信号驱动扬声器。',
+        ],
+      ],
+      230
+    )
+    workFigure(
+      'P21-2_0',
+      '收音机的接收电路已经选出一个调幅高频信号，需要恢复音频。',
+      (i) => {
+        let art = caption(180, 23, '已选出的高频信号', blue) + amSignal(75, i > 0)
+        if (i === 0)
+          art +=
+            panel(113, 137, 134, 55, 'sand') +
+            rep(8, (j) => r(124 + 6 * j, 147, 3, 31, ink)) +
+            panel(176, 145, 60, 22, 'slate') +
+            r(182, 151, 47, 9, ivory) +
+            dot(189, 155, 3.5, teal) +
+            ball(222, 179, 6, 'ochre')
+        if (i === 1)
+          art +=
+            label(177, 149, '幅度变化中包含音频信息', brick) +
+            curve((t) => [44 + 272 * t, 185 - 12 * Math.cos(4 * Math.PI * t)], 0, 1, brick, 2.5)
+        if (i === 2)
+          art +=
+            caption(180, 143, '解调后恢复音频', teal) +
+            sinSpace(44, 182, 272, 23, 136, teal, Math.PI / 2) +
+            arrow(40, 182, 331, 182, gray, 1.4, 6)
+        return art
+      },
+      [
+        [
+          '看振幅的外轮廓',
+          '调谐已经选出所需电台的高频信号。仔细看高频波上方的包络线，音频信息记录在振幅的缓慢变化中。',
+        ],
+        [
+          '取出音频',
+          '这一步叫解调。理想包络检波取出缓变部分，除去直流分量后恢复音频波形，随后可以放大并驱动扬声器。',
+        ],
+      ],
+      222
+    )
+    workFigure(
+      'P21-2_1',
+      '雷达发射微波，经过六十微秒接收到静止目标的回波。',
+      (i) => {
+        let art =
+          water(20, 146, 320, 15) + beacon(64, 146) + boat(295, 146) + caption(180, 23, '发出到收到 · 60 μs')
+        art += arrow(93, 77, 272, 111, teal, 2.7) + arrow(273, 114, 91, 92, blue, 2.6)
+        if (i === 0) art += label(202, 77, '微波', teal) + brace(65, 177, 295, '单程距离 d')
+        if (i === 1) art += label(188, 57, '总路程 18 km', teal) + brace(65, 177, 295, '去、回各走 d')
+        if (i === 2) art += label(191, 60, '单程 30 μs', teal) + brace(65, 177, 295, '9 km', teal)
+        return art
+      },
+      [
+        [
+          '先算总路程',
+          tex`$60\ \mu\mathrm s=60\times10^{-6}\ \mathrm s$。微波在这段时间共传播 $3\times10^8\times60\times10^{-6}=18000\ \mathrm m$。`,
+        ],
+        [
+          '去回各占一半',
+          tex`目标静止且忽略设备延迟，往返路程为 $2d$，单程距离 $d=18000/2=9000\ \mathrm m=9\ \mathrm{km}$。`,
+        ],
+      ],
+      214
+    )
+    workFigure(
+      'P21-2_2',
+      '接收电路原电容一百八十皮法，接收波长三百米。电感保持不变，改为接收波长二百米。',
+      (i) => {
+        let art = caption(180, 22, '同一空间长度 · 传播速度相同')
+        for (const j of [0, 1]) {
+          const y = 66 + 81 * j,
+            w = j ? 74 : 111
+          art +=
+            sinSpace(28, y, 222, 19, w, j ? teal : blue) +
+            brace(28, y + 25, 28 + w, j ? '200 m' : '300 m', j ? teal : blue)
+          art +=
+            rep(2, (k) => l(274, y - 6 + 12 * k, 331, y - 6 + 12 * k, ink, 2.3)) +
+            l(302, y - 23, 302, y - 6, ink, 2.1) +
+            l(302, y + 6, 302, y + 23, ink, 2.1) +
+            t(302, y + 44, j ? (i === 2 ? '80 pF' : '?') : '180 pF', ink, 13)
+        }
+        if (i) art += caption(180, 224, i === 1 ? '波长比为 2/3' : '电容比为 4/9', teal)
+        return art
+      },
+      [
+        ['先把波长换成周期', tex`波速相同，$\lambda=cT$，所以新旧周期比等于波长比 $200/300=2/3$。`],
+        ['电容按周期的平方变化', tex`$T=2\pi\sqrt{LC}$，保持电感不变，$C'=180(2/3)^2=80\ \mathrm{pF}$。`],
+      ],
+      240
+    )
+    workFigure(
+      'P21-2_3',
+      '微波脉冲每一百微秒发射一次，每次持续两微秒，发射时接收器关闭。',
+      (i) => {
+        const X = (u) => 43 + 2.64 * u
+        let art =
+          caption(180, 24, '横坐标为时刻 · μs') +
+          arrow(X(0) - 8, 77, 337, 77, ink, 1.5) +
+          r(X(2), 53, X(100) - X(2), 18, '#c0e7d9') +
+          label(182, 68, '接收开启', teal)
+        for (const s of [0, 100]) art += r(X(s), 36, X(2) - X(0), 41, brick)
+        art +=
+          t(32, 99, '0') +
+          t(62, 99, '2') +
+          t(X(100), 99, '100') +
+          dash(X(2), 74, X(2), 184) +
+          dash(X(100), 74, X(100), 184)
+        if (!i) art += r(X(44), 130, X(2) - X(0), 31, blue) + t(174, 188, '回波长 2 μs · 位置待定', blue)
+        if (i)
+          art +=
+            r(X(2), 116, X(2) - X(0), 28, blue) +
+            r(X(98), 159, X(2) - X(0), 28, blue) +
+            label(129, 136, '最早从 2 μs 开始', blue) +
+            label(213, 179, '最晚从 98 μs 开始', blue)
+        if (i === 2) art += caption(180, 220, '300 m ≤ d ≤ 14 700 m', teal)
+        return art
+      },
+      [
+        [
+          '把完整回波放进窗口',
+          tex`设回波起点为 $\tau$，用微秒计时。接收器在 2 到 100 之间开启，故 $\tau\ge2$，且 $\tau+2\le100$。最晚起点为 98。`,
+        ],
+        [
+          '两个端点都换成单程距离',
+          tex`往返时间每增加 $1\ \mu\mathrm s$，单程距离增加 150 m。故 $2\times150\le d\le98\times150$，即 300 至 14700 m，两端都可取。`,
+        ],
+      ],
+      238
+    )
+    workFigure(
+      'P21-2_4',
+      '同一脉冲在同一方向遇到两艘静止船，回波时刻相差八微秒，接收电路延迟相同。',
+      (i) => {
+        let art =
+          water(18, 116, 326, 14) +
+          beacon(52, 116) +
+          boat(172, 116, 'jade', 0.82) +
+          boat(306, 116, 'clay', 0.89) +
+          caption(185, 22, '接收延迟相同')
+        art += dim(172, 48, 306, 48, blue) + label(238, 52, i === 2 ? '1200 m' : 'Δd', blue)
+        if (!i)
+          art += p('M38 185H112V150H125V185H232V150H245V185H321', blue, 2.3) + brace(112, 198, 232, '8.0 μs')
+        if (i)
+          art +=
+            arrow(172, 157, 306, 157, teal, 2.6) +
+            arrow(306, 179, 172, 179, teal, 2.6) +
+            label(105, 173, '多走的路', teal) +
+            caption(180, 219, i === 1 ? '往返多用 8.0 μs' : '往返多走 2400 m', teal)
+        return art
+      },
+      [
+        [
+          '相减消去共同延迟',
+          tex`两次接收时刻可写成 $t_1=2d_1/c+t_0$、$t_2=2d_2/c+t_0$。相减后，固定延迟 $t_0$ 消去。`,
+        ],
+        [
+          '远船多出的路走了两次',
+          tex`往返路程相差 $3.0\times10^8\times8.0\times10^{-6}=2400\ \mathrm m$。船到雷达的距离之差为 $2400/2=1200\ \mathrm m$。`,
+        ],
+      ],
+      236
+    )
+  }
+
+  // P22 · Analog sensors and digital decisions
+  {
+    fieldFigure(
+      'P22-1',
+      '标定曲线的斜率、空载值和可测范围',
+      tex`压力传感器的空载电压为 0.40 V。图中每增加 5 N，输出增加 0.50 V，斜率是 $0.10\ \mathrm{V/N}$。右端达到接收器的 2.40 V 上限。`,
+      (i) => {
+        const X = (f) => 55 + 10 * f,
+          Y = (u) => 175 - u * 54
+        let art =
+          axis(55, 175, 330, 21, '', '') +
+          t(97, 21, 'U / V', gray) +
+          t(320, 158, 'F / N', gray, 13) +
+          l(X(0), Y(0.4), X(20), Y(2.4), blue, 2.7) +
+          l(X(20), Y(2.4), X(25), Y(2.4), teal, 2.7)
+        const vals = [0, i === 0 ? 5 : i === 1 ? 12 : 25, 20]
+        for (const f of vals) {
+          const u = Math.min(2.4, f * 0.1 + 0.4)
+          art +=
+            dash(X(f), Y(u), X(f), 175) +
+            dash(55, Y(u), X(f), Y(u)) +
+            point(X(f), Y(u), ink) +
+            t(X(f), 195, String(f), ink, 13)
+          if (f < 25) art += t(29, Y(u) + 5, u.toFixed(2), blue, 13)
+        }
+        if (i === 0)
+          art += p(`M55 ${Y(0.4)}H105V${Y(0.9)}`, brick, 2.3) + label(152, 148, 'ΔU = 0.50 V', brick)
+        if (i === 1)
+          art += arrow(55, Y(1.6), 175, Y(1.6), brick, 2.4) + arrow(175, Y(1.6), 175, 175, brick, 2.4)
+        if (i === 2) art += l(X(20), Y(2.4), X(25), Y(2.4), brick, 4.7) + label(275, 80, '达到上限', brick)
+        art += caption(180, 227, ['0.40 V 是空载输出', '1.60 V 对应 12 N', '2.40 V 只说明至少 20 N'][i], teal)
+        return art
+      },
+      [
+        ['看空载与斜率'],
+        [
+          '反向读图',
+          tex`在斜线段读到 1.60 V，先减 0.40 V 再除以斜率，得到 $(1.60-0.40)/0.10=12\ \mathrm N$。`,
+        ],
+        ['检查饱和', '20 N 以上的输入给出相同的上限读数。到达上限后，单凭读数无法唯一确定压力，需要换量程。'],
+      ],
+      244
+    )
+    workFigure(
+      'P22-1_0',
+      '力传感器空载时有零点二伏的正输出，随力沿直线上升。',
+      (i) => {
+        const x = 59,
+          y = 169,
+          u = 80,
+          F = 59 + (65 * 226) / 108,
+          z = 59 + (89 * 226) / 108
+        let art =
+          axis(x, y, 326, 26, '', '') +
+          t(98, 24, 'U / V', gray) +
+          t(330, 187, 'F', gray) +
+          l(x, 145, 285, 37, blue, 2.7) +
+          t(30, 150, '0.20', blue, 13) +
+          t(x, 192, '0')
+        if (i) {
+          art +=
+            l(x, 169, 285, 61, brick, 2, '4 3') + label(242, 32, '实际', blue) + label(295, 82, '误用', brick)
+          art +=
+            dash(x, u, z, u, ink) + point(F, u, teal) + dash(F, u, F, y, teal) + label(F, 189, '真值', teal)
+          if (i === 2)
+            art +=
+              point(z, u, brick) +
+              dash(z, u, z, y, brick) +
+              label(z, 189, '误读', brick) +
+              arrow(F, 141, z, 141, brick, 2.5)
+        }
+        art += caption(
+          180,
+          223,
+          ['斜率 k 为正', '同一斜率 · 不同截距', '多算了 0.20 / k'][i],
+          i ? teal : gray
+        )
+        return art
+      },
+      [
+        ['画出误用的公式', tex`蓝线满足 $U=0.20+kF$。直接用 $U/k$ 相当于沿过原点的红虚线反查，两条线平行。`],
+        [
+          '固定输出向右比较',
+          tex`同一电压下，红线交点在右边。错误值 $U/k$ 比真值 $(U-0.20)/k$ 偏大 $0.20/k$。`,
+        ],
+      ],
+      239
+    )
+    workFigure(
+      'P22-1_1',
+      '线性温度传感器在零摄氏度时输出零点五伏，在五十摄氏度时输出一点五伏。',
+      (i) => {
+        const X = (n) => 64 + 4.5 * n,
+          Y = (n) => 179 - 88 * n
+        let art =
+          axis(64, 179, 329, 26, '', '') +
+          label(113, 27, 'U / V', gray) +
+          t(329, 201, 't / ℃', gray, 13) +
+          l(64, Y(0.5), X(50), Y(1.5), teal, 2.8) +
+          dash(64, Y(1.5), X(50), Y(1.5)) +
+          dash(X(50), Y(1.5), X(50), 179) +
+          t(35, Y(0.5) + 5, '0.50') +
+          t(35, Y(1.5) + 5, '1.50') +
+          t(64, 201, '0') +
+          t(X(50), 201, '50') +
+          dash(64, Y(1.1), X(30), Y(1.1), brick) +
+          t(35, Y(1.1) + 5, '1.10', brick)
+        if (i === 1) art += p(`M64 ${Y(0.5)}H${X(50)}V${Y(1.5)}`, blue, 2.2) + label(233, 154, '50 ℃', blue)
+        if (i === 2)
+          art +=
+            arrow(64, Y(1.1), X(30), Y(1.1), brick, 2.5) +
+            arrow(X(30), Y(1.1), X(30), 179, brick, 2.5) +
+            t(X(30), 201, '30', brick)
+        art += caption(
+          180,
+          228,
+          ['电压随温度线性增加', '每摄氏度增加 0.020 V', '输出 1.10 V · 温度 30 ℃'][i],
+          i ? teal : gray
+        )
+        return art
+      },
+      [
+        [
+          '两端作差',
+          tex`从零到 50 ℃，电压增加 $1.50-0.50=1.00\ \mathrm V$。斜率 $1.00/50=0.020\ \mathrm{V/^\circ C}$。`,
+        ],
+        [
+          '从零摄氏度起算',
+          tex`测得 1.10 V，比零摄氏度时高 0.60 V，因此温度为 $(1.10-0.50)/0.020=30\ ^\circ\mathrm C$。`,
+        ],
+      ],
+      245
+    )
+    workFigure(
+      'P22-1_2',
+      '五十千克的乘客相对电梯地板静止。地板上的压力传感器输出二点九伏。',
+      (i) => {
+        let art =
+          panel(30, 24, 133, 155, 'slate') +
+          r(38, 32, 117, 132, '#e5f2f2') +
+          r(42, 34, 4, 126, white) +
+          r(98, 34, 3, 126, '#bfd9d9') +
+          worker(96, 157, 3) +
+          panel(53, 157, 87, 10, 'ochre') +
+          meterFace(251, 50, '2.90 V', 102, 42, 'jade') +
+          (i ? '' : label(95, 204, '乘客 50 kg'))
+        if (!i) art += caption(251, 113, 'U = 0.50 + 0.004F') + t(249, 145, '电压 V · 压力 N', gray)
+        if (i === 1)
+          art +=
+            arrow(96, 166, 96, 217, brick, 2.8) +
+            label(255, 123, '净信号 2.40 V', teal) +
+            label(255, 154, '对地板 600 N', brick)
+        if (i === 2) {
+          art =
+            caption(97, 25, '只画乘客受力') +
+            worker(67, 174, 3) +
+            dash(90, 121, 142, 121) +
+            arrow(141, 121, 141, 49, teal, 2.9) +
+            arrow(141, 121, 141, 181, brick, 2.9) +
+            label(187, 57, '600 N', teal) +
+            label(187, 181, '500 N', brick) +
+            point(141, 121) +
+            arrow(271, 157, 271, 72, blue, 2.6) +
+            label(271, 56, '加速度', blue) +
+            t(271, 180, '2 m/s²', blue)
+        }
+        if (i !== 1) art += caption(242, 220, i ? '合力向上 100 N' : 'g = 10 m/s²', i ? teal : gray)
+        return art
+      },
+      [
+        [
+          '先求压力',
+          tex`读数扣除 0.50 V，净信号为 2.40 V。由标定式得到地板受到的压力为 $2.40/0.004=600\ \mathrm N$。`,
+        ],
+        [
+          '换研究对象',
+          tex`乘客受到向上的支持力 600 N，重力 500 N，合力向上。$a=(600-500)/50=2\ \mathrm{m/s^2}$。加速度方向不能独自确定电梯速度方向。`,
+        ],
+      ],
+      235
+    )
+    function gateCart(x, y) {
+      return (
+        panel(x - 32, y - 23, 64, 15, 'clay') +
+        panel(x - 5, y - 61, 10, 38, 'slate') +
+        rep(2, (j) => ball(x - 20 + j * 40, y - 7, 7, 'slate')) +
+        panel(x - 17, y - 69, 34, 12, 'ochre') +
+        r(x - 8, y - 58, 16, 3, ink) +
+        l(x, y - 55, x, y - 25, brick, 1.8, '3 3') +
+        dot(x, y - 55, 3, orange)
+      )
+    }
+    workFigure(
+      'P22-1_3',
+      '小车的遮光条宽两厘米，先后通过相距一点五米的两道光电门。',
+      (i) => {
+        if (i === 3)
+          return (
+            caption(180, 28, '同一速度 · 缩窄遮光条') +
+            rep(2, (j) => {
+              const y = 73 + 67 * j,
+                w = j ? 72 : 144
+              return (
+                panel(45 - w / 6, y - 20, w / 3, 41, 'slate') +
+                l(117, y, 117 + w, y, blue, 3) +
+                l(117 + w - 10, y - 10, 117 + w - 10, y + 10, brick, 2.3) +
+                l(117 + w + 10, y - 10, 117 + w + 10, y + 10, brick, 2.3) +
+                r(117 + w - 10, y - 2, 20, 4, brick) +
+                label(117 + w / 2, y - 13, '挡光时间', blue, 13)
+              )
+            }) +
+            label(267, 145, '误差占比增加', brick) +
+            caption(180, 205, '时间越短 · 越接近瞬时速度', teal)
+          )
+        let art =
+          caption(180, 23, '遮光条宽 2.0 cm · 装置示意') +
+          panel(21, 130, 318, 11, 'slate') +
+          gateCart(77, 130) +
+          gateCart(280, 130) +
+          arrow(128, 95, 226, 95, teal, 2.6)
+        art += t(77, 50, '20 ms') + t(280, 50, '10 ms') + brace(77, 153, 280, '1.5 m', gray)
+        if (i) art += label(77, 197, '约 1 m/s', blue) + label(280, 197, '约 2 m/s', blue)
+        if (i === 2) art += caption(180, 222, '加速度约 1 m/s²', teal)
+        return art
+      },
+      [
+        [
+          '用窄条挡光代替瞬时测量',
+          tex`两次平均速度近似等于过门速度，分别为 $0.020/0.020=1.0\ \mathrm{m/s}$ 和 $0.020/0.010=2.0\ \mathrm{m/s}$。`,
+        ],
+        [
+          '用两门间距求加速度',
+          tex`匀加速直线运动中，$a=(v_2^2-v_1^2)/(2s)\approx(4-1)/(2\times1.5)=1.0\ \mathrm{m/s^2}$。`,
+        ],
+        [
+          '检查两种误差',
+          tex`红段表示固定的计时误差范围。遮光条越窄，平均速度越接近瞬时速度，但挡光时间缩短使相对计时误差 $\delta t/t$ 增大。`,
+        ],
+      ],
+      237
+    )
+    workFigure(
+      'P22-1_4',
+      '敞口水罐的底部装有压强传感器，空罐零点八伏，装水后读数三点二伏。',
+      (i) => {
+        let art = caption(180, 25, '两次测量大气压相同')
+        for (const j of [0, 1]) {
+          const x = 92 + j * 173
+          if (j)
+            art +=
+              r(x - 54, 73, 108, 68, '#aedee9') +
+              l(x - 54, 73, x + 54, 73, blue, 2) +
+              dim(x + 39, 73, x + 39, 141, blue) +
+              label(x + 13, 109, i === 2 ? '1.2 m' : 'h', blue)
+          art +=
+            p(`M${x - 54} 42V141H${x + 54}V42`, ink, 3) +
+            panel(x - 17, 134, 34, 9, 'slate') +
+            meterFace(x, 162, j ? '3.20 V' : '0.80 V', 89, 34, 'jade')
+        }
+        if (i === 1) art += arrow(144, 163, 211, 163, teal, 2.6) + label(179, 149, '+2.40 V', teal, 13)
+        art += caption(
+          180,
+          210,
+          ['每千帕增加 0.20 V', '水产生的压强为 12 kPa', '12 000 Pa 对应水深 1.2 m'][i],
+          i ? teal : gray
+        )
+        return art
+      },
+      [
+        [
+          '扣除空罐读数',
+          tex`压强增加量来自水柱。对应电压增加 $3.20-0.80=2.40\ \mathrm V$，水产生的压强为 $2.40/0.20=12\ \mathrm{kPa}$。`,
+        ],
+        [
+          '压强用帕再算深度',
+          tex`$12\ \mathrm{kPa}=12000\ \mathrm{Pa}$，由 $p=\rho gh$ 得 $h=12000/(1000\times10)=1.2\ \mathrm m$。`,
+        ],
+      ],
+      228
+    )
+  }
+
+  {
+    // Voltage sampling is indicated by a bracket, with no extra current
+    // branch. The comparator's input current is negligible in each problem.
+    function series({ U = 'U', fixed = '定值', sensor = '热敏', pick = 0, open = false, y = 85 } = {}) {
+      let art =
+        trace(`M67 ${y}H142M${open ? 268 : 219} ${y}H293`) +
+        point(180, y) +
+        terminal(67, y) +
+        terminal(293, y) +
+        label(33, y + 5, '+' + U, brick) +
+        label(327, y + 5, '0 V', gray)
+      art += res(123, y, fixed, 65, pick === 1 ? teal : ink) + trace(`M156 ${y}H204`)
+      if (open)
+        art +=
+          terminal(204, y, brick) +
+          terminal(268, y, brick) +
+          l(268, y, 218, y - 22, brick, 2.5) +
+          trace(`M268 ${y}H292`)
+      else art += res(236, y, sensor, 65, pick === 2 ? teal : ink)
+      if (pick) {
+        const x = pick === 1 ? 67 : 180
+        art +=
+          l(x, y + 5, x, y + 29, teal, 1.5) +
+          l(x + 113, y + 5, x + 113, y + 29, teal, 1.5) +
+          dim(x, y + 29, x + 113, y + 29, teal) +
+          label(x + 56, y + 34, '取样', teal)
+      }
+      return art
+    }
+    fieldFigure(
+      'P22-2',
+      '同一只光敏电阻，两种取样位置',
+      tex`光敏电阻在亮处为 $2\ \mathrm{k}\Omega$，与 $4\ \mathrm{k}\Omega$ 定值电阻串联接 12 V 电源。取样不分流。图中长条按两电阻各自的分压分段。`,
+      (i) => {
+        const dark = i > 0,
+          w = 258 / (dark ? 3 : 1.5)
+        return (
+          caption(180, 23, dark ? '变暗 · 光敏电阻增至 8 kΩ' : '明亮 · 光敏电阻为 2 kΩ') +
+          series({ U: '12 V', fixed: '4 kΩ', sensor: '光敏', pick: i === 2 ? 1 : 2, y: 70 }) +
+          r(51, 127, w, 22, blue) +
+          r(51 + w, 127, 258 - w, 22, honey) +
+          t(51 + w / 2, 143, dark ? '4 V' : '8 V', white) +
+          t(180 + w / 2, 143, dark ? '8 V' : '4 V') +
+          t(51 + w / 2, 170, '定值', blue) +
+          t(180 + w / 2, 170, '光敏', brick) +
+          caption(
+            180,
+            205,
+            i === 2 ? '检测定值 · 越暗电压越低' : i ? '检测光敏 · 电压升高' : '检测光敏 · 电压 4 V',
+            teal
+          )
+        )
+      },
+      [
+        ['明亮'],
+        [
+          '变暗',
+          tex`光敏电阻增大到 $8\ \mathrm{k}\Omega$。光敏电阻分得 $12\times8/(4+8)=8\ \mathrm V$，自身分压随阻值增大而升高。`,
+        ],
+        [
+          '换取样端',
+          '同一个暗处状态，改为取定值电阻的电压，读数为 4 V。天色由亮转暗，定值电阻分压从 8 V 降到 4 V。',
+        ],
+      ],
+      224
+    )
+    workFigure(
+      'P22-2_0',
+      '负温度系数热敏电阻与定值电阻串联接恒压源，测量定值电阻两端的电压。',
+      (i) => {
+        let art = series({ pick: 1 }) + caption(180, 24, '负温度系数热敏电阻')
+        if (!i) art += label(237, 140, '升温 · 阻值减小', brick)
+        if (i) art += arrow(89, 52, 154, 52, blue, 2.6) + label(249, 51, '电流增大', blue)
+        if (i === 1) art += caption(180, 159, '总电阻减小', teal)
+        if (i === 2) art += caption(125, 165, '电压增大', teal) + caption(240, 165, '电压减小', brick)
+        return art
+      },
+      [
+        ['先看串联电流', '升温时热敏电阻变小，串联总电阻随之减小。电源电压保持不变，回路电流增大。'],
+        [
+          '再看定值电阻',
+          tex`由 $U_{\text{定}}=IR_{\text{定}}$，定值电阻的电压升高。两电阻的电压之和不变，热敏电阻的电压随之降低。`,
+        ],
+      ],
+      188
+    )
+    workFigure(
+      'P22-2_1',
+      '光敏电阻与三千欧定值电阻串联接六伏电源。比较器不分流，光敏电阻两端为四伏。',
+      (i) => {
+        let art =
+          series({ U: '6 V', fixed: '3 kΩ', sensor: i === 2 ? '6 kΩ' : '光敏', pick: 2, y: 74 }) +
+          caption(238, 36, '4 V', teal)
+        if (i) {
+          art +=
+            caption(121, 36, '2 V', blue) +
+            r(51, 134, 86, 22, blue) +
+            r(137, 134, 172, 22, teal) +
+            t(94, 150, '2 V', white) +
+            t(223, 150, '4 V', white)
+          art += caption(180, 190, i === 1 ? '分压比 1 : 2' : '电阻比 1 : 2', teal)
+        } else art += caption(180, 158, '检测端不分流')
+        return art
+      },
+      [
+        [
+          '补出定值电阻的电压',
+          tex`串联电路中各部分电压之和为 6 V。定值电阻电压为 $6-4=2\ \mathrm V$，光敏电阻电压是它的两倍。`,
+        ],
+        [
+          '等电流时比较阻值',
+          tex`两电阻电流相同，阻值比等于电压比。$R_{\text{光}}=3\times4/2=6\ \mathrm{k}\Omega$。`,
+        ],
+      ],
+      208
+    )
+    function fan(x, y) {
+      let art = panel(x - 31, y - 31, 62, 62, 'slate') + o(x, y, 26, ivory, ink, 2)
+      art += rep(5, (j) => g(x, y, p('M0 0 Q-19 -10 -8 -21 Q7 -20 2 -4Z', teal, 1.3, mint), j * 72))
+      return art + ball(x, y, 6, 'ochre')
+    }
+    workFigure(
+      'P22-2_2',
+      '温控风扇的检测端取定值电阻电压，三伏启动。九伏电源，启动时负温度系数热敏电阻为八千欧。',
+      (i) => {
+        let art =
+          series({ U: '9 V', fixed: i === 2 ? '4 kΩ' : '定值', sensor: '8 kΩ', pick: 1, y: 71 }) +
+          caption(121, 33, '3 V', teal) +
+          fan(278, 152)
+        if (i) art += caption(238, 33, '6 V', brick)
+        art +=
+          p('M123 111V150H244', teal, 1.7, 'none', '4 4') +
+          arrow(213, 150, 242, 150, teal, 2, 6) +
+          label(166, 140, '控制信号', teal, 13)
+        art += caption(
+          180,
+          211,
+          ['检测端不分流 · 风扇另行供电', '启动时两电阻分压比 1 : 2', '升温后取样电压继续上升'][i],
+          i ? teal : gray
+        )
+        return art
+      },
+      [
+        [
+          '先到启动边界',
+          tex`刚启动时固定电阻的分压为 3 V，热敏电阻分得 $9-3=6\ \mathrm V$。两只电阻串联，分压比为 $1:2$。`,
+        ],
+        [
+          '再核对控制方向',
+          tex`$R_{\text{定}}=8\times3/6=4\ \mathrm{k}\Omega$。继续升温时，热敏电阻下降，总电流增大，定值电阻分压继续增大。`,
+        ],
+      ],
+      227
+    )
+    workFigure(
+      'P22-2_3',
+      '天越暗，光敏电阻越大。六伏分压电路串联六千欧定值电阻，灯塔控制器升到四伏开灯，降至三伏关灯。',
+      (i) => {
+        if (i < 2) {
+          let art =
+            caption(180, 24, '天色变暗 · 光敏电阻增大') +
+            series({ U: '6 V', fixed: '6 kΩ', sensor: '光敏', pick: i ? 2 : 0, y: 69 })
+          art += rep(2, (j) => {
+            const y = 142 + 39 * j
+            return (
+              t(92, y + 5, j ? '降到 3 V' : '升到 4 V', gray) +
+              arrow(137, y, 225, y, j ? blue : brick, 2.3) +
+              t(264, y + 5, j ? '关灯' : '开灯', j ? blue : brick)
+            )
+          })
+          if (i === 1) art += caption(180, 223, '天暗时取样电压要升高', teal)
+          return art
+        }
+        const X = (a) => 52 + 14.5 * a,
+          Y = (u) => 182 - u * 31
+        let art =
+          axis(52, 182, 333, 22, '', '') +
+          t(96, 21, 'U / V', gray) +
+          t(310, 211, 'R / kΩ', gray, 13) +
+          r(X(6), Y(4), X(12) - X(6), Y(3) - Y(4), warm) +
+          curve((a) => [X(a), Y((6 * a) / (6 + a))], 0, 18, teal, 2.7)
+        for (const n of [6, 12, ...(i === 3 ? [9] : [])]) {
+          const u = (6 * n) / (6 + n),
+            tone = n === 9 ? brick : ink
+          art +=
+            dash(X(0), Y(u), X(n), Y(u), tone) +
+            dash(X(n), Y(u), X(n), 182, tone) +
+            point(X(n), Y(u), tone) +
+            t(X(n), 202, String(n), tone) +
+            (n === 9 ? label(277, Y(u) + 7, '3.6 V', brick) : t(29, Y(u) + 5, String(u), tone, 13))
+        }
+        if (i === 3) art += dash(X(9), Y(3.6), 247, Y(3.6), brick)
+        art += caption(
+          180,
+          237,
+          i === 2 ? '下降到 6 kΩ 关 · 上升到 12 kΩ 开' : '9 kΩ 处要看先前状态',
+          i === 2 ? teal : brick
+        )
+        return art
+      },
+      [
+        [
+          '取光敏电阻分压',
+          tex`天色变暗时，开灯信号要上升。取光敏电阻两端的电压 $U=6R/(R+6)$，其中阻值用千欧，电压用伏。`,
+        ],
+        [
+          '沿同一曲线反查两次',
+          tex`上升到 4 V 时解得 $R=12\ \mathrm{k}\Omega$。下降到 3 V 时解得 $R=6\ \mathrm{k}\Omega$。`,
+        ],
+        [
+          '落在两个阈值中间',
+          tex`当 $R=9\ \mathrm{k}\Omega$，取样电压为 3.6 V。若此前已开则继续开，若此前已关则继续关。两个阈值分开可减少反复启停。`,
+        ],
+      ],
+      253
+    )
+    workFigure(
+      'P22-2_4',
+      '压敏电阻与定值电阻串联接十二伏电源，压力增大时压敏电阻减小。检测电压不超过四伏时报警。',
+      (i) => {
+        let art = series({
+          U: '12 V',
+          fixed: i >= 2 ? '4 kΩ' : '定值',
+          sensor: '2 kΩ',
+          pick: i ? 2 : 0,
+          open: i === 3,
+          y: 81,
+        })
+        if (!i) art += caption(180, 27, '报警边界 · 压敏电阻 2 kΩ') + caption(180, 151, '检测端电压为 4 V')
+        if (i && i < 3)
+          art +=
+            caption(238, 39, '4 V', teal) +
+            caption(180, 162, i === 1 ? '压力升高 · 取样电压下降' : '固定电阻分压是压敏电阻的两倍', teal)
+        if (i === 2) art += caption(121, 39, '8 V', brick)
+        if (i === 3)
+          art +=
+            caption(120, 37, '0 V', gray) +
+            caption(236, 37, '12 V', brick) +
+            caption(180, 163, '压敏断路 · 电压升高 · 不报警', brick)
+        return art
+      },
+      [
+        ['低压报警需取哪一端', '压力升高时压敏电阻减小。检测电压要下降到 4 V，应取压敏电阻两端的电压。'],
+        [
+          '按边界值设计',
+          tex`定值电阻分得 $12-4=8\ \mathrm V$，是压敏电阻分压的两倍。因此 $R_{\text{定}}=2\times2=4\ \mathrm{k}\Omega$。`,
+        ],
+        [
+          '再查断路故障',
+          '压敏电阻断路，检测端不分流，定值电阻中没有电流。检测电压为 12 V，未满足低压报警条件。这一阈值检测不到该断路。',
+        ],
+      ],
+      185
     )
   }
 })()

@@ -687,3 +687,131 @@ const studyInk = (() => {
     signal,
   }
 })()
+// Formula models preserve stoichiometry; scale and colors are schematic.
+const guideChem = (() => {
+  const {
+    ink,
+    edge,
+    ivory,
+    white,
+    blue,
+    teal,
+    brick,
+    gray,
+    light,
+    sea,
+    pine,
+    ice,
+    fog,
+    rep,
+    g,
+    p,
+    l,
+    r,
+    t,
+    o,
+    arrow,
+    xy,
+    chip,
+    label,
+    f,
+    ball,
+    panel,
+    tint,
+    crisp,
+  } = islandInk
+  const { clear, glass, shade, strip, wash, material, sediment } = inkLab
+  const { face, screw } = benchInk
+  const atomColors = {
+    H: 'slate',
+    D: 'azure',
+    C: 'slate',
+    N: 'azure',
+    O: 'clay',
+    S: 'ochre',
+    Cl: 'jade',
+    Br: 'sand',
+    F: 'jade',
+    I: 'iris',
+    P: 'ochre',
+    Na: 'iris',
+    Cu: 'sand',
+    Fe: 'slate',
+  }
+  const node = (x, y, id, R = 13, c = atomColors[id] || 'jade') =>
+    ball(x, y, R, c) + label(x, y + 4, id, ink, 13)
+  const twin = (x, y, id, R = 7, a = 0) =>
+    g(
+      x,
+      y,
+      rep(2, (j) => ball((j - 0.5) * R * 1.8, 0, R, atomColors[id])),
+      a
+    )
+  const aqua = (x, y, k = 1, a = 0, isotope = false) =>
+    g(
+      x,
+      y,
+      ball(0, 0, 9, 'clay') +
+        rep(2, (j) => ball(...xy(0, 0, 12, 37.75 + j * 104.5), 5.7, isotope ? 'azure' : 'slate')),
+      a,
+      k
+    )
+  const vial = (x, y, name = '', c = 'water', w = 64, h = 86, cap = 'slate', fill = 0.56) => {
+    const a = w / 2,
+      s = 13 - h,
+      b = h - 23,
+      d = -b * fill
+    return material(
+      g(
+        x,
+        y,
+        p(
+          `M-12 ${s - 5}h24v6l${a - 12} 10V-5l-5 5h-${w - 10}l-5 -5V${s + 11}l${a - 12} -10Z`,
+          glass,
+          2,
+          clear
+        ) +
+          strip(-17, -h, 34, 12, cap) +
+          r(3, -h + 2, 5, 7, light) +
+          r(2 - a, d, w - 4, -d - 4, wash(c)) +
+          r(3 - a, d, w - 6, 1.3, shade) +
+          r(5 - a, 27 - h, 3, h - 34, white) +
+          r(a - 6, 30 - h, 2, h - 41, shade) +
+          (name ? chip(7 - a, 9 - h / 2, w - 14, 24, ivory) + t(0, 26 - h / 2, name, ink, 13) : '')
+      )
+    )
+  }
+  const balance = (x, y, value, c = '#fbf9f2', amount = 16) => {
+    return g(
+      x,
+      y,
+      strip(-48, -43, 96, 7) +
+        strip(-9, -37, 18, 9) +
+        face(-60, -29, 120, 30, 'slate', '#143943') +
+        t(0, -9, value, '#c4f7c9', 14) +
+        p('M-40 -55L-32 -44H32L40 -55', gray, 1.4, ice) +
+        sediment(-31, -45, 62, amount, c)
+    )
+  }
+  const out = (x, y, s, c = teal) => chip(x - 29, y - 14, 58, 24, ivory) + t(x, y + 3, s, c, 13)
+  const funnel = (x, y, c = '#e4ece8', k = 1) => {
+    return g(
+      x,
+      y,
+      p('M-40 0L-4 40V71L4 66V40L40 0', glass, 2, clear) +
+        p('M-32 4L0 37L32 4Z', edge, 1.35, ivory) +
+        (c ? f('M-13 21h26L0 35Z', c) + rep(4, (j) => r(-9 + j * 5, 19 + (j % 2), 4, 4, c)) : '') +
+        l(1, 38, 1, 65, shade, 1.5),
+      0,
+      k
+    )
+  }
+  const arrowNote = (x, y, u, msg, c = teal) =>
+    arrow(x, y, u, y, c, 2.3) + (msg ? label((x + u) / 2, y - 9, msg, c, 13) : '')
+  const fraction = (x, y, top, bottom, w = 95, c = ink) => {
+    return t(x, y - 7, top, c, 13.5) + l(x - w / 2, y, x + w / 2, y, c, 1.5) + t(x, y + 18, bottom, c, 13.5)
+  }
+  const sign = (x, y, x2, word, after = '', c = teal) =>
+    arrowNote(x, y, x2, word, c) + (after ? t((x + x2) / 2, y + 19, after, edge, 13) : '')
+  return { node, twin, aqua, vial, balance, out, funnel, arrowNote, fraction, sign }
+})()

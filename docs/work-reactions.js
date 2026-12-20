@@ -7328,4 +7328,1386 @@
       244
     )
   }
+
+  // C07 · These projections encode connectivity. The bond strokes are
+  // beneath their atom symbols so ring size or label width cannot hide them.
+  function molecule(cx, cy, atoms, bonds) {
+    const palette = { H: pearl, C: graphite, O: 'rose', Br: 'clay', Cl: 'jade', N: 'azure' }
+    const outer = (name) => ({ H: 12, C: 15, O: 14, Br: 17, Cl: 16, N: 14 })[name]
+    return g(
+      cx,
+      cy,
+      each(bonds, ([i, j, n = 1, col = edge]) => {
+        const [x, y] = atoms[i],
+          [u, v] = atoms[j]
+        return inkBonds.bond(x, y, u, v, n, col, 5.6, col === edge ? 2.2 : 3)
+      }) +
+        each(atoms, ([x, y, name, col, size]) =>
+          palette[name]
+            ? atomSymbol(x, y, name, col || palette[name], size || outer(name))
+            : cell(
+                x,
+                y + 5,
+                size || 45,
+                name,
+                col || ink,
+                col === brick ? warm : col === pine ? fog : white,
+                15
+              )
+        )
+    )
+  }
+  function ethene(x, y, sub = '', mark = false) {
+    const a = [
+        [-27, 0, 'C'],
+        [27, 0, 'C'],
+      ],
+      b = [[0, 1, sub ? 1 : 2, mark ? brick : edge]]
+    for (let j = 0; j < 2; j++) {
+      const d = j ? 1 : -1
+      for (let u of [-1, 1]) {
+        b.push([j, a.length])
+        a.push([d * (sub ? 27 : 50), u * 39, 'H'])
+      }
+      if (sub) {
+        b.push([j, a.length, 1, mark && sub === 'Br' ? brick : edge])
+        a.push([72 * d, 0, sub])
+      }
+    }
+    return molecule(x, y, a, b)
+  }
+  function alkane(x, y, main, branches = [], step = 53, show = false) {
+    const a = Array.from({ length: main }, (_, j) => [(j - (main - 1) / 2) * step, 0, 'C'])
+    const b = Array.from({ length: main - 1 }, (_, j) => [j, j + 1])
+    for (let [j, side] of branches) {
+      b.push([j, a.length, 1, show ? pine : edge])
+      a.push([a[j][0], 49 * side, 'C'])
+    }
+    if (show)
+      a.forEach((node, j) => {
+        const n = b.reduce((s, [u, v]) => s + Number(u === j || v === j), 0)
+        node[2] = ['', 'CH₃', 'CH₂', 'CH', 'C'][n]
+        node[3] = n === 1 ? pine : n === 4 ? graphite : edge
+        node[4] = n === 4 ? 16 : n === 1 ? 42 : 39
+      })
+    return molecule(x, y, a, b)
+  }
+  function polyPair(x, y, { repeats = 1, bracket = false, show = false } = {}) {
+    const dx = 53,
+      h = dx * repeats
+    return (
+      l(x - h - 13, y, x + h + 13, y, edge, 2.6) +
+      rep(repeats, (j) => {
+        const u = x - h + 2 * dx * j
+        return (
+          rep(2, (k) =>
+            cell(
+              u + dx * (k + 0.5),
+              y + 5,
+              39,
+              'CH₂',
+              show && j === repeats >> 1 ? pine : ink,
+              show && j === repeats >> 1 ? fog : white,
+              14
+            )
+          ) + (show && j ? l(u - 7, y, u + 7, y, brick, 3.6) : '')
+        )
+      }) +
+      (bracket
+        ? p(`M${x - h + 8} ${y - 23}h-10v46h10M${x + h - 8} ${y - 23}h10v46h-10`, edge, 1.9) +
+          t(x + h + 13, y + 34, 'n', edge, 15)
+        : '')
+    )
+  }
+  {
+    fieldFigure(
+      'C07-1',
+      '先数原子的邻居，再读反应位置',
+      '两种分子都含有两个碳。图中只表示连接方式。逐一核对每个碳的成键总数，双键按两个键计算。',
+      (i) => {
+        if (!i)
+          return (
+            caption(24, '每个碳对应四个共价键') +
+            ethene(89, 104, 'H') +
+            ethene(272, 104, '', true) +
+            t(89, 184, '乙烷　C₂H₆', edge) +
+            t(272, 184, '乙烯　C₂H₄', edge) +
+            caption(220, '单键变成双键时，每个碳少连一个氢')
+          )
+        if (i === 1)
+          return (
+            caption(23, '比较乙烷中的一个氢被氯替代前后') +
+            rep(2, (j) =>
+              molecule(
+                90 + 188 * j,
+                104,
+                [
+                  [-56, 0, 'CH₃'],
+                  [0, 0, 'CH₂'],
+                  [51, 0, j ? 'Cl' : 'H'],
+                ],
+                [
+                  [0, 1],
+                  [1, 2, 1, brick],
+                ]
+              )
+            ) +
+            arrow(162, 104, 190, 104, teal) +
+            t(141, 149, '原来的氢', edge) +
+            t(303, 149, '新接上的氯', edge) +
+            caption(186, '另有 Cl₂ 参与，生成 HCl，条件为光照') +
+            band(219, '一氯取代示例　碳骨架不变', true)
+          )
+        if (i === 2)
+          return (
+            caption(25, '乙烯与 Br₂ 的加成') +
+            ethene(75, 105, '', true) +
+            arrow(147, 105, 168, 105, edge) +
+            ethene(260, 105, 'Br', true) +
+            caption(186, '碳碳双键变为单键，每个碳多接一个溴') +
+            band(219, '四个氢都保留在原来的碳上', true)
+          )
+        return (
+          caption(24, '聚乙烯长链中的一小段') +
+          polyPair(180, 69, { repeats: 3, show: true }) +
+          dim(128, 95, 232, 95, pine) +
+          t(180, 118, '一个链节', pine) +
+          polyPair(174, 160, { bracket: true }) +
+          caption(223, '链节两侧的横线表示与相邻单元相连')
+        )
+      },
+      [
+        ['比较结构'],
+        ['取代', '一氯取代时，一个氢被一个氯替换。碳与碳的连接没有改变。图中只示意一氯取代产物。'],
+        [
+          '加成',
+          '乙烯加成时，双键中有一个键打开，两个碳各接一个溴。看反应类型时要检查有没有原来连着的原子被替换。',
+        ],
+        ['加聚', '许多乙烯分子通过打开双键中的一个键连接起来。聚乙烯的链节不含碳碳双键。图示忽略端基。'],
+      ],
+      243
+    )
+    workFigure(
+      'C07-1_0',
+      '乙烯与溴反应，得到 CH₂BrCH₂Br',
+      (i) => {
+        if (!i)
+          return (
+            caption(23, '反应物') +
+            ethene(93, 94) +
+            t(175, 98, '+', ink, 18) +
+            stickPair(257, 94, 'Br', 'Br') +
+            arrow(180, 151, 180, 170, teal) +
+            caption(201, '题给产物　CH₂BrCH₂Br', edge, 15)
+          )
+        if (i === 1)
+          return (
+            caption(24, '固定碳原子的位置，先找氢有没有被替换') +
+            ethene(180, 101, 'Br') +
+            dim(140, 45, 220, 45, pine) +
+            dim(140, 156, 220, 156, pine) +
+            caption(202, '四个氢全部保留，两个碳仍彼此相连', pine)
+          )
+        return (
+          caption(25, '把新接入的原子和改变的键标出来') +
+          ethene(73, 103, '', true) +
+          arrow(149, 103, 165, 103, edge) +
+          ethene(259, 103, 'Br', true) +
+          caption(174, '碳碳双键变单键，两个碳各加一个 Br') +
+          band(208, '属于加成反应', true)
+        )
+      },
+      [
+        ['看原来的氢', '每个碳原先连两个氢，产物中仍各连两个。两个溴原子都进入产物，没有氢被替换。'],
+        [
+          '查碳碳键变化',
+          raw`双键中的一个键打开，两个碳各形成一个碳溴键。这是加成反应，$\ce{CH2=CH2 + Br2 -> CH2BrCH2Br}$。`,
+        ],
+      ],
+      230
+    )
+    workFigure(
+      'C07-1_1',
+      'C₄H₁₀ 的四个碳，要求不重复的碳骨架',
+      (i) => {
+        if (!i)
+          return (
+            caption(25, '给定分子式 C₄H₁₀') +
+            rep(4, (j) => atomSymbol(72 + 72 * j, 79, 'C', graphite, 17)) +
+            rep(10, (j) => atomSymbol(45 + 30 * j, 141, 'H', pearl, 12)) +
+            caption(203, '先考虑碳之间的连接，再补氢')
+          )
+        if (i === 1)
+          return (
+            caption(24, '先把四个碳连成一条链') +
+            alkane(180, 66, 4, [], 63, true) +
+            molecule(
+              180,
+              137,
+              [
+                [-94, 18, 'C'],
+                [-33, 18, 'C'],
+                [30, 18, 'C'],
+                [30, -29, 'C'],
+              ],
+              [
+                [0, 1],
+                [1, 2],
+                [2, 3, 1, brick],
+              ]
+            ) +
+            caption(209, '端点接支链仍可沿同一路径走过四个碳', pine)
+          )
+        return (
+          caption(24, '最长链缩为三个碳，在中间接一个甲基') +
+          alkane(176, 65, 3, [[1, 1]], 80, true) +
+          t(176, 156, '中心碳连接三个碳，属于新骨架', edge) +
+          band(204, '直链一种，支链一种，共两种', true)
+        )
+      },
+      [
+        [
+          '排除重复',
+          '先连一条四碳链。若在三碳链的端点加一个碳，能重新找到连续的四碳链，连接次序并没有变化。',
+        ],
+        [
+          '缩短最长链',
+          raw`在三碳链中间接一个甲基，得到 $\ce{CH3CH(CH3)CH3}$。四个碳彼此连通时，最长链至少有三个碳，因此不再缩短。`,
+        ],
+      ],
+      229
+    )
+    workFigure(
+      'C07-1_2',
+      '140 kg 乙烯，转化率 80%，聚乙烯平均相对分子质量 56000，乙烯相对分子质量 28',
+      (i) => {
+        if (!i)
+          return (
+            caption(23, '整批与单条高分子链，分开记录') +
+            table(24, 46, 312, [
+              ['乙烯投料', '140 kg'],
+              ['转化率', '80%'],
+              ['乙烯相对分子质量', '28'],
+              ['聚乙烯平均相对分子质量', '56 000'],
+            ]) +
+            caption(202, '问题问的是每条链平均有多少个链节')
+          )
+        if (i === 1)
+          return (
+            caption(24, '乙烯加聚不脱去小分子，忽略端基') +
+            ethene(79, 103, '', true) +
+            arrow(148, 103, 182, 103, teal) +
+            polyPair(256, 103, { bracket: true }) +
+            t(79, 183, '单体 C₂H₄', edge) +
+            t(256, 183, '链节 C₂H₄', pine) +
+            caption(213, '每个链节的相对质量也是 28')
+          )
+        return (
+          caption(25, '把平均一条链按相同链节分组') +
+          polyPair(180, 79, { repeats: 3, show: true }) +
+          dim(127, 103, 233, 103, teal) +
+          t(180, 128, '28', pine) +
+          caption(166, '局部示意，长链两端还会延伸') +
+          band(209, '平均链节数　56 000 ÷ 28 = 2 000', true)
+        )
+      },
+      [
+        ['确认每个链节', raw`乙烯的碳碳双键打开后形成新单键，链节仍含两个碳和四个氢。链节相对质量是 $28$。`],
+        [
+          '选单条链的数据',
+          raw`忽略端基，平均聚合度为 $\dfrac{56000}{28}=2000$。$140\ \mathrm{kg}$ 与转化率用于求这批产品的总质量，不再乘入平均聚合度。`,
+        ],
+      ],
+      231
+    )
+
+    workFigure(
+      'C07-1_3',
+      '同温同压，甲烷与乙烯混合气体 30 mL，燃烧产生 45 mL 二氧化碳',
+      (i) => {
+        if (!i)
+          return (
+            caption(22, '按同温同压下的气体体积比较') +
+            t(62, 70, '混合气', edge) +
+            pixelsBar(113, 48, 150, [[1, ice, 'CH₄ 与 C₂H₄']], 31) +
+            t(308, 70, '30 mL', edge) +
+            t(62, 138, 'CO₂', edge) +
+            pixelsBar(113, 116, 225, [[1, fog, '45 mL']], 31) +
+            caption(203, '另需判断原混合气中是否含有乙烯')
+          )
+        if (i === 1)
+          return (
+            caption(24, '每毫升甲烷给出 1 mL CO₂，乙烯给出 2 mL') +
+            pixelsBar(
+              28,
+              59,
+              300,
+              [
+                [30, ice, '假设全是甲烷　30'],
+                [15, peach, '多出 15'],
+              ],
+              32
+            ) +
+            t(180, 119, '每把 1 mL 甲烷换成乙烯，就多 1 mL CO₂', edge, 13) +
+            pixelsBar(
+              28,
+              146,
+              200,
+              [
+                [15, fog, 'CH₄　15'],
+                [15, warm, 'C₂H₄　15'],
+              ],
+              31
+            ) +
+            t(280, 167, '单位 mL', edge) +
+            caption(209, '按碳守恒，甲烷和乙烯各为 15 mL', pine)
+          )
+        if (i === 2)
+          return (
+            caption(24, '完全燃烧所需氧气，体积单位 mL') +
+            t(62, 67, 'CH₄', edge) +
+            pixelsBar(
+              113,
+              47,
+              140,
+              [
+                [15, ice, '15'],
+                [15, ice, '15'],
+              ],
+              29
+            ) +
+            dim(113, 86, 253, 86, blue) +
+            t(292, 67, '30', blue) +
+            t(62, 127, 'C₂H₄', edge) +
+            pixelsBar(
+              113,
+              107,
+              210,
+              [
+                [1, fog, '15'],
+                [1, fog, '15'],
+                [1, fog, '15'],
+              ],
+              29
+            ) +
+            dim(113, 151, 323, 151, teal) +
+            t(218, 176, '45', pine) +
+            band(216, '需氧气　15 × 2 + 15 × 3 = 75 mL', true)
+          )
+        return (
+          caption(24, '另取原混合气，比较溴水颜色') +
+          tube(74, 154, '#eba457', 103, 43, 0.69) +
+          arrow(120, 105, 238, 105, teal) +
+          t(179, 87, '原混合气', edge) +
+          tube(284, 154, 'water', 103, 43, 0.69) +
+          t(74, 183, '橙黄色', edge) +
+          t(284, 183, '褪色', edge) +
+          caption(221, '给定两种气体中，乙烯在此条件下使溴水褪色', pine)
+        )
+      },
+      [
+        [
+          '从碳守恒求组成',
+          raw`设乙烯体积为 $x$ 毫升，按碳原子个数有 $(30-x)+2x=45$。所以乙烯为 $15$ mL，甲烷也为 $15$ mL。`,
+        ],
+        [
+          '分别算需氧量',
+          raw`完全燃烧，$\ce{CH4}$ 每份生成一份二氧化碳和两份水，消耗两份氧气。$\ce{C2H4}$ 每份生成两份二氧化碳和两份水，消耗三份氧气。`,
+        ],
+        [
+          '回到原样检验',
+          '另取原混合气检验。溴水褪色，在题设给出的两种组分中，支持含乙烯。燃烧后再取样已不能检验原来的乙烯。',
+        ],
+      ],
+      236
+    )
+    workFigure(
+      'C07-1_4',
+      '链状烷烃含 12 个氢原子，不计立体异构时一氯代物只有一种',
+      (i) => {
+        if (!i)
+          return (
+            caption(25, '一分子含 12 个氢，碳原子数未知') +
+            rep(12, (j) => atomSymbol(51 + (j % 6) * 52, 69 + 41 * Math.floor(j / 6), 'H', pearl, 13)) +
+            t(180, 158, '一氯代物只有一种', edge, 16) +
+            caption(197, '还要比较等物质的量时与乙烯的耗氧量')
+          )
+        if (i === 1)
+          return (
+            caption(24, '链状烷烃　2n + 2 = 12') +
+            alkane(180, 53, 5, [], 52) +
+            dash(39, 76, 320, 76) +
+            alkane(79, 151, 4, [[1, 1]], 36) +
+            alkane(
+              269,
+              151,
+              3,
+              [
+                [1, 1],
+                [1, -1],
+              ],
+              46
+            ) +
+            caption(235, 'C₅H₁₂ 的三种碳骨架，只画碳原子的连接')
+          )
+        if (i === 2)
+          return (
+            caption(23, '中心碳不连氢，四个甲基等价') +
+            alkane(
+              180,
+              115,
+              3,
+              [
+                [1, -1],
+                [1, 1],
+              ],
+              67,
+              true
+            ) +
+            caption(204, '任一氢被氯替换，得到同一连接方式', pine) +
+            band(238, '结构简式　C(CH₃)₄', true)
+          )
+        return (
+          caption(24, '完全燃烧，每摩尔烃需要的氧气') +
+          t(53, 76, 'C₅H₁₂', edge, 15) +
+          pixelsBar(
+            96,
+            54,
+            248,
+            [
+              [5, ice, '碳　5 mol'],
+              [3, fog, '氢　3 mol'],
+            ],
+            30
+          ) +
+          t(53, 140, 'C₂H₄', edge, 15) +
+          pixelsBar(
+            96,
+            118,
+            93,
+            [
+              [2, ice, '2'],
+              [1, fog, '1'],
+            ],
+            30
+          ) +
+          caption(186, '每摩尔碳原子需 1 mol O₂，每四摩尔氢原子需 1 mol O₂') +
+          band(231, '等物质的量完全燃烧，耗氧量之比为 8∶3', true)
+        )
+      },
+      [
+        ['由氢数求分子式', raw`$\ce{C_nH_{2n+2}}$ 中 $2n+2=12$，得 $n=5$。先列出五个碳能组成的三种骨架。`],
+        [
+          '按氢的环境筛选',
+          '直链及只有一个甲基作支链的结构均有不等价的氢。中心碳接四个等价甲基时，十二个氢等价，一氯代物只有一种。',
+        ],
+        [
+          '核对氧气的系数',
+          raw`一摩尔 $\ce{C_xH_y}$ 完全燃烧需要 $(x+y/4)$ mol 氧气。两者分别为 $5+12/4=8$ 和 $2+4/4=3$。`,
+        ],
+      ],
+      253
+    )
+  }
+
+  // Esterification bookkeeping for ordinary acetic acid and ethanol.
+  // Highlight the acid OH and the hydroxyl hydrogen of the alcohol.
+  function acidAt(x, y, mark = false) {
+    return molecule(
+      x,
+      y,
+      [
+        [-56, 0, 'CH₃'],
+        [0, 0, 'C'],
+        [0, -43, 'O'],
+        [49, 0, 'O'],
+        [85, 0, 'H'],
+      ],
+      [
+        [0, 1],
+        [1, 2, 2],
+        [1, 3, 1, mark ? brick : edge],
+        [3, 4],
+      ]
+    )
+  }
+  function alcoholAt(x, y, mark = false) {
+    return molecule(
+      x,
+      y,
+      [
+        [-36, 0, 'H'],
+        [0, 0, 'O'],
+        [51, 0, 'CH₂'],
+        [110, 0, 'CH₃'],
+      ],
+      [
+        [0, 1, 1, mark ? brick : edge],
+        [1, 2],
+        [2, 3],
+      ]
+    )
+  }
+  function esterAt(x, y) {
+    return molecule(
+      x,
+      y,
+      [
+        [-56, 0, 'CH₃'],
+        [0, 0, 'C'],
+        [0, -43, 'O'],
+        [49, 0, 'O'],
+        [102, 0, 'CH₂'],
+        [161, 0, 'CH₃'],
+      ],
+      [
+        [0, 1],
+        [1, 2, 2],
+        [1, 3, 1, teal],
+        [3, 4],
+        [4, 5],
+      ]
+    )
+  }
+  function progression(start, steps) {
+    return each(steps, ([name, at, val, col], i) => {
+      const top = start + 48 * i
+      return (
+        t(60, top + 17, name, edge, 14) +
+        r(109, top, 224, 24, ice) +
+        r(109, top, 224 * at, 24, col || mint) +
+        t(109 + 112 * at, top + 17, val, ink, 14)
+      )
+    })
+  }
+  {
+    function sites(mark) {
+      return (
+        caption(24, mark ? '红线表示按酯化反应拆开的键' : '乙酸含羧基，乙醇含醇羟基') +
+        (mark ? chip(159, 74, 78, 46, warm, 4) + chip(129, 142, 37, 39, warm, 4) : '') +
+        acidAt(129, 96, mark) +
+        alcoholAt(183, 161, mark) +
+        pad(299, 99, '乙酸', 66) +
+        pad(55, 165, '乙醇', 66) +
+        (mark ? p('M151 79L157 111M161 145L169 177', brick, 1.8, 'none', '4 3') : '') +
+        caption(216, mark ? '乙酸给出羟基，乙醇给出羟基上的氢' : '结构图只示意连接方式')
+      )
+    }
+    fieldFigure(
+      'C07-2',
+      '酯中的氧从哪里来',
+      '比较乙酸和乙醇。羧基中的羟基与醇羟基所处的化学环境不同，不能只根据都有氧氢键来判断性质。',
+      (i) => {
+        if (i < 2) return sites(i === 1)
+        if (i === 2)
+          return (
+            caption(23, '以乙酸与乙醇的酯化为例') +
+            esterAt(126, 94) +
+            pad(81, 165, '乙酸乙酯', 100, pine) +
+            t(175, 166, '+', edge, 19) +
+            waterSticks(273, 144, false, 1, 38) +
+            t(275, 196, '水', edge) +
+            caption(222, '酯基里的碳氧单键由羧基碳与醇氧相连', pine)
+          )
+        return (
+          caption(24, '乙酸足量，乙醇转化率 60%') +
+          progression(60, [
+            ['乙醇起始', 1, '0.20 mol'],
+            ['乙醇转化', 0.6, '0.12 mol'],
+            ['生成酯', 0.6, '0.12 mol'],
+          ]) +
+          caption(220, '还未扣除分离时可能损失的酯')
+        )
+      },
+      [
+        ['辨认官能团'],
+        ['从哪里断', '用“酸脱羟基，醇脱氢”追踪这个反应的原子去向。图中浅色底的羟基和氢合成一分子水。'],
+        [
+          '怎样连接',
+          raw`酸催化下，乙酸与乙醇发生可逆酯化反应，生成 $\ce{CH3COOC2H5}$ 和 $\ce{H2O}$。绿色键把羧基的碳与来自醇的氧相连。`,
+        ],
+        [
+          '对应反应量',
+          raw`在只发生该反应且起始无酯时，每转化一摩尔乙醇生成一摩尔酯。按转化率计算，生成 $0.20\times60\%=0.12\ \mathrm{mol}$ 的酯。`,
+        ],
+      ],
+      240
+    )
+    function acidPair(on) {
+      return rep(2, (j) => {
+        const x = 87 + 186 * j
+        return (
+          (on ? pipette(x, 65) : '') +
+          tube(x, 164, 'water', 91, 39, 0.66, on && j ? bubbles(0, -20, 7, blue, 5) : '') +
+          t(x, 190, j ? '乙酸水溶液' : '乙醇水溶液', edge) +
+          t(x, 218, on ? (j ? '放出 CO₂' : '无此气泡') : j ? 'CH₃COOH' : 'CH₃CH₂OH', on && j ? pine : edge)
+        )
+      })
+    }
+    workFigure(
+      'C07-2_0',
+      '用一种试剂区分乙醇和乙酸的水溶液',
+      (i) => {
+        if (!i) return caption(24, '待区分的两种无色样品') + acidPair(false)
+        if (i === 1) return sites(false) + dim(109, 121, 229, 121, teal) + dim(124, 184, 199, 184, teal)
+        return pad(180, 52, 'NaHCO₃ 溶液', 121, pine) + acidPair(true)
+      },
+      [
+        [
+          '找性质差异',
+          raw`乙酸的羧基能电离出 $\ce{H+}$，乙醇的羟基不表现同样的酸性。可选能与乙酸反应放出气体的试剂。`,
+        ],
+        [
+          '把差异变成现象',
+          raw`选 $\ce{NaHCO3}$ 溶液。$\ce{CH3COOH + HCO3- -> CH3COO- + CO2 ^ + H2O}$。乙醇无相同现象。`,
+        ],
+      ],
+      239
+    )
+    workFigure(
+      'C07-2_1',
+      '铜催化、加热下，0.40 mol 乙醇被氧气氧化成乙醛和水',
+      (i) => {
+        if (!i)
+          return (
+            caption(23, '部分氧化生成乙醛，另有水生成') +
+            pad(88, 68, '乙醇 0.40 mol', 139) +
+            t(178, 68, '+', edge, 17) +
+            pad(267, 68, '氧气', 111) +
+            arrow(178, 87, 178, 141, teal) +
+            t(254, 117, '铜催化、加热', edge) +
+            pad(89, 168, 'CH₃CHO', 139) +
+            t(178, 168, '+', edge, 17) +
+            pad(267, 168, 'H₂O', 111) +
+            caption(209, '求按此反应消耗的氧气量')
+          )
+        if (i === 1)
+          return (
+            caption(23, '一个乙醇分子转为乙醛，组成中少两个氢') +
+            molecule(
+              78,
+              105,
+              [
+                [-48, 0, 'CH₃'],
+                [0, 0, 'C'],
+                [0, -42, 'H'],
+                [0, 42, 'H'],
+                [44, 0, 'O'],
+                [78, 0, 'H'],
+              ],
+              [
+                [0, 1],
+                [1, 2],
+                [1, 3, 1, brick],
+                [1, 4],
+                [4, 5, 1, brick],
+              ]
+            ) +
+            arrow(179, 105, 200, 105, teal) +
+            molecule(
+              286,
+              105,
+              [
+                [-53, 0, 'CH₃'],
+                [0, 0, 'C'],
+                [0, -42, 'H'],
+                [44, 0, 'O'],
+              ],
+              [
+                [0, 1],
+                [1, 2],
+                [1, 3, 2, teal],
+              ]
+            ) +
+            caption(180, '生成一分子水，还需补入一个氧原子') +
+            caption(214, '示意组成变化，不表示反应历程')
+          )
+        return (
+          caption(25, '2CH₃CH₂OH + O₂ → 2CH₃CHO + 2H₂O') +
+          rep(2, (j) => {
+            const y = 63 + j * 65
+            return (
+              t(52, y + 18, j ? 'O₂' : '乙醇', edge) +
+              rep(2 - j, (a) => cell(152 + a * 114, y + 18, 110, '0.20 mol', j ? pine : edge, j ? fog : ice))
+            )
+          }) +
+          band(207, '消耗氧气　0.40 ÷ 2 = 0.20 mol', true)
+        )
+      },
+      [
+        [
+          '按水补足氢和氧',
+          '由分子组成看，乙醇转为乙醛时少两个氢，恰好对应一分子水。每个乙醇分子需再配一个来自氧气的氧原子。',
+        ],
+        [
+          '按系数换算',
+          raw`铜催化、加热条件下，每两摩尔乙醇按题给反应消耗一摩尔氧气。题中 $0.40$ mol 是已转化的乙醇量。`,
+        ],
+      ],
+      235
+    )
+    function layers() {
+      return (
+        vessel(
+          89,
+          181,
+          128,
+          128,
+          0.66,
+          'water',
+          r(3, 23, 122, 21, '#fdfefa') + r(3, 22, 122, 1.5, gray) + r(3, 43, 122, 1.6, teal),
+          false
+        ) +
+        p('M100 86H171V73H194', edge, 1.5) +
+        t(267, 78, '富含乙酸乙酯', edge) +
+        p('M102 133H193', edge, 1.5) +
+        t(262, 138, '水相', edge) +
+        t(261, 169, '含可溶性盐', edge)
+      )
+    }
+    workFigure(
+      'C07-2_2',
+      '粗酯含乙酸、乙醇，采用饱和碳酸钠溶液洗涤并分液',
+      (i) => {
+        if (!i)
+          return (
+            caption(24, '粗品与洗涤液') +
+            cabinet(15, 53, 145, 121, ice) +
+            t(87, 85, '乙酸乙酯', ink, 15) +
+            t(87, 118, '乙酸', edge) +
+            t(87, 150, '乙醇', edge) +
+            t(178, 118, '+', edge, 18) +
+            vessel(267, 175, 119, 110, 0.74, 'water', '', false) +
+            t(267, 133, '饱和 Na₂CO₃', ink, 14) +
+            t(267, 158, '溶液', edge, 14) +
+            caption(213, '洗涤后分液，分别追踪三种有机物')
+          )
+        if (i === 1)
+          return (
+            caption(23, '先追踪两种杂质') +
+            rep(2, (j) => {
+              const y = 73 + 71 * j
+              return (
+                pad(64, y, j ? '乙醇' : '乙酸', 92) +
+                arrow(116, y - 5, 181, y - 5, teal) +
+                t(148, y - 21, j ? '溶解' : '中和', edge, 13) +
+                pad(260, y, j ? '进入水相' : '乙酸钠', 138, pine)
+              )
+            }) +
+            caption(210, '乙酸变成易溶于水的盐，乙醇也易溶于水', pine)
+          )
+        return (
+          caption(24, '分层示意，层高不表示实际体积') +
+          layers() +
+          caption(217, '饱和盐溶液有助于减少酯在水相中的溶解', pine)
+        )
+      },
+      [
+        ['分清两种去杂方式', '碳酸钠中和乙酸，生成易溶于水的乙酸钠。乙醇与水互溶，能从酯相转移到洗涤液中。'],
+        [
+          '解释容易分层',
+          '乙酸乙酯在饱和碳酸钠溶液中的溶解度较低，有利于分层和回收。此处要保留酯，不能以使其水解为目的。',
+        ],
+      ],
+      235
+    )
+
+    workFigure(
+      'C07-2_3',
+      '12.0 g 乙酸与 13.8 g 乙醇酯化，乙酸转化率 75%，分离损失 10%',
+      (i) => {
+        if (!i)
+          return (
+            caption(24, '每生成 1 mol 酯，各消耗 1 mol 酸和醇') +
+            table(26, 44, 308, [
+              ['乙酸', '12.0 g　60 g/mol'],
+              ['乙醇', '13.8 g　46 g/mol'],
+              ['乙酸乙酯', '88 g/mol'],
+            ]) +
+            pad(85, 166, '乙酸转化 75%', 139) +
+            arrow(160, 161, 197, 161, teal) +
+            pad(273, 166, '酯损失 10%', 139) +
+            caption(209, '分离损失按已生成的酯计算')
+          )
+        if (i === 1)
+          return (
+            caption(25, '先按质量和摩尔质量换算投料') +
+            t(53, 79, '乙酸', edge) +
+            pixelsBar(101, 59, 154, [[1, warm, '0.20 mol']], 30) +
+            t(53, 132, '乙醇', edge) +
+            pixelsBar(
+              101,
+              112,
+              231,
+              [
+                [2, ice, '0.20 mol'],
+                [1, line, '0.10'],
+              ],
+              30
+            ) +
+            dash(255, 51, 255, 159, brick) +
+            caption(197, '乙酸是限量原料，乙醇过量', pine, 14)
+          )
+        if (i === 2)
+          return (
+            caption(24, '乙酸转化 75%，酯按 1∶1 生成') +
+            pixelsBar(
+              29,
+              57,
+              302,
+              [
+                [0.75, mint, '乙酸转化 0.15 mol'],
+                [0.25, ice, '未转化'],
+              ],
+              32
+            ) +
+            arrow(142, 98, 142, 127, teal) +
+            pixelsBar(29, 136, 226.5, [[1, fog, '酯　0.15 mol']], 30) +
+            band(208, '分离前酯质量　0.15 × 88 = 13.2 g', true)
+          )
+        return (
+          caption(24, '分离时保留 90% 的酯') +
+          dim(27, 55, 333, 55, edge) +
+          pixelsBar(
+            27,
+            73,
+            306,
+            [
+              [9, mint, '回收部分'],
+              [1, peach],
+            ],
+            35
+          ) +
+          t(176, 47, '13.2 g', edge) +
+          p('M318 110V138H281', brick, 1.5) +
+          t(226, 143, '损失 10%', brick) +
+          band(205, '13.2 × 90% = 11.88 g', true)
+        )
+      },
+      [
+        [
+          '按物质的量比较',
+          raw`$n(\text{乙酸})=12.0/60=0.20\ \mathrm{mol}$，$n(\text{乙醇})=13.8/46=0.30\ \mathrm{mol}$。等物质的量反应，乙酸先达到理论上限。`,
+        ],
+        [
+          '计算生成量',
+          raw`实际转化的乙酸为 $0.20\times75\%=0.15\ \mathrm{mol}$。相应的酯质量是 $0.15\times88=13.2\ \mathrm g$。`,
+        ],
+        ['扣除分离损失', raw`分离回收率为 $1-10\%=90\%$。只对已生成的酯计这一次损失，转化率已在上一步使用。`],
+      ],
+      230
+    )
+    workFigure(
+      'C07-2_4',
+      '10.6 g 乙醇和乙酸的混合物遇足量碳酸氢钠，气体折合标准状况为 1.12 L',
+      (i) => {
+        if (!i)
+          return (
+            caption(24, '原样只含乙醇和乙酸') +
+            vessel(68, 142, 90, 92, 0.71, 'water', '', false) +
+            t(69, 173, '10.6 g', edge) +
+            arrow(125, 100, 222, 100, teal) +
+            t(174, 65, '足量', edge) +
+            t(174, 87, 'NaHCO₃', edge) +
+            viewingCell(283, 99, 'clear', 100, 75) +
+            t(282, 172, '1.12 L 气体', edge) +
+            caption(212, '气体体积折合标准状况，全部收集')
+          )
+        if (i === 1)
+          return (
+            caption(23, '乙酸与碳酸氢根反应放出 CO₂') +
+            t(180, 60, 'CH₃COOH + HCO₃⁻ → CH₃COO⁻ + H₂O + CO₂', ink, 14) +
+            pad(86, 106, '乙酸', 132) +
+            dim(155, 102, 205, 102, edge) +
+            pad(276, 106, 'CO₂', 126) +
+            t(179, 91, '1∶1', edge) +
+            t(86, 149, '0.050 mol', pine) +
+            t(276, 149, '0.050 mol', edge) +
+            band(207, '1.12 L ÷ (22.4 L/mol) = 0.050 mol', true)
+          )
+        return (
+          caption(23, '乙酸质量　0.050 × 60 = 3.0 g') +
+          t(180, 55, '原样 10.6 g', edge) +
+          dim(21, 68, 339, 68, edge) +
+          pixelsBar(
+            21,
+            85,
+            318,
+            [
+              [3, warm, '乙酸'],
+              [7.6, fog, '乙醇'],
+            ],
+            31
+          ) +
+          t(66, 144, '3.0 g', brick) +
+          t(227, 144, '7.6 g', pine) +
+          band(203, '乙醇质量　10.6 − 3.0 = 7.6 g', true)
+        )
+      },
+      [
+        [
+          '把气体量换成乙酸量',
+          raw`只有乙酸与碳酸氢根反应放出二氧化碳。每摩尔乙酸对应一摩尔气体。按题给摩尔体积，气体为 $0.050\ \mathrm{mol}$。`,
+        ],
+        [
+          '从总质量减去乙酸',
+          raw`气体由乙酸与碳酸氢钠反应产生，不能直接用气体质量去减。先用乙酸摩尔质量算出乙酸的 $3.0$ g，再由原样总质量求乙醇。`,
+        ],
+      ],
+      233
+    )
+  }
+
+  // Distinguish a reagent test for an unreacted substrate from a different
+  // test for reducing products. A negative result is never drawn as a clean
+  // blue copper solution after heating: only the specified signal is recorded.
+  function peptide(x, y, state = 'fold') {
+    const fold = [
+      [-52, 11],
+      [-41, -12],
+      [-18, -15],
+      [-2, 8],
+      [22, 11],
+      [44, -8],
+      [22, -24],
+      [2, -43],
+      [-18, -57],
+    ]
+    const colors = ['jade', 'ochre', 'azure', 'rose', 'ochre', 'jade', 'iris', 'azure', 'rose']
+    const pts =
+      state === 'fold'
+        ? fold
+        : Array.from({ length: 9 }, (_, j) => [(j - 4) * (state === 'cut' ? 32 : 28), j % 2 ? 10 : -10])
+    return g(
+      x,
+      y,
+      (state === 'cut' ? '' : rep(8, (j) => l(...pts[j], ...pts[j + 1], steel[1], 3.1))) +
+        each(pts, ([u, v], j) => ball(u, v, 10, colors[j]))
+    )
+  }
+  function starch(x, y, n = 5, k = 1, end = false) {
+    const a = Array.from({ length: n }, (_, j) => [(j - (n - 1) / 2) * (end ? 50 : 34), j % 2 ? 8 : 0])
+    return g(
+      x,
+      y,
+      (end ? '' : rep(n - 1, (j) => l(...a[j], ...a[j + 1], edge, 3))) +
+        each(a, ([u, v]) => panel(u - 11, v - 11, 22, 22, 'sand', 4)),
+      0,
+      k
+    )
+  }
+  function starchEvidence(x, y, iodine = true, blueMark = true) {
+    return iodine
+      ? tube(x, y, blueMark ? '#283f83' : '#c88a41', 81, 37, 0.63)
+      : sedimentTube(x, y, '#e5f2f0', '#b84f2d', 37, 81, 0.63)
+  }
+  {
+    const oil = (x, y, water = false) => {
+      const gap = water ? 57 : 64,
+        a = [
+          [0, -gap, 'CH₂'],
+          [0, 0, 'CH'],
+          [0, gap, 'CH₂'],
+        ],
+        b = [
+          [0, 1],
+          [1, 2],
+        ]
+      for (let j = 0; j < 3; j++) {
+        const z = gap * (j - 1),
+          o = a.length
+        a.push([59, z, water ? 'OH' : 'O'])
+        b.push([j, o])
+        if (!water) {
+          a.push([119, z, 'C', graphite, 12], [119, z - 34, 'O', 'rose', 11], [181, z, ['R₁', 'R₂', 'R₃'][j]])
+          b.push([o, o + 1, 1, brick], [o + 1, o + 2, 2], [o + 1, o + 3])
+        }
+      }
+      return molecule(x, y, a, b)
+    }
+    function twin(top = 134) {
+      return rep(2, (j) => {
+        const x = 80 + 200 * j
+        return (
+          t(x, top - 99, j ? '碱性，新制 Cu(OH)₂' : '碘液', edge, 13) +
+          starchEvidence(x, top, !j) +
+          t(x, top + 27, j ? '砖红色沉淀' : '显蓝色', j ? brick : blue)
+        )
+      })
+    }
+    fieldFigure(
+      'C07-3',
+      '两份样品，分别回答两个问题',
+      '酸催化水解后冷却，在同一时刻取样并分为两份。先想清楚要检验的是剩余原料，还是新生成的还原糖。',
+      (i) => {
+        if (!i)
+          return (
+            pad(180, 31, '冷却后的试样', 170) +
+            p('M180 45V65H82V86M180 65H278V86', edge, 2) +
+            rep(2, (j) => {
+              const x = 82 + 196 * j
+              return (
+                tube(x, 160, 'water', 73, 36, 0.69) +
+                t(x, 188, j ? '乙　查还原糖' : '甲　查淀粉', edge) +
+                t(x, 219, j ? '先调至碱性' : '加碘液', pine)
+              )
+            })
+          )
+        if (i < 3)
+          return (
+            caption(24, i === 1 ? '甲　冷却后加碘液' : '乙　先调至碱性，再与新制 Cu(OH)₂ 共热') +
+            starchEvidence(77, 152, i === 1) +
+            arrow(117, 115, 168, 115, teal) +
+            t(252, 91, i === 1 ? '显蓝色' : '有砖红色沉淀', i === 1 ? blue : brick, 15) +
+            t(252, 135, i === 1 ? '仍检出淀粉' : '有还原性物质', edge) +
+            caption(184, i === 1 ? '淀粉与碘的显色反应' : '砖红色固体为 Cu₂O') +
+            caption(219, i === 1 ? '不能凭蓝色判断有没有水解产物' : '有还原性还要排查原样中的干扰')
+          )
+        return (
+          caption(23, '设置原样对照，同法检测还原性') +
+          table(
+            28,
+            56,
+            304,
+            [
+              ['原样', '未检出'],
+              ['水解后', '检出'],
+              ['水解后淀粉', '仍检出'],
+            ],
+            2
+          ) +
+          caption(173, '若无其他干扰，支持已发生部分水解', pine) +
+          caption(214, '不能从定性现象算出准确的转化率')
+        )
+      },
+      [
+        ['分样'],
+        [
+          '查剩余原料',
+          '碘液遇淀粉显蓝色。还能显蓝，说明仍有可检出的淀粉。此项检验本身不能回答有没有生成还原糖。',
+        ],
+        [
+          '查还原性',
+          raw`残酸会消耗 $\ce{Cu(OH)2}$。另取一份先调至碱性，再与新制 $\ce{Cu(OH)2}$ 共热。砖红色 $\ce{Cu2O}$ 可作为还原性证据。`,
+        ],
+        [
+          '与原样对照',
+          '原样若已有葡萄糖，也能出现还原性检验的阳性现象。检验条件相同且无其他干扰时，结合处理前后的变化和残余淀粉进行判断。',
+        ],
+      ],
+      239
+    )
+    workFigure(
+      'C07-3_0',
+      '比较蛋白质、淀粉、油脂和葡萄糖的水解能力及产物',
+      (i) => {
+        if (!i)
+          return (
+            caption(25, '完全水解后的产物应怎样配对？') +
+            rep(4, (j) => {
+              const x = 17 + (j % 2) * 168,
+                y = 51 + Math.floor(j / 2) * 82
+              return (
+                cabinet(x, y, 158, 63, j === 1 || j === 2 ? warm : ice) +
+                t(x + 41, y + 37, ['蛋白质', '淀粉', '油脂', '葡萄糖'][j], edge) +
+                arrow(x + 80, y + 32, x + 105, y + 32, teal) +
+                t(x + 130, y + 38, '?', edge, 16)
+              )
+            })
+          )
+        if (i === 1)
+          return (
+            caption(24, '先辨认淀粉和葡萄糖') +
+            starch(180, 62) +
+            t(73, 65, '淀粉', edge) +
+            arrow(180, 91, 180, 122, teal) +
+            t(237, 116, '彻底水解', edge, 13) +
+            starch(180, 147, 5, 1, true) +
+            caption(191, '方块示意链节和水解后的葡萄糖') +
+            caption(221, '葡萄糖是单糖，不能再水解成更简单的糖', pine)
+          )
+        return (
+          caption(22, '再看蛋白质与油脂') +
+          peptide(75, 104) +
+          arrow(135, 77, 176, 77, teal) +
+          pad(264, 82, '氨基酸', 124, pine) +
+          t(64, 149, '蛋白质', edge) +
+          dash(17, 162, 343, 162) +
+          pad(65, 199, '油脂', 76) +
+          arrow(112, 194, 174, 194, teal) +
+          t(142, 184, '酸性', edge, 13) +
+          pad(264, 199, '甘油与高级脂肪酸', 150, pine)
+        )
+      },
+      [
+        [
+          '排查糖类',
+          '淀粉彻底水解的产物为葡萄糖。葡萄糖是单糖。乙醇可与发酵有关，不能作为淀粉直接水解的产物。',
+        ],
+        ['看组成单元', '普通蛋白质的肽链彻底水解得到氨基酸。油脂在酸性条件下彻底水解得到甘油和高级脂肪酸。'],
+      ],
+      240
+    )
+    workFigure(
+      'C07-3_1',
+      '区分油脂和蛋白质的结构、碱性水解和受热变化',
+      (i) => {
+        if (!i)
+          return (
+            caption(24, '两种不同的观察') +
+            rep(2, (j) => {
+              const x = 90 + 180 * j
+              return (
+                vessel(x, 144, 117, 83, 0.66, j ? '#f4f2e4' : '#efd285', '', false) +
+                t(x, 176, j ? '鸡蛋清' : '油脂', edge) +
+                t(x, 206, j ? '受热后加水' : '与 NaOH 反应', edge)
+              )
+            })
+          )
+        if (i === 1)
+          return (
+            caption(24, '油脂分子是高级脂肪酸的甘油三酯') +
+            oil(82, 141) +
+            caption(239, '红色单键位于三个酯基中') +
+            caption(262, 'R₁、R₂、R₃ 表示烃基，可相同也可不同')
+          )
+        if (i === 2)
+          return (
+            caption(24, 'NaOH 溶液中充分水解') +
+            oil(43, 118, true) +
+            t(156, 123, '+', edge, 20) +
+            rep(3, (j) =>
+              cell(249, 66 + 57 * j, 142, ['R₁COO⁻ Na⁺', 'R₂COO⁻ Na⁺', 'R₃COO⁻ Na⁺'][j], pine, fog, 15)
+            ) +
+            t(74, 212, '甘油', edge) +
+            t(249, 212, '高级脂肪酸钠', edge) +
+            caption(239, '油脂的碱性水解称为皂化反应', pine)
+          )
+        return (
+          caption(22, '蛋白质受热变性与彻底水解') +
+          t(180, 53, '变性的一个示意，肽链仍相连', edge, 13) +
+          peptide(180, 87, 'unfold') +
+          dash(22, 123, 339, 123) +
+          t(180, 152, '肽键全部水解，产生氨基酸', edge, 13) +
+          peptide(180, 187, 'cut') +
+          caption(234, '小球只示意各残基的种类与次序')
+        )
+      },
+      [
+        ['看油脂的键', '油脂含酯基。三个高级脂肪酸残基与一个甘油部分相连，不能因此把油脂归为天然高分子。'],
+        ['在碱中水解', '油脂与氢氧化钠溶液充分反应生成甘油和高级脂肪酸钠。三个酯基可对应三份羧酸盐。'],
+        [
+          '辨析受热变性',
+          '鸡蛋清受热凝固后，通常不能靠加水恢复原状。变性改变蛋白质的空间结构，不必把肽键全部切断。',
+        ],
+      ],
+      278
+    )
+    workFigure(
+      'C07-3_2',
+      '酸催化水解后冷却分样，碘液显蓝色，另一份调至碱性与新制氢氧化铜共热出现砖红色沉淀',
+      (i) => {
+        if (!i)
+          return (
+            caption(22, '同一次取样，分开检验') +
+            twin(151) +
+            caption(209, '右管先调至碱性再共热，原样无其他还原性物质')
+          )
+        if (i === 1)
+          return (
+            twin(128) +
+            t(80, 190, '仍有淀粉', blue) +
+            t(280, 190, '有还原性产物', brick) +
+            caption(223, '同一时刻，原料和产物都有检出')
+          )
+        return (
+          caption(24, '若未开始，不能解释新出现的还原性') +
+          table(
+            22,
+            50,
+            316,
+            [
+              ['尚未发生水解', '与砖红色沉淀矛盾'],
+              ['已发生部分水解', '两种现象都符合'],
+              ['已经完全水解', '与蓝色矛盾'],
+            ],
+            1
+          ) +
+          caption(167, '有产物且有原料，说明水解尚未完全', pine) +
+          caption(211, '没有定量数据，不能断定恰好转化一半')
+        )
+      },
+      [
+        [
+          '两份证据分别判断',
+          raw`加碘液显蓝色说明仍能检出淀粉。碱性条件下产生砖红色 $\ce{Cu2O}$，结合题设对原样的限定，可判断生成了具有还原性的物质。`,
+        ],
+        [
+          '同时满足两项检验',
+          '单看产物不足以判定完全水解。两项现象一起说明已发生部分水解，不能据此算转化率。',
+        ],
+      ],
+      240
+    )
+
+    workFigure(
+      'C07-3_3',
+      '200 g 原料含淀粉 81%，完全水解后回收葡萄糖的 85%，链节和葡萄糖的摩尔质量为 162 和 180 g/mol',
+      (i) => {
+        if (!i)
+          return (
+            caption(24, '只考虑淀粉完全水解，各阶段分开读') +
+            pixelsBar(
+              26,
+              53,
+              308,
+              [
+                [81, ice, '淀粉占 81%'],
+                [19, line, '杂质'],
+              ],
+              28
+            ) +
+            dim(26, 92, 334, 92, edge) +
+            t(180, 118, '原料总质量 200 g', edge) +
+            table(25, 139, 310, [
+              ['链节', '162 g/mol'],
+              ['葡萄糖', '180 g/mol'],
+              ['葡萄糖回收率', '85%'],
+            ])
+          )
+        if (i === 1)
+          return (
+            caption(22, '先从总质量中扣除不反应的杂质') +
+            pixelsBar(
+              25,
+              60,
+              310,
+              [
+                [162, mint, '淀粉　162 g'],
+                [38, line, '38 g'],
+              ],
+              35
+            ) +
+            dim(25, 110, 276.1, 110, pine) +
+            t(150, 143, '162 ÷ 162 = 1', pine, 16) +
+            band(201, '相当于 1 mol 淀粉链节', true)
+          )
+        if (i === 2)
+          return (
+            caption(23, '每个链节按消耗一个水分子计') +
+            t(180, 56, '(C₆H₁₀O₅)ₙ + nH₂O → nC₆H₁₂O₆', ink, 15) +
+            pixelsBar(
+              29,
+              86,
+              302,
+              [
+                [162, ice, '链节　162 g'],
+                [18, peach],
+              ],
+              28
+            ) +
+            p('M316 79V69H289', brick, 1.6) +
+            t(275, 74, '水 18 g', brick, 13, 'end') +
+            arrow(180, 121, 180, 143, teal) +
+            pixelsBar(29, 151, 302, [[180, mint, '葡萄糖　180 g']], 30) +
+            caption(214, '增加的质量来自参与反应的水')
+          )
+        return (
+          caption(24, '按已生成的葡萄糖算回收量') +
+          dim(24, 52, 336, 52, edge) +
+          pixelsBar(
+            24,
+            72,
+            312,
+            [
+              [85, mint, '回收 85%'],
+              [15, peach],
+            ],
+            35
+          ) +
+          t(157, 145, '153 g', pine, 16) +
+          t(312, 145, '27 g', brick, 15) +
+          band(198, '180 g × 85% = 153 g', true)
+        )
+      },
+      [
+        [
+          '从原料提取链节数',
+          raw`$200\times81\%=162\ \mathrm g$。按每摩尔链节 $162$ g 计，相当于 $1$ mol 链节，不能写成一摩尔淀粉分子。`,
+        ],
+        [
+          '水参与反应',
+          raw`按题给总反应，$1$ mol 链节生成 $1$ mol 葡萄糖，即 $180$ g。差出的 $18$ g 来自水。`,
+        ],
+        ['回收到成品', raw`回收率作用于生成的葡萄糖。最终回收 $180\times85\%=153\ \mathrm g$。`],
+      ],
+      239
+    )
+    workFigure(
+      'C07-3_4',
+      '候选为葡萄糖、蔗糖、淀粉。原样遇碘液不显蓝色，还原糖检验阴性，充分水解后还原糖检验阳性',
+      (i) => {
+        if (!i)
+          return (
+            caption(23, '候选为葡萄糖、蔗糖或淀粉中的一种') +
+            each(
+              [
+                ['原样', '不显蓝色'],
+                ['原样', '无砖红色'],
+                ['水解后', '有砖红色'],
+              ],
+              ([s, m], j) => {
+                const x = 61 + j * 119
+                return (
+                  t(x, 54, s, edge) +
+                  (j === 1
+                    ? camera(x - 46, 87, 92, 44, t(x, 116, '未观察到', edge, 14))
+                    : starchEvidence(x, 149, !j, false)) +
+                  t(x, 182, j ? '还原性检验' : '碘液', edge, 13) +
+                  t(x, 211, m, j === 2 ? brick : ink)
+                )
+              }
+            ) +
+            caption(243, '后两栏仅记录有无砖红色沉淀')
+          )
+        if (i === 1)
+          return (
+            caption(24, '先用原样的两次检验排除') +
+            table(
+              24,
+              51,
+              312,
+              [
+                ['淀粉', '加碘液本应显蓝色'],
+                ['葡萄糖', '本应有砖红色沉淀'],
+                ['蔗糖', '符合两次阴性结果'],
+              ],
+              2
+            ) +
+            caption(171, '还要检查水解后出现的还原性') +
+            caption(213, '以试剂有效、检验条件合适、样品足量为前提')
+          )
+        return (
+          caption(23, '蔗糖水解得到葡萄糖和果糖') +
+          pad(178, 61, '酸催化充分水解', 170) +
+          arrow(178, 72, 178, 97, teal) +
+          pad(178, 125, '先加碱调至碱性', 190, pine) +
+          arrow(178, 138, 178, 162, teal) +
+          pad(178, 189, '与新制 Cu(OH)₂ 共热', 234) +
+          caption(230, '残留的酸会消耗检验用的 Cu(OH)₂', brick)
+        )
+      },
+      [
+        [
+          '排除两种原样',
+          '淀粉遇碘液显蓝色，葡萄糖属于还原糖。按题给检验条件，两项都不符合。蔗糖不显这两种特征。',
+        ],
+        [
+          '核对水解产物与条件',
+          '蔗糖水解可产生还原糖。检验酸性水解液前，要先加碱调至碱性，再与新制氢氧化铜共热。',
+        ],
+      ],
+      262
+    )
+  }
 })()
