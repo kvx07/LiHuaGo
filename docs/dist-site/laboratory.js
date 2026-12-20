@@ -515,6 +515,7 @@ handlers.field = (id, n, el) => {
   const holder = el.closest('.field-lesson')
   if (!holder || el.getAttribute('aria-pressed') === 'true' || !fieldFigures[id]?.views[n]) return
   holder.querySelector('.field-body').innerHTML = pixelFigures.transform(fieldContent(id, +n))
+  if (holder.closest('#insight') && (db.scratch[id]?.view || 0) !== +n) readDraft(bySkill[id], 'view', +n)
   holder
     .querySelectorAll('.field-switch button')
     .forEach((a) => a.setAttribute('aria-pressed', a === el ? 'true' : 'false'))

@@ -246,7 +246,7 @@ function questSession(s, n, block, i) {
     $('questField')?.focus()
   }
   function responseHTML() {
-    const extra = (n >= 5 ? flowPadButton() : '') + (q ? star(q) : '')
+    const extra = questionKitButton() + (n >= 5 ? flowPadButton() : '') + (q ? star(q) : '')
     const assisted =
       row.help && !row.result && n >= 5
         ? '<p class="quest-aid">' +
@@ -258,7 +258,7 @@ function questSession(s, n, block, i) {
        ${mode === 'sprint' ? `<span class="quest-timer">${icon('time', 15)}<span id="questClock">${elapsed(seconds())}</span></span>` : ''}${extra}</div>
        <h3 tabindex="-1" id="questPrompt">${esc(step.prompt)}</h3>
        ${input()}${assisted}<p role="alert" id="questError"></p>
-       ${readAhead()}${feedback()}${milestone}${footer()}${coachAction(s, n, i, row)}`
+       ${readAhead()}${feedback()}${milestone}${footer()}${coachAction(s, n, i, row)}${final() ? sessionCue(s) : ''}`
   }
   function revealFocus(id) {
     const target = $(id)
@@ -329,7 +329,10 @@ function questSession(s, n, block, i) {
       return
     }
     if (numeric && !Number.isFinite(parseNumber(row.value, unit)))
-      return showError('请输入有效数值，如 1.5、3/2 或 1.5×10^3。单位写在框外。')
+      return showError(
+        '请检查数值，可写 1.5、3/2、√2 或 1.5×10^3。' +
+          (unit ? '按题目标注的单位填数，或从单位栏选用其他可换算的单位。' : '本题只填数值。')
+      )
     const ok = options
       ? row.value === gradeKey
       : grade({ type: 'number', ans: step.answer, unit, decimals: step.decimals }, row.value)

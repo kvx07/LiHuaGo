@@ -178,12 +178,15 @@ function numberMessage(q, submit = false) {
   const showError = !Number.isFinite(n) && submit
   input.setAttribute('aria-invalid', String(showError))
   state.classList.toggle('input-error', showError)
-  if (showError) state.textContent = '请输入有效数值，例如 0.25、1/4 或 2.5×10^-1。'
+  if (showError)
+    state.textContent =
+      '请检查数值，可写 0.25、1/4、√2 或 2.5×10^-1。' +
+      (q.unit ? '按题目标注的单位填数，或从单位栏选用其他可换算的单位。' : '本题只填数值。')
   else if (Number.isFinite(n) && q.rounding && Number.isFinite(reportedValue(q, n)))
     state.textContent = '按题意计为 ' + reportedValue(q, n).toFixed(q.decimals) + (q.unit ? ' ' + q.unit : '')
-  else if (Number.isFinite(n) && /[\/⁄×*xX^eE]/.test(text))
+  else if (Number.isFinite(n) && (/[eE]/.test(text) || Number(text) !== n))
     state.textContent = '读作 ' + Number(n.toPrecision(10)) + (q.unit ? ' ' + q.unit : '')
-  else state.textContent = input.disabled ? '' : '支持小数、分数和科学计数法'
+  else state.textContent = input.disabled ? '' : '支持小数、分数、根号和科学计数法'
   return Number.isFinite(n)
 }
 handlers.numkey = (op) => {

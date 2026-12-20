@@ -132,7 +132,7 @@ transfer('C05', '氨与铵盐实验', [
   String.raw`$\ce{NH3}$ 极易溶于水，气相分子数迅速减少，瓶内压强低于大气压，外界大气压推动水上升。氨溶于水使溶液显碱性，酚酞变红。若混入大量难溶空气，溶解后瓶内气压仍较高，压差变小，喷泉通常变低。`,
 ])
 transfer('C05', '硅与无机材料', [
-  String.raw`某玻璃配方用 $\ce{Na2CO3}$、$\ce{CaCO3}$ 和 $\ce{SiO2}$ 作原料。高温下碳酸盐中的碳全部以 $\ce{CO2}$ 逸出，其他元素无损失。成品按氧化物写为 $\ce{Na2O.CaO.6SiO2}$。已知 $\ce{Na2O}$、$\ce{CaO}$、$\ce{SiO2}$、$\ce{CO2}$ 摩尔质量依次为 $62$、$56$、$60$、$44\ \mathrm{g/mol}$。制得 $239\ \mathrm{kg}$ 上述玻璃要释放多少 $\mathrm{kg}$ $\ce{CO2}$？`,
+  String.raw`某玻璃配方用 $\ce{Na2CO3}$、$\ce{CaCO3}$ 和 $\ce{SiO2}$ 作原料。高温下碳酸盐中的碳全部以 $\ce{CO2}$ 逸出，钠、钙、硅均无损失。成品按氧化物写为 $\ce{Na2O.CaO.6SiO2}$。已知 $\ce{Na2O}$、$\ce{CaO}$、$\ce{SiO2}$、$\ce{CO2}$ 摩尔质量依次为 $62$、$56$、$60$、$44\ \mathrm{g/mol}$。制得 $239\ \mathrm{kg}$ 上述玻璃要释放多少 $\mathrm{kg}$ $\ce{CO2}$？`,
   44,
   String.raw`一个配方单位中的 $\ce{Na2O}$ 和 $\ce{CaO}$ 分别来自多少个碳酸盐单位？`,
   String.raw`按配方，每 $62+56+6\times60=478\ \mathrm{g}$ 玻璃需要 $1\ \mathrm{mol}$ $\ce{Na2CO3}$ 和 $1\ \mathrm{mol}$ $\ce{CaCO3}$，合计产生 $2\ \mathrm{mol}$ 即 $88\ \mathrm{g}$ $\ce{CO2}$。$239\ \mathrm{kg}$ 为 $478\ \mathrm{kg}$ 的一半，释放 $\ce{CO2}$ $44\ \mathrm{kg}$。`,

@@ -4,6 +4,7 @@
 const activityTypes = {
   exercise: ['分阶与组卷', '独立答对', 'pencil'],
   decision: ['思路与判断', '答对', 'idea'],
+  hands: ['动手建模', '通过', 'compass'],
   mission: ['探索任务', '独立完成', 'compass'],
   sheet: ['原卷选择题', '完全答对', 'pencil'],
   guide: ['手册自测', '答对', 'book'],
@@ -127,6 +128,54 @@ function activeStudy() {
     })
   }
   const progress = (n, m) => '已作答 ' + n + ' / ' + m + ' 题'
+  const story = episodeActive(sub)
+  if (story)
+    offer(
+      'map',
+      '综合任务',
+      story.name,
+      story.desc,
+      story.act,
+      story.when,
+      '继续任务',
+      story.within !== false
+    )
+  for (const [id, row] of Object.entries(db.scratch)) {
+    const s = bySkill[id]
+    if (!row.touched || !row.reading || !s || s.sub !== sub) continue
+    const summary = {
+      worked: '例题的第一步',
+      recall: '遮住讲解的自测',
+      insight: '图解第 ' + row.step + ' 步',
+    }[row.reading]
+    if (!summary) continue
+    offer(
+      s.code,
+      '课程讲解',
+      s.name,
+      summary + '已保存，可接着读。',
+      'go:lesson/' + id + '/' + row.reading,
+      row.touched,
+      '继续讲解',
+      topics.has(id)
+    )
+    tasks.at(-1).hide = 'shelveDraft:scratch:' + id
+  }
+  for (const [id, row] of Object.entries(db.hands)) {
+    const s = bySkill[id]
+    if (!row.touched || !s || s.sub !== sub || !handsModule(s)) continue
+    offer(
+      s.code,
+      '动手建模',
+      s.name,
+      handsModule(s).title + '，上次的操作已保留。',
+      'hands:' + id,
+      row.touched,
+      '继续操作',
+      topics.has(id)
+    )
+    tasks.at(-1).hide = 'shelveDraft:hands:' + id
+  }
   const sprint = db.drills[drillKey(sub)]
   if (sprint && sprint.pos < sprint.ids.length && (sprint.pos || sprint.pick != null)) {
     offer(
@@ -201,6 +250,7 @@ function activeStudy() {
       topics.has(id)
     )
     tasks.at(-1).voyage = id
+    tasks.at(-1).hide = 'shelveTrip:' + id
     tasks.at(-1).draft = !!pending
   }
   if (r)
@@ -220,7 +270,10 @@ function activeStudy() {
       'chart',
       '真题研读',
       examLabel(item),
-      bySkill[item.ids[0]].name + ' · 第一步已保存，继续写或对照解题思路。',
+      bySkill[item.ids[0]].name +
+        (work.walk !== undefined
+          ? ' · 已保存读图位置，继续核对推导。'
+          : ' · 第一步已保存，继续写或对照解题思路。'),
       itemAct(item),
       draftTime(work),
       '继续研读',
@@ -310,11 +363,21 @@ function studyRows(list) {
         a.act,
         'log-action'
       )
-      return a.voyage
-        ? `<div class="log-outing">${body}${btn(icon('x', 18), 'shelveTrip:' + a.voyage, 'ico muted', `title="从接着上次中收起，保留学习记录" aria-label="收起${esc(a.name)}，保留学习记录"`)}</div>`
+      return a.hide
+        ? `<div class="log-outing">${body}${btn(icon('x', 18), a.hide, 'ico muted', `title="从接着上次中收起，保留学习记录" aria-label="收起${esc(a.name)}，保留学习记录"`)}</div>`
         : body
     })
     .join('')
+}
+handlers.shelveDraft = (area, id) => {
+  if (!['scratch', 'hands'].includes(area) || !Object.hasOwn(modelDecisions, id)) return
+  const d = db[area][id]
+  if (!d) return
+  delete d.touched
+  if (area === 'scratch') delete d.reading
+  save()
+  render(false)
+  toast('已从学习台收起。草稿和步骤仍留在原处。')
 }
 handlers.shelveTrip = (id) => {
   if (!db.voyages[id] || !islandMissions[id]) return

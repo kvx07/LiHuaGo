@@ -7312,7 +7312,7 @@
           grid(50, 24, 252, 147, 18, 24.5) +
           axis(50, 171, 336, 13, '', '') +
           label(37, 17, 'F/N', ink, 14) +
-          label(323, 208, 'l/mm', ink, 14) +
+          label(329, 156, 'l/mm', ink, 14) +
           rep(3, (j) => label(30, Y(j) + 5, '' + j, ink, 14)) +
           [4, 6, 8, 10, 12, 14, 16].map((a) => label(X(a), 191, '' + a, ink, 14)).join('') +
           l(X(5.4), Y(F(5.4)), X(17.6), Y(0), blue, 2.5) +
@@ -7761,7 +7761,7 @@
         dim(35, y - H, 35, y) +
         label(35, 102, 'H', teal) +
         dash(35, y - H, x, y - H, gray) +
-        t(x - 32, y - H - 7, 'M') +
+        t(x - 28, y - H - 13, 'M') +
         frog(x, y - H) +
         bug(sourceX, y) +
         t(sourceX, y + 19, '虫起点', rust, 13) +

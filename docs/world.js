@@ -101,7 +101,7 @@ function portBrief(s, suggestion) {
     <div class="port-call">
      ${dialogue ? `<div class="trip-face">${dockArt.face(npc, 58)}</div>` : ''}
      <div>
-      <div class="port-code">${tag}<span>${subjects[s.sub]} · ${esc(site.title)}</span>
+      <div class="port-code">${tag}<span>${districtAtlas.link(s)} · ${esc(site.title)}</span>
         <span>${tier ? tier + ' / 7 步' : portStatus(s)}</span>
         ${same ? '' : '<small title="不改变推荐范围">范围外体验</small>'}
       </div>
@@ -206,7 +206,9 @@ pages.world = (sub, requested, freeSite) => {
   </section>
   ${portProfile(harbor)}
   ${portRepairs()}
-  ${portItinerary(plan)}`
+  ${portItinerary(plan)}
+  ${districtAtlas.view()}`
+  const districts = districtAtlas.mount(bySkill[selected], plan)
   const area = $('portSites')
   area.dataset.count = String(keys.length)
   function choose(id, focus = false) {
@@ -220,6 +222,7 @@ pages.world = (sub, requested, freeSite) => {
       if (focus && current) el.focus({ preventScroll: true })
     }
     if (changed) {
+      districts.sync(bySkill[selected])
       $('portBrief').innerHTML = summary()
       islandMath.typeset($('portBrief'))
       harborSound.play('tap')
@@ -272,5 +275,9 @@ pages.world = (sub, requested, freeSite) => {
       choose(keys[i], true)
     }
   }
-  closeHarbor = mountPort({ flags, resize, region, getTarget: () => selected, look: tripLook() })
+  const stop = mountPort({ flags, resize, region, getTarget: () => selected, look: tripLook() })
+  closeHarbor = () => {
+    stop()
+    districts.close()
+  }
 }

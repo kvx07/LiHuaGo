@@ -112,12 +112,23 @@ def run(browser,url):
     }""")
     assert len(phases)==3 and phases[0][0]<-.9 and abs(phases[1][0])<.01 and phases[2][0]>.9,phases
     assert phases[1][1]>max(phases[0][1],phases[2][1]) and still==mark.bounding_box()
-    p.emulate_media(reduced_motion='reduce')
-    assert not mark.evaluate("m=>m.getAnimations({subtree:true}).length")
-    p.emulate_media(reduced_motion='no-preference')
-    # A pending media-query change can overwrite a manually injected CSS
-    # class. Pause through the stored user preference, as in the actual UI.
-    p.wait_for_function("islandMotion.enabled() && !document.body.classList.contains('still')")
+    # Read the motion preference between notification and paint, as a
+    # running animation would. Its value and the CSS class must agree.
+    check_change = """async reduced=>{
+        for(let i=0;i<12;i++){
+           if(islandMotion.enabled()!==reduced && document.body.classList.contains('still')===reduced)
+             return true
+           await new Promise(resolve=>requestAnimationFrame(resolve))
+        }
+        return false
+    }"""
+    for _ in range(3):
+        p.emulate_media(reduced_motion='reduce')
+        assert p.evaluate(check_change, True)
+        assert not mark.evaluate("m=>m.getAnimations({subtree:true}).length")
+        p.emulate_media(reduced_motion='no-preference')
+        assert p.evaluate(check_change, False)
+    # Pause through the stored user preference, as in the actual UI.
     p.evaluate("islandMotion.toggle()")
     assert p.evaluate("db.motion==='pause' && document.body.classList.contains('still')")
     p.mouse.move(20,200)

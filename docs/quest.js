@@ -5,7 +5,7 @@ function voyageNav(s, n) {
   return `<div class="quest-heading"><h1>${esc(s.name)}</h1><div>
       ${btn(icon('map', 16) + '<span>现场地图</span>', 'go:' + tripRoute(s), 'text', 'aria-label="现场地图" title="现场地图"')}
       ${btn(icon('book', 16) + '<span>知识讲解</span>', 'go:lesson/' + s.id + '/quest/' + args.slice(1).join('/'), 'text', 'aria-label="知识讲解" title="知识讲解"')}
-      ${journalButton(s.id)}
+      ${abilityButton(s, true)}${journalButton(s.id)}
     </div></div>
     <div class="quest-stops" role="group" aria-label="学习步骤，可直接进入任一步">
     ${tripSteps
@@ -53,7 +53,8 @@ function questOperation(s, mission) {
   const block = mission.operate,
     v = tripState(s),
     mode = tripMode()
-  $('questPage').innerHTML = tripStop(s, 2, block) + `<div id="questDevice"></div><div id="questExit"></div>`
+  $('questPage').innerHTML =
+    tripStop(s, 2, block) + `<div id="questDevice"></div><div id="questExit"></div>${handsButton(s)}`
   const el = $('questDevice'),
     exit = $('questExit')
   function end(focus = false) {
@@ -72,7 +73,9 @@ function questOperation(s, mission) {
     finished = false
   const active = () => alive && el.isConnected
   const ctx = {
-    reduced: !islandMotion.enabled(),
+    get reduced() {
+      return !islandMotion.enabled()
+    },
     active,
     mode,
     done: !!v.operation,
@@ -249,7 +252,7 @@ function missionTip(s, n, i) {
   const entry = db.journal[s.id]
   if (!entry || entry.day >= today()) return ''
   return `<details class="quest-yesterday"><summary>${icon('note', 16)}${dayStamp(entry.day)} 的你留下了一条提醒${icon('down', 15)}</summary>
-      <p data-tex-skip>${esc(entry.text)}</p>${journalButton(s.id)}</details>`
+      <p data-tex-skip>${esc(entry.text)}</p>${abilityButton(s, true)}${journalButton(s.id)}</details>`
 }
 function missionEmpty(s) {
   const items = examMatches(s, { limit: 3 })

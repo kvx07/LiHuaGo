@@ -46,7 +46,10 @@ function dailyPractice(limit = 6) {
         // topic when the learner has explicitly selected a single chapter.
         const delay = only ? row.steps * 2 : 0
         add(5 + (q.level === first ? 0 : 1) + delay, reason)
-      } else if (won(q) && status.day !== now) add(90, '提前巩固', status.due || Infinity)
+      } else if (won(q) && status.day !== now) {
+        if (db.star[q.key] && now - status.day >= 3) add(8, '回看收藏', status.due || Infinity)
+        else add(90, '提前巩固', status.due || Infinity)
+      }
     }
   }
   const result = [],
@@ -128,7 +131,7 @@ function paintPractice(limit) {
       })
       .join('')}</div>
     <details class="log-details"><summary>查看考点与选题依据${icon('down', 15)}</summary>
-    ${rows.map(({ q, reason, stage }) => `<div class="daily-focus"><b>${esc(q.s.name)}</b><small>${esc(reason)}　·　${stage}</small></div>`).join('')}
+    ${rows.map(({ q, reason, stage }) => `<div class="daily-focus"><b>${esc(partName(q))}</b><small>${esc(reason)}　·　${stage}</small></div>`).join('')}
     <p>限在学范围。先处理到期任务和错题，再参考原卷、易混判断、诊断结果和同关训练表现。已答对的题当天不再加入。</p></details>
     <label class="daily-mode"><input type="checkbox" id="dailyDelayed">交卷后一起核对</label>
     <div class="actions">${action('开始 ' + n + ' 题', 'dailyStart')}${btn(icon('sheet', 16) + '打印题单', 'dailyPrint', 'text')}</div>`
@@ -263,7 +266,7 @@ pages.log = (s, d) => {
         ${correctionLinks(corrections)}
        </div>
        <p>${!due.total && !corrections.length ? '暂时没有到期或待订正的题。' : due.total && corrections.length ? '待订正的题也可能在到期任务里。' : ''}</p>
-       <div class="log-completion"><small>在学范围　${active.length} 关</small><b>${n} 关通过，${stable} 关稳定</b></div>
+       ${profileIndex(active)}<div class="log-completion"><small>在学范围　${active.length} 关</small><b>${n} 关通过，${stable} 关稳定</b></div>
        <div class="log-meter" role="img" aria-label="已过关 ${n}，其中稳定 ${stable}"><div style="width:${(n / active.length) * 100}%"></div><span style="width:${(stable / active.length) * 100}%"></span></div>
        <p>通过四阶，且在第一次作答满一周后独立解出迁移题，才会标记稳定。</p>
      </section>

@@ -100,10 +100,15 @@ const keyName = 'lihuago:1'
 function initial() {
   return {
     subject: 'P',
+    lite: false,
     traveler: {},
     voyages: {},
     insights: {},
     drills: {},
+    episodes: {},
+    hands: {},
+    scratch: {},
+    direction: {},
     scope: {},
     focus: {},
     answers: {},
@@ -194,42 +199,187 @@ function record(q, correct, help, seconds, mode, result) {
 }
 // A deliberately small numeric language. Never evaluate arbitrary expressions.
 function parseNumber(str, unit = '') {
-  let text = String(str ?? '').trim()
-  if (!text || text.length > 96) return NaN
-  if (unit && text.endsWith(unit)) {
-    text = text.slice(0, -unit.length).trim()
-    unit = ''
+  if ((typeof str !== 'string' && typeof str !== 'number') || typeof unit !== 'string') return NaN
+  const raw = String(str)
+  if (raw.length > 96 || !raw.trim()) return NaN
+  // Keep baseline and raised digits separate. NFKC over the whole value would
+  // silently turn 2³, 2₃ and 23 into the same answer.
+  const plain = (s) =>
+    s
+      .trim()
+      .replace(/[！-～]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0xfee0))
+      .replace(/[¼½¾⅐-⅞]/g, (c) => '(' + c.normalize('NFKC') + ')')
+      .replace(/[㎀-㏟Ω]/g, (c) => c.normalize('NFKC'))
+      .replace(/[−﹣]/g, '-')
+      .replace(/。/g, '.')
+      .replace(/[⁄∕]/g, '/')
+      .replace(/[⋅∙]/g, '·')
+      .replace(
+        /[⁺⁻]?[⁰¹²³⁴⁵⁶⁷⁸⁹]+/g,
+        (p, i, text) =>
+          '^' + p.normalize('NFKC').replace(/−/g, '-') + (/\d/.test(text[i + p.length]) ? ' ' : '')
+      )
+  const text = plain(raw).replace(/sqrt(?=\s*\()/g, '√')
+  let pos = 0
+  function read(pattern) {
+    const match = pattern.exec(text.slice(pos))
+    if (!match) return ''
+    pos += match[0].length
+    return match[0].trim()
   }
-  text = text
-    .replace(/10([⁺⁻]?[⁰¹²³⁴⁵⁶⁷⁸⁹]+)/g, '10^$1')
-    .normalize('NFKC')
-    .replace(/[−﹣]/g, '-')
-    .replace(/。/g, '.')
-    .replace(/[⁄∕]/g, '/')
-    .replace(/\s*([/×*xX·^])\s*/g, '$1')
-  if (unit && text.endsWith(unit.normalize('NFKC')))
-    text = text.slice(0, -unit.normalize('NFKC').length).trim()
-  const decimal = (s) => {
-    if (!/^[+-]?(?:\d+\.?\d*|\.\d+)(e[+-]?\d+)?$/i.test(s)) return NaN
-    const n = Number(s)
-    if (!Number.isFinite(n) || (n === 0 && /[1-9]/.test(s.split(/[eE]/)[0]))) return NaN
-    return n
+  const finite = (n, canBeZero) => (Number.isFinite(n) && (n || canBeZero) ? n : NaN)
+  function exponent() {
+    const bracket = read(/^\s*\(/)
+    const digits = read(/^\s*[+-]?\d{1,3}/)
+    if (!digits || (bracket && !read(/^\s*\)/))) return NaN
+    return Number(digits)
   }
-  let factor = 1
-  const power = text.match(/^(?:(.+)[×*xX·])?10\^([+-]?\d{1,3})$/)
-  if (power) {
-    text = power[1] ?? '1'
-    if (/[eE]/.test(text)) return NaN
-    factor = 10 ** Number(power[2])
-    if (!factor || !Number.isFinite(factor)) return NaN
+  function atom(depth) {
+    if (depth > 8) return NaN
+    if (read(/^\s*\(/)) {
+      const value = expression(depth + 1)
+      return read(/^\s*\)/) ? value : NaN
+    }
+    if (read(/^\s*√/)) return Math.sqrt(atom(depth + 1))
+    if (read(/^\s*π/)) return Math.PI
+    const token = read(/^\s*(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?/i)
+    if (!token) return NaN
+    return finite(Number(token), !/[1-9]/.test(token.split(/[eE]/)[0]))
   }
-  const parts = text.split('/')
-  if (parts.length > 2) return NaN
-  const a = decimal(parts[0]),
-    b = decimal(parts[1] ?? '1')
-  const value = (a / b) * factor
-  if (!Number.isFinite(value) || (!value && a !== 0)) return NaN
-  return value
+  function power(depth) {
+    const base = atom(depth)
+    if (!read(/^\s*\^/)) return base
+    const exp = exponent()
+    if (!Number.isFinite(base) || (!base && !exp)) return NaN
+    return finite(base ** exp, base === 0)
+  }
+  function term(depth, denominator = false) {
+    const sign = read(/^\s*[+-]/) === '-' ? -1 : 1
+    let value = sign * power(depth)
+    // Permit 2√3 and 2π. Require parentheses for an ambiguous divisor like 1/2√3.
+    if (!denominator && /^\s*(?:[×·*xX]\s*)?[√π]/.test(text.slice(pos))) {
+      read(/^\s*[×·*xX]/)
+      const factor = power(depth)
+      value = finite(value * factor, !value || !factor)
+    }
+    return value
+  }
+  function expression(depth) {
+    const start = pos
+    let value = term(depth)
+    if (read(/^\s*\//)) value = finite(value / term(depth, true), !value)
+    if (read(/^\s*[×·*xX]\s*10\s*\^/)) {
+      if (/[eE]/.test(text.slice(start, pos))) return NaN
+      const factor = finite(10 ** exponent(), false)
+      value = finite(value * factor, !value)
+    }
+    return value
+  }
+  const value = expression(0)
+  const suffix = text.slice(pos).trim()
+  if (!Number.isFinite(value) || !suffix) return value
+  if (!unit) return NaN
+
+  // Compare complete unit tokens, including case and powers. No automatic
+  // guesses when a target is missing, a prefix is ambiguous, or units differ.
+  const scaled = plain(unit).match(/^×10\^([+-]?\d+)\s+(.+)$/)
+  const scale = scaled ? 10 ** Number(scaled[1]) : 1
+  function symbol(s) {
+    const spelling = s
+      .replace(/\*/g, '·')
+      .replace(/µ/g, 'μ')
+      .replace(/^u(?=[A-Za-zΩ])/, 'μ')
+      .replace(/\s*([·/()^])\s*/g, '$1')
+      .replace(/\s+/g, ' ')
+    const alias = {
+      cm3: 'cm^3',
+      m3: 'm^3',
+      mm3: 'mm^3',
+      dm3: 'dm^3',
+      'm/s2': 'm/s^2',
+      'rad2/s2': 'rad^2/s^2',
+      '℃': '°C',
+      'N s': 'N·s',
+      Ns: 'N·s',
+      'kN s': 'kN·s',
+      kNs: 'kN·s',
+      'kW h': 'kW·h',
+      kWh: 'kW·h',
+      Wh: 'W·h',
+      'kg·m/s': 'N·s',
+      'kg·m·s^-1': 'N·s',
+      'kg·m/s^2': 'N',
+      'kg·m·s^-2': 'N',
+      'W·s': 'J',
+      Ah: 'A·h',
+      mAh: 'mA·h',
+      l: 'L',
+      ml: 'mL',
+      μl: 'μL',
+      'mol/l': 'mol/L',
+      'm·s^-1': 'm/s',
+      'm·s^-2': 'm/s^2',
+      'cm·s^-1': 'cm/s',
+      'km·h^-1': 'km/h',
+      'mm·s^-1': 'mm/s',
+      'km·s^-1': 'km/s',
+      'cm·s^-2': 'cm/s^2',
+      'mm·s^-2': 'mm/s^2',
+      'rad·s^-1': 'rad/s',
+      'N·m^-1': 'N/m',
+      'V·m^-1': 'V/m',
+      'N·C^-1': 'N/C',
+      'mol·L^-1': 'mol/L',
+      'mmol·L^-1': 'mmol/L',
+      'μmol·L^-1': 'μmol/L',
+      'g·mol^-1': 'g/mol',
+      'kJ·mol^-1': 'kJ/mol',
+      'J·mol^-1': 'J/mol',
+      'mol·L^-1·s^-1': 'mol/(L·s)',
+      'mol·L^-1·min^-1': 'mol/(L·min)',
+      'g·cm^-3': 'g/cm^3',
+      'kg·m^-3': 'kg/m^3',
+      'g·L^-1': 'g/L',
+      'g·mL^-1': 'g/mL',
+    }
+    return Object.hasOwn(alias, spelling) ? alias[spelling] : spelling
+  }
+  const target = symbol(scaled?.[2] ?? plain(unit))
+  const source = symbol(suffix)
+  if (target === source) return finite(value / scale, !value)
+  const groups = [
+    { m: 1, km: 1e3, dm: 0.1, cm: 0.01, mm: 1e-3, μm: 1e-6, nm: 1e-9, pm: 1e-12 },
+    { 'm^2': 1, 'cm^2': 1e-4, 'mm^2': 1e-6, 'km^2': 1e6 },
+    { 'm^3': 1e3, 'dm^3': 1, 'cm^3': 0.001, 'mm^3': 1e-6, L: 1, mL: 0.001, μL: 1e-6 },
+    { s: 1, ms: 0.001, μs: 1e-6, ns: 1e-9, min: 60, h: 3600 },
+    { 'm/s': 1, 'cm/s': 0.01, 'mm/s': 0.001, 'km/s': 1e3, 'km/h': 1 / 3.6 },
+    { 'm/s^2': 1, 'cm/s^2': 0.01, 'mm/s^2': 0.001 },
+    { '°': 1, rad: 180 / Math.PI },
+    { kg: 1, t: 1e3, g: 0.001, mg: 1e-6, μg: 1e-9 },
+    { N: 1, kN: 1e3, mN: 0.001, μN: 1e-6 },
+    { 'N·s': 1, 'kN·s': 1e3 },
+    { J: 1, kJ: 1e3, MJ: 1e6, mJ: 0.001, μJ: 1e-6, 'W·h': 3600, 'kW·h': 3.6e6 },
+    { eV: 1, meV: 0.001, keV: 1e3, MeV: 1e6 },
+    { W: 1, kW: 1e3, MW: 1e6, mW: 0.001, μW: 1e-6 },
+    { Pa: 1, kPa: 1e3, MPa: 1e6, hPa: 100 },
+    { Hz: 1, kHz: 1e3, MHz: 1e6, GHz: 1e9 },
+    { A: 1, mA: 0.001, μA: 1e-6 },
+    { V: 1, mV: 0.001, kV: 1e3, μV: 1e-6 },
+    { 'V/m': 1, 'N/C': 1, 'V/cm': 100 },
+    { C: 1, mC: 0.001, μC: 1e-6, nC: 1e-9, pC: 1e-12, 'A·h': 3600, 'mA·h': 3.6 },
+    { Ω: 1, kΩ: 1e3, MΩ: 1e6, mΩ: 0.001 },
+    { F: 1, mF: 0.001, μF: 1e-6, nF: 1e-9, pF: 1e-12 },
+    { T: 1, mT: 0.001, μT: 1e-6 },
+    { Wb: 1, mWb: 0.001, μWb: 1e-6 },
+    { mol: 1, mmol: 0.001, μmol: 1e-6, kmol: 1e3 },
+    { 'mol/L': 1, 'mmol/L': 0.001, 'μmol/L': 1e-6, 'mol/m^3': 0.001 },
+    { 'g/mol': 1, 'kg/mol': 1e3 },
+    { 'kJ/mol': 1, 'J/mol': 0.001 },
+    { 'g/cm^3': 1, 'kg/m^3': 0.001, 'g/mL': 1, 'g/L': 0.001 },
+    { 'mol/(L·s)': 1, 'mol/(L·min)': 1 / 60, 'mmol/(L·s)': 0.001 },
+  ]
+  const group = groups.find((g) => Object.hasOwn(g, target) && Object.hasOwn(g, source))
+  return group ? finite(value * (group[source] / group[target] / scale), !value) : NaN
 }
 function reportedValue(q, n) {
   if (!Number.isFinite(n) || !Number.isInteger(q.decimals) || !n) return n
@@ -8483,7 +8633,7 @@ transfer('C05', '氨与铵盐实验', [
   String.raw`$\ce{NH3}$ 极易溶于水，气相分子数迅速减少，瓶内压强低于大气压，外界大气压推动水上升。氨溶于水使溶液显碱性，酚酞变红。若混入大量难溶空气，溶解后瓶内气压仍较高，压差变小，喷泉通常变低。`,
 ])
 transfer('C05', '硅与无机材料', [
-  String.raw`某玻璃配方用 $\ce{Na2CO3}$、$\ce{CaCO3}$ 和 $\ce{SiO2}$ 作原料。高温下碳酸盐中的碳全部以 $\ce{CO2}$ 逸出，其他元素无损失。成品按氧化物写为 $\ce{Na2O.CaO.6SiO2}$。已知 $\ce{Na2O}$、$\ce{CaO}$、$\ce{SiO2}$、$\ce{CO2}$ 摩尔质量依次为 $62$、$56$、$60$、$44\ \mathrm{g/mol}$。制得 $239\ \mathrm{kg}$ 上述玻璃要释放多少 $\mathrm{kg}$ $\ce{CO2}$？`,
+  String.raw`某玻璃配方用 $\ce{Na2CO3}$、$\ce{CaCO3}$ 和 $\ce{SiO2}$ 作原料。高温下碳酸盐中的碳全部以 $\ce{CO2}$ 逸出，钠、钙、硅均无损失。成品按氧化物写为 $\ce{Na2O.CaO.6SiO2}$。已知 $\ce{Na2O}$、$\ce{CaO}$、$\ce{SiO2}$、$\ce{CO2}$ 摩尔质量依次为 $62$、$56$、$60$、$44\ \mathrm{g/mol}$。制得 $239\ \mathrm{kg}$ 上述玻璃要释放多少 $\mathrm{kg}$ $\ce{CO2}$？`,
   44,
   String.raw`一个配方单位中的 $\ce{Na2O}$ 和 $\ce{CaO}$ 分别来自多少个碳酸盐单位？`,
   String.raw`按配方，每 $62+56+6\times60=478\ \mathrm{g}$ 玻璃需要 $1\ \mathrm{mol}$ $\ce{Na2CO3}$ 和 $1\ \mathrm{mol}$ $\ce{CaCO3}$，合计产生 $2\ \mathrm{mol}$ 即 $88\ \mathrm{g}$ $\ce{CO2}$。$239\ \mathrm{kg}$ 为 $478\ \mathrm{kg}$ 的一半，释放 $\ce{CO2}$ $44\ \mathrm{kg}$。`,
@@ -22686,11 +22836,11 @@ teach(
 
 teach(
   'C06-2',
-  '两种金属放进电解质溶液，电子为什么能沿导线持续移动？',
+  '锌片和铜片间的导线没断，取走两杯溶液之间的盐桥，电流为什么很快消失？',
   [
-    '自发的氧化还原反应可以拆成失电子和得电子两步。把两步安排在不同电极，电子就可经外电路做功。',
-    '失电子处是放电负极，得电子处是正极。溶液中的离子迁移补偿局部电荷变化，两侧才不会因电荷积累而很快停止反应。',
-    '先按价态判断电子的起点和终点，再看两侧溶液增加或减少了哪种电荷，据此判断盐桥中的离子流向。',
+    '锌片浸在硫酸锌溶液里，铜片浸在硫酸铜溶液里。两边用硝酸钾盐桥连通后，锌原子失去电子，铜离子在铜片上得到电子。导线给电子提供了通路。',
+    '锌片是负极，锌离子不断进入溶液。铜片是正极，溶液中的铜离子不断减少。盐桥里的阴离子主要移向锌片一侧，阳离子主要移向铜片一侧，补偿两侧的电荷变化。',
+    '取走盐桥，离子通路中断，两边积累的电荷会阻碍电子继续转移。分析陌生电池时，先按化合价变化确定电子的起点和终点，再看各侧需要补哪种电荷。',
   ],
   String.raw`$\ce{Zn}$ 与 $\ce{Ag+}$ 构成电池。$0.03\ \mathrm{mol}$ $\ce{Zn}$ 变成 $\ce{Zn^2+}$，若电子全用于析银，有多少银生成？`,
   String.raw`$\ce{Zn -> Zn^2+ + 2e-}$，$0.03\ \mathrm{mol}$ 锌提供 $0.06\ \mathrm{mol}$ 电子。$\ce{Ag+ + e- -> Ag}$，析银 $0.06\ \mathrm{mol}$。`,
@@ -22855,14 +23005,14 @@ teach(
 
 teach(
   'C10-2',
-  '只有一个组分的平衡数据，怎么找回全部平衡浓度？',
+  '已知各物质的起始量和容器体积，测出一种物质的平衡量，怎样算出其他物质的平衡浓度？',
   [
-    String.raw`一个反应的各物质按固定计量比一起变化。选择一个反应进度 $x$，就可以写出每种物质增加或减少多少。`,
-    String.raw`依次写起始量、变化量、平衡量。正向反应时反应物取负变化，生成物取正变化。用其中一个实测量解出 $x$。`,
-    '转化率用消耗量除以起始量。计算浓度平衡常数时把平衡量除以体积，各浓度的指数取计量数，纯固体和纯液体不列入。',
+    String.raw`只发生一个反应时，各物质的变化量由化学计量数联系起来。例如 $\ce{2A(g) <=> B(g)}$ 每净生成 $1\ \mathrm{mol}$ 的 $\ce{B}$，就净消耗 $2\ \mathrm{mol}$ 的 $\ce{A}$。`,
+    String.raw`按起始、变化、平衡三行列量。设 $\ce{B}$ 净生成 $x\ \mathrm{mol}$，则 $\ce{A}$ 的变化量是 $-2x\ \mathrm{mol}$。平衡量等于起始量加上带正负号的变化量。`,
+    '转化率用净消耗量除以起始量。把平衡物质的量除以平衡时的体积，再代入浓度平衡常数表达式。指数取化学计量数，纯固体和纯液体不列入。',
   ],
   String.raw`$2\ \mathrm{L}$ 恒容容器中起始只有 $2\ \mathrm{mol}$ $\ce{A}$，发生 $\ce{2A(g) <=> B(g)}$，平衡有 $0.5\ \mathrm{mol}$ $\ce{B}$。求 $\ce{A}$ 转化率和浓度平衡常数。`,
-  String.raw`消耗 $\ce{A}$ $1\ \mathrm{mol}$，转化率 $50\%$。平衡时 $c(\ce{A})=0.5$，$c(\ce{B})=0.25$，均以 $\mathrm{mol/L}$ 计，$K$ 的数值为 $0.25/0.5^2=1$。`,
+  String.raw`$\ce{B}$ 从零增至 $0.5\ \mathrm{mol}$，$\ce{A}$ 就消耗 $2\times0.5=1\ \mathrm{mol}$，转化率为 $1/2=50\%$。余下 $1\ \mathrm{mol}$ 的 $\ce{A}$。两种平衡浓度分别为 $0.50$ 和 $0.25\ \mathrm{mol/L}$。所以 $K=c(\ce{B})/c^2(\ce{A})$ 的数值为 $0.25/0.50^2=1$。`,
   String.raw`若起始已有 $\ce{B}$，能把平衡 $\ce{B}$ 总量直接当作生成量吗？`,
   '不能。净生成量还要扣除起始就有的部分。'
 )
@@ -23307,7 +23457,7 @@ teach(
   'C18-5',
   '面对没学过的合成反应，怎样从目标产物找到可用的原料？',
   [
-    String.raw`反应信息中的 $R$、$R'$ 代表可以替换的基团。把示例两侧相同的原子团圈起来，剩下的部分就是反应形成或断开的键。`,
+    String.raw`反应信息中的 $R$、$R'$ 代表可以替换的基团。先圈出示例中前后不变的原子团，再比较相邻的原子。原来不相连、反应后相连的两个原子之间就形成了新键。`,
     '从目标分子找相同的局部结构，沿新键反向拆开，还原成信息所要求的官能团。这样可以确定哪一段碳链来自哪种原料。',
     '将实际原料代回反应式，核对碳数、位置和试剂条件。若其他基团也会发生反应，应调整先后顺序或考虑保护。',
   ],
@@ -23676,12 +23826,12 @@ teach(
   'P04-3',
   '传送带跑得更快，箱子离开时也一定更快吗？',
   [
-    String.raw`箱子与带面速度不同时，滑动摩擦使二者相对速度减小。水平带上只有摩擦提供水平力时，滑动阶段加速度大小为 $\mu g$。`,
-    '先由速度差求达到同速所需时间，再算这段时间箱子相对地面的位移。若位移超过带长，箱子还没同速就已离开。',
-    '若箱子先与匀速水平带同速且无其他水平力，之后无需摩擦即可匀速前进。斜带同速后还需检查静摩擦能否平衡重力分量。',
+    String.raw`箱子向右走得比带面慢，相对带面就向左滑，所以摩擦力向右。在匀速水平带上，若水平方向只受滑动摩擦力，按大小列式 $ma=\mu mg$，加速度大小为 $\mu g$，与带速无关。`,
+    '假设带足够长，算箱子从入口到共速要走多远。用箱子对地走过的距离与带长比较。若先到出口，箱子一直在滑，再加快带速也未必能让它提速。',
+    '若先共速，想象撤去摩擦力。箱子仍能和匀速水平带一起前进，摩擦力就为零。换成斜带，还要检查静摩擦能否平衡重力沿斜面的分量。',
   ],
   String.raw`水平带长 $1\ \mathrm{m}$、带速 $6\ \mathrm{m/s}$。箱子由静止放上，滑动加速度为 $2\ \mathrm{m/s^2}$。出口速率多少？`,
-  String.raw`达到带速需移动 $\dfrac{6^2}{2\times2}=9\ \mathrm{m}$，带长不够。出口速率 $\sqrt{2\times2\times1}=2\ \mathrm{m/s}$。`,
+  String.raw`从静止到共速需要的位移为 $x_1=v_{\text{带}}^2/(2a)=9\ \mathrm{m}$，大于带长。把实际位移 $1\ \mathrm m$ 代入 $v^2=2ax$，得到出口速率 $2\ \mathrm{m/s}$。`,
   '带上可用来与带长比较的位移是哪一个？',
   '入口、出口固定在地面上，要比较箱子对地的位移。相对带面的滑动路程用于算热量。'
 )
@@ -23716,11 +23866,11 @@ teach(
   'P05-2',
   '从同一高度同时水平抛球和松手落球，哪一个先落地？',
   [
-    '忽略阻力，两球都只受重力，竖直初速度同为零，所以它们的竖直运动完全相同。',
-    String.raw`竖直方向 $h=\dfrac{gt^2}{2}$ 先给出落地时间。水平方向没有合力，故 $x=v_0t$。两个方程描述的是同一个小球同一段时间内的运动。`,
+    '先遮住水平方向。忽略空气阻力，两球都只受重力，竖直初速度都是零。同一时刻它们下落的高度相同，所以会同时到达同一水平地面。',
+    String.raw`从抛出点向下量落差 $h$。由 $h=gt^2/2$ 得飞行时间 $t=\sqrt{2h/g}$。水平合力为零，故 $x=v_0t$。同一个球只有一段飞行时间，两行式子中的 $t$ 要相同。`,
     String.raw`实验中使小球每次从同点静止滚下，槽末端水平。把抛出点当坐标原点，消去时间可检查 $h$ 与 $x^2$ 是否成正比。`,
   ],
-  String.raw`水平抛出的包裹以 $5\ \mathrm{m/s}$ 飞出平台，落差 $7.2\ \mathrm{m}$，取 $g=10\ \mathrm{m/s^2}$。落点多远？`,
+  String.raw`包裹以 $5\ \mathrm{m/s}$ 水平飞出平台，落差 $7.2\ \mathrm{m}$，取 $g=10\ \mathrm{m/s^2}$。忽略空气阻力，包裹落地前水平飞行多远？`,
   String.raw`$t=\sqrt{\dfrac{2\times7.2}{10}}=1.2\ \mathrm{s}$，所以 $x=5\times1.2=6\ \mathrm{m}$。`,
   '只把水平初速度加倍，落地时间和射程怎样变？',
   '落差与竖直初始条件都没变，时间相同，水平射程加倍。'
@@ -24174,11 +24324,11 @@ teach(
   'P18-2',
   '粒子在磁场中不断转弯，为什么速度大小可以保持不变？',
   [
-    String.raw`洛伦兹力的磁场分量垂直于瞬时速度，所以不做功。速度垂直匀强磁场时，力的大小 $|q|vB$ 也恒定，粒子做匀速圆周运动。`,
+    String.raw`只考虑磁场力。它总与瞬时速度垂直，不做功，粒子的动能就不变。垂直射入匀强磁场时，力的大小 $|q|vB$ 恒定，方向随速度一起转，恰好充当向心力。`,
     String.raw`令 $|q|vB=\dfrac{mv^2}{r}$ 得 $r=\dfrac{mv}{|q|B}$。周长除以速率得 $T=\dfrac{2\pi m}{|q|B}$，在非相对论近似下周期与速率无关。`,
     '先按电性画初始受力方向，沿此方向取一个半径定位圆心。作圆与边界相交，再选实际运动方向上最早能穿出的点。',
   ],
-  String.raw`粒子半径 $0.30\ \mathrm{m}$，速率 $3\times10^{5}\ \mathrm{m/s}$。转过四分之一圆需时多少？`,
+  String.raw`粒子做圆周运动的轨道半径为 $0.30\ \mathrm{m}$，速率 $3\times10^{5}\ \mathrm{m/s}$。转过四分之一圆需时多少？`,
   String.raw`弧长为 $\dfrac{\pi r}{2}$，除以速率得 $0.5\pi\times10^{-6}\ \mathrm{s}$，约 $1.57\ \mu\mathrm{s}$。`,
   '若速率加倍、入射方向不变，半径和周期怎样变？',
   '同一粒子在同一磁场中垂直入射，半径加倍，圆周长度和速率同比变化，周期不变。'

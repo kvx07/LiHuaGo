@@ -229,9 +229,10 @@ function errorCards(tab) {
     )
 }
 function visibleCards(cards = errorCards(errorTab)) {
-  const { chapter, filter, search } = notebook
+  const { chapter, filter, search, group } = notebook
   const needle = searchKey(search)
   return cards.filter((item) => {
+    if (group && item.q?.s?.id !== group) return false
     if (chapter && item.code !== chapter) return false
     if (filter && (errorTab < 4 ? item.tag : item.kind) !== filter) return false
     if (!needle) return true
@@ -243,6 +244,7 @@ function visibleCards(cards = errorCards(errorTab)) {
         item.kind,
         item.tag,
         item.clue,
+        item.q ? partName(item.q) : '',
         item.task?.setup,
         db.journal[item.key]?.text,
         item.q?.type === 'pick' ? item.q.ans.join(' ') : '',
@@ -307,7 +309,7 @@ function folioQuestion(item, inNotes = false) {
    <p class="folio-stem">${esc(q.text)}</p>
    ${figureFrame(diagram(q), '放大与标注题图')}
    ${choiceList(q, ordered)}
-   ${inNotes ? '' : `<div class="question-go">${action('重新作答', 'retry:' + q.key)}${journalButton(q.key)}</div>${quote}`}
+   ${inNotes ? '' : `<div class="question-go">${action('重新作答', 'retry:' + q.key)}${journalButton(q.key)}${abilityButton(q.s)}</div>${quote}`}
    <details class="folio-check"><summary>${icon('eye', 16)}${focus ? '回看作答与解析' : '核对解析'}${icon('down', 16)}</summary>
       ${workedScenes[q.key] ? solvedGraphic(q, true) : ''}
       ${correctionSheet(q, focus)}
@@ -450,6 +452,7 @@ function paintNotebook() {
   st.key = selected?.key
   const ids = new Set(list.map((i) => i.key))
   for (const k of st.marked) if (!ids.has(k)) st.marked.delete(k)
+  groupNotebook(list)
   practiceButtons(list)
   const container = $('library')
   if (!list.length) {
@@ -521,6 +524,7 @@ function resetNotebook() {
     filter: '',
     search: '',
     chapter: '',
+    group: '',
   })
   notebook.marked.clear()
 }
@@ -539,6 +543,7 @@ pages.errors = (slug) => {
           `<option value="${esc(key)}" ${selected === key ? 'selected' : ''}>${esc(name)}</option>`
       )
       .join('')
+  if (st.group && !entries.some((i) => i.q?.s?.id === st.group)) st.group = ''
   if (!codes.has(st.chapter)) st.chapter = ''
   if (!categories.includes(st.filter)) st.filter = ''
   $('app').innerHTML = `${title('错题本', bookTips[errorTab])}
@@ -558,10 +563,11 @@ pages.errors = (slug) => {
      st.filter
    )}</select>
   </div><div id="bookActions"></div></div>
-  <div id="library"></div>`
+  <div id="queueFilter" hidden></div><div id="library"></div>`
   showNotebookTabs()
   const apply = (key, value) => {
     st[key] = value
+    st.group = ''
     st.page = 0
     st.key = null
     st.marked.clear()

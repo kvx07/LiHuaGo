@@ -41,6 +41,10 @@ BATCH=r"""
     const d=modelDecisions[tag]
     guard(d&&d.labels.length===5&&d.labels.every(Boolean)&&new Set(d.choices).size===3&&d.reasons.every(Boolean),'decisions')
     guard(d.prerequisites.every(id=>id!==tag&&bySkill[id]?.sub===s.sub),'prerequisites '+tag)
+    guard(d.launch.length===3 && d.launch.every(i=>Number.isInteger(i)&&set[i])&&d.launch[0]<4,'missing next question '+tag)
+    const base=d.launch[0], apply=d.launch[1]
+    guard(afterDecision(s,true).q.level===base,'wrong recovery '+tag)
+    if(apply!==4)guard(afterDecision(s,false).q.level===apply,'wrong next '+tag)
     for(const choice of [2,1,0]){
       if(choice===2) jump(decisionRoute(s.id),true)
       else act('newDecision:'+tag)
@@ -57,6 +61,8 @@ BATCH=r"""
       guard(document.documentElement.scrollWidth<=innerWidth+1,'decision width '+width)
       act('decisionNext:'+tag)
       guard(snapshot.pos===1&&select('.decision-recommend')&&snapshot.answers[0]===choice,'score')
+      const goal=afterDecision(s,!!choice).q
+      guard(goal!==s.transfer && select('.decision-recommend [data-act="retry:'+goal.key+'"]'),'early transfer or wrong practice '+tag)
       guard(pendingChecks().some(r=>r.method==='decision'&&r.s===s)===!!choice,'correction')
       if(choice===2){
         jump('errors/checks/'+s.sub,true)

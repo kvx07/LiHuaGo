@@ -210,7 +210,7 @@ function flowPadButton() {
 }
 // The same per-item estimate powers the range preview, the desk and the
 // proposed short set. Use recent unassisted work, with a cold-start estimate.
-const studyBudgets = [0, 5, 10, 20]
+const studyBudgets = [0, 5, 10, 15, 20, 30, 60]
 function studyBudget() {
   return studyBudgets.includes(db.traveler.minutes) ? db.traveler.minutes : 0
 }
@@ -229,6 +229,7 @@ function questionMinutes(q) {
 }
 function nextStudy(tip, minutes = studyBudget()) {
   const s = tip.s
+  if (tip.rebuild && handsModule(s)) return { label: '动手补这一步', act: 'hands:' + s.id, time: 3 }
   if (tip.target) {
     const label = tip.transfer
       ? '做迁移题'
@@ -243,8 +244,24 @@ function nextStudy(tip, minutes = studyBudget()) {
   if (tip.test)
     return { label: '回到真题', act: itemAct(tip.test), time: Math.ceil(tip.test.points / 2) || 3 }
   if (tip.recall) return { label: '回忆原理', act: 'go:lesson/' + s.id + '/recall', time: 2 }
+  if (placementReady(s) && !tripDone(s, 7) && !flowResume(s))
+    return { label: '真题挑战', act: tripWhere(s, 7), time: 3 }
   if (!islandMissions[s.id])
     return { label: '开始练习', act: 'learn:' + s.id, time: questionMinutes(s.qs[0]) }
+  if (tip.foundation && !done(s) && !tip.needs) {
+    const gap = coreGap(tip.foundation)
+    if (gap) return { label: '先补基础题', act: 'retry:' + gap.key, time: questionMinutes(gap) }
+  }
+  if (
+    !tip.finished &&
+    (tip.short || minutes === 5) &&
+    !tip.needs &&
+    !flowResume(s) &&
+    evidence(s)?.decision?.day !== today()
+  )
+    return { label: '先判第一步', act: 'workDecision:' + s.id, time: 1 }
+  if (!tip.finished && !flowResume(s) && ['round2', 'term', 'final'].includes(tip.phase) && tip.own)
+    return { label: '独立试做', act: 'retry:' + tip.own.key, time: questionMinutes(tip.own) }
   const stage = tripNext(s)
   const question = s.qs.find((q) => !won(q)) || s.qs[0]
   const time = [0, 1, 3, 2, 2, 3, questionMinutes(question), 3][stage]

@@ -505,8 +505,8 @@
             2,
             (n) =>
               chip(226 + n * 52, 111, 41, 42, n ? ice : fog) +
-              t(246 + n * 52, 129, n ? '41' : '12', teal, 13) +
-              t(246 + n * 52, 146, n ? 'Nb' : 'Mg', ink, 15)
+              t(246 + n * 52, 126, n ? '41' : '12', teal, 13) +
+              t(246 + n * 52, 147, n ? 'Nb' : 'Mg', ink, 15)
           ) +
           t(270, 177, '镁与铌')
         )
@@ -1825,7 +1825,7 @@
       return (
         t(180, 21, 'A + B ⇌ C + D　　A + C ⇌ E + D') +
         axis(52, 151, 311, 36, '', 'c') +
-        t(44, 156, '0', gray, 13, 'end') +
+        t(47, 162, '0', gray, 13, 'end') +
         t(312, 173, 't/min', gray, 13) +
         dash(137, 151, 137, 39) +
         t(137, 171, '500') +
@@ -2525,7 +2525,7 @@ function flowDrum(x,y,dye,wide=50,tall=66){
       arrow(143,91,217,91,teal,2.3)+label(180,80,'充电',pine,13)+
       arrow(217,121,143,121,rust,2.3)+label(180,142,'放电',brick,13)+
       caption(180,176,'每个化学式单位放出 2Na⁺ 和 2e⁻',pine)+t(180,201,'每转移 2 mol 电子，a 极减轻 46 g',edge,13)
-    return t(180,24,'放电时，盐溶液同时得到阴、阳离子')+
+    return t(180,19,'放电时，盐溶液同时得到阴、阳离子')+
       beaker(109,59,143,97,.8,'water','',false)+strip(84,49,19,108,graphiteTone)+strip(259,49,19,108,'slate')+
       t(90,41,'b · 正极',brick)+t(270,41,'a · 负极',pine)+chlorine(43,99)+t(43,134,'Cl₂')+
       sodiumVacancies(297,76,1,'azure',1)+rep(2,k=>ionPair(162,95+37*k,'Cl⁻',blue)+ionPair(201,95+37*k,'Na⁺',teal)+

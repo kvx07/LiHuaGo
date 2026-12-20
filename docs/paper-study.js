@@ -11,9 +11,12 @@ function validReading(work) {
       Object.hasOwn(pastItems, key) &&
       r &&
       Number.isSafeInteger(r.day) &&
+      (r.walk === undefined || (Number.isInteger(r.walk) && r.walk >= 0 && r.walk <= 30)) &&
       (r.touched === undefined || (Number.isSafeInteger(r.touched) && r.touched >= 0)) &&
       (r.from === undefined ||
-        (r.from && typeof r.from.id === 'string' && [0, 1].includes(r.from.spot) &&
+        (r.from &&
+          typeof r.from.id === 'string' &&
+          [0, 1].includes(r.from.spot) &&
           !!examLinks[r.from.id]?.[key])) &&
       typeof r.draft === 'string' &&
       r.draft.length <= 720 &&
@@ -86,7 +89,7 @@ function workLink(item, here) {
 }
 function unfinishedOriginals(sub = ss()) {
   return Object.entries(db.examWork)
-    .filter(([k, val]) => val.draft?.trim() && k[0] === sub && pastItems[k])
+    .filter(([k, val]) => (val.draft?.trim() || val.walk !== undefined) && k[0] === sub && pastItems[k])
     .sort((a, b) => draftTime(b[1]) - draftTime(a[1]))
     .map(([key]) => pastItems[key])
 }
@@ -127,7 +130,7 @@ function drawItemPage(item) {
   ${title(examLabel(item), itemSummary(item), `<div class="actions">${journalButton(key)}${originalDoor(item)}</div>`)}
   <div class="read-original">
    <section class="surface sheet-task">
-   <small>题意摘要</small>
+   <div class="kit-stem-head"><small>题意摘要</small>${questionKitButton()}</div>
    <h2>${esc(task)}</h2>${examPreview(item, art)}
    ${unscored ? `<p class="sheet-hint">本题仅供研读。${p.extra ? '补充材料不计入考频。' : '题面或参考答案有疑问，核对时请查看下方说明。'}</p>` : ''}
    <div class="sheet-from">${examSource(item)}</div><div id="sheetSource"></div>
@@ -138,14 +141,22 @@ function drawItemPage(item) {
      <label for="firstMove">${p.sub === 'P' ? '选哪个对象和过程？用题干里的条件列出关键关系。' : '找出设问和限制条件，写出反应、守恒关系或判断依据。'}</label>
      <textarea id="firstMove" rows="4" maxlength="720" placeholder="可以只写关键式，也可以先在纸上做。">${esc(state.draft)}</textarea>
      <div class="work-control"><small id="moveCount" role="status"></small>
-      <button type="button" class="text" id="seePrompt">${icon('bulb', 15)}看切入提示</button></div>
-     <p id="moveHint" hidden>${esc(base.lead)}　${esc(notes[base.id].question)}</p>
-     <div class="actions" id="moveCheck"><button type="button" id="openMethod" class="btn primary">对照速解${icon('eye', 16)}</button>
+      <button type="button" class="text" id="seePrompt" aria-expanded="false" aria-controls="moveHint">${icon('bulb', 15)}看切入提示</button></div>
+     <div id="moveHint" hidden><small>从这一步想起</small>
+       <p id="paperCue">${esc(paperCues[key])}</p>
+     <details id="methodCue"><summary>再看一条模型提示 ${icon('down', 15)}</summary><small>${esc(base.name)} · 同类问题的常用思路</small>
+       <p>${esc(modelCoaches[base.id].first)}</p>
+       <p class="cue-limit">${esc(modelCoaches[base.id].boundary || base.lead)}</p></details></div>
+     <div class="actions" id="moveCheck">
+     ${paperShelf.includes(key) ? '<button type="button" id="startWalk" class="btn primary">' + walkLabel() + icon('right', 16) + '</button>' : ''}
+     <button type="button" id="openMethod" class="btn">对照速解${icon('eye', 16)}</button>
      ${state.prior ? '<button type="button" class="text" id="pastMove">看上次作答</button>' : ''}</div>
      <div id="itemNoteSlot">${journalText(key)}</div>
     </article>
     <article class="surface reasoning" id="methodCard" tabindex="-1" hidden>
      <h2>${pixelArt('idea', 29)}对照解题思路</h2>
+     <button type="button" id="finishWalk" class="btn primary" hidden>展开完整速解${icon('eye', 16)}</button>
+     <div id="fullReasoning">
      <p class="reason-method">${esc(method)}</p>
      ${art ? '' : companionArt(item)}
      ${sourceCredit(item)}
@@ -156,9 +167,11 @@ function drawItemPage(item) {
        <div class="actions">${btn('图解原理' + icon('right', 15), 'go:lesson/' + id, 'text')}${btn('练同类题' + icon('right', 15), 'learn:' + id, 'text')}</div></details>`
        })
        .join('')}</div>
-     <div class="move-assess"><p>能独立写出第一步吗？</p>${selfRate('exam', key, db.examStudy[key])}
+     </div><div class="move-assess"><p>能独立写出第一步吗？</p>${selfRate('exam', key, db.examStudy[key])}
      <small id="moveReview"></small></div>
-     <div class="actions"><button type="button" id="noteMove" class="text">${icon('pen', 15)}整理成笔记</button>
+     <div class="actions">
+     ${btn(icon('book', 15) + '回看原理', 'go:lesson/' + base.id, 'text', 'id="walkLesson" hidden')}
+     <button type="button" id="noteMove" class="text">${icon('pen', 15)}整理成笔记</button>
      <button type="button" id="writeAgain" class="text muted">${icon('repeat', 15)}合上再写</button></div>
     </article>
    </div>
@@ -177,7 +190,27 @@ function drawItemPage(item) {
     $('moveCount').textContent =
       field.value.length + ' / 720' + (state.draft && storageOK ? '　已存本机' : '')
   }
+  function walkLabel() {
+    return state.walk === undefined ? '分步核对' : state.walk ? '继续第 ' + state.walk + ' 步' : '继续读图'
+  }
+  function saveWalk(i) {
+    if (i === undefined && state.walk === undefined) return
+    if (i === undefined) delete state.walk
+    else state.walk = i
+    state.day = today()
+    state.touched = Date.now()
+    if (!state.draft && !state.prior && state.walk === undefined) delete db.examWork[key]
+    else db.examWork[key] = state
+    save()
+  }
+  readingOriginal.changePart = (i) => {
+    if ($('fullReasoning').hidden) saveWalk(i)
+  }
   function writeDraft() {
+    if (state.walk !== undefined) {
+      delete state.walk
+      if ($('startWalk')) $('startWalk').innerHTML = walkLabel() + icon('right', 16)
+    }
     state.day = today()
     state.draft = field.value
     state.touched = Date.now()
@@ -195,39 +228,60 @@ function drawItemPage(item) {
   $('seePrompt').onclick = (e) => {
     const hint = $('moveHint')
     hint.hidden = !hint.hidden
-    if (!hint.hidden) flowHelp()
+    if (hint.hidden) $('methodCue').open = false
+    else flowHelp()
     e.currentTarget.setAttribute('aria-expanded', String(!hint.hidden))
     e.currentTarget.innerHTML = icon('bulb', 15) + (hint.hidden ? '看切入提示' : '收起提示')
   }
-  $('openMethod').onclick = () => {
+  if ($('startWalk')) $('startWalk').onclick = () => compareAnswer(true)
+  $('openMethod').onclick = () => compareAnswer(false)
+  $('finishWalk').onclick = () => {
+    saveWalk()
+    $('finishWalk').hidden = $('walkLesson').hidden = true
+    $('fullReasoning').hidden = false
+    extra.hidden = false
+    check.querySelector('.move-assess').hidden = false
+    $('fullReasoning').querySelector('.reason-method').setAttribute('tabindex', '-1')
+    $('fullReasoning').querySelector('.reason-method').focus({ preventScroll: true })
+    $('fullReasoning').scrollIntoView({ block: 'nearest' })
+  }
+  function compareAnswer(guided) {
     flowHelp()
+    if (guided && state.walk !== undefined && !field.value) field.value = state.prior
     if (field.value.trim()) {
       state.prior = field.value
       state.draft = ''
       delete state.from
       state.day = today()
       db.examWork[key] = state
-      save()
+      if (!guided) save()
     }
-    showMethod()
+    saveWalk(guided ? (state.walk ?? 1) : undefined)
+    showMethod(guided)
   }
   // Returning from a lesson may redisplay an already opened solution.
   // Never resubmit it or overwrite a more recent draft from another tab.
   readingOriginal.reopen = () => {
     if (state.draft || flowOrigin()) return
     field.value = state.prior
-    showMethod()
+    showMethod(state.walk !== undefined)
     if (field.value) $('moveCount').textContent = '上次作答'
   }
-  function showMethod() {
+  function showMethod(guided = false) {
+    $('moveHint').hidden = true
+    $('finishWalk').hidden = !guided
+    $('walkLesson').hidden = !guided || !!flowOrigin()
+    $('fullReasoning').hidden = guided
+    check.querySelector('.move-assess').hidden = guided
     $('moveCount').textContent = field.value.trim() ? '本次作答' : '纸上或口头作答'
     $('moveCheck').hidden = true
     $('seePrompt').hidden = true
     field.readOnly = true
     field.hidden = !field.value
     if (paperShelf.includes(key) && !check.querySelector('.worked-figure, .paper-wait'))
-      check.querySelector('.reason-method').insertAdjacentHTML('beforebegin', examWalk(item))
-    extra.hidden = check.hidden = false
+      $('finishWalk').insertAdjacentHTML('beforebegin', examWalk(item, true, guided ? state.walk : undefined))
+    extra.hidden = guided
+    check.hidden = false
     check.focus({ preventScroll: true })
     check.scrollIntoView({ block: 'nearest' })
     updateMoveReview(key)
@@ -240,6 +294,8 @@ function drawItemPage(item) {
   $('writeAgain').onclick = () => {
     field.value = ''
     check.querySelector('.worked-figure, .paper-wait')?.remove()
+    if ($('startWalk')) $('startWalk').innerHTML = '分步核对' + icon('right', 16)
+    $('methodCue').open = false
     $('moveHint').hidden = check.hidden = extra.hidden = true
     $('moveCheck').hidden = $('seePrompt').hidden = field.readOnly = field.hidden = false
     $('seePrompt').innerHTML = icon('bulb', 15) + '看切入提示'

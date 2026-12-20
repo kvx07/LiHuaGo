@@ -206,7 +206,7 @@ function savedPapers(query) {
     index = Math.max(0, Math.min(examView.cursor, Math.ceil(matches.length / n) - 1))
   const controls = pager(matches.length, index, n, 'searchPage')
   const recent = drafts.length
-    ? `<details class="surface sheet-drafts study-drafts"><summary>未核对的第一步 · ${drafts.length}${icon('down', 15)}</summary>${drafts.map((it) => btn(`<div><b>${esc(examLabel(it))}</b><small>${esc(it.task)}</small></div>${icon('right', 15)}`, itemAct(it), 'reportrow')).join('')}</details>`
+    ? `<details class="surface sheet-drafts study-drafts"><summary>继续研读 · ${drafts.length}${icon('down', 15)}</summary>${drafts.map((it) => btn(`<div><b>${esc(examLabel(it))}</b><small>${esc(it.task)}</small></div>${icon('right', 15)}`, itemAct(it), 'reportrow')).join('')}</details>`
     : ''
   return (
     recent +

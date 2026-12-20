@@ -3,7 +3,7 @@ import os
 import sys
 from collections import Counter
 from playwright.sync_api import sync_playwright
-from exercise_all import BASE, local
+from exercise_all import load_all_diagrams, BASE, local
 
 INVENTORY = r"""()=>{
   window.figIndex=new Map()
@@ -27,7 +27,7 @@ INVENTORY = r"""()=>{
   return [...figIndex.keys()]
 }"""
 
-LAYOUT = r"""async ([width,ids])=>{
+LAYOUT = r"""async ([width,ids,strict=false])=>{
  const area=document.createElement('div')
  area.className='layout-audit'
  area.style.cssText='width:'+width+'px;position:absolute;left:0;top:0;z-index:1000'
@@ -59,11 +59,11 @@ LAYOUT = r"""async ([width,ids])=>{
     const text=Array.from(svg.querySelectorAll('text')).filter(e=>e.textContent.trim()).map(e=>[e.textContent,e.getBoundingClientRect()])
     for(const [idx,[msg,a]] of text.entries()){
       const loss=Math.max(box.left-a.left,a.right-box.right,box.top-a.top,a.bottom-box.bottom)/k
-      if(loss>0.6)fail('clipped',msg,+loss.toFixed(1))
+      if(loss>(strict?0.54:0.6))fail('clipped',msg,+loss.toFixed(1))
       for(const [other,b] of text.slice(0,idx)){
         const dx=(Math.min(a.right,b.right)-Math.max(a.left,b.left))/k
         const dy=(Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top))/k
-        if(dx>1.1&&dy>2.35&&dy*k/Math.min(a.height,b.height)>.18)fail('overlap',other,msg,+dx.toFixed(1),+dy.toFixed(1))
+        if(dx>1.1&&(strict?dy>1.7:dy>2.35&&dy*k/Math.min(a.height,b.height)>.18))fail('overlap',other,msg,+dx.toFixed(1),+dy.toFixed(1))
       }
     }
     const bb=svg.getBBox()
@@ -86,15 +86,22 @@ def run(browser, url):
     errors = []
     page.on("pageerror", lambda exc: errors.append(str(exc)))
     page.goto(url, wait_until="load", timeout=70000)
+    load_all_diagrams(page)
     keys = page.evaluate(INVENTORY)
     print('figure inventory', len(keys), flush=True)
-    assert len(keys) >= 2039, len(keys)
+    originals = [key for key in keys if key.startswith('exam/')]
+    assert len(originals) >= 3 * 3343 and len(keys) > len(originals), (len(keys),len(originals))
     bad = set()
-    for width in (300, 480):
+    # Enlarged paper plates sometimes have tight labels that don't quite
+    # overlap at phone scale. Use a smaller tolerance at high scale in night mode.
+    for width, group, strict in [(300, keys, False), (480, keys, False), (540, originals, True)]:
+        if strict:
+            page.emulate_media(color_scheme='dark')
+            page.evaluate("setShore('night')")
         count = Counter()
-        for offset in range(0, len(keys), 84):
-            batch = keys[offset:offset + 84]
-            result = page.evaluate(LAYOUT, [width, batch])
+        for offset in range(0, len(group), 84):
+            batch = group[offset:offset + 84]
+            result = page.evaluate(LAYOUT, [width, batch, strict])
             count.update(result['measure'])
             for problem in result['faults']:
                 key = str(problem[:4])

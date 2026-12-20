@@ -98,6 +98,14 @@ def operations(page):
     assert not btn('tip').is_visible()
     assert not btn('message').is_visible()
     assert not btn('reel').is_visible()
+    # A device preference can change while the same operation is open.
+    # The toggle must become available again without resetting the answer.
+    original = btn('setting').input_value()
+    page.emulate_media(reduced_motion='no-preference')
+    btn('motion').wait_for(state='visible')
+    page.emulate_media(reduced_motion='reduce')
+    btn('motion').wait_for(state='hidden')
+    assert btn('setting').input_value() == original
     page.evaluate(LAYOUT)
     assert page.evaluate(SWEEP, 0) == [12]
     assert not page.evaluate(STATE + '.operation')

@@ -243,6 +243,7 @@ function promptView(run, q) {
     label(q) +
     '</div>' +
     '<div class="flex marking">' +
+    questionKitButton() +
     padButton(q) +
     star(q) +
     '</div></div><h2 class="stem">' +

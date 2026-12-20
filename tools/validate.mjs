@@ -132,12 +132,17 @@ for(const p of [...papers,...fieldExamples.map(it=>it.p)]){
    }
    assert(Number.isInteger(it.num)&&it.num>0 && (it.points>0 || (p.extra && it.points===null)) && [1,2,3].includes(it.level),key)
    assert(textOK(it.task) && textOK(it.method) && it.method.length>=14,key+' incomplete')
+   const cue=paperCues[key]
+   assert(textOK(cue) && cue!==it.task && cue!==it.method && cue===cue.trim(),key+' first move')
+   assert(!/(?:正确选项|故选|答案[是为]|[应故]选择? *[ABCD]|[ABCD] *项?[正确错误]{2}|[。；] *选 *[ABCD])/.test(cue),key+' answer in prompt')
    assert(it.ids.length && new Set(it.ids).size===it.ids.length && it.ids.every(id=>bySkill[id].sub===p.sub),key)
    assert(!questionSet.has(key) && !statements.has(it.task),key+' duplicate')
    questionSet.add(key)
    statements.add(it.task)
  }
 }
+assert.equal(Object.keys(paperCues).length,questionSet.size,'unused paper cues')
+assert.equal(new Set(Object.values(paperCues)).size,questionSet.size,'duplicate first move')
 for(const [id,table] of Object.entries(chemistryLedger)){
  table.forEach((row,i)=>{if(row)assert(questionSet.has(id+'-'+i),id+'-'+i+' 未引用的化学图源')})
 }

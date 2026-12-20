@@ -782,3 +782,133 @@
     display: none;
   }
 }
+
+.read-tools,
+.reason-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 12px;
+  margin: 0 0 10px;
+}
+.read-tools .text,
+.reason-controls .text {
+  min-height: 38px;
+  gap: 5px;
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+.read-tools .text[aria-pressed='true'] {
+  color: var(--muted);
+}
+.read-tools .text:hover,
+.reason-controls .text:hover {
+  color: var(--accent);
+}
+.read-tools {
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 4px;
+  margin-bottom: 15px;
+}
+#proofLines li[aria-current='step']::before {
+  background: var(--accent);
+  color: var(--card, white);
+}
+#proofLines li[aria-current='step'] {
+  margin-bottom: 0;
+}
+#afterProof {
+  scroll-margin-top: 150px;
+}
+.reason-controls {
+  margin: 14px 0 0;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+  gap: 5px;
+}
+.reason-controls .btn {
+  min-height: 41px;
+  font-size: 0.9rem;
+  padding: 6px 11px;
+}
+.reason-controls .text:disabled {
+  color: var(--muted);
+  opacity: 0.55;
+}
+#reasonStatus {
+  font:
+    500 0.8rem/1.6 system-ui,
+    sans-serif;
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+}
+.prior-card {
+  padding: 8px 0;
+  border-bottom: 1px solid var(--line);
+  line-height: 1.75;
+  font-size: 1rem;
+}
+.prior-card summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 42px;
+  font-weight: 600;
+}
+.prior-card summary svg {
+  flex: none;
+}
+.prior-card summary > svg:last-child {
+  margin-left: auto;
+}
+.prior-card[open] summary > svg:last-child {
+  transform: rotate(180deg);
+}
+.prior-card small {
+  display: block;
+  color: var(--warm);
+  font-size: 0.8rem;
+}
+.prior-card p {
+  margin: 10px 0;
+}
+.prior-card strong {
+  display: block;
+  background: var(--paper);
+  border-radius: 8px;
+  padding: 10px 12px;
+  font-weight: 500;
+}
+.prior-card .text {
+  gap: 5px;
+  min-height: 40px;
+}
+
+.prior-intro {
+  line-height: 1.85;
+}
+.prior-intro h3 {
+  margin: 12px 0 0;
+  font-size: 1.13rem;
+}
+.prior-intro p {
+  margin: 9px 0;
+}
+.prior-intro div {
+  background: var(--paper);
+  padding: 14px 17px;
+  border-radius: 8px;
+  margin-top: 16px;
+}
+.prior-intro b,
+.prior-intro summary {
+  font-size: 0.9rem;
+  color: var(--accent);
+}
+.prior-intro summary {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+}

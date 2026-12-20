@@ -152,7 +152,7 @@ handlers.flipStudy = (id, el) => {
   document.title = (showRecall ? '自测' : plainMath(bySkill[id].name)) + ' · 理化岛'
   if (showRecall) {
     $('flash').innerHTML = flashQuestion(bySkill[id])
-    $('recallWrite').value = ''
+    $('recallWrite').value = db.scratch[id]?.recallWrite || ''
   }
   window.scrollTo(0, 0)
 }
@@ -221,7 +221,7 @@ function workedExample(s, n) {
       <p>${esc(n.example)}</p>
       <details class="attempt-steps"><summary>${icon('pen', 15)}写下第一步${icon('down', 15)}</summary>
         <label><span class="muted">先找已知条件，试着写出第一条关系。</span>
-        <textarea id="working" maxlength="600" rows="2" placeholder="在这里试算，离开本页前可存入笔记"></textarea></label>
+        <textarea id="working" maxlength="600" rows="2" placeholder="草稿随输入保存在本机，也可存入笔记"></textarea></label>
         <div class="save-draft">${btn(icon('note', 15) + '存入笔记', 'keepExample:' + s.id, 'text')}</div></details>
       <details class="solution"><summary>${icon('eye', 16)}核对解题过程${icon('down', 15)}</summary>
         <p>${esc(n.solution)}</p></details>
@@ -235,9 +235,10 @@ pages.lesson = (id) => {
   const a = topicStats[id]
   const origin = flowOrigin()
   const source = lessonMaterial(id)
-  const back = origin && origin.kind !== 'lesson'
-    ? flowReturn(origin)
-    : source && { label: source.label, act: 'backToMaterial' }
+  const back =
+    origin && origin.kind !== 'lesson'
+      ? flowReturn(origin)
+      : source && { label: source.label, act: 'backToMaterial' }
   $('app').innerHTML = `
     <div class="lessontrail">
       ${btn(icon('back', 16) + esc(back?.label || s.ch.book + ' · ' + s.ch.title), back?.act || 'go:course/' + s.code, 'text muted', 'id="readerBack"')}
@@ -248,7 +249,7 @@ pages.lesson = (id) => {
     <div id="preview">
       <div class="reader-head">
         ${pixelArt(s.code, 52)}
-        <div><h1>${esc(s.name)}</h1><p>${esc(s.lead)}</p></div>${journalButton(s.id)}
+        <div><h1>${esc(s.name)}</h1><p>${esc(s.lead)}</p></div><span class="lesson-tools">${abilityButton(s)}${journalButton(s.id)}</span>
       </div>
       <div id="noteSlot">${journalText(id)}</div>
       ${readingBar(s)}
@@ -256,9 +257,9 @@ pages.lesson = (id) => {
         <h2 class="inquiry">${esc(n.question)}</h2>
         <div class="insight-grid">
           <div class="teachingfig">${figureFrame(teachingVisual(s), '放大图解并标注')}</div>
-          <div class="reasoning"><ol class="derivation">${n.steps.map((v) => '<li>' + esc(v) + '</li>').join('')}</ol></div>
+          <div class="reasoning">${readingTools(s)}<ol class="derivation" id="proofLines">${n.steps.map((v) => '<li>' + esc(v) + '</li>').join('')}</ol>${reasonControls(s)}</div>
         </div>
-        ${lessonMethod(s)}
+        <div id="afterProof">${lessonMethod(s)}</div>
 
       </article>
       ${guideDoor(s)}
@@ -282,10 +283,19 @@ pages.lesson = (id) => {
         </aside>
       </div>
     </div>`
+  lessonScratch(s)
+  restoreReasoning(s, args[1])
   if (changes[id]) mountProbe($('probeBody'), id)
   const focus = args[1]
+  if (focus === 'peer') {
+    const el = document.querySelector('.peer-question')
+    el.open = true
+    requestAnimationFrame(() => {
+      if (el.isConnected) el.scrollIntoView({ block: 'center' })
+    })
+  }
   if (focus === 'recall') $('unmask').click()
-  if (['trial', 'worked', 'paperPiece'].includes(focus)) {
+  if (['insight', 'trial', 'worked', 'paperPiece'].includes(focus)) {
     const el = document.querySelector('[data-act="readPart:' + focus + '"]')
     requestAnimationFrame(() => {
       if (el?.isConnected) el.click()
@@ -331,3 +341,88 @@ pages.lesson = (id) => {
   addEventListener('scroll', queue, { passive: true })
   addEventListener('resize', queue)
 })()
+// The illustration stays independent: many views contrast two cases or
+// conditions, so their indices need not correspond to the lines of the proof.
+function readingTools(s) {
+  const review = learningLinks(s)
+  return `<div class="read-tools">
+    ${btn(icon('layers', 16) + '逐步推导', 'reasonStart:' + s.id, 'text', 'id="reasonStart" aria-controls="proofLines afterProof" aria-pressed="false"')}
+    ${review.length || entryFoundations[s.id] ? btn(icon('book', 16) + '回顾基础', 'priorMethod:' + s.id, 'text') : ''}
+  </div>`
+}
+function reasonControls(s) {
+  return `<div id="reasonControls" class="reason-controls" hidden>
+   ${btn(icon('back', 15) + '上一步', 'reasonStep:' + s.id + ':-1', 'text', 'id="reasonPrev" aria-controls="proofLines"')}
+   <span role="status" id="reasonStatus"></span>
+   ${btn('下一步' + icon('arrow', 15), 'reasonStep:' + s.id + ':1', 'btn', 'id="reasonNext" aria-controls="proofLines afterProof"')}
+   </div>`
+}
+function readReasoning(s, count, active) {
+  const lines = $('proofLines').children
+  const all = lines.length
+  const step = Math.max(0, Math.min(all, count))
+  for (let i = 0; i < all; i++) {
+    lines[i].hidden = !!step && i >= step
+    if (i === step - 1) lines[i].setAttribute('aria-current', 'step')
+    else lines[i].removeAttribute('aria-current')
+  }
+  $('reasonStart').setAttribute('aria-pressed', !!step)
+  $('reasonStart').innerHTML = icon('layers', 16) + (step ? '完整推导' : '逐步推导')
+  $('reasonControls').hidden = !step
+  $('afterProof').hidden = !!step && step !== all
+  $('reasonStatus').textContent = step ? `第 ${step} / ${all} 步` : ''
+  $('reasonNext').innerHTML = (step === all ? '看方法' : '下一步') + icon('arrow', 15)
+  $('reasonPrev').disabled = step < 2
+  if (active) {
+    readDraft(s, 'step', step)
+    if (step) {
+      if (document.activeElement === $('reasonPrev') && step === 1)
+        $('reasonNext').focus({ preventScroll: true })
+      const node = lines[step - 1]
+      const rect = node.getBoundingClientRect()
+      if (rect.top < 130 || rect.bottom > innerHeight - 50) node.scrollIntoView({ block: 'center' })
+    }
+  }
+}
+function restoreReasoning(s, focus) {
+  const d = db.scratch[s.id]
+  if (d?.view) {
+    const holder = $('insight').querySelector('.field-lesson')
+    const b = holder?.querySelectorAll('.field-switch button')[d.view]
+    if (b) handlers.field(s.id, d.view, b)
+  }
+  if (focus === 'peer' && d?.step) readDraft(s, 'step', 0)
+  else if (d?.step) readReasoning(s, d.step, false)
+}
+handlers.reasonStart = (id) => readReasoning(bySkill[id], $('reasonControls').hidden ? 1 : 0, true)
+handlers.reasonStep = (id, delta) => {
+  const s = bySkill[id]
+  const next = (db.scratch[id]?.step || 0) + Number(delta)
+  if (next < 1) return
+  if (next > notes[id].steps.length) {
+    readReasoning(s, 0, true)
+    const method = $('afterProof')
+    method.tabIndex = -1
+    method.focus({ preventScroll: true })
+    method.scrollIntoView({ block: 'start' })
+  } else readReasoning(s, next, true)
+}
+handlers.priorMethod = (id) => {
+  const links = learningLinks(bySkill[id]).sort((a, b) => Number(!!coreGap(b)) - Number(!!coreGap(a)))
+  const link = (a) => `<details class="prior-card"${a === links[0] ? ' open' : ''}><summary>
+      ${pixelArt(a.code, 26)}<span>${esc(a.name)}${coreGap(a) ? '<small>建议先复习</small>' : ''}</span>${icon('down', 16)}
+    </summary><p>${esc(a.why)}</p><strong>${esc(a.rule)}</strong><p>${esc(a.trap)}</p>
+    ${btn('完整讲解' + icon('right', 15), 'go:lesson/' + a.id, 'text')}</details>`
+  const intro = entryFoundations[id]
+  const basics = intro
+    ? `<article class="prior-intro"><h3>${esc(intro[0])}</h3><p>${esc(intro[1])}</p><div><b>试着想一想</b><p>${esc(intro[2])}</p>
+  <details><summary>${icon('eye', 16)}核对想法</summary><p>${esc(intro[3])}</p></details></div></article>`
+    : ''
+  pop(
+    '回顾基础',
+    basics +
+      links.map(link).join('') +
+      `<div class="actions">${btn('继续推导', 'close', 'btn primary')}</div>`
+  )
+  islandMath.typeset($('modal'))
+}

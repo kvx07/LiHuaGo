@@ -81,7 +81,7 @@ function foundations(s) {
   let parent = bySkill[lessonBefore[s.id]],
     depth = 0,
     first
-  while (parent && !parent.qs.slice(0, 2).every(won)) {
+  while (parent && !basicsReady(parent)) {
     first = parent
     depth++
     parent = bySkill[lessonBefore[parent.id]]
@@ -105,9 +105,14 @@ function topicEvidence(list, sub = ss(), scope) {
     if (visibleExam(item, ids) && !mistakes.has(item.ids[0])) mistakes.set(item.ids[0], item)
   return { checks, mistakes }
 }
-function lessonPlan(sub = ss(), scope = currentScope(sub)) {
+function lessonPlan(
+  sub = ss(),
+  scope = currentScope(sub),
+  { phase = goalPhase(sub), minutes = studyBudget() } = {}
+) {
   const list = rangeSkills(sub, scope)
   const ids = new Set(list.map((s) => s.id))
+  const context = planFactors(sub, ids, phase, minutes)
   const selected = schoolFocus(sub, scope)
   const { checks, mistakes } = topicEvidence(list, sub, scope)
   const last = bySkill[db.last[sub]]
@@ -240,6 +245,7 @@ function lessonPlan(sub = ss(), scope = currentScope(sub)) {
         : '从本章的概念和基本方法开始。'
     )
   })
+  for (const row of entries) personalizePlan(row, context)
   entries.sort(
     (a, b) =>
       a.tier - b.tier ||
@@ -247,6 +253,7 @@ function lessonPlan(sub = ss(), scope = currentScope(sub)) {
       (a.order ?? 0) - (b.order ?? 0) ||
       b.dueCount - a.dueCount ||
       a.steps - b.steps ||
+      b.gain - a.gain ||
       b.when - a.when ||
       byFocus(a.s, b.s) ||
       a.s.id.localeCompare(b.s.id)
@@ -291,7 +298,7 @@ function whyLesson(id) {
      <p>${esc(tip.detail)}</p>
      <small>${esc(studyOffer(tip))}。时间按题型和最近的独立作答估算，可随时保存进度。</small>
      ${tip.needs ? btn(icon('book', 16) + '先看「' + esc(tip.needs.name) + '」', 'go:lesson/' + tip.needs.id, 'text') : ''}
-     ${sample}
+     ${abilityButton(s)}${sample}
      <div class="why-range">
        <small>学习范围</small>
        ${btn(esc(rangeName(ss(), currentScope())) + icon('down', 15), 'range', 'text')}

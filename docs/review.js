@@ -285,7 +285,7 @@ handlers.targeted = (id) => {
   ${probe ? btn('重辨条件' + icon('right', 15), 'targetCheck:' + id, 'text') : ''}
   ${recent.map((q) => btn(`<div><b>${stages[q.level] || '迁移'}　·　${label(q)}</b><small>${missed(q) ? '待订正' : '用过提示'}</small></div><span>重做</span>${icon('right', 16)}`, 'retry:' + q.key, 'reportrow')).join('')}
   <div class="actions">${action(concept ? '回忆原理' : '重看讲解', 'go:lesson/' + s.id + (concept ? '/recall' : ''))}
-  ${recent.length > 1 ? btn('重练 ' + recent.length + ' 题', 'retryTopic:' + id, 'btn') : btn('四阶训练', 'learn:' + s.id, 'btn')}</div>
+  ${recent.length > 1 ? btn('重练 ' + recent.length + ' 题', 'retryTopic:' + id, 'btn') : btn('四阶训练', 'learn:' + s.id, 'btn')}${abilityButton(s)}</div>
  </div>`
   )
 }
@@ -379,11 +379,13 @@ handlers.atlas = (code) => {
    )}</div><div class="actions">${action('本章测试', 'chapter:' + code)}${btn('本章速记', 'memorize:' + code, 'btn')}</div>`
   )
 }
-pages.review = () => {
+pages.review = (sub, detail, key) => {
+  if (detail === 'story' && sub === ss() && key) return episodePage(key)
   const queue = weekQueue()
   $('app').innerHTML = `
    ${title('复习计划', '', `<div class="actions">${btn('范围 · ' + esc(rangeName(ss(), currentScope())) + icon('down', 14), 'range', 'text muted')}${btn(icon('time', 16) + '训练记录', 'report', 'btn')}</div>`)}
    <div class="surface revision-head">${todayReview(queue)}${upcomingPanel(queue)}</div>
+   ${episodeShelf(ss())}
    ${sheetDoor()}
    <div class="revision-columns"><div>${weakChapterPanel()}
    <section class="paper-picker">${cardsHeader('按进度组卷', 'go:log/' + ss() + '/daily', '今日短练')}

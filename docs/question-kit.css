@@ -1,0 +1,157 @@
+.kit-entry.text {
+  gap: 4px;
+  font-size: 13px;
+  min-height: 34px;
+}
+.kit-menu small,
+.quick-before small {
+  display: block;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.65;
+}
+.kit-menu > small {
+  margin-bottom: 14px;
+}
+.kit-option {
+  display: grid;
+  align-items: center;
+  text-align: left;
+  gap: 12px;
+  grid-template-columns: 22px minmax(0, 1fr) 18px;
+  width: 100%;
+  padding: 15px 2px;
+  border: none;
+  border-top: 1px solid var(--line);
+  border-radius: 0;
+  background: none;
+}
+.kit-option svg,
+.kit-option b {
+  color: var(--accent);
+}
+.kit-option:hover {
+  background: var(--paper);
+}
+.kit-report {
+  border-top: 1px solid var(--line);
+  padding-top: 10px;
+}
+.kit-report .issue-link {
+  gap: 6px;
+}
+.kit-report small {
+  font-size: 13px;
+}
+.quick-study .concept {
+  line-height: 1.8;
+}
+.quick-study h3,
+.quick-before summary {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.quick-study .formula {
+  padding: 10px 12px;
+  overflow-wrap: anywhere;
+}
+.quick-study details {
+  margin: 6px 0 10px;
+  border-top: 1px solid var(--line);
+}
+.quick-before summary {
+  color: var(--accent);
+  font-weight: 550;
+  justify-content: space-between;
+  min-height: 46px;
+}
+.quick-study > .actions {
+  margin-top: 15px;
+}
+.kit-stem-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.kit-stem-head .kit-entry {
+  flex-shrink: 0;
+}
+#app .stem-pinned {
+  position: sticky;
+  top: 0;
+  z-index: 7;
+  margin-top: 0;
+  margin-bottom: 12px;
+  background: var(--card);
+  max-height: calc(100dvh - 26px);
+  overflow: auto;
+  scrollbar-width: thin;
+  align-self: start;
+  border-bottom: 2px solid var(--accent);
+}
+#app :is(h3, h1).stem-pinned {
+  padding-bottom: 8px;
+  max-height: 34vh;
+  max-height: 34dvh;
+}
+#app .release-pin {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  float: right;
+  color: var(--accent);
+  font: 500 13px/1.5 sans-serif;
+  min-height: 32px;
+  padding: 5px 7px;
+  background: var(--light);
+  margin: 0 0 4px 6px;
+  border-radius: 6px;
+}
+#app section > .release-pin,
+#app div > .release-pin {
+  float: none;
+  margin-left: auto;
+}
+@media (max-width: 900px) {
+  #app .stem-pinned {
+    max-height: 40vh;
+    max-height: 40dvh;
+  }
+  .kit-entry.text span {
+    font-size: 12px;
+  }
+  .kit-entry.text {
+    justify-content: center;
+    min-width: 32px;
+  }
+}
+@media (max-width: 359px) {
+  .kit-entry.text span {
+    display: none;
+  }
+}
+@media (max-width: 420px) {
+  .quest-tutor .quest-type {
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+  .quest-tutor .quest-type small {
+    max-width: 100%;
+  }
+  .sheet-heading {
+    flex-wrap: wrap;
+  }
+}
+@media print {
+  #app .stem-pinned {
+    position: static;
+    overflow: visible;
+    max-height: none;
+  }
+  .kit-entry,
+  #app .release-pin {
+    display: none;
+  }
+}

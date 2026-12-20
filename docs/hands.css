@@ -1,0 +1,19 @@
+#modal.hands-panel {
+  width: min(760px, calc(100% - 24px));
+}
+#handsLab {
+  max-width: 100%;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+#handsLab svg {
+  max-width: 100%;
+}
+button.hand-button {
+  white-space: normal;
+  text-align: left;
+  gap: 6px;
+}
+#questPage > .hand-button {
+  margin-top: 12px;
+}

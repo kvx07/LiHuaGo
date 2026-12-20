@@ -61,7 +61,9 @@ def run(browser):
     js = page.evaluate
     page.goto(BASE + '#/item/' + ids[0][0] + '/' + quote(ids[0]), wait_until='domcontentloaded', timeout=90000)
     page.wait_for_selector('#firstMove')
-    page.wait_for_function("()=>document.querySelectorAll('script[src*=\"dist-site/paper-\"]').length>=5")
+    page.wait_for_function("()=>document.querySelectorAll('script[src*=\"dist-site/paper-\"]').length===1")
+    assert list(missing)==[packs[0]['name']], 'loading an unrelated pack'
+    js('keys=>keys.slice(1).forEach(k=>paperShelf.slot(pastItems[k],"question"))',ids)
     # Chromium may park the last request behind a connection slot.
     for _ in range(300):
         if len(missing) == len(packs):
@@ -72,6 +74,10 @@ def run(browser):
     field = page.locator('#firstMove')
     field.fill('先读出题设给出的量')
     assert not page.locator('.worked-figure').count()
+    page.locator('#seePrompt').click()
+    assert js("$('paperCue').textContent===paperCues[readingOriginal.key] && !$('methodCue').open && $('methodCard').hidden")
+    page.locator('#seePrompt').click()
+    field.focus()
     local(take(0))
     page.wait_for_selector('.exam-preview .artboard button.enlarge')
     assert field.input_value() == '先读出题设给出的量'
@@ -118,9 +124,19 @@ def run(browser):
     page.locator('.examitem summary').click()
     page.wait_for_function("()=>!document.querySelector('.examitem details .worked-figure')")
     go(4)
+    field.fill('动手前先写一步')
+    page.locator('#startWalk').click()
+    assert js("$('fullReasoning').hidden && document.querySelector('.paper-outlets').hidden")
+    local(take(4))
+    page.wait_for_selector('.guide-plate[data-part="1"]')
+    assert js("db.examWork[readingOriginal.key].walk===1 && $('firstMove').value==='动手前先写一步'")
+    page.locator('[data-act="paperPart:2"]').click()
+    assert js("$('fullReasoning').hidden && db.examWork[readingOriginal.key].walk===2")
+    page.locator('#finishWalk').click()
+    assert js("!$('fullReasoning').hidden && !document.querySelector('.paper-outlets').hidden")
     js("jump('home',true)")
     saved = js("JSON.stringify(db)")
-    for i in range(4, len(packs)):
+    for i in range(5, len(packs)):
         local(take(i))
     page.wait_for_load_state('load')
     assert js("route==='home' && !$('modal').open && !document.querySelector('.paper-wait')")

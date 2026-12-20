@@ -150,7 +150,7 @@ function firstSteps(which) {
     <div class="decision-track" aria-hidden="true">${history}</div>
     <article class="surface decision-question">
       <div class="decision-lesson">${pixelArt(s.code, 38)}
-      <div><small>${subjects[sub]} · ${esc(s.ch.title)}</small><strong>先选思路，暂时不用算</strong></div></div>
+      <div><small>${subjects[sub]} · ${esc(s.ch.title)}</small><strong>先选思路，暂时不用算</strong></div>${questionKitButton()}</div>
       <h1 id="decisionPrompt" tabindex="-1">${esc(task.prompt)}</h1>
       ${probeOptions(task, d.order)}
       <div id="decisionAnswer" tabindex="-1"></div>
@@ -166,7 +166,7 @@ function firstSteps(which) {
         ${btn('看原理图' + icon('down', 14), 'decisionDiagram', 'text', 'aria-expanded="false" aria-controls="decisionDiagram"')}</div>
         <section id="decisionDiagram" hidden><b>${esc(s.name)} · 同类情境示例</b>
         ${figureFrame(teachingVisual(s), '放大原理图')}<p>${esc(modelCoaches[s.id].first)}</p>
-        ${btn('回看推导', 'go:lesson/' + s.id, 'text')}</section>`
+        ${btn('回看推导', 'go:lesson/' + s.id, 'text')}${handsButton(s)}</section>${which ? sessionCue(s) : ''}`
   }
   if (solved) show()
   else
@@ -206,18 +206,44 @@ handlers.newDecision = (key) => {
   save()
   jump(decisionRoute(key))
 }
+// Follow the condition the student just considered. Never unlock a delayed
+// transfer just because they recognised the method in a multiple-choice prompt.
+function afterDecision(s, missedStart) {
+  const [recover, apply, extend] = modelDecisions[s.id].launch
+  const items = [...s.qs, s.transfer]
+  const order = missedStart ? [recover, apply, extend] : [apply, extend, recover]
+  const targets = [...new Set(order)].map((i) => items[i]).filter((q) => q && canTarget(s, q))
+  const q = targets.find((q) => !won(q) || due(q)) || targets[0]
+  const reason = missedStart
+    ? '先补刚才漏掉的条件'
+    : missed(q)
+      ? '把上次卡住的步骤独立做完'
+      : q.level === 4
+        ? '隔一周，换个情境检验'
+        : stat(q).help
+          ? '这次试着不用提示'
+          : targets[0] !== q && q.level > targets[0].level
+            ? '条件变了，再独立判断一次'
+            : '把刚选的思路用到完整题里'
+  return { q, reason }
+}
 function decisionSummary(d, key) {
   const misses = d.answers.filter(Boolean)
-  const target = d.answers.findIndex((k) => k !== 0)
-  const s = bySkill[d.ids[target < 0 ? 0 : target]]
-  const q = s.qs.slice(1).find((q) => !won(q)) || s.qs[2]
+  const ranked = d.ids.map((id, i) => {
+    const s = bySkill[id]
+    const { q, reason } = afterDecision(s, !!d.answers[i])
+    const weight = Number(!!d.answers[i]) * 10 + Number(missed(q)) * 4 + Number(!won(q)) * 2 + Number(due(q))
+    return { s, q, reason, weight }
+  })
+  const { s, q, reason } = ranked.sort((a, b) => b.weight - a.weight)[0]
   $('app').innerHTML = `<section class="first-set">
     <div class="decision-head">${btn(icon('back', 16) + '回到练习', 'go:exams/' + s.sub, 'text muted')}<span>解题第一步</span></div>
     <article class="surface decision-question">
       <h1>独立判断正确 ${d.ids.length - misses.length} / ${d.ids.length}</h1>
-      <p>${misses.length ? '判断有误的条件可在错题本里辨析。' : '已能辨认这些情境的起手方法。'}下一题自己写出过程，检验能不能用出来。</p>
+      <p>${esc(reason)}。</p>
       <div class="decision-recommend">${pixelArt(s.code, 40)}<div><small>${esc(s.name)} · 约 ${questionMinutes(q)} 分钟</small><b>${esc(modelDecisions[s.id].labels[q.level])}</b></div>
       ${action('独立解题', 'retry:' + q.key)}</div>
+      ${misses.length ? handsButton(s) : ''}
       ${d.ids
         .map(
           (

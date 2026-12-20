@@ -44,6 +44,7 @@ export function atlasInspector(scripts, read) {
       const scene = registry[key]
       assert(scene.steps.length >= 3, 'Need a stem and at least two worked steps: ' + key)
       for (let i = 0; i < scene.steps.length; i++) {
+        assert.equal(scene.steps[i].length, 2, 'Truncated caption: ' + key + '/' + i)
         assert(scene.steps[i][0]?.trim() && (!i || scene.steps[i][1]?.trim()), 'Empty step: ' + key)
         const frame = scene.plate(i)
         const tag = key + '/' + i

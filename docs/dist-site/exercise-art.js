@@ -10,6 +10,13 @@ function workFigure(key, title, draw, steps, h = 180) {
   if (!questions[key] || workedScenes[key] || !title || !steps?.length) throw Error('闯关题图 ' + key)
   workedScenes[key] = makeStepDiagram(key, title, draw, steps, h)
 }
+// Only the first bar is a delimiter. Further bars can be absolute values
+// (e.g. |Δv|), vector norms or conditional probabilities inside a caption.
+function examStep(text) {
+  const pivot = text.indexOf('|')
+  if (pivot < 1 || pivot === text.length - 1) throw Error('分步图注缺少标题或正文')
+  return [text.slice(0, pivot), text.slice(pivot + 1)]
+}
 function examFigure(key, title, draw, steps, h = 186) {
   if (!/^[PC]20\d\d-.+-\d+$/.test(key) || examScenes[key] || !steps?.length) throw Error('真题图解 ' + key)
   examScenes[key] = makeStepDiagram(key, '教学示意 · ' + title, draw, steps, h)
@@ -38,9 +45,37 @@ function examPreview(it, art = paperDiagram(it)) {
     '<figcaption>教学示意 · 题设与数据以原卷为准</figcaption></figure>'
   )
 }
-function examWalk(it, zoom = true) {
+function examWalk(it, zoom = true, part) {
   const scene = examScenes[it.key]
-  return scene ? stepDiagram(scene, 1, zoom) : paperShelf.slot(it, zoom ? 'steps' : 'flat')
+  const guided = Number.isInteger(part) && part >= 0
+  if (!scene) return paperShelf.slot(it, guided ? 'guide' + part : zoom ? 'steps' : 'flat')
+  return guided ? guidedPlate(scene, scene.steps[part] ? part : 1) : stepDiagram(scene, 1, zoom)
+}
+// Render only the requested stage. Future step labels can themselves contain
+// a result and must stay out of the accessibility tree as well as off screen.
+function guidedPlate(scene, i) {
+  const count = scene.steps.length - 1
+  const [title, caption] = scene.steps[i]
+  return `<div class="worked-figure guide-plate" data-figure-key="${esc(scene.key)}" data-part="${i}">
+    <div class="rowhead"><b tabindex="-1">${esc(title)}</b><small>${i} / ${count}</small></div>
+    <div class="worked-plate">${figureFrame(scene.plate(i), '放大图解与标注')}</div>
+    <div class="worked-caption" aria-live="polite">${esc(caption)}</div>
+    <div class="actions">
+      ${i ? btn(i === 1 ? '回题图' : '上一步', 'paperPart:' + (i - 1), 'text') : ''}
+      ${i < count ? btn('看下一步' + icon('right', 15), 'paperPart:' + (i + 1), 'btn') : ''}
+    </div></div>`
+}
+handlers.paperPart = (which, el) => {
+  const host = el.closest('.guide-plate')
+  const scene = examScenes[host?.dataset.figureKey]
+  if (!scene?.steps[+which]) return
+  if (readingOriginal?.key === scene.key) readingOriginal.changePart?.(+which)
+  const container = host.parentElement
+  host.outerHTML = guidedPlate(scene, +which)
+  const updated = container.querySelector('.guide-plate')
+  islandMath.typeset(updated)
+  updated.querySelector('b').focus({ preventScroll: true })
+  updated.scrollIntoView({ block: 'nearest' })
 }
 function stepDiagram(scene, first = 1, zoom = true) {
   const controls = scene.steps
@@ -91,6 +126,7 @@ const paperShelf = (() => {
   function slot(item, kind) {
     const pack = index.get(item.key)
     if (!pack) return ''
+    if (pack.state === 'new') load(pack, true)
     return `<div class="paper-wait" role="status" data-plate="${esc(item.key)}" data-show="${kind}" data-pack="${pack.name}"><span>${label(pack)}</span></div>`
   }
   function refresh(pack) {
@@ -105,7 +141,7 @@ const paperShelf = (() => {
         const raw = paperDiagram(item)
         el.outerHTML = el.closest('.exam-preview') ? figureFrame(raw, '放大教学示意图') : raw
       } else {
-        el.outerHTML = examWalk(item, show !== 'flat')
+        el.outerHTML = examWalk(item, show !== 'flat', show.startsWith('guide') ? +show.slice(5) : undefined)
       }
     }
   }
@@ -129,7 +165,8 @@ const paperShelf = (() => {
   function start() {
     const needed = new Set(Array.from(document.querySelectorAll('.paper-wait'), (e) => e.dataset.pack))
     for (const pack of packs) if (needed.has(pack.name)) load(pack, true)
-    for (const pack of packs) load(pack)
+    // The service worker caches all scripts offline. Parse a set of
+    // diagrams only once an exercise, lesson or archive view asks for it.
   }
   handlers.retryPaper = (name) => {
     const pack = packs.find((x) => x.name === name)
@@ -2338,7 +2375,7 @@ const paperShelf = (() => {
         7,
         (j) =>
           l(32, Y(j), 322, Y(j), j % 2 ? line : light, 1, '4 4') +
-          (j % 2 ? '' : t(19, Y(j) + 4, j, ink, 12.5)) +
+          (j % 2 ? '' : t(16, Y(j) + 4, j, ink, 12.5)) +
           l(X(j / 6), 37, X(j / 6), 169, line, 1, '3 4')
       ) +
       arrow(32, 169, 340, 169, ink, 1.6) +
@@ -4158,7 +4195,7 @@ const paperShelf = (() => {
           t(176, 185, 'm', sun)
         )
       return (
-        caption(180, 28, '分离前后的切向动量') +
+        caption(180, 22, '分离前后的切向动量') +
         label(44, 76, '分离前') +
         label(44, 134, '分离后') +
         rep(
@@ -5630,7 +5667,7 @@ const paperShelf = (() => {
           dash(60, 40.84, 101.67, 40.84, blue) +
           dash(101.67, 40.84, 101.67, 98, blue) +
           dot(101.67, 40.84, 4, blue) +
-          label(29, 44, '√3 E/2', blue, 13) +
+          label(29, 49, '√3 E/2', blue, 13) +
           label(101.67, 119, 'T/6', blue) +
           label(292, 119, 'T') +
           tag(220, 35, '首次出现电动势', teal) +
@@ -33253,7 +33290,7 @@ const paperShelf = (() => {
               ['配方', 'Na₂O·CaO·6SiO₂'],
               ['碳的去向', 'CO₂'],
             ]) +
-            t(242, 151, '其他元素无损失', edge)
+            t(242, 151, '钠、钙、硅无损失', edge)
           )
         if (i === 1)
           return (

@@ -48,6 +48,9 @@ const progressStore = (() => {
       (name === 'examWork' && route === 'item' && readingOriginal?.key === key) ||
       (name === 'sheets' && route === 'sheet' && liveSheet?.id === key) ||
       (name === 'cases' && route === 'cases' && args[1] === key) ||
+      (name === 'episodes' && route === 'review' && args[1] === 'story' && args[2] === key) ||
+      (name === 'hands' && $('modal')?.open && $('handsLab')?.dataset.id === key) ||
+      (name === 'scratch' && route === 'lesson' && args[0] === key) ||
       (name === 'recitals' && route === 'recite' && ss() === key) ||
       (name === 'pairs' && route === 'pairs' && args[1] === key) ||
       (name === 'runs' && route === 'run' && key === ss()) ||
@@ -140,11 +143,13 @@ const progressStore = (() => {
         else if (value && typeof value === 'object' && !Array.isArray(value))
           merged[name] = mergeMap(name, value, db[name] || {}, other[name] || {})
         else merged[name] = mergeEntry(value, db[name], other[name])
-        if (name !== 'motion') notice = true
+        if (!['motion', 'lite'].includes(name)) notice = true
       }
       if (other.motion !== base.motion) merged.motion = mergeEntry(base.motion, db.motion, other.motion)
+      const visualChange = merged.lite !== db.lite || merged.motion !== db.motion
       Object.assign(db, merged)
       snapshot = raw
+      if (visualChange) islandMotion.refresh()
       changed ||= notice
       return true
     } catch {
@@ -175,7 +180,7 @@ const progressStore = (() => {
       bar.dataset.status = blocked || 'failed'
       toast(warning)
       bar.innerHTML = `<div>${icon('cloud', 22)}<p>${esc(warning)}</p><div class="actions">
-        ${blocked === 'broken' ? btn('导出原文件', 'damagedData', 'text') : ''}
+        ${blocked === 'broken' ? btn('导出原文件', 'damagedData', 'text') + btn('查找恢复点', 'copies', 'text') : ''}
         ${btn('导出本页', 'backup', 'text')}
         ${blocked ? btn('载入本机记录', 'reloadProgress', 'btn') : btn('重试保存', 'retrySave', 'btn')}</div></div>`
     }
@@ -186,7 +191,10 @@ const progressStore = (() => {
       try {
         if (reconcile(localStorage.getItem(keyName)) && write) {
           const raw = JSON.stringify(db)
-          if (snapshot !== raw) localStorage.setItem(keyName, raw)
+          if (snapshot !== raw) {
+            localStorage.setItem(keyName, raw)
+            safetyCopies.propose(raw)
+          }
           snapshot = raw
           failed = false
         }
@@ -225,7 +233,9 @@ const progressStore = (() => {
     }
   }
   function listen() {
+    islandMotion.refresh()
     updateStatus()
+    safetyCopies.begin()
     window.addEventListener('storage', (e) => {
       if (e.key === keyName || e.key == null) sync(false)
     })

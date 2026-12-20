@@ -1,0 +1,243 @@
+#modal.ability-modal {
+  width: min(608px, calc(100% - 20px));
+}
+.ability-profile h3,
+.ability-profile h4,
+.ability-next p {
+  margin: 0;
+}
+.ability-profile h3 {
+  font-size: 1.18rem;
+}
+.ability-profile small {
+  color: var(--muted);
+  font-size: 0.8125rem;
+  font-weight: 400;
+  line-height: 1.55;
+}
+.ability-heading,
+.ability-next,
+.ability-profile h4,
+.ability-fold summary {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.ability-heading {
+  margin: 10px 0 18px;
+}
+.ability-next {
+  background: var(--paper);
+  padding: 14px 16px;
+  border-radius: 10px;
+  justify-content: space-between;
+}
+.ability-next p {
+  font-size: 0.92rem;
+  line-height: 1.65;
+}
+.ability-next .btn {
+  flex: none;
+}
+.ability-next b {
+  font-size: 0.81rem;
+  color: var(--accent);
+}
+.ability-profile h4 {
+  justify-content: space-between;
+  margin: 20px 0 3px;
+  flex-wrap: wrap;
+}
+.ability-row,
+.ability-fold summary {
+  min-height: 46px;
+  border: 0;
+  border-top: 1px solid var(--line);
+  padding: 9px 0;
+  background: none;
+  border-radius: 0;
+  color: var(--ink);
+}
+.ability-row {
+  display: grid;
+  width: 100%;
+  text-align: left;
+  grid-template-columns: minmax(0, 1fr) auto 15px;
+  align-items: center;
+  gap: 7px;
+  line-height: 1.5;
+  font-size: 0.93rem;
+}
+.ability-row:first-of-type:not(.ability-row ~ .ability-row) {
+  border-color: transparent;
+}
+.ability-row span {
+  overflow-wrap: anywhere;
+}
+.ability-row.ok small {
+  color: var(--accent);
+}
+.ability-row.retry small {
+  color: var(--warm);
+}
+.ability-row svg,
+.ability-fold summary svg {
+  color: var(--muted);
+}
+.ability-fold summary {
+  font-weight: 600;
+}
+.ability-fold summary small {
+  margin-left: auto;
+}
+.ability-fold[open] summary svg {
+  transform: rotate(180deg);
+}
+.ability-fold .ability-row {
+  padding-left: 12px;
+}
+.ability-fold .ability-row,
+.ability-foot {
+  font-size: 0.875rem;
+}
+.ability-foot {
+  line-height: 1.75;
+  margin: 16px 0;
+}
+button.ability-row:hover span,
+.ability-fold summary:hover {
+  color: var(--accent);
+}
+.ability-link.text {
+  gap: 6px;
+}
+@media (max-width: 600px) {
+  .ability-profile h4 {
+    gap: 6px;
+  }
+  .ability-next {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 9px;
+    padding: 12px;
+  }
+  .ability-next .btn {
+    min-height: 42px;
+  }
+  .ability-heading {
+    gap: 8px;
+  }
+  .ability-heading svg {
+    flex: none;
+  }
+  .ability-link.compact span {
+    display: none;
+  }
+  .ability-row {
+    gap: 5px;
+  }
+  .ability-profile small {
+    font-size: 0.78rem;
+  }
+}
+
+.lesson-tools {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+.profile-index[open] {
+  max-height: 380px;
+  overflow: auto;
+}
+.profile-index .ability-row {
+  grid-template-columns: minmax(0, 1fr) minmax(auto, 42%) 14px;
+}
+.profile-index .ability-row small {
+  text-align: right;
+}
+@media (max-width: 760px) {
+  .reader-head .lesson-tools {
+    display: flex;
+    flex-direction: column;
+    align-items: start;
+    gap: 0;
+  }
+  .lesson-tools .text {
+    font-size: 13px;
+    gap: 4px;
+    min-height: 32px;
+  }
+}
+@media (max-width: 440px) {
+  .reader-head .lesson-tools {
+    align-self: start;
+  }
+  .quest-heading > div {
+    gap: 7px;
+  }
+}
+
+#queueFilter {
+  margin: 0 0 18px;
+}
+#queueFilter summary,
+.filter-focus,
+.group-model {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 14px;
+  color: var(--accent);
+}
+#queueFilter summary {
+  min-height: 38px;
+  width: fit-content;
+  font-weight: 600;
+}
+#queueFilter small {
+  color: var(--muted);
+  font-weight: 400;
+  font-size: 13px;
+}
+.filter-focus {
+  flex-wrap: wrap;
+  gap: 4px 16px;
+}
+.filter-focus > button:first-child {
+  padding: 6px 10px;
+  background: var(--light);
+  border-radius: 8px;
+}
+.group-models {
+  display: grid;
+  gap: 2px 22px;
+  grid-template-columns: repeat(auto-fill, minmax(min(270px, 100%), 1fr));
+  max-height: 296px;
+  overflow: auto;
+}
+.group-model {
+  width: 100%;
+  background: transparent;
+  text-align: left;
+  padding: 11px 7px;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  border-radius: 0;
+}
+.group-model > span:first-child {
+  display: grid;
+  min-width: 0;
+  flex: 1;
+  color: var(--ink);
+  gap: 3px;
+}
+.group-model:hover {
+  background: var(--light);
+}
+.group-model small {
+  max-width: 100%;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}

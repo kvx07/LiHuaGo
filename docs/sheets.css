@@ -994,6 +994,8 @@ dialog.big-picture[open] {
   min-height: 0;
 }
 .reader-context {
+  white-space: pre-line;
+  overflow-wrap: anywhere;
   font-size: 15px;
   line-height: 1.8;
   margin: 0 0 10px;

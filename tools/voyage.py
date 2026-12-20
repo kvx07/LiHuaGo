@@ -29,7 +29,9 @@ CHECK_DATA = """() => {
   for(const [str,n] of [['3/4',.75],['3⁄4',.75],['－３．２',-3.2],['-2.5×10^-2',-.025],['3×10⁻⁵',.00003],['10^3',1000],['−2/ 3',-2/3],['1e2',100]]){
     check(Math.abs(parseNumber(str)-n)<1e-12,str)
   }
-  for(const str of ['','-','3/0','2e309','1e-511','2/3/4','√4','NaN','5+6','3×10','1.2%','1.2ml','1.2mm','10^999','1 2','0x10'])
+  check(parseNumber('√4')===2&&Math.abs(parseNumber('1.2mm','m')-.0012)<1e-12,'roots and lengths')
+  check(Number.isNaN(parseNumber('1.2mm')),'no implicit unit')
+  for(const str of ['','-','3/0','2e309','1e-511','2/3/4','√(-4)','NaN','5+6','3×10','1.2%','1.2ml','1.2m m','10^999','1 2','0x10'])
     check(Number.isNaN(parseNumber(str,'m')),str+' accepted')
   return true
 }"""

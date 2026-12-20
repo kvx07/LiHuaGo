@@ -10,7 +10,7 @@ from pathlib import Path
 
 from playwright.sync_api import sync_playwright
 
-from exercise_all import BASE, DOCS, local
+from exercise_all import load_all_diagrams, BASE, DOCS, local
 from exam_figures import STEPS
 from figure_audit import LAYOUT
 from pairs import INSTALL
@@ -87,6 +87,7 @@ def run(browser, keys):
     page.route(BASE + "**", local)
     page.on("pageerror", lambda err: errors.append(str(err)))
     page.goto(BASE, timeout=120000)
+    load_all_diagrams(page)
     page.evaluate(INSTALL)
     assert not errors, errors[:5]
     count = geometry(page, keys)

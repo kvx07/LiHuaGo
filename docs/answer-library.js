@@ -18,6 +18,7 @@ const paperShelf = (() => {
   function slot(item, kind) {
     const pack = index.get(item.key)
     if (!pack) return ''
+    if (pack.state === 'new') load(pack, true)
     return `<div class="paper-wait" role="status" data-plate="${esc(item.key)}" data-show="${kind}" data-pack="${pack.name}"><span>${label(pack)}</span></div>`
   }
   function refresh(pack) {
@@ -32,7 +33,7 @@ const paperShelf = (() => {
         const raw = paperDiagram(item)
         el.outerHTML = el.closest('.exam-preview') ? figureFrame(raw, '放大教学示意图') : raw
       } else {
-        el.outerHTML = examWalk(item, show !== 'flat')
+        el.outerHTML = examWalk(item, show !== 'flat', show.startsWith('guide') ? +show.slice(5) : undefined)
       }
     }
   }
@@ -56,7 +57,8 @@ const paperShelf = (() => {
   function start() {
     const needed = new Set(Array.from(document.querySelectorAll('.paper-wait'), (e) => e.dataset.pack))
     for (const pack of packs) if (needed.has(pack.name)) load(pack, true)
-    for (const pack of packs) load(pack)
+    // The service worker caches all scripts offline. Parse a set of
+    // diagrams only once an exercise, lesson or archive view asks for it.
   }
   handlers.retryPaper = (name) => {
     const pack = packs.find((x) => x.name === name)

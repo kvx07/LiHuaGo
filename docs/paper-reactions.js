@@ -10258,7 +10258,7 @@
             band(235, 'CF₃SO₂Na 中的亚磺酸根发生氧化')
           )
         return (
-          mid(22, '从产物 X 反推 M 的自由基位置') +
+          mid(18, '从产物 X 反推 M 的自由基位置') +
           alkeneAdduct(179, 107, true) +
           label(46, 84, 'X', edge, 17) +
           alkeneAdduct(179, 188) +

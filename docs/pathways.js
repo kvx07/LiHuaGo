@@ -102,6 +102,17 @@ function placementStatus(s) {
   const at = next < 0 ? flags.indexOf(-1) : next
   return { flags, at, passed: at < 0, target: checkLevels[at], pending: next >= 0 }
 }
+// A fresh independent base question and a changed situation establish
+// readiness. They do not award credit for the two exercises still untried.
+// An actual unresolved basic mistake takes precedence over the shortcut.
+function placementReady(s) {
+  if (!placementStatus(s)?.passed) return false
+  const q = s.qs[1]
+  return !q || won(q) || !(missed(q) || stat(q).help || stat(q).obstacle?.skip)
+}
+function basicsReady(s) {
+  return s.qs.slice(0, 2).every(won) || placementReady(s)
+}
 function checkEntrance(s) {
   const check = placementStatus(s)
   if (check?.passed) return btn('两题已通过 · 真题挑战' + icon('right', 15), tripWhere(s, 7), 'text')

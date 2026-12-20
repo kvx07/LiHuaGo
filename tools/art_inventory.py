@@ -11,7 +11,7 @@ import os
 from collections import Counter
 from pathlib import Path
 from playwright.sync_api import sync_playwright
-from exercise_all import BASE, local
+from exercise_all import load_all_diagrams, BASE, local
 
 TARGET = Path(__file__).resolve().parents[1] / 'data/illustration-coverage.csv'
 
@@ -61,7 +61,7 @@ COLLECT = r"""()=>{
     const scene=examScenes[it.key],views=[paperDiagram(it)]
     for(let i=1;i<(scene?.steps.length||0);i++)views.push(scene.plate(i))
     const raw=studentBooklet(it)?'物理学生卷':chemistrySource(it)?'化学题源':'题源链接'
-    page('真题解析',it.key,it.ids[0],views,!!scene,raw,scene?2:0,itemAct(it).slice(3))
+    page('真题解析',it.key,it.ids[0],views,!!scene,raw,scene?3:0,itemAct(it).slice(3))
   }
   for(let i=0;i<experimentsList.length;i++){
     jump('lab/experiment/'+i)
@@ -86,6 +86,7 @@ def collect(browser):
     errors = []
     page.on('pageerror',lambda exc: errors.append(str(exc)))
     page.goto(BASE, timeout=90000)
+    load_all_diagrams(page)
     result = page.evaluate(COLLECT)
     page.close()
     faults = errors + result['failures']
@@ -106,7 +107,7 @@ def main():
     buf = io.StringIO()
     writer = csv.writer(buf,lineterminator='\n')
     writer.writerow(['栏目','编号','对应考点','本站插图进度','默认与对照图数','新版对照或解答图数','原卷入口','页面路径'])
-    required = {'知识讲解':161,'练习题':805,'知识手册':501,'实验':39}
+    required = {'知识讲解':161,'练习题':805,'知识手册':501,'实验':39,'真题解析':3343}
     for kind, count in required.items():
         fully_drawn = {r[1] for r in rows if r[0] == kind and r[3] == '整图重绘'}
         assert len(fully_drawn) == count, (kind, len(fully_drawn), count)

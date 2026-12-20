@@ -2,7 +2,7 @@
 import os
 import sys
 from playwright.sync_api import sync_playwright
-from exercise_all import BASE, local
+from exercise_all import load_all_diagrams, BASE, local
 from pairs import INSTALL
 
 STEPS=r"""async keys=>{
@@ -11,7 +11,10 @@ STEPS=r"""async keys=>{
   let count=0
   for(const key of keys){
     const item=pastItems[key],scene=examScenes[key]
-    need(item&&scene&&scene.steps.length>=2,'source '+key)
+    need(item&&scene&&scene.steps.length>=3,'source '+key)
+    need(scene.steps.every(([heading,text,...tail],i)=>heading.trim()&&(!i||text.trim())&&!tail.length),'caption '+key)
+    const absolute={'P2026-云南-6':'|x−d|','P2026-福建-5':'|a|','P2025-甘肃-14':'|mg cosθ−F sinθ|','P2025-河南-7':'|Δv|'}
+    if(absolute[key])need(scene.steps.some(([h,t])=>t.includes(absolute[key])),'lost absolute value '+key)
     const go=()=>jump(itemAct(item).slice(3),true)
     go()
     const first=one('.exam-preview svg[role=img]')
@@ -20,6 +23,28 @@ STEPS=r"""async keys=>{
     const zoom=one('.exam-preview .enlarge')
     need(zoom&&zoom.scrollWidth<=zoom.clientWidth+2&&zoom.getBoundingClientRect().right<=innerWidth+1,'zoom width '+key)
     const original=first.outerHTML
+    if(innerWidth===320){
+      need($('methodCard').hidden && !one('#methodCard .guide-plate'),'sealed '+key)
+      tap('#seePrompt')
+      need(islandMath.source($('paperCue'))===paperCues[key] && !$('methodCue').open,'item cue '+key)
+      tap('#methodCue summary')
+      need($('methodCue').open && $('methodCard').hidden && !one('#methodCard .worked-figure'),'hint is independent '+key)
+      tap('#startWalk')
+      need(one('.paper-outlets').hidden,'recommendations should wait for solution '+key)
+      need($('fullReasoning').hidden && !one('#methodCard .field-switch'),'full solution already visible '+key)
+      for(let id=1;id<scene.steps.length;id++){
+        if(id>1)tap('[data-act="paperPart:'+id+'"]')
+        const section=one('#methodCard .guide-plate')
+        need(+section.dataset.part===id && section.querySelector('svg').outerHTML!==original,'step not reached '+key)
+        need(islandMath.source(section.querySelector('.worked-caption'))===scene.steps[id][1],'wrong text '+key)
+        need($('fullReasoning').hidden && db.examWork[key].walk===id,'saved stage '+key)
+        need(document.documentElement.scrollWidth<=innerWidth+1,'guided width '+key+' '+id)
+      }
+      tap('#finishWalk')
+      need(!$('fullReasoning').hidden && db.examWork[key]?.walk==null,'unseal '+key)
+      tap('#writeAgain')
+      need(!one('#methodCard .guide-plate') && !$('methodCue').open,'reset '+key)
+    }
     tap('#openMethod')
     const block=one('#methodCard .worked-figure')
     need(block&&block.dataset.figureKey===key&&!$('methodCard').hidden,'response '+key)
@@ -88,14 +113,30 @@ def run(browser,url):
     pg.on('pageerror',lambda e:errors.append(str(e)))
     if url==BASE:pg.route(BASE+'**',local)
     pg.goto(url,timeout=55000)
+    load_all_diagrams(pg)
     pg.evaluate(INSTALL)
-    keys=pg.evaluate('Object.keys(examScenes)')
-    assert keys
+    # Deferred packs have no guaranteed arrival order. Shard the stable ID
+    # order so independent workers cannot duplicate or miss a paper.
+    keys=sorted(pg.evaluate('Object.keys(examScenes)'))
+    assert len(keys)==3343 and keys==sorted(pg.evaluate('Object.keys(pastItems)')), len(keys)
+    shard,count=map(int,os.getenv('FIGURE_SHARD','1/1').split('/'))
+    assert 1<=shard<=count<=len(keys)
+    keys=keys[shard-1::count]
+    print('Shard',shard,'of',count,'checking',len(keys),'items',flush=True)
     for w in (320,410,1160):
         pg.set_viewport_size({'width':w,'height':820})
         n=0
-        for i in range(0,len(keys),6):
-            n+=pg.evaluate(STEPS,keys[i:i+6])
+        for i in range(0,len(keys),12):
+            if i and i%120==0:
+                print('Checked',w,'px',i,flush=True)
+            # Isolate answers across items. Large unrelated histories are
+            # exercised by storage.py and do not belong to a rendering pass.
+            pg.evaluate("db = initial(); save()")
+            try:
+                n+=pg.evaluate(STEPS,keys[i:i+12])
+            except Exception:
+                print('Failed batch',w,'px',i,keys[i:i+12],flush=True)
+                raise
             assert not errors,errors[:3]
         print('PASS',w,'px',len(keys),'exam teaching figures',n,'views, study, zoom, recall, cards, sheets',flush=True)
     pg.close()

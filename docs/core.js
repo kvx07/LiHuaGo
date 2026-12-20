@@ -97,10 +97,15 @@ const keyName = 'lihuago:1'
 function initial() {
   return {
     subject: 'P',
+    lite: false,
     traveler: {},
     voyages: {},
     insights: {},
     drills: {},
+    episodes: {},
+    hands: {},
+    scratch: {},
+    direction: {},
     scope: {},
     focus: {},
     answers: {},
@@ -191,42 +196,187 @@ function record(q, correct, help, seconds, mode, result) {
 }
 // A deliberately small numeric language. Never evaluate arbitrary expressions.
 function parseNumber(str, unit = '') {
-  let text = String(str ?? '').trim()
-  if (!text || text.length > 96) return NaN
-  if (unit && text.endsWith(unit)) {
-    text = text.slice(0, -unit.length).trim()
-    unit = ''
+  if ((typeof str !== 'string' && typeof str !== 'number') || typeof unit !== 'string') return NaN
+  const raw = String(str)
+  if (raw.length > 96 || !raw.trim()) return NaN
+  // Keep baseline and raised digits separate. NFKC over the whole value would
+  // silently turn 2³, 2₃ and 23 into the same answer.
+  const plain = (s) =>
+    s
+      .trim()
+      .replace(/[！-～]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0xfee0))
+      .replace(/[¼½¾⅐-⅞]/g, (c) => '(' + c.normalize('NFKC') + ')')
+      .replace(/[㎀-㏟Ω]/g, (c) => c.normalize('NFKC'))
+      .replace(/[−﹣]/g, '-')
+      .replace(/。/g, '.')
+      .replace(/[⁄∕]/g, '/')
+      .replace(/[⋅∙]/g, '·')
+      .replace(
+        /[⁺⁻]?[⁰¹²³⁴⁵⁶⁷⁸⁹]+/g,
+        (p, i, text) =>
+          '^' + p.normalize('NFKC').replace(/−/g, '-') + (/\d/.test(text[i + p.length]) ? ' ' : '')
+      )
+  const text = plain(raw).replace(/sqrt(?=\s*\()/g, '√')
+  let pos = 0
+  function read(pattern) {
+    const match = pattern.exec(text.slice(pos))
+    if (!match) return ''
+    pos += match[0].length
+    return match[0].trim()
   }
-  text = text
-    .replace(/10([⁺⁻]?[⁰¹²³⁴⁵⁶⁷⁸⁹]+)/g, '10^$1')
-    .normalize('NFKC')
-    .replace(/[−﹣]/g, '-')
-    .replace(/。/g, '.')
-    .replace(/[⁄∕]/g, '/')
-    .replace(/\s*([/×*xX·^])\s*/g, '$1')
-  if (unit && text.endsWith(unit.normalize('NFKC')))
-    text = text.slice(0, -unit.normalize('NFKC').length).trim()
-  const decimal = (s) => {
-    if (!/^[+-]?(?:\d+\.?\d*|\.\d+)(e[+-]?\d+)?$/i.test(s)) return NaN
-    const n = Number(s)
-    if (!Number.isFinite(n) || (n === 0 && /[1-9]/.test(s.split(/[eE]/)[0]))) return NaN
-    return n
+  const finite = (n, canBeZero) => (Number.isFinite(n) && (n || canBeZero) ? n : NaN)
+  function exponent() {
+    const bracket = read(/^\s*\(/)
+    const digits = read(/^\s*[+-]?\d{1,3}/)
+    if (!digits || (bracket && !read(/^\s*\)/))) return NaN
+    return Number(digits)
   }
-  let factor = 1
-  const power = text.match(/^(?:(.+)[×*xX·])?10\^([+-]?\d{1,3})$/)
-  if (power) {
-    text = power[1] ?? '1'
-    if (/[eE]/.test(text)) return NaN
-    factor = 10 ** Number(power[2])
-    if (!factor || !Number.isFinite(factor)) return NaN
+  function atom(depth) {
+    if (depth > 8) return NaN
+    if (read(/^\s*\(/)) {
+      const value = expression(depth + 1)
+      return read(/^\s*\)/) ? value : NaN
+    }
+    if (read(/^\s*√/)) return Math.sqrt(atom(depth + 1))
+    if (read(/^\s*π/)) return Math.PI
+    const token = read(/^\s*(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?/i)
+    if (!token) return NaN
+    return finite(Number(token), !/[1-9]/.test(token.split(/[eE]/)[0]))
   }
-  const parts = text.split('/')
-  if (parts.length > 2) return NaN
-  const a = decimal(parts[0]),
-    b = decimal(parts[1] ?? '1')
-  const value = (a / b) * factor
-  if (!Number.isFinite(value) || (!value && a !== 0)) return NaN
-  return value
+  function power(depth) {
+    const base = atom(depth)
+    if (!read(/^\s*\^/)) return base
+    const exp = exponent()
+    if (!Number.isFinite(base) || (!base && !exp)) return NaN
+    return finite(base ** exp, base === 0)
+  }
+  function term(depth, denominator = false) {
+    const sign = read(/^\s*[+-]/) === '-' ? -1 : 1
+    let value = sign * power(depth)
+    // Permit 2√3 and 2π. Require parentheses for an ambiguous divisor like 1/2√3.
+    if (!denominator && /^\s*(?:[×·*xX]\s*)?[√π]/.test(text.slice(pos))) {
+      read(/^\s*[×·*xX]/)
+      const factor = power(depth)
+      value = finite(value * factor, !value || !factor)
+    }
+    return value
+  }
+  function expression(depth) {
+    const start = pos
+    let value = term(depth)
+    if (read(/^\s*\//)) value = finite(value / term(depth, true), !value)
+    if (read(/^\s*[×·*xX]\s*10\s*\^/)) {
+      if (/[eE]/.test(text.slice(start, pos))) return NaN
+      const factor = finite(10 ** exponent(), false)
+      value = finite(value * factor, !value)
+    }
+    return value
+  }
+  const value = expression(0)
+  const suffix = text.slice(pos).trim()
+  if (!Number.isFinite(value) || !suffix) return value
+  if (!unit) return NaN
+
+  // Compare complete unit tokens, including case and powers. No automatic
+  // guesses when a target is missing, a prefix is ambiguous, or units differ.
+  const scaled = plain(unit).match(/^×10\^([+-]?\d+)\s+(.+)$/)
+  const scale = scaled ? 10 ** Number(scaled[1]) : 1
+  function symbol(s) {
+    const spelling = s
+      .replace(/\*/g, '·')
+      .replace(/µ/g, 'μ')
+      .replace(/^u(?=[A-Za-zΩ])/, 'μ')
+      .replace(/\s*([·/()^])\s*/g, '$1')
+      .replace(/\s+/g, ' ')
+    const alias = {
+      cm3: 'cm^3',
+      m3: 'm^3',
+      mm3: 'mm^3',
+      dm3: 'dm^3',
+      'm/s2': 'm/s^2',
+      'rad2/s2': 'rad^2/s^2',
+      '℃': '°C',
+      'N s': 'N·s',
+      Ns: 'N·s',
+      'kN s': 'kN·s',
+      kNs: 'kN·s',
+      'kW h': 'kW·h',
+      kWh: 'kW·h',
+      Wh: 'W·h',
+      'kg·m/s': 'N·s',
+      'kg·m·s^-1': 'N·s',
+      'kg·m/s^2': 'N',
+      'kg·m·s^-2': 'N',
+      'W·s': 'J',
+      Ah: 'A·h',
+      mAh: 'mA·h',
+      l: 'L',
+      ml: 'mL',
+      μl: 'μL',
+      'mol/l': 'mol/L',
+      'm·s^-1': 'm/s',
+      'm·s^-2': 'm/s^2',
+      'cm·s^-1': 'cm/s',
+      'km·h^-1': 'km/h',
+      'mm·s^-1': 'mm/s',
+      'km·s^-1': 'km/s',
+      'cm·s^-2': 'cm/s^2',
+      'mm·s^-2': 'mm/s^2',
+      'rad·s^-1': 'rad/s',
+      'N·m^-1': 'N/m',
+      'V·m^-1': 'V/m',
+      'N·C^-1': 'N/C',
+      'mol·L^-1': 'mol/L',
+      'mmol·L^-1': 'mmol/L',
+      'μmol·L^-1': 'μmol/L',
+      'g·mol^-1': 'g/mol',
+      'kJ·mol^-1': 'kJ/mol',
+      'J·mol^-1': 'J/mol',
+      'mol·L^-1·s^-1': 'mol/(L·s)',
+      'mol·L^-1·min^-1': 'mol/(L·min)',
+      'g·cm^-3': 'g/cm^3',
+      'kg·m^-3': 'kg/m^3',
+      'g·L^-1': 'g/L',
+      'g·mL^-1': 'g/mL',
+    }
+    return Object.hasOwn(alias, spelling) ? alias[spelling] : spelling
+  }
+  const target = symbol(scaled?.[2] ?? plain(unit))
+  const source = symbol(suffix)
+  if (target === source) return finite(value / scale, !value)
+  const groups = [
+    { m: 1, km: 1e3, dm: 0.1, cm: 0.01, mm: 1e-3, μm: 1e-6, nm: 1e-9, pm: 1e-12 },
+    { 'm^2': 1, 'cm^2': 1e-4, 'mm^2': 1e-6, 'km^2': 1e6 },
+    { 'm^3': 1e3, 'dm^3': 1, 'cm^3': 0.001, 'mm^3': 1e-6, L: 1, mL: 0.001, μL: 1e-6 },
+    { s: 1, ms: 0.001, μs: 1e-6, ns: 1e-9, min: 60, h: 3600 },
+    { 'm/s': 1, 'cm/s': 0.01, 'mm/s': 0.001, 'km/s': 1e3, 'km/h': 1 / 3.6 },
+    { 'm/s^2': 1, 'cm/s^2': 0.01, 'mm/s^2': 0.001 },
+    { '°': 1, rad: 180 / Math.PI },
+    { kg: 1, t: 1e3, g: 0.001, mg: 1e-6, μg: 1e-9 },
+    { N: 1, kN: 1e3, mN: 0.001, μN: 1e-6 },
+    { 'N·s': 1, 'kN·s': 1e3 },
+    { J: 1, kJ: 1e3, MJ: 1e6, mJ: 0.001, μJ: 1e-6, 'W·h': 3600, 'kW·h': 3.6e6 },
+    { eV: 1, meV: 0.001, keV: 1e3, MeV: 1e6 },
+    { W: 1, kW: 1e3, MW: 1e6, mW: 0.001, μW: 1e-6 },
+    { Pa: 1, kPa: 1e3, MPa: 1e6, hPa: 100 },
+    { Hz: 1, kHz: 1e3, MHz: 1e6, GHz: 1e9 },
+    { A: 1, mA: 0.001, μA: 1e-6 },
+    { V: 1, mV: 0.001, kV: 1e3, μV: 1e-6 },
+    { 'V/m': 1, 'N/C': 1, 'V/cm': 100 },
+    { C: 1, mC: 0.001, μC: 1e-6, nC: 1e-9, pC: 1e-12, 'A·h': 3600, 'mA·h': 3.6 },
+    { Ω: 1, kΩ: 1e3, MΩ: 1e6, mΩ: 0.001 },
+    { F: 1, mF: 0.001, μF: 1e-6, nF: 1e-9, pF: 1e-12 },
+    { T: 1, mT: 0.001, μT: 1e-6 },
+    { Wb: 1, mWb: 0.001, μWb: 1e-6 },
+    { mol: 1, mmol: 0.001, μmol: 1e-6, kmol: 1e3 },
+    { 'mol/L': 1, 'mmol/L': 0.001, 'μmol/L': 1e-6, 'mol/m^3': 0.001 },
+    { 'g/mol': 1, 'kg/mol': 1e3 },
+    { 'kJ/mol': 1, 'J/mol': 0.001 },
+    { 'g/cm^3': 1, 'kg/m^3': 0.001, 'g/mL': 1, 'g/L': 0.001 },
+    { 'mol/(L·s)': 1, 'mol/(L·min)': 1 / 60, 'mmol/(L·s)': 0.001 },
+  ]
+  const group = groups.find((g) => Object.hasOwn(g, target) && Object.hasOwn(g, source))
+  return group ? finite(value * (group[source] / group[target] / scale), !value) : NaN
 }
 function reportedValue(q, n) {
   if (!Number.isFinite(n) || !Number.isInteger(q.decimals) || !n) return n

@@ -99,6 +99,14 @@ CHECK = r"""() => {
       const first=pick(s)
       need(first.target===1&&first.level===1,id+' novice')
       if(tasks.some(t=>t.item.p.year>first.item.p.year))old++
+      insight(s).placement={day:today(),base:[0,0]}
+      record(s.qs[0],true,false,10,'mission')
+      record(s.qs[2],true,false,10,'mission')
+      need(placementReady(s)&&pick(s).target===2&&pick(s).level===2&&
+           !won(s.qs[1])&&!won(s.qs[3]),id+' two-question shortcut')
+      record(s.qs[1],false,false,10,'mission')
+      need(!placementReady(s)&&pick(s).target===1,id+' known gap overrides shortcut')
+      db=initial()
       record(s.qs[0],true,true,10,'mission')
       record(s.qs[1],true,false,10,'mission')
       need(pick(s).target===1,id+' hint promoted')

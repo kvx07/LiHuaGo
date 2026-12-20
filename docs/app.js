@@ -1,6 +1,8 @@
 'use strict'
 const $ = (id) => document.getElementById(id)
 const glyphs = {
+  compass:
+    'M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0ZM16.5 7.5 13.6 13.6 7.5 16.5 10.4 10.4ZM10.4 10.4l3.2 3.2',
   play: 'M7 4v16l13-8Z',
   strike: 'M3 12h18M16 6c-3-4-11-3-10 1 .2 2 2.4 2.7 5 3.2m3 3.7c7 2.2 1.6 9-6 5.2L6 18',
   undo: 'M3 10l6-6M3 10l6 6M3 10h11q7 0 7 6v3',
@@ -144,6 +146,7 @@ function render(scroll = true) {
           : stations[target]?.[0]
   if (['exams', 'expedition', 'pairs', 'sheet', 'item', 'cases', 'handbook', 'recite', 'log'].includes(route))
     deep = target
+  if (route === 'review' && detail === 'story') deep = target
   if (route === 'errors') deep = detail
   if (route === 'course') deep = chapters[target]?.sub
   if (['P', 'C'].includes(deep) && deep !== db.subject) {
@@ -227,6 +230,7 @@ function render(scroll = true) {
     '<div class="wrap"><span>理化岛　 /　' +
     subjects[db.subject] +
     '　·　原创高考题型训练</span>' +
+    safetyCopies.remind() +
     btn('', 'offlineInfo', 'text', 'id="networkHint" hidden') +
     btn(storageOK ? '进度保存在本机' : '未能保存，点此导出', 'settings', 'text', 'id="storageLink"') +
     '</div>'

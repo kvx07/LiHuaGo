@@ -825,3 +825,41 @@ body.still .dock-sprite {
   white-space: nowrap;
   flex: none;
 }
+
+.motion-panel .actions {
+  justify-content: flex-start;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.motion-panel button {
+  padding: 6px 12px;
+  font-size: 14px;
+  min-height: 40px;
+}
+.motion-panel button[aria-pressed='true'] {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: white;
+}
+.motion-panel label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 15px;
+  font-weight: 600;
+  min-height: 44px;
+  margin-top: 6px;
+}
+#liteMode {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--accent);
+  margin: 0;
+}
+body.lite .motion-switch {
+  backdrop-filter: none;
+}
+body.lite :is(#mast, .port-scene, .dock-sprite, .shelf, .week-cove) * {
+  transition: none !important;
+  animation: none !important;
+}

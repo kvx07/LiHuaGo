@@ -196,7 +196,14 @@ function courseKeywords(s) {
   const n = notes[s.id]
   const labNames = labTopics.flatMap((list, i) => (list.includes(s.id) ? [experimentsList[i][1]] : []))
   const head = cleanCourseName(
-    [s.id, s.name, modelAliases[s.id] || '', ...labNames, ...guideByLesson(s.id).map((l) => l.name)].join(' ')
+    [
+      s.id,
+      s.name,
+      modelAliases[s.id] || '',
+      ...(modelDecisions[s.id]?.labels || []),
+      ...labNames,
+      ...guideByLesson(s.id).map((l) => l.name),
+    ].join(' ')
   )
   const body = cleanCourseName(
     [
@@ -208,6 +215,8 @@ function courseKeywords(s) {
       s.ch.book,
       searchNames[s.code],
       n?.question,
+      modelCoaches[s.id]?.first,
+      modelDecisions[s.id]?.prompt,
       n?.example,
       n?.steps?.join(' '),
       ...s.qs.map((q) => q.text),

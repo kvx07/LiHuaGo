@@ -7,6 +7,13 @@ function workFigure(key, title, draw, steps, h = 180) {
   if (!questions[key] || workedScenes[key] || !title || !steps?.length) throw Error('闯关题图 ' + key)
   workedScenes[key] = makeStepDiagram(key, title, draw, steps, h)
 }
+// Only the first bar is a delimiter. Further bars can be absolute values
+// (e.g. |Δv|), vector norms or conditional probabilities inside a caption.
+function examStep(text) {
+  const pivot = text.indexOf('|')
+  if (pivot < 1 || pivot === text.length - 1) throw Error('分步图注缺少标题或正文')
+  return [text.slice(0, pivot), text.slice(pivot + 1)]
+}
 function examFigure(key, title, draw, steps, h = 186) {
   if (!/^[PC]20\d\d-.+-\d+$/.test(key) || examScenes[key] || !steps?.length) throw Error('真题图解 ' + key)
   examScenes[key] = makeStepDiagram(key, '教学示意 · ' + title, draw, steps, h)
@@ -35,9 +42,37 @@ function examPreview(it, art = paperDiagram(it)) {
     '<figcaption>教学示意 · 题设与数据以原卷为准</figcaption></figure>'
   )
 }
-function examWalk(it, zoom = true) {
+function examWalk(it, zoom = true, part) {
   const scene = examScenes[it.key]
-  return scene ? stepDiagram(scene, 1, zoom) : paperShelf.slot(it, zoom ? 'steps' : 'flat')
+  const guided = Number.isInteger(part) && part >= 0
+  if (!scene) return paperShelf.slot(it, guided ? 'guide' + part : zoom ? 'steps' : 'flat')
+  return guided ? guidedPlate(scene, scene.steps[part] ? part : 1) : stepDiagram(scene, 1, zoom)
+}
+// Render only the requested stage. Future step labels can themselves contain
+// a result and must stay out of the accessibility tree as well as off screen.
+function guidedPlate(scene, i) {
+  const count = scene.steps.length - 1
+  const [title, caption] = scene.steps[i]
+  return `<div class="worked-figure guide-plate" data-figure-key="${esc(scene.key)}" data-part="${i}">
+    <div class="rowhead"><b tabindex="-1">${esc(title)}</b><small>${i} / ${count}</small></div>
+    <div class="worked-plate">${figureFrame(scene.plate(i), '放大图解与标注')}</div>
+    <div class="worked-caption" aria-live="polite">${esc(caption)}</div>
+    <div class="actions">
+      ${i ? btn(i === 1 ? '回题图' : '上一步', 'paperPart:' + (i - 1), 'text') : ''}
+      ${i < count ? btn('看下一步' + icon('right', 15), 'paperPart:' + (i + 1), 'btn') : ''}
+    </div></div>`
+}
+handlers.paperPart = (which, el) => {
+  const host = el.closest('.guide-plate')
+  const scene = examScenes[host?.dataset.figureKey]
+  if (!scene?.steps[+which]) return
+  if (readingOriginal?.key === scene.key) readingOriginal.changePart?.(+which)
+  const container = host.parentElement
+  host.outerHTML = guidedPlate(scene, +which)
+  const updated = container.querySelector('.guide-plate')
+  islandMath.typeset(updated)
+  updated.querySelector('b').focus({ preventScroll: true })
+  updated.scrollIntoView({ block: 'nearest' })
 }
 function stepDiagram(scene, first = 1, zoom = true) {
   const controls = scene.steps

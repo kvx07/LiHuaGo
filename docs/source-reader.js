@@ -106,7 +106,10 @@ function setupPaperReader(item) {
     if (chem.lead) {
       const material = document.createElement('p')
       material.className = 'reader-context'
-      material.textContent = /^(?:据图练习|题图说明)　/.test(chem.lead) ? chem.lead : '共用材料　' + chem.lead
+      const text = /^(?:据图练习|题图说明)　/.test(chem.lead) ? chem.lead : '共用材料　' + chem.lead
+      // Keep missing statements separate from the explanations. In the
+      // enlarged reader these lines must travel with the original image.
+      material.textContent = text.replace(/　(?=[ABCD]　|[①②③□] )/gu, '\n')
       $('examImages').append(material)
     }
     if (chem.context) image(chem.context, '共用材料', chem.context, chem.contextBounds)

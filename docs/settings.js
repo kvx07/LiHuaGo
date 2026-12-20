@@ -35,6 +35,29 @@ function download(data, filename) {
   a.click()
   setTimeout(() => URL.revokeObjectURL(obj), 3000)
 }
+function motionPanel() {
+  const options = [
+    ['auto', '跟随系统'],
+    ['play', '播放'],
+    ['pause', '静止'],
+  ]
+  const pick = db.motion || 'auto'
+  return `<section class="motion-panel"><h3>画面与动效</h3>
+  <div class="actions" role="group" aria-label="海岛场景动画">
+    ${options.map(([key, label]) => btn(label, 'sceneMode:' + key, 'btn', 'aria-pressed="' + (pick === key) + '"')).join('')}
+  </div><label><input type="checkbox" id="liteMode" ${db.lite ? 'checked' : ''}>轻量画质</label>
+  <p>降低海岛动画帧率，关闭装饰动效。保留题图标注、实验和模型演示。</p></section>`
+}
+handlers.sceneMode = (mode) => {
+  if (!['auto', 'play', 'pause'].includes(mode)) return
+  if (mode === 'auto') delete db.motion
+  else db.motion = mode
+  document
+    .querySelectorAll('.motion-panel button')
+    .forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.act === 'sceneMode:' + mode)))
+  islandMotion.refresh()
+  save()
+}
 handlers.settings = () => {
   const count = skills.filter((s) => !s.custom).length
   pop(
@@ -47,6 +70,8 @@ handlers.settings = () => {
       btn('导出进度', 'backup') +
       btn('恢复备份', 'restore') +
       '</div>' +
+      safetyCopies.manager() +
+      motionPanel() +
       '<section id="offlineSettings">' +
       offline.panel() +
       '</section>' +
@@ -63,6 +88,11 @@ handlers.settings = () => {
       icon('arrow', 16) +
       '</a>'
   )
+  $('liteMode').onchange = (e) => {
+    db.lite = e.target.checked
+    islandMotion.refresh()
+    save()
+  }
 }
 handlers.teacher = () =>
   start(
@@ -71,8 +101,12 @@ handlers.teacher = () =>
       .flatMap((s) => s.qs),
     'custom'
   )
-handlers.backup = () =>
+handlers.backup = () => {
   download({ app: 'LiHuaGo', version: 1, data: db }, 'LiHuaGo-' + new Date().toISOString().slice(0, 10))
+  safetyCopies.mark()
+  const label = $('lastCopy') || document.querySelector('.copy-entry small')
+  if (label) label.textContent = safetyCopies.status()
+}
 handlers.template = () => {
   const code = ss() === 'P' ? 'P05' : 'C01'
   download(
@@ -99,7 +133,9 @@ function selectJSON(callback) {
       const data = JSON.parse(await file.text())
       callback(data)
     } catch {
-      $('message').textContent = '无法读取文件。请检查 JSON 格式、章节和答案，文件应小于 16 MB。'
+      if ($('message'))
+        $('message').textContent = '无法读取文件。请检查 JSON 格式、章节和答案，文件应小于 16 MB。'
+      else toast('文件未通过检查，当前进度已保留。')
     }
   }
   input.click()
@@ -170,153 +206,165 @@ function validAnswerTools(run) {
   )
 }
 let backup
-handlers.restore = () =>
-  selectJSON((obj) => {
-    const x = obj?.data
-    if (
-      obj?.app !== 'LiHuaGo' ||
-      obj.version !== 1 ||
-      !x ||
-      !['P', 'C'].includes(x.subject) ||
-      !Array.isArray(x.custom) ||
-      x.custom.length > 500 ||
-      !x.custom.every(customValid)
+handlers.restore = () => selectJSON(reviewBackup)
+function reviewBackup(obj) {
+  const x = obj?.data
+  if (
+    obj?.app !== 'LiHuaGo' ||
+    obj.version !== 1 ||
+    !x ||
+    !['P', 'C'].includes(x.subject) ||
+    !Array.isArray(x.custom) ||
+    x.custom.length > 500 ||
+    !x.custom.every(customValid)
+  )
+    throw Error()
+  const arrays = ['history', 'reports'],
+    maps = [
+      'answers',
+      'experiments',
+      'star',
+      'last',
+      'runs',
+      ...[
+        'insights',
+        'drills',
+        'hands',
+        'episodes',
+        'scratch',
+        'direction',
+        'benches',
+        'practicalDone',
+        'examStudy',
+        'seen',
+        'memory',
+        'scope',
+        'focus',
+        'journal',
+        'probes',
+        'treks',
+        'pairs',
+        'cases',
+        'guideLog',
+        'recitals',
+        'guideRecaps',
+        'activity',
+        'originals',
+        'examWork',
+        'sheets',
+        'sheetLog',
+      ].filter((k) => Object.hasOwn(x, k)),
+    ]
+  if (
+    !arrays.every((k) => Array.isArray(x[k])) ||
+    !maps.every((k) => x[k] && typeof x[k] === 'object' && !Array.isArray(x[k]))
+  )
+    throw Error()
+  const validId = (k) => typeof k === 'string' && /^[PC]\d{2}-\d{1,3}_[0-4]$/.test(k)
+  if (
+    !Object.keys(x.answers).every(
+      (k) =>
+        validId(k) &&
+        x.answers[k] &&
+        Number.isInteger(x.answers[k].day) &&
+        typeof x.answers[k].error === 'string' &&
+        (!x.answers[k].obstacle || validObstacle(x.answers[k].obstacle))
+    ) ||
+    !x.history.every((t) => Array.isArray(t) && validId(t[0])) ||
+    !x.reports.every(
+      (r) =>
+        Array.isArray(r.keys) &&
+        r.keys.length > 0 &&
+        new Set(r.keys).size === r.keys.length &&
+        r.keys.every((k) => validId(k) && r.results[k] && Number.isFinite(r.results[k].time)) &&
+        (!r.flags || (Array.isArray(r.flags) && r.flags.every((k) => r.keys.includes(k)))) &&
+        Number.isSafeInteger(r.date) &&
+        Array.isArray(r.weak)
+    ) ||
+    Object.values(x.runs).some(
+      (r) =>
+        !Array.isArray(r.keys) ||
+        !r.keys.every(validId) ||
+        !Number.isInteger(r.index) ||
+        !r.keys[r.index] ||
+        !r.results ||
+        !r.order ||
+        !r.draft ||
+        !r.time
+    ) ||
+    Object.entries(x.scope || {}).some(([sub, scope]) => !validScope(sub, scope)) ||
+    (x.lite !== undefined && typeof x.lite !== 'boolean') ||
+    (x.motion != null && !['play', 'pause'].includes(x.motion)) ||
+    Object.values(x.focus || {}).some(
+      (list) => !Array.isArray(list) || list.some((id) => !/^([PC])\d\d-\d+$/.test(id))
+    ) ||
+    Object.values(x.last).some((id) => !/^([PC])\d\d-\d+$/.test(id))
+  )
+    throw Error()
+  const ids = new Set(Object.keys(questions).filter((k) => !questions[k].s.custom))
+  const counts = Object.fromEntries(
+    Object.values(chapters).map((ch) => [ch.code, ch.list.filter((s) => !s.custom).length])
+  )
+  for (const c of x.custom) ids.add(c.code + '-' + ++counts[c.code] + '_0')
+  const modes = (r) => Object.hasOwn(modeNames, r.mode) && ['P', 'C'].includes(r.sub ?? x.subject)
+  if (
+    !validVoyages(x) ||
+    !validInsights(x.insights) ||
+    !validDrills(x.drills) ||
+    !validEpisodes(x.episodes) ||
+    !validHands(x.hands) ||
+    !validScratch(x.scratch) ||
+    !validDirection(x.direction) ||
+    !validJournal(x, ids) ||
+    !validRecall(x.memory) ||
+    !validTreks(x.treks) ||
+    !validPairs(x.pairs) ||
+    !validCases(x.cases) ||
+    !validHandbook(x) ||
+    !validActivity(x.activity) ||
+    !validAnswerSheets(x) ||
+    !validReading(x.examWork) ||
+    !validBenches(x.benches) ||
+    x.reports.some(
+      (r) =>
+        !modes(r) ||
+        r.keys.some((k) => !ids.has(k)) ||
+        !r.weak.every((id) => typeof id === 'string' && ids.has(id + '_0')) ||
+        !Number.isFinite(r.duration)
+    ) ||
+    Object.values(x.runs).some(
+      (r) =>
+        !modes(r) ||
+        !r.help ||
+        !r.revealed ||
+        !validAnswerTools(r) ||
+        !Number.isFinite(r.start) ||
+        r.keys.some(
+          (k) =>
+            !ids.has(k) || (r.order[k] && (!Array.isArray(r.order[k]) || !r.order[k].every(Number.isInteger)))
+        )
     )
-      throw Error()
-    const arrays = ['history', 'reports'],
-      maps = [
-        'answers',
-        'experiments',
-        'star',
-        'last',
-        'runs',
-        ...[
-          'insights',
-          'drills',
-          'benches',
-          'practicalDone',
-          'examStudy',
-          'seen',
-          'memory',
-          'scope',
-          'focus',
-          'journal',
-          'probes',
-          'treks',
-          'pairs',
-          'cases',
-          'guideLog',
-          'recitals',
-          'guideRecaps',
-          'activity',
-          'originals',
-          'examWork',
-          'sheets',
-          'sheetLog',
-        ].filter((k) => Object.hasOwn(x, k)),
-      ]
-    if (
-      !arrays.every((k) => Array.isArray(x[k])) ||
-      !maps.every((k) => x[k] && typeof x[k] === 'object' && !Array.isArray(x[k]))
-    )
-      throw Error()
-    const validId = (k) => typeof k === 'string' && /^[PC]\d{2}-\d{1,3}_[0-4]$/.test(k)
-    if (
-      !Object.keys(x.answers).every(
-        (k) =>
-          validId(k) &&
-          x.answers[k] &&
-          Number.isInteger(x.answers[k].day) &&
-          typeof x.answers[k].error === 'string' &&
-          (!x.answers[k].obstacle || validObstacle(x.answers[k].obstacle))
-      ) ||
-      !x.history.every((t) => Array.isArray(t) && validId(t[0])) ||
-      !x.reports.every(
-        (r) =>
-          Array.isArray(r.keys) &&
-          r.keys.length > 0 &&
-          new Set(r.keys).size === r.keys.length &&
-          r.keys.every((k) => validId(k) && r.results[k] && Number.isFinite(r.results[k].time)) &&
-          (!r.flags || (Array.isArray(r.flags) && r.flags.every((k) => r.keys.includes(k)))) &&
-          Number.isSafeInteger(r.date) &&
-          Array.isArray(r.weak)
-      ) ||
-      Object.values(x.runs).some(
-        (r) =>
-          !Array.isArray(r.keys) ||
-          !r.keys.every(validId) ||
-          !Number.isInteger(r.index) ||
-          !r.keys[r.index] ||
-          !r.results ||
-          !r.order ||
-          !r.draft ||
-          !r.time
-      ) ||
-      Object.entries(x.scope || {}).some(([sub, scope]) => !validScope(sub, scope)) ||
-      (x.motion != null && !['play', 'pause'].includes(x.motion)) ||
-      Object.values(x.focus || {}).some(
-        (list) => !Array.isArray(list) || list.some((id) => !/^([PC])\d\d-\d+$/.test(id))
-      ) ||
-      Object.values(x.last).some((id) => !/^([PC])\d\d-\d+$/.test(id))
-    )
-      throw Error()
-    const ids = new Set(Object.keys(questions).filter((k) => !questions[k].s.custom))
-    const counts = Object.fromEntries(
-      Object.values(chapters).map((ch) => [ch.code, ch.list.filter((s) => !s.custom).length])
-    )
-    for (const c of x.custom) ids.add(c.code + '-' + ++counts[c.code] + '_0')
-    const modes = (r) => Object.hasOwn(modeNames, r.mode) && ['P', 'C'].includes(r.sub ?? x.subject)
-    if (
-      !validVoyages(x) ||
-      !validInsights(x.insights) ||
-      !validDrills(x.drills) ||
-      !validJournal(x, ids) ||
-      !validRecall(x.memory) ||
-      !validTreks(x.treks) ||
-      !validPairs(x.pairs) ||
-      !validCases(x.cases) ||
-      !validHandbook(x) ||
-      !validActivity(x.activity) ||
-      !validAnswerSheets(x) ||
-      !validReading(x.examWork) ||
-      !validBenches(x.benches) ||
-      x.reports.some(
-        (r) =>
-          !modes(r) ||
-          r.keys.some((k) => !ids.has(k)) ||
-          !r.weak.every((id) => typeof id === 'string' && ids.has(id + '_0')) ||
-          !Number.isFinite(r.duration)
-      ) ||
-      Object.values(x.runs).some(
-        (r) =>
-          !modes(r) ||
-          !r.help ||
-          !r.revealed ||
-          !validAnswerTools(r) ||
-          !Number.isFinite(r.start) ||
-          r.keys.some(
-            (k) =>
-              !ids.has(k) ||
-              (r.order[k] && (!Array.isArray(r.order[k]) || !r.order[k].every(Number.isInteger)))
-          )
-      )
-    )
-      throw Error()
-    backup = x
-    pop(
-      '恢复本机记录',
-      '<p>备份中有 ' +
-        Object.keys(x.answers).length +
-        ' 道训练题的记录、' +
-        Object.values(x.guideLog || {}).filter((log) => log.tries).length +
-        ' 条手册自测记录和 ' +
-        x.custom.length +
-        ' 道自编题。恢复后，本机现有记录将被替换。</p><div class="actions">' +
-        btn('取消', 'close') +
-        btn('确认恢复', 'applyBackup', 'btn primary') +
-        '</div>'
-    )
-  })
-handlers.applyBackup = () => {
-  if (backup) replaceData(backup)
+  )
+    throw Error()
+  backup = x
+  pop(
+    '恢复本机记录',
+    '<p>备份中有 ' +
+      Object.keys(x.answers).length +
+      ' 道训练题的记录、' +
+      Object.values(x.guideLog || {}).filter((log) => log.tries).length +
+      ' 条手册自测记录和 ' +
+      x.custom.length +
+      ' 道自编题。恢复后，本机现有记录将被替换。</p><div class="actions">' +
+      btn('取消', 'close') +
+      btn('确认恢复', 'applyBackup', 'btn primary') +
+      '</div>'
+  )
+}
+handlers.applyBackup = async (el) => {
+  if (!backup || el?.disabled) return
+  if (el) el.disabled = true
+  const before = backup
+  await safetyCopies.prior()
+  if (!el || (el.isConnected && $('modal').open && backup === before)) replaceData(before)
 }

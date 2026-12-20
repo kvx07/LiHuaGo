@@ -2974,6 +2974,1071 @@ handlers.portDefault = (sub) => {
   jump('arrival/ready/' + sub)
 }
 ;
+// districts.js
+'use strict'
+// A district is a view of existing chapters. Visits, map selections and
+// postcards never change the learning record or the recommended range.
+const districtAtlas = (() => {
+  const regions = [
+    ['port', '晨曦港口', '运动学', 'P01 P02 P05', '木桥上的轨迹从哪里开始量？'],
+    ['mill', '风车丘陵', '力学', 'P03 P04 P06 P08 P14 P15 P31 P33', '矿车还在上坡，合力一定沿坡向上吗？'],
+    ['sky', '云端观测站', '天体与近代物理', 'P07 P27 P30', '从观测台看卫星，先分清高度和轨道半径。'],
+    [
+      'coil',
+      '雷鸣工坊',
+      '电磁学',
+      'P09 P10 P11 P12 P13 P18 P19 P20 P21 P22 P32',
+      '从场的方向追到力的方向，再看运动怎样改变。',
+    ],
+    ['glass', '琉璃海岸', '光与波', 'P16 P17 P26 P29', '站在灯塔下，沿着光线找每一次转向。'],
+    ['steam', '蒸汽矿区', '热学与能源', 'P23 P24 P25 P28', '矿车开动时，锅炉送来的能量都去了哪里？'],
+    [
+      'ore',
+      '元素山谷',
+      '无机化学与工艺',
+      'C01 C02 C03 C05 C08 C24',
+      '追踪矿石中同一种元素，看它的价态怎么变。',
+    ],
+    ['tide', '潮汐研究所', '水溶液与反应原理', 'C06 C09 C10 C11 C12', '池水稀释前后，哪些粒子的数量会变？'],
+    ['leaf', '翡翠温室', '有机化学', 'C07 C16 C17 C18 C19 C20', '从分子里圈出官能团，推断可以发生的变化。'],
+    ['gem', '晶石洞窟', '结构化学', 'C04 C13 C14 C15 C26', '看清晶胞的边界，数一数每个位置归属的份额。'],
+    ['still', '炼金工坊', '实验与应用', 'C21 C22 C23 C25', '从想验证的结论出发，该做哪一组对照？'],
+  ].map(([id, name, topic, codes, cue], i) => ({
+    id,
+    name,
+    topic,
+    sub: codes[0],
+    codes: codes.split(' '),
+    cue,
+    i,
+  }))
+  const chaptersHere = new Map(regions.flatMap((d) => d.codes.map((code) => [code, d])))
+  function of(s) {
+    return chaptersHere.get(s?.code || String(s?.id || s).split('-')[0])
+  }
+  function memory(s) {
+    if (!s?.qs?.length || s.custom || !of(s)) return ''
+    const v = tripSaved(s)
+    const review = s.transfer && stat(s.transfer)
+    if (review?.miss && !review.independent) return '新情境题还需要订正，回头再读一次题设。'
+    const retry = s.qs.findIndex(missed)
+    if (retry >= 0) return `第 ${retry + 1} 题还需要订正，先试着自己列出第一步。`
+    if (review?.spaced || mastered(s)) return '初练满一周后，你独立答对了新情境题。'
+    if (v?.passedPaper) return '你已独立做对这关的真题改编题和变式。'
+    const fixed = s.qs.findIndex((q) => stat(q).corrected || (stat(q).miss && won(q)))
+    if (fixed >= 0) return `你独立改对了第 ${fixed + 1} 题，还记得改动的是哪一步吗？`
+    const count = s.qs.filter((q) => stat(q).best).length
+    if (count === s.qs.length) return '这关的四道分阶题，你都曾独立答对。'
+    if (count) return `四道分阶题里，你已独立答对过 ${count} 道。`
+    if (v?.operation)
+      return v.operation.solo
+        ? '你曾独立完成这处操作，怎样用一句话解释结果？'
+        : '你已经完成操作，可以再试着独立解释原因。'
+    return ''
+  }
+
+  // Historical passes follow honorStats. A later mistake belongs to the
+  // review queue and does not undo the learner's earlier accomplishment.
+  const passed = (s) => s.qs.every((q) => stat(q).best)
+  function report(d) {
+    const sites = d.codes.flatMap((code) => chapters[code].list.filter((s) => !s.custom))
+    const complete = sites.filter(passed).length
+    const lit = sites.some((s) => tripSaved(s)?.operation || s.qs.some((q) => stat(q).best))
+    const level = complete && complete === sites.length ? 3 : complete ? 2 : lit ? 1 : 0
+    return { d, sites, complete, level }
+  }
+
+  // Calendar accents are local. The learner's night and festival choices
+  // always take precedence over seasonal foliage on the default coast.
+  const months = ['冬', '冬', '春', '春', '春', '夏', '夏', '夏', '秋', '秋', '秋', '冬']
+  const seasonNames = { 春: '春日', 夏: '盛夏', 秋: '金秋', 冬: '冬日' }
+  function season(date = new Date()) {
+    const m = date.getMonth()
+    const choice = shoreSeason()
+    const key = choice === 'island' ? months[m] : choice
+    const term =
+      m === 5
+        ? '毕业季'
+        : m === 8
+          ? '开学季'
+          : m === 6 || m === 7
+            ? '暑期'
+            : m < 1 || m > 7
+              ? '上学期'
+              : '下学期'
+    return { key, title: seasonNames[key] || shoreSeasons[key].name, term }
+  }
+
+  // Render the same 32×32 model into a map sprite and a compact SVG.
+  // Replay dockArt's integer rectangles into rows, avoiding canvas readback.
+  function drawModel(id, on, { r, pt, line, oval, poly }) {
+    const k = '#162e40',
+      dark = '#2b4a58',
+      sea = '#267c86',
+      blue = '#4695a8',
+      aqua = '#95e3dc',
+      snow = '#fffcdf',
+      pale = '#c6d8c9',
+      white = '#f4e5bb',
+      tan = '#d18b48',
+      brown = '#8a4d37',
+      red = '#b74434',
+      coral = '#fb7841',
+      brass = '#feba4c',
+      gold = '#ffe580',
+      leaf = '#64ad59',
+      vivid = '#bde76a',
+      pine = '#286858',
+      plum = '#795179',
+      orchid = '#c98cca',
+      icy = '#aceef6',
+      light = on ? gold : '#6f96a1'
+    function block(x, y, w, h, c, edge = k) {
+      r(x, y, w, h, edge)
+      r(x + 1, y + 1, w - 2, h - 2, c)
+    }
+    function spark(x, y, c) {
+      r(x - 2, y, 5, 1, c)
+      r(x, y - 2, 1, 5, c)
+    }
+    function gem(x, y, h, c, l, d) {
+      poly([x - 4, y - h + 4, x, y - h, x + 4, y - h + 4, x + 3, y, x - 3, y], k)
+      poly([x - 3, y - h + 5, x, y - h + 1, x + 3, y - h + 4, x + 2, y - 1, x - 2, y - 1], c)
+      r(x, y - h + 4, 2, h - 5, d)
+      line(x - 2, y - h + 5, x, y - h + 2, l)
+      r(x - 2, y - h + 6, 1, h - 9, l)
+      pt(x, y - h + 2, snow)
+    }
+    function wheels() {
+      for (const x of [9, 21]) {
+        oval(x, 25, 4, 4, k)
+        oval(x, 25, 3, 3, red)
+        oval(x, 25, 1, 1, white)
+      }
+      line(9, 25, 21, 25, white)
+    }
+    function vent(x, y) {
+      block(x, y, 5, 10, tan)
+      block(x - 1, y - 1, 7, 4, red)
+      if (on) {
+        r(x + 1, y - 3, 3, 2, aqua)
+        r(x + 3, y - 5, 4, 2, pale)
+        r(x + 5, y - 6, 4, 2, snow)
+      }
+    }
+    if (id === 'port') {
+      r(17, 3, 1, 16, k)
+      line(18, 7, 27, 19, k)
+      r(18, 3, 6, 3, red)
+      r(18, 3, 4, 1, coral)
+      vent(7, 9)
+      block(6, 13, 12, 7, white)
+      r(5, 12, 14, 2, k)
+      for (const x of [8, 12]) r(x, 15, 3, 3, sea)
+      block(18, 16, 7, 5, tan)
+      poly([1, 18, 30, 18, 26, 27, 8, 27], k)
+      poly([3, 19, 28, 19, 26, 23, 7, 23], red)
+      r(4, 19, 24, 1, white)
+      for (const x of [10, 16, 22]) r(x, 21, 2, 2, light)
+      r(1, 26, 27, 2, sea)
+      r(5, 26, 10, 1, aqua)
+      r(18, 27, 12, 2, blue)
+    } else if (id === 'mill') {
+      poly([11, 9, 20, 9, 24, 28, 7, 28], k)
+      poly([12, 9, 19, 9, 22, 27, 9, 27], white)
+      r(17, 13, 3, 14, tan)
+      block(13, 21, 5, 7, brown)
+      poly([6, 15, 15, 5, 25, 15], k)
+      poly([9, 14, 15, 7, 22, 14], red)
+      for (const [x, y] of [
+        [-9, -9],
+        [9, -9],
+        [9, 9],
+        [-9, 9],
+      ]) {
+        const a = Math.sign(x),
+          b = Math.sign(y)
+        line(15, 12, 15 + x, 12 + y, k, 2)
+        line(14 + 4 * a, 11 + 4 * b, 14 + x, 11 + y, k, 5)
+        line(15 + 4 * a, 12 + 4 * b, 15 + x, 12 + y, white, 3)
+        line(15 + 4 * a, 12 + 4 * b, 15 + x, 12 + y, snow)
+      }
+      oval(16, 13, 3, 3, k)
+      oval(16, 13, 2, 2, brass)
+      pt(16, 13, red)
+      r(4, 27, 24, 2, pine)
+    } else if (id === 'sky') {
+      oval(14, 17, 11, 10, k)
+      oval(14, 17, 10, 9, aqua)
+      oval(14, 18, 8, 9, blue)
+      r(11, 8, 5, 9, k)
+      block(3, 18, 23, 11, white)
+      r(2, 17, 25, 3, k)
+      r(3, 18, 22, 1, pale)
+      r(19, 20, 6, 8, tan)
+      for (const x of [6, 13, 20]) block(x, 21, 4, 5, light)
+      line(13, 11, 23, 4, k, 6)
+      line(14, 12, 24, 5, brass, 4)
+      line(20, 4, 25, 11, k, 3)
+      line(23, 3, 28, 9, k, 2)
+      line(24, 4, 28, 9, icy)
+      spark(6, 5, brass)
+    } else if (id === 'coil') {
+      block(3, 21, 26, 8, dark)
+      for (const x of [5, 20]) {
+        block(x + 1, 6, 5, 17, pale)
+        block(x, 5, 7, 5, blue)
+        for (const y of [10, 14, 18]) {
+          block(x - 1, y, 9, 4, coral)
+          r(x, y + 1, 4, 1, gold)
+        }
+      }
+      r(6, 24, 14, 2, blue)
+      r(23, 24, 3, 2, light)
+      poly([17, 1, 23, 1, 18, 10, 23, 10, 11, 24, 14, 14, 9, 14], k)
+      poly([18, 2, 21, 2, 16, 11, 20, 11, 13, 20, 16, 13, 11, 13], gold)
+    } else if (id === 'glass') {
+      poly([12, 9, 20, 9, 24, 28, 8, 28], k)
+      poly([13, 10, 19, 10, 22, 27, 10, 27], snow)
+      r(11, 17, 10, 4, red)
+      r(10, 20, 12, 2, coral)
+      block(10, 8, 12, 8, light)
+      r(15, 9, 2, 6, red)
+      poly([6, 9, 16, 1, 26, 9], k)
+      poly([9, 8, 16, 3, 23, 8], red)
+      r(8, 14, 16, 2, k)
+      block(14, 23, 4, 5, brown)
+      for (const x of [3, 24]) {
+        r(x, 10, 5, 2, brass)
+        r(x + 1, 9, 3, 1, gold)
+      }
+      r(3, 27, 26, 2, sea)
+      r(1, 28, 10, 2, aqua)
+    } else if (id === 'steam') {
+      vent(20, 8)
+      block(3, 8, 12, 17, tan)
+      block(1, 6, 16, 4, red)
+      block(5, 11, 7, 7, light)
+      block(13, 14, 15, 10, sea)
+      r(14, 15, 12, 2, aqua)
+      r(23, 15, 2, 7, brass)
+      block(2, 21, 28, 4, red)
+      wheels()
+    } else if (id === 'ore') {
+      gem(9, 25, 18, tan, gold, brown)
+      gem(17, 22, 20, brass, snow, coral)
+      gem(23, 25, 14, tan, light, brown)
+      poly([1, 16, 8, 19, 11, 24, 20, 23, 26, 17, 30, 16, 28, 28, 5, 28], k)
+      poly([3, 18, 8, 21, 10, 25, 20, 24, 26, 20, 29, 18, 27, 27, 6, 27], dark)
+      r(4, 24, 9, 2, sea)
+      r(19, 26, 5, 1, blue)
+      spark(26, 5, gold)
+    } else if (id === 'tide') {
+      block(3, 15, 26, 13, aqua)
+      block(2, 14, 28, 4, pale)
+      r(4, 20, 24, 7, blue)
+      r(6, 21, 12, 2, icy)
+      r(19, 24, 8, 1, aqua)
+      block(5, 5, 4, 13, tan)
+      r(4, 5, 16, 2, k)
+      block(15, 1, 6, 9, snow)
+      r(16, 4, 4, 4, blue)
+      r(17, 10, 2, 3, k)
+      r(14, 9, 8, 2, k)
+      pt(17, 13, aqua)
+      r(16, 14, 4, 4, light)
+      r(17, 18, 2, 1, snow)
+      spark(24, 21, snow)
+    } else if (id === 'leaf') {
+      oval(16, 17, 13, 12, k)
+      oval(16, 17, 12, 11, aqua)
+      oval(16, 18, 10, 10, sea)
+      oval(16, 19, 8, 11, aqua)
+      block(3, 15, 26, 14, sea)
+      r(4, 16, 24, 8, blue)
+      for (const x of [5, 10, 20, 25]) r(x, 16, 2, 8, icy)
+      r(15, 5, 2, 16, pine)
+      line(13, 9, 9, 6, k, 4)
+      line(17, 6, 22, 2, k, 4)
+      line(12, 9, 9, 6, leaf, 3)
+      line(17, 6, 22, 2, vivid, 3)
+      block(12, 18, 8, 11, light)
+      r(15, 19, 1, 9, pine)
+      for (const x of [4, 22]) {
+        oval(x + 2, 24, 4, 4, pine)
+        oval(x + 1, 23, 3, 2, leaf)
+        pt(x + 2, 23, vivid)
+      }
+    } else if (id === 'gem') {
+      poly([1, 28, 2, 16, 8, 6, 17, 2, 26, 6, 30, 17, 31, 28], k)
+      poly([2, 26, 4, 15, 9, 7, 17, 4, 24, 7, 29, 16, 30, 27], plum)
+      oval(16, 19, 10, 11, k)
+      r(9, 18, 16, 10, k)
+      gem(16, 28, 18, aqua, snow, blue)
+      gem(9, 29, 11, orchid, white, plum)
+      gem(23, 29, 12, orchid, white, plum)
+      spark(11, 9, light)
+    } else if (id === 'still') {
+      block(6, 4, 7, 13, pale)
+      block(4, 3, 11, 4, red)
+      line(10, 9, 25, 15, k, 3)
+      line(11, 9, 24, 14, snow, 2)
+      line(12, 8, 20, 11, blue, 3)
+      oval(9, 20, 8, 8, k)
+      oval(9, 20, 7, 7, snow)
+      oval(9, 21, 6, 5, coral)
+      r(3, 18, 13, 3, coral)
+      r(5, 16, 2, 6, snow)
+      pt(11, 21, light)
+      block(22, 14, 5, 6, white)
+      poly([22, 18, 27, 18, 31, 28, 18, 28], k)
+      poly([23, 18, 26, 18, 29, 27, 20, 27], pale)
+      r(22, 23, 5, 3, sea)
+      r(21, 25, 7, 2, blue)
+    }
+  }
+
+  const sprites = new Map()
+  function model(id, on = true) {
+    const key = id + (on ? '+' : '-')
+    if (!sprites.has(key)) {
+      const cv = dockArt.sheet(32, 32)
+      drawModel(id, on, dockArt.paint(cv))
+      sprites.set(key, cv)
+    }
+    return sprites.get(key)
+  }
+
+  const paths = new Map()
+  function badge(s, size = 32) {
+    const d = of(s)
+    if (!d) return ''
+    if (!paths.has(d.id)) {
+      const rows = Array.from({ length: 32 }, () => Array(32))
+      const ink = {
+        fillRect(x, y, w, h) {
+          for (let j = Math.max(y, 0); j < Math.min(y + h, 32); j++)
+            rows[j].fill(this.fillStyle, Math.max(x, 0), Math.max(x + w, 0))
+        },
+      }
+      drawModel(d.id, true, dockArt.paint({ width: 32, height: 32, getContext: () => ink }))
+      const colors = new Map()
+      for (const [y, row] of rows.entries()) {
+        for (let x = 0; x < 32; x++) {
+          const color = row[x]
+          if (!color) continue
+          let len = 1
+          while (row[x + len] === color) len++
+          colors.set(color, (colors.get(color) || '') + `M${x} ${y}h${len}v1h-${len}z`)
+          x += len - 1
+        }
+      }
+      paths.set(d.id, [...colors].map(([color, path]) => `<path fill="${color}" d="${path}"/>`).join(''))
+    }
+    const width = Number.isFinite(size) && size > 0 ? Math.round(size) : 32
+    return `<svg class="district-emblem" aria-hidden="true" width="${width}" height="${width}" viewBox="0 0 32 32" shape-rendering="crispEdges">${paths.get(d.id)}</svg>`
+  }
+
+  // Hand-placed towns, in the same reading order on both charts. Keep
+  // labels and all controls in HTML, including when the scene is paused.
+  const charts = {
+    wide: {
+      w: 550,
+      h: 186,
+      columns: 6,
+      rows: [
+        [0, 1, 2, 3, 4, 5],
+        [6, 7, 8, 9, 10],
+      ],
+      xy: [
+        [48, 54],
+        [137, 43],
+        [227, 57],
+        [321, 44],
+        [411, 53],
+        [501, 45],
+        [77, 132],
+        [175, 141],
+        [277, 126],
+        [377, 143],
+        [477, 129],
+      ],
+    },
+    small: {
+      w: 204,
+      h: 286,
+      columns: 3,
+      rows: [
+        [0, 1, 2],
+        [3, 4, 5],
+        [6, 7, 8],
+        [9, 10],
+      ],
+      xy: [
+        [35, 39],
+        [102, 43],
+        [169, 37],
+        [35, 110],
+        [102, 114],
+        [169, 108],
+        [35, 181],
+        [102, 185],
+        [169, 179],
+        [59, 250],
+        [145, 254],
+      ],
+    },
+  }
+  const palettes = {
+    // Deep sea, open water, reef, shallows, crest, ground, foliage, new growth.
+    春: ['#207c87', '#349ba2', '#56beba', '#8ad5bb', '#d6f0d3', '#93c278', '#438865', '#f8b7b1'],
+    夏: ['#25688a', '#288fa3', '#43b9bb', '#81d8c6', '#cbefe1', '#8bc65f', '#397f5d', '#bcdf72'],
+    秋: ['#336c7f', '#4898a1', '#66b7ab', '#96d2b0', '#f5eebf', '#cea354', '#a25137', '#f2b456'],
+    冬: ['#345b7a', '#477d96', '#70b1bd', '#9ad7dc', '#e5f9f2', '#c1dbc7', '#387679', '#eff9ee'],
+    night: ['#12233d', '#1a3956', '#285676', '#376c88', '#6cadba', '#598e8d', '#234956', '#64979a'],
+    christmas: ['#295675', '#457e99', '#6ba4c3', '#94cfdd', '#f5fae7', '#d8ece4', '#276567', '#fffbe8'],
+    spring: ['#66425a', '#99605f', '#cf805e', '#f6ac73', '#ffe6a4', '#b7ba67', '#7d4433', '#e84a39'],
+  }
+  function pine(b, x, y, h, bark, leaf, sun) {
+    b.r(x - 1, y - h, 2, h, bark)
+    for (let n = 0; n < 3; n++) {
+      const w = n + 1,
+        top = y - h + 2 * n
+      b.poly([x - w, top + 4, x, top - 1, x + w + 1, top + 4], bark)
+      b.poly([x - w + 1, top + 3, x, top, x + w + 1, top + 3], leaf)
+      b.r(x - w + 1, top + 1, w, 1, sun)
+    }
+  }
+  function flag(b, x, y, level) {
+    b.r(x, y - 15, 1, 15, '#102d41')
+    b.r(x, y - 16, 1, 2, '#fffaad')
+    b.r(x + 1, y - 14, 8, 5, '#1d3544')
+    b.r(x + 1, y - 14, 7, 4, level === 3 ? '#ffc856' : '#de5436')
+    b.r(x + 1, y - 14, 5, 1, '#fff29b')
+    b.r(x + 9, y - 13, 2, 3, '#16374e')
+    if (level === 3) {
+      b.r(x - 1, y - 19, 3, 1, '#ffffce')
+      b.r(x, y - 20, 1, 3, '#ffffce')
+    }
+  }
+  function island(b, x, y, rx, status, palette, season) {
+    const { r, pt, oval, poly, line, layer } = b
+    const { d, level } = status
+    const [, water, reef, shoal, crest, sod, green, leaf] = palette
+    const dark = '#193345',
+      pineGreen = '#285953',
+      grey = '#637481',
+      cloud = '#fffae0',
+      sand = '#f4cf87',
+      bank = '#b7764d',
+      cedar = '#824632',
+      warm = '#ff8c49'
+    const id = d.id,
+      compact = rx < 36
+    const chance = dockArt.random(10041 + d.i * 859)
+    const dull = season === 'night'
+    const cold = season === '冬' || season === 'christmas'
+    const ice = id === 'sky' || cold
+    const ground =
+      (dull
+        ? '#588288'
+        : {
+            sky: '#e7ecea',
+            ore: '#cc9967',
+            gem: '#ad88a7',
+            port: sand,
+            glass: '#f3d994',
+            steam: '#b89178',
+            leaf: '#94bd5c',
+            tide: '#a3cf99',
+          }[id]) || sod
+    const edge = id === 'gem' ? '#644967' : dull ? '#29485a' : bank
+    // Uneven waterline and cliff faces share the same horizontal samples.
+    const ry = compact ? 10 : 13
+    for (const [rise, pad, color] of [
+      [6, 5, reef],
+      [5, 4, shoal],
+      [5, 1, crest],
+      [4, 1, dark],
+      [3, 0, edge],
+      [1, 0, sand],
+      [-2, -1, ground],
+    ]) {
+      for (let j = -rx - pad; j <= rx + pad; j++) {
+        const phase = d.i * 17 + j
+        const t = Math.sqrt(1 - (j / (rx + pad)) ** 2)
+        const half = (ry + pad) * t * (0.92 + 0.13 * Math.cos(phase * 0.37) + 0.09 * Math.sin(phase * 0.8))
+        const base = y + rise + Math.sin(phase * 0.25) * 2
+        r(x + j, base - half, 1, 2 * half, color)
+      }
+    }
+    for (let j = 0; j < rx; j++) {
+      const dx = Math.round((chance() - 0.5) * 1.74 * rx)
+      const dy = Math.round((chance() - 0.55) * ry)
+      r(x + dx, y + dy, 1 + Math.floor(chance() * 3), 1, j % 2 ? '#fff6ce66' : '#1b3b442a')
+      if (Math.abs(dx) > 6 && j % 5 === 0) {
+        pt(x + dx, y + dy - 1, j % 3 ? cloud : warm)
+        pt(x + dx, y + dy, green)
+      }
+    }
+    function peak(xx, yy, h, top) {
+      const a = Math.round(h * 0.57)
+      poly([xx - a, yy, xx - 4, yy - h + 4, xx, yy - h, xx + 3, yy - h + 3, xx + a, yy], dark)
+      poly([xx - a + 2, yy, xx, yy - h + 1, xx + a - 1, yy], grey)
+      poly([xx, yy - h + 1, xx + a - 1, yy, xx - 2, yy, xx + 2, yy - 6], dull ? '#293947' : '#414866')
+      poly([xx - 5, yy - h + 8, xx, yy - h, xx + 6, yy - h + 9, xx, yy - h + 6, xx - 2, yy - h + 9], top)
+      line(xx - a + 2, yy - 1, xx - 4, yy - h + 9, '#abd1bc')
+    }
+    const tree = (dx, dy, h) => pine(b, x + dx, y + dy, h, dark, ice ? pineGreen : green, ice ? cloud : leaf)
+    const a = compact ? 18 : 22
+    if (['gem', 'sky', 'steam', 'ore'].includes(id)) {
+      const cap = ice ? cloud : id === 'gem' ? '#c79fd7' : '#edac67'
+      peak(x - a + 2, y - 4, id === 'sky' ? 28 : 20, cap)
+      peak(x + a - 5, y - 3, 19, cap)
+      peak(x - a + 8, y - 6, 24, cap)
+      tree(a + 2, -2, 12)
+    } else {
+      for (let j = 0; j < 5; j++) {
+        const h = 10 + Math.round(chance() * 9)
+        const dx = (a - 7 + (j >> 1) * 5) * (j % 2 ? -1 : 1)
+        tree(dx, -6 + j, h)
+      }
+    }
+    if (id === 'port' || id === 'tide' || id === 'glass') {
+      oval(x - a + 2, y + 3, 7, 3, water)
+      r(x - a - 4, y + 4, 10, 1, crest)
+      for (let j = 0; j < 4; j++) {
+        r(x - a - 3 + j * 3, y - 1, 3, 9, cedar)
+        r(x - a - 3 + j * 3, y - 1, 2, 7, sand)
+      }
+    } else if (id === 'steam' || id === 'coil') {
+      for (let j = -a - 4; j < a + 4; j += 4) r(x + j, y + 2, 2, 6, cedar)
+      for (const yy of [y + 3, y + 6]) r(x - a - 4, yy, 2 * a + 8, 1, dark)
+    } else {
+      line(x - a + 1, y + 6, x + a - 2, y + 1, ice ? '#f4f9df' : sand, 2)
+      line(x - 1, y, x + a - 3, y + 6, ice ? '#f4f9df' : sand, 2)
+    }
+    if (season === 'spring' || season === 'christmas') {
+      for (const side of [-1, 1]) {
+        const u = x + side * a
+        r(u, y - 17, 1, 11, dark)
+        r(u - 2, y - 16, 5, 6, '#b73f37')
+        r(u - 2, y - 16, 5, 1, sand)
+        r(u - 1, y - 15, 2, 4, '#ffbf58')
+        pt(u, y - 9, '#f5bb5e')
+      }
+    }
+    if (level) {
+      for (const dx of [-a, a]) {
+        r(x + dx - 1, y - 3, 2, 7, dark)
+        r(x + dx - 2, y - 6, 4, 5, dark)
+        r(x + dx - 1, y - 5, 2, 3, '#ffe156')
+        pt(x + dx - 1, y - 4, cloud)
+      }
+    }
+    layer(model(id, !!level), x - 16, y - 28)
+    if (level >= 2) flag(b, x + a - 3, y, level)
+    if (level === 3) {
+      for (const u of [x - a, x + a]) {
+        r(u - 3, y - 23, 7, 1, cloud)
+        r(u, y - 26, 1, 7, cloud)
+        pt(u, y - 23, '#ffbe3f')
+      }
+    }
+  }
+  let latest
+  function tiles(sheet, states, key) {
+    const signature = [sheet.w, key, ...states.map((s) => s.level)].join(':')
+    if (latest?.signature === signature) return latest.cv
+    const { w, h, xy, rows } = sheet
+    const cv = dockArt.sheet(w, h),
+      b = dockArt.paint(cv)
+    const { r, pt, oval, line } = b
+    const palette = palettes[key]
+    const [deep, sea, reef, shoal, crest] = palette
+    const random = dockArt.random(7117)
+    r(0, 0, w, h, sea)
+    for (let j = 0; j < Math.round((w * h) / 460); j++) {
+      const x = w * random(),
+        y = h * random()
+      oval(x, y, 8 + random() * 40, 2 + random() * 5, j % 2 ? deep + '48' : reef + '40')
+    }
+    for (let j = 0; j < (w * h) / 46; j++) {
+      const x = w * random(),
+        y = h * random()
+      r(x, y, random() * 5 + 1, 1, j % 3 ? reef + '77' : crest + '6d')
+      if (j % 9 === 0) pt(x - 2, y + 1, shoal)
+    }
+    for (let j = 0; j < xy.length - 1; j++) {
+      const [a, c] = xy[j],
+        [u, v] = xy[j + 1]
+      if (!rows.some((row) => row.includes(j) && row.includes(j + 1))) continue
+      const n = Math.round((u - a) / 5)
+      for (let i = 1; i < n; i++) {
+        const x = a + ((u - a) * i) / n,
+          y = c + ((v - c) * i) / n + Math.sin((i / n) * 6.28) * 2
+        r(x, y + 1, 3, 2, deep)
+        r(x, y, 3, 2, states[j].level && states[j + 1].level ? '#ffcf69' : crest)
+      }
+    }
+    for (let i = 0; i < xy.length; i++) {
+      const [x, y] = xy[i]
+      island(b, x, y, w < 300 ? 26 : 36, states[i], palette, key)
+    }
+    if (w > 300) {
+      for (const [x, y] of [
+        [17, 101],
+        [300, 92],
+        [523, 142],
+      ]) {
+        oval(x, y, 9, 3, reef)
+        r(x - 6, y, 13, 1, crest)
+        r(x - 3, y - 2, 8, 2, deep)
+        r(x, y - 4, 3, 3, shoal)
+      }
+      harborProps.gulls(b, 0, 246, 19, 0.7, crest)
+    }
+    latest = { cv, signature }
+    return cv
+  }
+
+  // The smaller chapter maps retain their book colours. Carry the season,
+  // landmark and earned district lights onto the selected chapter.
+  function scenery(base, nodes, cell) {
+    const { key } = season()
+    const [, water, reef, shoal, crest, sod, green, leaf] = palettes[key]
+    const colors = [water, reef, shoal, sod, crest, green, green, leaf]
+    const weights = [0.27, 0.28, 0.19, 0.5, 0.48, 0.51, 0.75, 0.9]
+    const palette = base.map((color, i) => dockArt.mix(color, colors[i], key === 'night' ? 0.85 : weights[i]))
+    const size = Math.min(19, Math.max(12, Math.floor(cell / 4) - 13))
+    const cache = new Map()
+    const markers = nodes.map(({ code }) => {
+      const d = of(code)
+      if (!d) return null
+      if (cache.has(d)) return cache.get(d)
+      const { level } = report(d)
+      const cv = dockArt.sheet(size, size + 3)
+      const { r, oval, layer } = dockArt.paint(cv)
+      const pier = d.id !== 'port'
+      oval(Math.floor(size / 2), size - 1, Math.floor(size / 2), 2, pier ? '#37594d77' : water)
+      if (pier) {
+        for (const x of [2, size - 4]) r(x, size - 1, 2, 3, '#684739')
+        r(0, size - 2, size, 2, '#53383b')
+      }
+      layer(model(d.id, !!level), 0, 0, 1, size / 32)
+      r(1, size - 2, size - 2, 1, [pier ? '#cf9d65' : crest, '#f3e3af', '#ed7248', '#ffe258'][level])
+      cache.set(d, cv)
+      return cv
+    })
+    return { palette, markers }
+  }
+
+  function postcard(d, stats, graduation, displayName, date) {
+    const w = 384,
+      h = 222,
+      scale = 4,
+      frame = 124
+    const dst = dockArt.sheet(w * scale, h * scale)
+    const scene = dockArt.sheet(w, frame)
+    const b = dockArt.paint(scene)
+    const { r, pt, line, poly, oval, layer } = b
+    const { key } = season(date)
+    const theme = key === 'night' ? 'moon' : graduation || key === 'spring' || key === '秋' ? 'amber' : 'day'
+    const { pal } = shoreInk.coast(b, {
+      theme,
+      seed: 1807 + d.i * 13,
+      horizon: 81,
+      sunX: 0.28,
+      sunY: 0.46,
+      sunR: 15,
+      peaks: 3,
+      city: false,
+    })
+    const { rocks, gulls, dock, trawler, crate, cottage, lamp, wire } = harborProps
+    const [, , , , , , green, leaf] = palettes[key]
+    const dark = '#122737',
+      paper = '#fff9df',
+      gold = '#ffcf65'
+    const lit = stats[d.i].level
+    rocks(b, 339, 80, 65, 40, pal, 2301, 1)
+    for (let i = 0; i < 5; i++) pine(b, 300 + i * 15, 81 - ((i * 7) % 4), 24 + (i % 3) * 9, dark, green, leaf)
+    cottage(b, 341, 80, 25, 19, !!lit, 2)
+    layer(model(d.id, !!lit), 291, 21, 1, 2)
+    if (lit >= 2) flag(b, 349, 57, lit)
+    trawler(b, 52, 88, 1, !!lit)
+    gulls(b, 19, 153, 26, 0.8, paper)
+    gulls(b, 31, 75, 34, 0.7, dark)
+    if (graduation) {
+      const rand = dockArt.random(8124)
+      for (let j = 0; j < 45; j++) {
+        const x = Math.floor(rand() * w),
+          y = Math.floor(rand() * 55)
+        r(x, y, j % 2 ? 1 : 2, j % 2 ? 3 : 1, [paper, gold, '#e26854'][j % 3])
+      }
+    }
+    dock(b, 0, 110, w, 13)
+    for (const side of [0, 1]) {
+      const x = side ? 325 : 59
+      lamp(b, x, 109, true, 23)
+      wire(b, x, 95, side ? w : 0, 81, 10, dark)
+      crate(b, side ? 344 : 23, 110, 16, 'wood')
+      crate(b, side ? 333 : 34, 110, 12, 'teal')
+    }
+    const count = stats.filter((st) => st.level).length
+    function person(look, x, s, dir = 1, pose = 0) {
+      oval(x, 110, Math.round(10 * s), 2, dark)
+      layer(dockArt.player(look, 0, false, pose), x - dir * 14 * s, 110 - 40 * s, dir, s)
+    }
+    if (graduation) {
+      person('flight', 94, 1.22)
+      person('belt', 132, 1.28)
+      person('pilot', 244, 1.36, -1)
+      person('tower', 279, 1.22, -1)
+      person('cell', 309, 1.1, -1)
+    } else {
+      person(tripNPC(bySkill[islandDefault([], d.codes[0])]), 247, 1.38, -1)
+    }
+    person(tripLook(), 184, 1.7, 1, 1)
+    if (graduation) {
+      poly([150, 45, 184, 35, 218, 45, 184, 57], dark)
+      poly([155, 45, 184, 37, 213, 45, 184, 53], '#233b59')
+      line(155, 45, 184, 37, '#789097')
+      line(184, 43, 207, 48, gold)
+      r(207, 48, 1, 13, gold)
+      r(205, 60, 5, 5, '#a6352b')
+      r(206, 60, 2, 4, '#ffc361')
+      pt(184, 43, paper)
+    }
+    const ink = '#153b3d',
+      sub = '#347169'
+    const c = dst.getContext('2d')
+    c.imageSmoothingEnabled = false
+    c.fillStyle = '#fffbee'
+    c.fillRect(0, 0, w * scale, h * scale)
+    c.scale(scale, scale)
+    c.drawImage(scene, 0, 0)
+    function print(s, x, y, sz, color = ink, align = 'left', width = 330, weight = 600) {
+      c.font = `${weight} ${sz}px system-ui,"PingFang SC","Microsoft YaHei",sans-serif`
+      c.textAlign = align
+      c.fillStyle = color
+      c.fillText(s, x, y, width)
+    }
+    const title = graduation ? '理化岛 · 毕业纪念' : '理化岛 · 航行纪念'
+    const name = displayName ? tripName() : ''
+    const { rank, passed, earned } = honorStats()
+    const stamp = date
+      .toLocaleDateString('zh-CN', { year: 'numeric', month: '2-digit', day: '2-digit' })
+      .replaceAll('/', '.')
+    print(title, 18, 151, 18)
+    print(stamp, w - 18, 150, 11, sub, 'right', 114)
+    print(name && name !== rank ? name + '  /  ' + rank : rank, 19, 175, 13, ink, 'left', 216)
+    print(d.name, w - 18, 175, 12, sub, 'right', 118)
+    c.fillStyle = '#c8d9c9'
+    c.fillRect(18, 185, w - 36, 1)
+    const record =
+      count || earned
+        ? `点亮 ${count} 个地区    曾独立过关 ${passed} 关    获得 ${earned} 枚徽章`
+        : '从这里出发，去认识身边的物理与化学。'
+    print(record, 19, 206, 11, sub, 'left', 346, 500)
+    return {
+      src: dst.toDataURL('image/png'),
+      alt: [title, stamp, name, rank, d.name, record].filter(Boolean).join('，'),
+    }
+  }
+
+  function photo(el) {
+    const d = regions.find((d) => d.id === el.dataset.active)
+    if (!d) return
+    const date = new Date()
+    const stats = regions.map(report)
+    const day =
+      String(date.getFullYear()) +
+      '-' +
+      String(date.getMonth() + 1).padStart(2, '0') +
+      '-' +
+      String(date.getDate()).padStart(2, '0')
+    pop(
+      '纪念留影',
+      `<div class="district-photo">
+        <div class="district-style" role="group" aria-label="选择构图">
+          <button type="button" aria-pressed="true">航行纪念</button>
+          <button type="button" aria-pressed="false">毕业合影</button>
+        </div>
+        <img width="1536" height="888" alt="" />
+        <div>
+          ${db.traveler.name ? '<label><input type="checkbox" checked>显示称呼</label>' : ''}
+          <a class="btn primary">${icon('cloud', 18)}下载图片</a>
+        </div>
+        <p>成绩取自本机学习记录。可下载或长按图片保存。</p>
+      </div>`
+    )
+    const dialog = $('modal')
+    dialog.classList.add('district-dialog')
+    const img = dialog.querySelector('.district-photo img'),
+      link = dialog.querySelector('a')
+    const show = dialog.querySelector('input')
+    const buttons = dialog.querySelectorAll('.district-style button')
+    let graduation = false
+    function draw() {
+      const card = postcard(d, stats, graduation, show?.checked, date)
+      for (const [j, b] of buttons.entries()) b.setAttribute('aria-pressed', String(graduation === !!j))
+      img.src = link.href = card.src
+      img.alt = card.alt
+      link.download = '理化岛-' + (graduation ? '毕业合影' : '航行纪念') + '-' + day + '.png'
+    }
+    for (const [j, b] of buttons.entries())
+      b.onclick = () => {
+        graduation = !!j
+        draw()
+      }
+    if (show) show.onchange = draw
+    draw()
+  }
+
+  function link(s) {
+    const d = of(s)
+    return btn(
+      badge(s, 24) + esc(d.name) + icon('down', 13),
+      'locateDistrict',
+      'district-locator',
+      `aria-label="${d.name}，在全岛地图中查看" aria-controls="districtMap" data-place="${d.id}" title="查看全岛地图"`
+    )
+  }
+
+  function view() {
+    const { title, term } = season()
+    return `<section id="districtMap" aria-labelledby="districtTitle">
+      <div class="district-heading">
+        <h2 id="districtTitle">全岛地图</h2>
+        <span>${title} · ${term}</span>
+        ${btn(icon('districtCamera', 17) + '纪念留影', 'districtPhoto', 'text', 'aria-haspopup="dialog"')}
+      </div>
+      <div class="district-print">
+        <div class="district-sea">
+          <canvas aria-hidden="true"></canvas>
+          <div class="district-stops" role="group" aria-label="选择地区查看章节，可用方向键切换"></div>
+        </div>
+        <div id="districtLog"></div>
+      </div>
+    </section>`
+  }
+
+  function story(status, current) {
+    const { d, sites, complete, level } = status
+    const when = (s) =>
+      Math.max(
+        ...s.qs.map((q) => stat(q).day || 0),
+        (s.transfer && stat(s.transfer).day) || 0,
+        tripSaved(s)?.operation?.day || 0
+      )
+    const recent = sites.filter((s) => memory(s)).sort((a, b) => when(b) - when(a))
+    const sample = sites.includes(current) && memory(current) ? current : recent[0]
+    const note = sample ? `「${sample.name}」${memory(sample)}` : d.cue
+    const statusText = !level
+      ? '完成操作或独立答对一道分阶题，点亮岸灯。'
+      : level === 1
+        ? '岸灯已亮。独立答对一关的四道分阶题，就会升红旗。'
+        : `${level === 3 ? '全区金旗' : '红旗已升'} · 曾独立过关 ${complete} / ${sites.length}${level === 2 ? '，全区过关升金旗。' : ''}`
+    return `<div class="district-tale" aria-live="polite">
+      <div>${badge(d.codes[0], 40)}</div>
+      <div><h3>${d.name}<small>${subjects[d.sub]} · ${d.topic}</small></h3>
+        <p>${esc(note)}</p><small>${statusText}</small></div>
+      </div>`
+  }
+
+  function routes(status, current, plan, open) {
+    const { d, sites } = status
+    const scope = currentScope(d.sub)
+    const inRange = (code) => scopeContains(code, d.sub, scope)
+    const entries = d.codes
+      .map((code) => {
+        const ch = chapters[code],
+          rows = sites.filter((s) => s.code === code)
+        const entered = rows.includes(current)
+        const target = entered ? current.id : islandDefault(plan, code)
+        const n = rows.filter(passed).length
+        const suffix = !inRange(code)
+          ? '范围外'
+          : entered
+            ? '当前位置'
+            : n
+              ? `过关 ${n} / ${rows.length}`
+              : ''
+        const label = `<span>${esc(ch.title)}</span><small>${suffix}</small>${icon('right', 15)}`
+        return btn(
+          label,
+          'go:world/' + d.sub + '/' + target,
+          'district-stop',
+          entered ? 'aria-current="location"' : ''
+        )
+      })
+      .join('')
+    const dueNow =
+      d.sub === ss() &&
+      sites
+        .filter((s) => inRange(s.code))
+        .flatMap((s) => (s.transfer ? [...s.qs, s.transfer] : s.qs))
+        .filter((q) => due(q))
+        .sort((a, b) => (stat(a).due ?? firstSeen(a.s) + 7) - (stat(b).due ?? firstSeen(b.s) + 7))[0]
+    const reminder = dueNow
+      ? btn(
+          icon('time', 16) +
+            `到期复习 · ${esc(dueNow.s.name)} · ${dueNow.level === 4 ? '迁移题' : '第 ' + (dueNow.level + 1) + ' 题'}` +
+            icon('right', 15),
+          'retry:' + dueNow.key,
+          'text district-review'
+        )
+      : ''
+    return `<button type="button" class="district-more" aria-expanded="${open}" aria-controls="districtChapters">
+      本区 ${d.codes.length} 章 ${icon('down', 16)}</button>
+      <div id="districtChapters" ${open ? '' : 'hidden'}>${entries}</div>${reminder}`
+  }
+
+  function mount(current, plan) {
+    const box = $('districtMap'),
+      scene = box.querySelector('.district-sea')
+    const cv = scene.querySelector('canvas'),
+      group = scene.querySelector('.district-stops')
+    const log = $('districtLog'),
+      states = regions.map(report),
+      { key } = season()
+    const player = dockArt.player(tripLook())
+    let chart,
+      cursor = of(current).i
+    const buttons = states.map(({ d, level, complete, sites }) => {
+      const el = document.createElement('button')
+      const status = ['待点亮', '岸灯已亮', '已升红旗', '全区金旗'][level]
+      const label = `${d.name}，${subjects[d.sub]} · ${d.topic}，${status}，曾独立过关 ${complete} / ${sites.length}`
+      el.type = 'button'
+      el.dataset.district = d.id
+      el.dataset.level = level
+      el.title = label
+      el.setAttribute('aria-label', label)
+      el.setAttribute('aria-controls', 'districtLog')
+      el.innerHTML = `<span>${d.name}</span>`
+      group.append(el)
+      el.onclick = () => select(d.i, true, true)
+      el.onkeydown = (e) => {
+        if (e.isComposing || e.altKey || e.ctrlKey || e.metaKey) return
+        const row = chart.rows.findIndex((line) => line.includes(cursor))
+        const step = { ArrowUp: -1, ArrowDown: 1 }[e.key]
+        let dest
+        if (step) {
+          const next = chart.rows[(row + step + chart.rows.length) % chart.rows.length]
+          const dx = (i) => Math.abs(chart.xy[i][0] - chart.xy[cursor][0])
+          dest = next.reduce((a, b) => (dx(a) < dx(b) ? a : b))
+        } else {
+          dest = {
+            Home: 0,
+            End: buttons.length - 1,
+            ArrowLeft: (cursor + buttons.length - 1) % buttons.length,
+            ArrowRight: (cursor + 1) % buttons.length,
+          }[e.key]
+        }
+        if (!Number.isInteger(dest)) return
+        e.preventDefault()
+        select(dest, true, false)
+      }
+      return el
+    })
+
+    function paint() {
+      const b = dockArt.paint(cv)
+      b.layer(tiles(chart, states, key))
+      const [x, y] = chart.xy[cursor]
+      const s = chart === charts.wide ? 0.75 : 0.55
+      const dx = x + (chart === charts.wide ? -33 : -28)
+      b.oval(dx + 14 * s, y + 4, 6, 2, '#15324791')
+      b.layer(player, dx, y + 4 - 40 * s, 1, s)
+    }
+    function resize() {
+      const next = scene.clientWidth >= 550 ? charts.wide : charts.small
+      if (chart === next) return
+      chart = next
+      cv.width = chart.w
+      cv.height = chart.h
+      for (const [i, el] of buttons.entries()) {
+        const [x, y] = chart.xy[i]
+        el.style.left = (100 * x) / chart.w + '%'
+        el.style.top = (100 * (y + 8)) / chart.h + '%'
+        el.style.width = (chart === charts.wide ? 15.5 : 32) + '%'
+        el.style.height = (100 * 40) / chart.h + '%'
+      }
+      paint()
+    }
+    function select(i, focus = false, expand = false) {
+      const old = cursor
+      const keep = log.querySelector('.district-more')?.getAttribute('aria-expanded') === 'true'
+      cursor = i
+      if (i !== old) {
+        paint()
+        if (focus) harborSound.play('tap')
+      }
+      for (const [j, el] of buttons.entries()) {
+        el.tabIndex = j === i ? 0 : -1
+        el.setAttribute('aria-pressed', String(j === i))
+      }
+      const status = states[i]
+      log.innerHTML = story(status, current) + routes(status, current, plan, expand || keep)
+      box.querySelector('[data-act="districtPhoto"]').dataset.active = status.d.id
+      if (focus) {
+        buttons[i].focus({ preventScroll: true })
+        if (!expand) buttons[i].scrollIntoView({ block: 'nearest' })
+      }
+      if (expand && log.getBoundingClientRect().top > innerHeight - 106)
+        log.querySelector('.district-tale').scrollIntoView({ block: 'nearest' })
+    }
+    log.onclick = (e) => {
+      const more = e.target.closest('.district-more')
+      if (!more) return
+      const list = $('districtChapters')
+      list.hidden = !list.hidden
+      more.setAttribute('aria-expanded', String(!list.hidden))
+      if (!list.hidden) list.firstElementChild.scrollIntoView({ block: 'nearest' })
+    }
+    resize()
+    select(cursor)
+    const observer = 'ResizeObserver' in window ? new ResizeObserver(resize) : null
+    if (observer) observer.observe(scene)
+    else window.addEventListener('resize', resize)
+    return {
+      sync(s) {
+        current = s
+        select(of(s).i)
+      },
+      close() {
+        observer?.disconnect()
+        if (!observer) window.removeEventListener('resize', resize)
+      },
+    }
+  }
+
+  function locate(el) {
+    const box = $('districtMap')
+    const pin = box?.querySelector(`[data-district="${el.dataset.place}"]`)
+    if (!pin) return
+    if (pin.getAttribute('aria-pressed') !== 'true') pin.click()
+    box.scrollIntoView({ block: 'start' })
+    pin.focus({ preventScroll: true })
+    // On short phone screens the lower two rows can be below the fold.
+    pin.scrollIntoView({ block: 'nearest' })
+  }
+
+  return { of, badge, memory, report, season, scenery, regions, mount, view, link, locate, photo }
+})()
+function districtOf(s) {
+  return districtAtlas.of(s)
+}
+function districtIcon(s, size) {
+  return districtAtlas.badge(s, size)
+}
+function districtMemory(s) {
+  return districtAtlas.memory(s)
+}
+handlers.locateDistrict = districtAtlas.locate
+handlers.districtPhoto = districtAtlas.photo
+glyphs.districtCamera = 'M3 8h4l2-3h6l2 3h4v12H3zM16 13a4 4 0 1 0-8 0 4 4 0 0 0 8 0Z'
+;
 // world.js
 'use strict'
 // The four landmarks are free destinations. The itinerary is computed
@@ -3078,7 +4143,7 @@ function portBrief(s, suggestion) {
     <div class="port-call">
      ${dialogue ? `<div class="trip-face">${dockArt.face(npc, 58)}</div>` : ''}
      <div>
-      <div class="port-code">${tag}<span>${subjects[s.sub]} · ${esc(site.title)}</span>
+      <div class="port-code">${tag}<span>${districtAtlas.link(s)} · ${esc(site.title)}</span>
         <span>${tier ? tier + ' / 7 步' : portStatus(s)}</span>
         ${same ? '' : '<small title="不改变推荐范围">范围外体验</small>'}
       </div>
@@ -3183,7 +4248,9 @@ pages.world = (sub, requested, freeSite) => {
   </section>
   ${portProfile(harbor)}
   ${portRepairs()}
-  ${portItinerary(plan)}`
+  ${portItinerary(plan)}
+  ${districtAtlas.view()}`
+  const districts = districtAtlas.mount(bySkill[selected], plan)
   const area = $('portSites')
   area.dataset.count = String(keys.length)
   function choose(id, focus = false) {
@@ -3197,6 +4264,7 @@ pages.world = (sub, requested, freeSite) => {
       if (focus && current) el.focus({ preventScroll: true })
     }
     if (changed) {
+      districts.sync(bySkill[selected])
       $('portBrief').innerHTML = summary()
       islandMath.typeset($('portBrief'))
       harborSound.play('tap')
@@ -3249,7 +4317,11 @@ pages.world = (sub, requested, freeSite) => {
       choose(keys[i], true)
     }
   }
-  closeHarbor = mountPort({ flags, resize, region, getTarget: () => selected, look: tripLook() })
+  const stop = mountPort({ flags, resize, region, getTarget: () => selected, look: tripLook() })
+  closeHarbor = () => {
+    stop()
+    districts.close()
+  }
 }
 ;
 // cavern.js
@@ -5655,7 +6727,7 @@ function voyageNav(s, n) {
   return `<div class="quest-heading"><h1>${esc(s.name)}</h1><div>
       ${btn(icon('map', 16) + '<span>现场地图</span>', 'go:' + tripRoute(s), 'text', 'aria-label="现场地图" title="现场地图"')}
       ${btn(icon('book', 16) + '<span>知识讲解</span>', 'go:lesson/' + s.id + '/quest/' + args.slice(1).join('/'), 'text', 'aria-label="知识讲解" title="知识讲解"')}
-      ${journalButton(s.id)}
+      ${abilityButton(s, true)}${journalButton(s.id)}
     </div></div>
     <div class="quest-stops" role="group" aria-label="学习步骤，可直接进入任一步">
     ${tripSteps
@@ -5703,7 +6775,8 @@ function questOperation(s, mission) {
   const block = mission.operate,
     v = tripState(s),
     mode = tripMode()
-  $('questPage').innerHTML = tripStop(s, 2, block) + `<div id="questDevice"></div><div id="questExit"></div>`
+  $('questPage').innerHTML =
+    tripStop(s, 2, block) + `<div id="questDevice"></div><div id="questExit"></div>${handsButton(s)}`
   const el = $('questDevice'),
     exit = $('questExit')
   function end(focus = false) {
@@ -5722,7 +6795,9 @@ function questOperation(s, mission) {
     finished = false
   const active = () => alive && el.isConnected
   const ctx = {
-    reduced: !islandMotion.enabled(),
+    get reduced() {
+      return !islandMotion.enabled()
+    },
     active,
     mode,
     done: !!v.operation,
@@ -5899,7 +6974,7 @@ function missionTip(s, n, i) {
   const entry = db.journal[s.id]
   if (!entry || entry.day >= today()) return ''
   return `<details class="quest-yesterday"><summary>${icon('note', 16)}${dayStamp(entry.day)} 的你留下了一条提醒${icon('down', 15)}</summary>
-      <p data-tex-skip>${esc(entry.text)}</p>${journalButton(s.id)}</details>`
+      <p data-tex-skip>${esc(entry.text)}</p>${abilityButton(s, true)}${journalButton(s.id)}</details>`
 }
 function missionEmpty(s) {
   const items = examMatches(s, { limit: 3 })
@@ -6277,7 +7352,7 @@ function questSession(s, n, block, i) {
     $('questField')?.focus()
   }
   function responseHTML() {
-    const extra = (n >= 5 ? flowPadButton() : '') + (q ? star(q) : '')
+    const extra = questionKitButton() + (n >= 5 ? flowPadButton() : '') + (q ? star(q) : '')
     const assisted =
       row.help && !row.result && n >= 5
         ? '<p class="quest-aid">' +
@@ -6289,7 +7364,7 @@ function questSession(s, n, block, i) {
        ${mode === 'sprint' ? `<span class="quest-timer">${icon('time', 15)}<span id="questClock">${elapsed(seconds())}</span></span>` : ''}${extra}</div>
        <h3 tabindex="-1" id="questPrompt">${esc(step.prompt)}</h3>
        ${input()}${assisted}<p role="alert" id="questError"></p>
-       ${readAhead()}${feedback()}${milestone}${footer()}${coachAction(s, n, i, row)}`
+       ${readAhead()}${feedback()}${milestone}${footer()}${coachAction(s, n, i, row)}${final() ? sessionCue(s) : ''}`
   }
   function revealFocus(id) {
     const target = $(id)
@@ -6360,7 +7435,10 @@ function questSession(s, n, block, i) {
       return
     }
     if (numeric && !Number.isFinite(parseNumber(row.value, unit)))
-      return showError('请输入有效数值，如 1.5、3/2 或 1.5×10^3。单位写在框外。')
+      return showError(
+        '请检查数值，可写 1.5、3/2、√2 或 1.5×10^3。' +
+          (unit ? '按题目标注的单位填数，或从单位栏选用其他可换算的单位。' : '本题只填数值。')
+      )
     const ok = options
       ? row.value === gradeKey
       : grade({ type: 'number', ans: step.answer, unit, decimals: step.decimals }, row.value)
@@ -6724,7 +7802,7 @@ function flowPadButton() {
 }
 // The same per-item estimate powers the range preview, the desk and the
 // proposed short set. Use recent unassisted work, with a cold-start estimate.
-const studyBudgets = [0, 5, 10, 20]
+const studyBudgets = [0, 5, 10, 15, 20, 30, 60]
 function studyBudget() {
   return studyBudgets.includes(db.traveler.minutes) ? db.traveler.minutes : 0
 }
@@ -6743,6 +7821,7 @@ function questionMinutes(q) {
 }
 function nextStudy(tip, minutes = studyBudget()) {
   const s = tip.s
+  if (tip.rebuild && handsModule(s)) return { label: '动手补这一步', act: 'hands:' + s.id, time: 3 }
   if (tip.target) {
     const label = tip.transfer
       ? '做迁移题'
@@ -6757,8 +7836,24 @@ function nextStudy(tip, minutes = studyBudget()) {
   if (tip.test)
     return { label: '回到真题', act: itemAct(tip.test), time: Math.ceil(tip.test.points / 2) || 3 }
   if (tip.recall) return { label: '回忆原理', act: 'go:lesson/' + s.id + '/recall', time: 2 }
+  if (placementReady(s) && !tripDone(s, 7) && !flowResume(s))
+    return { label: '真题挑战', act: tripWhere(s, 7), time: 3 }
   if (!islandMissions[s.id])
     return { label: '开始练习', act: 'learn:' + s.id, time: questionMinutes(s.qs[0]) }
+  if (tip.foundation && !done(s) && !tip.needs) {
+    const gap = coreGap(tip.foundation)
+    if (gap) return { label: '先补基础题', act: 'retry:' + gap.key, time: questionMinutes(gap) }
+  }
+  if (
+    !tip.finished &&
+    (tip.short || minutes === 5) &&
+    !tip.needs &&
+    !flowResume(s) &&
+    evidence(s)?.decision?.day !== today()
+  )
+    return { label: '先判第一步', act: 'workDecision:' + s.id, time: 1 }
+  if (!tip.finished && !flowResume(s) && ['round2', 'term', 'final'].includes(tip.phase) && tip.own)
+    return { label: '独立试做', act: 'retry:' + tip.own.key, time: questionMinutes(tip.own) }
   const stage = tripNext(s)
   const question = s.qs.find((q) => !won(q)) || s.qs[0]
   const time = [0, 1, 3, 2, 2, 3, questionMinutes(question), 3][stage]
@@ -6824,7 +7919,7 @@ const modelCoaches = {
     ],
   },
   'C06-2': {
-    first: '把两个电极分开画。先写出各自反应的粒子和产物，配平电荷后，再把电子写在正确的一侧。',
+    first: '把两个电极分开画。先根据化合价变化判断得失电子，再结合溶液成分配平原子，最后核对两边的总电荷。',
     boundary: '同是铜片，浸在稀硫酸和硫酸铜溶液中，能在表面得到电子的粒子相同吗？先看溶液成分。',
     clues: [
       [
@@ -6863,7 +7958,7 @@ const modelCoaches = {
       ],
       [
         '第一帧拍到时，小球已经下落了一段。哪一条公式可以消去未知的竖直初速度？',
-        String.raw`设相邻两帧的时间间隔为 $T$。竖直方向 $\Delta y_2-\Delta y_1=gT^2$，水平方向 $\Delta x=v_0T$。`,
+        String.raw`设相邻两帧的时间间隔为 $T$，竖直向下取正。竖直方向 $\Delta y_2-\Delta y_1=gT^2$，水平方向 $\Delta x=v_0T$。`,
       ],
       [
         '从斜面顶端连到碰撞点，把位移三角形与碰前的速度三角形分开画。',
@@ -6889,7 +7984,7 @@ const modelCoaches = {
       ],
       [
         '恰好擦过出口时，粒子从中线到一块板的距离是多少？',
-        String.raw`板间 $a=qU/(md)$，$t=L/v_0$。由 $v_0^2=2qU_0/m$ 消去比荷。`,
+        String.raw`取各量的大小。擦过出口时 $y=at^2/2=d/2$。代入 $a=|q|U/(md)$、$t=L/v_0$，再用 $v_0^2=2|q|U_0/m$ 消去比荷。`,
       ],
       [
         '屏上总位移有两部分。出板后已经没有电场力，竖直速度还能增加吗？',
@@ -6903,12 +7998,12 @@ const modelCoaches = {
   },
   'P18-2': {
     first:
-      '在入射点画瞬时速度与洛伦兹力。沿力的方向量出一个半径找圆心，再沿运动方向找到第一次穿出边界的位置。',
+      '在入射点画速度和洛伦兹力。圆心在力的方向上。已知半径就直接量取，已知出射点就作入射点与出射点连线的垂直平分线。沿运动方向找第一次出界的位置。',
     boundary: '轨迹半径来自垂直于磁场的速度分量。算时间要量实际走过的圆弧，不能直接拿弦长除以速率。',
     clues: [
       [
         '先按正电荷用左手定则判方向，电子的受力与它有什么关系？',
-        '观察受力与速度的夹角。磁场力能否改变动能？',
+        '把正电荷的受力箭头反向，就得到电子的受力方向。洛伦兹力始终垂直于速度，它能改变动能吗？',
       ],
       [
         '向心力由哪个力提供？题中给的是电荷量与质量的比值。',
@@ -6997,7 +8092,7 @@ function lessonMethod(s) {
         model
           ? `<section class="first-move"><h3>${icon('pen', 17)}考场第一步</h3><p>${esc(model.first)}</p>
         <div class="method-actions">${btn(icon('target', 16) + '练第一步', 'go:exams/' + s.sub + '/first/' + s.id, 'text')}
-        ${!complete(s) && !flowOrigin() ? checkEntrance(s) : ''}</div>
+        ${handsButton(s)}${!complete(s) && !flowOrigin() ? checkEntrance(s) : ''} </div>
         <details class="peer-question"><summary>同伴快判 · 换个条件，还能用吗？${icon('down', 16)}</summary>
         ${peerCard(s)}</details></section>`
           : ''
@@ -7027,8 +8122,90 @@ function coachAction(s, n, i, row) {
   return `<div class="quest-revisit">
     ${method && row.result ? `<p>${esc(method.first)}</p>` : ''}
     ${btn(icon('book', 16) + '回看推导', 'go:' + tripRoute(s, 4), 'text')}
-    ${btn(icon('pen', 16) + '跟做一步', 'go:' + tripRoute(s, 5), 'text')}
+    ${btn(icon('pen', 16) + '跟做一步', 'go:' + tripRoute(s, 5), 'text')}${handsButton(s)}
     </div>`
+}
+// Standalone starting points need a way in even without a preceding lesson.
+// Each small check explains the vocabulary using different numbers or context.
+const entryFoundations = {
+  'P01-1': [
+    '先选一个不动的参照物',
+    '坐在行驶的列车上，你和座椅的距离不变，和站牌的距离在变。把谁当作静止，决定了你比较哪两次位置。这个参照物就是参考系。',
+    '在站台地面画一根数轴，向右为正。书包从 2 m 移到 5 m，又移回 2 m，走了多远？位置变了多少？',
+    '往返各走 3 m，路程是 6 m。初、末位置都在 2 m 处，相减得 0，位移为零。',
+  ],
+  'P03-1': [
+    '力从哪里来，画在哪里',
+    '用手指轻压一块海绵。海绵向下凹，手指感到向上的推力。手指和海绵彼此施力，每个力都要说清谁施加、谁受到。',
+    '只研究海绵时，需要把海绵向上推手指的力也画进去吗？',
+    '这个力作用在手指上。画海绵的受力图时，应在接触处画手指向下压海绵的力。',
+  ],
+  'P09-1': [
+    '物体带电，先数电子',
+    '通常金属中的正离子在各自位置附近振动，部分电子可以在金属内移动。一个物体总正电荷与总负电荷等量时，净电荷为零。',
+    '一根绝缘支架上的金属棒，电子从左端移到右端。哪端带负电？整根棒的净电荷会改变吗？',
+    '右端多了电子，带负电。左端少了等量的电子，带正电。电子仍在棒内，整根棒的净电荷保持不变。',
+  ],
+  'P11-1': [
+    '电流量的是通过快慢',
+    '想象在电线上画一道横截面。通过它的净电荷量用库仑（C）表示，每秒通过 1 C 就对应 1 A 的电流。',
+    '电流稳定时，6 秒内通过 12 C，3 秒内通过多少？电流有多大？',
+    '单位时间内通过的电荷量相同。3 秒通过 6 C，电流为 12 C ÷ 6 s = 2 A。',
+  ],
+  'P13-1': [
+    '磁感线怎么读',
+    '磁感线的切线方向给出当地的磁场方向，箭头指向小磁针静止时 N 极所指的方向。把纸框想成一扇窗，留意磁场是否穿过窗面。',
+    '在匀强磁场中，把平面线框转到框面与磁场平行。穿过框面的磁场分量有多大？',
+    '磁场沿着框面，没有垂直穿过框面的分量。此时磁通量为零，磁场本身仍可很强。',
+  ],
+  'P13-2': [
+    '频率、波长和功率',
+    '同一地点每秒通过几个完整的波，就是频率，单位是赫兹。相邻两个波峰间的距离是波长。功率则量每秒传递多少能量。',
+    '两列波的传播速度相同，甲的波长是乙的两倍。哪一列每秒通过的波峰更多？',
+    '乙。相同时间内两列波传播相同的距离，乙的波峰间距只有甲的一半，通过的波峰数约为甲的两倍。',
+  ],
+  'P23-1': [
+    '显微镜下看到的是什么',
+    '水分子非常小。悬在水中的一粒花粉碎屑含有大量分子。用普通光学显微镜能追踪碎屑的位置，周围单个水分子的运动要靠现象来推断。',
+    '每隔一秒记一次颗粒的位置并顺次连线，折线能表示这一秒里所有的转弯吗？',
+    '折线只连起记录的几个位置。一秒内颗粒还会多次改变运动方向，实际轨迹更曲折。',
+  ],
+  'P24-3': [
+    '排列有序和方向有关吗',
+    '想象一块砖墙。横向和斜向看到的重复间距可能不同。单晶体里微粒的排列也有规律，某些物理性质可能随方向而变。',
+    '一块材料由许多朝向杂乱的小晶粒组成，测得各方向的导热性能相近，能断定它没有晶体结构吗？',
+    '不能。各个晶粒的方向效应可能相互抵消，多晶体在宏观上也可以表现出各向同性。',
+  ],
+  'P26-1': [
+    '原子里哪些粒子带电',
+    '原子核里的质子带正电，中子不带电。普通氢原子的核只有一个质子。电子带负电。中性原子的质子数与电子数相等。',
+    '氦 4 原子核有两个质子和两个中子。把它当作探针射向带正电的原子核，接近时两者吸引还是排斥？',
+    '这个氦核带两个单位的正电荷，同号电荷相互排斥，靠近时运动方向可能明显改变。',
+  ],
+  'P27-1': [
+    '核符号的上下两个数',
+    '核符号左上角是质量数，等于质子数与中子数之和。左下角是电荷数，等于核内质子数。质子数决定元素种类。',
+    '碳 14 的质量数为 14，质子数为 6。它有几个中子？和碳 12 是同一种元素吗？',
+    '14 − 6 = 8 个中子。两者质子数相同，属于同种元素。中子数不同，互为同位素。',
+  ],
+  'P30-1': [
+    '用两个事件描述时间间隔',
+    '一次闪光可以用“何时、何地发生”来描述，这就是一个事件。测时要选两个事件，并说明在谁的参考系中读取钟的位置和示数。',
+    '车厢里同一盏灯先后闪了两次，列车相对站台向前运动。在哪个参考系中两次闪光发生在同一地点？',
+    '在车厢参考系里，灯的位置没有改变。在站台参考系里，第二次闪光的位置更靠前。',
+  ],
+  'C01-1': [
+    '看清物质和微粒的区别',
+    '氧气是物质，构成它的氧分子是微粒。把白糖溶进水里，糖分子分散开了，肉眼看不到糖粒，糖仍在水里。',
+    '把一小块纯冰放进纯水，冰还没化完。此时有几种物质？',
+    '冰和液态水都是 H₂O。虽然能看见两个部分，却只有一种物质。判断种类要看组成。',
+  ],
+  'C02-3': [
+    '先读懂化学式前后的小数字',
+    '想象按盒数铅笔。每盒有几支和一共有几盒是两个量。化学式右下角的数字管每个微粒，整个式子前的数字管这样的微粒有几个。',
+    '3H₂O 表示几个水分子？其中有几个氢原子、几个氧原子？',
+    '3 个水分子。每个含 2 个氢原子和 1 个氧原子，合计 6 个氢原子和 3 个氧原子。换用摩尔计数时比例仍相同。',
+  ],
 }
 ;
 // model-coaches.js
@@ -7047,12 +8224,12 @@ function coachAction(s, n, i, row) {
   }
   topic(
     "C01-1",
-    "先用化学式列出样品中有几种物质，再从粒子的尺度判断能否分离。物态、透明程度和物质种类要分开记录。",
+    "先列出样品由哪些物质组成，再从粒子的大小判断能否分离。物态、透明程度和物质种类要分开判断。",
     "一杯液体肉眼澄清透明，就能断定它是溶液。",
     false,
     "有些胶体肉眼看起来也很澄清。用侧面观察光路等方法，才能进一步判断其中是否有胶体粒子。",
     [
-      "若固体和液体能用同一个化学式表示，物态不同会改变物质种类吗？",
+      "冰融化成水时，分子的组成会变吗？再判断两种物态是否对应两种物质。",
       "把每个箭头所需的反应写出来，特别检查该碱性氧化物能否直接和水反应。",
       "把粒径从小到大排好，先划掉第一张膜已经截留的粒子。",
       "画两栏区分袋内与袋外。根据粒子能否透膜判断应从哪里取水检验。",
@@ -7083,7 +8260,7 @@ function coachAction(s, n, i, row) {
       "无色条件可排除哪些常见的有色离子？再把可能反应的阴阳离子两两配对。",
       "由题目给的酸碱条件检查候选离子是否消耗氢离子或氢氧根。",
       "电荷守恒时浓度要乘所带电荷数的绝对值，多价离子不能只算一份。",
-      "把盐酸和氯化钡换成相应的硝酸和硝酸盐，逐步分离沉淀后再检验下一种离子。",
+      "用稀硝酸酸化，观察有无气泡。再选一种不带入氯离子的钡盐，若生成沉淀，下一步应取哪一部分？",
       "碳酸根与硫酸根都能排除哪种阳离子？再看试剂是否带入了尚未检验的阴离子。",
     ]
   )
@@ -7123,7 +8300,7 @@ function coachAction(s, n, i, row) {
     "稀盐酸能改变某些指示剂的颜色，氯水的氧化漂白主要来自次氯酸。可用酸度相近的稀盐酸作对照。",
     [
       "比较只含盐酸的溶液里有没有同样的氧化性粒子。",
-      "次氯酸见光分解后，继续留下的酸和消失的漂白成分分别是什么？",
+      "次氯酸见光分解后，溶液中主要留下哪种酸？负责漂白的成分又怎样变化？",
       "一个 +1 价的氯变为 −1 价能得到多少电子？再与两个碘离子生成碘分子比较。",
       "由电子量换算出次氯酸根浓度，再从总氯浓度中扣除。两份样品体积不同。",
       "每生成一份氧气消耗两份次氯酸根。剩余部分的得电子量要与亚铁离子的失电子量相等。",
@@ -7131,15 +8308,15 @@ function coachAction(s, n, i, row) {
   )
   topic(
     "C02-3",
-    "圈定要数的是分子、原子、离子还是电子。先把一份化学式中含有的目标粒子个数写在旁边，再乘物质的量。",
+    "圈定要数的是分子、原子、离子还是电子。看一个分子或一个化学式单位含几个目标粒子，再判断题目求粒子数还是物质的量。",
     "相同物质的量的普通水和重水，所含电子总数相同。",
     true,
     "用氘替代氕改变中子数，核电荷数不变。中性分子中电子数不变，相同物质的量又保证分子数相同。",
     [
       "括号外的下标要乘进括号内的每一项，再把各部分氧原子相加。",
-      "先把每种原子的质子数乘原子个数，再乘分子数。",
+      "每个水分子含两个氢原子和一个氧原子。先算一个分子的电子数，再乘水的物质的量，就得到电子的物质的量。",
       "分别把氧原子和分子作为计数对象，两种统计中每个组分的系数是否相同？",
-      "水合物和无水物都含铜。先由水量判断有多少水合物，再用总量作差。",
+      "每摩尔五水硫酸铜含五摩尔结晶水和一摩尔铜。由失重求这部分铜的量，再除以残渣中铜的总量。",
       "等质量样品要先分别除以各自的摩尔质量，不能直接认为分子数相等。",
     ]
   )
@@ -7151,7 +8328,7 @@ function coachAction(s, n, i, row) {
     "气体体积受温度和压强影响。常用的约 22.4 L/mol 有相应的标准状况限制。",
     [
       "逐一检查温压条件，再看题中物质在该条件下是不是气体。",
-      "由 $n=V/V_m$ 求物质的量，再检查题目计数对象。",
+      String.raw`用 $n=V/V_m$ 算出这份气体的物质的量。题目给出了它的质量，怎样换算成每摩尔的质量？`,
       "每将一摩尔 CO 换成一摩尔 CO₂，总质量增加多少而总物质的量不变？",
       "分别以一体积甲烷和一体积氢气为基准，算出连同氧气一起消耗、除水后净减少的气体体积。",
       "平均摩尔质量等于两组分摩尔质量按物质的量分数加权所得的平均值。",
@@ -7167,7 +8344,7 @@ function coachAction(s, n, i, row) {
       "定容前是否冷却到规定温度？烧杯和玻璃棒上的溶质是否全部洗入？",
       "将容量瓶的毫升数换成升，用 $m=cVM$ 求称量质量。",
       "用所需溶质质量除以原液质量分数得到原液质量，再除以原液密度。",
-      "未转移完全影响 n，液面越过刻度线影响 V。先只改一个量再看浓度。",
+      "甲的操作使转入的溶质变少。乙俯视刻度线时，实际液面在刻度线上方还是下方？再单独考虑加水过量的情形。",
       "浓溶液多出的溶质量等于稀溶液缺少的溶质量，列浓度差与取用体积的乘积。",
     ]
   )
@@ -7179,8 +8356,8 @@ function coachAction(s, n, i, row) {
     "三价铁可能由二价铁氧化产生。先检验原液，才能区分原有的粒子和新生成的粒子。",
     [
       "沉淀接触空气变色时，铁的化合价还和刚沉淀时相同吗？",
-      "还原剂最终的价态决定每摩尔能交出多少电子。",
-      "把原来的亚铁离子、由三价铁还原生成的亚铁离子和另一来源分列。",
+      "检查还原剂的最终产物。哪一种能把三价铁转成二价铁，自身也变成溶液中原有的离子？",
+      "每摩尔铁粉最多还原两摩尔三价铁。产物中的二价铁既来自被还原的三价铁，也来自溶解的铁粉，最后还要加上原有的量。",
       "保留一份未经氧化处理的样品，先确认原有的铁离子是否会干扰后一步。",
       "列出两种价态铁的正电荷总量，再与负电荷总量配平。",
     ]
@@ -7193,23 +8370,23 @@ function coachAction(s, n, i, row) {
     "组成和结构改变都可能改变性能。选材时仍应逐项比较实测数据和使用要求。",
     [
       "先删去强度不够的，再看其余样品的腐蚀深度是否超过上限。",
-      "与稀盐酸反应前后都留在残渣中的金属，对生成氢气的量有无贡献？",
+      "干燥残渣对应铜的质量。用合金总质量减去它，所得铁的质量应除以哪个数？",
       "每生成一摩尔氢气要得到两摩尔电子，用金属化合价变化表示失电子总量。",
-      "由酸、碱两组放氢量之差求铁，碱组单独求铝。用原质量减去这两者。",
+      "两份样品中的铝都变为三价。先用放氢量之差求铁，再按两个铝原子对应三个氢分子求铝，最后用总质量作差。",
       "增重只来自结合的氧。按氧化铜中铜和氧原子之比求铜，再求另一组分。",
     ]
   )
   topic(
     "C04-1",
     "给每个粒子列三栏，依次填质子数、中子数和电子数。先读核符号左边两个数，再处理右上角的离子电荷。",
-    "两个原子质子数相同而中子数不同，它们可以属于同一种元素。",
+    "两个原子的质子数相同而中子数不同，它们一定属于同一种元素。",
     true,
     "质子数决定元素种类。中子数不同时，这是同一元素的不同核素。",
     [
       "若左下角相同，左上角的差值会落在哪一种核内粒子上？",
-      "先求中性原子电子数，阴离子再加上得到的电子数。",
-      "把每个核素的相对原子质量乘以对应的原子个数分数再求和。",
-      "从两个位置中任选一个放较轻核素。混合搭配有几种排放方式？",
+      "左上角的质量数减去质子数，就能得到中子数。再从中性原子的电子数出发，考虑负电荷带来的变化。",
+      String.raw`设较重核素占比为 $x$，较轻核素占比为 $1-x$。两种质量数分别乘各自的占比，和应是多少？`,
+      "从分子总量中减去两种由相同核素组成的分子，剩下的每个分子都含一个氮十四和一个氮十五。分别用质量数减去 7 来数中子。",
       "电荷数等于质子数减电子数。换核素时保留质子数，重新计算中子数。",
     ]
   )
@@ -7223,7 +8400,7 @@ function coachAction(s, n, i, row) {
       "同一周期的主族原子电子层数相同，核电荷增大时外层电子被拉向哪边？",
       "等电子离子中，核电荷数越大，对同一电子层的吸引越强。",
       "先标中心元素的化合价，再圈出能代表最高价氧化物对应水化物的选项。",
-      "先确定由哪些离子组成，再检查生成的氢氧化物能否在过量强碱中继续反应。",
+      "十电子的阴离子和阳离子分别有几个质子？再找与 X 同族的 Z。它的最高价氧化物遇过量碱，生成正盐还是酸式盐？",
       "设氧为 −2 价，由化学式反推 X、Y 的价态，结合第三周期各主族的最高正价核对。",
     ]
   )
@@ -7251,22 +8428,22 @@ function coachAction(s, n, i, row) {
       "找褪色前后化合价发生变化的粒子。如果硫从 +4 价升到 +6 价，它失去了什么？",
       "从投入量中先扣掉未转化的 20%。每个三氧化硫分子中有几个硫原子？",
       "每形成 2 mol 硫酸钙只需补进 1 mol 氧气。把 68 kg 先换算为克。",
-      "稀硝酸能把亚硫酸根氧化。换成不会氧化它的酸，等气泡消失后再加钡盐。",
+      "稀硝酸可能把亚硫酸根氧化成硫酸根。改用既不氧化亚硫酸根也不引入硫酸根的酸，再判断何时加钡盐。",
       "把三瓶试剂分工。第一瓶除去还原性气体，第二瓶专门检查第一瓶有没有除尽。",
     ]
   )
   topic(
     "C05-2",
-    "分两本账。先数变价的氮得到多少电子，再数硝酸盐和气体中一共有多少氮。",
+    "先数氮原子从反应物到产物各得失几个电子，再追踪哪些氮进入气体，哪些留在盐中。",
     "铜与稀硝酸反应，消耗的硝酸全部变成一氧化氮。",
     false,
     "硝酸中的一部分氮降到 +2 价，另一部分仍是硝酸根中的 +5 价。铜离子需要相应的硝酸根。",
     [
       "中性氧化物各原子化合价之和为零。看清一个分子中有几个氮原子。",
       "一个铜原子失 2 个电子。氮从 +5 价降到 +2 价，先求电子总量再分给氮。",
-      "两种气体每摩尔分别得到 3 mol、1 mol 电子。铜的量求出后，每摩尔铜还要配多少摩尔硝酸根？",
+      "每生成一摩尔一氧化氮或二氧化氮，硝酸中的氮分别得到三摩尔或一摩尔电子。求出铜的量后，再算硝酸铜中还有多少氮。",
       "每份 NO、NO₂ 中的氮分别失 3 份、1 份电子。每份氧气能接收 4 份电子。",
-      "第一次吸收后先留出 NO。算出氧气消耗了多少 NO，再把新生成的 NO₂ 中有三分之一折回 NO。",
+      "第一次吸收后剩下一氧化氮和氮气。补氧消耗了一部分一氧化氮，但新生成的二氧化氮遇水还会有三分之一转回一氧化氮。",
     ]
   )
   topic(
@@ -7279,7 +8456,7 @@ function coachAction(s, n, i, row) {
       "想想氨气接触干燥试纸时，形成含氢氧根离子的溶液还缺什么。",
       "浓硫酸会吸收氨。收集时再比较氨与空气的密度，想想瓶口应朝哪边。",
       "把化学式中铵根的个数乘盐的物质的量。每消耗一个铵根可放出几个氨分子？",
-      "浓度用 mol/L、体积用 mL，相乘恰好是 mmol。两份数据相减后再除以 24。",
+      String.raw`酸、碱浓度用 $\mathrm{mol/L}$，体积用 $\mathrm{mL}$，两者相乘可得到毫摩尔数。原有酸量减去余酸量后，还要除以理论放氨量。`,
       "氨溶解后，混入的空气仍占据烧瓶。比较有、无空气时形成的压强差。",
     ]
   )
@@ -7290,9 +8467,9 @@ function coachAction(s, n, i, row) {
     false,
     "常见芯片用高纯晶体硅。普通玻璃中硅以化合态存在，化学性质不能照搬。",
     [
-      "芯片需要半导体。光导纤维常用的透明氧化物是否也具有这种用途？",
+      "光伏电池利用硅的半导体性质，石英光纤利用透明材料传递光信号。后者是硅单质还是硅的氧化物？",
       "若磨口处生成有黏性的硅酸钠，瓶塞还能轻松打开吗？",
-      "每份氧化铝带两个铝。分别把钙、铝、硅的个数除以相应氧化物中的原子数。",
+      "一个氧化铝化学式单位含两个铝原子。分别列出三种氧化物中钙、铝、硅的个数，按题给的原子组成配比。",
       "原料中的硅先经历第一步损失，剩下的才是第二步的起点。别把两次损失率直接相加。",
       "每份成品的式量按 62＋56＋6×60 算。再配出每份成品对应的二氧化碳份数。",
     ]
@@ -7305,10 +8482,10 @@ function coachAction(s, n, i, row) {
     "点燃只说明启动反应需要跨过能量障碍。放热还是吸热要看相同条件下始末状态的焓差。",
     [
       "从能量图上遮住最高点。产物的平台比起点高还是低？",
-      "把反应物一侧写成 945＋3×436，生成物一侧按两个氨分子的全部 N—H 键计。",
+      String.raw`断键吸热为 $(945+3\times 436)\ \mathrm{kJ}$。每摩尔氨有三摩尔氮氢键，生成两摩尔氨时成键放出多少热量？`,
       "溶液吸热用总质量乘比热容和升温值。把焦耳换成千焦后再除以参加反应的酸的量。",
-      "若有热散到空气中，测得的温升偏小。再区分放热量的大小与负的焓变数值。",
-      "设一摩尔 H—Br 的键能为 x。成键要算两摩尔，成键放热比 436＋193 多 103。",
+      "两次参加反应的物质的量相同。乙的量热杯敞口且测温偏晚，哪些热量没有体现为测得的温升？",
+      String.raw`设氢溴键的键能为 $x\ \mathrm{kJ/mol}$。生成两摩尔溴化氢，成键放出的热量比断键吸收的热量多 $103\ \mathrm{kJ}$。`,
     ]
   )
   topic(
@@ -7326,7 +8503,7 @@ function coachAction(s, n, i, row) {
     true,
     "正逆反应仍在进行。取相同时间，看同一种物质生成和消耗的量，两者相等。",
     [
-      "设一分钟内正反应消耗了 10 个分子，逆反应补回 10 个。数目怎样变？",
+      "只看同一种物质。设一分钟内正反应消耗了十个分子，逆反应又补回十个。分子数和反应速率各有什么特点？",
       "按化学方程式，每消耗 3 份氢气生成 2 份氨。浓度变化量除以同一段时间。",
       "把每条曲线分成起步和平台两处看。颗粒大小改变了接触面积，有没有改变碳酸钙总量？",
       "按反应物与生成物的气体系数之差，先把总量变化换成反应掉的氮气量。",
@@ -7341,7 +8518,7 @@ function coachAction(s, n, i, row) {
     "加聚时双键中的一条键打开，碳原子和相邻链节相连。每个链节仍含两个碳和四个氢。",
     [
       "看有没有一个氢被别的原子替换，还是双键两端各接上了新原子。",
-      "把一个端点向链内移动造支链。反过来数时所得的结构不要重复计数。",
+      "先画一条四碳直链，再改成三个碳的主链。第四个碳接在哪里才会形成支链？把整条链反过来，算不算新结构？",
       "一个链节的相对质量仍是 28。把一条链的平均相对分子质量除以它。",
       "假设全是甲烷，先算会得到多少二氧化碳。换入 1 mL 乙烯会多出多少？",
       "用 $2n+2=12$ 定碳数。尝试把几个相同的甲基排在中心碳周围，再按 $x+y/4$ 算每摩尔烃的耗氧量。",
@@ -7354,7 +8531,7 @@ function coachAction(s, n, i, row) {
     true,
     "二者都能和钠反应生成氢气。碳酸氢钠溶液可以把羧基的酸性区别出来。",
     [
-      "试剂要能对羧基和醇羟基给出不同现象。对比钠和碳酸氢钠。",
+      "两份样品都含有水，水本身也能与钠反应。想一想哪种试剂能与羧基反应放出气体，却不能与乙醇或水放出气体。",
       "乙醇失去两个氢后变成乙醛。把这两个氢与来自氧气的氧组合起来。",
       "乙酸能被中和，乙醇能溶于水。再想一想饱和盐溶液对酯的溶解有什么影响。",
       "12.0÷60 得到的是投料量，乘 0.75 才是参与反应的量。分离后保留几成？",
@@ -7371,7 +8548,7 @@ function coachAction(s, n, i, row) {
       "想一想葡萄糖能否继续水解为更简单的糖，淀粉又能否做到。",
       "蛋白质变性时空间结构改变。若说发生了水解，要指出连接单元的哪种键断开了。",
       "显蓝意味着还有原料，砖红色沉淀意味着已有还原性产物。两条证据要同时成立。",
-      "按淀粉链节和葡萄糖 162∶180 的质量比求理论值，再结合实际转化比例。",
+      String.raw`水解完全时，按淀粉链节与葡萄糖的质量比 $162:180$ 求出理论产量。题中的 $85\%$ 是回收率，应该在哪一步使用？`,
       "先排除遇碘会变蓝的样品，再排除水解前就有还原性的样品。检验水解产物前要先中和余酸，再调至碱性。",
     ]
   )
@@ -7382,7 +8559,7 @@ function coachAction(s, n, i, row) {
     true,
     "氯化钡沉淀硫酸根后，剩余钡离子仍在溶液中。后加的碳酸钠可同时处理钙离子和钡离子。",
     [
-      "查一查两种氢氧化物的溶解性差别，谁更容易先达到沉淀条件？",
+      "石灰乳能提供氢氧根。镁离子与它形成的难溶物在过滤时会留在哪一侧？",
       "假如把氯化钡放在最后一步，过量的钡离子靠过滤能除去吗？",
       "剩余碳酸根的量是 8−(5−3)−4，单位 mmol。每个碳酸根变成气体需要几个氢离子？",
       "先确定哪一步过滤后才可以加盐酸。若沉淀未分离，酸会让哪些离子回到滤液中？",
@@ -7398,7 +8575,7 @@ function coachAction(s, n, i, row) {
     [
       "分馏时利用沸点差。裂化前后，长链分子中的碳碳键有没有断裂？",
       "把金属按活动性排序。较活泼金属的离子在水溶液中能否先于水中的氢被还原？",
-      "先乘矿石品位和 112/160 得到铁元素的质量。进入生铁的铁只占生铁总质量的 96%。",
+      String.raw`矿石中氧化铁的质量分数为 $80\%$，其中铁元素占 $112/160$。计算进入生铁的铁时用回收率，再用生铁含铁率换算产品质量。`,
       "给第一次未提取的部分再乘回流比例。它才是第二次能够处理的上限。",
       "把 90 kg 依次除以分离回收率、浸取率和矿石含铜率。最后和现有库存比较。",
     ]
@@ -7406,7 +8583,7 @@ function coachAction(s, n, i, row) {
   topic(
     "C08-3",
     "先把各项数据都换成生产同样多产品时的数值。再看题目统计的排放包括哪些环节。",
-    "某厂把排出的废水稀释一倍，排出的污染物质量就会减半。",
+    "只用清水将一批废水稀释到原体积的两倍，排出的污染物总质量就会减半。",
     false,
     "若只加水，浓度下降的同时总体积增大。两者相乘，污染物的质量并没有减少。",
     [
@@ -7414,12 +8591,12 @@ function coachAction(s, n, i, row) {
       "只把目标产物的计量质量放在分子上。若所有原子都进入它，分子和分母应有什么关系？",
       "56 t 氧化钙对应 44 t 工艺二氧化碳。先算其中没有捕集的部分，最后加燃料排放。",
       "甲的两项数据都除以 2，乙都除以 3。如果两项优劣相反，还要了解电源或废水中污染物的情况。",
-      "先把流量和浓度的体积单位对齐。比较相同时段内的质量，别漏掉排放时间。",
+      "题目已给出每吨产品排出的废水体积。先把立方米换成升，再乘浓度。计算降幅时，以改造前还是改造后的排放质量作分母？",
     ]
   )
   topic(
     "C09-1",
-    "在能量图上从每个谷底画两条竖线。一条到下一个峰顶表示这一步的活化能，另一条到下一个谷底表示这一步的能量变化。",
+    "把每一步的起点当作基准。峰顶与起点的能量差是正向活化能，下一稳定状态与起点的能量差则是这一步的能量变化。",
     "两步反应中，图上最高的峰一定对应更大的正向活化能。",
     false,
     "起点也有高低。若第一步从 0 升到 50，第二步从 −40 升到 30，两步的高度差分别是 50 和 70。",
@@ -7442,7 +8619,7 @@ function coachAction(s, n, i, row) {
       "把水的汽化写成液态水在左的反应，与燃烧式相加时检查哪种水会消去。",
       "让一氧化碳出现在生成物一侧。将它的燃烧式反向后，系数还要乘几？",
       "先把两边都假想燃烧到二氧化碳和液态水，再补上目标式所需的水的相变。",
-      "写出两种碳燃烧的反应式，让两边的二氧化碳抵消。最后检查石墨是否在左边。",
+      "保留石墨燃烧式，让两式中的二氧化碳抵消。先得到一摩尔石墨转化时的焓变，再检查题目要求转化多少石墨。",
     ]
   )
   topic(
@@ -7452,11 +8629,11 @@ function coachAction(s, n, i, row) {
     true,
     "测到的温升相同，少算了杯子吸热，反推的放热量就偏小。加上负号后，焓变的数值偏大。",
     [
-      "把真实情况举成 −57，少记 2 个单位的热量会得到哪个数？",
+      String.raw`设真实的中和焓为 $-57\ \mathrm{kJ/mol}$。若每生成一摩尔水，测得的放热量少了 $2\ \mathrm{kJ}$，带负号的焓变怎样变化？`,
       "用溶液的总质量乘 4.2 再乘温升，所得单位是 J。题目要 kJ 还是 J？",
       "把酸和碱的物质的量都写出，0.025 mol 与 0.030 mol 哪个决定生成水的量？",
       "溶液的热容是质量乘比热容。加上杯子的热容后，再乘温升求吸热量。",
-      "940 J 除以 2.0 ℃ 得到第一次的总热容。减去第一次溶液的热容，留下杯子的部分供第二次使用。",
+      "首次输入的热量除以温升，得到水和杯子的总热容。扣掉水的热容，剩下的杯子热容在第二次实验中仍适用。第二次的溶液质量还包括盐。",
     ]
   )
   topic(
@@ -7469,7 +8646,7 @@ function coachAction(s, n, i, row) {
       "消耗 3 份氢气才生成 2 份氨。从氢气表示的速率换到氨，乘哪个比值？",
       "先用 0.80−0.50 表示消耗量，除以 2 L，再除以用时。",
       "一次只看一个浓度翻倍的两组数据。速率翻四倍对应几次方？另一个变量同样处理。",
-      "逐项比较两杯的最终体积。补等量水后，再检查温度和催化剂以外的条件。",
+      "比较加入催化剂前两份溶液的体积。怎样只给乙组补水，使反应物的起始浓度也相同？比较初速率时要取曲线的哪一段？",
       "气体总浓度先增加了 0.80×0.30。对照方程式，气体每多一份，原料消耗几份？",
     ]
   )
@@ -7483,28 +8660,28 @@ function coachAction(s, n, i, row) {
   )
   topic(
     "C10-3",
-    "把平衡前后和改变条件的瞬间分开。先按物质的量与体积的比值算各分压，再比较 $Q_p$ 和 $K_p$。",
+    String.raw`分清原平衡、改变条件的瞬间和新平衡。用 $p_i=n_iRT/V$ 求各反应气体的分压，再比较 $Q_p$ 与 $K_p$。`,
     "理想气体在恒温恒容下加入不参加反应的气体，总压增大，原有反应气体的分压不变。",
     true,
     "某气体的分压等于它独自占据同一容器时的压强。它的物质的量、温度、体积都未改变。",
     [
       "把总压写成所有分压之和。加入惰性气体，增加的是哪一项？",
       "总压分别乘 A、B 的摩尔分数，再按反应系数把 B 的分压平方。",
-      "若每种分压都减半，平方项变成四分之一。把新旧反应商相除。",
+      "体积加倍时，三种反应气体的分压都减半。反应商的分子是氨分压的平方，分母中氮气和氢气的分压分别取几次方？",
       "起始 A 取 1 mol，转化率为 $\\alpha$ 时总量为 $1+\\alpha$ mol。两次各算分压，再让两个平衡常数相等。",
-      "先只压缩，给每种气体都乘同一个倍数。随后把额外加入的量仅计入对应物质。",
+      "先只考虑体积减半，各气体的分压变为原来的几倍？再处理加料，只有三氧化硫的物质的量还要额外加倍。",
     ]
   )
   topic(
     "C10-4",
-    "把两问分开。反应往哪边进行，看温度与热力学条件。规定时间能生成多少，还要看速率。",
+    "用反应商与平衡常数比较，判断净反应方向。要求规定时间的产量，还要看反应快慢和实际转化率。",
     "平衡常数更大，反应一定更快。",
     false,
     "平衡常数告诉我们平衡时各物质的相对含量。加催化剂可以缩短达到平衡的时间，同温下平衡常数不变。",
     [
       "升温时，消耗热量的方向更有利。判断这个方向是正向还是逆向，再看生成物比例。",
       "临界温度满足 $\\Delta H-T\\Delta S=0$。把焓变乘 1000 换成 J/mol，再用开尔文算。",
-      "同一时刻的转化率更高，可以比较这一段的平均速率。题中是否有证据表明两组都已平衡？",
+      "两组起点相同。先比较第一分钟的平均转化速率，再对照平衡转化率。仅凭这些数据能断定差异是催化剂造成的吗？",
       "逐温度比较规定时间的实际产量，再用与平衡上限的差距解释低温下的限制。",
       "升温后常数减小，哪边在吸热？若还要比较快慢，需要同一时段的什么数据？",
     ]
@@ -7519,7 +8696,7 @@ function coachAction(s, n, i, row) {
       "想象把同一杯酸分散到更多水中。离子和未电离分子都被稀释了，恒温下电离常数会变吗？",
       "把 pH 换成氢离子浓度。忽略水贡献时，这也就是已电离的酸的浓度，除以总浓度即可。",
       "由 $K_a=c(\\mathrm H^+)c(\\mathrm A^-)/c(\\mathrm{HA})$ 移项，检查酸根应留在分子还是分母。",
-      "先把盐酸按体积倍数稀释。弱酸还会继续电离，比较稀释后谁补充了新的氢离子。",
+      "稀释后，弱酸分子还会继续电离。再把两份酸完全中和，除了最初游离的氢离子，还要考虑哪部分氢？",
       "pH 增加 1 表示浓度降至十分之一。把浓度倍数乘体积倍数，才是物质的量之比。",
     ]
   )
@@ -7528,7 +8705,7 @@ function coachAction(s, n, i, row) {
     "先写离子能从水里得到或给出什么。多元酸的酸式根要把电离和水解两条路都写出。",
     "水温改变后，中性溶液的 pH 可能小于 7。",
     true,
-    "中性只要求氢离子与氢氧根的浓度相等。若水的离子积大于十的负十四次方，两种浓度都会大于十的负七次方 mol/L。",
+    String.raw`中性只要求氢离子与氢氧根的浓度相等。若水的离子积常数大于 $10^{-14}$，两种浓度都会大于 $10^{-7}\ \mathrm{mol/L}$。`,
     [
       "设中性时两种离子浓度都是 x，那么 $x^2=K_w$。先开方，再取负对数。",
       "两式相加消去 HA 和 A⁻。反应式相加，平衡常数要相乘。",
@@ -7561,8 +8738,8 @@ function coachAction(s, n, i, row) {
       "在刚好中和时只留下盐。它的哪一种离子会从水中得到质子？",
       "异常读数不要混入平均。按计量比，用标准液浓度乘有效平均体积，再除以待测液体积。",
       "2 mmol 弱酸被中和了 1 mmol。生成的酸根和剩余的酸的浓度比接近多少？",
-      "先把净剩的碱除以混合后的总体积。若有液滴悬在滴定管尖端，读数与进入瓶内的体积谁大？",
-      "两个计量点之间只发生第二步中和。从第二个读数减去第一个，用这段耗碱量反推原酸的量。",
+      "用净剩的碱除以混合后的总体积。另一次实验中，起初有气泡的尖嘴被碱液填满，这部分碱液算进了读数差，是否也进入了锥形瓶？",
+      "两个计量点之间只发生第二步中和。用这段消耗的碱液体积与浓度求出氢氧根的量，再与原酸的量对应。",
     ]
   )
   topic(
@@ -7570,12 +8747,12 @@ function coachAction(s, n, i, row) {
     "把题目要求改写为离子浓度的界限。除尽杂质用允许残留的浓度，保护目标离子用刚开始沉淀时的浓度。",
     "比较任意两种难溶盐，溶度积更小的盐摩尔溶解度一定更小。",
     false,
-    "先看溶解时的离子个数。AB 型的溶度积是 $s^2$，AB₂ 型是 $4s^3$，不能跨类型直接比数值。",
+    String.raw`在纯水中忽略其他反应，设摩尔溶解度为 $s$。$\ce{AB}$ 型盐的溶度积为 $s^2$，$\ce{AB2}$ 型盐的为 $4s^3$，不能跨类型直接比较。`,
     [
       "把两种离子的实际浓度相乘。只有离子积超过溶度积，才有析出沉淀的趋势。",
       "设溶解度为 s，金属离子浓度为 s，氢氧根浓度为 2s。写幂时连系数 2 一起平方。",
-      "混合后先比较 0.010 和 0.020。近似用过量氯离子的剩余浓度去除溶度积。",
-      "除铁要求氢氧根达到下限，另一种金属不沉淀要求不超过上限。两个范围取公共部分。",
+      "等体积混合使两种离子的初始浓度都减半。先算沉淀后过量氯离子的浓度，再用溶度积除以它，近似求出银离子浓度。",
+      "除铁要求达到规定残留量，允许恰好等于下限。题目又要求氢氧化铜严格未饱和，所以上限能否取等号？",
       "从 AgCl 刚开始析出时的氯离子浓度算银离子浓度，再代回 AgBr 的溶度积。",
     ]
   )
@@ -7587,10 +8764,10 @@ function coachAction(s, n, i, row) {
     "惰性电极可以只提供导电表面。溶液中的氧化剂也能在这个表面得到电子。",
     [
       "找到进入溶液成为离子的金属。它放出的电子沿哪条路走？",
-      "氢气失去两个电子。碱性溶液中，把氢氧根放到反应物一边，用水配平。",
+      "每个氢分子失去两个电子。先在反应物一边补氢氧根，再用水配平氢和氧原子。",
       "甲醇中的碳从 −2 价到 +4 价。将失去的电子总量除以一摩尔氧气得到的电子量。",
       "先让正极与总式里的氧气系数相同。用总反应减去正极反应，检查两边的电荷。",
-      "把铈和铁的价态变化各写一行。每个离子改变一价，电子数如何配对？",
+      "把铈和铁的价态变化各写一行。正极每接收一个电子，哪种离子会减少一个？价态变化能否改变该室的铈原子总数？",
     ]
   )
   topic(
@@ -7609,14 +8786,14 @@ function coachAction(s, n, i, row) {
   )
   topic(
     "C12-3",
-    "在串联电路中先记一笔总电量。分到每个电极后，再按主、副反应拆分电子的去向。",
+    "串联时通过各池的总电量相同。同一电极上若发生多个反应，要分清每个反应消耗的电量。",
     "阴极析铜的电流效率是 80%，所以通过阳极的电量也只有总量的 80%。",
     false,
     "两极通过的总电量相同。阴极还有部分电量用于别的还原反应，要分开计算。",
     [
-      "若用铜作阳极，铜原子本身可以失电子。再找溶液里谁能在阴极得到电子。",
+      "阳极发生氧化。若电子来自铜阳极，铜原子失电子后会变成哪种能进入溶液的粒子？",
       "3.2 g 铜先除以 64 g/mol。由铜离子得电子变成铜的价态变化，换成电子的量。",
-      "甲中一摩尔银对应一摩尔电子。乙中铜对应的电子量除以甲给出的总量，才是效率。",
+      String.raw`甲中每析出一摩尔银就有一摩尔电子通过。乙的总电量与甲相同，其中只有 $80\%$ 用于析铜。每析出一摩尔铜要消耗几摩尔电子？`,
       "先算 19300÷96500，再扣去 2×5.12÷64。余下的电子才分给另一条阴极反应。",
       "2.95 g 镍除以 59 g/mol 后乘得电子数。输入量应比有效量大，效率用乘法还是除法？",
     ]
@@ -7628,7 +8805,7 @@ function coachAction(s, n, i, row) {
     false,
     "锌比铁活泼，镀层破损时锌优先氧化。锡比铁难失电子，破损处的铁反而易被氧化。",
     [
-      "铁与铜接触并处在潮湿空气中时，氧可以在较难失电子的铜表面得到电子。",
+      "含氧盐水里铁与铜相接，较容易失电子的金属是负极。写出它失电子后进入溶液的离子。",
       "要让铁管持续得到电子，就要从电源接入提供电子的一端。",
       "按铁生成亚铁离子计算，一摩尔铁失两摩尔电子。还原一摩尔氧气需要几摩尔电子？",
       "把镀层、铁分别排在活动性顺序中。在每对金属里圈出优先失电子的一种。",
@@ -7643,7 +8820,7 @@ function coachAction(s, n, i, row) {
     "填充顺序不能直接倒过来用。铁原子先失最外层的两个 4s 电子形成亚铁离子，继续失电子才涉及 3d 轨道。",
     [
       "把三个 2p 轨道画成并排的空格。每格先放一个同向箭头再配对。",
-      "在 $[\\mathrm{Ar}]3d^6 4s^2$ 中先划去最外层两个电子，再把其余电子分到五个 d 轨道。",
+      String.raw`先在 $[\mathrm{Ar}]3d^6 4s^2$ 中划去两个最外层电子。方括号内代表氩原子的 18 个电子，保持不变。括号外还剩哪个能级、几个电子？`,
       "铬和铜都只有一个 4s 电子。把半充满和全充满的 3d 轨道画开，比较各有几个孤立箭头。",
       "三价阳离子比中性原子少 3 个电子。先用 18＋5＋3 找原子序数。",
       "第三层先放满 3s 和 3p，剩下的进 3d。形成二价阳离子后再数有没有成对。",
@@ -7658,9 +8835,9 @@ function coachAction(s, n, i, row) {
     [
       "向同一主族下方走时，内层多了一层电子。外层电子离核更近还是更远？",
       "把相邻两次电离能比较。第三级突增，说明前面已有几个电子较容易移走？",
-      "先把镁、铝、硅的 3s 和 3p 分开写。接着只在移走同一能级电子的元素间比较核电荷。",
-      "给三个 p 轨道分别填入 3、4、5 个电子。刚出现电子成对时，排斥会使其中一个更容易离开。",
-      "磷的三个 3p 轨道各有一个电子。与相邻元素比较时，谁多出了一对同轨道电子？",
+      String.raw`镁失去的是 $3s$ 电子，铝失去的是能量较高的 $3p$ 电子。再看硅和铝，同样移走一个 $3p$ 电子，谁的核电荷更大？`,
+      String.raw`给三个元素各画一排空格，每排代表三个 $2p$ 轨道。三排依次放入 3、4、5 个电子。哪一排开始出现同一轨道内两个电子间的排斥？`,
+      String.raw`先由最高正价推断最外层电子数，再用 $3p$ 能级半充满这一点复核。最后注意区分同族元素所在的周期。`,
     ]
   )
   topic(
@@ -7668,7 +8845,7 @@ function coachAction(s, n, i, row) {
     "先定中心原子，再数周围有几个成键方向、几对孤电子。判断分子形状时只看原子的位置。",
     "氨分子和铵根中氮原子的杂化方式相同，粒子的空间结构仍然不同。",
     true,
-    "两者的氮都有四个电子域。氨有一个位置被孤电子对占据，铵根的四个位置都连着氢原子。",
+    "氮周围的四个电子域都近似按四面体排布。氨分子中有一个位置由孤电子对占据，铵根中四个位置都连着氢原子。",
     [
       "同一个双键只通向一个氧原子。把碳两侧的成键方向尽量分开。",
       "把四个位置都摆好后，分别遮住氮上的一个、氧上的两个孤电子对，再看原子轮廓。",
@@ -7686,9 +8863,9 @@ function coachAction(s, n, i, row) {
     [
       "乙炔有两个端点的 C—H。中间三键只拿一条算入 σ 键。",
       "给每个双键画一个点、每个三键画两个点。总点数就是 π 键数。",
-      "从带羟基的碳出发沿左右各走一步。即便第一步都是碳，后面连的原子也可能不同。",
-      "羧基中每个氧只提供一个成键方向。把三个碳周围的方向数分别标在结构上。",
-      "羰基加氢时原有的 C—O 单键部分保留。再检查新形成的醇中，两边分别是甲基和什么基团。",
+      "先找连着四个不同基团的饱和碳。若两条支链的第一个原子都是碳，就沿着支链继续向外比较。",
+      "从羧基的碳看，连向两个氧的键各占一个成键方向。再算上与相邻碳的连接，写出三个碳各自的成键方向数。",
+      "羰基加氢时，碳氧双键中的 σ 键保留。原来的羰基碳连着一个甲基，另一侧是什么基团？加氢后它还连着哪两个基团？",
     ]
   )
   topic(
@@ -7698,9 +8875,9 @@ function coachAction(s, n, i, row) {
     true,
     "二氧化碳是直线形分子。两条碳氧键的偶极大小相等、方向相反，合起来刚好抵消。",
     [
-      "先让两个氧放在碳的两边，标出相同长度的键偶极箭头。求它们的矢量和。",
+      "在各分子中沿极性键画出键偶极箭头。要使两个等长箭头的矢量和为零，它们的方向应满足什么条件？",
       "水沸腾后仍是水分子。需克服的是分子之间的哪些吸引？",
-      "纯物质能否彼此形成氢键，要同时找提供氢的 O—H 和带孤电子对的氧。",
+      "分别画两个乙醇分子和两个二甲醚分子。哪一组能让一个分子的羟基氢靠近另一个分子中带孤电子对的氧？",
       "邻位的羟基与硝基可以在一个分子内部相互靠近。这会怎样影响分子之间的吸引？",
       "把两个氯放在双键异侧再画偶极。对照同侧的情况，垂直于双键的分量能否相消？",
     ]
@@ -7713,7 +8890,7 @@ function coachAction(s, n, i, row) {
     "固态氯化钠中的离子主要在固定位置附近振动。熔化后离子可定向移动，铜在固态就有自由电子。",
     [
       "干冰升华后得到的还是二氧化碳。由此判断碳氧双键有没有断裂。",
-      "分别给两种物质的固态和熔融态填上载流粒子，并检查它们能否移动。",
+      "逐项检查。固态已有能自由移动的电子的物质可以先排除。剩下的物质中，谁在熔化后能提供可移动的离子？",
       "先比较正、负离子电荷数乘积的绝对值，再比较离子间距对引力的影响。",
       "一条硅氧键同时连一个硅和一个氧。从硅端和氧端各数一次，结果必须相等。",
       "每个碳有四个价电子。形成三条 σ 键后剩余的电子能沿哪一层移动？",
@@ -7728,22 +8905,22 @@ function coachAction(s, n, i, row) {
     [
       "八个顶点各分八分之一，六个面心各分二分之一。先分别求和再合并。",
       "把顶点、体心、面心分三行算。体心完全在晶胞内，要不要再分给邻居？",
-      "顶点和面心属于同类要相加。十二个棱心和一个体心属于另一类，也先算总数。",
+      "顶点和面心的贡献都归给 X。每个棱心由四个晶胞共用，体心全归本晶胞。算完 Y 后再按占有率求 Z 的个数。",
       "把氧按顶点和面心合计。另一类在内部的 8 个位置并不全满，乘上平均占有率。",
       "先算出本晶胞含一份 A、两份 B。按最简式反求实际含几个 C，再除以 8 个可用位置。",
     ]
   )
   topic(
     "C15-3",
-    "把密度写成一个晶胞的实际质量除以体积。质量取决于里面有多少粒子，体积取决于棱长的三次方。",
-    "立方晶胞棱长增加一倍，粒子数不变，密度就变成原来的一半。",
+    "密度等于一个晶胞的质量除以它的体积。先数清晶胞内有多少个原子或化学式单元。若为立方晶胞，体积就是棱长的三次方。",
+    "同种立方晶体的晶胞棱长增加一倍，每胞所含粒子的种类和数目都不变，密度就变成原来的一半。",
     false,
     "棱长加倍使三个方向都加倍，体积变成原来的八倍。质量不变时，密度降为八分之一。",
     [
       "先把 pm 换成 cm，再给数值和十的幂一起取三次方。",
       "每个粒子的质量是摩尔质量除以阿伏加德罗常数。一个晶胞包含几份这样的质量？",
-      "把 4×75 除以阿伏加德罗常数得到克数。先求对应的立方厘米数，最后开立方。",
-      "按 1 mol 氧计，缺少的质量来自金属。用 80×4% 除以 64 得空位数，再由每个空位少两个正电荷找三价离子数。",
+      String.raw`将 $4\times75$ 除以阿伏加德罗常数的数值得到晶胞质量，单位为克。把 $0.50\ \mathrm{nm}$ 换成厘米再取三次方，最后用质量除以体积。`,
+      String.raw`以 $1\ \mathrm{mol}$ 氧离子为基准，理想晶体的质量为 $80\ \mathrm{g}$。减少的质量全部来自缺失的金属。每出现一个空位，要补回几个单位的正电荷？`,
       "乙每胞质量是甲的两倍。写密度比时还要乘甲与乙的体积比 $(4/5)^3$。",
     ]
   )
@@ -7754,10 +8931,10 @@ function coachAction(s, n, i, row) {
     true,
     "体心是四条体对角线的交点，也是各条体对角线的中点。相应距离都是体对角线长的一半。",
     [
-      "把体心分别连向上、下两个面的四个顶点。比较这些线段是否等长。",
+      "体心到上表面四个顶点的距离彼此相等。下表面的四个顶点离体心有多远？别忘了比较相邻晶胞的体心距离。",
       "沿面对角线从一个顶点经过面心到另一个顶点。两个端点各算一个半径，中间算几个？",
       "把顶点放在原点。沿 x、y、z 正反方向都再走半个棱长，别漏掉相邻晶胞。",
-      "体对角线长度是 $\\sqrt3a$。用它表示半径后，把一个晶胞内所有球体积之和除以 $a^3$。",
+      String.raw`体对角线长为 $\sqrt{3}\,a$。用它表示球的半径后，按均摊结果求本晶胞内原子球的总体积，再除以 $a^3$。`,
       "先由同种顶点球沿棱相切确定 a。顶点到体心的距离还等于两种半径之和。",
     ]
   )
@@ -7768,11 +8945,11 @@ function coachAction(s, n, i, row) {
     false,
     "乙二胺有两个能提供孤电子对的氮原子。它们可以同时与同一个中心离子配位，占据两个位置。",
     [
-      "看氨分子的氮上还有哪一对电子没有用于形成 N—H 键。铜离子能提供什么？",
+      "一方提供孤电子对，另一方提供空轨道。氨分子的氮与三个氢成键后，还剩下什么电子？",
       "括号外两个氯离子一共带两个负电荷。括号内氨分子不带电，再把内界氯离子算进去。",
       "两个乙二胺先占四个位置。再分别数括号内、外的氯，有几个可直接电离出来？",
       "先从指定的配位数扣掉氨占去的位置。剩余的位置分给氯，没用到的放在括号外。",
-      "外面一个钾离子要求括号内净电荷为 −1。设每个带两个负电荷的配体有 x 个，列出 3−2x。",
+      String.raw`一个钾离子要求配离子的电荷数为 $-1$，可列 $3-2x=-1$。八面体有六个配位位置，一个草酸根占两个。水占了剩下的几个位置？`,
     ]
   )
   topic(
@@ -7780,13 +8957,13 @@ function coachAction(s, n, i, row) {
     "先从二氧化碳数碳、从水数氢。氧可能来自助燃的氧气，要靠样品质量或耗氧量单独求。",
     "把燃烧产物中所有氧原子加起来，就得到了原有机物的含氧量。",
     false,
-    "燃烧时消耗的每个氧气分子也提供两个氧原子。将这部分从产物总量中扣去，才得到样品中的氧原子数。",
+    "每个氧气分子也提供两个氧原子。从生成物的氧原子总数中扣除氧气提供的氧原子数，才得到样品中的氧原子数。",
     [
       "一分子二氧化碳含一个碳原子，一分子水含两个氢原子。把产物的量分别乘上这两个数。",
       "先用 8.8×12/44 和 3.6×2/18 得到碳和氢的质量。用样品质量扣除这两项。",
       "把苯环按一个环和三条双键算，再扣去羧基的羰基。还有不饱和度可分配吗？",
       "把碳、氢、氧的物质的量分别除以 0.05 mol。检查所得原子数是否都是整数。",
-      "每 0.10 mol 样品，产物共有 2×0.30＋0.30 mol 氧原子。扣除 0.40 mol 氧气提供的份额。",
+      String.raw`产物中的氧原子共 $(2\times0.30+0.30)\ \mathrm{mol}$。其中 $0.40\ \mathrm{mol}$ 氧气提供了 $0.80\ \mathrm{mol}$ 氧原子。剩余的量对应多少摩尔样品？`,
     ]
   )
   topic(
@@ -7796,9 +8973,9 @@ function coachAction(s, n, i, row) {
     false,
     "化学环境相同的甲基可以给出同一组峰。例如丙酮中的两个甲基对称，合在一起对应六个氢。",
     [
-      "比较两个甲基直接相连的原子。一个接碳、另一个接氧时，它们的环境相同吗？",
+      "一个甲基直接连着氧，另一个直接连着碳。它们的氢能归为一组吗？再检查中间亚甲基上的氢。",
       "先在丙酮和丙醛中寻找对称关系，再看有没有单独的醛基氢。",
-      "能不能把六个氢分成两个对称的甲基，同时让四个环氢也互相等效？",
+      "把两个甲基分别放在邻位、间位和对位。对每幅结构图，找出所有对称轴。四个环氢能否通过翻折互换位置？",
       "甲酸酯的甲酰氢单独成组。排除后，在羧酸和醇之间分配四个碳，再找氧化出乙醛的醇。",
       "9 个氢同时等效，可以先试三个相同的甲基连在同一个碳上。剩余的三个氢放在哪里？",
     ]
@@ -7826,7 +9003,7 @@ function coachAction(s, n, i, row) {
     [
       "给四个连续碳从两端分别编号，取支链位次较小的一种。",
       "先标出同连一个支化碳的两个甲基，再检查另一端甲基能否与它们重合。",
-      "用 $n:(n+1)=5:6$ 求碳数。要使所有氢等效，可将四个相同的碳基团接到一个中心上。",
+      String.raw`设烷烃含 $n$ 个碳，由 $n:(n+1)=5:6$ 求出 $n$。再把能画出的碳骨架按主链从长到短排列，检查哪一种只有一类氢。`,
       "按直链、一条支链、两条支链分别画。每幅图用相同记号给等效氢分组。",
       "固定第一个氯再数第二个氯的位置。先试同一个甲基，再试其余仍等效的甲基。",
     ]
@@ -7856,7 +9033,7 @@ function coachAction(s, n, i, row) {
       "只检查侧链紧挨苯环的第一个碳。更远的甲基上有氢能替代这个条件吗？",
       "分别画出苯环和双键所在的平面。若中间是可旋转的单键，区分可能共面和一定共面。",
       "苯环外只有 3 个碳，氧化后却得两个对位羧基。把 3 个碳分给两条侧链，再看连接位置的对称性。",
-      "把两甲基放在 1、3 位。画出经过 2、5 位的对称轴，找出轴两侧可互换的位置。",
+      "给苯环编号，固定一个甲基在 1 位，另一个依次放在 2、3、4 位。分别标出由对称操作能互换的环氢，数一数各有几类。",
     ]
   )
   topic(
@@ -7867,7 +9044,7 @@ function coachAction(s, n, i, row) {
     "若相邻碳没有可脱去的氢，两个碳之间就无法按这条途径形成双键。条件和分子结构缺一不可。",
     [
       "把水溶液和醇溶液分开。若发生取代，原来连接溴的位置由哪个基团接替？",
-      "找出与 CH₂Br 直接相连的那个碳。画完它的四条键，还能再连氢吗？",
+      "圈出连溴的碳，再画出每个相邻碳的四条键。若所有相邻碳的四条键都已经连着碳，还能从哪里脱氢？",
       "先分别从左、右两个相邻碳上脱氢，再检查哪种双键两端各连两个不同基团。",
       "先由溴化银质量除以 188 求溴离子的量。每个一溴代烷只提供一个溴离子。",
       "把两个可能的加回卤素位置都画出。水解后哪一个能让羟基落在末端碳上？",
@@ -7884,7 +9061,7 @@ function coachAction(s, n, i, row) {
       "圈出连羟基的碳，看它还连几个氢。氧化成酮后，两侧还需要各有一个碳基团。",
       "钠可与两类羟基反应，每两个羟基的氢放出一分子氢气。再单独计算能耗碱的羟基。",
       "把甲基和羟基放在邻、间、对三个位置。哪一幅仍有能把四个环氢两两对换的对称轴？",
-      "耗碱总量先扣去羧基消耗的一份。比较剩余耗碱量与钠放氢反映的活泼氢总量。",
+      String.raw`$0.10\ \mathrm{mol}$ 样品中的羧基消耗多少碱？剩下的碱只与酚羟基反应。用这部分碱的物质的量除以样品的物质的量。`,
     ]
   )
   topic(
@@ -7894,7 +9071,7 @@ function coachAction(s, n, i, row) {
     false,
     "普通酮的羰基碳直接连两个碳。丙酮能催化加氢，却不能像丙醛一样在此条件下还原银氨溶液。",
     [
-      "先找直接连在羰基碳上的氢。再比较催化加氢是否能把两者区分开。",
+      "丙醛和丙酮都能催化加氢。再找羰基碳上直接连着氢的那一种，它能否还原银氨溶液？",
       "乙二醛的两个端点都能反应。普通醛基每摩尔对应两摩尔银，最后乘银的摩尔质量。",
       "把四个碳排成一条链，羰基放在内部。还原后从羟基两侧分别尝试消去。",
       "由银的量除以 2 求乙醛的量。剩下的丙酮也能加氢，但不会贡献这份银。",
@@ -7903,14 +9080,14 @@ function coachAction(s, n, i, row) {
   )
   topic(
     "C18-4",
-    "沿酯中羰基碳与氧之间的单键断开，给两端补回羧基和羟基。先数羧酸，再查有没有新生成的酚。",
+    "沿酯基中羰基碳与氧之间的单键断开。给羰基碳补上羟基，给另一端的氧补上氢。再检查所得产物中哪些基团能与碱反应。",
     "一个酯基在足量强碱中充分水解并成盐，一定只耗一份碱。",
     false,
     "酚形成的酯水解时还会生成酚，足量强碱可继续使酚成盐。比较乙酸乙酯与乙酸苯酯就能看出差别。",
     [
-      "断开乙酸苯酯，分别写出形成的酸和酚。它们是否都能与氢氧化钠反应？",
+      "圈出酯基中的单键氧，检查它是否直接连接苯环。中间若隔着一个亚甲基，水解后得到的还是酚吗？",
       "把 4 个碳分到酸和醇两端。酸端有 1 个碳时，醇端的 3 个碳还能产生位置差别。",
-      "先记原有羧基，再断开酯键。若产物有酚羟基，还要另加一份碱。",
+      "原来的羧基会耗碱，酯基水解生成羧酸盐也会耗碱。再检查酯基的单键氧在水解后是否变成能继续耗碱的酚羟基。",
       "两个氧都在酯基中，银镜反应指向甲酸酯。再根据耗碱量判断氧和苯环之间能否隔着亚甲基。",
       "先假设全部都是一份耗碱的酯。实际多耗的每一份碱对应一份水解后能产生酚的酯。",
     ]
@@ -7932,21 +9109,21 @@ function coachAction(s, n, i, row) {
     [
       "分别在蔗糖和麦芽糖下画两个空格，给每个空格填一个单糖名称，再数葡萄糖。",
       "81 g 淀粉除以链节摩尔质量 162 g/mol 得链节量。水解后每份链节还结合了多少水？",
-      "假设 0.10 mol 全是蔗糖。每把 1 mol 蔗糖换成麦芽糖，葡萄糖的量增加多少？",
-      "残余酸会消耗氢氧化铜。分成两份后，只给要检验还原性产物的一份先加碱。",
+      String.raw`假设 $0.10\ \mathrm{mol}$ 二糖全是蔗糖。每把一分子蔗糖换成一分子麦芽糖，水解后就多得到几分子葡萄糖？`,
+      "先冷却再分两份。一份加碘液检验剩余淀粉，另一份先加碱中和余酸。加入新制氢氧化铜时应保持什么酸碱性？要不要加热？",
       "等质量比较，一个按 180 g/mol 数葡萄糖分子，一个按 162 g/mol 数淀粉链节。哪一项会更多？",
     ]
   )
   topic(
     "C19-2",
     "把氨基酸残基画成点，肽键画成线。分清有几条独立的链、两端是否相连，再数脱水分子。",
-    "相同的五个氨基酸各用一次，形成一个环肽比形成一条开链肽多脱去一个水分子。",
+    "同样五个氨基酸分子，只考虑肽键的形成。连成一个环肽比连成一条开链肽多脱去一个水分子。",
     true,
     "先连成开链，再把末端的氨基和羧基接起来，多形成一个肽键，也就多脱一分子水。",
     [
       "在纸上画 5 个点连成一排，数相邻点之间要剪几刀。每断一个肽键消耗一分子水。",
       "给链两端标出氨基端和羧基端。将两种氨基酸对调后，从氨基端重新读一遍。",
-      "每条开链的肽键数都比残基数少一。把两条链合起来，用原料相对质量总和扣除所脱水的部分。",
+      "两条开链各有一个起点，无需与前一个残基相连。用总残基数减去起点数，得到脱去的水分子数。每脱去一个水分子，相对分子质量减少多少？",
       "用原料与产物的相对质量之差除以 18。与 6 个残基组成一条开链时的肽键数比较。",
       "两种原料若各有 x 个，开链共有 2x−1 个肽键。把脱去的水从 75x＋89x 中扣掉。",
     ]
@@ -7958,10 +9135,10 @@ function coachAction(s, n, i, row) {
     false,
     "碱基种类只能提供组成信息。只有确定按互补规则完全配对并且统计两条链的总量，才能直接用这组相等关系。",
     [
-      "把核糖对应位置的羟基换成一个氢。逐个数氧原子和氢原子分别少几个。",
-      "将核糖、脱氧核糖分别与 U、T 配对，再看哪一组与给定样品相符。",
+      "用一个氢原子替换整个羟基时，先去掉一个氧和一个氢，再补回一个氢。对照核糖的分子式，哪些下标要改变？",
+      "分两列写出 DNA 和 RNA 各自含哪种五碳糖、有哪些碱基。题中的尿嘧啶用字母 U 表示。它和核糖同时出现在哪一列？",
       "先从双链碱基总数扣掉 A 和配对的 T。剩下的 G、C 各占几分之几？",
-      "看水解产物能否重组为核苷酸或氨基酸。再检查题目是否提供了两条链互补的信息。",
+      "含磷酸和脱氧核糖的样品，其主链怎样连接？另一份样品中的氨基酸原先由什么键相连？再检查题目是否给出完全互补配对的条件。",
       "假定所有碱基对都只形成两条氢键。每换成一对 G、C 多一条，比较实际与假设的差。",
     ]
   )
@@ -7973,7 +9150,7 @@ function coachAction(s, n, i, row) {
     "若酯基在侧链，水解只改变侧基。像聚乙酸乙烯酯这样的碳碳主链仍保持连续。",
     [
       "先给主链的两个碳恢复双键。甲基是连在其中一个碳上，还是也属于主链？",
-      "只在两端伸出括号的碳上改键级，检查酯基和主链碳的连接点有没有变化。",
+      "找到主链的两个碳原子，在它们之间恢复双键。对照备选结构，甲基和酯基是否仍连在原来的碳上？",
       "5.40 g 除以 54 g/mol 先求链节总量。每个链节仍保留几个可加成的双键？",
       "用耗碱量反推带酯基的单元数，再把这部分质量从共聚物总质量中扣除。",
       "17.2 g 除以 86 g/mol 得原来的链节量。重新画侧链水解后的结构，按新链节质量计算。",
@@ -7990,7 +9167,7 @@ function coachAction(s, n, i, row) {
       "画 3 个单体接成一条链，数需要连接几次。把这个关系推广到 200 个单体。",
       "把两条长链之间画上很多横向连接。比较受热后链还能不能彼此滑动。",
       "共有 100＋100 个单体，只组成一条开链。用 100×(166＋62) 减去实际脱水分子的相对质量之和。",
-      "把两类酯键都切开。一个单体两端是羟基，另一个两端是羧基，分别核对中间的碳数。",
+      "连写两个重复单元，标出所有酯键，包括两个单元之间的那一处。水解后分别数二元醇和二元酸的碳原子，再比较两种单体的投料数。",
     ]
   )
   topic(
@@ -8004,7 +9181,7 @@ function coachAction(s, n, i, row) {
       "一个钙离子与一个碳酸根结合。用所需碳酸根的量除以试剂浓度，检查体积单位。",
       "由沉淀反推原样中氯化钙的物质的量，再把它的质量从总盐质量中扣掉。",
       "每摩尔氯化钙能生成两摩尔氯化钠。把新生成的质量加上 5.85 g 后再作分母。",
-      "考虑酸和两处碳酸根的反应。若沉淀尚未过滤，酸会使刚除去的哪种离子重新溶出？",
+      "除了溶液中剩余的碳酸根，滤渣里还有哪两种碳酸盐？若先加盐酸，这两种沉淀会向溶液中释放哪些金属离子？",
     ]
   )
   topic(
@@ -8028,11 +9205,11 @@ function coachAction(s, n, i, row) {
     true,
     "测的是溶液中的染料。要区分吸附、光解和材料促进的反应，需要对照实验，还要分析产物。",
     [
-      "分别保留材料、撤去光照，以及保留光照、撤去材料。这两组各能说明什么？",
+      "一组只去掉光照，用来检查材料在暗处的影响。另一组应保留什么条件，才能检验染料本身是否会受光分解？",
       "用起始浓度减末浓度，得到减少的部分。把它除以起始浓度，别把剩余比例当成去除率。",
       "浓度差乘溶液体积才是去除的质量。再除以各组材料用量，把单位都换成 mg/g。",
       "先看避光时已经降低多少。即使有光时颜色完全消失，能据此知道最终生成了哪些物质吗？",
-      "同样的浓度下降量除以各自时间只能给出平均值。再检查数据有没有排除吸附等其他过程。",
+      "用相同的浓度变化量除以各自用时，算出的是平均速率。两组到达规定浓度时都已经平衡了吗？还需要跟踪两组浓度到什么时候？",
     ]
   )
   topic(
@@ -8057,7 +9234,7 @@ function coachAction(s, n, i, row) {
     "可溶的离子并不会使水浑浊。要另取少量末次洗液，用合适的试剂检查指定离子是否仍能检出。",
     [
       "只取上层清液。再加少量同种沉淀剂，新出现的固体说明原液中还有什么？",
-      "分别标出亚铁离子、铁离子沉淀完全的 pH 和铜离子开始沉淀的 pH。哪种价态更容易先除掉？",
+      "按 pH 从小到大标出三个点，分清哪一个是三价铁沉淀完全，哪两个是开始沉淀。铜离子开始沉淀前，二价铁能沉淀吗？",
       "钙离子和碳酸根按 1∶1 沉淀，氯离子没有参加反应。先算它们原来各有多少。",
       "先排除碳酸根对氯离子检验的干扰。酸本身能不能带进新的氯离子？",
       "每次把滞留的 10 mL 母液稀释到 20 mL 后再滤出一半。连续洗涤要连乘各次保留比例。",
@@ -8071,9 +9248,9 @@ function coachAction(s, n, i, row) {
     "结晶水属于水合盐本身。如果产品要求是水合盐，只扣掉表面附着的水或母液等杂质。",
     [
       "降温后目标物与杂质溶解度变化不同。若把水全部蒸去，可溶杂质最终会留在哪里？",
-      "先用总量乘纯度得到起始有效成分，再逐步乘浸出后和分离后留下的比例。",
+      String.raw`$200\ \mathrm{kg}$ 已是目标元素的质量。浸出时保留 $90\%$，净化时又损失上一步所得的 $10\%$。最后的 $80\%$ 应乘在哪个质量上？`,
       "设每小时进分离器 x mol，未回收部分占 25%，其中 40% 返回。将返回量与 90 mol 相加。",
-      "分别给水合晶体和母液写无水盐的质量分数。母液的分母还要加上水的质量。",
+      String.raw`设析出晶体 $x$ 克，剩下母液 $(250-x)$ 克。晶体中无水硫酸铜的质量分数为 $160/250$，母液中为 $25/(100+25)$。两部分合计含多少克无水盐？`,
       "75 kg 是湿晶体，先乘 1−4% 才能与理论 80 kg 的产品比较。",
     ]
   )
@@ -8093,15 +9270,15 @@ function coachAction(s, n, i, row) {
   )
   topic(
     "C25-2",
-    "从滴定管读数出发，依次写有效体积、标准液的量、电子数或中间物的量、移取液与原样的倍数。",
+    "每次滴定先用终读数减去初读数。如有空白实验，再扣除空白消耗的体积。由标准液用量换算待测物的量，最后检查移取的是原样的几分之几。",
     "测空白时也消耗标准液，所以算待测物时应把空白体积加上去。",
     false,
-    "样品的总读数已经包含背景消耗。要留下只由待测物引起的部分，应扣除同条件空白。",
+    "样品滴定的消耗量已经包含背景消耗。扣除同条件下空白实验消耗的标准液体积，才能算出待测物对应的体积。",
     [
       "酸性条件下锰从 +7 价降到 +2 价。每个亚铁离子只失一个电子，配平电子总数。",
-      "尖嘴里原来有空气，结束后充满液体。读数中的这部分标准液进入锥形瓶了吗？",
+      "计算值偏高，说明标准液的计量结果偏大。逐项检查，哪种情形下终读数与初读数之差会大于真正进入锥形瓶的体积？",
       "先算 0.0200×20.00 得到标准液溶质的毫摩尔数。按电子关系换算后再乘定容与移取体积之比。",
-      "一份高锰酸根得 5 个电子，一份过氧化氢失 2 个电子。把二者配到相同电子数。",
+      "一个高锰酸根得到 5 个电子，一个过氧化氢分子失去 2 个电子。先配平电子得失，再考虑终点时哪种有色离子会稍过量。",
       "16.40 mL 先扣除 0.40 mL。两份硫代硫酸根对应一份碘，最后别忘了将 25.00 mL 换成升。",
     ]
   )
@@ -8116,7 +9293,7 @@ function coachAction(s, n, i, row) {
       "同为 30 mL 时，平均速率比等于用时的反比。注意哪一组写在分子。",
       "氯化铁带三个氯离子。等体积的氯化钠溶液若要提供同量氯离子，浓度要怎样调？",
       "煮沸和油层分别影响原有的氧和新进入的氧。比较盐浓度时要先保证供氧方式相同。",
-      "让新一组与甲温度相同，与乙的催化剂种类和用量相同。再检查每一对还差几项条件。",
+      "给甲、乙各写一行温度和催化剂用量。丙要与每组都只差一个条件，可以怎样组合？两个温度下是否都能找到一对只差催化剂的实验？",
     ]
   )
   topic(
@@ -8128,14 +9305,14 @@ function coachAction(s, n, i, row) {
     [
       "十二个棱心各被四个晶胞共用。再看体心是否要分给别的晶胞。",
       "四个氧离子共需八份正电荷。先把三个金属都按二价算，每升一个为三价可以补多少？",
-      "以 1 mol 氧为准，缺的正电荷为 2−2×0.90。求三价铁的比例时分母是实际铁总量。",
+      String.raw`以 $1\ \mathrm{mol}$ 氧离子为基准。先把 $0.90\ \mathrm{mol}$ 铁离子全按二价算，正电荷还缺多少？每一摩尔三价铁比同量二价铁多带一摩尔单位正电荷。`,
       "先算每胞铁的可用位置和氧的数目，再把铁的位置乘 95%。价态配比按实际铁量重算。",
       "以 100 个金属为准，正电荷为 20×3＋80×4。每个氧离子抵消两份，和理想氧位数比较。",
     ]
   )
   topic(
     "C26-2",
-    "先把四种物质的起始量和变化量排成两行。刚改变条件时重算反应商，达到平衡以后才代入平衡常数。",
+    "按反应方程式列出各物质的起始量和变化量。条件刚改变时，用瞬间的组成算反应商。达到平衡时，再用平衡组成求平衡常数。",
     "只要加压能加快反应，最终的平衡转化率也一定提高。",
     false,
     "若反应前后气体总计量数相等，等温压缩会使反应商的分子、分母乘同一倍数，平衡位置可保持不变。",
@@ -8157,20 +9334,20 @@ function coachAction(s, n, i, row) {
       "若题目涉及转动或通过某段区域的全过程，缩成一点会丢掉什么信息？",
       "列 $x_{\\rm 末}-x_{\\rm 初}$，途中掉头的位置还需要吗？",
       "完全超车时快车头在慢车头前方一个快车长。用两车长度之和除以相对速率。",
-      "两次计时相差的那段时间里，车头又向前走了几倍车长？",
-      "顺向用速度之和，逆向用速率之差。把两段路程分别除以对应的对地速率。",
+      "车头到达东端时，车尾离东端还有多远？把这段距离和两次计时的差配成一组。",
+      "顺着步道走时两速率相加，逆着走时用人相对步道的速率减带速。分别求两程时间，再用总路程除以总时间。",
     ]
   )
   topic(
     "P01-2",
-    "先在图边写出两轴的量和单位。问加速度就在速度图上取两点求斜率，问位移就用带符号的面积。",
+    "先规定正方向，给初、末速度标上正负号。在速度随时间变化的图上，两点连线的斜率给出平均加速度，某一点的切线斜率给出瞬时加速度，带符号的面积给出位移。",
     "物体朝负方向运动，若加速度也朝负方向，速率会增大。",
     true,
     "一秒后速度从 −2 m/s 变为 −3 m/s，绝对值变大了。加速度的符号只表示方向。",
     [
       "在速度轴上把当前速度向加速度的方向挪一点，离零更近还是更远？",
       "用末速度减初速度再除以碰撞时间，反弹方向用负号表示。",
-      "把中间帧前后的位移相加，除以跨过的总时间。",
+      "匀变速直线运动中，整段平均速度等于时间中点的瞬时速度。中间帧正好把总时间平分。",
       "轴下的面积计入位移时取负，计入路程时取正。分别列两行。",
       "变化量的箭头从初速度的末端指向末速度的末端。再用勾股定理求长度。",
     ]
@@ -8178,11 +9355,11 @@ function coachAction(s, n, i, row) {
   topic(
     "P02-1",
     "先圈出两个相邻计数点，数清中间跨了几个打点周期。把每段位移和时长上下对齐。",
-    "从第 1 个点到第 6 个点，经过了 6 个打点周期。",
+    "打点计时器每个周期打一个点。从连续打出的第 1 个点到第 6 个点，经过了 6 个打点周期。",
     false,
     "按相邻两点间有一个间隔来数。从 1 到 6 共跨过 5 个间隔。",
     [
-      "把相邻两个计数点的编号相减，再乘打点周期。",
+      "从左端点出发，依次跨过中间 4 个点，还要再走一个间隔才到右端点。用间隔数除以每秒打点数。",
       "匀变速直线运动的相邻等时位移差是 $aT^2$，这里的 T 指哪个时间间隔？",
       "把两次的 $v=d/\\Delta t$ 代入 $v_2^2-v_1^2=2ax$。其中 x 是两门间距。",
       "相同纸带按较低频率解释，每个间隔会更长。检查加速度与频率平方的关系。",
@@ -8192,7 +9369,7 @@ function coachAction(s, n, i, row) {
   topic(
     "P02-2",
     "把两辆车画在同一条时间轴上，标出反应、开始刹车、停下和可能同速的时刻。比较每一段缩短了多少车距。",
-    "两车同速的一瞬间，仍然可能相隔很远。",
+    "同一直线上同向行驶的两车，速度相同的一瞬间仍可能相隔很远。",
     true,
     "同速只意味着这一刻间距的变化率为零。是否追上还要看从起点累计的位移差。",
     [
@@ -8233,7 +9410,7 @@ function coachAction(s, n, i, row) {
   )
   topic(
     "P03-2",
-    "先假想去掉摩擦，看两接触面会向哪边相对滑动。若能保持相对静止，先求需要多大的静摩擦力，再查上限。",
+    "先看接触面间有没有相对滑动。已滑动就按相对滑动方向的反向画摩擦力。未滑动时，假想撤掉摩擦力找相对运动趋势，再求维持相对静止所需的力并检查上限。",
     "物体相对桌面静止时，摩擦力一定等于最大静摩擦力。",
     false,
     "轻推一本书，推力减半，书仍静止，静摩擦力也会减半。只有刚要滑动时才达到上限。",
@@ -8247,7 +9424,7 @@ function coachAction(s, n, i, row) {
   )
   topic(
     "P03-3",
-    "从受力点沿绳或接触面的法线画箭头。平衡时把三个力首尾相接，找出长度固定的边和方向固定的边。",
+    "先把研究对象单独画出，标重力、沿绳的拉力和垂直接触面的支持力。若受三个力平衡，把它们首尾相接，找出长度固定的边和方向固定的边。",
     "同一重物由两根对称的轻绳静止悬挂，绳越接近水平，张力越大。",
     true,
     "两根绳要共同提供恒定的竖直分力。绳越平，每单位张力能提供的竖直分力越小。",
@@ -8290,14 +9467,14 @@ function coachAction(s, n, i, row) {
   topic(
     "P04-3",
     "",
-    "水平传送带向右运动，只要物块还在向右滑动，它受到的摩擦力就一定向左。",
+    "向右匀速运行的水平传送带上，物块相对地面向右运动。只要它与带面相对滑动，所受摩擦力就一定向左。",
     false,
     "若物块比带面慢，它相对带面向左滑，带面就会向右摩擦它。先把两个速度画在同一根轴上。",
     []
   )
   topic(
     "P04-4",
-    "在地面参考系下分别列板和块的加速度。先尝试共同运动，若所需摩擦力过大，再用两个速度式找共速时刻。",
+    "先看起初有没有相对滑动。若没有，试算一起运动所需的静摩擦力并查上限。若已经滑动，分别给板和块列式，比较共速时刻与到达板端的时刻。",
     "板和块共速时，接触面之间一定没有摩擦力。",
     false,
     "拉着板一起加速时，小块仍需静摩擦力提供加速度。共速后要重新检查共同运动的条件。",
@@ -8311,16 +9488,16 @@ function coachAction(s, n, i, row) {
   )
   topic(
     "P05-1",
-    "把船相对水的速度接在水流速度的箭头末端。连接起点和最终箭头，再将合速度分解为过河和沿岸两部分。",
-    "水流平行河岸时，船头垂直河岸能让渡河时间最短。",
+    "先画水流相对岸的速度箭头，再从箭头尖画船相对水的速度。把第一支的起点与第二支的终点相连，就得到船对岸的速度。沿岸和垂直河岸分别看它的分量。",
+    "船对水的速率恒定，水流平行河岸，允许顺流漂移。船头垂直河岸能让渡河时间最短。",
     true,
     "船速一定时，这样垂直岸线的分量最大，水流只改变沿岸位移。到达的位置可能在下游。",
     [
-      "只用垂直河岸的速度分量去除河宽。",
+      "写出渡河用时等于河宽除以垂直河岸的分速度。船头朝哪里，这个分速度最大？",
       "两分量垂直，过河分量的平方等于船速平方减去水速平方。",
       "每一段的漂移量都是该段沿岸速度乘以该段用时。",
-      "从原点向速度圆作切线，切点半径与合速度垂直，再用相似三角形把速度比换成位移比。",
-      "把抵消侧风后的剩余速度投影到航线上，两段距离都要计时。",
+      "以水流速度的箭头尖为圆心，船对水的速率为半径画圆。从速度原点作切线，再用切点处的直角三角形比较航程与河宽。",
+      "去程和回程都要用向西的分量抵消东向风速。对空气的速率是斜边，用勾股定理求沿航线的分量，再分别算时间。",
     ]
   )
   topic(
@@ -8342,7 +9519,7 @@ function coachAction(s, n, i, row) {
       "取向上为正，令 $v_{0y}t-gt^2/2=0$，取非零的时刻。",
       "把总时长和总时长减去一秒分别代入竖直位置函数，再求高度差。",
       "水平距离除以甲的水平速度就是相遇时间。竖直初速度差在这段时间内能弥补多少高度差？",
-      "把两个随时间变化的竖直速度分别代入 $v_{1x}v_{2x}+v_{1y}v_{2y}=0$。",
+      "只考虑一个球。初速度分量固定，经过 $t$ 秒的速度分量为 $v_{0x}$ 和 $v_{0y}-gt$。把两支速度箭头的对应分量相乘再相加，垂直时和为零。",
     ]
   )
   topic(
@@ -8355,7 +9532,7 @@ function coachAction(s, n, i, row) {
       "分别写两个轮缘的 $v=\\omega r$，再确定可以相等的是哪一项。",
       "用 $F=m\\omega^2r$，留意角速度要平方。",
       "把静摩擦力的上限与所需的 $mv^2/r$ 比较。",
-      "将支持力的水平分量与竖直分量作比，消去支持力。",
+      "无侧向摩擦时，支持力的水平分量提供向心力，竖直分量平衡重力。两式相除求车速。再想车速增加后，车有向坡哪侧滑的趋势。",
       "用绳长乘绳与竖直方向夹角的正弦得到半径，别直接把绳长代进向心力公式。",
     ]
   )
@@ -8369,7 +9546,7 @@ function coachAction(s, n, i, row) {
       "逐个判断约束能拉、能推，还是只能从接触面的一侧施力。",
       "最低点列 $F-mg=mv^2/r$，F 表示约束力大小。",
       "桥顶列 $mg-N=mv^2/r$。临界离开桥面时，N 取什么值？",
-      "上下两点高度差是直径。用重力势能之差求动能之差。",
+      "先在最高点令支持力为零。上下两点相差一个直径，用机械能守恒求底点速率，再沿竖直向上列底点的径向方程。",
       "最低点和最高点的径向方程相减，重力项的符号相反。",
     ]
   )
@@ -8390,13 +9567,13 @@ function coachAction(s, n, i, row) {
   topic(
     "P07-2",
     "标出引力中心和变轨点。圆轨道看半径，椭圆轨道看半长轴，瞬时变轨要把同一位置的两种速度分开。",
-    "卫星在圆轨道上沿速度方向短暂加速，点火刚结束时引力大小可视作不变。",
+    "卫星在圆轨道上沿速度方向短暂加速。忽略点火期间的位置变化，关机后瞬间的引力加速度与点火前相同。",
     true,
-    "短暂点火改变速度，卫星到地心的距离几乎不变。引力只由质量与距离决定。",
+    "短暂点火改变速度。卫星所受的引力加速度只取决于中心天体的质量和卫星到其中心的距离。",
     [
       "若圆轨道平面偏离地心，地球引力还能一直指向这个圆的圆心吗？",
       "比较同一中心天体的圆轨道，使用 $T^2/r^3$ 不变。",
-      "点火前后分别算 $GM/r^2$ 和 $v^2/r$，判断此时还能否维持原圆周。",
+      "先比较点火前后的地心距，再比较 $GM/r^2$。点火改变了哪个运动量？关机后已在椭圆轨道，不能用地心距代入圆周运动公式求实际加速度。",
       "椭圆半长轴是近心距与远心距的平均值。用开普勒第三定律算出整个周期。",
       "相邻两次同向排成一线时，相对转角增加 $2\\pi$，用角速度差求时间。",
     ]
@@ -8422,7 +9599,7 @@ function coachAction(s, n, i, row) {
     true,
     "合力总功只决定动能变化。匀速圆周运动中，速率不变，方向一直在变。",
     [
-      "把动能写成速率的平方，检查它能否直接给出速度方向。",
+      "写出动能等于质量乘速率平方的一半。若已知动能和质量，能从中判定速度方向吗？",
       "列 $W_{\\rm 合}=mv_2^2/2-mv_1^2/2$，注意先平方再作差。",
       "若力线性变化，取区间两端力的平均值乘位移。",
       "前段三角形面积只计算一次，摩擦力负功覆盖全程。末动能为零。",
@@ -8431,14 +9608,14 @@ function coachAction(s, n, i, row) {
   )
   topic(
     "P08-3",
-    "先确定系统包括哪些物体和弹簧。标出两个位置及其高度差，列出动能和各项势能，查是否有能量传到系统之外。",
+    "选定研究系统，标出初末位置及高度差。列出动能、重力势能和可能的弹性势能，再检查有无外界做功、摩擦生热等改变机械能的因素。",
     "沿不同形状的固定光滑轨道从同一高度静止下滑，到同一低处的速率可以相同。",
     true,
     "若只有重力做功，落差相同，增加的动能相同。路径仍会影响到达的时间和速度方向。",
     [
       "从纸带或光电门独立求速度，再把动能增量与重力势能减少量相比较。",
       "固定光滑曲面的支持力与瞬时速度垂直。用两点落差求动能变化。",
-      "写成 $m(v_2^2-v_1^2)/2$，速度差的平方能替代平方之差吗？",
+      "把重力势能减少量 $mgh$ 和动能增加量 $m(v_2^2-v_1^2)/2$ 分开算。速度先平方再相减，最后比较两种能量的差。",
       "把接触前的落差和弹簧压缩量都计入重力势能的减少量。最低点的速度是多少？",
       "区分速度大小、速度方向和所用时间，逐项检查能量方程包含哪些量。",
     ]
@@ -8448,9 +9625,9 @@ function coachAction(s, n, i, row) {
     "把接触的两物体画在同一张速度图上。对地位移用于求各自受力做功，两线之间的面积用于求相对滑动路程。",
     "匀速传送带上，摩擦生热总等于摩擦力乘物块的对地路程。",
     false,
-    "接触双方都在移动。生热量取决于两接触面相对滑过的距离，共速后这一项不再增加。",
+    "带和物块都向前动时，两者走过的路程可以不同。生热要看接触面间相对滑过的距离，不再相对滑动，就不再因滑动生热。",
     [
-      "分别标记带面和箱子上的接触点，追踪它们到共速时的位置。",
+      "先在箱子上画出摩擦力和箱子对地位移，比较两者方向。再看它与带面之间是否有相对滑动。",
       "若滑动方向始终不变，用两者对地位移差的绝对值乘摩擦力。",
       "箱子由静止匀加速，平均速度是末速的一半。带面在同样时间内走多远？",
       "分段画出物块速度从负到零再到带速。电机额外做功用摩擦力大小乘带面位移。",
@@ -8467,8 +9644,8 @@ function coachAction(s, n, i, row) {
       "负电棒排斥电子。电子离开的区域会呈现什么电性？",
       "电子带负电。先算转移的个数，再由电荷变化的正负判断转移方向。",
       "相同金属球在不受外界干扰时，接触后均分两球原有净电荷。分开后再开始下一次。",
-      "对比断地线的瞬间外部正电棒是否仍在附近。哪一步以后壳的净电荷不再改变？",
-      "列出甲球的末电荷减初电荷，用结果的绝对值求电子个数。",
+      "分别画出两种操作里断开地线的时刻，正电棒还在附近吗？判断空腔内的场强时，再检查导体是否封闭、腔内有没有电荷。",
+      "先将两球原有电荷量按正负号相加再平分。用甲的末电荷量减初电荷量，结果的符号能告诉你甲得到还是失去了电子。",
     ]
   )
   topic(
@@ -8495,7 +9672,7 @@ function coachAction(s, n, i, row) {
       "电场线的切向指向正电荷受力方向。若换成负电荷，哪个箭头要反向？",
       "两分量平方相加再开方。不要把相互垂直的场强直接相加。",
       "两场等大时，距离之比是两电荷量绝对值之比的平方根。",
-      "在零点两侧分别比较到两电荷的距离比。再由 $F=qE$ 确定正电荷受力。",
+      "先排除两电荷之间，再比较两侧谁更近、谁电荷量更大。找到零场点后向右微移，检查到负电荷的距离比到正电荷距离的两倍长还是短。",
       "先连接一条有两个电荷的对角线。检查这两者的场强大小和方向后再叠加第三个。",
     ]
   )
@@ -8508,7 +9685,7 @@ function coachAction(s, n, i, row) {
     [
       "把 $E_p=q\\varphi$ 先用于正电荷，再看题设电荷符号。",
       "电荷量用库仑表示，代入 $W=q(\\varphi_1-\\varphi_2)$。",
-      "每条边上的电势差除以该边长度得到一个场强分量。再按垂直关系合成。",
+      "分别沿两条互相垂直的边取正方向。用每条边起点电势减终点电势，再除以边长，得到带符号的场强分量。最后合成。",
       "先求动能为零时允许的最高电势，再在沿途首次达到该电势的线段上按比例找位置。",
       "仅有电场力做功时，末动能减初动能等于 $qU$。注意微焦与微库仑的前缀。",
     ]
@@ -8524,7 +9701,7 @@ function coachAction(s, n, i, row) {
       "先用初始 $Q=C_1U_1$ 算电荷量，再用 $U_2=Q/C_2$。",
       "由 $E=U/d$ 求电场力变为原来的几分之几，再把它与重力作差。",
       "重接前后电容是否变化？比较重接前后的 Q 就能求出经导线转移的电荷量。",
-      "把电容和电压的变化倍数相乘，得到电荷量变化倍数。",
+      "板距和介质不变时，电容与正对面积成正比。先由面积比求新电容，再把电容的减少量乘以恒定电压。",
     ]
   )
   topic(
@@ -8570,7 +9747,7 @@ function coachAction(s, n, i, row) {
     true,
     "电流表与待测电阻串联，电压表把两者电压一同量进去了，因此比值还包含电流表的内阻。",
     [
-      "欧姆挡的真实阻值等于刻度读数乘倍率。换挡后先短接表笔重新调零。",
+      "指针靠近无穷大，说明刻度读数太大。被测阻值等于刻度读数乘倍率。希望刻度读数变小，倍率该怎么调？换挡后先短接表笔重新调零。",
       "从总电压中扣除 $IR_A$，再用剩余电压除以电流。",
       "通过待测电阻的电流为 $I-U/R_V$，检查分母应当变大还是变小。",
       "内接对应两电阻之和，外接对应两电阻并联。比较各自相对误差。",
@@ -8587,8 +9764,8 @@ function coachAction(s, n, i, row) {
       "把同一段时间内的电能与输出机械能、内能增加量相对应。",
       "用 $W=Pt$，单位变为千瓦时后若要求焦耳，再乘 $3.6\\times10^6$。",
       "比较 $UI$ 与 $I^2r$，若忽略其他损耗，两者之差去了哪里？",
-      "用 $mgh$ 除以同一时段的输入电能，检查结果是否小于 1。",
-      "按 $m=\\rho V$ 求质量，用提升高度算有用功，再除以用时。",
+      "把同一段时间的输入电能、提升所需的 $mgh$、线圈发热量分开列。前者扣除后两项还剩多少？效率只看提升所用的那一份。",
+      "用 $m=\\rho V$ 求水的质量，再算 $mgh$。除以用时的秒数，得到每秒增加的势能。题目要的是它与每秒输入电能的差。",
     ]
   )
   topic(
@@ -8626,19 +9803,19 @@ function coachAction(s, n, i, row) {
     true,
     "线圈转动时，穿过它的磁场可从正向变为反向。即使此刻磁通量为零，它也在变化。",
     [
-      "弯曲四指环绕直导线，观察目标点的切线方向。",
+      "用右手握住导线，拇指指向电流方向。看弯曲的四指在导线右侧指向哪里。",
       "用 $\\Phi=BS\\cos\\theta$，其中 θ 是磁场与法线的夹角。",
       "只计算处于磁场内的那一块面积，完全进入后重叠面积还变吗？",
-      "先让磁铁相对线圈静止，再让它靠近。比较电流计偏转与磁通量变化的对应关系。",
-      "反向穿过的两块面积分别乘 B 后做差，最后才取大小。",
+      "分别观察磁铁插入、停住和抽出时的电流计。再想线圈在匀强磁场中转动，线圈平面刚好平行于磁场时，前后两瞬间的磁通量符号相同吗？",
+      "向上取正，左、右两部分各用本区域的磁感应强度乘面积，再把右侧一项带上负号相加。题目要的是带符号的总磁通量。",
     ]
   )
   topic(
     "P13-2",
     "先标清是单个光子还是整束光。用波长求频率，再把单个光子能量和单位时间的总能量联系起来。",
-    "同色单色光亮度加倍，每个光子的能量也加倍。",
+    "频率不变的单色光，功率加倍后每个光子的能量也加倍。",
     false,
-    "单个光子的能量只看频率。在相同时间、同一面积上增加光子数也会使照度提高。",
+    "单个光子的能量由频率决定。频率不变时，功率加倍意味着每秒发出的光子数加倍。",
     [
       "真空波速相同，把频率写成 $c/\\lambda$ 后再比较。",
       "代入 $\\lambda=c/f$ 前把兆赫乘 $10^6$。",
@@ -8671,7 +9848,7 @@ function coachAction(s, n, i, row) {
       "把两车合成一个系统，两车间的相互作用冲量相加会怎样？",
       "用总动量除以总质量得到共同速度，再比较碰前、碰后的总动能。",
       "射程等于水平速度乘飞行时间。高度相同时，可约去共同的飞行时间。",
-      "碰后速度同时是上坡初速度。上坡时还要检查是否存在摩擦做功。",
+      "碰撞中总动量和总动能都守恒。解出两车速度后，舍去相当于没碰撞的解。再把乙刚碰后的动能换算为上坡增加的重力势能。",
       "选取水平分量列动量守恒，竖直方向的地面冲量不能忽略。",
     ]
   )
@@ -8691,7 +9868,7 @@ function coachAction(s, n, i, row) {
   )
   topic(
     "P15-1",
-    "把平衡位置定为原点，标出两端点。用离平衡位置的距离判断回复力和势能，用运动方向判断速率正在增大还是减小。",
+    "把平衡位置定为原点，标出两端点。回复力指向平衡位置。判断快慢时，同时看物体在哪一侧、朝哪边运动。靠近平衡位置时加速，远离时减速。",
     "简谐运动中，物体到达端点时速度和加速度都为零。",
     false,
     "端点处位移最大，回复力和加速度的大小也最大，速度只是暂时降到零。",
@@ -8700,7 +9877,7 @@ function coachAction(s, n, i, row) {
       "每完成半个周期经过两个振幅的路程，余下时间从对应端点算起。",
       "总能量为 $kA^2/2$，当前位置的弹性势能为 $kx^2/2$。",
       "粘合瞬间按水平方向动量守恒求新速率，之后再用新总质量计算振幅。",
-      "用当前位置动能占总能量的比例，求势能占比，再从位移平方与振幅平方之比求位置。",
+      "动能占总能量的比例是当前速率与最大速率之比的平方。先求势能占比，再令它等于 $(x/A)^2$，已知位移大小，反求振幅。",
     ]
   )
   topic(
@@ -8712,9 +9889,9 @@ function coachAction(s, n, i, row) {
     [
       "相邻两次经过平衡位置时方向相反。回到同一位置且同向才完成一个周期。",
       "用 $T^2=4\\pi^2L/g$，比较周期平方的比值与摆长比值。",
-      "共振时驱动频率接近固有频率，先把每秒次数换成周期。",
+      "稳定受迫振动的频率由驱动力决定。要找接近共振的摆，把驱动频率换成周期，再与各摆的固有周期比较。",
       "周期平方差与有效摆长之差成正比，固定的长度误差在相减时消去。",
-      "实际用时相同，周期变长时完成的全振动次数怎样变化？",
+      "平台向上加速，有效重力加速度增大。用新旧周期之比 $\\sqrt{g/(g+a)}$ 判断周期变化。钟面按振动次数走时，同样长的真实时间里，次数与周期成反比。",
     ]
   )
   topic(
@@ -8725,7 +9902,7 @@ function coachAction(s, n, i, row) {
     "向右传播的是振动状态。介质质点在原来的平衡位置附近上下振动。",
     [
       "原位置下一刻的高度来自左边哪一个点？",
-      "在两图上找同一振动状态的相邻重复处，读出波长与周期，用前者除以后者。",
+      "相邻波峰之间的距离是波长。用浮标完成 10 次全振动的总时间除以 10 得周期，再用波长除以周期。",
       "传播所需时间等于两点间距除以波速。把下游的时刻减去这段时间。",
       "质点振动时长等于观察时刻减去波抵达时刻。再与周期相比。",
       "向下起振后依次经过波谷、平衡位置、波峰。把这段时间从总用时中扣除。",
@@ -8739,7 +9916,7 @@ function coachAction(s, n, i, row) {
     "周期波每平移一个波长就重合一次。只有另给波速范围等约束，才能排除多余的解。",
     [
       "整波长平移不会改变画面。用总距离除以波长，考察余数。",
-      "向右移一段与向左移另一段可以得到同一波形，两个最短正位移之和是多少？",
+      "比较右移与左移得到同一波形的最短距离。若两图不重合，这两段距离合起来恰好是一个波长。",
       "最短平移量加上整倍波长，逐个检查是否落在允许的位移区间。",
       "先看指定点向上还是向下，再判断应把哪一侧的波形移到这个点。",
       "设观察到的时差为 $\\Delta t$，将可能的传播时间写成时差和整周期的和再筛选。",
@@ -8755,7 +9932,7 @@ function coachAction(s, n, i, row) {
       "数波峰时用人相对波峰的接近速度。空气并没有因人走动而改变。",
       "跨界后先锁定频率，再比较 $\\lambda=v/f$。",
       "检查两波源的初相是否相同，再把路程差除以波长。",
-      "若波源间距为 L，两段距离是 x 与 $L-x$。按路程差的绝对值分别计数。",
+      "设两段距离为 $x$ 和 $L-x$。同相源加强取整波长差，反相源加强取奇数个半波长差。非零路程差常对应两个对称点，中点只算一次。",
       "同相源相消时路程差为奇数个半波长。把波长换成声速除以频率，检查起始频率。",
     ]
   )
@@ -8768,7 +9945,7 @@ function coachAction(s, n, i, row) {
     [
       "波源决定频率，介质决定传播速率，再用两者求波长。",
       "把两侧折射率和角度配成 $n_1\\sin i=n_2\\sin r$，用较大的折射率对应较小的角检查。",
-      "画出两段法线与同一条内部光线的夹角，利用它们互余。",
+      "先用上表面的法线求入射角，检查是否全反射。反射光线到达垂直的侧面后，新的入射角与上表面的反射角互余。再列折射定律。",
       "临界光线在水中与法线的夹角为 C，光源深度为直角三角形的邻边。",
       "把入射侧的 $n_1\\sin i$ 除以出射介质折射率，检查所得正弦值是否可能。",
     ]
@@ -8780,7 +9957,7 @@ function coachAction(s, n, i, row) {
     true,
     "在小角度近似下，条纹间距与缝到屏的距离成正比。移动屏幕没有改变光的频率。",
     [
-      "偏振片改变的是可通过的振动方向。想想这种方向能否垂直于传播方向。",
+      "一片偏振片先选出一个振动方向，转动第二片会改变透过的光强。纵波沿传播方向振动，能这样筛选方向吗？",
       "两端亮纹的序号相减才是间隔数。",
       "由 $\\Delta x=L\\lambda/d$ 解出波长，d 是两缝间的距离。",
       "若两条亮纹重合，到中央亮纹的距离同时是两种间距的整数倍。找最小正整数解。",
@@ -8794,7 +9971,7 @@ function coachAction(s, n, i, row) {
     true,
     "只有垂直磁场的有效长度产生安培力。平行时这部分长度为零。",
     [
-      "先删去所有平行于电流或磁场的力，再用左手判断剩余方向。",
+      "伸开左手，让磁感线穿入掌心，四指指向约定电流方向。伸出的拇指指向哪边？",
       "若给的是导线和磁场的夹角，用 $F=BIL\\sin\\theta$。",
       "在匀强磁场内，从导线入端向出端画一根有向线段代替弯曲路径。",
       "平衡时安培力抵消沿斜面向下的重力分量。磁场反向后两个力是否同向？",
@@ -8825,7 +10002,7 @@ function coachAction(s, n, i, row) {
   )
   topic(
     "P19-1",
-    "选定线圈正面，画原磁场方向，再判断磁通量在增加还是减少。求感应电荷量先比较两端状态，求电流再看变化快慢。",
+    "选定线圈的正面，给磁通量标正负。先判断原磁通量怎样变，再找阻碍这种变化的感应磁场。求净电量看始末磁通量之差，求热量则要按电流分段。",
     "感应电流的磁场始终与原磁场方向相反。",
     false,
     "原磁通量减小时，感应磁场与原磁场同向才能阻碍这种减小。先问变化，再定方向。",
@@ -8833,8 +10010,8 @@ function coachAction(s, n, i, row) {
       "若要减缓原磁场的减弱，新磁场应增强还是削弱原来的磁场？",
       "用每匝的磁通量变化乘匝数，再除以变化时间求平均感应电动势。",
       "固定同一个正面，把翻转前后的磁通量当作带符号的量相减。",
-      "先用磁通量图线的斜率表示各段电流，再分别对电流和电流平方作时间累计。",
-      "在电阻恒定、忽略自感的闭合回路中，用 $R\\Delta q=N\\Delta\\Phi$ 的大小关系。",
+      "每一段先用磁通量的变化率求感应电流。净电量按 $I\\Delta t$ 带符号相加，热量按 $I^2R\\Delta t$ 相加。",
+      "电阻恒定，忽略自感。磁场单调减弱，电流未反向，可用 $qR=N|\\Delta\\Phi|$。初始每匝磁通量大小为 $B_0 S$。",
     ]
   )
   topic(
@@ -8845,9 +10022,9 @@ function coachAction(s, n, i, row) {
     "自由电荷分离后可形成电场。没有闭合通路时，仍可能有端电压，却没有持续的感应电流。",
     [
       "先想象一个正电荷随棒运动，它会被磁场推向哪一端？",
-      "三者互相垂直时 $E=BLv$。把棒与其余回路的电阻合起来求电流。",
+      "棒、棒的速度和磁场两两垂直，电动势为 $BLv$。用总电阻求电流后，再用 $BIL$ 求棒所受安培力。",
       "先算共同的电流，再用 $I^2R_{\\rm 局部}t$ 求这一部分产生的热。",
-      "把 $I=BLv/R$ 代入安培力，速度稳定时检查沿运动方向的合力是否为零。",
+      "将 $I=BLv/R$ 代入安培力。求极限速度时合力为零，求题给时刻的加速度和热功率时要换回该时刻的速度。",
       "切割长度取垂直速度的边，拉力作用的位移取平行速度的边。用焦耳热复核外力功。",
     ]
   )
@@ -8861,8 +10038,8 @@ function coachAction(s, n, i, row) {
       "相邻线圈的磁通量是否还在变化？先比较通电瞬间和稳定以后。",
       "用自感系数乘电流变化率的大小。",
       "把金属片上的开槽画出来，判断原先的大范围涡流还能否闭合。",
-      "开关刚断开时，电感线圈会维持原电流方向。沿新的通路找灯泡中的电流。",
-      "铜环的磁通量在磁铁接近和离开时分别怎样变化？两种作用对运动各起什么效果？",
+      "断开前先算线圈支路的稳态电流。断开瞬间这股电流大小和方向都不突变，沿剩下的闭合回路追到定值电阻。磁场储能按两段电阻之比分配为热量。",
+      "把铜管看成一圈圈导电的铜环，纵向细缝切断了哪些电流通路？匀速段动能不变，重力势能的减少主要转化为什么？",
     ]
   )
   topic(
@@ -8876,7 +10053,7 @@ function coachAction(s, n, i, row) {
       "从正弦式读出角频率，除以 $2\\pi$ 才是频率。",
       "由 $E_m=NBS\\omega$ 求峰值。先转为有效值，再用总电阻求电流。",
       "各段分别计算 $I\\Delta t$ 与 $I^2R\\Delta t$，再各自相加。",
-      "令一周期的总热量等于 $I_{\\rm 有效}^2RT$，若波形并非正弦，不要直接套用正弦电流的峰值换算。",
+      "直接比较电压产生的热量。恒压时一周期发热 $U^2T/R$，脉冲只有前四分之一周期发热。让两次热量相等。",
     ]
   )
   topic(
@@ -8903,7 +10080,7 @@ function coachAction(s, n, i, row) {
       "电场能减小时，能量向哪一个元件转移？",
       "$T=2\\pi\\sqrt{LC}$。若只改变电容，用周期之比先消去电感。",
       "令最大电场能 $CU_m^2/2$ 等于最大磁场能 $LI_m^2/2$。",
-      "若电荷量按正弦规律变化，把它平方后，重复一次所需的时间是多少？",
+      "电场能占比为 $(U/U_m)^2$，剩下的磁场能占比为 $(I/I_m)^2$。先求电流大小，再看题给的时间间隔占几个周期，单独判断方向。",
       "相邻两次磁场能最大时，电流方向相反。把这个时间间隔与电流周期联系起来。",
     ]
   )
@@ -8916,7 +10093,7 @@ function coachAction(s, n, i, row) {
     [
       "调谐电路让某个载频的响应较强，哪一步再从中恢复声音信息？",
       "波速乘往返时间后，还要按传播的次数分摊。",
-      "真空中 $\\lambda=cT$，谐振周期由电感和电容共同决定。",
+      "传播速度相同，波长比等于周期比。用 $T=2\\pi\\sqrt{LC}$，电感不变时，两个电容之比等于周期比的平方。",
       "设前沿返回时刻为 t。要求 t 不早于发射结束，且 t 加脉冲持续时间不晚于下一次发射。",
       "回波时间差换算的是两条往返路程之差，固定延迟在相减后消失。",
     ]
@@ -8930,7 +10107,7 @@ function coachAction(s, n, i, row) {
     [
       "把空载读数与零比较，检查公式中是否需要保留常数项。",
       "把测得的电压减去零摄氏度的输出，再除以每度对应的电压变化。",
-      "将读数换算成支持力再减重力。所得是竖直合力。",
+      "先扣除空载输出，把电压换算为压力大小。按相互作用，地面对人的支持力也这么大。向上取正，用支持力减重力求合力。",
       "挡光片越窄，速度越接近瞬时值，但相同的计时不确定度占总时间的比例如何变化？",
       "先用标定斜率把输出变化换成压强差，再除以 $\\rho g$。",
     ]
@@ -8960,7 +10137,7 @@ function coachAction(s, n, i, row) {
       "将摄氏温度换成开尔文后再求比。",
       "分子力做正功时势能减小，做负功时势能增大。分开看两段。",
       "总机械能不变，先在图中找势能最低点。其左侧再向左运动时，力与位移是否同向？",
-      "观察的是颗粒的无规则运动，温度反映的是大量分子的平均动能。",
+      "先区分颗粒运动和水分子的平均平动动能。要单独检验温度的影响，设计实验时颗粒的材质、大小和观察时间应怎样控制？",
     ]
   )
   topic(
@@ -8984,9 +10161,9 @@ function coachAction(s, n, i, row) {
     false,
     "气体定容时压强与热力学温度成正比。换算成开尔文后再比较，两者相差远不到一倍。",
     [
-      "等温时平均平动动能不变。体积减小后，单位体积内有多少分子会撞向器壁？",
-      "若表压表示超出外界的部分，先加上大气压。按 $p_1/T_1=p_2/T_2$ 求末态绝对压强。",
-      "把水面和水下的气压分别代入 $p_1V_1/T_1=p_2V_2/T_2$。",
+      "同温度下，分子平均平动动能不变。压缩后单位体积内的分子数怎样变化？每秒撞到单位面积器壁上的分子会怎样变化？",
+      "初态表压加上大气压才是绝对压强。用 $p_1/T_1=p_2/T_2$ 求末态绝对压强，最后减去大气压还原表压。",
+      "水下深处的气泡压强是 $p_0+\\rho gh$，接近水面时约为 $p_0$。不发生气体交换，可列 $p_1V_1/T_1=p_2V_2/T_2$。",
       "固定体积下剩余气体的物质的量与 $p/T$ 成正比。用初始值减剩余值才得到放出量。",
       "把所有已经连通且气体可以到达的容积相加，检查气体总量是否守恒。",
     ]
@@ -8999,8 +10176,8 @@ function coachAction(s, n, i, row) {
     "挡板可以给活塞额外的力。若活塞不再移动，加热后体积不变，气体压强上升。",
     [
       "用气体压力、外界压力和活塞重力列竖直平衡条件。",
-      "压强差乘以有效面积，才等于额外载荷的重力。",
-      "移动阶段按等压过程求临界温度，过了挡板再按等容过程求压强。",
+      "单独看静止活塞。下方气体的压强减去上方大气压，再乘活塞面积，恰好平衡活塞自身重力。先把面积换成平方米。",
+      "自由移动时按等压过程求刚碰到挡板时的温度。顶住后体积固定，按等容过程求末态压强。",
       "活塞与挡板的作用力进入平衡方程。只有体积发生变化的区间才有体积功。",
       "支架托住活塞后，下方气体还需独自承担全部载荷吗？检查体积是否锁定。",
     ]
@@ -9028,28 +10205,28 @@ function coachAction(s, n, i, row) {
     [
       "绝热只说明热量交换为零，边界是否还会移动？",
       "用 $\\Delta U=Q+W_{\\rm 外}$。对外做功对应这一式中哪一项为负？",
-      "等压时用压强乘体积增量，立方米和帕斯卡相乘得到焦耳。",
+      "等压膨胀时，气体对外做功为压强乘体积增量。给定的内能增加量还要加上输出的这部分功，才是吸收的热量。",
       "同一份理想气体的始末温度决定内能变化。路径下的有向面积表示气体对外做功。",
       "刚性容器排除了体积功，搅拌轴仍向气体输入能量。用内能增量减去这部分输入。",
     ]
   )
   topic(
     "P25-2",
-    "给热机或热泵画出高温端、低温端和外界做功的三根箭头。完整循环后工质回到原状态，核对输入输出能量。",
+    "画出工质从哪端吸热、向哪端放热，功的箭头朝里还是朝外。一个完整循环后工质内能回到初值，据此核对输入与输出。",
     "只要能量守恒，循环热机就能把从单一热源吸收的热量全部变为功而不产生其他影响。",
     false,
     "能量守恒只检查数量。热力学第二定律还限制能量转化的方向和条件。",
     [
       "比较一次等温膨胀和回到原状态的整个循环，恢复初态还需要什么过程？",
       "吸收的热量减去放出的热量，得到净输出功。效率的分母是吸热量。",
-      "冰箱向房间放出的热量来自从房间吸走的热和室外电源输入的电能。",
+      "以冰箱为研究对象。把输入功率乘一分钟的秒数，换成千焦。冰箱从房间吸收的热量加上电功，才是它向房间放出的热量。",
       "压强与体积图中，向右走按正功，向左走按负功。用两块面积作差。",
       "给房间的供热量包括电功和从室外吸收的热，先看题目求其中哪一个。",
     ]
   )
   topic(
     "P26-1",
-    "画一条能量轴，先标零能级和原子所在能级。画出电子跃迁的箭头，用箭头两端的能级差求光子能量。",
+    "画能量轴，把电子在无穷远处静止的状态记为能量零点，再标出原子所处的能级。向下跃迁放光，向上跃迁吸收能量。单个光子的能量等于两能级之差。",
     "同一种原子向低能级跃迁，放出光子的波长越长，能量差就越大。",
     false,
     "光子能量为 $hc/\\lambda$。波长越长，对应的能级差越小。",
@@ -9057,8 +10234,8 @@ function coachAction(s, n, i, row) {
       "绝大多数粒子穿过和极少数大角度偏转要能同时解释，正电荷应集中还是弥散？",
       "初、末能级都可能为负值。先按能量轴上的高低关系判断是吸收还是发射。",
       "一群原子可以经历多条路径，逐对连接不同能级，各算一次。",
-      "把各条可行跃迁的能级差按大小排列，再看最长波长对应哪一端。",
-      "先求从当前负能级到零能级所需的能量。剩余的光子能量才转化为自由电子的动能。",
+      "先把吸收的光子能量加到基态能量上，反求主量子数。再列出可发光的向下跃迁，用 $\\lambda=hc/\\Delta E$ 判断哪条谱线波长最长。",
+      "先求从当前负能级到能量零点所需的电离能。光子能量扣除这部分，剩余的才是自由电子的动能。",
     ]
   )
   topic(
@@ -9069,8 +10246,8 @@ function coachAction(s, n, i, row) {
     "单光子过程里，最快电子的初动能由频率和逸出功决定。增加光强主要增加单位时间内发射的电子数。",
     [
       "光强控制每秒到达的光子数，频率控制单个光子的能量。",
-      "用 $eU_c=E_{k,\\max}$，电子伏特与伏特的数值关系来自电荷量 e。",
-      "先减去逸出功，再按电子在电场中的实际受力与位移计算电场功。",
+      "光子能量减去逸出功，得到最快电子的初动能。再用 $eU_c=E_{k,\\max}$ 求使它恰好停下的电压大小。",
+      "先用 $hc/\\lambda$ 求光子能量，减去逸出功。这里电子在电场中加速，电场力做正功，还要加上 $eU$。",
       "遏止电压与频率的图线斜率是 $h/e$。相减时逸出功项会消去。",
       "原光子能量等于甲的逸出功加 $eU_c$。将整个和乘频率的变化倍数，再分别比较。",
     ]
@@ -9083,10 +10260,10 @@ function coachAction(s, n, i, row) {
     "物质波波长取决于动量。电荷量只影响某些获得动量的方法。",
     [
       "一次落点与多次累积形成的分布，哪个能反映波动性？",
-      "将同一个普朗克常量在两式中约去，注意动量和波长之比正好相反。",
+      "已知动量大小，直接用 $\\lambda=h/p$。先看十的幂次怎样相减，再检查所得长度的单位。",
       "非相对论条件下用 $p=\\sqrt{2mE_k}$ 将动能换成动量。",
       "垂直磁场运动时 $p=\\lvert q\\rvert Br$，代入德布罗意关系。",
-      "先用中子的质量和速率求动量，公式中是否需要电荷量？",
+      "没有给中子速率，可用 $p=h/\\lambda$ 直接换算动量比。两束中子的单粒子质量相同，再用 $E_k=p^2/(2m)$ 比较动能。",
     ]
   )
   topic(
@@ -9128,12 +10305,12 @@ function coachAction(s, n, i, row) {
       "先用功率乘 3600 秒得到每小时做的功，和燃料放热量换成同一单位。",
       "比较完成同样照明所需的总功率，再乘相同的使用时长。",
       "直接供电和先储能后放电经过的环节不同，只对经过电池的那部分计算充放电损失。",
-      "夜间用电来自重力势能减少，倒推储能时要除以放电过程的效率。",
+      "先把夜间照明所需的电能换成焦耳。除以发电效率得到必须减少的重力势能，再把水的质量写成 $\\rho V$。",
     ]
   )
   topic(
     "P29-1",
-    "先把信号从发出到被接收的全过程画成折线，用真实路径长求时间。折线的轴向投影才是装置长度。",
+    "在时间轴上标出信号发出、反射或处理、接收的时刻。先扣掉处理时间，再数传播了几趟。在光纤里，光可能沿折线走，要区分光走的实际路程和光纤的轴向长度。",
     "两次回波的计时都含有相同的固定延迟，作差可以消去这部分延迟。",
     true,
     "两次读数各多加同一个常数，相减时抵消。剩下的时差仍要对应实际多走的路径。",
@@ -9141,13 +10318,13 @@ function coachAction(s, n, i, row) {
       "区分测量回波到达的时刻与测量回波频率的变化。",
       "由往返传播总长度反求反射点距离，检查是否需除以二。",
       "用与侧面法线的夹角判断全反射。传播时间用光纤轴向长度除以光速的轴向分量。",
-      "从实测时间中扣除不属于信号传播的部分，再乘介质中的传播速率。",
+      "先从总时延中减去处理时间，再除以二得到单程传播时间。换用无线电后，用同一距离算往返时间，最后加回处理时间。",
       "相邻底面回波之间多了一次在板内的往返，画出多出的两段路程。",
     ]
   )
   topic(
     "P30-1",
-    "在图上标出两个事件，再问哪个参考系看到它们在同一地点发生。长度问题另找物体静止在哪个参考系中。",
+    "标出两次事件发生的位置，判断它们在哪个参考系同地发生。测长度时，先找物体在哪一系静止。要在另一系测出长度，必须在该系同时记录两端位置。",
     "飞船沿运动方向发出光，地面测得的真空光速应当等于光速加飞船速度。",
     false,
     "不同惯性系测得的真空光速相同。不能把低速情况下的速度相加方法直接用于光。",
@@ -9167,8 +10344,8 @@ function coachAction(s, n, i, row) {
     "粘合碰撞通常损失机械能。要先求碰后的共同速度，光滑上升阶段才可以只看动能与重力势能的转换。",
     [
       "区分内力使物体形变的阶段和支持力垂直速度的阶段。",
-      "分别写碰前和碰后总动能，粘在一起后质量也要相加。",
-      "碰撞时先守恒水平方向动量，摆动时用共同速度和上升高度建立能量关系。",
+      "先用水平方向动量守恒求共同速度，再用粘合后的总质量算末动能。碰前总动能减去碰后总动能，才是碰撞损失。",
+      "短暂碰撞时绳竖直，先用水平方向动量守恒求粘合后的共同速度。再从上摆开始到最高点，用动能减少量求重力势能增加量。",
       "每通过一次粗糙段都要计一次摩擦耗能。弹簧复原时是否把储存的能量还给物体？",
       "最大压缩量先确定木块碰后动能，再将木块速度代入碰撞动量关系求弹丸速度。",
     ]
@@ -9183,7 +10360,7 @@ function coachAction(s, n, i, row) {
       "在板的参考系中画滑块速度，滑动摩擦力应当指向相反方向。",
       "总动量除以总质量得到共速值。比较动能前后差判断生热。",
       "相对速度随时间线性变化时，用初末相对速度的平均值乘用时。",
-      "若按足够长的假设算出的相对位移超过板长，实际的运动在哪一步已经结束？",
+      "先假设板足够长，求共速所需的相对位移。若超过板长，改用相对位移等于板长求滑出时刻，不能继续算到共速。",
       "用滑块速度减木板的带符号速度，求初始相对速度。余下板长要扣去相对滑动距离。",
     ]
   )
@@ -9196,14 +10373,14 @@ function coachAction(s, n, i, row) {
     [
       "先判断支持力能否背离圆心，再写最高点的合力。",
       "令顶点支持力为零求临界速度，再用直径和重力势能差倒推最低点。",
-      "先用真实落差算时间，再把顶点的切向速度作为水平初速度。",
+      "从底到顶要上升一个直径。由能量求顶速，并检查 $v_{\\rm 顶}^2\\ge gR$ 是否成立。能贴轨到顶时，再按实际落差求平抛时间。",
       "从接收区求出水平初速度区间，取它与贴轨所需速度范围的交集。再求底部支持力。",
       "离轨点相对地面的高度不一定等于直径。由射程反求速率后检验支持力是否非负。",
     ]
   )
   topic(
     "P32-1",
-    "在场区交界处画速度箭头。在电场中用功或分运动求速度，在磁场中作速度垂线找圆心，取沿运动方向遇到的第一个边界。",
+    "在交界处画速度箭头。电场中用功或分运动求速度，在匀强磁场中垂直入射时作速度的垂线找圆心。沿运动方向找到第一次真正穿过边界的位置，留意只相切却不越界的点。",
     "在匀强磁场里只受洛伦兹力的带电粒子，出射速度可以和入射速度方向不同而大小相同。",
     true,
     "磁场力垂直于瞬时速度，只改变动量方向。边界位置决定它转过多少角度。",
@@ -9225,7 +10402,7 @@ function coachAction(s, n, i, row) {
       "把两棒扫过的有向面积作差，再判断是否有净磁通量变化。",
       "磁通量变化率的大小等于 B 乘轨距再乘相对速率。",
       "先用总动量求共同速度，再用初、末动能差求回路产生的热。",
-      "单棒受到的安培力冲量大小等于 $BLq$，其中 q 为通过回路的净电荷量大小。",
+      "先由动量守恒求极限速度。两棒串联，按电阻比分配总热量。再由一根棒的动量变化量大小 $BLq$ 求通过的电荷量，用磁通量变化反推间距增量。",
       "两棒的冲量等大反向。分别求末动量和末速度，再将两者动能相加。",
     ]
   )
@@ -9240,7 +10417,7 @@ function coachAction(s, n, i, row) {
       "纵坐标的差除以横坐标的差。先保留单位，再用原理式判断斜率含义。",
       "若宽度测成原来的 k 倍，测速结果随之变为 k 倍。再看纵坐标用的是速度的几次方。",
       "实际落差是 $h+d$。由平抛的两个分运动消去时间，比较直线的斜率和截距。",
-      "将 $v^2=v_0^2+2(F-f)x/m$ 按 F 整理。改变相同的初速度，哪一项随之改变？",
+      "把 $v^2=v_0^2+2(F-f)x/m$ 写成关于 $F$ 的一次式。若每次起步的初速从零改为同一个非零值，斜率和纵截距分别怎样变化？",
     ]
   )
   topic(
@@ -9254,7 +10431,7 @@ function coachAction(s, n, i, row) {
       "若纵轴是 $1/I$、横轴是 R，斜率为 $1/E$，再利用截距求内阻。",
       "计算最小外阻对应的电流，除电阻箱以外，检查电路里还有哪些串联电阻。",
       "写成 $R=E(1/I)-R_{\\rm 固定}$，这里的固定部分要包含电源内阻和电流表内阻。",
-      "干路电流是 $U/R+U/R_V$。用串联电阻的压降求电动势，再把等式两边除以 U。",
+      "干路电流是 $U/R+U/R_v$。把电压表读数与定值电阻的压降相加得到电源电压，再整理出 $1/U$ 与 $1/R$ 的关系。断开电阻箱支路时，哪一项消失？",
     ]
   )
 })()
@@ -9262,9 +10439,12 @@ function coachAction(s, n, i, row) {
 // model-decisions.js
 'use strict'
 // One first decision per model. The three explanations follow the choices after shuffling.
+// launch = [recover after a miss, apply the decision, stretch after success].
+// Index 4 is the delayed transfer. The picker keeps it sealed for seven days.
 // labels align with levels 0–4. prerequisites are links for optional review, never locks.
 const modelDecisions = {
   'C01-1': {
+    launch: [2, 4, 4],
     labels: ["纯净物判断", "物质转化", "粒径与过滤", "渗析除杂", "丁达尔效应"],
     prerequisites: [],
     prompt: "一杯液体能通过滤纸，怎样初步判断滤液中有没有胶体粒子？",
@@ -9276,31 +10456,34 @@ const modelDecisions = {
     ],
   },
   'C01-2': {
+    launch: [2, 3, 4],
     labels: ["电离条件", "旁观离子", "沉淀比例", "沉淀与中和并行", "过量判断"],
     prerequisites: ["C01-1"],
-    prompt: "氢氧化钡和硫酸氢钠的稀溶液按指定比例混合。写总离子方程式，先做什么？",
+    prompt: "氢氧化钡和硫酸氢钠的稀溶液按指定比例混合。写出混合后反应的离子方程式，先做什么？",
     choices: ["把两种溶质拆成离子，分别核算沉淀和中和用量", "只看钡离子是否已经全部沉淀", "把每个硫酸氢根当成两个氢离子"],
     reasons: [
-      "钡离子和硫酸根一一结合，氢离子与氢氧根也一一结合，两组不一定同时耗尽。",
+      String.raw`钡离子与硫酸根、氢离子与氢氧根都按 $1:1$ 结合。两组各自谁先耗尽，要按实际投料量算。`,
       "还有酸碱中和要处理，氢氧根用量不一定与钡离子相同。",
       "硫酸氢钠中每个化学式只有一个可电离的氢。",
     ],
   },
   'C01-3': {
+    launch: [1, 3, 4],
     labels: ["有色离子排除", "隐含酸碱性", "电荷守恒", "试剂引入干扰", "多离子分步检验"],
     prerequisites: ["C01-2"],
     prompt: "检验原溶液中的氯离子，准备先加酸再加硝酸银。为什么选用稀硝酸？",
     choices: ["除去能干扰检验的碳酸根等，又不带入氯离子", "稀盐酸也可以，酸性相同", "为了使氯化银先溶解再析出"],
     reasons: [
-      "把每种试剂新增的离子写在旁边，就能检查证据是否来自原样。",
+      "稀硝酸能把碳酸根转变为二氧化碳和水，避免生成碳酸银沉淀。它本身也不带入氯离子。",
       "盐酸本身会引入氯离子，沉淀可能完全来自检验试剂。",
       "氯化银不溶于稀硝酸，酸化是为了排除其他干扰。",
     ],
   },
   'C01-4': {
+    launch: [1, 2, 4],
     labels: ["氧化剂与还原剂", "价差与电子数", "歧化比例", "酸性配平", "过氧键变价"],
     prerequisites: ["C01-2"],
-    prompt: "氯气反应后同时生成氯离子和氯酸根。求两类产物的量比，先标什么？",
+    prompt: "氯气全部转化为氯离子和氯酸根，其他元素的化合价不变。求两种产物的物质的量之比，先标什么？",
     choices: ["两条路径上每个氯原子的价态变化", "按一个氯分子含两个原子，把它们平均分给两种产物", "只看两种产物离子的电荷"],
     reasons: [
       "从 0 到 −1 得一个电子，从 0 到 +5 失五个电子。按电子得失相等配比。",
@@ -9309,6 +10492,7 @@ const modelDecisions = {
     ],
   },
   'C02-1': {
+    launch: [2, 2, 4],
     labels: ["钠与盐溶液", "过氧化钠放氧", "分步耗酸", "受热失重", "混合碱组成"],
     prerequisites: ["C01-2", "C01-4"],
     prompt: "向碳酸钠溶液逐滴加少量稀盐酸并充分搅拌，开始时没有气泡。先写哪一步？",
@@ -9320,10 +10504,11 @@ const modelDecisions = {
     ],
   },
   'C02-2': {
+    launch: [2, 3, 3],
     labels: ["漂白成分", "光照变化", "有效氯电子数", "总氯与有效成分", "分解路径"],
     prerequisites: ["C01-4"],
-    prompt: "含氯溶液中只有氯离子和次氯酸根含氯。求次氯酸根的量，优先用哪条数据？",
-    choices: ["全部转为氯离子时接受的电子量", "转化后氯离子的总量", "溶液总体积"],
+    prompt: "某溶液中的氯只以氯离子和次氯酸根两种形式存在。求次氯酸根的物质的量，以下哪条数据最有用？",
+    choices: ["将其中的氯全部还原为氯离子时转移的电子总量", "转化后氯离子的总量", "溶液总体积"],
     reasons: [
       "只有次氯酸根中的氯从 +1 降到 −1，每摩尔接受两摩尔电子。",
       "这个数还包含原来就有的氯离子，不能独立确定次氯酸根。",
@@ -9331,6 +10516,7 @@ const modelDecisions = {
     ],
   },
   'C02-3': {
+    launch: [1, 2, 4],
     labels: ["化学式计数", "质量与物质的量", "分子与原子总数", "结晶水", "轻重水电子数"],
     prerequisites: [],
     prompt: "两瓶等质量的普通水和重水。比较总电子数，先比较什么？",
@@ -9342,9 +10528,10 @@ const modelDecisions = {
     ],
   },
   'C02-4': {
+    launch: [1, 4, 4],
     labels: ["气体摩尔体积条件", "体积换算", "混合气质量差", "燃烧后气体体积", "相对密度"],
     prerequisites: ["C02-3"],
-    prompt: "同温同压下，某混合气体相对氢气的密度为 15.5。求组成前，先把这条数据换成什么？",
+    prompt: String.raw`已知某混合气体只含氧气和氮气，同温同压下它相对氢气的密度为 $15.5$。求两种气体的比例，先把相对密度换成什么？`,
     choices: ["平均摩尔质量", "直接用 15.5 作气体的摩尔质量", "把密度比当成两种成分的体积比"],
     reasons: [
       "同温同压下气体密度比近似等于摩尔质量比。将氢气的摩尔质量乘给定比值。",
@@ -9353,21 +10540,23 @@ const modelDecisions = {
     ],
   },
   'C02-5': {
+    launch: [0, 1, 3],
     labels: ["容量瓶操作", "规格与称量", "稀释计算", "浓度误差", "混合与限量"],
     prerequisites: ["C02-3"],
-    prompt: "需用 230 mL 一定浓度的溶液，只有 250 mL 的合适容量瓶。算称量质量前先确定什么？",
-    choices: ["按容量瓶规格配成 250 mL", "按 230 mL 算溶质，定容到刻度线", "量取 250 mL 水再加入溶质"],
+    prompt: String.raw`实验需要 $230\ \mathrm{mL}$ 一定浓度的溶液，可用的容量瓶规格为 $250\ \mathrm{mL}$。算称量质量前先确定什么？`,
+    choices: [String.raw`按容量瓶规格配成 $250\ \mathrm{mL}$ 溶液`, String.raw`按 $230\ \mathrm{mL}$ 算溶质，定容到刻度线`, String.raw`量取 $250\ \mathrm{mL}$ 水再加入溶质`],
     reasons: [
-      "容量瓶只在刻度线处准确标定体积。按 250 mL 算好溶质，再取出需要的体积。",
-      "溶质量按较小体积算，最后定容体积更大，浓度偏小。",
+      String.raw`容量瓶只在刻度线处准确标定体积。按 $250\ \mathrm{mL}$ 算好溶质，再取出需要的体积。`,
+      String.raw`若按 $230\ \mathrm{mL}$ 计算溶质用量，却定容到 $250\ \mathrm{mL}$，所得浓度会偏低。`,
       "目标体积是最终溶液体积，加溶质后总体积会变。",
     ],
   },
   'C03-1': {
-    labels: ["亚铁沉淀转化", "铁与铁离子反应", "过量铁计量", "变价检验顺序", "电子守恒定量"],
+    launch: [0, 3, 4],
+    labels: ["亚铁沉淀转化", "铁与铁离子反应", "铁粉限量计算", "变价检验顺序", "电子守恒定量"],
     prerequisites: ["C01-4", "C01-3"],
     prompt: "怀疑样品含亚铁离子，想通过氧化后用硫氰酸钾显色来验证。先检查什么？",
-    choices: ["另看未氧化的样品是否已有铁离子显色", "先把所有铁都氧化成三价", "只加硫氰酸钾，不显红就判有亚铁离子"],
+    choices: ["另取原液，加硫氰酸钾检验原来是否含三价铁", "先把所有铁都氧化成三价", "只加硫氰酸钾，不显红就判有亚铁离子"],
     reasons: [
       "原样若已含三价铁，氧化后显红不能单独证明原来含二价铁。",
       "氧化抹去了原有价态的区别，观察到的红色来源不明。",
@@ -9375,20 +10564,22 @@ const modelDecisions = {
     ],
   },
   'C03-2': {
+    launch: [1, 2, 4],
     labels: ["选材约束", "残渣法", "合金放氢量", "分步反应", "增重测组成"],
     prerequisites: ["C01-4", "C02-3"],
-    prompt: "铁铜合金与足量稀盐酸充分反应，称得洗净干燥的残渣。倒推铁含量先确认什么？",
-    choices: ["哪种金属在给定条件下不会溶解", "用两种金属的平均摩尔质量去除总质量", "把残渣当成析出的铁"],
+    prompt: "将已知质量的铁铜合金与足量稀盐酸充分反应，称得洗净、干燥的残渣。倒推合金中铁的质量分数，先确认什么？",
+    choices: ["哪种金属在给定条件下不会溶解", "取两种金属摩尔质量的算术平均值，用合金总质量除以它", "把残渣当成析出的铁"],
     reasons: [
       "铁能与稀盐酸放氢，铜留下。残渣质量可用来求铜质量。",
       "组分比例未知，不能先假定每种金属的物质的量相等。",
-      "铜不能从相应盐溶液中置换铁，酸消耗的反而是铁。",
+      "稀盐酸溶解了铁，铜则留在残渣中。这里没有让铁重新析出的反应。",
     ],
   },
   'C04-1': {
+    launch: [1, 1, 4],
     labels: ["同位素", "质子中子电子", "天然丰度", "同位素组合", "离子反推核素"],
     prerequisites: ["C02-3"],
-    prompt: "给出氯的某种阴离子，质量数 37，核电荷数 17，带一个负电荷。先把哪两个数相减求中子数？",
+    prompt: "某氯离子的质量数为 37，核电荷数为 17，带一个单位负电荷。用哪两个数相减求中子数？",
     choices: ["质量数减质子数", "质量数减电子数", "质子数减电荷数"],
     reasons: [
       "质量数是质子数与中子数之和。得到一个电子不改变原子核。",
@@ -9397,6 +10588,7 @@ const modelDecisions = {
     ],
   },
   'C04-2': {
+    launch: [0, 1, 4],
     labels: ["同周期半径", "等电子离子", "最高价含氧酸", "电子层定位", "连续元素推断"],
     prerequisites: ["C04-1"],
     prompt: "钠离子和镁离子都具有十电子结构。比较半径优先看什么？",
@@ -9408,6 +10600,7 @@ const modelDecisions = {
     ],
   },
   'C04-3': {
+    launch: [0, 3, 4],
     labels: ["化学键分类", "沸腾与分子间作用", "共用电子数", "过氧键计数", "溶解中的微粒变化"],
     prerequisites: ["C04-2", "C01-2"],
     prompt: "想判断氢氧化钠晶体中有几类化学键，先把结构拆到哪一级？",
@@ -9419,6 +10612,7 @@ const modelDecisions = {
     ],
   },
   'C05-1': {
+    launch: [0, 3, 4],
     labels: ["还原性证据", "硫守恒", "氧化耗氧量", "检验干扰", "气体除杂"],
     prerequisites: ["C01-3", "C01-4"],
     prompt: "想检验亚硫酸钠溶液中原本有没有硫酸根。为什么要先排除用稀硝酸酸化的方案？",
@@ -9430,32 +10624,35 @@ const modelDecisions = {
     ],
   },
   'C05-2': {
-    labels: ["氮的化合价", "铜与稀硝酸", "混合气电子账", "吸收补氧", "尾气体积"],
+    launch: [1, 2, 3],
+    labels: ["氮的化合价", "铜与稀硝酸", "气体与耗酸量", "吸收补氧", "尾气体积"],
     prerequisites: ["C01-4", "C02-4"],
-    prompt: "铜与硝酸反应生成 NO、NO₂ 和硝酸铜，已知两种气体的量。求总耗酸量先做什么？",
-    choices: ["按两种气体中氮的价态改变求电子总量", "只将两种气体物质的量相加", "把 NO 与 NO₂ 都按每个氮接受一个电子算"],
+    prompt: String.raw`铜与硝酸反应，含氮产物只有 $\ce{NO}$、$\ce{NO2}$ 和硝酸铜。已知两种气体的物质的量，求总耗酸量先做什么？`,
+    choices: ["按两种气体中氮的价态改变求电子总量", "只将两种气体物质的量相加", String.raw`把 $\ce{NO}$ 与 $\ce{NO2}$ 都按每个氮原子接受一个电子算`],
     reasons: [
       "电子总量可以反推铜的量，再把留在硝酸铜中的氮和进入气体的氮相加。",
       "这只算了被还原的硝酸。硝酸铜中还有未变价的氮。",
-      "NO 中氮的化合价降到 +2，和 NO₂ 中的氮不同。",
+      String.raw`氮从 $+5$ 价降到 $\ce{NO}$ 中的 $+2$ 价和 $\ce{NO2}$ 中的 $+4$ 价，接受的电子数不同。`,
     ],
   },
   'C05-3': {
+    launch: [2, 3, 4],
     labels: ["湿润试纸", "氨气收集", "铵根计量", "返滴定", "喷泉压强差"],
     prerequisites: ["C01-2", "C02-5"],
-    prompt: "用过量盐酸吸收氨气，再用碱测剩余强酸。求氨气的量，先给碱的用量贴什么标签？",
-    choices: ["吸收结束后剩下的强酸当量", "原来加入的全部盐酸量", "全部氨气的量"],
+    prompt: "用过量盐酸吸收氨气，再用氢氧化钠溶液恰好中和剩余的强酸。消耗的氢氧化钠的物质的量等于下列哪个量？",
+    choices: ["吸收结束后剩余强酸的物质的量", "原来加入的氯化氢的物质的量", "吸收的氨气的物质的量"],
     reasons: [
-      "从原有酸量中扣掉剩余的部分，才是氨消耗的量。",
+      String.raw`氢氧化钠与氯化氢按 $1:1$ 中和。从通入氨气前的酸量中扣除余酸量，就得到氨消耗的酸量。`,
       "吸收氨时已经消耗了一部分，碱只测到余酸。",
       "若氨气更多，剩余酸会更少，两者的变化方向相反。",
     ],
   },
   'C05-4': {
+    launch: [2, 3, 4],
     labels: ["单质与化合物", "玻璃与强碱", "氧化物配比", "硅元素收率", "玻璃放气量"],
     prerequisites: ["C02-3"],
-    prompt: "玻璃配方写成 Na₂O·CaO·6SiO₂，原料含两种碳酸盐。求放出的二氧化碳，先追踪哪两种元素？",
-    choices: ["钠和钙", "只数成品中的氧", "只看成品中有没有碳"],
+    prompt: String.raw`玻璃配方写成 $\ce{Na2O * CaO * 6SiO2}$，钠和钙分别来自碳酸钠和碳酸钙。由成品质量求二氧化碳的释放量，先做什么？`,
+    choices: ["根据成品中钠和钙的量反推两种碳酸盐的用量", "只数成品中的氧", "只看成品中有没有碳"],
     reasons: [
       "从每个配方单位的钠、钙原子数反推碳酸盐用量，碳再转入二氧化碳。",
       "二氧化碳也带走了氧，只数成品会漏掉一部分。",
@@ -9463,17 +10660,19 @@ const modelDecisions = {
     ],
   },
   'C06-1': {
+    launch: [1, 1, 4],
     labels: ["放热与启动", "断键成键计数", "反应热折算", "散热误差", "反求键能"],
     prerequisites: ["C04-3", "C02-3"],
-    prompt: "用键能估算合成 2 mol 氨的焓变。写成键放热项，先数什么？",
-    choices: ["两个氨分子中 N—H 键的总条数", "氨分子的个数", "氢气分子中 H—H 键的条数"],
+    prompt: String.raw`由氮气和氢气合成 $2\ \mathrm{mol}$ 气态氨。用键能估算焓变时，成键放热这一项怎样计数？`,
+    choices: ["求生成的氨中所有氮氢键的物质的量", "只用生成氨的物质的量", "只数反应物中氢氢键的物质的量"],
     reasons: [
-      "一个氨分子含三条 N—H 键，方程式前的系数还要乘进去。",
+      "一个氨分子含三条氮氢键。每生成一摩尔氨，就形成三摩尔氮氢键。再按题中氨的物质的量换算。",
       "键能按一摩尔指定的键计，一分子里有多条这样的键。",
       "这些键在反应物中，需要断开，对应吸热项。",
     ],
   },
   'C06-2': {
+    launch: [0, 1, 4],
     labels: ["判断正负极", "盐桥离子迁移", "电量与析铜", "副反应分流", "陌生电极"],
     prerequisites: ["C01-4", "C01-2"],
     prompt: "锌铜原电池通过硝酸钾盐桥闭合。要判盐桥里的硝酸根往哪侧走，先看什么？",
@@ -9485,6 +10684,7 @@ const modelDecisions = {
     ],
   },
   'C06-3': {
+    launch: [0, 2, 4],
     labels: ["动态平衡", "系数换速率", "曲线斜率和平台", "总量净变化", "平衡判据"],
     prerequisites: ["C02-3"],
     prompt: "恒温恒容密闭容器里二氧化氮和四氧化二氮相互转化。判断颜色不再改变能否说明平衡，先查什么？",
@@ -9496,10 +10696,11 @@ const modelDecisions = {
     ],
   },
   'C07-1': {
+    launch: [2, 2, 4],
     labels: ["加成识别", "烷烃异构", "聚合度", "燃烧体积", "等效氢"],
     prerequisites: ["C04-3", "C02-3"],
-    prompt: "题目给聚乙烯的平均相对分子质量和乙烯转化率，问平均每条链有几个链节。先找哪个量？",
-    choices: ["一个链节的相对质量", "原料的总质量", "先用转化率乘平均相对分子质量"],
+    prompt: "乙烯加聚制聚乙烯，已知平均相对分子质量和乙烯转化率。忽略端基，求平均每条链有几个链节，先找哪个量？",
+    choices: ["一个链节的相对质量", "原料的总质量", "乙烯转化率与平均相对分子质量的乘积"],
     reasons: [
       "加聚没有小分子脱去，一个链节与乙烯的相对质量相同。用整条链的平均相对分子质量除以它。",
       "它与转化率一起可算总产量。总产量不能直接给出一条链的长度。",
@@ -9507,6 +10708,7 @@ const modelDecisions = {
     ],
   },
   'C07-2': {
+    launch: [0, 2, 3],
     labels: ["酸醇鉴别", "乙醇氧化", "洗涤分液", "转化与分离", "混合物定量"],
     prerequisites: ["C01-2", "C02-3"],
     prompt: "乙酸乙酯粗品混有少量乙醇和乙酸。判断饱和碳酸钠溶液能否洗涤，第一步做什么？",
@@ -9518,10 +10720,11 @@ const modelDecisions = {
     ],
   },
   'C07-3': {
+    launch: [0, 2, 4],
     labels: ["营养物质水解", "油脂与蛋白质", "部分水解证据", "链节质量换算", "糖类鉴别"],
     prerequisites: ["C07-2"],
-    prompt: "要判断淀粉是否只水解了一部分，先规划哪两项检验？",
-    choices: ["分样检查剩余淀粉和还原性产物", "只检查有没有还原性产物", "只看碘液有没有变蓝"],
+    prompt: "已知原样中没有其他还原性物质。要判断淀粉是否只水解了一部分，应分别检验什么？",
+    choices: ["分样检验剩余淀粉和还原性产物", "只检查有没有还原性产物", "只看碘液有没有变蓝"],
     reasons: [
       "两项都检出，才同时有原料未耗尽和已经发生水解的证据。",
       "部分水解和完全水解都可能给出阳性。",
@@ -9529,6 +10732,7 @@ const modelDecisions = {
     ],
   },
   'C08-1': {
+    launch: [1, 2, 3],
     labels: ["镁离子沉淀", "除杂顺序", "过量试剂", "过滤与酸化", "由耗酸量反推"],
     prerequisites: ["C01-2", "C01-3"],
     prompt: "粗盐中要用过量氯化钡和碳酸钠除去硫酸根、钙离子。安排顺序前要检查哪个新增杂质？",
@@ -9540,6 +10744,7 @@ const modelDecisions = {
     ],
   },
   'C08-2': {
+    launch: [2, 2, 4],
     labels: ["分馏与裂化", "冶炼方法", "品位与纯度", "回流率", "原料缺口"],
     prerequisites: ["C02-3"],
     prompt: "从矿石炼出生铁，已知铁矿石品位、铁回收率和生铁含铁率。第一步统一用什么计量？",
@@ -9551,6 +10756,7 @@ const modelDecisions = {
     ],
   },
   'C08-3': {
+    launch: [1, 3, 4],
     labels: ["减少氮流失", "原子利用率", "捕集边界", "单位产品比较", "浓度与排放量"],
     prerequisites: ["C02-3"],
     prompt: "两条工艺每批产量不同，一条用水少，另一条用电少。第一步怎样处理表中数据？",
@@ -9562,6 +10768,7 @@ const modelDecisions = {
     ],
   },
   'C09-1': {
+    launch: [1, 3, 3],
     labels: ["催化剂与焓变", "正逆活化能", "键能与计量", "多峰反应", "由焓变求键能"],
     prerequisites: ["C06-1"],
     prompt: "两步反应的能量图有两个峰。判断第二步正向活化能，先从哪儿画竖直箭头？",
@@ -9573,6 +10780,7 @@ const modelDecisions = {
     ],
   },
   'C09-2': {
+    launch: [2, 3, 4],
     labels: ["反应倒向与倍数", "水的物态", "盖斯消元", "统一燃烧终态", "同素异形体"],
     prerequisites: ["C09-1"],
     prompt: "已知石墨和金刚石各自完全燃烧的焓变，求石墨转化为金刚石的焓变。怎样安排两式？",
@@ -9584,6 +10792,7 @@ const modelDecisions = {
     ],
   },
   'C09-3': {
+    launch: [1, 2, 4],
     labels: ["散热偏差", "溶液吸热", "限量试剂", "杯体热容", "标定与换算"],
     prerequisites: ["C06-1", "C02-3"],
     prompt: "一份强酸与稍过量的强碱混合测中和反应热。按生成一摩尔水折算，先求哪个量？",
@@ -9595,9 +10804,10 @@ const modelDecisions = {
     ],
   },
   'C10-1': {
+    launch: [2, 3, 3],
     labels: ["系数与速率", "浓度变化", "级数与对照", "变量控制", "压强反推速率"],
     prerequisites: ["C06-3", "C02-5"],
-    prompt: "比较两种催化剂对同一反应的影响。一杯加催化剂溶液，另一杯加等质量固体催化剂。除温度外先核查什么？",
+    prompt: "比较两种催化剂对同一反应速率的影响，催化剂用量按质量计相同。甲以溶液形式加入，乙以固体形式加入。除温度外先核查什么？",
     choices: ["加入后两杯反应物的起始浓度", "只看最后哪一杯产气更多", "只要催化剂质量相同就可以"],
     reasons: [
       "催化剂溶液可能带入额外溶剂，反应物浓度不同就难以把速率差归因于催化剂。",
@@ -9606,18 +10816,20 @@ const modelDecisions = {
     ],
   },
   'C10-2': {
+    launch: [2, 3, 4],
     labels: ["平衡常数物态", "转化率分母", "平衡浓度", "三段式求解", "反应方向与迁移"],
     prerequisites: ["C06-3", "C10-1", "C02-3"],
-    prompt: "某可逆反应开始时反应物和生成物都存在，给出了同温下的平衡常数。填三段式的变化量前，先做什么？",
+    prompt: "某可逆反应起始时反应物和生成物都存在，已知各物质的起始浓度和同温下的浓度平衡常数。填三段式的变化量前，先做什么？",
     choices: ["按起始浓度算反应商，与平衡常数比较", "一律让反应物减少", "按各物质的起始量大小排消耗顺序"],
     reasons: [
-      "反应商小于平衡常数时净反应正向进行，反之逆向进行，决定变化量正负。",
+      String.raw`反应商 $Q<K$ 时净反应正向进行，$Q>K$ 时逆向进行，$Q=K$ 时已平衡。由此确定各物质变化量的正负或是否为零。`,
       "若起始产物较多，净反应可能向左。",
       "变化量按化学计量数关联，起始量大小不能单独决定方向。",
     ],
   },
   'C10-3': {
-    labels: ["惰性气体", "分压计算", "压缩与反应商", "等温两次平衡", "压缩叠加加料"],
+    launch: [0, 2, 4],
+    labels: ["惰性气体", "分压计算", "恒压扩容与反应商", "等温两次平衡", "压缩叠加加料"],
     prerequisites: ["C10-2", "C02-4"],
     prompt: "向已平衡的理想气体体系通入惰性气体，温度固定。判断会不会移动，先找哪条条件？",
     choices: ["保持容积不变还是总压不变", "惰性气体的相对分子质量", "只看总压有没有升高"],
@@ -9628,9 +10840,10 @@ const modelDecisions = {
     ],
   },
   'C10-4': {
+    launch: [2, 3, 4],
     labels: ["升温与平衡", "自发方向温度界限", "证据有效性", "实际产量优化", "限度和快慢"],
     prerequisites: ["C10-2", "C09-1"],
-    prompt: "给出各温度下反应 5 分钟的转化率和相应平衡转化率。要选 5 分钟内产量最高的温度，先比较哪一列？",
+    prompt: "各温度下投料相同且无副反应。表中列出反应 5 分钟时的转化率及平衡转化率。选出 5 分钟时产量最高的温度，应比较哪一列？",
     choices: ["相同投料下 5 分钟的实际转化率", "只比较平衡转化率", "只比较实际值离平衡值的差"],
     reasons: [
       "这是规定时间内实际能完成的转化。再对照平衡列，解释速率和限度的共同影响。",
@@ -9639,9 +10852,10 @@ const modelDecisions = {
     ],
   },
   'C11-1': {
+    launch: [0, 3, 4],
     labels: ["稀释与电离度", "由酸度求电离度", "电离常数", "稀释强弱酸", "游离离子总量"],
     prerequisites: ["C10-2", "C02-5"],
-    prompt: "把醋酸加水稀释，题目问游离氢离子的总数，已知前后 pH。先求哪个量？",
+    prompt: "给醋酸溶液加水，已知稀释前后的体积和 pH。比较前后游离氢离子的总数，先求哪个量？",
     choices: ["把 pH 换成浓度，再分别乘体积", "只要 pH 升高就判总数减少", "按原有醋酸总量不变判氢离子数不变"],
     reasons: [
       "浓度降低的同时体积在变，比较物质的量才能判断游离氢离子数的变化。",
@@ -9650,6 +10864,7 @@ const modelDecisions = {
     ],
   },
   'C11-2': {
+    launch: [1, 3, 4],
     labels: ["中性与温度", "水解常数", "弱酸根比较", "酸式盐两条路径", "水解反推电离"],
     prerequisites: ["C11-1"],
     prompt: "常温下判断 NaHA 溶液的酸碱性，已知 H₂A 是二元弱酸。先列什么？",
@@ -9661,6 +10876,7 @@ const modelDecisions = {
     ],
   },
   'C11-3': {
+    launch: [0, 2, 4],
     labels: ["离子价数", "物料守恒", "电荷与酸碱性", "质子守恒", "补全未知粒子"],
     prerequisites: ["C11-2", "C01-3"],
     prompt: "写碳酸钠溶液的电荷守恒。给碳酸根前面填系数，看哪个数？",
@@ -9672,20 +10888,22 @@ const modelDecisions = {
     ],
   },
   'C11-4': {
+    launch: [0, 2, 4],
     labels: ["计量点酸碱性", "平行滴定", "半中和点", "过量与读数误差", "两个计量点"],
     prerequisites: ["C11-3", "C02-5"],
-    prompt: "用强碱滴定二元酸，曲线上有两个明显的计量点。想用两点间的体积差求原酸量，先写哪一步反应？",
+    prompt: "用氢氧化钠溶液滴定二元酸，曲线上有两个明显的计量点。想用两点间的体积差求原酸量，先写哪一步反应？",
     choices: ["酸式根再失去一个质子", "二元酸一次失去两个质子", "只计算游离氢离子与碱的中和"],
     reasons: [
-      "两点间只中和第二个质子，每份原酸在这一段消耗一份碱。",
+      "两个计量点之间中和的是第二个质子。每摩尔原酸在这一段恰好再消耗一摩尔氢氧根。",
       "这描述从起始到第二个计量点的总过程，多算了第一段。",
       "弱酸还能继续电离，不能只数某时刻已经游离的质子。",
     ],
   },
   'C11-5': {
+    launch: [0, 3, 4],
     labels: ["离子积判沉淀", "溶解度换算", "过量离子", "除杂酸度范围", "分步沉淀"],
     prerequisites: ["C11-3", "C10-2"],
-    prompt: "调高 pH 除去铁离子，同时尽量不损失铜离子。确定可用区间先标哪两点？",
+    prompt: "调高 pH 除去三价铁离子，同时尽量不损失铜离子。确定可用区间先标哪两点？",
     choices: ["铁离子达到规定残留量、铜离子刚开始沉淀", "两种离子都刚开始沉淀的点", "两种离子都沉淀完全的点"],
     reasons: [
       "前者给出下限，后者给出上限。只有两项要求同时满足才有可用范围。",
@@ -9694,6 +10912,7 @@ const modelDecisions = {
     ],
   },
   'C12-1': {
+    launch: [1, 1, 3],
     labels: ["电子路径", "介质配平", "燃料耗氧量", "总反应拆分", "惰性电极"],
     prerequisites: ["C06-2", "C01-4"],
     prompt: "碱性氢氧燃料电池中写氢气极的电极式，先定哪两件事？",
@@ -9705,6 +10924,7 @@ const modelDecisions = {
     ],
   },
   'C12-2': {
+    launch: [0, 3, 4],
     labels: ["充放电极性", "跨膜电荷数", "质子迁移", "锂离子嵌脱", "电极室质量"],
     prerequisites: ["C12-1"],
     prompt: "充电时锂离子往哪一极迁移？题目只给了放电反应，第一步画什么？",
@@ -9716,17 +10936,19 @@ const modelDecisions = {
     ],
   },
   'C12-3': {
+    launch: [1, 2, 3],
     labels: ["电镀阳极", "析铜耗电", "串联与效率", "副反应电量", "目标产量倒推"],
     prerequisites: ["C12-1", "C01-4"],
-    prompt: "两只电解池串联。甲只析银，乙既析铜又放氢。由析银量求乙的析铜效率，先换算什么？",
-    choices: ["把银的量换成通过两池的总电子量", "把析银的质量当成理论析铜的质量", "把析铜消耗的电子当成乙的总电子"],
+    prompt: "两只电解池串联，甲的阴极只析银，乙的阴极既析铜又放氢。已知析银量和析铜量。求乙的析铜电流效率，先做什么？",
+    choices: ["由析银量求出每只电解池转移的电子总量", "把析银的质量当成理论析铜的质量", "把析铜消耗的电子当成乙的总电子"],
     reasons: [
-      "串联时通过的电量相同。再把析铜消耗的电子量与总量相除。",
+      "两池串联，通过的电量相同。用析铜消耗的电子量除以通过乙池的电子总量，就得到析铜电流效率。",
       "摩尔质量和每个离子需要的电子数都不同。",
       "乙还有析氢支路，这样会把效率误算成百分之百。",
     ],
   },
   'C12-4': {
+    launch: [0, 3, 4],
     labels: ["金属接触腐蚀", "外加电流保护", "腐蚀耗氧", "镀层破损", "水滴内含氧差"],
     prerequisites: ["C06-2", "C12-1"],
     prompt: "表面镀锌和镀锡的铁片各出现一道划痕，放在同样的潮湿环境。比较锈蚀快慢，先标什么？",
@@ -9738,9 +10960,10 @@ const modelDecisions = {
     ],
   },
   'C13-1': {
+    launch: [1, 1, 3],
     labels: ["轨道单占", "过渡金属失电子", "半满与全满", "离子反推元素", "电子层反推排布"],
     prerequisites: ["C04-1"],
-    prompt: "写基态 Fe²⁺ 的核外电子排布，先从中性铁原子的哪部分去电子？",
+    prompt: String.raw`写基态 $\ce{Fe^2+}$ 的核外电子排布，先从中性铁原子的哪部分移去电子？`,
     choices: ["先移去 4s 上的两个电子", "先从 3d 移去两个电子", "3d 和 4s 各移去一个电子"],
     reasons: [
       "铁的基态原子为 $[\\mathrm{Ar}]3d^6 4s^2$，成二价阳离子时最外层的两个电子先离开。",
@@ -9749,6 +10972,7 @@ const modelDecisions = {
     ],
   },
   'C13-2': {
+    launch: [1, 1, 4],
     labels: ["屏蔽与电离能", "逐级电离突跃", "同周期反常", "半充满稳定", "价电子定位"],
     prerequisites: ["C13-1", "C04-2"],
     prompt: "第二电离能到第三电离能出现特别大的突跃。推断主族元素族别，先数什么？",
@@ -9760,6 +10984,7 @@ const modelDecisions = {
     ],
   },
   'C14-1': {
+    launch: [1, 3, 4],
     labels: ["双键电子域", "孤电子对", "阴离子价电子", "杂化与构型", "羰基结构"],
     prerequisites: ["C13-1", "C04-3"],
     prompt: "氨分子和铵根的中心氮都涉及四个价层电子对。判断空间结构还缺哪一步？",
@@ -9767,10 +10992,11 @@ const modelDecisions = {
     reasons: [
       "氨分子有一对孤电子对。构型描述的是原子的位置，不能把孤电子对当成氢原子。",
       "电子对的空间排布接近，不代表周围原子数相同。",
-      "带一个正电荷表示比对应中性原子总数少一个电子，应当扣除。",
+      "铵根的价电子总数等于一个中性氮原子与四个中性氢原子的价电子数之和再减一。",
     ],
   },
   'C14-2': {
+    launch: [2, 2, 4],
     labels: ["三键拆分", "π键计数", "手性碳识别", "逐碳杂化", "加氢与手性变化"],
     prerequisites: ["C14-1"],
     prompt: "判断 2-丁醇中带羟基的碳是不是手性碳，先画什么？",
@@ -9782,6 +11008,7 @@ const modelDecisions = {
     ],
   },
   'C14-3': {
+    launch: [1, 2, 3],
     labels: ["键偶极抵消", "沸点与氢键", "自身氢键", "分子内外竞争", "顺反与极性"],
     prerequisites: ["C14-1"],
     prompt: "邻、对硝基苯酚的组成相同，挥发性却不同。第一步怎样标氢键？",
@@ -9793,10 +11020,11 @@ const modelDecisions = {
     ],
   },
   'C15-1': {
+    launch: [1, 1, 4],
     labels: ["升华微粒", "导电条件", "晶格作用", "共享氧计数", "石墨层内导电"],
     prerequisites: ["C04-3"],
     prompt: "氯化钠固态和熔融态导电性不同。解释这个现象，先查哪一条？",
-    choices: ["带电粒子能否在电场下定向移动", "固体中是否存在钠原子单质", "只判断化学式是否改变"],
+    choices: ["带电粒子能否在电场下定向移动", "只查氯化钠晶体中是否有金属钠", "只判断化学式是否改变"],
     reasons: [
       "两种状态都有离子。固态中离子位置相对固定，熔融后能移动。",
       "导电不一定靠金属自由电子，熔盐中的载流粒子是离子。",
@@ -9804,6 +11032,7 @@ const modelDecisions = {
     ],
   },
   'C15-2': {
+    launch: [0, 1, 2],
     labels: ["均摊系数", "晶胞组成", "多位置合计", "非全占位", "占有率倒推"],
     prerequisites: ["C15-1", "C02-3"],
     prompt: "立方晶胞的同一类原子部分在顶点，部分在面心。求化学式先怎么处理？",
@@ -9815,17 +11044,19 @@ const modelDecisions = {
     ],
   },
   'C15-3': {
-    labels: ["长度换单位", "单胞质量", "密度求边长", "缺位与变价", "晶型密度比"],
+    launch: [0, 2, 4],
+    labels: ["长度换单位", "单胞质量", "由棱长求密度", "缺位与变价", "晶型密度比"],
     prerequisites: ["C15-2", "C02-3"],
-    prompt: "晶胞边长用 pm 给出，要算 g/cm³ 表示的密度，先做哪一步？",
-    choices: ["将边长换成 cm，再取三次方", "把 pm³ 的数值只乘一次长度换算因子", "把摩尔质量直接除以晶胞体积"],
+    prompt: String.raw`已知立方晶胞的棱长，单位为 $\mathrm{pm}$。要算以 $\mathrm{g/cm^3}$ 表示的密度，先做哪一步？`,
+    choices: [String.raw`将棱长换成 $\mathrm{cm}$，再取三次方`, String.raw`把 $\mathrm{pm^3}$ 的数值只乘一次长度换算因子`, "把摩尔质量直接除以晶胞体积"],
     reasons: [
-      "1 pm 等于十的负十次方厘米。换成体积时，数值和单位换算因子都要立方。",
+      String.raw`$1\ \mathrm{pm}=10^{-10}\ \mathrm{cm}$。计算体积时，棱长的数值和单位换算因子都要取三次方。`,
       "三个方向都涉及单位换算，会漏掉另外两次。",
-      "摩尔质量对应一摩尔，分母却只是一胞，要先求单胞质量。",
+      "摩尔质量对应一摩尔物质，分母却只是一个晶胞的体积。应先求出一个晶胞的质量。",
     ],
   },
   'C15-4': {
+    launch: [1, 1, 3],
     labels: ["配位近邻", "面心相切", "最近异号距离", "体心利用率", "异种球半径"],
     prerequisites: ["C15-2"],
     prompt: "面心立方金属晶胞中，认为最近邻球相切。将原子半径和棱长联系起来，先描哪一段？",
@@ -9837,17 +11068,19 @@ const modelDecisions = {
     ],
   },
   'C15-5': {
+    launch: [0, 2, 4],
     labels: ["配位键供体", "内外界电荷", "双齿配体", "配离子构成", "配体数反推"],
     prerequisites: ["C14-1", "C04-3"],
     prompt: "已知配合物有两个乙二胺双齿配体。求配位数先数什么？",
     choices: ["直接与中心离子相连的配位原子", "只数方括号内的配体分子个数", "内界和外界的离子全部相加"],
     reasons: [
       "每个乙二胺能贡献两个氮作为配位原子，再加上其他直接配位的原子。",
-      "双齿配体会占两个位置，一个分子不一定只贡献一。",
+      "一个双齿配体能占两个配位位置。只数配体个数会漏算。",
       "外界离子用于平衡电荷，并没有直接与中心离子形成配位键。",
     ],
   },
   'C16-1': {
+    launch: [1, 1, 3],
     labels: ["碳氢原子比", "差量求氧", "不饱和度", "分子式确定", "氧原子守恒"],
     prerequisites: ["C02-3", "C07-1"],
     prompt: "只含碳、氢、氧的有机物完全燃烧，已知样品质量和产物质量。先从哪组物质追溯原料？",
@@ -9859,10 +11092,11 @@ const modelDecisions = {
     ],
   },
   'C16-2': {
+    launch: [0, 1, 4],
     labels: ["峰组与积分", "结构对称性", "芳环等效氢", "酯基两端筛选", "大积分峰"],
     prerequisites: ["C16-1", "C07-2"],
     prompt: "某有机分子共有 12 个氢，氢谱只有两组峰，积分比 3∶1。先把这组数据换成什么？",
-    choices: ["两组各有 9 个和 3 个等效氢", "分子中有 3 个氢和 1 个氢", "按有两组峰判分子中只有两个碳"],
+    choices: ["两组各有 9 个和 3 个等效氢", "两组峰分别对应 3 个氢和 1 个氢", "按有两组峰判分子中只有两个碳"],
     reasons: [
       "峰面积按氢数分配。先试能让三个甲基彼此等效的连接方式。",
       "积分比只是最简比，需要按分子式中的氢总数放大。",
@@ -9870,6 +11104,7 @@ const modelDecisions = {
     ],
   },
   'C16-3': {
+    launch: [0, 3, 4],
     labels: ["蒸馏与分液", "多次萃取", "结晶产率", "酸碱萃取", "酯的提纯"],
     prerequisites: ["C07-2", "C08-2"],
     prompt: "有机相中的目标物为中性酯，杂质为苯甲酸。想把酸转入水层，先考虑怎样改变它？",
@@ -9881,6 +11116,7 @@ const modelDecisions = {
     ],
   },
   'C17-1': {
+    launch: [1, 3, 4],
     labels: ["主链编号", "等效氢分组", "燃烧定骨架", "全部一氯代物", "二次取代"],
     prerequisites: ["C07-1", "C16-1"],
     prompt: "四个甲基都连在同一个中心碳上。要数二氯代物，先做什么？",
@@ -9892,7 +11128,8 @@ const modelDecisions = {
     ],
   },
   'C17-2': {
-    labels: ["顺反条件", "完全加氢", "混合烃耗氢", "羰基拼双键", "断环还原"],
+    launch: [0, 3, 4],
+    labels: ["顺反条件", "完全加氢", "混合烃耗氢", "羰基拼双键", "开环反推"],
     prerequisites: ["C17-1", "C14-2"],
     prompt: "某单烯烃的双键断裂后生成乙醛和丙酮，双键两端的碳都转为羰基碳。倒推原料先接哪两个碳？",
     choices: ["两个羰基碳", "两个产物末端的甲基碳", "任选羰基碳和另一个产物的甲基碳"],
@@ -9903,6 +11140,7 @@ const modelDecisions = {
     ],
   },
   'C17-3': {
+    launch: [1, 3, 4],
     labels: ["芳环与侧链取代", "苄位氢", "共面判断", "氧化反推", "环氢等效"],
     prerequisites: ["C17-1", "C14-2"],
     prompt: "芳香烃侧链充分氧化后得到对苯二甲酸，原分子只有 9 个碳。先确定什么？",
@@ -9914,10 +11152,11 @@ const modelDecisions = {
     ],
   },
   'C18-1': {
+    launch: [1, 1, 2],
     labels: ["水解与消去", "相邻碳的氢", "双键位置", "沉淀法定量", "反推卤素位置"],
     prerequisites: ["C17-2"],
     prompt: "卤代烃在碱的醇溶液中加热，按相邻消去生成烯烃。判断能否消去，先在结构上圈什么？",
-    choices: ["连卤素的碳及其相邻碳上的氢", "只圈与卤素连在同一碳上的氢", "检查整个分子是否含氢"],
+    choices: ["先圈出与卤素直接相连的碳，再圈出相邻碳上的氢", "只圈与卤素连在同一碳上的氢", "检查整个分子是否含氢"],
     reasons: [
       "脱去卤素和邻碳上的氢，才可在这两个碳之间形成双键。",
       "同碳上的氢不能完成这条相邻消去路径。",
@@ -9925,9 +11164,10 @@ const modelDecisions = {
     ],
   },
   'C18-2': {
+    launch: [2, 4, 4],
     labels: ["酚羟基检验", "醇氧化产物", "羟基放氢量", "芳环定位", "耗碱与官能团"],
     prerequisites: ["C07-2", "C17-3"],
-    prompt: "芳香物中同时有羟基和羧基，测得钠放氢量与氢氧化钠耗量。要区分醇羟基和酚羟基，先怎么做？",
+    prompt: "某芳香族化合物的官能团为一个羧基和两个羟基。用等量试样分别测与钠反应的放氢量和氢氧化钠耗量。区分醇羟基与酚羟基，先做什么？",
     choices: ["先扣除羧基对两种反应的贡献", "把所有耗碱量都算作酚羟基", "只用放氢量区分两类羟基"],
     reasons: [
       "羧基既能和钠反应，也能耗碱。扣除后，剩余耗碱量可以帮助判断酚羟基数目。",
@@ -9936,9 +11176,10 @@ const modelDecisions = {
     ],
   },
   'C18-3': {
+    launch: [1, 2, 4],
     labels: ["银镜区分醛酮", "双醛计量", "羰基加氢", "混合物定量", "醛基与烯键"],
     prerequisites: ["C18-2", "C16-1"],
-    prompt: "同量的两份样品，一份做银镜实验，另一份完全加氢。推断含普通醛基和碳碳双键的分子，先用哪组数据？",
+    prompt: String.raw`某有机物只含普通醛基和碳碳双键两类官能团。两份试样各 $0.10\ \mathrm{mol}$，分别测析银量和完全加氢的耗氢量。求两类官能团的个数，先做什么？`,
     choices: ["先按银的量定醛基数，再从耗氢量中扣除醛基", "把全部耗氢量都归给碳碳双键", "每析出一个银原子就数一个醛基"],
     reasons: [
       "两种基团都能消耗氢气，只有普通醛基给出题中的银镜证据。",
@@ -9947,6 +11188,7 @@ const modelDecisions = {
     ],
   },
   'C18-4': {
+    launch: [0, 2, 4],
     labels: ["酚酯水解", "酯的异构", "耗碱计量", "甲酸酯定位", "混合酯反推"],
     prerequisites: ["C07-2", "C18-2"],
     prompt: "同样含有一个酯基，乙酸苯酯与苯甲酸甲酯完全水解并成盐的耗碱量不同。先断哪条键？",
@@ -9958,6 +11200,7 @@ const modelDecisions = {
     ],
   },
   'C18-5': {
+    launch: [0, 4, 4],
     labels: ["酰胺拆分", "腈基增碳", "限定加氢范围", "选择性氧化", "酰胺与醇反推"],
     prerequisites: ["C18-3", "C18-4", "C16-1"],
     prompt: "已知酯与氨作用会得到酰胺和醇。产物之一是丙酰胺，另一种醇可以氧化成丙酮。重建原酯先怎么定位？",
@@ -9969,6 +11212,7 @@ const modelDecisions = {
     ],
   },
   'C19-1': {
+    launch: [0, 3, 4],
     labels: ["二糖产物", "淀粉链节", "混合二糖", "检验酸碱条件", "等质量产糖量"],
     prerequisites: ["C07-3", "C02-3"],
     prompt: "淀粉在稀硫酸存在下水解。要用新制氢氧化铜检验还原性产物，取冷却后的水解液先做什么？",
@@ -9980,10 +11224,11 @@ const modelDecisions = {
     ],
   },
   'C19-2': {
+    launch: [1, 2, 4],
     labels: ["肽键水解", "二肽顺序", "多链脱水", "环肽识别", "相对质量反推"],
     prerequisites: ["C07-3", "C18-5"],
     prompt: "80 个氨基酸残基分布在两条互不相连的直链中，不计侧链反应。数肽键先怎么画？",
-    choices: ["画两排点，两排各少一条连接线", "把 80 个点首尾连成一圈", "只从总残基数中减一"],
+    choices: ["画两排点，分别数每排相邻两点间的连线", "把 80 个点首尾连成一圈", "只从总残基数中减一"],
     reasons: [
       "一条不成环的链有两个端点，每条链所需的肽键数比残基数少一。",
       "题目明确两条直链，首尾相接会多算两个肽键。",
@@ -9991,6 +11236,7 @@ const modelDecisions = {
     ],
   },
   'C19-3': {
+    launch: [1, 2, 4],
     labels: ["脱氧与元素组成", "糖和碱基", "完全配对计数", "水解与主链", "氢键反推配对"],
     prerequisites: ["C07-3"],
     prompt: "一段完全互补配对的双链 DNA，已知总碱基数和 A 所占比例。求 G 的个数，先写什么？",
@@ -10002,9 +11248,10 @@ const modelDecisions = {
     ],
   },
   'C20-1': {
+    launch: [0, 1, 4],
     labels: ["主链还原", "侧基识别", "链节加成", "共聚比例", "水解前后单元数"],
     prerequisites: ["C17-2", "C18-4"],
-    prompt: "聚合物有碳碳主链，酯基挂在侧面。由加聚链节反推单体，先标什么？",
+    prompt: "一种只含一个碳碳双键的单体加聚后形成碳碳主链，酯基在侧链上。由链节反推单体，先标什么？",
     choices: ["沿括号两侧伸出的键描出主链", "一看到酯基就断开酯键", "先把侧基删掉再恢复双键"],
     reasons: [
       "找相邻的主链碳恢复双键，侧面的酯基按原连接位置保留。",
@@ -10013,6 +11260,7 @@ const modelDecisions = {
     ],
   },
   'C20-2': {
+    launch: [1, 3, 4],
     labels: ["缩聚断键", "开链端基", "交联与性质", "质量与脱水量", "单体还原"],
     prerequisites: ["C18-4", "C19-2"],
     prompt: "二元醇与二元酸各 100 个分子恰好缩聚成一条无环直链。求脱水量先数什么？",
@@ -10024,6 +11272,7 @@ const modelDecisions = {
     ],
   },
   'C21-1': {
+    launch: [1, 2, 4],
     labels: ["沉淀完全检验", "沉淀剂用量", "盐样纯度", "结晶回收率", "除杂操作顺序"],
     prerequisites: ["C08-1", "C11-5"],
     prompt: "粗盐中混有氯化钙，用碳酸钠除去后称得的氯化钠比原来还多。核查结晶回收率先改哪里？",
@@ -10035,31 +11284,34 @@ const modelDecisions = {
     ],
   },
   'C22-1': {
+    launch: [1, 3, 4],
     labels: ["环境证据边界", "重复使用均摊", "替代收益", "盈亏临界", "补充与清洗"],
     prerequisites: ["C08-3"],
     prompt: "比较一次性杯和可重复使用杯的每次碳排放。可重复使用杯每次都清洗，先把哪些数据分开？",
     choices: ["制造一次的排放和每次清洗的排放", "把制造和清洗排放都只算一次", "把每次清洗排放也除以使用次数"],
     reasons: [
-      "使用 n 次，制造排放只计一次，清洗排放计 n 次。算总量后再平均。",
+      String.raw`使用 $n$ 次，制造排放只计一次，清洗排放计 $n$ 次。算总量后再平均。`,
       "每次使用都需要清洗，这会低估多次使用时的总排放。",
       "每次清洗的负担不会因为杯子多用几次而自动变小。",
     ],
   },
   'C23-1': {
+    launch: [0, 3, 4],
     labels: ["对照设计", "去除率", "单位质量效果", "吸附与降解", "证据支持的速率"],
     prerequisites: ["C10-1", "C08-3"],
-    prompt: "材料放进染料溶液里，光照后颜色变浅。怎样单独检验材料在没有光时的吸附作用？",
+    prompt: "把材料放进染料溶液中，光照后染料浓度降低。要判断保留材料但没有光照时浓度是否也会降低，补做哪组实验？",
     choices: ["保留材料，设置其余条件相同的避光组", "撤掉材料，仍用同样的光照", "同时撤掉光源和材料"],
     reasons: [
-      "同样取样时间和温度下，避光组的浓度下降可帮助判断非光照因素的影响。",
+      "只改变光照条件。若避光组的浓度也降低，就要考虑吸附等因素。判断染料是否分解还需检验产物。",
       "这可以研究染料自身的光解，却没有材料供吸附。",
       "两项条件一起改变，无法独立判断材料的贡献。",
     ],
   },
   'C24-1': {
+    launch: [1, 1, 3],
     labels: ["酸浸物质去向", "变价配比", "元素浸出率", "氧化剂用量", "主副反应产气"],
     prerequisites: ["C01-4", "C08-2", "C03-1"],
-    prompt: "酸性条件下，二氧化锰变成锰离子，过氧化氢生成氧气。判断过氧化氢的作用，先标谁的化合价？",
+    prompt: String.raw`酸性条件下，二氧化锰转化为 $\ce{Mn^2+}$，过氧化氢转化为氧气。判断过氧化氢的作用，先标谁的化合价？`,
     choices: ["过氧化氢中氧的起止化合价", "看到过氧化氢就写氧化剂", "按二氧化锰作催化剂的分解反应处理"],
     reasons: [
       "氧从 −1 升到 0，失去电子。这个过程中过氧化氢表现还原性。",
@@ -10068,6 +11320,7 @@ const modelDecisions = {
     ],
   },
   'C24-2': {
+    launch: [0, 3, 4],
     labels: ["上清液检验", "氧化后除铁", "滤液离子数", "洗液检验", "多次洗涤残留"],
     prerequisites: ["C11-5", "C03-1", "C21-1"],
     prompt: "过滤后要检验沉淀表面的氯离子有没有洗去，取哪一份样品？",
@@ -10079,20 +11332,22 @@ const modelDecisions = {
     ],
   },
   'C24-3': {
+    launch: [0, 3, 4],
     labels: ["结晶方式", "连续损失", "回流守恒", "水合物析出", "湿晶体回收率"],
     prerequisites: ["C08-2", "C21-1"],
-    prompt: "冷却硫酸铜溶液析出五水硫酸铜，母液饱和。列质量守恒时，母液中的水能沿用原来的质量吗？",
-    choices: ["先扣掉进入晶体的结晶水", "没有蒸发就能直接沿用", "把整个晶体质量从水量中扣除"],
+    prompt: "硫酸铜溶液冷却后析出五水硫酸铜，母液恰好饱和。忽略蒸发，怎样由原有水量求出留在母液中的水量？",
+    choices: ["扣掉进入晶体的结晶水质量", "直接沿用原来的水量", "把整个晶体质量从水量中扣除"],
     reasons: [
-      "每析出一份五水盐，母液同时减少无水盐和水。也可以用母液总质量乘饱和质量分数。",
+      "每析出一摩尔五水硫酸铜，就有五摩尔水进入晶体。也可用母液质量乘母液中水的质量分数，求得剩余水量。",
       "水虽没离开容器，却有一部分从母液进入晶体。",
       "晶体还含无水盐，只有结晶水部分来自溶剂。",
     ],
   },
   'C25-1': {
+    launch: [0, 2, 4],
     labels: ["选择干燥剂", "增重测含量", "吸收装置排序", "前后通气", "相反误差"],
     prerequisites: ["C05-1", "C21-1"],
-    prompt: "有水蒸气的二氧化碳通入称量管，管内试剂两种气体都吸收。如何判断测量偏差？",
+    prompt: "含水蒸气的二氧化碳通入称量管，两种气体都被完全吸收。把增重全部当作二氧化碳的质量，判断误差方向时先做什么？",
     choices: ["先列称量管实际吸收的每一种气体", "只检查二氧化碳反应是否完全", "用进入装置前的气体总体积校正"],
     reasons: [
       "若无其他损失，水的质量也计入增重，换算出的二氧化碳量就会偏大。",
@@ -10101,20 +11356,22 @@ const modelDecisions = {
     ],
   },
   'C25-2': {
+    launch: [0, 3, 4],
     labels: ["电子等量", "尖嘴气泡", "移液与定容", "过氧化氢滴定", "间接滴定与空白"],
     prerequisites: ["C01-4", "C11-4", "C02-5"],
-    prompt: "测定氧化剂时先生成碘，再用硫代硫酸钠滴定。同条件另做了空白，先用哪个体积？",
-    choices: ["样品读数扣掉空白读数", "将样品和空白读数取平均", "把两个读数相加"],
+    prompt: "水样中的氧化剂与碘离子反应，再用硫代硫酸钠标准液滴定生成的碘。同条件下另做空白实验，怎样求待测物对应的标准液体积？",
+    choices: ["样品滴定消耗的体积减去空白滴定消耗的体积", "将两次滴定消耗的体积取平均", "将两次滴定消耗的体积相加"],
     reasons: [
       "空白代表不含待测物时的额外消耗。校正后再按碘与硫代硫酸根的计量关系换算。",
       "空白不是同一样品的平行测定，不能一起求平均。",
-      "背景消耗已经在样品读数中，不能再额外增加一份。",
+      "样品滴定的消耗量已包含背景消耗，再加一次会重复计算。",
     ],
   },
   'C25-3': {
+    launch: [0, 2, 4],
     labels: ["单变量控制", "平均速率比", "排除伴随离子", "氧气与腐蚀", "补充对照组"],
     prerequisites: ["C10-1", "C23-1"],
-    prompt: "甲低温无催化剂，乙高温有催化剂。若只补一组以分别考察两因素，选哪种？",
+    prompt: "甲组在低温下不加催化剂，乙组在高温下加入催化剂，其余条件相同。以下哪组实验能分别与甲、乙比较，考察这两个因素的影响？",
     choices: ["低温，使用与乙相同的催化剂和用量", "取两者中间温度，催化剂用乙的一半", "重复高温有催化剂的乙组"],
     reasons: [
       "新组和甲只差催化剂，和乙只差温度，每次比较只改一个因素。",
@@ -10123,20 +11380,22 @@ const modelDecisions = {
     ],
   },
   'C26-1': {
-    labels: ["位置均摊", "正电荷缺口", "低价转高价", "空位与组成", "氧缺位反推"],
+    launch: [1, 3, 4],
+    labels: ["位置均摊", "正电荷缺口", "三价铁的量", "空位与组成", "氧缺位反推"],
     prerequisites: ["C15-2", "C15-3", "C04-1"],
-    prompt: "某氧化物只有二价和三价铁，氧位全满，铁位有空缺。求三价铁比例，先怎样设一个便于比较的基准？",
-    choices: ["按一摩尔氧计，暂把实际铁都看作二价", "空位也按二价铁计入总正电荷", "直接把铁空位率作为三价铁占比"],
+    prompt: "某铁氧化物中氧离子位置全满，铁的位置有空缺，铁只呈二价或三价。已知铁、氧原子数之比，求三价铁占全部铁的比例，先怎样设基准？",
+    choices: ["以一摩尔氧离子为基准，暂把实际的铁离子都看作二价", "空位也按二价铁计入总正电荷", "直接把铁空位率作为三价铁占比"],
     reasons: [
-      "与两摩尔单位负电荷相比，每少一摩尔单位正电荷，就需一摩尔铁从二价变为三价。",
+      "一摩尔氧离子带两摩尔单位负电荷。每有一摩尔铁离子从二价改按三价计算，就补上一摩尔单位正电荷。最后用三价铁的量除以实际铁总量。",
       "空位没有铁离子，不能贡献正电荷。",
       "缺一个二价铁会少两份正电荷，而且实际铁总数也已变化。",
     ],
   },
   'C26-2': {
+    launch: [1, 3, 4],
     labels: ["压缩后反应商", "平衡组成", "转化率与速率", "温度与移除产物", "非零初始量"],
     prerequisites: ["C10-2", "C10-3", "C10-4"],
-    prompt: "气相反应 CO₂＋H₂ ⇌ CO＋H₂O 已平衡。恒温恒容移走一半水蒸气，第一步怎么改反应商？",
+    prompt: String.raw`气相反应 $\ce{CO2 + H2 <=> CO + H2O}$ 已达平衡。恒温恒容下移走一半水蒸气，重算反应商时先改哪一项？`,
     choices: ["只把水蒸气浓度换成原来的一半", "把四种气体浓度都减半", "把平衡常数也减半"],
     reasons: [
       "移走的一瞬间，其他物质的量和体积都没变。新反应商小于原平衡常数。",
@@ -10145,9 +11404,10 @@ const modelDecisions = {
     ],
   },
   'P01-1': {
-    labels: ["质点条件", "路程与位移", "相对速度", "整列车过桥", "逆流与顺流"],
+    launch: [2, 3, 2],
+    labels: ["质点条件", "路程与位移", "相对速度", "整列车过站台", "步道往返平均速率"],
     prerequisites: [],
-    prompt: "快车从刚追上慢车到完全超过。若以慢车为参考，快车车头要走多远？",
+    prompt: "两车同向直线行驶。快车头刚追上慢车尾，直到快车尾与慢车头平齐。以慢车为参考，快车头要走多远？",
     choices: ["两车长度之和", "只走慢车车长", "两车长度之差"],
     reasons: [
       "车头先越过慢车，再多走一个快车车长，车尾才到慢车头部。",
@@ -10156,6 +11416,7 @@ const modelDecisions = {
     ],
   },
   'P01-2': {
+    launch: [0, 1, 4],
     labels: ["速度与加速度方向", "速度变化量", "中间时刻速度", "图像转向与路程", "矢量相减"],
     prerequisites: ["P01-1"],
     prompt: "一辆车向东行驶，速度从向东 10 m/s 变为向东 6 m/s。判断平均加速度方向，先画哪支箭头？",
@@ -10167,9 +11428,10 @@ const modelDecisions = {
     ],
   },
   'P02-1': {
+    launch: [1, 2, 4],
     labels: ["打点时间", "等时位移差", "光电门测速", "频率与测量误差", "不等时段测速"],
     prerequisites: ["P01-2"],
-    prompt: "纸带上选出相邻的 A、B、C 三个计数点，时间间隔相等。估算打 B 点的速度，先取哪一段？",
+    prompt: "小车做匀变速直线运动。纸带上 A、B、C 是连续三个等时间隔的计数点。要求打 B 点时的速度，哪种算法最合适？",
     choices: ["AC 总位移除以对应总时间", "AB 位移除以一段时间", "BC 和 AB 的位移差除以一段时间"],
     reasons: [
       "B 位于这段时间的正中间，匀变速运动在这段的平均速度就是 B 时刻的速度。",
@@ -10178,9 +11440,10 @@ const modelDecisions = {
     ],
   },
   'P02-2': {
+    launch: [2, 2, 4],
     labels: ["刹停时刻", "反应距离", "追及最小间距", "先后停车", "分段相遇"],
     prerequisites: ["P01-2", "P02-1"],
-    prompt: "两车同向行驶，后车较快，开始减速，前车匀速。若二者始终未碰，车距最小的时刻怎么找？",
+    prompt: "两车在同一直线上同向行驶，前车匀速，较快的后车持续减速至停下。若始终未碰，车距最小的时刻怎么找？",
     choices: ["找后车速度刚降到前车速度的时刻", "找后车刚停止的时刻", "令两车位置坐标相等"],
     reasons: [
       "在此之前后车每秒多跑一段，在此之后前车每秒多跑一段，间距在这里转为增大。",
@@ -10189,6 +11452,7 @@ const modelDecisions = {
     ],
   },
   'P02-3': {
+    launch: [2, 2, 4],
     labels: ["自由落体条件", "末段反推", "竖直抛射正负号", "错时释放", "过窗与最高点"],
     prerequisites: ["P02-1"],
     prompt: "一个小球上升和下落时先后经过同一窗沿，不计阻力。先怎样定位最高点时刻？",
@@ -10196,10 +11460,11 @@ const modelDecisions = {
     reasons: [
       "从窗沿上升到顶点和从顶点落回窗沿，两个过程用时相等。",
       "第一次经过时还在上升，竖直速度尚未减到零。",
-      "只有从窗沿出发且从该时刻计时，这样算才适用。要先扣掉到达窗沿前的时间。",
+      "只有第一次经过窗沿时恰好记作零时刻，才能直接除以二。一般要从第一次经过的时刻起，再加上两次时刻差的一半。",
     ],
   },
   'P03-1': {
+    launch: [0, 3, 3],
     labels: ["作用力与反作用力", "劲度系数", "由载荷反推原长", "恰好离地", "串联弹簧"],
     prerequisites: [],
     prompt: "弹簧竖直向上拉地上的箱子，缓慢增加拉力。要找恰好离地的伸长量，先把哪个量置零？",
@@ -10211,6 +11476,7 @@ const modelDecisions = {
     ],
   },
   'P03-2': {
+    launch: [1, 1, 4],
     labels: ["摩擦方向", "静摩擦大小", "斜向拉力", "斜面静止范围", "双面夹持"],
     prerequisites: ["P03-1"],
     prompt: "用水平力推柜子，柜子还没动。求实际静摩擦力，从哪里开始？",
@@ -10218,21 +11484,23 @@ const modelDecisions = {
     reasons: [
       "静摩擦随推力调整。先求维持静止需要的摩擦力，再看有没有超过上限。",
       "只有恰好要滑动时才取上限。静止也可能离滑动还很远。",
-      "位移为零只说明没有做功。还要有水平力抵消推力。",
+      "静止只说明合力为零。推力已经存在，柜子还需要一个反向的水平力来平衡它。",
     ],
   },
   'P03-3': {
+    launch: [1, 3, 4],
     labels: ["合力取值范围", "对称分力", "等效替代", "拉力随角度变化", "绳结合力"],
     prerequisites: ["P03-1"],
     prompt: "两根绳吊住路灯，一根方向固定，另一根缓慢改变方向。求可调绳拉力最小值，先画什么？",
     choices: ["把重力和两拉力首尾相接成三角形", "把两个拉力标成等长", "把重力分成两个竖直向下的等分力"],
     reasons: [
-      "重力这条边固定，另一条边方向固定。若允许调到垂直，点到直线的距离最短。",
+      "重力边固定，固定绳的张力沿一条射线。若能使两绳垂直，可调绳的张力边就达到最短。若角度受限，还要查可取范围的端点。",
       "两根绳未必对称，也未说明是同一根跨过光滑滑轮的绳。",
       "沿绳的张力有水平分量。只分竖直方向会丢掉水平平衡条件。",
     ],
   },
   'P04-1': {
+    launch: [2, 3, 3],
     labels: ["惯性与合力", "带符号的合力", "由图线求质量", "小车与钩码模型", "变力与摩擦"],
     prerequisites: ["P03-2", "P01-2"],
     prompt: "小车连着悬挂的钩码一起加速。忽略绳和轮的质量及摩擦，怎样判断绳拉力能否近似用钩码重力代替？",
@@ -10240,14 +11508,15 @@ const modelDecisions = {
     reasons: [
       "钩码也在加速，重力与拉力的差提供加速度。加速度远小于重力加速度时才可近似。",
       "两端相等说的是拉力彼此相等，没有说明钩码处于平衡状态。",
-      "绳拉力是整体的内力。整体可求加速度，求拉力还得分开看。",
+      "将小车和钩码各自沿绳运动方向的方程相加，等大的张力项会消去。用它求出加速度后，再单独给钩码列式。",
     ],
   },
   'P04-2': {
+    launch: [0, 3, 3],
     labels: ["超重与失重", "整体求加速度", "隔离求拉力", "秤读数与加速度", "支持力分配"],
     prerequisites: ["P04-1", "P03-1"],
-    prompt: "电梯正向下减速，想判断人站在秤上读数怎样变，第一支箭头画什么？",
-    choices: ["向上的加速度", "向下的加速度", "读数不变，因为人的质量不变"],
+    prompt: "电梯正在向下减速。人随电梯运动，双脚始终站在秤上。要比较秤的示数与人的重力，先画哪支箭头？",
+    choices: ["向上的加速度", "向下的加速度", "人重力不变，直接判示数等于重力"],
     reasons: [
       "人向下运动却在减速，加速度向上，支持力要比重力大。",
       "这是速度的方向。画出稍后更短的向下速度箭头，再看变化量。",
@@ -10255,7 +11524,8 @@ const modelDecisions = {
     ],
   },
   'P04-3': {
-    labels: ["共速后摩擦", "共速时间", "带长与分段", "反向与折返", "未共速离带"],
+    launch: [1, 2, 2],
+    labels: ["共速后摩擦", "共速前对地位移", "带长与分段", "反向与折返", "未共速离带"],
     prerequisites: ["P03-2", "P04-1", "P02-2"],
     prompt: "木箱从左端冲上向右的水平传送带，箱速比带速大。题目问离开时的速度，确定摩擦方向后先比较什么？",
     choices: ["减到带速所需的对地位移和带长", "带面在共速前转过的路程和带长", "箱子相对带面滑过的路程和带长"],
@@ -10266,9 +11536,10 @@ const modelDecisions = {
     ],
   },
   'P04-4': {
+    launch: [0, 1, 3],
     labels: ["静摩擦传递动力", "共同加速上限", "相对加速度", "共速与滑离", "临界外力反推"],
     prerequisites: ["P03-2", "P04-2", "P02-2"],
-    prompt: "木块叠在长板上，板在光滑地面上被水平拉动。问块会不会相对板滑动，怎样起步？",
+    prompt: "水平长板放在光滑地面上，木块叠在板上，两者起初都静止。用水平力拉板，要判断块会不会相对板滑动，怎样起步？",
     choices: ["假设一起加速，求块需要的静摩擦力", "先令块的摩擦力等于板受到的拉力", "只要板开始运动就按滑动摩擦算"],
     reasons: [
       "只有板给块的摩擦力能让块水平加速，将所需值与上限比较就能检验假设。",
@@ -10277,7 +11548,8 @@ const modelDecisions = {
     ],
   },
   'P05-1': {
-    labels: ["最短渡河时间", "到达正对岸", "变流速漂移", "最短航程", "逆风往返"],
+    launch: [0, 1, 2],
+    labels: ["最短渡河时间", "到达正对岸", "变流速漂移", "最小下游漂移", "侧风中往返"],
     prerequisites: ["P01-1", "P01-2"],
     prompt: "小船要尽快到达河对岸，允许顺流漂移。水流平行河岸，船对水速率一定，先看什么？",
     choices: ["垂直河岸的分速度", "相对岸的合速度大小", "沿岸速度能否恰好抵消"],
@@ -10288,10 +11560,11 @@ const modelDecisions = {
     ],
   },
   'P05-2': {
+    launch: [1, 3, 4],
     labels: ["同时落地条件", "由高度求射程", "频闪图反推初速", "斜面落点", "移动目标提前量"],
     prerequisites: ["P05-1", "P02-3"],
-    prompt: "小球从斜坡顶水平飞出，落回同一直斜坡。给定坡角和初速，先给哪两个量建立联系？",
-    choices: ["落点相对抛出点的水平位移和竖直位移", "落地时的水平速度和竖直速度之比等于坡角正切", "把整个初速度沿坡面方向作为匀速运动的速度"],
+    prompt: "小球从斜坡顶朝下坡一侧水平飞出，只受重力，落回同一直斜坡。给定坡角和初速，先给哪两个量建立联系？",
+    choices: ["落点相对抛出点的水平位移和竖直位移", "把落地前竖直分速率与水平分速率之比写成坡角正切", "把整个初速度沿坡面方向作为匀速运动的速度"],
     reasons: [
       "连接两点的直线在斜面上，它的倾角就是坡角。用位移比把分运动联系起来。",
       "坡面连接两位置，速度沿轨迹切线。两条线通常不同。",
@@ -10299,6 +11572,7 @@ const modelDecisions = {
     ],
   },
   'P05-3': {
+    launch: [1, 2, 3],
     labels: ["最高点速度", "同高射程", "高台斜抛", "两球相遇", "速度垂直条件"],
     prerequisites: ["P05-2", "P02-3"],
     prompt: "球从高台斜向上抛出，落到台下地面。求飞行时间，先列哪一个条件？",
@@ -10310,9 +11584,10 @@ const modelDecisions = {
     ],
   },
   'P06-1': {
+    launch: [1, 2, 3],
     labels: ["皮带传动", "向心力倍数", "转盘不滑临界", "倾斜弯道", "圆锥摆半径"],
     prerequisites: ["P04-1", "P03-2"],
-    prompt: "硬币随水平圆盘匀速转动而没有滑动。给硬币画受力图，水平方向画哪些力？",
+    prompt: "一枚小硬币放在水平圆盘上，离转轴一段距离，随盘匀速转动而不打滑。忽略空气阻力。在地面参考系给硬币画受力图，水平方向画哪些力？",
     choices: ["只画指向圆心的静摩擦力", "画静摩擦力，再画一支向心力", "只画沿切线方向的摩擦力"],
     reasons: [
       "接触面上的静摩擦力提供指向圆心的合力，正好改变速度方向。",
@@ -10321,18 +11596,20 @@ const modelDecisions = {
     ],
   },
   'P06-2': {
+    launch: [0, 3, 4],
     labels: ["绳杆约束", "最低点拉力", "拱桥压力", "过顶临界", "顶底力差"],
     prerequisites: ["P06-1", "P08-3"],
-    prompt: "小球拴在轻绳末端做竖直圆周运动。刚好保持绳不松过最高点，先写什么？",
+    prompt: "轻绳一端固定，另一端拴小球做竖直圆周运动，不计空气阻力。小球恰好能保持绳拉直通过最高点，先写什么？",
     choices: ["最高点绳的拉力恰为零", "最高点速率为零", "最高点重力和拉力平衡"],
     reasons: [
       "绳只能拉。临界时重力独自提供所需的向心力，速度仍有下限。",
-      "静止过顶要求有向上的力平衡重力，细绳在此处无法向上推。",
+      "若最高点速率为零，所需向心力也为零，必须有向上的力平衡重力。轻绳不能向上推球。",
       "最高点时这两个力都指向下方，不能互相平衡。",
     ],
   },
   'P07-1': {
-    labels: ["引力加速度", "高度换轨道半径", "反推星体质量", "周期与密度", "同密度星体比较"],
+    launch: [1, 1, 2],
+    labels: ["引力加速度", "高度换轨道半径", "近地周期与密度比", "由高轨周期求密度", "同密度星体比较"],
     prerequisites: ["P06-1"],
     prompt: "卫星在距星球表面一个星球半径的高度做圆周运动。引力公式中距离取多少？",
     choices: ["从星球中心到卫星，共两个星球半径", "只取离地高度", "只取星球自身半径"],
@@ -10343,6 +11620,7 @@ const modelDecisions = {
     ],
   },
   'P07-2': {
+    launch: [1, 2, 3],
     labels: ["同步卫星条件", "周期比", "变轨前后加速度", "椭圆转移时间", "追及与会合"],
     prerequisites: ["P07-1", "P08-3"],
     prompt: "圆轨道上的卫星瞬时向前加速进入椭圆轨道，忽略喷气时长。要比较点火前和关机后瞬间的引力加速度，先比较什么？",
@@ -10354,6 +11632,7 @@ const modelDecisions = {
     ],
   },
   'P08-1': {
+    launch: [1, 2, 3],
     labels: ["做功条件", "瞬时功率", "恒功率加速度", "启动分段", "效率与时间"],
     prerequisites: ["P04-1"],
     prompt: "机车从静止开始先匀加速，再保持额定功率，阻力恒定。起始阶段先求什么？",
@@ -10365,6 +11644,7 @@ const modelDecisions = {
     ],
   },
   'P08-2': {
+    launch: [2, 2, 3],
     labels: ["合功与动能", "初末动能差", "力位移图面积", "分段功与停点", "缓冲平均阻力"],
     prerequisites: ["P04-1", "P01-2"],
     prompt: "物体沿正向直线移动，已给合力随位置变化的图。想知道速度大小，先从图中提取什么？",
@@ -10376,7 +11656,8 @@ const modelDecisions = {
     ],
   },
   'P08-3': {
-    labels: ["验证所需独立量", "光滑轨道", "实验能量损失", "弹性势能转化", "异轨同高度"],
+    launch: [0, 2, 4],
+    labels: ["验证所需独立量", "光滑轨道", "实测能量差", "弹性势能转化", "异轨同高度"],
     prerequisites: ["P08-2", "P02-1"],
     prompt: "用重物自由下落的纸带验证机械能守恒。下落高度已经量出，速度从哪里来？",
     choices: ["取该点前后相邻点的位置和打点时间", "把下落高度代入机械能守恒式", "用总下落高度除以总下落时间"],
@@ -10387,9 +11668,10 @@ const modelDecisions = {
     ],
   },
   'P08-4': {
+    launch: [1, 1, 3],
     labels: ["摩擦力对单体做功", "相对滑动路程", "电动机能量分配", "反向滑动", "板块能量损失"],
     prerequisites: ["P08-2", "P04-3"],
-    prompt: "一只箱子和水平带面同向运动，箱子一直比带面慢。求接触处发热量，应当先找哪段距离？",
+    prompt: "一只箱子在水平匀速传送带上只靠恒定的摩擦力加速，始终同向且比带面慢。求接触处发热量，先找哪段距离？",
     choices: ["在这段时间内带面比箱子多走的路程", "箱子相对地面走过的路程", "带面相对地面走过的路程"],
     reasons: [
       "发热与相对滑动路程成正比，两者同向且没有交换快慢时可相减。",
@@ -10398,6 +11680,7 @@ const modelDecisions = {
     ],
   },
   'P09-1': {
+    launch: [0, 3, 3],
     labels: ["感应电荷分布", "元电荷计数", "多次接触分电", "接地顺序", "验电器电荷转移"],
     prerequisites: [],
     prompt: "带正电的棒靠近接地的中性金属球，未接触。判断断开接地再移走棒后球的电性，第一步画谁的移动？",
@@ -10409,9 +11692,10 @@ const modelDecisions = {
     ],
   },
   'P09-2': {
+    launch: [2, 2, 3],
     labels: ["库仑力比例", "电荷正负与力", "接触后相互作用", "带电小球平衡", "竖直临界条件"],
     prerequisites: ["P09-1", "P03-3"],
-    prompt: "两相同金属小球分别带 +6 nC 和 −2 nC，接触后分开至可看作点电荷。先处理哪个量？",
+    prompt: "两个完全相同的金属小球分别带 +6 nC 和 −2 nC，系统与外界绝缘且不受外电场影响。两球接触后分开至可看作点电荷。求相互作用力，先处理哪个量？",
     choices: ["把总电荷按正负相加后平分", "把两个电荷量的绝对值相加再平分", "直接把原来的电荷量代入库仑定律"],
     reasons: [
       "系统电荷守恒。两球完全相同且无外场影响时，最终平分净电荷。",
@@ -10420,6 +11704,7 @@ const modelDecisions = {
     ],
   },
   'P09-3': {
+    launch: [2, 3, 4],
     labels: ["场强与力方向", "矢量叠加", "同号零场点", "异号零场点", "对称消场"],
     prerequisites: ["P09-2"],
     prompt: "左侧固定 +4Q，右侧固定 −Q。找连线上的合场强为零处，先排除哪一区域？",
@@ -10431,6 +11716,7 @@ const modelDecisions = {
     ],
   },
   'P10-1': {
+    launch: [0, 1, 4],
     labels: ["电势与电势能", "电场功符号", "电势梯度", "电势图与折返", "由动能反推电势差"],
     prerequisites: ["P09-3", "P08-2"],
     prompt: "负电荷从 A 移到电势更高的 B。判断电场力做功正负，先写哪一式？",
@@ -10442,7 +11728,8 @@ const modelDecisions = {
     ],
   },
   'P10-2': {
-    labels: ["电容器接电源", "断开后电压", "带电液滴平衡", "变距后重新接通", "介质与几何变化"],
+    launch: [1, 1, 3],
+    labels: ["电容器接电源", "断开后电压", "带电液滴平衡", "变距后重新接通", "正对面积与电荷量"],
     prerequisites: ["P10-1"],
     prompt: "给平行板电容器充电后断开电源，极板绝缘。拉大板间距时先固定哪个量？",
     choices: ["极板所带电荷量", "板间电压", "电容"],
@@ -10453,9 +11740,10 @@ const modelDecisions = {
     ],
   },
   'P10-3': {
+    launch: [1, 3, 3],
     labels: ["加速电压与动能", "板间运动时间", "比荷消去", "撞板与屏上偏移", "双电压联动"],
     prerequisites: ["P10-1", "P05-2", "P08-2"],
-    prompt: "粒子从两板中线平行射入匀强偏转电场。题目求屏上落点，忽略重力，画出板内轨迹后先核对什么？",
+    prompt: "带电粒子沿两平行板中线平行于极板射入匀强电场，板外无场，忽略重力和边缘效应。求屏上落点，画出板内轨迹后先核对什么？",
     choices: ["按飞到板末端的时间算偏移，和半个板距比较", "只看出口时速度是否水平", "把板内和板外都按同一个加速度算"],
     reasons: [
       "如果粒子提前撞板，后面的无场飞行段就不存在。",
@@ -10464,6 +11752,7 @@ const modelDecisions = {
     ],
   },
   'P11-1': {
+    launch: [1, 1, 4],
     labels: ["电流方向", "电阻与截面积", "漂移速率", "电阻长度图像", "体积不变的拉伸"],
     prerequisites: [],
     prompt: "金属丝均匀拉长，体积和电阻率不变。比较前后电阻，先消去哪一个几何量？",
@@ -10475,17 +11764,19 @@ const modelDecisions = {
     ],
   },
   'P11-2': {
+    launch: [0, 3, 4],
     labels: ["并联支路分流", "等效电阻", "改装电压表", "改装电流表", "反推表头参数"],
     prerequisites: ["P11-1"],
-    prompt: "小量程表头要改成大量程电流表，先确定新电阻承担什么任务？",
+    prompt: "要让原电流表头的量程扩大到原来的 10 倍，附加电阻应承担什么任务？",
     choices: ["并联分流，让表头电流不超过满偏电流", "串联分压，让总电流大于表头电流", "让并联电阻也只通过满偏电流"],
     reasons: [
       "先由表头满偏求端电压，再用余下电流求并联电阻。",
       "串联支路各处电流相等，无法让多出的电流绕过表头。",
-      "这样量程只能扩大到两倍，所需分流应看目标量程与满偏电流之差。",
+      "若分流支路也只通过一份满偏电流，总电流只能达到两份。要达到十份，分流支路应承担余下的九份。",
     ],
   },
   'P11-3': {
+    launch: [2, 2, 3],
     labels: ["欧姆表倍率", "内接电流表", "外接分流修正", "判断系统误差", "两接法联测"],
     prerequisites: ["P11-2"],
     prompt: "电压表只跨在待测电阻两端，电流表在两条支路的公共干路上。修正测量值先查哪一项？",
@@ -10497,9 +11788,10 @@ const modelDecisions = {
     ],
   },
   'P12-1': {
-    labels: ["非纯电阻电路", "电能单位", "机械输出功率", "发热与效率", "提水耗电"],
+    launch: [0, 2, 3],
+    labels: ["非纯电阻电路", "电能单位", "电动机效率", "发热与效率", "提水损耗功率"],
     prerequisites: ["P11-1", "P08-1"],
-    prompt: "直流电动机正在转动，已知端电压、电流和线圈电阻。忽略其他损耗，怎样求机械功率？",
+    prompt: "直流电动机带负载稳定匀速转动，已知端电压、电流和线圈电阻。忽略线圈发热以外的损耗，怎样求输出机械功率？",
     choices: ["输入功率减去线圈热功率", "直接用 UI", "直接用 U²/r"],
     reasons: [
       "用 UI 算每秒输入的电能，用 I²r 算每秒发热，两者之差用于机械输出。",
@@ -10508,6 +11800,7 @@ const modelDecisions = {
     ],
   },
   'P12-2': {
+    launch: [0, 1, 3],
     labels: ["路端电压", "闭合回路电流", "最大输出功率", "给定功率的双解", "等功率求内阻"],
     prerequisites: ["P11-2", "P12-1"],
     prompt: "有内阻的电池接一只电阻，再并联一只电阻。判断路端电压怎样变化，先追踪什么？",
@@ -10515,11 +11808,12 @@ const modelDecisions = {
     reasons: [
       "外阻减小使干路电流增大，内阻分担的电压增大，路端电压就会降低。",
       "阻值没变也可能流过不同电流，它两端的电压需要重新求。",
-      "内阻会分走一部分电压，电源有电流时不可忽略。",
+      "电池有正内阻，供电时路端电压等于电动势减去内阻上的电压。外电路改变后，内阻上的电压也可能改变。",
     ],
   },
   'P12-3': {
-    labels: ["起始保护", "测电动势与内阻", "负载线交点", "电压表分流", "坐标轴互换"],
+    launch: [1, 4, 4],
+    labels: ["起始保护", "拟合直线求内阻", "负载线交点", "电压表分流", "坐标轴互换"],
     prerequisites: ["P12-2", "P11-3"],
     prompt: "测电池参数，图上横轴是路端电压 U，纵轴是电流 I。求内阻先写哪种形式？",
     choices: ["$I=E/r-U/r$", "把斜率的绝对值直接当成内阻", "取图上任一点的 U/I"],
@@ -10530,6 +11824,7 @@ const modelDecisions = {
     ],
   },
   'P13-1': {
+    launch: [1, 1, 2],
     labels: ["通电导线磁场", "面积投影", "穿越磁区", "磁铁与线圈", "反向磁通相消"],
     prerequisites: [],
     prompt: "匀强磁场和线圈平面成 30°，计算穿过单匝线圈的磁通量大小，先标哪个角？",
@@ -10541,9 +11836,10 @@ const modelDecisions = {
     ],
   },
   'P13-2': {
+    launch: [2, 2, 3],
     labels: ["波长与频率", "单位换算", "光子流与功率", "效率与光子数", "脉冲能量"],
     prerequisites: [],
-    prompt: "两束单色光功率相同，波长不同。比较每秒发出的光子数，先比较什么？",
+    prompt: "真空中两束单色光的功率相同，波长不同。比较每秒发出的光子数，先比较什么？",
     choices: ["一个光子的能量", "只看总功率是否相等", "比较两束光在真空中的传播速率"],
     reasons: [
       "光子能量为 $hc/\\lambda$，用每秒总能量除以它，才是每秒的光子数。",
@@ -10552,17 +11848,19 @@ const modelDecisions = {
     ],
   },
   'P14-1': {
+    launch: [1, 3, 4],
     labels: ["冲量与缓冲", "动量正负", "力时间图面积", "反弹与平均力", "连续水流"],
     prerequisites: ["P01-2", "P04-1"],
-    prompt: "篮球竖直落地再反弹，已给触地前和离地后的速率。求地面的平均作用力，第一步写什么？",
+    prompt: "篮球竖直落地再反弹，已知质量、接触时间和触地前后的速率，忽略空气阻力。求地面对球的平均作用力，第一步写什么？",
     choices: ["选向上为正，给触地前的速度加负号", "用反弹速率减下落速率", "令地面的冲量等于动量变化量"],
     reasons: [
       "反弹前后方向相反。算出动量变化量后，地面作用力和重力的冲量都要计入。",
       "同向运动才能这样直接相减。反弹后即使速率相等，动量也改变了。",
-      "先列合力冲量。若接触时间较长或题目要求精确计算，还需要计入重力冲量。",
+      "动量变化量等于所有外力冲量的和。向上取正，重力的冲量要带负号，地面的冲量还要补上这一项的大小。",
     ],
   },
   'P14-2': {
+    launch: [1, 1, 3],
     labels: ["守恒方向", "粘合后速度", "落点验证", "弹性碰撞方程", "水平动量分量"],
     prerequisites: ["P14-1", "P08-2"],
     prompt: "两滑块在光滑水平面上相撞后粘在一起。怎样确定共同速度？",
@@ -10574,9 +11872,10 @@ const modelDecisions = {
     ],
   },
   'P14-3': {
-    labels: ["反冲方向", "发射速度", "人船相对位移", "相对速度换算", "多人位移"],
+    launch: [1, 2, 4],
+    labels: ["反冲方向", "发射速度", "人船相对位移", "相对速度换算", "冰面相遇位置"],
     prerequisites: ["P14-2", "P01-1"],
-    prompt: "人从静止小船的船尾走到船头，忽略水的阻力。已知船长，先分清哪个位移？",
+    prompt: "人在静止的小船上从船尾走到船头，忽略水平外力，船不转动。已知船长，先分清哪个位移？",
     choices: ["船长是人相对船的位移", "船长是人相对岸的位移", "船长是船相对岸的位移"],
     reasons: [
       "船也向后移。把人和船对岸的位移带符号相减，结果才等于船长。",
@@ -10585,6 +11884,7 @@ const modelDecisions = {
     ],
   },
   'P15-1': {
+    launch: [0, 3, 4],
     labels: ["回复力方向", "周期与角频率", "振幅与能量", "碰撞后振动", "由速率反算振幅"],
     prerequisites: ["P04-1", "P08-3"],
     prompt: "水平弹簧振子在平衡位置左侧，正向右运动。判断此时快慢怎样变化，先标出什么？",
@@ -10596,10 +11896,11 @@ const modelDecisions = {
     ],
   },
   'P15-2': {
+    launch: [0, 1, 3],
     labels: ["整周期计时", "摆长与周期", "受迫振动频率", "有效摆长与斜率", "电梯中的摆"],
     prerequisites: ["P15-1", "P04-2"],
-    prompt: "从小球向右经过最低点开始计时。要测一个完整周期，计到哪次经过最低点？",
-    choices: ["下次向右经过时", "紧接着的第一次向左经过时", "第一次到右端再回到最低点前的最高处"],
+    prompt: "单摆从向右经过最低点时开始计时。要测一个完整周期，应在哪一刻停止计时？",
+    choices: ["下次向右经过时", "紧接着的第一次向左经过时", "第一次到达右侧最高点时"],
     reasons: [
       "一个周期后位置和速度都回到原状态。中间还会有一次向左经过。",
       "位置恢复了，运动方向相反，这只走了半个周期。",
@@ -10607,20 +11908,22 @@ const modelDecisions = {
     ],
   },
   'P16-1': {
-    labels: ["质点起振方向", "波速关系", "相位差", "波前到达", "首次到峰"],
+    launch: [0, 3, 4],
+    labels: ["由波形判振动方向", "波速关系", "相位差", "波前到达", "首次到峰"],
     prerequisites: ["P15-1"],
     prompt: "一列横波向右传播。看某点下一瞬间向上还是向下振动，先看哪里？",
     choices: ["看紧挨着它左边的波形", "看右边的波形", "看这个点此刻在横轴上方还是下方"],
     reasons: [
       "右传时，稍左处的振动状态稍后传到该点。把整条曲线向右平移一点即可看出。",
       "从右边传来的状态对应向左传播的波。",
-      "位置的正负能判断回复力方向，不能唯一判断速度方向。",
+      "同一高度的质点可以正在上升，也可以正在下降。要比较下一瞬间的高度，先查波从哪边传来。",
     ],
   },
   'P16-2': {
+    launch: [0, 2, 4],
     labels: ["整波长多解", "传播方向", "波速范围", "质点速度判波向", "周期数筛选"],
     prerequisites: ["P16-1"],
-    prompt: "相隔一小段时间的两张波形图，第二张看似向右平移了 1 m。已知波向右传播，先写怎样的可能位移？",
+    prompt: "简谐波向右传播。两张波形图之间，使第一张与第二张重合的最小右移量为 1 m，小于波长。先写出怎样的可能传播距离？",
     choices: ["$1\\,\\mathrm m+n\\lambda$，n 为非负整数", "只取 1 m", "每次再加半个波长"],
     reasons: [
       "每多平移一个完整波长，波形仍和第二张图重合。再用时间和速度范围筛选。",
@@ -10629,28 +11932,31 @@ const modelDecisions = {
     ],
   },
   'P16-3': {
+    launch: [2, 2, 4],
     labels: ["多普勒效应", "介质切换", "路程差", "振动叠加", "首次相消"],
     prerequisites: ["P16-1"],
-    prompt: "两个同频同相声源发出声波，判断某处是加强还是减弱，先从平面图量什么？",
+    prompt: "均匀介质中，两个同频同相声源发出声波，忽略反射。判断某处是加强还是减弱，先从平面图量什么？",
     choices: ["该处到两个声源的距离之差的绝对值", "两声源间的距离", "该处到两声源的距离之和"],
     reasons: [
-      "传播同样一个波长相位相差一周。用路程差和波长比较即可。",
+      "两列波每多走一个波长，相位就相差一个整周期。把路程差与波长比较，整数倍对应加强，奇数个半波长对应减弱。",
       "声源间距固定，听众走动时听到的强弱仍会不同。",
       "同相波到达时取决于两条路谁多走了多少，等距离处都同相。",
     ],
   },
   'P17-1': {
-    labels: ["折射中的频率", "折射率", "全反射判别", "出射范围", "多层界面"],
+    launch: [1, 2, 3],
+    labels: ["折射中的频率", "折射率", "相邻两界面折射", "出射范围", "多层界面"],
     prerequisites: ["P16-1"],
     prompt: "光线从玻璃射向空气，图上给了光线与界面的夹角。判断是否有折射光，先画什么？",
     choices: ["在入射点作法线，标玻璃内的入射角", "把光线与界面的夹角直接和临界角比较", "先延长入射线，默认穿出玻璃"],
     reasons: [
-      "先确定由光密介质射向光疏介质，再把与法线的夹角同临界角比较。",
+      "先确认光从光密介质射向光疏介质。入射角等于临界角时，折射角为直角。入射角超过临界角才发生全反射。",
       "图中给的角和入射角互为余角。",
       "可能发生全反射，需要先核对介质和入射角。",
     ],
   },
   'P17-2': {
+    launch: [1, 2, 3],
     labels: ["偏振片方向", "条纹间隔数", "波长测量", "双波长重合", "介质中的条纹"],
     prerequisites: ["P16-3"],
     prompt: "双缝实验中量得第 2 条亮纹中心到第 8 条亮纹中心的距离，先除以几？",
@@ -10662,6 +11968,7 @@ const modelDecisions = {
     ],
   },
   'P18-1': {
+    launch: [1, 2, 3],
     labels: ["安培力方向", "夹角与力", "有效长度", "斜面导轨", "磁体反作用"],
     prerequisites: ["P13-1", "P03-3"],
     prompt: "弯导线处在匀强磁场中，导线平面垂直磁场。求整段所受安培力，先画哪段有效长度？",
@@ -10673,6 +11980,7 @@ const modelDecisions = {
     ],
   },
   'P18-2': {
+    launch: [2, 3, 4],
     labels: ["电性与偏转", "半径与比荷", "半圆直径", "有界磁场首次出界", "弦长与圆心角"],
     prerequisites: ["P06-1", "P13-1", "P04-1"],
     prompt: "带电粒子垂直射入匀强磁场，已画出入射速度和出射点。要补出圆弧，哪组辅助线能确定圆心？",
@@ -10684,9 +11992,10 @@ const modelDecisions = {
     ],
   },
   'P18-3': {
+    launch: [0, 1, 2],
     labels: ["选速器电性", "无偏转条件", "质谱半径", "回旋加速周期", "两磁区衔接"],
     prerequisites: ["P18-2", "P10-3"],
-    prompt: "粒子在正交电磁场中沿垂直两场的方向匀速直线通过，随后单独进入偏转磁场。先在哪一段求速率？",
+    prompt: "忽略重力的带电粒子在正交电磁场中沿垂直两场的方向匀速直线通过，随后垂直进入单一偏转磁场。先在哪一段求速率？",
     choices: ["选速段，用电场力与磁场力平衡", "选速段，令磁场力单独提供向心力", "偏转段，令磁场力做功改变动能"],
     reasons: [
       "直线匀速通过时两力抵消，先求共同速率，再把它带入下一段的半径公式。",
@@ -10695,9 +12004,10 @@ const modelDecisions = {
     ],
   },
   'P19-1': {
+    launch: [0, 2, 3],
     labels: ["感应方向", "磁通变化率", "磁场反向", "分段电流", "总感应电量"],
     prerequisites: ["P13-1", "P11-2"],
-    prompt: "线圈里向纸内的磁场正在减弱。判断感应电流方向，先画哪支箭头？",
+    prompt: "纸面内的闭合线圈固定不动，垂直纸面向里的匀强磁场正在减弱。忽略自感。判断感应电流方向，先画哪支箭头？",
     choices: ["画向纸内的感应磁场", "画向纸外的感应磁场", "磁场方向不变，不画感应磁场"],
     reasons: [
       "向内的磁通量正在减少，感应效果要阻碍这种减少。再用右手螺旋定则绕出电流。",
@@ -10706,7 +12016,8 @@ const modelDecisions = {
     ],
   },
   'P19-2': {
-    labels: ["电动势与闭合条件", "切割电动势", "回路与安培力", "收尾速度", "进场外力功"],
+    launch: [0, 1, 2],
+    labels: ["电动势与闭合条件", "动生电流与安培力", "外接电阻发热", "极限速度与瞬时加速度", "进场外力功"],
     prerequisites: ["P19-1", "P18-1", "P12-2"],
     prompt: "金属棒垂直切割匀强磁场，导轨远端开关断开。判断是否有持续的磁阻力，先检查什么？",
     choices: ["棒、导轨和负载能否形成闭合通路", "只检查棒的速度是否为零", "把棒电阻代入公式直接求电流"],
@@ -10717,17 +12028,19 @@ const modelDecisions = {
     ],
   },
   'P19-3': {
+    launch: [0, 3, 4],
     labels: ["互感条件", "自感变化率", "涡流制动", "断电瞬间", "导体开缝"],
     prerequisites: ["P19-1", "P12-2"],
-    prompt: "线圈和灯泡并联接在电源上。突然断开电源，线圈与灯仍构成闭合回路。先保留哪个方向？",
+    prompt: "线圈和灯泡并联接在直流电源上，电流已稳定。突然断开电源，线圈与灯仍构成闭合回路。先保留哪条支路的电流方向？",
     choices: ["线圈支路中原来的电流方向", "灯泡原来的电流方向", "把两支路电流同时置零"],
     reasons: [
       "自感阻碍电流突变。沿原线圈电流方向绕回灯泡，可以判断灯中瞬间的电流方向。",
-      "断电后灯成为线圈电流返回的支路，流经它的方向可能反转。",
+      "开关断开前，两支路电流从同一端进入。断开后线圈电流要从灯泡支路返回，灯泡中的电流反向。",
       "电源断开，但线圈中储存的磁场能仍可通过灯释放。",
     ],
   },
   'P20-1': {
+    launch: [2, 4, 4],
     labels: ["中性面状态", "角频率读图", "峰值与有效值", "正负电量", "非正弦波发热"],
     prerequisites: ["P19-1", "P12-1"],
     prompt: "一个周期内电流先为正再为负，波形由两段矩形组成。求有效值，先写什么？",
@@ -10735,13 +12048,14 @@ const modelDecisions = {
     reasons: [
       "有效值按相同时间、相同电阻、发热相同定义。每段都要平方后按时长累加。",
       "正负能抵消的是净电量，发热不会抵消。",
-      "这是正弦式交流的关系，题中的波形不满足。",
+      "峰值除以根号二可用于正弦式交流。两段矩形波的幅值和时长都可能不同，不能直接套用。",
     ],
   },
   'P20-2': {
+    launch: [2, 2, 3],
     labels: ["负载反推原线圈", "匝数比", "线路损耗", "升降压衔接", "等效输入电阻"],
     prerequisites: ["P20-1", "P12-1"],
-    prompt: "电站以给定功率通过升压变压器远距离输电，线路有电阻。求线上发热，先算什么？",
+    prompt: "电站经理想升压变压器远距离输电，已知送出功率和升压后的电压有效值。线路与负载均视为纯电阻。求输电线发热功率，先算什么？",
     choices: ["用送出功率除以升压后的输电电压求线路电流", "把输电电压直接除以线路电阻", "把发电机电流直接当作线路电流"],
     reasons: [
       "在题设纯电阻、理想变压器模型下，输电电流决定线路的 I²R 损耗。",
@@ -10750,6 +12064,7 @@ const modelDecisions = {
     ],
   },
   'P21-1': {
+    launch: [0, 2, 3],
     labels: ["四分之一周期", "参数与周期", "电磁能转换", "能量占比", "由能量峰求周期"],
     prerequisites: ["P10-2", "P19-3"],
     prompt: "理想 LC 回路电容器刚充满时开始放电。问第一次电流最大时的电容器电压，从哪里判断？",
@@ -10761,6 +12076,7 @@ const modelDecisions = {
     ],
   },
   'P21-2': {
+    launch: [1, 1, 4],
     labels: ["调谐与解调", "往返测距", "谐振波长", "脉冲宽度", "共同延迟消除"],
     prerequisites: ["P21-1", "P13-2"],
     prompt: "雷达两次测同一方向上目标的距离，接收都有相同延迟。求两次距离之差，怎样处理时间？",
@@ -10772,9 +12088,10 @@ const modelDecisions = {
     ],
   },
   'P22-1': {
-    labels: ["零点修正", "标定斜率", "反推载荷", "遮光测速", "液压反推水深"],
+    launch: [0, 1, 2],
+    labels: ["零点修正", "标定斜率", "由压力反推加速度", "遮光测速", "液压反推水深"],
     prerequisites: ["P01-2"],
-    prompt: "力传感器在不受力时输出 0.50 V。标定图线为直线，求未知力，先怎样处理读数？",
+    prompt: "力传感器空载输出 0.50 V。在标定范围内，输出电压随力增大而线性升高。要从读数反推未知力，先怎样处理？",
     choices: ["从电压读数中减去空载值", "读数直接除以标定斜率", "给所有电压再加上 0.50 V"],
     reasons: [
       "传感器有零点偏置，只有多出的电压才与力成正比。",
@@ -10783,9 +12100,10 @@ const modelDecisions = {
     ],
   },
   'P22-2': {
+    launch: [0, 1, 2],
     labels: ["分压变化", "光敏电阻", "热敏阈值", "控制区间", "压力报警"],
     prerequisites: ["P22-1", "P11-2"],
-    prompt: "热敏电阻和定值电阻串联在恒压电源上。温度升高，热敏电阻变小。判断报警器输入电压怎样变，先查什么？",
+    prompt: "热敏电阻和定值电阻串联在恒压电源上，报警器输入端不分流。温度升高，热敏电阻变小。判断报警器输入电压怎样变，先查什么？",
     choices: ["报警器的取样端接在哪个电阻两端", "总电流增加就判输入电压升高", "电源电压不变就判输入电压不变"],
     reasons: [
       "两段电压之和固定。定值电阻分压增加，热敏电阻分压减小。",
@@ -10794,6 +12112,7 @@ const modelDecisions = {
     ],
   },
   'P23-1': {
+    launch: [0, 0, 4],
     labels: ["布朗运动", "平动动能与温度", "分子势能差", "引力与斥力", "颗粒大小与温度"],
     prerequisites: [],
     prompt: "显微镜中小颗粒比大颗粒的无规则运动更明显。判断液体中分子运动情况，先分清什么？",
@@ -10805,9 +12124,10 @@ const modelDecisions = {
     ],
   },
   'P23-2': {
+    launch: [0, 1, 2],
     labels: ["面积误差", "纯油酸体积", "网格估面积", "摩尔体积估算", "多滴对比"],
     prerequisites: ["P23-1"],
-    prompt: "一滴稀油酸溶液在水面铺成膜。用体积除以面积估算分子直径，分子上该用哪个体积？",
+    prompt: "一滴稀油酸溶液在水面铺成单分子层。用体积除以面积估算油酸分子直径，应该代入哪个体积？",
     choices: ["一滴溶液中纯油酸的体积", "整滴溶液的体积", "配制时量取的全部油酸体积"],
     reasons: [
       "先求单滴溶液体积，再按体积分数求其中油酸的体积。",
@@ -10816,7 +12136,8 @@ const modelDecisions = {
     ],
   },
   'P24-1': {
-    labels: ["压强的微观解释", "绝对压强", "液柱封气", "气体量变化", "真空罐连通"],
+    launch: [1, 1, 2],
+    labels: ["压强的微观解释", "绝对压强", "气泡上升变容", "气体量变化", "真空罐连通"],
     prerequisites: ["P23-1"],
     prompt: "密闭容器上的压力表显示 50 kPa，表压以大气为零。等容升温前，怎样把它代入状态方程？",
     choices: ["先加当地大气压，再用热力学温度", "直接代入表压", "用大气压减表压"],
@@ -10827,9 +12148,10 @@ const modelDecisions = {
     ],
   },
   'P24-2': {
-    labels: ["活塞受力", "附加载荷", "刚触限位", "活塞运动分段", "降温遇支架"],
+    launch: [2, 3, 3],
+    labels: ["活塞受力", "活塞自重与压强差", "刚触限位", "活塞运动分段", "降温遇支架"],
     prerequisites: ["P24-1", "P03-3"],
-    prompt: "竖直汽缸内的气体受热，活塞缓慢上升后碰到挡板。继续加热，怎样把过程分开？",
+    prompt: "竖直汽缸内，一定量理想气体受热，无摩擦活塞在恒定外界载荷下缓慢上升，直到顶住固定挡板。继续加热，怎样把过程分开？",
     choices: ["以刚碰到挡板为界，先等压后等容", "全程等压，活塞质量没有变", "全程等容，汽缸壁是刚性的"],
     reasons: [
       "自由滑动时外界载荷固定，挡板限制后活塞不再移动，体积锁定，压强可增大。",
@@ -10838,6 +12160,7 @@ const modelDecisions = {
     ],
   },
   'P24-3': {
+    launch: [2, 3, 4],
     labels: ["晶体各向异性", "润湿与弯月面", "双面液膜", "杆与膜平衡", "圆形接触线"],
     prerequisites: [],
     prompt: "水平细杆被竖直肥皂膜向上拉。给出表面张力系数和杆长，先检查什么？",
@@ -10849,6 +12172,7 @@ const modelDecisions = {
     ],
   },
   'P25-1': {
+    launch: [1, 1, 3],
     labels: ["绝热做功", "内能变化符号", "气体膨胀功", "多过程热量", "搅拌做功"],
     prerequisites: ["P24-1", "P08-2"],
     prompt: "气体放出热量的同时被活塞压缩。若使用 $\\Delta U=Q+W$，先怎样给两项定号？",
@@ -10860,7 +12184,8 @@ const modelDecisions = {
     ],
   },
   'P25-2': {
-    labels: ["第二定律", "热机效率", "制冷能量账本", "循环净功", "热泵供热"],
+    launch: [1, 3, 3],
+    labels: ["第二定律", "热机效率", "冰箱放热与净得热", "循环净功", "热泵供热"],
     prerequisites: ["P25-1"],
     prompt: "热机走完一个循环，给出了各段吸热和放热。求效率的分母用什么？",
     choices: ["各吸热阶段从外界吸收的热量之和", "吸热减放热", "各段热量绝对值之和"],
@@ -10871,9 +12196,10 @@ const modelDecisions = {
     ],
   },
   'P26-1': {
+    launch: [1, 2, 3],
     labels: ["散射证据", "能级差", "谱线计数", "吸收跃迁", "电离能"],
     prerequisites: [],
-    prompt: "大量氢原子处在第 4 能级，问可能辐射多少种不同频率的光。先画什么？",
+    prompt: "大量氢原子处在第 4 能级，忽略跃迁选择定则。问向低能级跃迁时可能辐射多少种不同频率的光。先画什么？",
     choices: ["从第 4 能级向下的各级和所有可能的向下箭头", "只画从第 4 能级直接向下的箭头", "只画一条依次下降的路线"],
     reasons: [
       "有些原子会先到中间能级，再继续跃迁。数能量差不同的箭头。",
@@ -10882,7 +12208,8 @@ const modelDecisions = {
     ],
   },
   'P26-2': {
-    labels: ["光强与饱和电流", "逸出功", "遏止电压", "频率图线斜率", "变频后能量"],
+    launch: [0, 0, 4],
+    labels: ["光强与饱和电流", "光子能量与遏止电压", "光电子加速", "频率图线斜率", "变频后能量"],
     prerequisites: ["P13-2", "P10-1"],
     prompt: "用同一种金属，入射光频率不变且超过极限频率，只把光强调大。判断遏止电压，先确认什么？",
     choices: ["单个光子的能量有没有变化", "只看每秒逸出的电子数", "假定光强增加会降低逸出功"],
@@ -10893,6 +12220,7 @@ const modelDecisions = {
     ],
   },
   'P26-3': {
+    launch: [1, 3, 4],
     labels: ["单粒子与干涉", "动量和波长", "加速电压", "不同质量粒子", "中子动能比"],
     prerequisites: ["P10-3", "P14-1"],
     prompt: "两个非相对论粒子质量不同，动能相同。要比较物质波波长，先把动能换成什么？",
@@ -10904,9 +12232,10 @@ const modelDecisions = {
     ],
   },
   'P27-1': {
+    launch: [1, 3, 4],
     labels: ["电荷数守恒", "半衰期", "衰变链次数", "本底修正", "母子核计数"],
     prerequisites: [],
-    prompt: "放射源的两次计数率之比不是二的整数次幂，另测得稳定的本底计数率。求半衰期前先做什么？",
+    prompt: "同一放射源在相同探测条件下测得两次总计数率，还测得稳定的本底计数率。根据两次测量的时间间隔估计半衰期，先做什么？",
     choices: ["两次读数分别减去本底再求比", "直接求两次读数之比", "只在第二次读数中扣除本底"],
     reasons: [
       "半衰期规律适用于放射源自身的计数率，本底在两次读数中各贡献一份。",
@@ -10915,9 +12244,10 @@ const modelDecisions = {
     ],
   },
   'P27-2': {
+    launch: [0, 2, 4],
     labels: ["比结合能与放能", "质量亏损", "总结合能变化", "反冲能量分配", "拆核吸能"],
     prerequisites: ["P14-2", "P27-1"],
-    prompt: "给出反应两边各核的比结合能。判断核反应吸能还是放能，先算什么？",
+    prompt: "核反应前后质子和中子的总数各自不变，已知反应两边各核的比结合能。判断反应吸能还是放能，先算什么？",
     choices: ["各个核的比结合能乘质量数，再按个数合计", "直接把各比结合能相加", "只检查电荷数和质量数是否守恒"],
     reasons: [
       "总结合能增加，产物结合得更紧，相应能量释放。",
@@ -10926,10 +12256,11 @@ const modelDecisions = {
     ],
   },
   'P28-1': {
+    launch: [1, 4, 4],
     labels: ["证据边界", "能源效率", "节能量", "光储调度", "抽水蓄能"],
     prerequisites: ["P08-1", "P08-3"],
-    prompt: "海岛用高处水库发电，为照明供电一整夜。已知灯的功率、时长和发电效率，倒推用水量先换算什么？",
-    choices: ["总用电量除以发电效率，得到所需重力势能", "总用电量再乘发电效率", "直接把照明功率和重力势能相等"],
+    prompt: "海岛用高处水库发电，为照明供电一整夜。已知水位差、灯的功率、时长和发电效率，倒推用水量先换算什么？",
+    choices: ["总用电量除以发电效率，得到所需重力势能", "总用电量再乘发电效率", "把照明功率直接当成所需重力势能"],
     reasons: [
       "发电只把部分重力势能转化为电能，储存的能量要多于输出量。",
       "这是已知输入求输出。倒推时要反过来。",
@@ -10937,9 +12268,10 @@ const modelDecisions = {
     ],
   },
   'P29-1': {
+    launch: [1, 1, 4],
     labels: ["回波信息", "超声深度", "光纤全反射", "光纤延时", "双回波测距"],
     prerequisites: ["P17-1", "P21-2"],
-    prompt: "仪器收到来自两处界面的超声波回波，且传播速度相同。求两界面间距，先读哪个时间？",
+    prompt: "超声探头发出一次脉冲，沿同一直线垂直探测两层平行界面，收到各自的回波。传播速率相同。求两层间距，先读哪个时间？",
     choices: ["两回波的到达时差", "第一道回波的到达时间", "两次回波时间之和"],
     reasons: [
       "公共路程相消，再考虑深处回波多走了一去一回。",
@@ -10948,9 +12280,10 @@ const modelDecisions = {
     ],
   },
   'P30-1': {
+    launch: [1, 1, 4],
     labels: ["光速不变", "时间膨胀", "长度收缩", "航行时间", "由时差求速度"],
     prerequisites: [],
-    prompt: "飞船舱内同一盏灯先后闪两次，地球和飞船各测得一段时间。先判断谁测到了固有时间？",
+    prompt: "飞船相对地球匀速飞行，舱内同一盏固定的灯先后闪两次。两方都记录两次发光事件的时间间隔。怎样辨认固有时间？",
     choices: ["看两次闪光在哪个参考系发生于同一地点", "哪一方同时看到了两次闪光", "一律取地球上的钟"],
     reasons: [
       "飞船上的灯相对舱内静止，两次事件同地，船上时钟直接给出固有时间。",
@@ -10959,9 +12292,10 @@ const modelDecisions = {
     ],
   },
   'P31-1': {
-    labels: ["碰撞守恒量", "粘合后爬高", "碰撞与摩擦", "多段能量", "弹丸穿透反推"],
+    launch: [1, 3, 4],
+    labels: ["碰撞守恒量", "粘合碰撞损失", "碰后共同上摆", "多段能量", "弹丸穿透反推"],
     prerequisites: ["P14-2", "P08-3", "P08-2"],
-    prompt: "弹丸穿过木块，木块随后在光滑面上把弹簧压到最短。已知压缩量和弹丸出射速度，倒推入射速度先选哪一段？",
+    prompt: "弹丸水平穿过静止木块。木块随后在光滑水平面上压缩墙边的轻弹簧。已知质量、劲度系数、最大压缩量和弹丸出射速度，倒推入射速度先选哪一段？",
     choices: ["单算穿出后到弹簧最短这一段", "全程用机械能守恒", "全程只对弹丸和木块用动量守恒"],
     reasons: [
       "先用机械能守恒求木块刚被穿出时的速度，再回到穿透阶段用水平动量守恒。",
@@ -10970,9 +12304,10 @@ const modelDecisions = {
     ],
   },
   'P31-2': {
+    launch: [2, 3, 3],
     labels: ["板块摩擦方向", "共速速度", "相对运动", "临界长度", "双向运动"],
     prerequisites: ["P04-4", "P14-2", "P08-4"],
-    prompt: "小块从长板左端滑上，板也向右运动，二者最终恰好共速且小块未掉下。最短板长对应哪个量？",
+    prompt: "小块从长板左端向右滑上，板也向右运动，但初速较小。共速前小块相对板始终向右滑。把小块视为质点，恰好不掉下的最短板长对应哪个量？",
     choices: ["达到共速前小块相对板向右移动的最大距离", "小块共速前的对地位移", "板共速前的对地位移"],
     reasons: [
       "板端也在移动，比较同一时段内小块和板的对地位移之差。",
@@ -10981,9 +12316,10 @@ const modelDecisions = {
     ],
   },
   'P31-3': {
-    labels: ["内轨支持力", "过顶最小初速", "检查是否离轨", "平抛落点", "轨道高度衔接"],
+    launch: [0, 2, 3],
+    labels: ["内轨支持力", "过顶最小初速", "验过顶再求射程", "平抛落点", "轨道高度衔接"],
     prerequisites: ["P06-2", "P05-2", "P08-3"],
-    prompt: "小球沿竖直内圆轨道到顶端后水平飞出。用机械能算出了顶速，列平抛方程前还要检查什么？",
+    prompt: "小球沿光滑竖直圆轨道的内侧上滑，轨道只能推球，在顶端结束。用机械能守恒算出了假想顶速，列平抛方程前还要检查什么？",
     choices: ["顶点所需向心力能否由重力和非负支持力提供", "只要顶速的平方大于零就能过顶", "令顶速必定等于临界速度"],
     reasons: [
       "若算出轨道需要拉住小球，它早已脱离内轨，预设的抛出点就不成立。",
@@ -10992,6 +12328,7 @@ const modelDecisions = {
     ],
   },
   'P32-1': {
+    launch: [0, 3, 4],
     labels: ["首次出界", "加速入磁区", "半径与电压", "几何边界", "速度方向衔接"],
     prerequisites: ["P10-3", "P18-2", "P08-2"],
     prompt: "粒子在有限磁区中做圆周运动，图上圆与两条边界都有交点。哪一个点作为下一段的起点？",
@@ -11003,9 +12340,10 @@ const modelDecisions = {
     ],
   },
   'P32-2': {
+    launch: [1, 2, 3],
     labels: ["同速无感应", "相对切割速度", "双棒共速", "热量与动量", "安培力冲量"],
     prerequisites: ["P19-2", "P14-2", "P08-4"],
-    prompt: "两根平行棒在同一匀强磁场的导轨上同向滑动，速度不同。求闭合回路感应电动势，先看什么？",
+    prompt: "匀强磁场垂直平行导轨所在平面，两棒垂直跨在导轨上，组成闭合回路。两棒同向滑动、速度不同。求回路感应电动势大小，先看什么？",
     choices: ["两棒间距每秒变化多少", "只算较快那根棒的切割电动势", "把两棒切割电动势的大小相加"],
     reasons: [
       "磁通量由两棒围成的面积决定，同向运动时用两速率之差的绝对值。",
@@ -11014,9 +12352,10 @@ const modelDecisions = {
     ],
   },
   'P33-1': {
+    launch: [0, 1, 3],
     labels: ["平方化直线", "斜率与加速度", "尺度误差", "平抛线性化", "阻力与截距"],
     prerequisites: ["P02-1", "P08-2"],
-    prompt: "实验得到一组匀加速运动的速度和位置数据，初速度未知。怎样作图，才能由一条直线的斜率直接求加速度？",
+    prompt: "实验得到一组匀加速直线运动的速度和位置数据，初速度未知。怎样作图，才能由一条直线的斜率直接求加速度？",
     choices: ["横轴位移，纵轴速度平方", "横轴位移，纵轴速度", "横轴位移的平方，纵轴速度平方"],
     reasons: [
       "$v^2=v_0^2+2ax$，初速度贡献截距，不影响斜率。",
@@ -11025,9 +12364,10 @@ const modelDecisions = {
     ],
   },
   'P33-2': {
+    launch: [0, 1, 4],
     labels: ["倒数线性化", "斜率与内阻", "限流保护", "表内阻修正", "电压倒数拟合"],
     prerequisites: ["P12-3", "P11-3"],
-    prompt: "电池、理想电流表和电阻箱串联，改变电阻箱的阻值 R，已知电流满足 $I=E/(R+r)$。先怎样变换得到直线？",
+    prompt: "电池、理想电流表和电阻箱串联，改变电阻箱的阻值 R。已知 $I=E/(R+r)$，内阻 r 不能忽略。怎样作出可同时求电动势和内阻的直线图像？",
     choices: ["以 R 为横轴，以 1/I 为纵轴", "直接以 R 为横轴、I 为纵轴", "以 1/R 为横轴、I 为纵轴，忽略内阻"],
     reasons: [
       "取倒数后斜率为 1/E，截距为 r/E，可分别反推电源参数。",
@@ -11141,6 +12481,17 @@ function placementStatus(s) {
   const next = flags.indexOf(0)
   const at = next < 0 ? flags.indexOf(-1) : next
   return { flags, at, passed: at < 0, target: checkLevels[at], pending: next >= 0 }
+}
+// A fresh independent base question and a changed situation establish
+// readiness. They do not award credit for the two exercises still untried.
+// An actual unresolved basic mistake takes precedence over the shortcut.
+function placementReady(s) {
+  if (!placementStatus(s)?.passed) return false
+  const q = s.qs[1]
+  return !q || won(q) || !(missed(q) || stat(q).help || stat(q).obstacle?.skip)
+}
+function basicsReady(s) {
+  return s.qs.slice(0, 2).every(won) || placementReady(s)
 }
 function checkEntrance(s) {
   const check = placementStatus(s)
@@ -11356,7 +12707,7 @@ function firstSteps(which) {
     <div class="decision-track" aria-hidden="true">${history}</div>
     <article class="surface decision-question">
       <div class="decision-lesson">${pixelArt(s.code, 38)}
-      <div><small>${subjects[sub]} · ${esc(s.ch.title)}</small><strong>先选思路，暂时不用算</strong></div></div>
+      <div><small>${subjects[sub]} · ${esc(s.ch.title)}</small><strong>先选思路，暂时不用算</strong></div>${questionKitButton()}</div>
       <h1 id="decisionPrompt" tabindex="-1">${esc(task.prompt)}</h1>
       ${probeOptions(task, d.order)}
       <div id="decisionAnswer" tabindex="-1"></div>
@@ -11372,7 +12723,7 @@ function firstSteps(which) {
         ${btn('看原理图' + icon('down', 14), 'decisionDiagram', 'text', 'aria-expanded="false" aria-controls="decisionDiagram"')}</div>
         <section id="decisionDiagram" hidden><b>${esc(s.name)} · 同类情境示例</b>
         ${figureFrame(teachingVisual(s), '放大原理图')}<p>${esc(modelCoaches[s.id].first)}</p>
-        ${btn('回看推导', 'go:lesson/' + s.id, 'text')}</section>`
+        ${btn('回看推导', 'go:lesson/' + s.id, 'text')}${handsButton(s)}</section>${which ? sessionCue(s) : ''}`
   }
   if (solved) show()
   else
@@ -11412,18 +12763,44 @@ handlers.newDecision = (key) => {
   save()
   jump(decisionRoute(key))
 }
+// Follow the condition the student just considered. Never unlock a delayed
+// transfer just because they recognised the method in a multiple-choice prompt.
+function afterDecision(s, missedStart) {
+  const [recover, apply, extend] = modelDecisions[s.id].launch
+  const items = [...s.qs, s.transfer]
+  const order = missedStart ? [recover, apply, extend] : [apply, extend, recover]
+  const targets = [...new Set(order)].map((i) => items[i]).filter((q) => q && canTarget(s, q))
+  const q = targets.find((q) => !won(q) || due(q)) || targets[0]
+  const reason = missedStart
+    ? '先补刚才漏掉的条件'
+    : missed(q)
+      ? '把上次卡住的步骤独立做完'
+      : q.level === 4
+        ? '隔一周，换个情境检验'
+        : stat(q).help
+          ? '这次试着不用提示'
+          : targets[0] !== q && q.level > targets[0].level
+            ? '条件变了，再独立判断一次'
+            : '把刚选的思路用到完整题里'
+  return { q, reason }
+}
 function decisionSummary(d, key) {
   const misses = d.answers.filter(Boolean)
-  const target = d.answers.findIndex((k) => k !== 0)
-  const s = bySkill[d.ids[target < 0 ? 0 : target]]
-  const q = s.qs.slice(1).find((q) => !won(q)) || s.qs[2]
+  const ranked = d.ids.map((id, i) => {
+    const s = bySkill[id]
+    const { q, reason } = afterDecision(s, !!d.answers[i])
+    const weight = Number(!!d.answers[i]) * 10 + Number(missed(q)) * 4 + Number(!won(q)) * 2 + Number(due(q))
+    return { s, q, reason, weight }
+  })
+  const { s, q, reason } = ranked.sort((a, b) => b.weight - a.weight)[0]
   $('app').innerHTML = `<section class="first-set">
     <div class="decision-head">${btn(icon('back', 16) + '回到练习', 'go:exams/' + s.sub, 'text muted')}<span>解题第一步</span></div>
     <article class="surface decision-question">
       <h1>独立判断正确 ${d.ids.length - misses.length} / ${d.ids.length}</h1>
-      <p>${misses.length ? '判断有误的条件可在错题本里辨析。' : '已能辨认这些情境的起手方法。'}下一题自己写出过程，检验能不能用出来。</p>
+      <p>${esc(reason)}。</p>
       <div class="decision-recommend">${pixelArt(s.code, 40)}<div><small>${esc(s.name)} · 约 ${questionMinutes(q)} 分钟</small><b>${esc(modelDecisions[s.id].labels[q.level])}</b></div>
       ${action('独立解题', 'retry:' + q.key)}</div>
+      ${misses.length ? handsButton(s) : ''}
       ${d.ids
         .map(
           (
@@ -11438,6 +12815,12753 @@ function decisionSummary(d, key) {
       <div class="actions">${btn(key.length === 1 ? '再来一组' : '再练一次', 'newDecision:' + key, 'btn')}${misses.length ? btn('错题辨析', 'go:errors/checks/' + s.sub, 'text') : ''}</div>
     </article></section>`
 }
+;
+// episodes.js
+'use strict'
+// Four original stories in the review page. The reader
+// can leave at any point. No game event writes to course question scores.
+const islandEpisodes = (() => {
+  const tex = String.raw
+  const each = (list, f) => list.map(f).join('')
+  const map = (x) => x !== null && typeof x === 'object' && !Array.isArray(x)
+  const int = (n, max = 1e9) => Number.isSafeInteger(n) && n >= 0 && n <= max
+  const keys = (x, names) =>
+    map(x) && Object.keys(x).length === names.length && names.every((k) => Object.hasOwn(x, k))
+  const compact = (n) => String(Number(n.toFixed(4))).replace('-', '−')
+  const single = (labels, correct, advice) => ({
+    kind: 'single',
+    groups: [{ name: '选择一项', labels, correct, advice }],
+  })
+  const group = (name, labels, correct, advice) => ({ name, labels, correct, advice })
+  const select = (...groups) => ({ kind: 'select', groups })
+  const number = (ans, unit, diagnose) => ({
+    kind: 'number',
+    type: 'number',
+    ans,
+    unit,
+    key: 'episode',
+    diagnose,
+  })
+  const molecule = (accepted, pieces, diagnose) => ({ kind: 'molecule', accepted, pieces, diagnose })
+  const join = (a, b) => Math.abs(a - b) < 1e-7
+  const filled = (row) => row.status === 'solved' || row.status === 'studied'
+  const solo = (row) => row.status === 'solved' && !row.misses && !row.hints && !row.reference
+  const count = (record) => record.rows.filter(filled).length
+  const complete = (record) => record.rows.every(filled)
+  const href = (story) => 'review/' + story.sub + '/story/' + story.key
+  function normalizeFormula(str) {
+    return str
+      .trim()
+      .replace(/[！-～]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0xfee0))
+      .replace(/[₀-₉]/g, (c) => String(c.charCodeAt(0) - 0x2080))
+      .replace(/\s/g, '')
+      .replace(/[—–−]/g, '-')
+  }
+  // Accept optional single bonds only at actual joins in each condensed formula.
+  // This keeps malformed spellings like CH-3 and O-O-C out of the accepted set.
+  function spellings(patterns) {
+    const answers = new Set()
+    for (const pattern of patterns) {
+      let words = ['']
+      for (const token of pattern.split(' ')) {
+        words = words.flatMap((s) => (s ? [s + token, s + '-' + token] : [token]))
+      }
+      words.forEach((s) => answers.add(s))
+    }
+    return Array.from(answers)
+  }
+  function numeric(q, str) {
+    return parseNumber(str, q.unit)
+  }
+  function emptyDraft(q) {
+    return q.groups ? q.groups.map(() => -1) : ''
+  }
+  function correctDraft(q) {
+    if (q.groups) return q.groups.map((g) => g.correct)
+    return q.kind === 'molecule' ? q.accepted[0] : String(q.ans)
+  }
+  function isRight(q, v) {
+    if (q.groups) return q.groups.every((g, i) => v[i] === g.correct)
+    if (q.kind === 'molecule') return q.accepted.includes(normalizeFormula(v))
+    const a = numeric(q, v)
+    return Number.isFinite(a) && Math.abs(a - q.ans) <= Math.max(Math.abs(q.ans) * 1e-6, 1e-10)
+  }
+  function feedback(q, v) {
+    if (q.groups) {
+      const i = q.groups.findIndex((g, j) => v[j] !== g.correct)
+      if (i < 0) return ''
+      const g = q.groups[i]
+      return typeof g.advice === 'string' ? g.advice : g.advice[v[i]]
+    }
+    return q.diagnose(q.kind === 'molecule' ? normalizeFormula(v) : numeric(q, v))
+  }
+  // Each variant has its own quantities, computed results and diagrams.
+  // Mass (t), forces (kN), energy (kJ) and impulse (kN·s) use compatible factors of 1000.
+  function rail(alt) {
+    const m = alt ? 25 : 20,
+      f = alt ? 10 : 8,
+      v0 = alt ? 16 : 18,
+      L = alt ? 195 : 225,
+      D = alt ? 50 : 120
+    const a = f / m,
+      v = Math.sqrt(v0 * v0 - 2 * a * L),
+      t = (v0 - v) / a
+    const dec = (v * v) / (2 * D),
+      brake = m * dec - f,
+      heat = brake * D,
+      impulse = -m * v
+    const delay = alt ? 20 : 40,
+      late = (brake * D) / (D - delay)
+    const levels = alt ? [10, 12, 15, 20] : [4, 6, 8, 12]
+    return {
+      key: 'rail',
+      sub: 'P',
+      name: '失去动力的列车',
+      place: '晨曦港口',
+      crew: 'belt',
+      time: 14,
+      blurb: '牵引断开后，选哪一档制动，才能让车恰好停在站台标线？',
+      skills: '受力、运动学、功与动量',
+      vars: { m, f, v0, L, D, a, v, t, dec, brake, heat, impulse, delay, late, levels },
+      data: [
+        ['列车', tex`总质量 $${m}\ \mathrm{t}$，到 A 时速率为 $${v0}\ \mathrm{m/s}$`],
+        ['AB', tex`水平滑行 $${L}\ \mathrm{m}$，无牵引、无制动`],
+        ['BC', tex`长 $${D}\ \mathrm{m}$，从 B 起另加恒定制动力，恰停在 C`],
+        ['全程', tex`水平直轨，恒定运行阻力 $${f}\ \mathrm{kN}$，向右为正`],
+      ],
+      note: '列车视为质点。只讨论平动，忽略车轮转动和制动响应时间。这是教学模型。',
+      close: '列车稳稳停在了 C。你看，哪怕到站位置不变，晚些制动，制动器受到的考验也会大得多。',
+      tasks: [
+        {
+          skill: 'P04-1',
+          name: '画力',
+          title: '牵引断开，什么力还在？',
+          line: '机车刚过 A，电机就停了。车还在往右跑，是不是有个向右的力在推？',
+          ask: '以整列车为对象，给 AB 段补上竖直和水平方向的外力。箭头只表示方向。',
+          ...select(
+            group('竖直方向', ['只有重力', '重力和支持力', '没有外力'], 1, [
+              '车轮与轨道接触。把轨道拿掉，车还会保持竖直方向静止吗？',
+              '',
+              '合力为零时，仍可有大小相等、方向相反的两个力。',
+            ]),
+            group('水平方向', ['向右的牵引力', '没有外力', '向左的运行阻力', '阻力和制动力均向左'], 2, [
+              '向右是速度方向。牵引电机已停，找不到施加这个推力的物体。',
+              '轨道和空气造成的运行阻力贯穿两段，它不会随电机一起消失。',
+              '',
+              '制动装置从 B 点开始投入。先只看 AB 段。',
+            ])
+          ),
+          cap: 'AB 段受力图。蓝色空心标记指示运动方向。',
+          hints: [
+            '不要把速度画成力。只画其他物体对整列车的作用。',
+            '水平方向逐项核实牵引、阻力、制动。竖直方向的加速度为零。',
+          ],
+          steps: [
+            '轨道的支持力和重力平衡。车因惯性继续向右，水平只有运行阻力，合力向左。',
+            tex`$a_{AB}=-\dfrac{f}{m}=-\dfrac{${f}}{${m}}=-0.40\ \mathrm{m/s^2}$。速度向右，加速度向左，车会减速。`,
+          ],
+          summary: '重力与支持力平衡，水平向左的运行阻力使车减速。',
+          result: 'a = −0.40 m/s²',
+        },
+        {
+          skill: 'P02-2',
+          name: '过点速度',
+          title: '到 B 时还有多快？',
+          line: 'B 是制动信号点。我知道两点的距离，计时器却没留下过段时间。',
+          ask: '计算列车通过 B 时的速率。可用匀变速运动关系，也可以从阻力做功入手。',
+          ...number(v, 'm/s', (x) =>
+            x < 0
+              ? '速率没有负值。先检查列车在到达 B 之前是否已经停下。'
+              : join(x, v * v)
+                ? '你求出了速度的平方。再开平方，并核对单位。'
+                : x >= v0
+                  ? '阻力做负功。B 点的速率应比进段时更小。'
+                  : '把位移和时间分清。题目给的是 AB 长度，先写不含时间的速度关系。'
+          ),
+          cap: '在 AB 上移动列车标记，检查所取位移。核对后可读速率。',
+          slider: ['从 A 出发', 0, L, L, 'm'],
+          hints: [
+            '没有时间时，选联系初末速度和位移的式子。',
+            tex`$v_B^2-v_A^2=2a_{AB}L$，向右为正，$a_{AB}$ 是负值。`,
+          ],
+          steps: [
+            tex`AB 段合力恒定，$a=-f/m$。由 $v_B^2-v_A^2=2aL$，得到`,
+            tex`$v_B^2=${v0}^2-2\times0.40\times${L}=${v * v}\ \mathrm{m^2/s^2}$。`,
+            tex`列车到 B 时仍向右运动，故 $v_B=${v}\ \mathrm{m/s}$。若不制动，仅靠阻力的总停车距离为 $${(v0 * v0) / (2 * a)}\ \mathrm{m}$，确实能到 B。`,
+          ],
+          result: 'B 点速率 ' + v + ' m/s',
+        },
+        {
+          skill: 'P08-2',
+          name: '选制动',
+          title: '让停车点落在 C 上',
+          line: '调节手柄只改变额外的制动力。运行阻力会一直帮着我们减速。',
+          ask: '从 B 开始制动，选择额外制动力的大小，使列车第一次静止时恰到 C。选档后再核对停车位置。',
+          ...select(
+            group(
+              '额外制动力',
+              levels.map((k) => k + ' kN'),
+              levels.indexOf(brake),
+              levels.map((k) => {
+                const stop = (m * v * v) / (2 * (k + f))
+                if (k === brake) return ''
+                return (
+                  '按这一档，停车距离约为 ' +
+                  Number(stop.toFixed(1)) +
+                  ' m，' +
+                  (stop > D
+                    ? '会越过 C。相同的初动能要在更短的距离内耗尽，合阻力应更大。'
+                    : '会提前停下。运行阻力也在做负功，额外制动力只承担其中一部分。')
+                )
+              })
+            )
+          ),
+          cap: '从 B 起量距离。核对时显示这一档的停车点。',
+          hints: [
+            'BC 段内，动能从 B 点的值降到零。把两种阻力所做的功都写下来。',
+            tex`用 $(f+F)D=\tfrac12 mv_B^2$ 先求合阻力，再减去运行阻力 $f$。`,
+          ],
+          steps: [
+            tex`BC 段只有两种阻力做功。由动能定理，$-(f+F)D=0-\tfrac12 mv_B^2$。`,
+            tex`$f+F=\dfrac{${m}\times${v}^2}{2\times${D}}=${f + brake}\ \mathrm{kN}$。这里质量用吨，得力的单位为千牛。`,
+            tex`所以 $F=${f + brake}-${f}=${brake}\ \mathrm{kN}$。代回运动学公式，减速度大小为 $${compact(dec)}\ \mathrm{m/s^2}$，停车距离恰好等于 BC。`,
+          ],
+          result: '额外 ' + brake + ' kN',
+        },
+        {
+          skill: 'P08-4',
+          name: '查热量',
+          title: '制动器要吸收多少热？',
+          line: '检修单只登记制动器发热。空气和轨道分走的能量不能算进去。',
+          ask: '按从 B 起恰停 C 的方案，若额外制动力耗散的能量全部转化为制动器内能，求这部分热量。',
+          ...number(heat, 'kJ', (x) =>
+            join(x, 0.5 * m * v * v)
+              ? '你把 B 点的动能全记给了制动器。先扣掉运行阻力消耗的部分。'
+              : join(x, f * D)
+                ? '这个数是运行阻力耗散的能量。题目只问额外制动装置。'
+                : x < 0
+                  ? '制动力做负功，产生的热量取正值。'
+                  : '只在 BC 段内，取额外制动力的大小乘它作用的距离。'
+          ),
+          cap: '比较 BC 段两种耗散途径。核对后条长按能量分配。',
+          hints: [
+            '运行阻力和额外制动力同时存在，作用的位移相同。',
+            tex`$Q_{\text{制}}=FD$，注意 $1\ \mathrm{kN\cdot m}=1\ \mathrm{kJ}$。`,
+          ],
+          steps: [
+            '运行阻力和额外制动力分别耗散能量。只取额外制动力做功的绝对值。',
+            tex`制动器的热量 $Q_{\text{制}}=${brake}\times${D}=${heat}\ \mathrm{kJ}$。`,
+            tex`运行阻力另耗散 $${f * D}\ \mathrm{kJ}$，两者之和为 $${0.5 * m * v * v}\ \mathrm{kJ}$，正好等于 B 点动能。`,
+          ],
+          result: '制动发热 ' + heat + ' kJ',
+        },
+        {
+          skill: 'P14-1',
+          name: '核冲量',
+          title: '动量的改变量有方向吗？',
+          line: '站台仪器记录了整个 BC 段。它报的合力冲量有正负号，我该保留哪一个？',
+          ask: '向右为正，求 BC 段所受合外力的冲量，保留方向符号。注意所求是合力的冲量。',
+          ...number(impulse, 'kN·s', (x) =>
+            join(x, -impulse)
+              ? '大小正确。初动量向右，末动量为零，末减初应是什么符号？'
+              : join(x, (-brake * v) / dec)
+                ? '这是额外制动力的冲量，运行阻力也要计入。'
+                : '取整列车，写末动量减初动量。力乘位移是功，力乘时间才是冲量。'
+          ),
+          cap: '只取 BC 段。下方箭头表示动量变化方向，不表示位移。',
+          hints: [
+            '初动量沿正方向，停止后的动量为零。',
+            tex`$I_{\text{合}}=p_C-p_B$，$1\ \mathrm{t\cdot m/s}=1\ \mathrm{kN\cdot s}$。`,
+          ],
+          steps: [
+            tex`取向右为正。用动量定理，合力的冲量 $I_{\text{合}}=p_C-p_B$。`,
+            tex`$I_{\text{合}}=0-${m}\times${v}=${impulse}\ \mathrm{kN\cdot s}$。负号表示冲量向左。`,
+            tex`还可用停车时间 $t=${v / dec}\ \mathrm{s}$ 检查，$I_{\text{合}}=-(${f}+${brake})\times${v / dec}$，两种求法相符。`,
+          ],
+          result: '冲量 ' + compact(impulse) + ' kN·s',
+        },
+        {
+          skill: 'P08-2',
+          name: '迟刹试算',
+          title: '晚制动，还能停在原处吗？',
+          line: '再回放一次。这回车过了 B，只靠运行阻力又走了一段。',
+          ask: tex`若在 B 后又滑行 $${delay}\ \mathrm{m}$ 才启动制动器，仍想恰停在 C，需多大的额外恒定制动力？本问允许连续调节。`,
+          ...number(late, 'kN', (x) =>
+            join(x, brake)
+              ? '若仍用原来的力，制动距离缩短，制动力做功不足。'
+              : x < brake
+                ? '制动器介入更晚，却仍需耗散同样多的能量。力应比原来大。'
+                : '运行阻力仍走完 BC 全段。只有额外制动力的作用距离改变了。'
+          ),
+          cap: 'B′ 是新的制动起点。两条线分别表示两种阻力的作用区间。',
+          hints: [
+            'B 点动能以及运行阻力在 BC 段的功都没变。',
+            tex`原来的 $FD$ 等于现在的 $F^{\prime}(D-d)$，其中 $d$ 是延迟距离。`,
+          ],
+          steps: [
+            tex`$B$ 点的动能不变，运行阻力在整个 BC 段仍做功 $-fD$。用动能定理得 $F^{\prime}(D-d)=FD$。`,
+            tex`制动器仍需耗散 $${heat}\ \mathrm{kJ}$，作用距离只有 $${D}-${delay}=${D - delay}\ \mathrm{m}$。`,
+            tex`$F^{\prime}=\dfrac{${heat}}{${D - delay}}=${late}\ \mathrm{kN}$。推迟制动增加了所需的额外制动力。`,
+          ],
+          result: '迟刹 ' + late + ' kN',
+        },
+      ],
+    }
+  }
+
+  function grid(alt) {
+    const peak = alt ? 1.5 : 1.2,
+      sign = alt ? -1 : 1,
+      E = 20 * peak,
+      r = 2,
+      R = alt ? 8 : 10,
+      H = alt ? 8 : 15
+    const limit = alt ? 22 : 19,
+      Rp = (R * H) / (R + H),
+      I = E / (r + Rp),
+      U = I * Rp
+    const i = E / (r + R),
+      u = i * R,
+      P = u * i,
+      shaft = (E * i) / 0.8,
+      duration = 100,
+      W = (shaft * duration) / 1000
+    const fuel = String(W)
+    return {
+      key: 'grid',
+      sub: 'P',
+      name: '海岛停电事件',
+      place: '雷鸣工坊',
+      crew: 'cell',
+      time: 15,
+      blurb: '风轮一直在转，为什么一接加热器，航标灯就熄了？',
+      skills: '磁通量、闭合电路与电功率',
+      vars: { peak, sign, E, r, R, H, limit, Rp, I, U, i, u, P, duration, W },
+      data: [
+        ['线圈', tex`$100$ 匝，各匝磁通量相同，垂直纸面向外取正。`],
+        [
+          '波形',
+          tex`每匝磁通量由 $${-sign * peak}$ 线性变到 $${sign * peak}$，再线性返回，单位为 $\mathrm{mWb}$，两段各 $10\ \mathrm{ms}$。`,
+        ],
+        ['电源', tex`理想全波整流，只改变电动势的方向。等效内阻 $r=2\ \Omega$。`],
+        ['并联', tex`航标灯 $R_L=${R}\ \Omega$，加热器 $R_H=${H}\ \Omega$，各有独立开关。`],
+        ['保护', tex`路端电压低于 $${limit}\ \mathrm V$，保护器切断全部负载。`],
+      ],
+      note: '按恒定转速、纯电阻模型，忽略自感、整流损耗及波形折点处的瞬态。只分析跳闸前或复位后的稳态。',
+      close: '灯光又照到了海面上。我把加热器留在断开位置，等主线路修好再接。',
+      tasks: [
+        {
+          skill: 'P19-1',
+          name: '看磁通',
+          title: '先回到整流之前',
+          line: '风轮没有停。这是传感器存下的一个周期。曲线过零时，感应作用也会过零吗？',
+          ask: tex`只看 $0<t<10\ \mathrm{ms}$。若这段时间将线圈单独接成闭合回路，从纸面正面看，感应电流的方向如何？`,
+          ...single(['逆时针', '顺时针', '过零时反向', '全段没有电流'], alt ? 0 : 1, [
+            '逆时针电流产生向外的磁场。它能阻碍向外磁通量的增加吗？',
+            '顺时针电流产生向里的磁场。此时向外的磁通量正在减小，应设法补偿它。',
+            '反向取决于斜率是否换号。过零点两侧的斜率有变化吗？',
+            '磁通量在变化，线圈又闭合。是否有电流取决于磁通量的变化率。',
+          ]),
+          slider: ['取样时刻', 0, 20, 5, 'ms'],
+          cap: '每匝磁通量随时间变化。移动取样线，比较过零点两侧。',
+          hints: [
+            '只比较前半周期的两端，判断带符号的磁通量在增大还是减小。',
+            '楞次定律要求感应磁场阻碍磁通量的变化，再用右手螺旋定则判断电流。',
+          ],
+          steps: [
+            '前半周期的斜率始终为' + (alt ? '负' : '正') + '，通过零点时仍然如此。',
+            alt
+              ? '向外的磁通量在减小，感应磁场向外。右手拇指向外，四指沿逆时针方向。'
+              : '向外的磁通量在增加，感应磁场向里。右手拇指向里，四指沿顺时针方向。',
+          ],
+          result: alt ? '先逆时针' : '先顺时针',
+        },
+        {
+          skill: 'P19-1',
+          name: '求电动势',
+          title: '整流后能提供多大电动势？',
+          line: '仪器标的是每一匝的磁通量。整流器把两个半周期的输出方向变成了一致。',
+          ask: '取任意一个直线段，求理想全波整流后电源的电动势大小。',
+          ...number(E, 'V', (x) =>
+            join(x, E / 2)
+              ? '从负峰到正峰，变化量要跨过零点。别只取单侧峰值。'
+              : join(x, 0)
+                ? '一整周期的净变化为零，但整流后要取每半周期电动势的大小。'
+                : join(x, E / 100)
+                  ? '这是单匝电动势。检查题干的线圈匝数。'
+                  : '先算每匝磁通量变化量的绝对值，毫韦伯与毫秒要同步换算。'
+          ),
+          cap: '取图中的半个周期。对照虚线投影，读出横、纵两个变化量。',
+          hints: [
+            '一段直线的斜率恒定。整流只把符号统一，不会把幅值减半。',
+            tex`$E=N\left|\dfrac{\Delta\Phi}{\Delta t}\right|$，$1\ \mathrm{mWb/ms}=1\ \mathrm V$。`,
+          ],
+          steps: [
+            tex`前半周期 $|\Delta\Phi|=2\times${peak}=${2 * peak}\ \mathrm{mWb}$，用时 $10\ \mathrm{ms}$。`,
+            tex`$E=100\times\dfrac{${2 * peak}}{10}=${E}\ \mathrm V$。后半周期斜率反号，整流后仍是这个值。`,
+          ],
+          result: 'E = ' + E + ' V',
+        },
+        {
+          skill: 'P12-2',
+          name: '查压降',
+          title: '复原跳闸前的电压',
+          line: '加热器刚接入，保护器就动作了。问题出在风轮，还是线路带的负载？',
+          ask: '两条支路都闭合。算出保护器尚未切断负载时的路端电压，判断它是否触发了欠压保护。',
+          ...number(U, 'V', (x) =>
+            join(x, E)
+              ? '这是电动势。接入负载后，电源的内阻上也有电压。'
+              : join(x, E - U)
+                ? '你算的是内电压。路端电压要从电动势中扣除它。'
+                : join(x, u)
+                  ? '这是只接航标灯时的路端电压。加热器与灯并联，外电阻改变了。'
+                  : '先识别并联的两条支路，再把整个外电路和内阻串联求干路电流。'
+          ),
+          cap: '虚线框内为等效电源。电压表近似理想，跨接在电源两端。',
+          hints: [
+            '外电路是两电阻并联，内阻不能放进其中一条支路。',
+            tex`$R_{\text{外}}=\dfrac{R_L R_H}{R_L+R_H}$，$I=\dfrac{E}{R_{\text{外}}+r}$，$U=E-Ir$。`,
+          ],
+          steps: [
+            tex`灯与加热器并联。先求 $R_{\text{外}}=R_LR_H/(R_L+R_H)$，再把它与内阻串联。`,
+            tex`外电阻 $R_{\text{外}}=${Rp}\ \Omega$，干路电流 $I=\dfrac{${E}}{${Rp}+2}=${I}\ \mathrm A$。`,
+            tex`$U=${E}-${I}\times 2=${U}\ \mathrm V$，低于 $${limit}\ \mathrm V$。负载增加使内阻上的压降增大，引起欠压。`,
+          ],
+          result: '双支路 ' + U + ' V',
+        },
+        {
+          skill: 'P11-2',
+          name: '复位',
+          title: '重设两个支路开关',
+          line: '航标灯优先。把两把开关拨到复位后能稳定亮灯的位置。',
+          ask: '选定两条支路的状态，让航标灯接通且端电压不低于保护阈值。核对时读取模拟电压表。',
+          ...select(
+            group('航标灯开关', ['断开', '闭合'], 1, '断开灯支路后，即使电压够高，灯中也没有电流。'),
+            group(
+              '加热器开关',
+              ['断开', '闭合'],
+              0,
+              '两条支路同时接入时，总电流过大，内阻分压增加，电压会跌破阈值。'
+            )
+          ),
+          cap: '开关随选择变化。问号表示尚未设定，电压读数为保护动作前的计算值。',
+          hints: [
+            '先保证航标灯有闭合的通路。再想怎样减小内阻上的压降。',
+            tex`只接一条支路时，$U=\dfrac{ER}{R+r}$，其中 $R$ 为该支路的电阻。`,
+          ],
+          steps: [
+            tex`断开加热器、闭合灯支路，$I_L=\dfrac{${E}}{${R}+2}=${i}\ \mathrm A$。`,
+            tex`此时 $U_L=${i}\times${R}=${u}\ \mathrm V$，高于保护阈值，航标灯可以稳定工作。`,
+          ],
+          summary: '闭合航标灯开关，断开加热器开关。',
+          result: '只接灯 ' + u + ' V',
+        },
+        {
+          skill: 'P12-1',
+          name: '算灯功率',
+          title: '灯实际消耗多少电功率？',
+          line: '电压恢复了。现在把账分开，线圈发热和灯消耗的功率可不能报在一起。',
+          ask: '按仅接通航标灯的状态，求航标灯实际消耗的电功率。',
+          ...number(P, 'W', (x) =>
+            join(x, E * i)
+              ? '这是电源的总功率，还包括内阻的发热功率。'
+              : join(x, (E * E) / R)
+                ? '灯泡两端的电压应为路端电压，不能直接套用电动势。'
+                : '纯电阻灯的电流是干路电流，用灯端电压乘这个电流。'
+          ),
+          cap: '只接航标灯。虚线框内的能量损耗不属于灯的输入。',
+          hints: ['取航标灯本身作为研究对象。', tex`$P_L=U_L I_L=I_L^2R_L$，其中 $I_L=\dfrac{E}{r+R_L}$。`],
+          steps: [
+            tex`仅接灯时，$I_L=E/(R_L+r)$，$U_L=I_LR_L$。`,
+            tex`灯功率 $P_L=${u}\times${i}=${P}\ \mathrm W$。`,
+            tex`另有内阻发热 $P_r=${i}^2\times2=${i * i * r}\ \mathrm W$。两者之和恰好是 $EI=${E * i}\ \mathrm W$。`,
+          ],
+          result: '灯功率 ' + P + ' W',
+        },
+        {
+          skill: 'P12-1',
+          name: '机械能',
+          title: '给值班员一份能量账单',
+          line: '风轮的轴也在做功。灯消耗的电能和轴输入的机械能之间，还差哪两笔？',
+          ask: tex`只给灯供电，持续 $${duration}\ \mathrm s$。若发电机把轴输入机械能的 $80\%$ 转成电源总电能（含内阻发热），求轴输入的机械能。`,
+          ...number(W, 'kJ', (x) =>
+            join(x, (E * i * duration) / 1000)
+              ? '你求出的是电源总电能。转换效率小于一，输入机械能应更大。'
+              : join(x, (P * duration) / 800)
+                ? '只从灯耗电量反推漏掉了内阻发热。效率的分子是电源总电能。'
+                : '先由电动势和电流求总电功率。再核对效率在分子还是分母，最后看能量单位。'
+          ),
+          cap: '沿轴、等效电源和灯的顺序追踪能量。核对后可比较各段功率。',
+          hints: [
+            '机械损失和内阻损失分属两段，不要重复扣除或漏掉。',
+            tex`$\eta=\dfrac{EIt}{W_{\text{轴}}}$。焦耳换千焦需除以 $1000$。`,
+          ],
+          steps: [
+            tex`效率定义为总电能与轴输入机械能之比，故 $W_{\text{轴}}=EIt/\eta$。`,
+            tex`电源总功率 $EI=${E * i}\ \mathrm W$，轴功率 $P_{\text{轴}}=\dfrac{${E * i}}{0.80}=${shaft}\ \mathrm W$。`,
+            tex`$W_{\text{轴}}=${shaft}\times${duration}\ \mathrm J=${fuel}\ \mathrm{kJ}$。灯耗能、内阻热和机械损失相加可以复核。`,
+          ],
+          result: '轴输入 ' + fuel + ' kJ',
+        },
+      ],
+    }
+  }
+
+  function spring(alt) {
+    const iron = alt ? 0.04 : 0.02,
+      mg = alt ? 3 : 1,
+      trace = alt ? 8 : 5,
+      low = 14 - (38 - trace) / 3,
+      high = 14 - (11 - mg) / 2
+    const amount = iron * 100,
+      ox = amount / 2
+    return {
+      key: 'spring',
+      sub: 'C',
+      name: '被污染的水源',
+      place: '潮汐研究所',
+      crew: 'tower',
+      time: 16,
+      blurb: '山沟流来含铁的酸水。先查成分，再为处理池划出可用的 pH 范围。',
+      skills: '离子检验、氧化还原与沉淀平衡',
+      vars: { iron, mg, trace, low, high, amount, ox },
+      data: [
+        [
+          '样品',
+          tex`矿区来水已隔离。新鲜酸性样品含镁，可能含 $\ce{Fe^{2+}}$、$\ce{Fe^{3+}}$ 和 $\ce{SO4^{2-}}$。`,
+        ],
+        ['检验', '用独立小份样液。按题设不考虑其他离子对显色或沉淀的干扰。'],
+        ['处理', tex`另取 $100\ \mathrm{mL}$ 样品，总铁浓度 $${iron.toFixed(3)}\ \mathrm{mol/L}$。`],
+        ['目标', tex`使游离 $\ce{Fe^{3+}}$ 浓度不高于 $10^{-${trace}}\ \mathrm{mol/L}$，镁保持未饱和。`],
+      ],
+      note: '仅作封闭的实验推演，所有检测均设有空白对照。单项指标达标不能证明可饮用。',
+      close: '原水和滤液都已经封存。我把合适的 pH 范围交给检验员复核了，取水口还要等完整的水质报告。',
+      tasks: [
+        {
+          skill: 'C01-3',
+          name: '选试剂',
+          title: '先排除试剂带来的假象',
+          line: '水样只有一小瓶。要查硫酸根，我能随便选一种酸，再加沉淀剂吗？',
+          ask: '在独立小份样品中先加酸，确认无沉淀，再用氯化钡检验。应该选哪种酸？出现什么现象才支持存在硫酸根？',
+          ...select(
+            group('先加入', ['稀硫酸', '稀盐酸', '硫酸钠溶液'], 1, [
+              '试剂带入的硫酸根也会沉淀。想想没有硫酸根的空白水样会怎样。',
+              '',
+              '硫酸钠既不满足加酸的要求，又会带入待检离子。',
+            ]),
+            group('加氯化钡后', ['放出气泡', '只有溶液变红', '有白色沉淀'], 2, [
+              '硫酸钡是难溶固体。这里的净离子反应有气态产物吗？',
+              '红色配合物可用于另一项离子检验。这里要找钡离子和硫酸根结合的证据。',
+              '',
+            ])
+          ),
+          cap: '选择试剂与预测现象。核对前右管只展示你的预测。',
+          hints: [
+            '检验某离子时，先问加入的试剂会不会直接带入这种离子。',
+            tex`$\ce{Ba^{2+}}$ 与 $\ce{SO4^{2-}}$ 结合所得物质难溶于水和稀盐酸。`,
+          ],
+          steps: [
+            tex`独立取样，加稀盐酸未出现沉淀，再加 $\ce{BaCl2}$ 溶液，观察到白色沉淀。`,
+            tex`$\ce{Ba^{2+} + SO4^{2-} -> BaSO4 v}$。试剂空白无沉淀，原样中存在硫酸根。`,
+          ],
+          summary: '先加稀盐酸，确认无沉淀，再加氯化钡溶液，有白色沉淀。',
+          result: '检出硫酸根',
+        },
+        {
+          skill: 'C03-1',
+          name: '认铁价',
+          title: '两份样品为什么只红了一份？',
+          line: '我把相同的两份水样并排摆好，只改变显色前有没有氧化这一步。',
+          ask: tex`甲直接加 $\ce{KSCN}$ 无明显红色。乙先充分氧化，除去剩余氧化剂后加同量 $\ce{KSCN}$，显红色。依据这组对照，哪项结论最严谨？`,
+          ...single(
+            ['原样一定完全不含三价铁', '原样有二价铁，三价铁未检出', '原样只有三价铁', '显红色证明含硫酸根'],
+            1,
+            [
+              '不显色也可能是浓度低于检出限。别把“未检出”写成“绝不存在”。',
+              '',
+              '若原样只有三价铁，氧化处理为什么能让显色出现？',
+              '硫氰酸根与三价铁显色。硫酸根的证据来自另一份独立水样。',
+            ]
+          ),
+          cap: '左管直接显色，右管先氧化后显色。颜色深浅不用于估算浓度。',
+          hints: [
+            '把甲作为对照。先想 KSCN 主要检验哪一种铁离子。',
+            '乙管在氧化后多出了能显红色的铁离子，它应当由哪种原有粒子转化而来？',
+          ],
+          steps: [
+            tex`甲未显红，只能说明未检出 $\ce{Fe^{3+}}$。乙显红，说明氧化后有可检出的 $\ce{Fe^{3+}}$。`,
+            tex`两份试样的差别来自 $\ce{Fe^{2+} -> Fe^{3+} + e^-}$。原样中存在二价铁。`,
+          ],
+          result: '检出 Fe²⁺',
+        },
+        {
+          skill: 'C01-4',
+          name: '配平',
+          title: '把氧化过程写成离子方程式',
+          line: '先把铁都转为同一价态，再讨论沉淀。一分子过氧化氢到底能收几个电子？',
+          ask: tex`酸性条件下用 $\ce{H2O2}$ 氧化 $\ce{Fe^{2+}}$，还原产物为水。固定过氧化氢的系数为 1，按图补全其余系数。`,
+          ...select(
+            group(
+              '两侧铁离子各',
+              ['1', '2', '3'],
+              1,
+              '过氧化氢中有两个负一价的氧，每个氧变为负二价。先算它们合计得到多少电子。'
+            ),
+            group(
+              '左侧 H⁺',
+              ['0', '1', '2', '4'],
+              2,
+              '比较左右总电荷。每个二价铁升为三价，等号右侧就多一个单位正电荷。'
+            ),
+            group('右侧 H₂O', ['1', '2', '3', '4'], 1, '左侧单个过氧化氢含两个氧。右侧的氧都去了哪里？')
+          ),
+          cap: '上下两行分别为反应物和产物。选系数，检查原子数和电荷。',
+          hints: [
+            '用化合价变化先确定铁的系数，最后补酸和水。',
+            tex`$\ce{H2O2 + 2H+ + 2e^- -> 2H2O}$。每个 $\ce{Fe^{2+}}$ 只失去一个电子。`,
+          ],
+          steps: [
+            tex`铁共失去两个电子，过氧化氢中两个氧共得到两个电子。`,
+            tex`$\ce{2Fe^{2+} + H2O2 + 2H+ -> 2Fe^{3+} + 2H2O}$。两侧总电荷均为 $+6$，氢原子数均为 4。`,
+          ],
+          summary: '两侧铁离子、左侧氢离子、右侧水的系数均为 2。',
+          result: '铁与氧化剂 2∶1',
+        },
+        {
+          skill: 'C02-3',
+          name: '算用量',
+          title: '总铁折合多少氧化剂？',
+          line: '样品台的标签写的是整个水样的体积，检验取走的那两小管另计。',
+          ask: tex`另取题给的 $100\ \mathrm{mL}$ 样品，按铁最初全部为二价计，酸足量。忽略分解和副反应，求理论需要的 $\ce{H2O2}$ 物质的量。`,
+          ...number(ox, 'mmol', (x) =>
+            join(x, amount)
+              ? '这是样品中二价铁的物质的量。一个过氧化氢分子能够接受几个电子？'
+              : join(x, ox / 1000)
+                ? '数值像是以摩尔为单位算出的。题目要毫摩尔。'
+                : '先把浓度和体积换成铁的物质的量，再按得失电子数换算。'
+          ),
+          cap: '每小球代表 1 mmol 铁离子。核对后按电子数配对。',
+          hints: [
+            '体积用毫升，浓度用摩尔每升，两者相乘的数值就是毫摩尔数。',
+            tex`$2n(\ce{H2O2})=n(\ce{Fe^{2+}})$。`,
+          ],
+          steps: [
+            tex`$n(\ce{Fe^{2+}})=${iron.toFixed(3)}\times100=${amount}\ \mathrm{mmol}$。`,
+            tex`故 $n(\ce{H2O2})=${amount}\div2=${ox}\ \mathrm{mmol}$。这是题设下的理论值。`,
+          ],
+          result: ox + ' mmol H₂O₂',
+        },
+        {
+          skill: 'C11-5',
+          name: '定范围',
+          title: '铁达标，镁又不饱和',
+          line: '我想把 pH 一直往高调，铁就能除得更干净。这样会不会把镁也沉下来？',
+          ask: tex`氧化完全后，在 $25\,^\circ\mathrm C$ 调 pH。设 $K_{\mathrm{sp}}[\ce{Fe(OH)3}]=10^{-38}$，$K_{\mathrm{sp}}[\ce{Mg(OH)2}]=10^{-11}$，调节前 $c(\ce{Mg^{2+}})=10^{-${mg}}\ \mathrm{mol/L}$。忽略体积变化、配位和其他平衡，选出完整范围。`,
+          ...select(
+            group(
+              '下限 pH',
+              ['2', '3', '4', '5'],
+              low - 2,
+              '铁已形成沉淀。把铁离子的目标浓度代入溶度积，氢氧根的浓度要取三次方。'
+            ),
+            group(
+              '上限 pH',
+              ['8', '9', '10', '11'],
+              high - 8,
+              '以镁恰好饱和为边界，氢氧根的指数为二。再将 pOH 换成 pH。'
+            ),
+            group('可取的边界', ['两端都取', '只取下限', '只取上限', '两端都不取'], 1, [
+              '“未饱和”要求镁的离子积严格小于溶度积。',
+              '',
+              '铁浓度允许等于目标值，镁却必须未饱和。',
+              '下限对应铁浓度恰好等于目标，仍满足要求。',
+            ])
+          ),
+          cap: '把两个临界 pH 标在数轴上。实心点表示包含端点，空心点表示不含。',
+          hints: [
+            '两条约束分开列。铁用沉淀平衡限制残余浓度，镁用离子积判断是否饱和。',
+            tex`铁要求 $c^3(\ce{OH^-})\ge 10^{-${38 - trace}}$，镁要求 $c^2(\ce{OH^-})<10^{-${11 - mg}}$。浓度以 $\mathrm{mol/L}$ 计。`,
+          ],
+          steps: [
+            tex`目标低于总铁浓度，必须形成沉淀。此时 $c(\ce{Fe^{3+}})c^3(\ce{OH^-})=10^{-38}$。以下浓度都以 $\mathrm{mol/L}$ 计。`,
+            tex`铁的残余浓度不高于 $10^{-${trace}}\ \mathrm{mol/L}$，要求 $c(\ce{OH^-})\ge10^{-${14 - low}}\ \mathrm{mol/L}$，故 $\mathrm{pH}\ge${low}$。`,
+            tex`镁须未饱和，$10^{-${mg}}c^2(\ce{OH^-})<10^{-11}$，要求 $c(\ce{OH^-})<10^{-${14 - high}}\ \mathrm{mol/L}$，故 $\mathrm{pH}<${high}$。合并得 $${low}\le\mathrm{pH}<${high}$。`,
+          ],
+          summary: low + ' ≤ pH < ' + high,
+          result: low + ' ≤ pH < ' + high,
+        },
+        {
+          skill: 'C24-2',
+          name: '复核',
+          title: '如何证明处理有效？',
+          line: '过滤后看着已经很清了。能不能凭滤液颜色直接出一份合格报告？',
+          ask: '检验目标是处理后液相中三价铁是否达标。应在何处取样，如何判定？题设仪器能定量测出目标附近的浓度。',
+          ...select(
+            group('取样', ['未过滤的悬浊液', '重新溶解滤渣', '过滤后的清液'], 2, [
+              '悬浊液中的沉淀会混入检测，失去区分已除铁和残留铁的意义。',
+              '滤渣中的铁是分离出去的部分，并非滤液的残留量。',
+              '',
+            ]),
+            group('判定', ['肉眼无色即达标', '定量测铁并比较限值', '只测沉淀质量'], 1, [
+              '人眼对颜色有检出限。无色不能推出浓度低于规定限值。',
+              '',
+              '收集、洗涤和称量中的损失会影响间接结果。目标量是滤液的残余浓度。',
+            ])
+          ),
+          cap: '图示分离后的两个去向，选择与指标对应的样品。',
+          hints: [
+            '目标是处理后仍留在液相里的铁，先排除已经析出的固体。',
+            '定性反应阴性不等于定量达标。应使用检出限足够低、经过校准的方法。',
+          ],
+          steps: [
+            '先过滤分离氢氧化铁沉淀，再取滤液。在相同条件下用空白及标准样品校准，定量测定并与目标值比较。',
+            '检测这一项只能评价本次试验的除铁效果。恢复供水还需要专业机构完成全套水质检验。',
+          ],
+          summary: '取滤液，定量测出残余三价铁的浓度并与限值比较。',
+          result: '滤液定量复核',
+        },
+      ],
+    }
+  }
+
+  function routeBook(alt) {
+    const n = alt ? 4 : 3,
+      d = alt ? 2 : 1,
+      R = alt ? '(CH3)2CH' : 'CH3CH2',
+      D = alt ? 'CH3CH2' : 'CH3'
+    const a = R + 'CH2OH',
+      b = R + 'CHO',
+      c = R + 'COOH',
+      ester = R + 'COO' + (alt ? 'CH2CH3' : 'CH3')
+    const fa = alt ? 'C4H10O' : 'C3H8O',
+      name = alt ? '乙醇' : '甲醇',
+      alkyl = alt ? '乙' : '甲'
+    const acid = alt ? '2-甲基丙酸' : '丙酸',
+      M = 14 * n + 32,
+      Me = 14 * (n + d) + 32,
+      isolated = alt ? 8.7 : 7.04
+    const pct = Math.round((isolated / (0.1 * Me)) * 100)
+    const tails = alt ? ['CH(CH3)2', 'CH(CH3) CH3'] : ['CH2 CH3', 'C2H5']
+    const head = alt ? ['(CH3)2 CH', 'CH3 CH(CH3)'] : ['CH3 CH2', 'C2H5']
+    const acids = spellings([
+      ...head.flatMap((h) => [h + ' COOH', h + ' CO OH', h + ' C(=O) OH']),
+      ...tails.flatMap((t) => ['HOOC ' + t, 'HO C(=O) ' + t]),
+    ])
+    const alkoxy = alt ? ['CH2 CH3', 'C2H5'] : ['CH3'],
+      reverse = alt ? ['CH3 CH2', 'C2H5'] : ['CH3']
+    const esters = spellings([
+      ...head.flatMap((h) => alkoxy.flatMap((t) => [h + ' COO ' + t, h + ' CO O ' + t, h + ' C(=O) O ' + t])),
+      ...tails.flatMap((t) =>
+        reverse.flatMap((h) => [h + ' OOC ' + t, h + ' O CO ' + t, h + ' O C(=O) ' + t])
+      ),
+    ])
+    return {
+      key: 'route',
+      sub: 'C',
+      name: '遗失的反应路线',
+      place: '翡翠温室',
+      crew: 'tower',
+      time: 16,
+      blurb: '找回香料合成记录，用一颗做了标记的氧追踪酯键。',
+      skills: '官能团、结构简式与酯化',
+      vars: { alt, n, d, a, b, c, ester, D, fa, name, acid, M, Me, isolated },
+      data: [
+        ['原料 A', tex`分子式 $\ce{${fa}}$，开链饱和一元醇。` + (alt ? '碳骨架有支链。' : '')],
+        ['线索 B', 'A 氧化得到 B，B 可发生银镜反应。'],
+        ['线索 C', tex`B 再氧化得到 C，C 与 $\ce{NaHCO3}$ 溶液反应放出 $\ce{CO2}$。`],
+        ['目标 E', 'C 与' + name + '（D）在酸催化下加热，得到香料 E 和水。'],
+      ],
+      note: '两次氧化均不改变碳骨架。只考虑题设的主要有机产物，各字母代表一种物质。',
+      close: '配方册补齐了。我在酯键旁记下了氧的去向，下次碰到陌生的醇也能从这里入手。',
+      tasks: [
+        {
+          skill: 'C18-3',
+          name: '定突破口',
+          title: '先从哪条证据入手？',
+          line: '记录本浸了水，结构式全花了。我还记得，第二只试管的内壁像镜子一样亮。',
+          ask: '结合 A 的类别和氧化条件，B 分子里哪一种结构最能解释银镜现象？',
+          ...single(
+            [tex`酮羰基 $\ce{-CO-}$`, tex`醛基 $\ce{-CHO}$`, tex`醇羟基 $\ce{-OH}$`, tex`酯基 $\ce{-COO-}$`],
+            1,
+            [
+              '酮也有碳氧双键。但本题的简单饱和酮不能发生银镜反应。',
+              '',
+              '羟基是原料醇的官能团。氧化后试剂检出的是哪一个能继续被氧化的结构？',
+              '含甲酸结构的某些酯能还原银氨溶液，但题给 B 是一元醇保持骨架的氧化产物。',
+            ]
+          ),
+          cap: '根据银镜和前后转化判断 B。银色内壁示意析出的金属银。',
+          hints: [
+            '先限定 B 的来源，再用现象缩小范围。开链饱和一元醇保持骨架氧化，可能得到醛或酮。',
+            '若 B 中的羰基碳仍连着氢，就可以继续被氧化为羧酸。',
+          ],
+          steps: [
+            '在本题限定的醛和酮之间，银镜现象支持醛。还原出的金属银附在洁净管壁上。',
+            tex`B 的末端是 $\ce{-CHO}$。这也解释了为什么 B 继续氧化可得到与碳酸氢钠放出气体的 C。`,
+          ],
+          result: 'B 有醛基',
+        },
+        {
+          skill: 'C18-2',
+          name: '接羟基',
+          title: '把羟基接回 A 的碳骨架',
+          line: '把羟基挪到中间，分子式一点都没变。可氧化以后，还是同一种产物吗？',
+          ask: '保持原料碳骨架不变。选定一个碳，用羟基替换它上面的一个氢，使 A 能按题设氧化为 B。等价位置只列一个。',
+          ...select(
+            group(
+              '羟基接在',
+              alt ? ['中心的碳', '任一末端碳'] : ['任一末端碳', '中间的碳'],
+              alt ? 1 : 0,
+              alt
+                ? '中心碳已连三个碳。再接羟基后，它还有可供脱去的氢吗？'
+                : '若接在中间，氧化后羰基两边都是碳，得到的是酮，不能解释银镜。'
+            )
+          ),
+          cap: '骨架沿纸面展开，碳上的氢按四价补足。点选位置可改变结构。',
+          hints: [
+            '从 B 倒推。醛基碳与几个碳直接相连？',
+            tex`$\ce{-CH2OH}$ 失去两个氢后形成 $\ce{-CHO}$。碳骨架不变。`,
+          ],
+          steps: [
+            tex`羟基应接在末端碳上，得到伯醇 $\ce{${a}}$。`,
+            tex`酮的羰基碳连接两个碳，而醛基碳连接一个碳和一个氢。本题的 B 为 $\ce{${b}}$。`,
+          ],
+          result: alt ? 'A 为 2-甲基-1-丙醇' : 'A 为 1-丙醇',
+        },
+        {
+          skill: 'C18-2',
+          name: '看断键',
+          title: '哪两个氢离开原来的位置？',
+          line: '有人在反应式旁边把整个羟基划掉了。我想先把氧的去向弄清楚。',
+          ask: '由 A 催化氧化为 B，比较反应前后有机分子的连接关系。两个氢原来分别连在哪些原子上？碳氧键怎样变化？',
+          ...select(
+            group('两个氢的来源', ['同一个碳上两个氢', '邻近两个碳各一个氢', '羟基和连羟基的碳各一个氢'], 2, [
+              '这样会留下羟基上的氢。醛基里的氧还连着氢吗？',
+              '从相邻两个碳各脱去一个氢通常应关注碳碳键变化，这里生成了羰基。',
+              '',
+            ]),
+            group('原来的碳氧键', ['单键变双键', '断开，氧离开', '仍是单键'], 0, [
+              '',
+              'B 中的醛基仍含氧。对照原料与产物的连接关系。',
+              '醛基中的碳与氧之间除了 σ 键还应有一个 π 键。',
+            ])
+          ),
+          cap: 'R 代表不变的烃基。比较醇和醛的局部结构，图中不表示空间角度。',
+          hints: [
+            '对照氧原子的成键。原来的氧接一个碳和一个氢。',
+            '比较末端碳在两种分子中连接的氢原子数，碳的总键级仍为四。',
+          ],
+          steps: [
+            tex`A 端基为 $\ce{-CH2OH}$，B 端基为 $\ce{-CHO}$。羟基氢和羟基所在碳上的一个氢分别移去。`,
+            tex`原来的 $\ce{C-O}$ 单键变成 $\ce{C=O}$ 双键。醇失去两个氢，发生氧化反应。`,
+          ],
+          summary: '羟基及与羟基相连的碳各失去一个氢，碳氧单键变为双键。',
+          result: '醇氧化为醛',
+        },
+        {
+          skill: 'C18-5',
+          name: '写出 C',
+          title: '从气泡判断 C 的末端',
+          line: '加入碳酸氢钠时，导管口持续冒泡。我的草稿上把末端写成了羟基，能解释吗？',
+          ask: '按给定的碳骨架和反应关系，写出 C 的结构简式。可点选基团拼写，支链用括号。',
+          ...molecule(acids, ['CH₃', 'CH₂', 'CH', '(', ')', '₂', 'CHO', 'COOH', 'OH', 'HOOC'], (s) =>
+            s.endsWith('CHO')
+              ? '这是 B 的末端。它又经历了一次氧化。'
+              : s.endsWith('OH') && !s.endsWith('COOH')
+                ? '只有醇羟基时，不能解释碳酸氢钠溶液中放出的二氧化碳。'
+                : '检查是否保留了原碳骨架。羧基中的碳就是原来醛基的碳，不能再多加一个碳。'
+          ),
+          cap: '只画末端参与的反应，R 不变。气体来自加入的碳酸氢钠。',
+          hints: [
+            '能从碳酸氢钠中置换出二氧化碳，提示 C 的酸性强于碳酸。',
+            tex`将 B 的 $\ce{-CHO}$ 氧化为 $\ce{-COOH}$，其他部分原样保留。`,
+          ],
+          steps: [
+            tex`C 是${acid}，结构简式为 $\ce{${c}}$。`,
+            tex`净反应为 $\ce{RCOOH + HCO3^- -> RCOO^- + CO2 ^ + H2O}$。成气的碳来自碳酸氢根，不会使烃基少一个碳。`,
+          ],
+          result: 'C 为' + acid,
+        },
+        {
+          skill: 'C07-2',
+          name: '标记氧',
+          title: '标记的氧到了哪里？',
+          line: '用氧同位素给另一瓶醇做个记号，沿连接关系追踪，就知道酯键怎样拼了。',
+          ask: tex`另做示踪实验，只把 D（${name}）的羟基氧换为 $^{18}\mathrm O$。按高中常见酯化模型，忽略同位素交换。给标记氧选择去处。`,
+          ...select(
+            group('标记进入', ['酯的羰基氧', '酯的单键氧', '生成的水'], 1, [
+              '羰基氧已经在羧酸中。关注 D 中的碳氧键是否断开。',
+              '',
+              '醇失去的是羟基上的氢，羧酸提供形成水所需的羟基。',
+            ])
+          ),
+          cap: 'R 为酸的烃基，R′ 为醇的烃基。选位置，把标记移到相应产物。',
+          hints: [
+            '分别找形成水需要的一个羟基和一个氢。',
+            '通常将酯化概括为酸脱羟基、醇脱氢。醇的烃基仍与原来的氧相连。',
+          ],
+          steps: [
+            '按题设，D 的碳氧单键保留。标记氧仍然连着醇的烃基，又和羧酸的羰基碳形成单键。',
+            '酯中的羰基氧来自酸，水中的氧也来自酸。换用普通醇，连接顺序不变。',
+          ],
+          result: '标记在单键氧',
+        },
+        {
+          skill: 'C18-5',
+          name: '拼出 E',
+          title: '补全最后一个结构简式',
+          line: '架子上有两种香料，分子式一样。我得靠酯键两侧的结构把它们分开。',
+          ask:
+            '回到未标记的原路线。写出 C 与' +
+            name +
+            '酯化所得 E 的结构简式。允许从两端书写，写清酯键两边分别接什么。',
+          ...molecule(esters, ['CH₃', 'CH₂', 'CH', '(', ')', '₂', 'COO', 'OOC', 'OH', 'O'], (s) =>
+            s.endsWith('COOH')
+              ? '还保留着羧酸末端。用醇提供的烷氧基替换酸的羟基。'
+              : !/COO|OOC|OCO/.test(s)
+                ? '请把酯基的位置写清楚，只给出分子式不能确定连接顺序。'
+                : '羰基碳连着原来酸的烃基，另一侧的单键氧连着' + name + '的烃基。再检查碳数和支链。'
+          ),
+          cap: '图中用 C 表示羧酸。可点选基团键依次拼写，核对后显示完整连接。',
+          hints: [
+            '把酸的羧基和醇的羟基圈出来，分清两个烃基的来源。',
+            tex`从酸的一侧写成 $\ce{RCOOR'}$，其中 $\ce{R'}$ 来自${name}。`,
+          ],
+          steps: [
+            tex`从酸的一端写，E 为 $\ce{${ester}}$，即${acid}${alkyl}酯。`,
+            tex`共 $${n + d}$ 个碳，两个氧。产物分子式为 $\ce{C${n + d}H${2 * (n + d)}O2}$，仅分子式相同还不能确定结构。`,
+          ],
+          result: 'E 为' + acid + alkyl + '酯',
+        },
+        {
+          skill: 'C16-3',
+          name: '核产率',
+          title: '最后一页是产率记录',
+          line: '天平只称了分离后的纯酯。原料里过量的醇，要算进理论产量吗？',
+          ask: tex`取 $${(M / 10).toFixed(2)}\ \mathrm g$ 纯 C，与过量的 D 酯化。分离后得到纯 E $${isolated.toFixed(2)}\ \mathrm g$，求分离产率。相对原子质量取 H 为 1、C 为 12、O 为 16。`,
+          ...number(pct, '%', (x) =>
+            join(x, pct / 100)
+              ? '你算的是小数形式。输入框已标出百分号，填写百分号前的数。'
+              : x > 100
+                ? '产率超过百分之百。重新检查理论产量是否按酯的摩尔质量计算。'
+                : '先用酸的质量求物质的量，按一比一折算成理论酯的量，最后换成质量。'
+          ),
+          cap: '酸是限量原料。核对后可比较理论产量和实际所得的纯酯。',
+          hints: [
+            '以不足量的原料 C 为基准，每摩尔酸理论上生成一摩尔酯。',
+            '酸与醇的摩尔质量之和，减去一摩尔水的质量，得到酯的摩尔质量。',
+          ],
+          steps: [
+            tex`过量的醇保证酸是限量原料。每摩尔酸理论上生成一摩尔酯，酯的摩尔质量为酸与醇的摩尔质量之和再减去水的摩尔质量。`,
+            tex`$M_C=${M}\ \mathrm{g/mol}$，$n_C=\dfrac{${(M / 10).toFixed(2)}}{${M}}=0.100\ \mathrm{mol}$。$M_E=${Me}\ \mathrm{g/mol}$。`,
+            tex`理论上得酯 $${(Me / 10).toFixed(2)}\ \mathrm g$。产率 $=\dfrac{${isolated.toFixed(2)}}{${(Me / 10).toFixed(2)}}\times100\%=${pct}\%$。`,
+          ],
+          result: '分离产率 ' + pct + '%',
+        },
+      ],
+    }
+  }
+
+  // Hand-pixelled site vignettes. The same painted location appears at the
+  // review desk, on site and after the incident. No numerical data lives here.
+  const scenes = new Map()
+  function scene(story, restored = false) {
+    const id = story.key + Number(restored)
+    if (scenes.has(id)) return scenes.get(id)
+    const {
+      sheet,
+      paint,
+      coast,
+      random,
+      pineTree,
+      night,
+      outline,
+      slate,
+      steel,
+      silver,
+      beam,
+      surf,
+      mint,
+      foam,
+      orange,
+      red,
+      ivory,
+      copper,
+      cider,
+      shadow,
+      pine,
+      jade,
+      leaf,
+    } = shoreInk
+    const { lamp, wire, platform, dock, crate, rocks, bush, cottage, lighthouse, beacon, trawler, gulls } =
+      harborProps
+    const w = 344,
+      h = 136,
+      b = paint(sheet(w, h)),
+      { r, pt, line, oval, poly, fade, glow, alpha, layer } = b
+    const seed = { rail: 3149, grid: 7301, spring: 9027, route: 3188 }[story.key]
+    const rand = random(seed),
+      theme = { rail: 'amber', grid: 'moon', spring: 'day', route: 'storm' }[story.key]
+    const { pal } = coast(b, {
+      theme,
+      seed,
+      horizon: story.key === 'grid' ? 81 : 75,
+      sunR: 13,
+      sunX: { rail: 0.62, grid: 0.41, spring: 0.67, route: 0.63 }[story.key],
+      sunY: 0.44,
+      city: story.sub === 'P',
+    })
+    const post = (x, y, c = silver) => {
+      r(x - 1, y, 4, 49, outline)
+      r(x, y, 1, 46, c)
+      r(x - 5, y, 12, 2, slate)
+      for (const a of [-4, 4]) r(x + a, y - 2, 2, 3, steel)
+    }
+    function character(key, x, y, right = true) {
+      const sprite = dockArt.player(key, 0, false, restored ? 1 : 0)
+      layer(sprite, x, y - sprite.height, right ? 1 : -1)
+    }
+    function blossom(x, y, sz, c = '#ffb787') {
+      oval(x, y, sz + 1, sz + 1, '#692f40')
+      for (const [u, v] of [
+        [0, -1],
+        [1, 0],
+        [0, 1],
+        [-1, 0],
+      ])
+        oval(x + u * sz, y + v * sz, sz - 1, sz - 1, c)
+      pt(x, y, ivory)
+      pt(x - 1, y, beam)
+    }
+    if (story.key === 'rail') {
+      // Copper railcar on the approach to the iron pier.
+      rocks(b, 331, 64, 106, 33, pal)
+      cottage(b, 302, 68, 29, 23, true, 1)
+      pineTree(b, 293, 66, 23, slate, steel)
+      trawler(b, 215, 118, 1, true)
+      gulls(b, 13, 128, 28, 0.8)
+      for (let x = -13; x < w; x += 79) {
+        post(x, 33, steel)
+        wire(b, x, 30, x + 79, 30, 5)
+        wire(b, x, 35, x + 79, 35, 5, slate)
+        r(x, 33, 1, 7, beam)
+      }
+      for (let x = 13; x < w; x += 82) {
+        r(x, 85, 18, 55, outline)
+        r(x + 3, 88, 4, 48, steel)
+        r(x + 7, 88, 7, 48, slate)
+        for (let j = 0; j < 3; j++) {
+          r(x - 4, 100 + j * 14, 26, 4, night)
+          r(x - 3, 101 + j * 14, 22, 1, silver)
+        }
+      }
+      for (let x = 0; x < w; x += 41) {
+        for (const [u, v] of [
+          [0, 20],
+          [41, 20],
+        ]) {
+          line(x + u, 88, x + v, 103, night, 4)
+          line(x + u, 88, x + v, 103, '#855147', 2)
+          line(x + u, 88, x + v, 103, cider)
+        }
+        r(x, 104, 41, 3, night)
+        r(x, 104, 41, 1, copper)
+      }
+      platform(b, 0, 83, w, true)
+      for (let i = 0; i < 43; i++) r(i * 8 + 1, 80, 6, 3, '#573a40')
+      r(0, 78, w, 3, outline)
+      r(0, 78, w, 1, foam)
+      const origin = restored ? 78 : 21
+      for (let i = 0; i < 2; i++) {
+        const x = origin + i * 89
+        r(x - 2, 71, 90, 4, night)
+        for (const a of [13, 21, 64, 72]) {
+          oval(x + a, 74, 5, 5, night)
+          oval(x + a, 74, 3, 3, steel)
+          pt(x + a, 73, ivory)
+        }
+        r(x, 49, 86, 24, night)
+        r(x + 2, 46, 80, 28, night)
+        r(x + 5, 44, 74, 3, outline)
+        r(x + 5, 44, 74, 1, silver)
+        r(x + 21, 42, 24, 3, slate)
+        r(x + 22, 41, 22, 1, mint)
+        r(x + 2, 49, 82, 22, '#b44339')
+        r(x + 2, 49, 82, 15, '#fee1a0')
+        r(x + 4, 47, 77, 2, '#d9814b')
+        r(x + 4, 47, 77, 1, beam)
+        r(x + 2, 64, 82, 2, '#f4854d')
+        r(x + 2, 69, 82, 2, '#763d40')
+        for (let k = 0; k < 7; k++) {
+          const u = x + 5 + k * 11
+          r(u, 52, 9, 9, outline)
+          r(u + 1, 53, 7, 7, '#9d5943')
+          r(u + 1, 53, 7, 5, '#f8ab56')
+          r(u + 1, 53, 6, 3, '#ffe095')
+          r(u + 4, 53, 1, 7, copper)
+          if (k === 1 || k === 5) {
+            r(u - 1, 50, 11, 22, outline)
+            r(u, 51, 9, 20, cider)
+            r(u + 1, 53, 7, 8, '#315468')
+            r(u + 1, 53, 6, 3, '#78aabb')
+            pt(u + 7, 65, ivory)
+          }
+        }
+        if (i === 1) {
+          r(x + 72, 50, 12, 12, outline)
+          r(x + 74, 51, 9, 9, steel)
+          r(x + 74, 51, 9, 4, surf)
+          line(x + 75, 58, x + 82, 52, mint)
+          r(x + 84, 62, 3, 4, beam)
+          r(x + 85, 63, 2, 2, ivory)
+          glow(x + 87, 64, 10, beam, 0.55)
+        }
+      }
+      const light = restored ? '#66fec5' : '#ff7448'
+      r(270, 38, 3, 41, night)
+      r(265, 30, 13, 23, outline)
+      r(267, 29, 9, 25, night)
+      oval(271, 36, 3, 3, restored ? slate : light)
+      oval(271, 46, 3, 3, restored ? light : slate)
+      glow(271, restored ? 46 : 36, 10, light, 0.6)
+      dock(b, 278, 96, 72, 38, true)
+      crate(b, 320, 96, 16, 'teal')
+      character('belt', 295, 96, false)
+      bush(b, 329, 129, 18, rand, pal)
+      bush(b, 8, 131, 13, rand, pal)
+    } else if (story.key === 'grid') {
+      // The lighthouse is the priority load. Its beam only returns at the end.
+      rocks(b, 275, 90, 130, 32, pal, 4205)
+      rocks(b, 14, 85, 96, 33, pal)
+      for (let j = 0; j < 8; j++) pineTree(b, 245 + j * 14, 92, 13 + rand() * 15, pal.trees[1], pal.trees[2])
+      cottage(b, 291, 92, 34, 19, restored, 2)
+      lighthouse(b, 264, 93, restored)
+      beacon(b, 264, 33, 40, restored)
+      function rotor(x, y, z, k) {
+        const u = y - z
+        poly([x - 5, y, x - 2, u, x + 3, u, x + 5, y], night)
+        poly([x - 3, y, x - 1, u, x + 1, u, x + 3, y], steel)
+        line(x - 2, u, x - 3, y, mint)
+        for (let i = 0; i < 3; i++) {
+          const a = (i * 2 * Math.PI) / 3 + k,
+            dx = Math.cos(a),
+            dy = Math.sin(a)
+          const at = (d, h) => [x + z * d * dx - h * dy, u + z * d * dy + h * dx]
+          poly([...at(0, -2), ...at(0.28, -4), ...at(0.62, 0), ...at(0.23, 2), ...at(0, 2)], night)
+          poly([...at(0, -1), ...at(0.28, -3), ...at(0.6, 0), ...at(0.23, 1), ...at(0, 1)], '#92c8ce')
+          line(...at(0.06, -1), ...at(0.59, 0), foam)
+        }
+        oval(x, u, 5, 5, outline)
+        oval(x, u, 3, 3, silver)
+        oval(x - 1, u - 1, 2, 2, foam)
+        r(x - 1, u - 7, 2, 1, orange)
+      }
+      rotor(32, 88, 39, 1.9)
+      rotor(97, 104, 60, 0.79)
+      dock(b, -10, 104, 146, 34, true)
+      trawler(b, 181, 107, 1, restored)
+      for (let j = 0; j < 3; j++) {
+        const x = 251 + j * 26
+        post(x, 84)
+        wire(b, x, 82, x + 26, 82, 5)
+        lamp(b, x + 1, 90, restored)
+      }
+      dock(b, 222, 123, 133, 27, true)
+      character('cell', 290, 123, false)
+      // Breaker cabinet, operating lamps and coil windings.
+      r(5, 90, 55, 46, outline)
+      r(7, 92, 51, 44, steel)
+      r(8, 94, 48, 42, slate)
+      for (let k = 0; k < 3; k++) {
+        r(13 + k * 14, 100, 11, 6, outline)
+        r(14 + k * 14, 101, 9, 4, k === 0 || restored ? beam : steel)
+        for (let j = 0; j < 6; j++) {
+          r(13 + k * 14, 110 + j * 3, 11, 3, copper)
+          r(14 + k * 14, 110 + j * 3, 9, 1, cider)
+          pt(15 + k * 14, 110 + j * 3, beam)
+        }
+      }
+      if (restored) glow(265, 34, 35, beam, 0.38)
+    } else if (story.key === 'spring') {
+      // The intake stays closed even after the sample passes this one test.
+      gulls(b, 18, 250, 29, 0.75)
+      for (const [x, y, width, height] of [
+        [47, 45, 161, 59],
+        [322, 66, 100, 24],
+      ])
+        rocks(b, x, y, width, height, pal)
+      for (let i = 0; i < 21; i++) {
+        const x = i < 14 ? i * 8 : 282 + (i - 14) * 10
+        pineTree(b, x, i < 14 ? 49 : 70, 14 + rand() * 27, pine, jade)
+      }
+      // Behind the sluice, ribbons of foam break up the falling water.
+      for (let k = 0; k < 29; k++) {
+        const x = 51 + k,
+          y = 44 + rand() * 5
+        r(x, y, 2, 101 - y, [surf, '#509fae', '#6dc9ca', foam][k % 4])
+        r(x, y + rand() * 23, 1, 5 + rand() * 15, ivory)
+        oval(x - 3 + rand() * 6, 98 + rand() * 5, rand() * 7, 2, rand() < 0.7 ? foam : surf)
+      }
+      for (let i = 0; i < 30; i++)
+        r(40 + rand() * 60, 100 + rand() * 18, rand() * 11, 1, rand() < 0.5 ? mint : surf)
+      cottage(b, 134, 85, 52, 30, true, 1)
+      dock(b, 112, 85, 102, 25, true)
+      for (const x of [124, 197]) {
+        post(x, 65)
+        lamp(b, x + 2, 69, true)
+      }
+      wire(b, 124, 64, 197, 64, 6)
+      r(145, 81, 32, 36, outline)
+      r(148, 83, 26, 33, steel)
+      for (let k = 0; k < 6; k++) {
+        r(149, 84 + 5 * k, 24, 4, shadow)
+        r(149, 84 + 5 * k, 24, 1, silver)
+      }
+      r(140, 78, 40, 6, night)
+      for (let i = 0; i < 6; i++) line(141 + 6 * i, 83, 144 + 6 * i, 79, beam, 2)
+      r(131, 116, 58, 1, foam)
+      dock(b, 210, 112, 139, 26)
+      character('tower', 241, 112)
+      r(270, 91, 63, 22, outline)
+      r(272, 92, 59, 20, '#a86548')
+      r(272, 93, 58, 2, beam)
+      r(275, 98, 53, 12, '#83453c')
+      for (let k = 0; k < 4; k++) {
+        const x = 279 + k * 13
+        r(x, 74, 7, 26, outline)
+        r(x + 1, 75, 5, 24, foam)
+        r(x + 1, 83, 5, 15, [surf, '#cd6553', '#ebab69', silver][k])
+        r(x + 1, 76, 1, 20, ivory)
+        r(x - 1, 73, 9, 2, slate)
+      }
+      r(272, 88, 59, 3, night)
+      r(272, 88, 59, 1, '#f0b573')
+      crate(b, 216, 112, 17, restored ? 'teal' : 'red')
+      for (let i = 0; i < 7; i++) bush(b, i * 21 - 9, 136 - rand() * 4, 7 + rand() * 9, rand, pal)
+      if (restored) {
+        r(306, 102, 18, 12, ivory)
+        r(309, 105, 11, 1, pine)
+        r(309, 108, 8, 1, pine)
+        pt(322, 111, jade)
+      }
+    } else {
+      // Arched greenhouse, shelves of plant extracts and copper still.
+      for (let j = 0; j < 8; j++) bush(b, j * 49, 93, 24, rand, pal)
+      alpha(0.12, () => r(0, 0, w, 85, '#6ec9a8'))
+      for (let x = 0; x < w + 10; x += 55) {
+        r(x, 0, 6, 94, night)
+        r(x + 1, 0, 3, 89, pine)
+        r(x + 1, 0, 1, 90, '#79ae8c')
+        line(x + 3, 2, x + 3 + 22, 20, night, 3)
+        line(x + 3, 3, x + 25, 21, steel)
+        line(x + 55, 3, x + 33, 21, night, 3)
+        line(x + 55, 3, x + 33, 21, steel)
+      }
+      for (const y of [0, 20, 69]) {
+        r(0, y, w, 4, night)
+        r(0, y, w, 1, steel)
+        r(0, y + 2, w, 1, jade)
+      }
+      for (let j = 0; j < 42; j++) {
+        const x = j * 9,
+          y = (16 + rand() * 20) * (1 - Math.min(0.87, Math.sin((x / w) * Math.PI)))
+        oval(x, y - 15, 10, 16, pine)
+        oval(x - 3, y - 12, 6, 12, jade)
+        r(x, y - 3, 2, 6, leaf)
+        if (j % 5 === 0) blossom(x, y + 4, 2)
+      }
+      const glass = (x, y, size, tone) => {
+        r(x - 3, y - size - 6, 7, size, night)
+        r(x - 2, y - size - 6, 5, size, surf)
+        oval(x, y - size / 2, size * 0.67, size * 0.5, night)
+        oval(x, y - size / 2, size * 0.67 - 1, size * 0.5 - 1, foam)
+        oval(x, y - size * 0.41, size * 0.67 - 2, size * 0.4 - 1, tone)
+        r(x - 2, y - size - 4, 1, size, ivory)
+        r(x - 4, y - size - 7, 9, 2, outline)
+        r(x - 2, y - size - 8, 5, 2, cider)
+      }
+      for (const x of [85, 253]) {
+        line(x, 3, x, 30, night)
+        lamp(b, x, 32, true, 22)
+      }
+      for (let k = 0; k < 6; k++) glass(121 + k * 14, 70, 8, [red, beam, jade][k % 3])
+      r(0, 108, w, 35, night)
+      fade(0, 110, w, 26, '#96594c', '#452d3b')
+      platform(b, 0, 104, w)
+      for (let x = 18; x < 196; x += 35) {
+        r(x - 8, 86, 27, 18, outline)
+        r(x - 6, 87, 23, 15, copper)
+        r(x - 6, 88, 18, 14, cider)
+        for (let k = 0; k < 16; k++) {
+          const u = x + (rand() - 0.35) * 27,
+            v = 65 + rand() * 22
+          line(x + 4, 88, u, v, pine, 2)
+          oval(u, v, 5, 3, k % 3 ? jade : leaf)
+          r(u - 4, v - 2, 4, 1, mint)
+          if (k % 3 === 0) blossom(u, v, 2, k % 2 ? '#ffa66f' : '#f07388')
+        }
+      }
+      oval(295, 83, 18, 22, outline)
+      oval(295, 83, 16, 20, copper)
+      oval(290, 81, 11, 17, cider)
+      r(286, 72, 4, 12, beam)
+      r(278, 84, 35, 3, night)
+      r(279, 84, 33, 1, beam)
+      r(289, 48, 12, 21, outline)
+      r(291, 47, 8, 21, cider)
+      r(292, 48, 2, 19, beam)
+      for (const [x, y, u, v] of [
+        [295, 49, 313, 49],
+        [313, 49, 327, 63],
+        [327, 63, 327, 74],
+      ]) {
+        line(x, y, u, v, night, 5)
+        line(x + 1, y + 1, u + 1, v + 1, cider, 3)
+        line(x + 1, y + 1, u + 1, v + 1, beam)
+      }
+      glass(328, 104, 14, restored ? beam : surf)
+      character('tower', 225, 104, true)
+      r(174, 93, 42, 21, outline)
+      r(176, 94, 38, 18, ivory)
+      r(195, 94, 1, 18, '#dbaa74')
+      for (let j = 0; j < 4; j++) {
+        r(179, 97 + 3 * j, 11 - (j % 2) * 3, 1, copper)
+        if (restored) r(199, 97 + 3 * j, 12 - (j % 3) * 2, 1, pine)
+      }
+      for (let j = 0; j < 18; j++) r(2 + rand() * w, 116 + rand() * 20, 3 + rand() * 9, 1, copper)
+    }
+    const url = b.cv.toDataURL()
+    scenes.set(id, url)
+    return url
+  }
+
+  const {
+    ink,
+    edge,
+    teal,
+    pine,
+    blue,
+    sea,
+    plum,
+    ivory,
+    white,
+    brick,
+    peach,
+    mint,
+    light,
+    gray,
+    rep,
+    p,
+    l,
+    o,
+    r,
+    t,
+    ball,
+    arrow,
+    dash,
+    shelf,
+    crisp,
+    g,
+    label,
+    chip,
+  } = islandInk
+  const text = (x, y, str, c = ink, n = 15, align = 'middle') => t(x, y, str, c, n, align, 620)
+  const tt = (x, y, str, c = ink) => text(x, y, str, c, 14)
+  const bg = '#f6fbf8'
+  const halo = (x, y, str, c = ink, n = 14) => label(x, y, str, c, n)
+  const block = (x, y, w, h, c = ivory) =>
+    r(x, y, w, h, ink) + r(x + 1.5, y + 1.5, w - 3, h - 3, c) + r(x + 2, y + 2, w - 4, 2, '#ffffff88')
+  const dot = (x, y, color = teal) => o(x, y, 4, white, color, 2)
+  const plate = (x, y, w, s, c = '#d9eee6') => block(x - w / 2, y - 17, w, 34, c) + text(x, y + 5, s)
+  const question = (x, y) => halo(x, y, '？', gray, 17)
+  const vpath = ([x, y], [u, v], name, c = teal) =>
+    arrow(x, y, u, v, c, 2.4) + halo((x + u) / 2, (y + v) / 2 - 8, name, c)
+  const mark = (x, y, color = ink) => l(x, y - 5, x, y + 5, color, 2)
+  function renderDiagram(story, i, row) {
+    const q = story.tasks[i],
+      done = filled(row)
+    const answers = done ? correctDraft(q) : row.v
+    const body = { rail: railGraph, grid: gridGraph, spring: springGraph, route: organicGraph }[story.key](
+      i,
+      story.vars,
+      answers,
+      done,
+      row.status === 'wrong',
+      row.param
+    )
+    return diagram(body, story.name + ' · ' + q.title + '。' + q.cap)
+  }
+  function diagram(body, description) {
+    const describe = esc(description)
+    return `<svg class="ep-diagram" viewBox="0 0 360 176" data-ink="scene" role="img" aria-label="${describe}" xmlns="http://www.w3.org/2000/svg"><title>${describe}</title>${r(0, 0, 360, 176, bg)}${body}</svg>`
+  }
+  function railCar(x, y, k = 1) {
+    return g(
+      x,
+      y,
+      crisp(
+        r(-39, -34, 77, 25, ink) +
+          r(-36, -37, 70, 31, ink) +
+          r(-34, -35, 67, 28, '#ce5739') +
+          r(-37, -32, 73, 19, ivory) +
+          r(-38, -13, 74, 3, '#ffac56') +
+          r(-25, -41, 22, 5, ink) +
+          r(-22, -40, 19, 2, light) +
+          r(-21, -3, 43, 3, edge) +
+          rep(
+            5,
+            (j) =>
+              r(-33 + j * 14, -30, 12, 13, ink) +
+              r(-31 + j * 14, -28, 8, 9, sea) +
+              r(-31 + j * 14, -28, 7, 3, '#b9edf7') +
+              r(-31 + j * 14, -24, 2, 2, '#78c8e1')
+          ) +
+          r(35, -18, 4, 4, '#fedc73') +
+          r(-38, -9, 75, 4, edge)
+      ) + each([-24, 21], (u) => o(u, -5, 6, edge, ink, 1.5) + o(u, -5, 2.3, ivory)),
+      0,
+      k
+    )
+  }
+  const track = (y) => crisp(rep(32, (k) => r(19 + k * 10, y + 2, 7, 5, '#af805f')) + r(16, y, 328, 3, edge))
+  function railGraph(j, d, a, done, wrong, param) {
+    if (!j) {
+      const y = 89
+      return (
+        track(110) +
+        railCar(169, 110, 1.15) +
+        p('M232 31H297l-11 -7M297 31l-11 7', blue, 2.3) +
+        tt(261, 22, '运动方向', blue) +
+        (a[0] === 0 || a[0] === 1
+          ? arrow(169, y, 169, 156, brick, 2.6) + text(204, 157, '重力', brick)
+          : '') +
+        (a[0] === 1 ? arrow(169, y, 169, 18, teal, 2.6) + text(119, 29, '支持力', pine) : '') +
+        (a[1] === 1 ? tt(257, 77, '水平无外力', gray) : '') +
+        (a[0] === 2 ? tt(130, 154, '竖直无外力', gray) : '') +
+        (a[1] === 0 ? vpath([169, y], [299, y], '牵引力', brick) : '') +
+        (a[1] >= 2
+          ? arrow(169, a[1] === 3 ? 83 : y, 41, a[1] === 3 ? 83 : y, blue, 2.5) +
+            halo(76, 68, '运行阻力', blue)
+          : '') +
+        (a[1] === 3 ? arrow(169, 97, 67, 97, brick, 3) + halo(82, 134, '制动力', brick) : '') +
+        dot(169, y, ink)
+      )
+    }
+    if (j === 1) {
+      const x = 40 + (280 * param) / d.L,
+        v = Math.sqrt(d.v0 ** 2 - 2 * d.a * param)
+      return (
+        text(180, 27, done ? '此处速率  ' + compact(v) + ' m/s' : 'A 点初速  ' + d.v0 + ' m/s', pine) +
+        track(98) +
+        railCar(x, 97, 0.78) +
+        l(40, 112, 320, 112, light, 4) +
+        l(40, 112, x, 112, teal, 4) +
+        dot(x, 112) +
+        text(40, 139, 'A') +
+        text(320, 139, 'B') +
+        text(180, 141, 'AB 长 ' + d.L + ' m', edge)
+      )
+    }
+    if (j === 2) {
+      const force = d.levels[a[0]],
+        stop = force && (d.m * d.v * d.v) / (2 * (d.f + force))
+      const end = stop && (done || wrong) ? stop : 0,
+        scale = 264 / Math.max(d.D * 1.1, end * 1.08)
+      const c = 44 + d.D * scale,
+        x = 44 + end * scale
+      return (
+        text(
+          180,
+          25,
+          end
+            ? '本档停车距离  ' + Number(stop.toFixed(1)) + ' m'
+            : force
+              ? '额外制动力  ' + force + ' kN'
+              : '请选择制动档位',
+          wrong ? brick : pine
+        ) +
+        track(100) +
+        r(c - 1, 46, 2, 55, brick) +
+        r(c + 1, 46, 15, 10, '#d7673b') +
+        railCar(x, 99, 0.83) +
+        l(44, 125, c, 125, teal, 2) +
+        mark(44, 125) +
+        mark(c, 125) +
+        halo((44 + c) / 2, 130, d.D + ' m') +
+        tt(44, 151, 'B') +
+        tt(c, 151, 'C') +
+        (end ? dot(x, 101, wrong ? brick : teal) : '')
+      )
+    }
+    if (j === 3) {
+      const sum = d.heat + d.f * d.D,
+        w = (298 * d.heat) / sum
+      return (
+        text(180, 25, 'B 点的动能', pine) +
+        (done
+          ? block(31, 37, w, 22, mint) + block(31 + w, 37, 298 - w, 22, peach)
+          : block(31, 37, 298, 22, '#ddeae7')) +
+        each(['制动器', '运行阻力'], (s, k) => {
+          const x = 99 + 162 * k
+          return (
+            arrow(done ? 31 + w / 2 + 149 * k : x, 61, x, 85, edge, 1.9) +
+            plate(x, 105, 128, s, k ? '#ffdfc3' : '#ccede4') +
+            text(x, 148, done ? (k ? d.f * d.D : d.heat) + ' kJ' : '待计算', k ? brick : pine)
+          )
+        })
+      )
+    }
+    if (j === 4) {
+      return (
+        text(56, 24, '初动量') +
+        arrow(101, 20, 290, 20, blue, 2.7) +
+        tt(182, 44, '向右为正', blue) +
+        text(56, 78, '末动量') +
+        dot(101, 73, ink) +
+        tt(192, 78, '在 C 停下') +
+        l(28, 99, 332, 99, light, 1.2) +
+        text(56, 131, '改变量') +
+        (done
+          ? arrow(290, 126, 101, 126, brick, 2.7) + tt(197, 153, compact(d.impulse) + ' kN·s', brick)
+          : dash(101, 126, 290, 126, gray) + question(195, 131))
+      )
+    }
+    const k = d.delay / d.D,
+      x = 34 + 292 * k
+    return (
+      track(49) +
+      each(
+        [
+          [34, 'B'],
+          [x, 'B′'],
+          [326, 'C'],
+        ],
+        ([u, s]) => text(u, 27, s) + dash(u, 33, u, 148, gray)
+      ) +
+      block(34, 72, 292, 23, '#bfdfed') +
+      halo(180, 89, '运行阻力作用 ' + d.D + ' m', blue) +
+      block(x, 119, 326 - x, 22, peach) +
+      halo((326 + x) / 2, 135, '制动力作用 ' + (d.D - d.delay) + ' m', brick) +
+      tt((34 + x) / 2, 134, d.delay + ' m')
+    )
+  }
+  function gridGraph(j, d, a, done, wrong, param) {
+    if (j < 2) {
+      const at = (t) => d.sign * d.peak * (1 - Math.abs(t - 10) / 5),
+        x = (t) => 57 + 13 * t,
+        y = (u) => 84 - (u / d.peak) * 43
+      const q = param || 0
+      return (
+        arrow(51, 84, 346, 84, ink, 1.7) +
+        arrow(57, 135, 57, 22, ink, 1.7) +
+        tt(61, 16, 'Φ / mWb') +
+        tt(324, 164, 't / ms') +
+        tt(40, 96, '0', ink) +
+        each([-d.peak, d.peak], (u) => tt(27, y(u) + 5, compact(u), edge)) +
+        each(
+          [10, 20],
+          (t) => tt(x(t), at(t) > 0 ? 104 : 75, String(t), ink) + dash(x(t), 84, x(t), y(at(t)), gray)
+        ) +
+        l(57, y(at(0)), 187, y(at(10)), teal, 2.9) +
+        l(187, y(at(10)), 317, y(at(20)), blue, 2.9) +
+        (!j
+          ? l(x(q), y(at(q)), x(q), 84, brick, 1.8) +
+            dot(x(q), y(at(q)), brick) +
+            tt(165, 163, '此刻 Φ = ' + compact(at(q)) + ' mWb', brick)
+          : dash(57, y(at(10)), 187, y(at(10)), gray) +
+            dash(57, y(at(0)), 187, y(at(0)), gray) +
+            tt(159, 163, done ? '每半周期 |ΔΦ| = ' + 2 * d.peak + ' mWb' : '每半周期长度 10 ms', pine))
+      )
+    }
+    if (j === 5) {
+      return (
+        plate(65, 30, 94, '轴输入') +
+        plate(265, 30, 131, '总电功率') +
+        vpath([114, 30], [196, 30], '80%') +
+        p('M265 47V74H89V91M265 74V91', edge, 2) +
+        plate(89, 109, 145, '灯消耗') +
+        plate(265, 109, 145, '内阻发热', '#ffdbb7') +
+        text(89, 151, done ? d.P + ' W' : '功率待求', pine) +
+        text(265, 151, done ? d.i ** 2 * d.r + ' W' : '功率待求', brick)
+      )
+    }
+    const controls = j === 3
+    const state = controls ? a : [1, j === 2 ? 1 : 0]
+    const [L, H] = state,
+      trial = done || wrong
+    const power = (L === 1 ? 1 / d.R : 0) + (H === 1 ? 1 / d.H : 0),
+      u = d.E / (1 + d.r * power)
+    const source =
+      p('M14 41H110V149H14Z', gray, 1.4, 'none', '5 3') +
+      p('M39 76V23H303V45M39 143V160H303V120M39 95V110M151 23V76M151 108V160', ink, 2) +
+      l(20, 76, 58, 76, ink, 2.5) +
+      l(28, 95, 50, 95, ink, 3) +
+      tt(73, 65, done ? 'E=' + d.E + ' V' : 'E') +
+      block(31, 110, 16, 33, '#e6e2cf') +
+      tt(75, 134, '2 Ω') +
+      o(151, 92, 16, ivory, ink, 2) +
+      text(151, 98, 'V') +
+      dot(151, 23, ink) +
+      dot(151, 160, ink) +
+      (trial ? halo(151, 132, compact(u) + ' V', u < d.limit ? brick : pine) : '')
+    return (
+      source +
+      each([218, 303], (x, k) => {
+        const on = state[k],
+          bright = !k && on === 1 && trial && u >= d.limit
+        return (
+          p(`M${x} 23V45M${x} 73V88M${x} 120V160`, ink, 2) +
+          (on < 0 ? question(x, 63) : l(x, 45, on ? x : x + 21, 73, on ? teal : gray, 2.6)) +
+          dot(x, 45, ink) +
+          dot(x, 73, ink) +
+          tt(x, 15, k ? '加热器' : '航标灯') +
+          (k
+            ? block(x - 9, 88, 18, 32, '#fedbb8')
+            : o(x, 104, 16, bright ? '#ffe367' : ivory, ink, 2) +
+              l(x - 11, 93, x + 11, 115, ink, 1.7) +
+              l(x - 11, 115, x + 11, 93, ink, 1.7)) +
+          tt(x + (k ? 31 : 35), 109, (k ? d.H : d.R) + ' Ω')
+        )
+      }) +
+      dot(218, 23, ink) +
+      dot(218, 160, ink)
+    )
+  }
+
+  function springGraph(j, d, a, done) {
+    const { tube, vessel } = inkLab
+    if (j === 0) {
+      const precip = rep(10, (k) => r(((k * 7) % 18) - 9, -9 - Math.floor(k / 3) * 4, 5, 3, white))
+      const word = done ? '检出白色沉淀' : ['预测有气泡', '预测变红', '预测有白色沉淀'][a[1]] || '现象待选'
+      return (
+        tube(54, 123, '#e3ede5', 83, 31) +
+        tube(182, 123, '#e3ede5', 83, 31) +
+        tube(
+          306,
+          123,
+          a[1] === 1 ? '#c85444' : '#e1edf2',
+          83,
+          31,
+          0.53,
+          a[1] === 2
+            ? precip
+            : a[1] === 0
+              ? rep(4, (k) => o(k % 2 ? 5 : -5, -12 - k * 11, 2.7, white, sea, 1.1))
+              : ''
+        ) +
+        arrow(82, 79, 153, 79, teal, 2) +
+        tt(116, 66, ['稀硫酸', '稀盐酸', 'Na₂SO₄'][a[0]] || '试剂一', pine) +
+        arrow(207, 79, 278, 79, blue, 2) +
+        tt(242, 66, 'BaCl₂', blue) +
+        tt(54, 151, '新鲜样品') +
+        tt(182, 151, '预处理') +
+        tt(298, 151, word) +
+        text(180, 23, done ? '硫酸钡难溶于稀盐酸' : '取独立小份检验硫酸根', pine)
+      )
+    }
+    if (j === 1) {
+      return (
+        each(['甲　直接显色', '乙　先氧化'], (s, k) => {
+          const x = k ? 260 : 101
+          return (
+            text(x, 23, s) +
+            tube(x, 131, k ? '#b7332f' : '#e7f3e9', 86, 40, 0.67) +
+            arrow(x + 43, 65, x + 22, 48, blue, 1.6) +
+            tt(x + 49, 88, 'KSCN', blue) +
+            text(x, 154, k ? '红色' : '无明显红色', k ? brick : pine)
+          )
+        }) + dash(180, 14, 180, 163, light)
+      )
+    }
+    if (j === 2) {
+      const n = [1, 2, 3][a[0]],
+        h = [0, 1, 2, 4][a[1]],
+        w = [1, 2, 3, 4][a[2]]
+      const factor = (x) => (x == null ? '?' : x === 1 ? '' : x)
+      return (
+        text(42, 41, '反应物', edge) +
+        plate(120, 36, 74, factor(n) + 'Fe²⁺') +
+        text(206, 41, '＋ H₂O₂ ＋') +
+        plate(294, 36, 78, factor(h) + 'H⁺') +
+        arrow(180, 58, 180, 90, teal, 2.5) +
+        text(42, 121, '产物', edge) +
+        plate(120, 115, 74, factor(n) + 'Fe³⁺', '#ffe0b2') +
+        text(191, 121, '＋') +
+        plate(266, 115, 85, factor(w) + 'H₂O', '#d1e9f4') +
+        text(
+          180,
+          157,
+          n && h != null && w ? '正电荷　左 ' + (2 * n + h) + '　右 ' + 3 * n : '问号处的系数由你确定',
+          pine
+        )
+      )
+    }
+    if (j === 3) {
+      return (
+        vessel(76, 137, 97, 91, 0.72, '#d6ebdf') +
+        text(76, 29, '100 mL') +
+        halo(76, 101, d.iron.toFixed(3) + ' mol/L') +
+        arrow(132, 91, 169, 91, teal, 2) +
+        tt(254, 28, '样品中的 Fe²⁺', pine) +
+        (done
+          ? rep(d.ox, (k) => {
+              const y = d.ox === 1 ? 84 : 60 + k * 55
+              return (
+                block(189, y - 19, 81, 38, '#e2f5ef') +
+                ball(212, y, 12, 'jade') +
+                ball(247, y, 12, 'jade') +
+                text(282, y + 4, '∶', edge, 17) +
+                text(319, y + 5, 'H₂O₂', brick, 14)
+              )
+            })
+          : question(249, 92)) +
+        tt(246, 158, done ? '每两球配 1 mmol H₂O₂' : '请先折算为毫摩尔', edge)
+      )
+    }
+    if (j === 4) {
+      const x = (v) => 31 + 21 * v,
+        lo = 2 + a[0],
+        hi = 8 + a[1]
+      const bound = (i, v, inside) => {
+        const c = i ? brick : teal
+        return a[i] === -1
+          ? ''
+          : (a[2] === -1 ? mark(x(v), 91, c) : o(x(v), 91, 5.8, inside ? c : white, c, 2)) +
+              l(x(v), 82, x(v), 63, c, 1.7) +
+              halo(x(v), 51, (i ? '上限 ' : '下限 ') + v, c)
+      }
+      return (
+        arrow(22, 91, 345, 91, ink, 1.7) +
+        rep(15, (k) => mark(x(k), 91) + tt(x(k), 119, k)) +
+        tt(324, 146, 'pH') +
+        text(180, 21, done ? '符合两项约束的区间' : '调节两个边界', pine) +
+        (a[0] >= 0 && a[1] >= 0 ? l(x(lo), 91, x(hi), 91, sea, 6) : '') +
+        bound(0, lo, [0, 1].includes(a[2])) +
+        bound(1, hi, [0, 2].includes(a[2])) +
+        tt(
+          165,
+          155,
+          ['两端都包含', '下限包含，上限不含', '下限不含，上限包含', '两端都不含'][a[2]] ||
+            '请选择端点是否计入',
+          edge
+        )
+      )
+    }
+    return (
+      tube(
+        54,
+        126,
+        '#bb6344',
+        83,
+        36,
+        0.66,
+        rep(11, (k) => r(((k * 9) % 26) - 14, -11 - k * 3, 6, 3, '#783d30'))
+      ) +
+      text(55, 149, '混合液') +
+      arrow(81, 71, 121, 71, teal, 2) +
+      vessel(207, 155, 76, 59, 0.43, '#ecf4ef', '', false) +
+      p('M132 21H214L180 62V111L171 116V62Z', edge, 2, '#d8eef3') +
+      p('M140 25H206L174 60Z', edge, 1, white) +
+      p('M150 34H198L174 57Z', brick, 1, '#9f472e') +
+      l(191, 42, 246, 42, gray, 1.4) +
+      l(226, 136, 264, 136, gray, 1.4) +
+      tt(290, 47, '滤渣', brick) +
+      tt(290, 139, '滤液', blue) +
+      (a[0] >= 0 ? text(284, 87, ['选混合液', '选滤渣', '选滤液'][a[0]], pine) : question(281, 91))
+    )
+  }
+  function moleculeChain(nodes, edges) {
+    return (
+      each(edges, ([i, j, n = 1, c = ink]) => {
+        const [x, y] = nodes[i],
+          [u, v] = nodes[j],
+          L = Math.hypot(x - u, y - v)
+        return rep(n, (k) => {
+          const shift = (k - (n - 1) / 2) * 5,
+            dx = ((v - y) * shift) / L,
+            dy = ((x - u) * shift) / L
+          return l(x + dx, y + dy, u + dx, v + dy, c, 2)
+        })
+      }) + each(nodes, ([x, y, s, c = ink]) => (s ? halo(x, y + 5, s, c, 16) : ''))
+    )
+  }
+  function organicGraph(j, d, a, done) {
+    if (j === 0) {
+      return (
+        plate(48, 45, 66, 'A') +
+        plate(181, 45, 66, 'B', '#dceef5') +
+        plate(312, 45, 66, 'C') +
+        vpath([85, 45], [143, 45], '氧化') +
+        vpath([219, 45], [274, 45], '氧化') +
+        inkLab.tube(
+          180,
+          162,
+          '#a8bac3',
+          82,
+          29,
+          0.78,
+          crisp(r(-10, -60, 6, 51, '#dde9ef') + r(6, -62, 5, 50, '#778e9b'))
+        ) +
+        tt(80, 123, '银镜现象') +
+        arrow(118, 116, 156, 116, edge, 1.7) +
+        (done ? text(274, 123, 'B 含醛基', pine) : question(271, 123))
+      )
+    }
+    if (j === 1) {
+      const known = a[0] !== -1,
+        terminal = known && a[0] === (d.alt ? 1 : 0),
+        middle = known && !terminal
+      const nodes = [
+        [48, 87, 'CH₃'],
+        [147, 87, d.alt ? (middle ? 'C' : 'CH') : middle ? 'CH' : 'CH₂'],
+        [243, 87, terminal ? 'CH₂' : 'CH₃'],
+        [147, 36, d.alt ? 'CH₃' : ''],
+        [147, 139, middle ? 'OH' : '', brick],
+        [314, 87, terminal ? 'OH' : '', brick],
+      ]
+      return (
+        moleculeChain(nodes, [
+          [0, 1],
+          [1, 2],
+          ...(d.alt ? [[1, 3]] : []),
+          ...(terminal ? [[2, 5, 1, brick]] : middle ? [[1, 4, 1, brick]] : []),
+        ]) + (known ? '' : tt(178, 157, '从对应烷烃出发，以羟基替换一个氢', edge))
+      )
+    }
+    if (j === 2) {
+      const first = a[0],
+        second = a[1]
+      const color = (...ids) => (ids.includes(first) ? brick : ink)
+      const preview =
+        second === 0 || done
+          ? moleculeChain(
+              [
+                [231, 85, 'R'],
+                [276, 85, 'C'],
+                [327, 85, 'O'],
+                [276, 130, 'H'],
+              ],
+              [
+                [0, 1],
+                [1, 2, 2],
+                [1, 3],
+              ]
+            )
+          : second === 2
+            ? l(258, 85, 306, 85, ink, 2) + halo(249, 90, 'C', ink, 16) + halo(315, 90, 'O', ink, 16)
+            : second === 1
+              ? tt(276, 90, 'C　　O', brick) + dash(270, 69, 277, 102, brick)
+              : question(276, 87)
+      return (
+        moleculeChain(
+          [
+            [36, 85, 'R', color(1)],
+            [85, 85, 'C'],
+            [136, 85, 'O'],
+            [85, 44, 'H', color(0, 1, 2)],
+            [85, 130, 'H', color(0)],
+            [136, 44, 'H', color(2)],
+          ],
+          [
+            [0, 1],
+            [1, 2],
+            [1, 3, 1, color(0, 1, 2)],
+            [1, 4, 1, color(0)],
+            [2, 5, 1, color(2)],
+          ]
+        ) +
+        arrow(161, 85, 211, 85, teal, 2) +
+        preview +
+        tt(85, 21, 'A 的末端', pine) +
+        tt(276, 21, done ? 'B 的末端' : '预测碳氧键', pine) +
+        tt(
+          180,
+          163,
+          done
+            ? '红色标出失去的氢'
+            : ['两个氢都选在同一碳上', '另一氢选在 R 中的相邻碳上', '选择了羟基氢和一个碳上氢'][first] ||
+                '标出离去的氢',
+          edge
+        )
+      )
+    }
+    if (j === 3) {
+      return (
+        plate(70, 51, 109, 'R—CHO') +
+        vpath([131, 51], [222, 51], '继续氧化') +
+        plate(286, 51, 114, done ? 'R—COOH' : 'R—？', '#fee5c8') +
+        inkLab.conical(283, 159, 'water', 1) +
+        inkLab.bubbles(281, 150, 5, blue) +
+        arrow(173, 118, 244, 118, teal, 2) +
+        text(89, 122, 'NaHCO₃ 溶液') +
+        tt(326, 110, 'CO₂', blue)
+      )
+    }
+    if (j === 4) {
+      const O = (i) => (a[0] === i ? '¹⁸O' : 'O')
+      const C = (i) => (a[0] === i ? brick : ink)
+      return (
+        text(180, 24, '用 R′—¹⁸OH 示踪', brick) +
+        moleculeChain(
+          [
+            [23, 104, 'R'],
+            [72, 104, 'C'],
+            [72, 57, O(0), C(0)],
+            [127, 104, O(1), C(1)],
+            [181, 104, 'R′'],
+            [245, 104, 'H'],
+            [284, 104, O(2), C(2)],
+            [332, 104, 'H'],
+          ],
+          [
+            [0, 1],
+            [1, 2, 2],
+            [1, 3],
+            [3, 4],
+            [5, 6],
+            [6, 7],
+          ]
+        ) +
+        text(215, 109, '＋') +
+        tt(108, 149, '目标酯 E', pine) +
+        tt(285, 149, '水', blue)
+      )
+    }
+    if (j === 5) {
+      return (
+        plate(93, 40, 157, done ? (d.alt ? '(CH₃)₂CHCOOH' : 'CH₃CH₂COOH') : '羧酸 C') +
+        text(188, 45, '＋') +
+        plate(275, 40, 130, d.alt ? 'CH₃CH₂OH' : 'CH₃OH', '#d6e8e8') +
+        arrow(180, 68, 180, 106, teal, 2) +
+        tt(246, 94, '酯化') +
+        plate(
+          180,
+          136,
+          done ? 254 : 146,
+          done ? (d.alt ? '(CH₃)₂CHCOOCH₂CH₃' : 'CH₃CH₂COOCH₃') : '目标酯 E',
+          '#ffebcd'
+        )
+      )
+    }
+    return (
+      text(88, 25, '纯酸 ' + (d.M / 10).toFixed(2) + ' g') +
+      text(271, 25, d.name + '过量') +
+      inkLab.conical(88, 114, 'water', 1.03) +
+      inkLab.conical(271, 114, 'water', 1.03) +
+      text(180, 87, '＋', ink, 23) +
+      tt(
+        180,
+        152,
+        done
+          ? '酯　理论 ' + (d.Me / 10).toFixed(2) + ' g　实际 ' + d.isolated.toFixed(2) + ' g'
+          : '实际得到酯 ' + d.isolated.toFixed(2) + ' g',
+        pine
+      )
+    )
+  }
+
+  // After a complete set, compare the limiting cases on the same apparatus.
+  // A replay never updates a mark or reveals the other set.
+  const replayLimit = (s) =>
+    ({ rail: s.vars.t + s.vars.v / s.vars.dec, grid: 3, spring: 14, route: 2 })[s.key]
+  const replayStart = (s) => ({ rail: s.vars.t, grid: 1, spring: 6, route: 2 })[s.key]
+  function speedReplay(d, t) {
+    const end = d.t + d.v / d.dec,
+      b = t - d.t,
+      part = t < d.t
+    const v = part ? d.v0 - d.a * t : d.v - d.dec * b
+    const s = part ? ((d.v0 + v) * t) / 2 : d.L + ((d.v + v) * b) / 2
+    const x = (q) => 52 + (238 * q) / end,
+      y = (z) => 104 - (69 * z) / d.v0,
+      u = (D) => 52 + (238 * D) / (d.L + d.D)
+    const draw =
+      arrow(41, 104, 329, 104, ink, 1.5) +
+      arrow(52, 110, 52, 23, ink, 1.5) +
+      tt(57, 16, 'v / (m/s)') +
+      tt(327, 126, 't / s') +
+      tt(40, 122, '0') +
+      each(
+        [
+          [0, d.v0],
+          [d.t, d.v],
+        ],
+        ([time, speed]) => tt(25, y(speed) + 5, compact(speed)) + dash(52, y(speed), x(time), y(speed), gray)
+      ) +
+      each([d.t, end], (q) => tt(x(q), 123, q)) +
+      dash(x(d.t), y(d.v), x(d.t), 104, gray) +
+      l(52, y(d.v0), x(d.t), y(d.v), teal, 2.8) +
+      l(x(d.t), y(d.v), x(end), 104, blue, 2.8) +
+      (t > 0 && t < end ? l(x(t), 104, x(t), y(v), brick, 1.5) : '') +
+      dot(x(t), y(v), brick) +
+      l(52, 141, u(d.L), 141, teal, 2.8) +
+      l(u(d.L), 141, u(d.L + d.D), 141, blue, 2.8) +
+      each(
+        [
+          [0, 'A'],
+          [d.L, 'B'],
+          [d.L + d.D, 'C'],
+        ],
+        ([distance, label]) => mark(u(distance), 141) + tt(u(distance), 164, label)
+      ) +
+      o(u(s), 141, 5, brick, white, 1.5)
+    const line =
+      (t === end ? '恰停在 C' : t === d.t ? '到达 B，制动刚开始' : part ? 'AB 段滑行' : 'BC 段制动') +
+      '。已行驶 ' +
+      compact(s) +
+      ' m，速率 ' +
+      compact(v) +
+      ' m/s。'
+    return { draw, line }
+  }
+  function powerReplay(d, bits) {
+    const L = bits & 1,
+      H = bits >> 1,
+      G = L / d.R + H / d.H,
+      U = d.E / (1 + d.r * G),
+      I = U * G
+    const draw = gridGraph(3, d, [L, H], true, false)
+    const line =
+      '端电压 ' +
+      compact(U) +
+      ' V，总电流 ' +
+      compact(I) +
+      ' A。' +
+      (U < d.limit
+        ? '触发欠压保护，全部负载将被切断。'
+        : L
+          ? '航标灯稳定工作，实际功率 ' + compact(U ** 2 / d.R) + ' W。'
+          : '灯的支路断开，航标灯不亮。')
+    return { draw, line }
+  }
+  function solutionReplay(d, pH) {
+    const x = (v) => 31 + 21 * v,
+      pass = pH >= d.low,
+      clear = pH < d.high
+    const state = pass && clear ? '两项均满足' : !pass ? '三价铁仍然超标' : '氢氧化镁已达饱和'
+    const draw =
+      text(180, 23, state, pass && clear ? pine : brick) +
+      arrow(22, 95, 345, 95, ink, 1.6) +
+      rep(15, (k) => mark(x(k), 95) + tt(x(k), 120, k)) +
+      tt(323, 153, 'pH') +
+      l(x(d.low), 95, x(d.high), 95, sea, 5) +
+      o(x(d.low), 95, 5.8, teal, teal, 2) +
+      o(x(d.high), 95, 5.8, white, brick, 2) +
+      arrow(x(pH), 64, x(pH), 83, brick, 2.5) +
+      tt(x(pH), 56, 'pH ' + pH, brick) +
+      tt(158, 153, '目标区间　' + d.low + ' ≤ pH < ' + d.high, pine)
+    // Dissolved iron cannot exceed the total before precipitation.
+    const iron = Math.min(d.iron, 10 ** (4 - 3 * pH))
+    const value =
+      iron >= 0.001
+        ? compact(iron)
+        : '10' + String(4 - 3 * pH).replace(/[-\d]/g, (i) => (i === '-' ? '⁻' : '⁰¹²³⁴⁵⁶⁷⁸⁹'[i]))
+    const line =
+      '平衡时游离 Fe³⁺ 为 ' +
+      value +
+      ' mol/L。' +
+      (clear
+        ? '对 Mg(OH)₂ 尚未饱和。'
+        : pH === d.high
+          ? 'Mg(OH)₂ 恰好饱和，已碰到排除的端点。'
+          : '已有 Mg(OH)₂ 析出，不能保持镁全部溶解。')
+    return { draw, line }
+  }
+  function tracerReplay(d, k) {
+    const label = (x, y, i) => [x, y, k === i ? '¹⁸O' : 'O', k === i ? brick : ink]
+    const bridge = [2, 1]
+    const line =
+      (k === 2
+        ? '醇的氧随 R′ 保留下来，成为酯的单键氧。'
+        : k === 1
+          ? '酸的羟基和醇的羟基氢结合，标记进入水。'
+          : '羧酸原有的羰基氧仍在酯的羰基上。') +
+      'R 为' +
+      (d.alt ? '异丙基' : '乙基') +
+      '，R′ 为' +
+      (d.alt ? '乙基。' : '甲基。')
+    const row = (y, product) => {
+      const [a, b] = product ? bridge : [1, 2]
+      return (
+        moleculeChain(
+          [
+            [20, y, 'R'],
+            [69, y, 'C'],
+            label(69, y - 35, 0),
+            label(124, y, a),
+            [177, y, product ? 'R′' : 'H'],
+            [239, y, product ? 'H' : 'R′'],
+            label(283, y, b),
+            [332, y, 'H'],
+          ],
+          [
+            [0, 1],
+            [1, 2, 2],
+            [1, 3],
+            [3, 4],
+            [5, 6],
+            [6, 7],
+          ]
+        ) + text(207, y + 5, '＋')
+      )
+    }
+    return {
+      draw:
+        row(52, false) +
+        row(155, true) +
+        arrow(170, 77, 170, 106, teal, 2) +
+        arrow(183, 106, 183, 77, teal, 2) +
+        tt(250, 96, '酯化反应', pine),
+      line,
+    }
+  }
+  function replayData(x) {
+    const { key, story: s, form: f } = x,
+      d = s.vars,
+      value = f.replay ?? replayStart(s)
+    const [title, note, fn, options] = {
+      rail: ['沿时间轴回放列车', '按从 B 起制动的方案回放。上图读速度，下方红点标出列车位置。', speedReplay],
+      grid: [
+        '重新接入负载',
+        '点按支路切换通断。以保护器动作前的稳态读数为准，保护阈值 ' + d.limit + ' V。',
+        powerReplay,
+        ['航标灯', '加热器'],
+      ],
+      spring: ['试试边界两侧', '仍按题设的简化平衡模型。调节 pH，观察下限与上限的差别。', solutionReplay],
+      route: [
+        '给另一个氧做标记',
+        '点选标记位置，追踪红色的氧。按题设忽略同位素交换。',
+        tracerReplay,
+        ['酸的羰基氧', '酸的羟基氧', '醇的羟基氧'],
+      ],
+    }[key]
+    const { draw, line } = fn(d, value)
+    const buttons =
+      options &&
+      each(options, (name, i) => {
+        const toggle = key === 'grid',
+          on = toggle ? !!(value & (1 << i)) : value === i
+        return go(
+          'trial:' + i,
+          name + (toggle ? (on ? ' · 通' : ' · 断') : ''),
+          'ep-choice',
+          'aria-pressed="' + on + '"'
+        )
+      })
+    const seconds = key === 'rail'
+    return {
+      title,
+      note,
+      line,
+      buttons,
+      value,
+      unit: seconds ? ' s' : '',
+      caption: seconds ? '时刻' : 'pH',
+      svg: diagram(draw, title + '。' + line),
+    }
+  }
+  function replay(x) {
+    const a = replayData(x)
+    return `<div class="ep-replay"><h3>${a.title}</h3><p>${a.note}</p>
+      <div id="epReplayGraph" class="ep-picture">${a.svg}</div>
+      ${
+        a.buttons
+          ? `<div id="epTrials" role="group" aria-label="${a.title}">${a.buttons}</div>`
+          : `<label class="ep-slide">${a.caption}
+        <input id="epReplaySlider" type="range" aria-label="${a.caption}" min="0" max="${replayLimit(x.story)}" value="${a.value}">
+        <output id="epReplayValue" for="epReplaySlider">${a.value}${a.unit}</output></label>`
+      }
+      <p id="epReading" role="status">${a.line}</p></div>`
+  }
+  function refreshReplay(x, k) {
+    const a = replayData(x)
+    $('epReplayGraph').innerHTML = a.svg
+    $('epReading').textContent = a.line
+    if (a.buttons) {
+      $('epTrials').innerHTML = a.buttons
+      $('epTrials').children[k].focus({ preventScroll: true })
+    } else $('epReplayValue').textContent = a.value + a.unit
+    commit(false)
+  }
+
+  const books = { rail, grid, spring, route: routeBook }
+  const stories = Object.fromEntries(Object.entries(books).map(([key, f]) => [key, [f(false), f(true)]]))
+  const keysFor = (sub) => Object.keys(stories).filter((k) => stories[k][0].sub === sub)
+  const fits = (story) => {
+    const range = scopeTopics(story.sub)
+    return story.tasks.every((q) => range.has(q.skill))
+  }
+  function newForm(story, prior = null) {
+    return {
+      pos: 0,
+      prior,
+      rows: story.tasks.map((q) => ({
+        v: emptyDraft(q),
+        status: 'open',
+        hints: 0,
+        reference: false,
+        misses: 0,
+        day: 0,
+        when: 0,
+        param: q.slider?.[3] ?? null,
+        note: '',
+      })),
+      scratch: {},
+    }
+  }
+  function newJournal(key) {
+    return { quiet: tripMode() !== 'explore', active: 0, when: 0, forms: [newForm(stories[key][0]), null] }
+  }
+  const ready = (q, v) =>
+    q.groups
+      ? v.every((k) => k >= 0)
+      : q.kind === 'number'
+        ? Number.isFinite(numeric(q, v))
+        : !!normalizeFormula(v)
+  const dayOk = (v) => int(v, 9999999)
+  const tickOk = (v) => int(v, 8640000000000000)
+  function validRow(q, row) {
+    if (!keys(row, ['v', 'status', 'hints', 'reference', 'misses', 'day', 'when', 'param', 'note']))
+      return false
+    if (
+      !int(row.hints, 2) ||
+      typeof row.reference !== 'boolean' ||
+      !int(row.misses) ||
+      !dayOk(row.day) ||
+      !tickOk(row.when) ||
+      typeof row.note !== 'string' ||
+      row.note.length > 1000 ||
+      !['open', 'solved', 'studied', 'wrong'].includes(row.status)
+    )
+      return false
+    if (q.slider ? !int(row.param, q.slider[2]) || row.param < q.slider[1] : row.param !== null) return false
+    const v = row.v
+    if (
+      q.groups
+        ? !Array.isArray(v) ||
+          v.length !== q.groups.length ||
+          !q.groups.every((g, i) => v[i] === -1 || int(v[i], g.labels.length - 1))
+        : typeof v !== 'string' || v.length > 64
+    )
+      return false
+    const recorded = filled(row) || row.misses > 0
+    if (recorded !== !!row.when || recorded !== !!row.day) return false
+    return row.status === 'solved'
+      ? isRight(q, v)
+      : row.status === 'wrong'
+        ? row.misses > 0 && ready(q, v) && !isRight(q, v)
+        : true
+  }
+  function validForm(story, form) {
+    const n = story.tasks.length
+    const fields = ['pos', 'prior', 'rows', 'scratch']
+    if (map(form) && Object.hasOwn(form, 'replay')) {
+      if (!int(form.replay, replayLimit(story))) return false
+      fields.push('replay')
+    }
+    if (
+      !keys(form, fields) ||
+      !int(form.pos, n) ||
+      !Array.isArray(form.rows) ||
+      form.rows.length !== n ||
+      !story.tasks.every((q, i) => validRow(q, form.rows[i]))
+    )
+      return false
+    if (form.pos === n && !complete(form)) return false
+    if (
+      form.prior !== null &&
+      (!Array.isArray(form.prior) ||
+        form.prior.length !== n ||
+        !form.prior.every(
+          (v) => keys(v, ['day', 'when', 'ok']) && dayOk(v.day) && tickOk(v.when) && typeof v.ok === 'boolean'
+        ))
+    )
+      return false
+    return (
+      map(form.scratch) &&
+      Object.values(form.scratch).every((s) => keys(s, ['grid', 'figure'])) &&
+      validInk({ keys: form.rows.map((_, i) => String(i)), scratch: form.scratch })
+    )
+  }
+  function validJournal(key, journal) {
+    return (
+      Object.hasOwn(stories, key) &&
+      keys(journal, ['quiet', 'active', 'when', 'forms']) &&
+      typeof journal.quiet === 'boolean' &&
+      int(journal.active, 1) &&
+      tickOk(journal.when) &&
+      Array.isArray(journal.forms) &&
+      journal.forms.length === 2 &&
+      validForm(stories[key][0], journal.forms[0]) &&
+      (journal.forms[1] === null ? journal.active === 0 : validForm(stories[key][1], journal.forms[1]))
+    )
+  }
+  function validate(value) {
+    return (
+      value === undefined || (map(value) && Object.entries(value).every(([key, j]) => validJournal(key, j)))
+    )
+  }
+  function journalFor(key) {
+    const j = db.episodes?.[key]
+    return j && validJournal(key, j) ? j : null
+  }
+  const evidenceRow = (row) => ({ day: row.day, when: row.when, ok: solo(row) })
+  function evidence(s) {
+    const out = []
+    if (!s?.id) return out
+    for (const key of keysFor(s.sub)) {
+      const journal = journalFor(key)
+      if (!journal) continue
+      const story = stories[key][0]
+      story.tasks.forEach((q, i) => {
+        if (q.skill !== s.id) return
+        let latest
+        for (const record of journal.forms) {
+          if (!record) continue
+          const row = record.rows[i],
+            item = row.day ? evidenceRow(row) : record.prior?.[i]
+          if (item && (!latest || item.when >= latest.when)) latest = item
+        }
+        if (latest)
+          out.push({ day: latest.day, ok: latest.ok, title: story.name + ' · ' + q.name, href: href(story) })
+      })
+    }
+    return out
+  }
+  function touched(form, story) {
+    return (
+      story.tasks.some((q, i) => q.slider && form.rows[i].param !== q.slider[3]) ||
+      Object.values(form.scratch).some((p) => p.grid.length || p.figure.length) ||
+      form.rows.some(
+        (row) =>
+          row.day ||
+          row.hints ||
+          row.note ||
+          row.reference ||
+          (typeof row.v === 'string' ? row.v.trim() : row.v.some((n) => n >= 0))
+      )
+    )
+  }
+  function resume(sub) {
+    let item = null
+    for (const key of keysFor(sub)) {
+      const j = journalFor(key)
+      if (!j) continue
+      const form = j.forms[j.active],
+        story = stories[key][j.active]
+      if (complete(form) || !touched(form, story)) continue
+      if (item && j.when < item.when) continue
+      item = {
+        name: story.name,
+        desc: '第 ' + (form.pos + 1) + ' 问 · ' + story.tasks[form.pos].title,
+        when: j.when,
+        within: fits(story),
+        act: 'go:' + href(story),
+      }
+    }
+    return item
+  }
+  let live = null
+  function context() {
+    if (
+      !live ||
+      route !== 'review' ||
+      args[1] !== 'story' ||
+      args[2] !== live.key ||
+      live.token !== viewToken
+    )
+      return null
+    const { key, journal } = live
+    const form = journal.forms[journal.active],
+      story = stories[key][journal.active],
+      i = form.pos
+    return { key, journal, form, story, i, q: story.tasks[i], row: form.rows[i] }
+  }
+  function commit(touch = true) {
+    const x = context()
+    if (!x) return
+    if (touch) x.journal.when = Date.now()
+    db.episodes ??= {}
+    db.episodes[x.key] = x.journal
+    save()
+  }
+  function pen() {
+    const x = context()
+    if (!x?.q) return null
+    const page = (x.form.scratch[x.i] ??= { grid: [], figure: [] })
+    // showDrawing() writes to this object and calls the site's normal save.
+    // A zoom without a single mark doesn't qualify for Continue.
+    commit()
+    return page
+  }
+  function markFirst(x, studied = false) {
+    const { story, row, q } = x
+    if (!studied && !ready(q, row.v)) return false
+    const first = !row.day,
+      pass = !studied && isRight(q, row.v)
+    row.status = studied ? 'studied' : pass ? 'solved' : 'wrong'
+    if (!pass && !studied) row.misses++
+    row.day = today()
+    row.when = Date.now()
+    // One activity entry per question per sitting. A correction stays
+    // attributable to its original difficulty after the student fixes it.
+    if (first) logStudy('scenario', solo(row), 1, story.sub)
+    commit()
+    return true
+  }
+
+  // The crew respond to the inference, not the score.
+  const afterLines = {
+    rail: [
+      '原来向右的是速度。电机停了，运行阻力还在，车就会越来越慢。',
+      '能到 B！现在只剩 B 到标线这一段，要让车正好停住。',
+      '标线对上了。我得把制动器的发热量写进检修单，免得把别处的损耗也算进去。',
+      '两部分的总和正好等于进 B 点的动能。再去核对站台的冲量记录。',
+      '负号原来记录了方向。把合力乘上停车时间，也能得到同样的结果。',
+      '晚制动压缩了可用的距离。要消耗同样多的动能，制动器就得出更大的力。',
+    ],
+    grid: [
+      '曲线穿过零点，斜率却没有变号。下一步就从斜率读出电动势。',
+      '两段斜率符号相反，大小相同。理想整流后，输出方向也统一了。',
+      '故障记录没错。复位方案里得设法减小内阻分去的电压。',
+      '灯亮了。我把实际电压和电流记了下来，可以分开算灯和线圈的功耗了。',
+      '灯上消耗一部分，线圈还会发热。现在追到最前面的风轮轴上去。',
+      '账对上了。以后再添负载，就要同时看电源的总输出和设备是否还能正常工作。',
+    ],
+    spring: [
+      '这份样品已经加入钡盐，查铁时要另取新样。',
+      '我在记录单上写“未检出”。定量计算还要交代采用的假设。',
+      '原子个数和电荷都能对上。这个配比正好能帮我们算氧化剂的理论用量。',
+      '这是理想情况下的用量。接下来要让铁沉下来，还得给镁留在水里的余地。',
+      '下限可以取，上限要留在区间外。只看数轴上的两个数字还不够。',
+      '一项检测只能回答一个问题。滤液的铁浓度即使达标，其他指标也要分开查。',
+    ],
+    route: [
+      '银镜给出了 B 的末端。倒推一步，就能判断 A 的羟基连在哪里。',
+      '碳数虽然没变，羟基位置却决定了能否沿着这条路线氧化。',
+      '我把划掉的氧补回去了。对照前后结构，少了两个氢，碳氧键多了一重。',
+      '碳酸氢钠提供了气体中的碳，原料的碳骨架一直保留着。',
+      '酯的单键氧跟着醇的烃基走。下一个结构简式就照这个连接顺序写。',
+      '还要留意酯键的朝向。把两个烃基的位置互换，就会得到另一种酯。',
+      '最后这项是分离后的产率。单凭它还不能判断反应达到平衡时转化了多少。',
+    ],
+  }
+
+  const phase = (form, story) =>
+    complete(form) ? '回看任务' : touched(form, story) ? '继续任务' : '进入任务'
+  const go = (op, label, cls = 'text', attrs = '') => btn(label, 'episode:' + op, cls, attrs)
+  const picture = (story, restored = false) =>
+    `<img alt="" class="ep-scene" width="344" height="136" src="${scene(story, restored)}">`
+  function shelfView(sub) {
+    return `<section class="ep-shelf" aria-label="综合任务">
+      <div class="ep-shelf-head"><h2>综合任务</h2><small>原创情境 · 可跳过剧情</small></div>
+      <div class="ep-cards">${each(keysFor(sub), (key) => {
+        const j = journalFor(key) || newJournal(key),
+          s = stories[key][j.active],
+          f = j.forms[j.active],
+          done = count(f)
+        return btn(
+          `${picture(s, complete(f))}<span class="ep-copy"><b>${s.name}</b>
+          <span>${s.blurb}</span>
+          <span class="ep-invite"><span>${done ? done + ' / ' + f.rows.length + ' 问' : f.rows.length + ' 问 · 约 ' + s.time + ' 分钟'}</span>
+          <strong>${phase(f, s)}${icon('right', 15)}</strong></span></span>`,
+          'go:' + href(s),
+          'ep-cover'
+        )
+      })}</div>
+    </section>`
+  }
+  function open(key) {
+    if (!Object.hasOwn(stories, key) || stories[key][0].sub !== ss()) {
+      $('app').innerHTML = blank(
+        '没有找到这个综合任务',
+        '请从复习页选择本学科的任务。',
+        '返回复习',
+        'go:review'
+      )
+      return
+    }
+    const journal = journalFor(key)
+    if (!journal && db.episodes && Object.hasOwn(db.episodes, key)) {
+      $('app').innerHTML = blank(
+        '这份任务记录无法读取',
+        '记录仍在本机，可先导出备份再检查版本。',
+        '学习设置',
+        'settings'
+      )
+      return
+    }
+    live = { key, journal: journal || newJournal(key), token: viewToken }
+    paint()
+  }
+  function heading(x) {
+    const { story: s, journal: j, form: f } = x
+    const crumb = icon('back', 16) + '复习'
+    return `<div class="ep-head">
+      ${btn(crumb, 'go:review', 'text muted ep-return', 'aria-label="返回复习"')}
+      <div><small>${s.place}　·　原创综合任务${j.active ? '　·　变式' : ''}</small><h1>${s.name}</h1></div>
+      ${go('quiet', icon(j.quiet ? 'eye' : 'right', 15) + (j.quiet ? '显示剧情' : '跳过剧情'), 'text ep-quiet', 'aria-pressed="' + j.quiet + '"')}
+    </div>
+    <div class="ep-nav" role="group" aria-label="选择小问，保留作答" style="--steps:${s.tasks.length}">
+    ${each(s.tasks, (q, i) => {
+      const r = f.rows[i],
+        n = i + 1
+      const tag = solo(r)
+        ? 'ok'
+        : filled(r)
+          ? 'fixed'
+          : r.misses
+            ? 'miss'
+            : r.hints || ready(q, r.v)
+              ? 'partial'
+              : ''
+      const status = solo(r)
+        ? '独立完成'
+        : filled(r)
+          ? '已核对'
+          : r.misses
+            ? '待订正'
+            : ready(q, r.v)
+              ? '待提交'
+              : '待答'
+      return go(
+        'to:' + i,
+        `<b>${filled(r) ? icon('check', 15) : n}</b><span>${q.name}</span>`,
+        tag,
+        `aria-label="第 ${n} 问，${q.name}，${status}" ${i === x.i ? 'aria-current="step"' : ''}`
+      )
+    })}</div>`
+  }
+  function previous(x) {
+    const results = []
+    x.form.rows.forEach((row, i) => {
+      if (i < x.i && filled(row))
+        results.push(go('to:' + i, `<small>${i + 1}</small>${esc(x.story.tasks[i].result)}`, 'ep-slip'))
+    })
+    return results.length ? `<div class="ep-previous"><small>已核对</small>${results.join('')}</div>` : ''
+  }
+  function materials(x) {
+    const s = x.story
+    return `<dl class="ep-data">${each(s.data, ([label, body]) => `<div><dt>${label}</dt><dd>${esc(body)}</dd></div>`)}</dl>
+      <small class="ep-assume">${esc(s.note)}</small>`
+  }
+  function displayModel(x) {
+    const { story: s, journal: j, q, row, i } = x
+    const limits = q.slider
+    return `<section class="surface ep-board" aria-label="现场与题图">
+      ${j.quiet ? '' : `<div class="ep-still">${picture(s, complete(x.form))}</div>`}
+      <div class="ep-drawing${live.pin ? ' pinned' : ''}">
+        <div class="ep-model-bar"><b>${i + 1}　${q.name}</b><div>
+          ${go('pin', live.pin ? '取消固定' : '固定题图', 'text ep-pin', 'aria-pressed="' + !!live.pin + '"')}
+          ${go('paper', icon('pen', 15) + '草稿纸')}
+          ${go('inspect', icon('expand', 15) + '放大')}</div></div>
+        <div class="ep-picture" id="epPicture">${renderDiagram(s, i, row)}</div>
+        ${
+          !limits
+            ? ''
+            : `<label class="ep-slide">${limits[0]}
+          <input id="epSlider" type="range" aria-label="${limits[0]}" min="${limits[1]}" max="${limits[2]}" step="1" value="${row.param}">
+          <output id="epValue" for="epSlider">${row.param} ${limits[4]}</output></label>`
+        }
+        <p class="ep-caption">${q.cap}</p>
+      </div>
+      <div class="ep-situation">${materials(x)}</div>
+    </section>`
+  }
+  function choices(q, row, alt) {
+    const letters = 'ABCDE'
+    return each(q.groups, (g, k) => {
+      const ids = g.labels.map((_, i) => i)
+      if (alt && q.kind === 'single') ids.push(ids.shift())
+      return `<fieldset class="ep-group ep-${q.kind}"><legend>${g.name}</legend>
+        <div>${each(ids, (i, index) =>
+          go(
+            'pick:' + k + ':' + i,
+            (q.kind === 'single' ? ' <b>' + letters[index] + '</b>' : '') +
+              '<span>' +
+              esc(g.labels[i]) +
+              '</span>',
+            'ep-choice',
+            `data-ep-group="${k}" data-ep-item="${i}" aria-pressed="${row.v[k] === i}"`
+          )
+        )}</div>
+        </fieldset>`
+    })
+  }
+  function answerInput(x) {
+    const { row, q, journal } = x
+    if (q.groups) return choices(q, row, journal.active)
+    if (q.kind === 'number')
+      return entry({ draft: { episode: row.v } }, q, null).replaceAll(
+        'id="answer"',
+        'id="answer" enterkeyhint="done"'
+      )
+    return `<label class="ep-molecule" for="epFormula">填写结构简式</label>
+      <input id="epFormula" maxlength="64" enterkeyhint="done" value="${esc(row.v)}" placeholder="点选基团，或直接用键盘输入" spellcheck="false" autocomplete="off" autocapitalize="off">
+      <div class="ep-keys" role="group" aria-label="结构简式输入栏">
+      ${each(q.pieces, (s, j) => go('insert:' + j, s, 'ep-key'))}
+      ${go('delete', '退格', 'ep-key') + go('clear', '清空', 'ep-key')}</div>
+      <small>数字和下标均可，单键可省。请写结构简式。</small>`
+  }
+  const hintLabel = ['第一步提示', '再看一条提示', '已展开两条提示']
+  function helpPanel(x) {
+    const { row, q } = x
+    const visible = q.hints.slice(0, row.hints)
+    return `<div class="ep-help">
+      <div class="ep-help-tabs">
+        ${go('hint', icon('bulb', 16) + hintLabel[row.hints], 'text', row.hints === 2 ? 'disabled' : '')}
+        ${go('lookup', icon('book', 16) + '知识速查', 'text')}
+        ${go('reveal', '看本问解法', 'text muted')}
+      </div>
+      <div id="epHints" tabindex="-1">${each(visible, (s, i) => `<p><b>${i ? '再想一步' : '从这里入手'}</b>${esc(s)}</p>`)}</div>
+      <small class="ep-help-note">${row.hints || row.reference ? '本问已用辅助，仍可继续作答。' : '提示和速查记为辅助。只看题图、操作和打草稿不计入辅助。'}</small>
+    </div>`
+  }
+  function answerLabel(q, v) {
+    if (q.groups)
+      return q.groups
+        .map((g, i) => {
+          const label = v[i] >= 0 ? g.labels[v[i]] : '未选'
+          return q.groups.length === 1 ? label : g.name + ' ' + label
+        })
+        .join('，')
+    if (!v.trim()) return '未填写'
+    if (q.kind === 'molecule') return v.replace(/\d/g, (n) => '₀₁₂₃₄₅₆₇₈₉'[n])
+    const raw = v.trim(),
+      n = numeric(q, raw)
+    return Number.isFinite(n) ? compact(n) + ' ' + q.unit : raw
+  }
+  function reply(x) {
+    const { q, row, form, i } = x
+    const marks = solo(row)
+      ? '独立答对'
+      : row.status === 'studied'
+        ? '对照学习'
+        : row.misses
+          ? '已订正'
+          : '用过辅助，已答对'
+    const next = form.rows.findIndex((r, k) => k > i && !filled(r))
+    const index = next < 0 ? form.rows.findIndex((r) => !filled(r)) : next
+    const link = index < 0 ? ['summary', '查看任务报告'] : ['to:' + index, '继续第 ' + (index + 1) + ' 问']
+    return `<div id="epReply" class="ep-reply" tabindex="-1" role="status">
+      <h3>${icon(row.status === 'studied' ? 'book' : 'check', 18)}${marks}</h3>
+      <p class="ep-answerline"><b>${row.status === 'studied' ? '参考结果' : '本问结果'}</b>
+          ${esc(q.summary || answerLabel(q, correctDraft(q)))}</p>
+      ${row.status === 'studied' ? '<p class="ep-your" data-tex-skip>原作答　' + esc(answerLabel(q, row.v)) + '</p>' : ''}
+      <ol>${each(q.steps, (s) => '<li>' + esc(s) + '</li>')}</ol>
+      </div>
+      <div class="ep-after">${go('lookup', icon('book', 16) + '知识速查') + go(link[0], link[1] + icon('arrow', 17), 'btn primary')}</div>`
+  }
+  function noteBox(row, keep = false) {
+    const keys = ['＋', '−', '×', '÷', '√', '²', '³', '⁺', '⁻', '→', '⇌', 'Δ', '×10^']
+    return `<details class="ep-note" id="epNotes" ${keep ? 'open' : ''}><summary>${icon('note', 16)}本问笔记 <small id="epCount">${row.note.length} / 1000</small>${icon('down', 15)}</summary>
+      <textarea id="epNote" maxlength="1000" placeholder="写下列式、想到的条件，或留一句给下次的自己。" aria-label="本问笔记">${esc(row.note)}</textarea>
+      <div class="ep-keys">${each(keys, (s, j) => go('symbol:' + j, s, 'ep-key', 'data-ep-symbol="' + s + '"'))}</div></details>`
+  }
+  function worksheet(x, keep = false) {
+    const { story: s, form: f, i, q, row, journal: j } = x
+    return `<section class="surface ep-work" aria-label="第 ${i + 1} 问">
+      ${j.quiet ? '' : tripSpeak(s.crew, filled(row) ? afterLines[s.key][i] : q.line)}
+      <div class="ep-status"><span>第 ${i + 1} / ${f.rows.length} 问</span>
+       ${go('material', icon('sheet', 15) + '题设与记录', 'text')}</div>
+      <h2 tabindex="-1" id="epPrompt">${q.title}</h2>
+      <p class="ep-ask">${esc(q.ask)}</p>${previous(x)}
+      ${
+        filled(row)
+          ? reply(x)
+          : `<div class="ep-responses">${answerInput(x)}</div>
+        <div id="epMistake" tabindex="-1" role="status" ${row.status === 'wrong' ? '' : 'hidden'}>
+        ${row.status !== 'wrong' ? '' : `<b>${icon('bulb', 16)}再想一想</b><p>${esc(feedback(q, row.v))}</p>`}</div>
+        <div class="ep-action">${go('check', row.misses ? '再次核对' : '核对这一步', 'btn primary')}
+          ${go('to:' + ((i + 1) % s.tasks.length), i === s.tasks.length - 1 ? '回到首问' : '暂存，下一问', 'text muted')}
+        </div>${helpPanel(x)}`
+      }
+      ${noteBox(row, keep)}
+      <div class="ep-footer"><small>${storageOK ? '作答与草稿保存在本机' : '本机保存异常，请导出备份'}</small>
+        ${complete(f) ? go('summary', '任务报告') : go('issue', '反馈本问', 'text muted')}</div>
+    </section>`
+  }
+  function summary(x) {
+    const { story: s, form: f, journal: j } = x,
+      n = f.rows.length
+    const best = f.rows.filter(solo).length
+    const problem = f.rows.findIndex((row) => !solo(row))
+    const next = s.tasks[problem < 0 ? s.tasks.length - 1 : problem],
+      skill = bySkill[next.skill]
+    const reason =
+      problem < 0
+        ? '本组每一问都在首次核对时独立完成。'
+        : '先回看「' + next.name + '」，再从相关知识点试一次独立练习。'
+    const other = j.forms[1 - j.active]
+    return `<section class="ep-summary surface">
+      <div>${j.quiet ? '' : picture(s, true)}
+       <div class="ep-review-head"><small>已核对 ${n} 问　·　首次独立答对</small>
+        <h2 id="epOutcome" tabindex="-1">${best} / ${n} 问</h2>
+        ${j.quiet ? '' : tripSpeak(s.crew, s.close)}
+       </div>${replay(x)}</div>
+      <div class="ep-list"><h2>逐问复盘</h2>
+       ${each(s.tasks, (q, i) => {
+         const row = f.rows[i]
+         return go(
+           'to:' + i,
+           `<div><b>${i + 1}　${q.name}</b><small>${q.result}</small></div>
+             <span>${solo(row) ? '独立' : row.status === 'studied' ? '看过解法' : row.misses ? '已订正' : '有辅助'}</span>${icon('right', 16)}`,
+           'ep-outcome ' + (solo(row) ? 'ok' : '')
+         )
+       })}
+       <p class="ep-reason">${reason}</p>
+       <small class="ep-help-note">每问首次提交计入学习记录，提示、速查和看解法不计为独立完成。</small>
+       <div class="ep-more">
+        ${btn(icon('book', 16) + esc(skill.name), 'go:lesson/' + skill.id, 'text')}
+        <div>${go('restart', icon('repeat', 16) + '重做本组', 'text muted')}
+          ${go('swap', (other ? (complete(other) ? '回看' : '继续') : '换条件再练') + (other ? (j.active ? '原组' : '变式') : '') + icon('arrow', 16), 'btn primary')}</div>
+       </div>
+      </div>
+    </section>`
+  }
+
+  function focusOn(id, place = 'nearest') {
+    const node = $(id)
+    if (!node) return
+    node.focus({ preventScroll: true })
+    node.scrollIntoView({ block: place, behavior: 'instant' })
+    const panel = document.querySelector('.ep-drawing.pinned')
+    if (panel && getComputedStyle(panel).position === 'sticky') {
+      const obscured = panel.getBoundingClientRect().bottom + 10 - node.getBoundingClientRect().top
+      if (obscured > 0) window.scrollBy({ top: -obscured, behavior: 'instant' })
+    }
+  }
+  function refreshDiagram(x) {
+    $('epPicture').innerHTML = renderDiagram(x.story, x.i, x.row)
+  }
+  function revise(x) {
+    if (x.row.status === 'wrong') x.row.status = 'open'
+    $('epMistake').hidden = true
+    commit()
+  }
+  function showError(msg) {
+    const el = $('epMistake')
+    el.hidden = false
+    el.textContent = msg
+    focusOn('epMistake')
+  }
+  function wire(x) {
+    const { row, q } = x
+    if ($('epSlider'))
+      $('epSlider').oninput = (e) => {
+        row.param = +e.target.value
+        $('epValue').textContent = row.param + ' ' + q.slider[4]
+        refreshDiagram(x)
+        commit()
+      }
+    const input = $('answer') || $('epFormula')
+    if (input) {
+      const readout = () => {
+        if (q.kind !== 'number') return
+        const n = numeric(q, row.v)
+        $('numberHelp').textContent = Number.isFinite(n)
+          ? '按 ' + Number(n.toPrecision(9)) + ' ' + q.unit + ' 核对'
+          : '支持小数、分数、根号和科学计数法'
+      }
+      readout()
+      input.oninput = () => {
+        row.v = input.value.slice(0, 64)
+        input.removeAttribute('aria-invalid')
+        readout()
+        revise(x)
+      }
+      input.onkeydown = (e) => {
+        if (e.key === 'Enter' && !e.isComposing && !e.repeat) {
+          e.preventDefault()
+          check(x)
+        }
+      }
+    }
+    $('epNote').oninput = (e) => {
+      row.note = e.target.value.slice(0, 1000)
+      $('epCount').textContent = row.note.length + ' / 1000'
+      commit()
+    }
+  }
+  function paint(focus, keep = false) {
+    const x = context()
+    if (!x) return
+    const { story: s, q, form: f } = x
+    const notes = keep && $('epNotes')?.open
+    document.title = s.name + ' · ' + (q ? q.name : '任务报告') + ' · 理化岛'
+    $('app').innerHTML = `<div class="ep-desk ep-${x.key}${x.journal.quiet ? ' quiet' : ''}">
+      ${heading(x)}
+      ${!q ? summary(x) : `<div class="ep-layout">${displayModel(x)}${worksheet(x, notes)}</div>`}
+      ${q && complete(f) ? '<div class="ep-reminder">' + go('summary', '全部小问已核对，查看任务报告' + icon('right', 16)) + '</div>' : ''}
+      </div>`
+    if (q) wire(x)
+    else if ($('epReplaySlider'))
+      $('epReplaySlider').oninput = (e) => {
+        x.form.replay = +e.target.value
+        refreshReplay(x)
+      }
+    if (focus === 'step') {
+      const el = $(q ? 'epPrompt' : 'epOutcome')
+      el?.focus({ preventScroll: true })
+      const target =
+        q && x.i > 0 && matchMedia('(max-width:820px)').matches
+          ? document.querySelector('.ep-work .trip-speech,.ep-work .ep-status')
+          : document.querySelector('.ep-desk')
+      target?.scrollIntoView({ block: 'start', behavior: 'instant' })
+    } else if (focus) focusOn(focus)
+  }
+  function check(x) {
+    if (filled(x.row)) return
+    if (!markFirst(x)) {
+      if (x.q.groups) {
+        const k = x.row.v.findIndex((n) => n < 0)
+        return showError('请先完成「' + x.q.groups[k].name + '」。')
+      }
+      const number = x.q.kind === 'number'
+      $(number ? 'answer' : 'epFormula').setAttribute('aria-invalid', 'true')
+      return showError(
+        number
+          ? '请填写有效的数值。可用小数、分数、根号或科学计数法，单位需与题目相符。'
+          : '请先拼写结构简式。'
+      )
+    }
+    paint(filled(x.row) ? 'epReply' : 'epMistake', true)
+  }
+  function insert(input, value, op) {
+    if (!input) return
+    const start = input.selectionStart ?? input.value.length,
+      end = input.selectionEnd ?? start
+    if (op === 'clear') input.value = ''
+    else if (op === 'delete')
+      input.setRangeText('', start === end ? Math.max(0, start - 1) : start, end, 'end')
+    else {
+      if (input.value.length + value.length - end + start > input.maxLength) return
+      input.setRangeText(value, start, end, 'end')
+    }
+    if (!matchMedia('(pointer:coarse)').matches) input.focus({ preventScroll: true })
+    input.dispatchEvent(new Event('input', { bubbles: true }))
+  }
+  function showReference(x) {
+    const skill = bySkill[x.q.skill]
+    if (!filled(x.row)) {
+      x.row.reference = true
+      commit()
+      const note = document.querySelector('.ep-help-note')
+      if (note) note.textContent = '本问已用辅助，仍可继续作答。'
+    }
+    pop(
+      '知识速查 · ' + plainMath(skill.name),
+      `<div class="ep-reference">${principle(skill)}</div>
+      <div class="actions">${btn('返回本问', 'close', 'btn primary') + btn('查看完整课程', 'go:lesson/' + skill.id, 'text')}</div>`
+    )
+  }
+  function issue(x) {
+    const release = document.querySelector('meta[name="island-release"]')?.content || '开发版'
+    const title = '[综合任务] ' + x.story.name + ' · 第 ' + (x.i + 1) + ' 问'
+    const body =
+      '任务编号 ' +
+      x.key +
+      '-' +
+      (x.journal.active ? 'B' : 'A') +
+      '-' +
+      (x.i + 1) +
+      '\n版本 ' +
+      release +
+      '\n考点 ' +
+      x.q.skill +
+      '\n\n我遇到的问题\n'
+    const url =
+      'https://github.com/kvx07/LiHuaGo/issues/new?title=' +
+      encodeURIComponent(title) +
+      '&body=' +
+      encodeURIComponent(body)
+    pop(
+      '反馈本问',
+      `<p>${esc(title)}</p><p>将打开 GitHub 反馈页，自动附上版本与题号。不会附带你的作答和笔记。</p>
+      <div class="actions"><a class="btn primary" href="${esc(url)}" target="_blank" rel="noopener noreferrer">前往填写 ${icon('external', 15)}</a>
+      ${btn('返回', 'close', 'text')}</div>`
+    )
+  }
+  handlers.episode = (op, ...rest) => {
+    const el = rest.pop()
+    const x = context()
+    if (!x) return
+    const { q, row, story: s, form: f, journal: j, i } = x
+    const index = +rest[0],
+      which = +rest[1]
+    if ((op === 'to' && int(index, f.rows.length - 1)) || (op === 'summary' && complete(f))) {
+      closePop()
+      f.pos = op === 'to' ? index : f.rows.length
+      commit()
+      paint('step')
+      return
+    }
+    if (op === 'quiet') {
+      j.quiet = !j.quiet
+      commit(false)
+      paint(undefined, true)
+      document.querySelector('.ep-quiet')?.focus({ preventScroll: true })
+      return
+    }
+    if (!q) {
+      if (!complete(f)) return
+      if (op === 'trial' && $('epTrials') && int(index, $('epTrials').children.length - 1)) {
+        f.replay = s.key === 'grid' ? (f.replay ?? replayStart(s)) ^ (1 << index) : index
+        refreshReplay(x, index)
+      } else if (op === 'swap') {
+        j.active = 1 - j.active
+        j.forms[j.active] ??= newForm(stories[s.key][j.active])
+        commit()
+        paint('step')
+      } else if (op === 'restart') {
+        pop(
+          '重新做这一组？',
+          `<p>清空本组的作答、笔记和手绘草稿。另一组任务不受影响，原有学习记录仍保留。</p>
+          <div class="actions">${btn('保留现状', 'close', 'btn') + go('confirm', '重做本组', 'btn primary')}</div>`
+        )
+      } else if (op === 'confirm' && $('modal').open) {
+        closePop()
+        j.forms[j.active] = newForm(s, f.rows.map(evidenceRow))
+        commit()
+        paint('step')
+      }
+      return
+    }
+    if (op === 'pin') {
+      live.pin = !live.pin
+      el.setAttribute('aria-pressed', String(live.pin))
+      el.textContent = live.pin ? '取消固定' : '固定题图'
+      document.querySelector('.ep-drawing')?.classList.toggle('pinned', live.pin)
+      return
+    }
+    if (op === 'material')
+      return pop(
+        '题设与记录',
+        `<div class="ep-material">${materials(x)}${previous(x)}</div>
+        <div class="actions">${btn('返回本问', 'close', 'btn primary')}</div>`
+      )
+    if (op === 'inspect' || op === 'paper')
+      return showDrawing($('epPicture').querySelector('svg'), op === 'inspect' ? 'figure' : 'grid')
+    if (op === 'symbol') return insert($('epNote'), el.dataset.epSymbol)
+    if (op === 'lookup') return showReference(x)
+    if (op === 'issue') return issue(x)
+    if (filled(row)) return
+    if (op === 'check') return check(x)
+    if (op === 'pick' && q.groups?.[index]?.labels?.[which] != null) {
+      row.v[index] = which
+      for (const b of document.querySelectorAll(`[data-ep-group="${index}"]`))
+        b.setAttribute('aria-pressed', String(+b.dataset.epItem === which))
+      revise(x)
+      refreshDiagram(x)
+      return
+    }
+    if (['insert', 'delete', 'clear'].includes(op) && q.kind === 'molecule')
+      return insert($('epFormula'), q.pieces[index] ?? '', op)
+    if (op === 'hint' && row.hints < 2) {
+      row.hints++
+      commit()
+      paint('epHints', true)
+    } else if (op === 'reveal') {
+      pop(
+        '只看这一问的解法？',
+        `<p>本问会记为对照学习，其他问题仍可独立完成。也可以先看一条提示。</p>
+        <div class="actions">${btn('继续作答', 'close', 'btn') + go('study', '展开本问并记为学习', 'btn primary')}</div>`
+      )
+    } else if (op === 'study' && $('modal').open) {
+      closePop()
+      markFirst(x, true)
+      paint('epReply', true)
+    }
+  }
+  return { validate, shelf: shelfView, open, evidence, resume, pen }
+})()
+function validEpisodes(value) {
+  return islandEpisodes.validate(value)
+}
+function episodeShelf(sub) {
+  return islandEpisodes.shelf(sub)
+}
+function episodePage(key) {
+  return islandEpisodes.open(key)
+}
+function episodeEvidence(s) {
+  return islandEpisodes.evidence(s)
+}
+function episodeActive(sub) {
+  return islandEpisodes.resume(sub)
+}
+function episodeDrawing() {
+  return islandEpisodes.pen()
+}
+;
+// hands.js
+'use strict'
+// Collect a separate observation about a drawing or manipulation. An operation
+// can help a learner, but cannot earn credit for an independent paper answer.
+function handsModule(s) {
+  if (!s || s.custom) return null
+  if (s.sub === 'P' && typeof physicsHands === 'function') return physicsHands(s)
+  if (s.sub === 'C' && typeof chemistryHands === 'function') return chemistryHands(s)
+  return null
+}
+function handsState(s) {
+  return (db.hands[s.id] ??= { data: {} }).data
+}
+function handsComplete(s) {
+  const a = db.hands[s.id]?.last
+  return !!(a?.ok && a.finished !== false && a.day === today())
+}
+// A handout opened from a question is part of that question. Only give a
+// standalone activity its own place on the desk after an explicit change.
+function handsTouched(s) {
+  if (['quest', 'run', 'item', 'sheet'].includes(route) || flowOrigin()) return
+  handsState(s)
+  db.hands[s.id].touched = Date.now()
+}
+function validCursorTime(t) {
+  return t === undefined || (Number.isSafeInteger(t) && t >= 0)
+}
+function handsRecord(s, ok, step, finished = ok) {
+  if (typeof ok !== 'boolean' || typeof step !== 'string' || !step.trim()) return
+  handsState(s)
+  const e = db.hands[s.id]
+  e.last = {
+    ok,
+    finished: !!(ok && finished),
+    step: step.slice(0, 80),
+    day: today(),
+    count: (e.last?.count || 0) + 1,
+    miss: (e.last?.miss || 0) + Number(!ok),
+  }
+  if (e.last.finished) delete e.touched
+  else handsTouched(s)
+  logStudy('hands', ok, 1, s.sub)
+  save()
+}
+function validHands(table) {
+  const plain = (x) => x !== null && typeof x === 'object' && !Array.isArray(x)
+  function safe(x, depth = 0) {
+    if (depth > 8) return false
+    if (x === null || typeof x === 'boolean' || Number.isFinite(x)) return true
+    if (typeof x === 'string') return x.length <= 256 && !/[<>]/.test(x)
+    if (Array.isArray(x)) return x.length <= 100 && x.every((e) => safe(e, depth + 1))
+    return (
+      plain(x) &&
+      Object.entries(x).every(
+        ([k, v]) =>
+          !['__proto__', 'constructor', 'prototype'].includes(k) &&
+          /^[\w\u4e00-\u9fa5:+.-]{1,64}$/u.test(k) &&
+          safe(v, depth + 1)
+      )
+    )
+  }
+  const n = (x) => Number.isSafeInteger(x) && x >= 0 && x < 1e8
+  return (
+    table === undefined ||
+    (plain(table) &&
+      Object.entries(table).every(([key, entry]) => {
+        const { data, last } = entry || {}
+        return (
+          Object.hasOwn(modelDecisions, key) &&
+          validCursorTime(entry?.touched) &&
+          plain(data) &&
+          safe(data) &&
+          (!last ||
+            (plain(last) &&
+              n(last.day) &&
+              n(last.count) &&
+              n(last.miss) &&
+              last.miss <= last.count &&
+              typeof last.ok === 'boolean' &&
+              (last.finished === undefined ||
+                last.finished === false ||
+                (last.finished === true && last.ok)) &&
+              typeof last.step === 'string' &&
+              last.step.length <= 80))
+        )
+      }))
+  )
+}
+function handsButton(s) {
+  const mod = handsModule(s)
+  return mod ? btn(icon('compass', 16) + esc(mod.title), 'hands:' + s.id, 'text hand-button') : ''
+}
+function repaintHands(s) {
+  const lab = $('handsLab')
+  if (!lab || lab.dataset.id !== s.id) return
+  const mod = handsModule(s)
+  if (!mod) return
+  const restore = document.activeElement?.dataset?.act
+  lab.innerHTML = mod.html() + (handsComplete(s) ? sessionCue(s) : '')
+  islandMath.typeset(lab)
+  if (restore)
+    Array.from(lab.querySelectorAll('[data-act]'))
+      .find((b) => b.dataset.act === restore)
+      ?.focus({ preventScroll: true })
+  save()
+}
+handlers.hands = (id) => {
+  const s = bySkill[id],
+    mod = handsModule(s)
+  if (!mod) return
+  const ctx = kitContext()
+  if (ctx?.s === s) markAid(ctx, '已打开动手推演')
+  pop(mod.title, `<div id="handsLab" data-id="${esc(id)}"></div>`)
+  $('modal').classList.add('hands-panel')
+  repaintHands(s)
+  if (route === 'home') {
+    const token = viewToken,
+      start = JSON.stringify(db.hands[id])
+    $('modal').addEventListener(
+      'close',
+      () => {
+        if (
+          route === 'home' &&
+          token === viewToken &&
+          !$('modal').open &&
+          JSON.stringify(db.hands[id]) !== start
+        )
+          render(false)
+      },
+      { once: true }
+    )
+  }
+}
+function validScratch(entries) {
+  const map = (x) => !!x && typeof x === 'object' && !Array.isArray(x)
+  return (
+    entries === undefined ||
+    (map(entries) &&
+      Object.entries(entries).every(
+        ([id, v]) =>
+          Object.hasOwn(modelDecisions, id) &&
+          map(v) &&
+          (v.reading === undefined
+            ? v.touched === undefined
+            : typeof v.reading === 'string' &&
+              v.touched !== undefined &&
+              !!v[{ insight: 'step', worked: 'working', recall: 'recallWrite' }[v.reading]]) &&
+          Object.entries(v).every(([k, x]) => {
+            if (k === 'touched') return validCursorTime(x)
+            if (k === 'reading') return ['insight', 'worked', 'recall'].includes(x)
+            if (k === 'step') return Number.isInteger(x) && x > 0 && x <= notes[id].steps.length
+            if (k === 'view') return Number.isInteger(x) && x >= 0 && x < fieldFigures[id].views.length
+            return ['working', 'recallWrite'].includes(k) && typeof x === 'string' && x.length <= 1200
+          })
+      ))
+  )
+}
+function readDraft(s, k, x) {
+  const data = (db.scratch[s.id] ??= {})
+  if (x) data[k] = x
+  else delete data[k]
+  if (k !== 'view') {
+    const reading = { working: 'worked', recallWrite: 'recall', step: 'insight' }[k]
+    if (x && !flowOrigin()) {
+      data.reading = reading
+      data.touched = Date.now()
+    } else if (!x && data.reading === reading) {
+      delete data.reading
+      delete data.touched
+    }
+  }
+  if (!Object.keys(data).length) delete db.scratch[s.id]
+  save()
+}
+function lessonScratch(s) {
+  for (const [selector, part] of [
+    ['#worked .solution', 'worked'],
+    ['#check', 'recall'],
+  ]) {
+    const node = document.querySelector(selector)
+    node?.addEventListener('toggle', () => {
+      const state = db.scratch[s.id]
+      if (node.isConnected && node.open && state?.reading === part) {
+        delete state.reading
+        delete state.touched
+        save()
+      }
+    })
+  }
+  for (const id of ['working', 'recallWrite']) {
+    const el = $(id)
+    if (!el) continue
+    el.maxLength = id === 'working' ? 600 : 1200
+    el.value = db.scratch[s.id]?.[id] || ''
+    if (el.value && id === 'working') el.closest('details').open = true
+    el.addEventListener('input', () => readDraft(s, id, el.value))
+  }
+}
+;
+// hands-physics.js
+'use strict'
+// The private state stores only drafts and results. Geometry, explanations,
+// keyboard labels and error diagnoses all derive from the same draft.
+const physicsHands = (() => {
+  const labs = Object.create(null)
+  const K = 'var(--hp-ink)',
+    S = 'var(--hp-quiet)',
+    B = 'var(--hp-blue)',
+    T = 'var(--hp-jade)',
+    R = 'var(--hp-rust)',
+    P = 'var(--hp-purple)',
+    W = 'var(--hp-paper)',
+    L = 'var(--hp-rule)'
+  const pi = Math.PI,
+    rad = (d) => (d * pi) / 180,
+    cos = (d) => Math.cos(rad(d)),
+    sin = (d) => Math.sin(rad(d))
+  const clip = (n, a, b) => Math.max(a, Math.min(n, b)),
+    round = (v, d = 2) => Number(v.toFixed(d))
+  const num = (v, d = 2) => String(round(v, d)).replace('-', '−')
+  const sign = (v, d = 2) => (v > 0 ? '+' + num(v, d) : num(v, d))
+  const rep = (n, f) => Array.from({ length: n }, (_, i) => f(i)).join('')
+  const path = (d, c = K, w = 1.6, fill = 'none', attr = '') =>
+    '<path d="' +
+    d +
+    '" stroke="' +
+    c +
+    '" stroke-width="' +
+    w +
+    '" fill="' +
+    fill +
+    '" stroke-linecap="round" stroke-linejoin="round" ' +
+    attr +
+    '/>'
+  const line = (x, y, u, v, c = K, w = 1.6, dash = '') =>
+    path('M' + [x, y] + 'L' + [u, v], c, w, 'none', dash ? 'stroke-dasharray="' + dash + '"' : '')
+  const box = (x, y, w, h, c = W, stroke = 'none', r = 0) =>
+    '<rect x="' +
+    x +
+    '" y="' +
+    y +
+    '" width="' +
+    w +
+    '" height="' +
+    h +
+    '" rx="' +
+    r +
+    '" fill="' +
+    c +
+    '" stroke="' +
+    stroke +
+    '" stroke-width="1.5"/>'
+  const dot = (x, y, r = 3, c = K, b = 'none', w = 1.6) =>
+    '<circle cx="' +
+    x +
+    '" cy="' +
+    y +
+    '" r="' +
+    r +
+    '" fill="' +
+    c +
+    '" stroke="' +
+    b +
+    '" stroke-width="' +
+    w +
+    '"/>'
+  const label = (x, y, t, c = K, size = 13, a = 'middle') =>
+    '<text x="' +
+    x +
+    '" y="' +
+    y +
+    '" text-anchor="' +
+    a +
+    '" fill="' +
+    c +
+    '" font-size="' +
+    size +
+    '" dy=".33em">' +
+    esc(t) +
+    '</text>'
+  const left = (x, y, t, c = K, n = 13) => label(x, y, t, c, n, 'start')
+  const right = (x, y, t, c = K, n = 13) => label(x, y, t, c, n, 'end')
+  const group = (s, transform = '', opacity = 1, attrs = '') =>
+    '<g transform="' + transform + '" opacity="' + opacity + '" ' + attrs + '>' + s + '</g>'
+  const fade = (s, o = 0.3) => group(s, '', o)
+  const arrow = (x, y, u, v, c = K, w = 2.4) => {
+    const d = Math.hypot(u - x, v - y)
+    if (d < 0.75) return dot(x, y, 2, c)
+    const a = Math.min(6 + w, d * 0.48) / d,
+      dx = (u - x) * a,
+      dy = (v - y) * a
+    return (
+      line(x, y, u - 0.8 * dx, v - 0.8 * dy, c, w) +
+      path(
+        'M' +
+          [u, v] +
+          'L' +
+          [u - dx + dy * 0.5, v - dy - dx * 0.5] +
+          'L' +
+          [u - dx - dy * 0.5, v - dy + dx * 0.5] +
+          'Z',
+        c,
+        1,
+        c
+      )
+    )
+  }
+  const arc = (x, y, r, a, b, c = R, w = 2.2) =>
+    path(
+      'M' +
+        [x + r * cos(a), y + r * sin(a)] +
+        'A' +
+        [r, r, 0, Math.abs(b - a) > 180 ? 1 : 0, b > a ? 1 : 0, x + r * cos(b), y + r * sin(b)],
+      c,
+      w
+    )
+  const plot = (n, fn, c = K, w = 2) =>
+    path('M' + Array.from({ length: n + 1 }, (_, i) => fn(i / n)).join('L'), c, w)
+  const grid = (x, y, w, h, dx = 20, dy = 20) =>
+    fade(
+      rep(Math.floor(w / dx) + 1, (i) => line(x + i * dx, y, x + i * dx, y + h, L, 0.8)) +
+        rep(Math.floor(h / dy) + 1, (i) => line(x, y + i * dy, x + w, y + i * dy, L, 0.8)),
+      0.75
+    )
+  const field = (x, y, w, h, into = true) =>
+    box(x, y, w, h, 'none', L) +
+    fade(
+      rep(Math.floor(w / 24), (i) =>
+        rep(Math.floor(h / 24), (j) => {
+          const a = x + ((i + 0.5) * w) / Math.floor(w / 24),
+            b = y + ((j + 0.5) * h) / Math.floor(h / 24)
+          return into
+            ? line(a - 3, b - 3, a + 3, b + 3, B, 1.3) + line(a - 3, b + 3, a + 3, b - 3, B, 1.3)
+            : dot(a, b, 2.5, B)
+        })
+      ),
+      0.55
+    )
+  const axis = (x, y, u, v, text, c = K) =>
+    arrow(x, y, u, v, c, 1.8) + (u > x ? right(u + 1, v + 16, text, c) : left(u + 8, v + 1, text, c))
+  const dash = (x, y, u, v, c = S) => line(x, y, u, v, c, 1.4, '4 4')
+  const soft = (x, y, w, h, c) => fade(box(x, y, w, h, c), 0.12)
+  const point = (x, y, r, a) => [x + r * cos(a), y + r * sin(a)]
+  const vec = (x, y, r, a, c = K, w = 2.6) => arrow(x, y, ...point(x, y, r, a), c, w)
+
+  function dial(name, min, max, start, format = '', color = B) {
+    return {
+      name,
+      min,
+      max,
+      start,
+      color,
+      show: typeof format === 'function' ? format : (v) => num(v) + format,
+    }
+  }
+  function pick(name, q, fig, options, target, why, hints, extra = {}) {
+    return {
+      name,
+      q,
+      fig,
+      options,
+      dials: [dial('', -1, options.length - 1, -1)],
+      check: ([i]) => (i === target ? '' : why[i]),
+      good: why[target],
+      hints,
+      ...extra,
+    }
+  }
+  function lab(id, title, ...steps) {
+    labs[id] = { title, steps }
+  }
+  const button = (label, act, cl = '', attrs = '') => btn(label, 'hPhysics:' + act, 'hp-btn ' + cl, attrs)
+  function draft(s, lab) {
+    const d = handsState(s)
+    if (!Number.isInteger(d.i) || d.i < 0 || d.i >= lab.steps.length || !Array.isArray(d.rows))
+      Object.assign(d, { i: 0, rows: [] })
+    const step = lab.steps[d.i]
+    let r = d.rows[d.i]
+    if (
+      !r ||
+      !Array.isArray(r.v) ||
+      r.v.length !== step.dials.length ||
+      step.dials.some(({ min, max }, j) => !Number.isInteger(r.v[j]) || r.v[j] < min || r.v[j] > max) ||
+      ![null, true, false].includes(r.ok) ||
+      !Number.isInteger(r.h) ||
+      r.h < 0 ||
+      r.h > step.hints.length
+    ) {
+      r = d.rows[d.i] = { v: step.dials.map((f) => f.start), ok: null, h: 0 }
+    }
+    if (r.ok !== null && (r.ok !== !step.check(r.v) || (step.options && r.v[0] === -1))) r.ok = null
+    return { s, lab, d, step, r }
+  }
+  function current() {
+    const id = $('handsLab')?.dataset.id
+    return id && labs[id] && $('modal')?.open ? draft(bySkill[id], labs[id]) : null
+  }
+  const textFor = (fn, v) => (typeof fn === 'function' ? fn(v) : fn)
+  const values = ({ step, r }) => step.dials.map((f, i) => f.name + ' ' + f.show(r.v[i])).join('，')
+  function figure({ step, r }) {
+    const drawing = step.fig(r.v, r.ok, r.flip === true)
+    if (!step.at || r.ok) return drawing
+    return (
+      drawing +
+      step
+        .at(r.v)
+        .map(([x, y], i) => {
+          const c = step.dials[i].color
+          return (
+            '<g data-hpd="' +
+            i +
+            '">' +
+            dot(x, y, 10, 'none', W, 5) +
+            dot(x, y, 9, 'none', c, 2) +
+            dot(x, y, 19, 'transparent') +
+            '</g>'
+          )
+        })
+        .join('')
+    )
+  }
+  function controls({ step, r }) {
+    if (step.options)
+      return step.options
+        .map((txt, i) =>
+          button(
+            '<span>' + String.fromCharCode(65 + i) + '</span>' + esc(txt),
+            'pick:' + i,
+            'hp-option',
+            'aria-pressed="' + (r.v[0] === i) + '"' + (r.ok ? ' disabled' : '')
+          )
+        )
+        .join('')
+    return step.dials
+      .map((f, i) => {
+        const n = r.v[i],
+          value = esc(f.show(n)),
+          disabled = r.ok ? ' disabled' : ''
+        const tick = (by, icon) =>
+          button(
+            icon,
+            'tick:' + i + ':' + by,
+            'hp-tick',
+            'aria-label="' +
+              (by > 0 ? '增加' : '减少') +
+              esc(f.name) +
+              '"' +
+              (n + by < f.min || n + by > f.max ? ' disabled' : '')
+          )
+        return (
+          '<div class="hp-dial" style="--hp-c:' +
+          f.color +
+          '"><label for="hp-v' +
+          i +
+          '">' +
+          esc(f.name) +
+          '<output>' +
+          value +
+          '</output></label>' +
+          (r.ok
+            ? ''
+            : '<div>' +
+              tick(-1, '−') +
+              '<input id="hp-v' +
+              i +
+              '" type="range" aria-label="' +
+              esc(f.name) +
+              '" aria-valuetext="' +
+              value +
+              '" data-hpr="' +
+              i +
+              '" min="' +
+              f.min +
+              '" max="' +
+              f.max +
+              '" step="1" value="' +
+              n +
+              '"' +
+              disabled +
+              '>' +
+              tick(1, '+') +
+              '</div>') +
+          '</div>'
+        )
+      })
+      .join('')
+  }
+  function feedback({ step, r }) {
+    const msg = r.ok === null ? '' : r.ok ? textFor(step.good, r.v) : step.check(r.v)
+    return (
+      (msg
+        ? '<div class="hp-result ' +
+          (r.ok ? 'hp-good' : 'hp-bad') +
+          '"><b>' +
+          (r.ok
+            ? '✓ ' + (step.options ? '判断正确' : '校验通过')
+            : step.predict
+              ? '先记下你的判断'
+              : '再看一眼') +
+          '</b>　' +
+          esc(msg) +
+          '</div>'
+        : '') +
+      (!r.ok && r.h
+        ? '<div class="hp-guide">' +
+          step.hints
+            .slice(0, r.h)
+            .map((t, i) => '<div><b>提示 ' + (i + 1) + '</b>　' + esc(t) + '</div>')
+            .join('') +
+          '</div>'
+        : '')
+    )
+  }
+  function actions({ step, r, d, lab }) {
+    const canAdvance = r.ok || (r.ok === false && step.predict),
+      last = d.i === lab.steps.length - 1
+    const check = canAdvance
+      ? last
+        ? btn('完成', 'close', 'hp-btn hp-primary')
+        : button(step.next || '下一步', 'next', 'hp-primary')
+      : button(
+          step.options ? '确认判断' : '检查操作',
+          'check',
+          'hp-primary',
+          r.ok === false || (step.options && r.v[0] === -1) ? 'disabled' : ''
+        )
+    return (
+      (d.i ? button('上一步', 'prev', 'hp-sub') : '') +
+      (!canAdvance && r.h < step.hints.length
+        ? button(r.h ? '再给一点提示' : '看提示', 'hint', 'hp-sub')
+        : '') +
+      (r.ok && last
+        ? button('重新演练', 'reset', 'hp-sub')
+        : r.ok
+          ? button('重试本步', 'again', 'hp-sub')
+          : '') +
+      check
+    )
+  }
+  function readout({ step, r }) {
+    return esc(textFor(step.read, r.v) || '')
+  }
+  function desc(ctx) {
+    return [textFor(ctx.step.desc, ctx.r.v) || ctx.step.name, ctx.step.options ? '' : values(ctx)]
+      .filter(Boolean)
+      .join('。')
+  }
+  function html(ctx) {
+    const { lab, d, step, r } = ctx
+    return (
+      '<section class="hp"><div class="hp-steps"><strong>' +
+      (d.i + 1) +
+      ' / ' +
+      lab.steps.length +
+      '　' +
+      esc(step.name) +
+      '</strong><span>' +
+      lab.steps
+        .map((_, i) => '<i class="' + (i === d.i ? 'hp-current' : d.rows[i]?.ok ? 'hp-past' : '') + '"></i>')
+        .join('') +
+      '</span>' +
+      (step.flip ? button(r.flip ? step.flip[1] : step.flip[0], 'flip', 'hp-sub') : '') +
+      '</div>' +
+      '<h3 id="hp-q" tabindex="-1">' +
+      esc(step.q) +
+      '</h3><div class="hp-layout"><figure class="hp-view"><svg class="' +
+      (step.at && !r.ok ? 'hp-drag' : '') +
+      '" viewBox="0 0 360 200" role="img" aria-label="' +
+      esc(desc(ctx)) +
+      '">' +
+      figure(ctx) +
+      '</svg>' +
+      '<figcaption>' +
+      readout(ctx) +
+      '</figcaption></figure><div class="hp-controls">' +
+      (step.at && !r.ok
+        ? '<div class="hp-help">' + esc(step.touch || '拖动图中圆环，或用滑杆与方向键调整。') + '</div>'
+        : '') +
+      controls(ctx) +
+      '</div></div>' +
+      '<div class="hp-feedback" role="status" tabindex="-1">' +
+      feedback(ctx) +
+      '</div><footer>' +
+      actions(ctx) +
+      '</footer></section>'
+    )
+  }
+  function focusOn(sel) {
+    const el = $('handsLab')?.querySelector(sel)
+    if (!el) return
+    el.focus({ preventScroll: true })
+    const rect = el.getBoundingClientRect(),
+      dlg = $('modal').getBoundingClientRect()
+    if (rect.bottom > dlg.bottom - 12 || rect.top < dlg.top + 55) el.scrollIntoView({ block: 'center' })
+  }
+  function paint(ctx, reset = false) {
+    repaintHands(ctx.s)
+    if (reset) {
+      $('handsLab')?.querySelector('.hp')?.classList.add('hp-reveal')
+      $('modal').scrollTop = 0
+      focusOn('#hp-q')
+    }
+  }
+  // Keep the input and SVG root alive. A pointer may cross labels or the
+  // diagram edge, and repeated arrow-key input must keep the same focus.
+  function refresh(ctx) {
+    const { step, r } = ctx,
+      root = $('handsLab'),
+      svg = root.querySelector('.hp-view svg')
+    svg.innerHTML = figure(ctx)
+    svg.setAttribute('aria-label', desc(ctx))
+    root.querySelector('figcaption').innerHTML = readout(ctx)
+    root.querySelectorAll('.hp-dial').forEach((el, i) => {
+      const f = step.dials[i],
+        v = r.v[i],
+        a = el.querySelector('input'),
+        buttons = el.querySelectorAll('button')
+      a.value = v
+      a.setAttribute('aria-valuetext', f.show(v))
+      el.querySelector('output').textContent = f.show(v)
+      buttons[0].disabled = v === f.min
+      buttons[1].disabled = v === f.max
+    })
+    root.querySelector('.hp-feedback').innerHTML = feedback(ctx)
+    root.querySelector('footer').innerHTML = actions(ctx)
+  }
+  handlers.hPhysics = (op, i, by) => {
+    const ctx = current()
+    if (!ctx) return
+    const { s, r, step, d, lab } = ctx,
+      j = Number(i)
+    if ((op !== 'check' && !r.ok) || op === 'again' || op === 'reset') handsTouched(s)
+    if (op === 'pick' && !r.ok && step.options && Number.isInteger(j) && j >= 0 && j < step.options.length) {
+      if (j !== r.v[0]) r.ok = null
+      r.v[0] = j
+      paint(ctx)
+    } else if (op === 'tick' && !r.ok && step.dials[j] && Math.abs(+by) === 1) {
+      const f = step.dials[j]
+      r.v[j] = clip(r.v[j] + Number(by), f.min, f.max)
+      r.ok = null
+      refresh(ctx)
+      save()
+    } else if (op === 'hint' && !r.ok && r.h < step.hints.length) {
+      r.h++
+      paint(ctx)
+      focusOn('.hp-feedback')
+    } else if (op === 'check' && r.ok === null && (!step.options || r.v[0] !== -1)) {
+      r.ok = !step.check(r.v)
+      const diagnosis = !r.ok && step.diagnose ? textFor(step.diagnose, r.v) : ''
+      if (diagnosis) r.issue = diagnosis
+      // A prediction can be repaired by the later construction and re-test.
+      // Only the last successful check can finish this entire activity.
+      const finished =
+        r.ok &&
+        d.i === lab.steps.length - 1 &&
+        lab.steps.every((phase, n) => {
+          const status = d.rows[n]?.ok
+          return status === true || (phase.predict && status === false)
+        })
+      handsRecord(s, r.ok, step.name + (diagnosis ? ' · ' + diagnosis : ''), finished)
+      paint(ctx)
+      focusOn('.hp-feedback')
+    } else if (op === 'flip' && step.flip) {
+      r.flip = !r.flip
+      paint(ctx)
+    } else if (op === 'prev' && d.i > 0) {
+      d.i--
+      paint(ctx, true)
+    } else if (op === 'next' && d.i < lab.steps.length - 1 && (r.ok || (r.ok === false && step.predict))) {
+      d.i++
+      paint(ctx, true)
+    } else if (op === 'again' && r.ok) {
+      d.rows.splice(d.i)
+      paint(ctx, true)
+    } else if (op === 'reset' && d.i === lab.steps.length - 1 && r.ok) {
+      d.rows = []
+      d.i = 0
+      paint(ctx, true)
+    }
+  }
+  document.addEventListener('input', (e) => {
+    if (!e.target.matches?.('#handsLab .hp input[data-hpr]')) return
+    const ctx = current(),
+      i = Number(e.target.dataset.hpr)
+    if (!ctx || ctx.r.ok) return
+    const f = ctx.step.dials[i]
+    ctx.r.v[i] = clip(Math.round(Number(e.target.value)), f.min, f.max)
+    ctx.r.ok = null
+    handsTouched(ctx.s)
+    refresh(ctx)
+    save()
+  })
+  let drag = null
+  document.addEventListener('pointerdown', (e) => {
+    const ring = e.target.closest?.('#handsLab [data-hpd]')
+    if (!ring || !e.isPrimary || e.button !== 0) return
+    const svg = ring.ownerSVGElement,
+      ctx = current()
+    if (!ctx?.step.at || ctx.r.ok) return
+    e.preventDefault()
+    svg.setPointerCapture(e.pointerId)
+    drag = { id: e.pointerId, svg, i: Number(ring.dataset.hpd), ctx, x: e.clientX, y: e.clientY }
+  })
+  function movePointer(e) {
+    if (!drag || drag.id !== e.pointerId || !drag.svg.isConnected) return
+    if (!drag.moved && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 2) return
+    drag.moved = true
+    const { svg, i, ctx } = drag,
+      { r, step } = ctx
+    const m = svg.getScreenCTM()
+    if (!m) return
+    const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(m.inverse())
+    const v = r.v.slice(),
+      f = step.dials[i]
+    if (step.snap) step.snap(p, i, v)
+    else {
+      let best = Infinity,
+        value = v[i]
+      for (let n = f.min; n <= f.max; n++) {
+        v[i] = n
+        const [x, y] = step.at(v)[i],
+          dist = Math.hypot(p.x - x, p.y - y)
+        if (dist < best) {
+          best = dist
+          value = n
+        }
+      }
+      v[i] = value
+    }
+    if (v.some((x, j) => x !== r.v[j])) {
+      handsTouched(ctx.s)
+      r.v = v
+      r.ok = null
+      refresh(ctx)
+    }
+  }
+  document.addEventListener('pointermove', movePointer)
+  function drop(e) {
+    if (drag && drag.id === e.pointerId) {
+      // The final touch sample can arrive together with pointerup.
+      if (e.type === 'pointerup') movePointer(e)
+      drag = null
+      save()
+    }
+  }
+  document.addEventListener('pointercancel', drop)
+  document.addEventListener('pointerup', drop)
+  document.addEventListener('lostpointercapture', drop)
+
+  // Dawn at the quay and the incline above it share a 180 × 100 pixel strip.
+  const pixel = (s, x = 0, y = 0, z = 1) =>
+    group(s, 'translate(' + x + ' ' + y + ') scale(' + z + ')', 1, 'shape-rendering="crispEdges"')
+  function tile(rows, paint) {
+    return rows
+      .map((row, j) =>
+        Array.from(row.matchAll(/(.)\1*/g), (m) =>
+          paint[m[1]] ? box(m.index, j, m[0].length, 1, paint[m[1]]) : ''
+        ).join('')
+      )
+      .join('')
+  }
+  const pine = tile(
+    [
+      '....e....',
+      '...ee....',
+      '...feh...',
+      '..hfffh..',
+      '...ffh...',
+      '..hffhh..',
+      '.hhfffeh.',
+      '..hffhh..',
+      '.hhfffeh.',
+      'hhffffeeh',
+      '...dd....',
+      '...dd....',
+    ],
+    { e: '#77af69', f: '#276866', h: '#1b4956', d: '#503541' }
+  )
+  const cloud = tile(
+    [
+      '......aa............',
+      '...aaaaaab..aa......',
+      '..aaaaaaaabaaaab....',
+      'aaaaaaaaaaaaaaaabba.',
+      '..bbbbbbbbbbbbbbbbbb',
+      '........bbbbbb......',
+    ],
+    { a: '#fff2cb', b: '#ffd8aa' }
+  )
+  const mill = tile(
+    [
+      '.........r.........',
+      '........rrr........',
+      '.......rryrr.......',
+      '......rrryrrr......',
+      '.....rrryyrrrr.....',
+      '....rrryyyyrrrr....',
+      '.....kyyyywwwk.....',
+      '.....kyywwwwwk.....',
+      '.....kyykkwwwk.....',
+      '.....kyykkwwwk.....',
+      '.....kyywwwwwk.....',
+      '....kyyywwwwwwk....',
+      '....kyyywwwkkwk....',
+      '....kyyywwwkkwk....',
+      '....kyyywwwwwwk....',
+      '....kyyywwwwwwk....',
+      '...kyyyywwwwwwwk...',
+      '...kyyyywwwwwwwk...',
+      '...kyyykddkwwwwk...',
+      '...kyyykddkwwwwk...',
+      '...kyyykddkwwwwk...',
+      '..kkkkkkkkkkkkkkk..',
+    ],
+    { r: '#af4f3f', y: '#e89c63', w: '#fff2c4', k: '#693e42', d: '#b55b3f' }
+  )
+  const vane = tile(
+    [
+      '...k...',
+      '...k...',
+      '...kyww',
+      '...kyww',
+      '...kyww',
+      '...kyww',
+      '...kyww',
+      '...kyww',
+      '...kyww',
+      '...kyww',
+      '...kyww',
+      '...k...',
+      '...k...',
+      '...k...',
+      '...k...',
+    ],
+    { k: '#7b4e3c', y: '#e58d50', w: '#fff7d1' }
+  )
+  const car = tile(
+    [
+      '.........kkkkkkkkk........',
+      '.......kkyyttttyhhk.......',
+      '......kytbbbhhcbbyyk......',
+      '.....kytbbbhhhcbbbyyk.....',
+      '..kkkyykkkkkkkkkkkkkyykk..',
+      '.kyyyyyyyyyyyyyyyyyyyyyyk.',
+      'kywrhhhhhhhhhyyyyyyyhwwyk.',
+      'kyrhkkkkhhhhhhyykkkkhhhykk',
+      'khhkwddwkhhhhhhhkwddwkhhhk',
+      '.kkkdddddkkkkkkkddddddkkk.',
+      '....kdddk........kdddk....',
+      '.....kkk..........kkk.....',
+    ],
+    {
+      k: '#223143',
+      d: '#3d5064',
+      w: '#ffedc2',
+      r: '#e25737',
+      y: '#ffba49',
+      h: '#cb6034',
+      b: '#74c3d8',
+      t: '#ffdc75',
+      c: '#284554',
+    }
+  )
+  const wagon = tile(
+    [
+      '.......yyy.............yyyy........',
+      '.......yrry............yrrry.......',
+      '...kkkkrrrrkkkkkkkkkkkkrrrrrkkk....',
+      '..kfffffrrrfffffffffffffrrrffffk...',
+      '..kfaaaarrraaaaaaaaaaaaarrrraaak...',
+      '..kkkrrrkkkhhhhhhhhhhhhkkrrrkkk....',
+      '...khrrihkhhhiihhhhiihhkhrrhhk.....',
+      '...khrrhhkhhhiihhhhiihhkhrrhhk.....',
+      '....krrihkhhhiihhhhiihhkhrrik......',
+      '....krrhhkhhhiihhhhiihhkhrrik......',
+      '....krrhhkhhhiihhhhiihhkhrrik......',
+      '.....krhhkhhhiihhhhiihhkhrik.......',
+      '.....krrrkkkkkkkkkkkkkkkrrrk.......',
+      '....kkkkkkkddddddddddddkkkkkk......',
+      '....kdfakkdddddddddddddkafadk......',
+      '...kkkkkkkkkkkkkkkkkkkkkkkkkkk.....',
+      '....kkdddkk.............kkdddkk....',
+      '...kkdfafdk............kkdfafdk....',
+      '...kddfkfdk............kddfkfdk....',
+      '...kkdfafdk............kkdfafdk....',
+      '....kkdddkk.............kkdddkk....',
+      '.....kkkkk...............kkkkk.....',
+    ],
+    {
+      k: '#233342',
+      d: '#5a6171',
+      f: '#ffe392',
+      a: '#e6a451',
+      r: '#bc532c',
+      i: '#608690',
+      h: '#335965',
+      y: '#ffd061',
+    }
+  )
+  function landscape(hill) {
+    let bg = rep(9, (i) =>
+      box(
+        0,
+        i * 7,
+        180,
+        7,
+        ['#619cc3', '#77b6ce', '#93c8d2', '#b0d6d0', '#d2e1cc', '#f2dbb0', '#ffd19b', '#ffb883', '#ee9370'][i]
+      )
+    )
+    bg +=
+      rep(22, (j) => {
+        const w = Math.round(Math.sqrt(121 - (j - 10.5) ** 2))
+        return box(120 - w, 22 + j, 2 * w, 1, '#fff5c0')
+      }) +
+      pixel(cloud, 6, 18, 1.35) +
+      pixel(cloud, 74, 10, 0.9) +
+      pixel(cloud, 126, 30, 1.2) +
+      pixel(cloud, 159, 13)
+    bg +=
+      rep(4, (i) => box(103 + i * 3, 48 - i * 3, 16 - 2 * i, 1, '#ffecad')) +
+      rep(2, (j) =>
+        rep(90, (i) => {
+          const y = Math.round(
+            45 +
+              8 * j +
+              Math.sin(i * 0.15 + 3 * j) * 5 +
+              Math.sin(i * 0.44) * 1.5 -
+              Math.max(0, 20 - i) * 0.36
+          )
+          return box(i * 2, y, 2, 62 - y, ['#a694a0', '#777f93'][j])
+        })
+      )
+    bg +=
+      box(0, 58, 180, 42, '#378d9e') +
+      box(0, 58, 180, 4, '#6eb6b5') +
+      rep(49, (i) =>
+        box((7 * i * i + 23 * i) % 176, 58 + ((19 * i) % 35), 2 + (i % 7), 1, i % 3 ? '#5fadae' : '#a1d5c5')
+      ) +
+      rep(15, (i) => box(114 + Math.round(5 * Math.sin(i)), 58 + i * 2, 5 + (i % 8), 1, '#ffd090'))
+    if (hill) {
+      bg += rep(57, (i) => {
+        const y = Math.round(82 - 21 * Math.sin(i * 0.03) + 2 * Math.sin(i * 0.15))
+        return box(123 + i, y, 1, 100 - y, '#356363') + box(123 + i, y, 1, 3, '#82ae66')
+      })
+      bg +=
+        pixel(mill, 141, 42) +
+        rep(4, (i) => group(vane, 'translate(150 48) rotate(' + (i * 90 + 28) + ') translate(-3 -15)')) +
+        box(149, 47, 3, 3, '#743f36')
+      bg += rep(8, (i) => pixel(pine, 120 + i * 8, 71 - i * 2 + (i % 3) * 2, 0.9 + (i % 4) * 0.18))
+      bg +=
+        rep(157, (i) => {
+          const y = Math.round(-12.75 + i * 0.75)
+          return (
+            box(i, y, 1, Math.max(1, 100 - y), '#37525b') +
+            box(i, y, 1, 20 + (i % 29 < 15 ? 9 : 0), '#586062') +
+            box(i, y + 7, 1, 8 + Math.floor(4 * Math.sin(i * 0.7)), '#568457') +
+            box(i, y + 7, 1, 5, '#99b557')
+          )
+        }) + rep(22, (i) => pixel(pine, (i * 17) % 111, 68 + ((i * 7) % 27), (i % 5) * 0.23 + 0.85))
+    } else {
+      bg +=
+        pixel(mill, 141, 37) +
+        rep(4, (i) => group(vane, 'translate(150 41) rotate(' + (i * 90 + 22) + ') translate(-3 -15)')) +
+        box(149, 40, 3, 3, '#743f36')
+      bg +=
+        box(133, 58, 47, 4, '#4a6970') +
+        box(133, 57, 47, 2, '#699764') +
+        rep(4, (i) => pixel(pine, 155 + 6 * i, 44 + (i % 3) * 2))
+      bg +=
+        rep(
+          6,
+          (i) =>
+            box(8 + 33 * i, 74, 7, 26, '#364955') +
+            box(8 + 33 * i, 74, 2, 26, '#956159') +
+            box(6 + 33 * i, 75, 11, 5, '#543d43')
+        ) +
+        box(0, 66, 180, 10, '#263d4d') +
+        box(0, 66, 180, 2, '#fbc281') +
+        box(0, 69, 180, 2, '#ab6152') +
+        rep(28, (i) => box(7 * i, 70, 2, 1, '#ffdb93')) +
+        box(0, 64, 180, 1, '#596058') +
+        rep(15, (i) => box(12 * i, 62, 1, 4, '#414d52'))
+    }
+    return bg
+  }
+  const bay = pixel(landscape(false), 0, 0, 2),
+    hills = pixel(landscape(true), 0, 0, 2)
+  const scene = (s) => '<g class="hp-scene">' + s + '</g>'
+  const onSlope = (s) => group(s, 'translate(180 82) matrix(.8 .6 -.6 .8 0 0)')
+  const slope = onSlope(
+    pixel(
+      box(-230, 22, 460, 10, '#363f4c') +
+        box(-230, 22, 460, 2, '#ffd18a') +
+        box(-230, 25, 460, 3, '#9b6045') +
+        rep(23, (i) => box(-225 + 20 * i, 29, 13, 6, '#453f44') + box(-225 + 20 * i, 29, 4, 2, '#b67953'))
+    )
+  )
+  const cart = onSlope(pixel(wagon, -34, -22, 2))
+  const incline = onSlope(
+    line(-190, 22, 198, 22, K, 2) + rep(35, (i) => line(-185 + 11 * i, 22, -190 + 11 * i, 30, S, 1.3))
+  )
+  const block = onSlope(box(-31, -21, 62, 42, W, K, 2))
+  function coastRoad() {
+    return (
+      scene(bay + pixel(car, 34, 96, 3) + pixel(car, 226, 96, 3)) +
+      label(70, 24, '起初', K, 14) +
+      label(268, 24, '2 s 后', K, 14) +
+      arrow(23, 58, 143, 58, B, 4) +
+      arrow(224, 58, 296, 58, T, 4) +
+      label(82, 80, '10 m/s', B, 15) +
+      label(264, 80, '6 m/s', T, 15)
+    )
+  }
+
+  // Velocity addition. Both velocities use the same origin, unit and scale.
+  const velocityFig = ([dv], ok) => {
+    const x = 60 + 18 * (10 + dv)
+    return (
+      grid(60, 38, 252, 113, 18, 113) +
+      axis(50, 156, 327, 156, 'v / (m·s⁻¹)') +
+      rep(
+        15,
+        (i) =>
+          line(60 + 18 * i, 156, 60 + 18 * i, 161, K, 1.5) +
+          (i % 2 === 0 && i <= 10 ? label(60 + 18 * i, 173, i) : '')
+      ) +
+      left(12, 19, '向右为正　·　每格 1 m/s', K) +
+      right(49, 51, '初速', B) +
+      arrow(60, 51, 240, 51, B, 3.5) +
+      right(49, 96, 'Δv', R, 15) +
+      dash(240, 51, 240, 156, B) +
+      dash(168, 91, 168, 156, T) +
+      right(49, 135, '末速', T) +
+      arrow(60, 135, 168, 135, T, 3.5) +
+      dash(x, 96, x, 156, R) +
+      arrow(240, 96, x, 96, R, 3.5) +
+      dot(240, 96, 3.5, R) +
+      (ok ? label((x + 240) / 2, 78, '−4 m/s', R) : '')
+    )
+  }
+  lab(
+    'P01-2',
+    '画出汽车的速度变化量',
+    pick(
+      '先猜方向',
+      '汽车始终向右，沿直路匀减速。2 s 内车速从 10 m/s 降到 6 m/s，加速度朝哪边？',
+      coastRoad,
+      ['向右', '为零', '向左'],
+      2,
+      [
+        '你抓住了汽车向右行驶。加速度描述速度怎样变。少掉的 4 m/s 对应哪边的箭头？动手补一笔。',
+        '方向没变，速度的大小却变了。把两个速度画在同一根轴上试试。',
+        '车还在向右，速度却在变小。亲手补出缺的箭头，再用它检验方向。',
+      ],
+      ['想象再过 1 s，车头仍朝哪边，速度箭头会变长还是变短？'],
+      {
+        desc: '两张测速照片。向右的速度箭头由长变短。',
+        predict: true,
+        next: '画一笔验证',
+        diagnose: ([i]) => (i === 0 ? '混淆速度方向与加速度方向' : '只看方向忽略大小'),
+      }
+    ),
+    {
+      name: '首尾相接',
+      q: '把橙色箭头接在初速度的末端。怎样拖动圆环，能使初速度加上这支箭头恰等于末速度？',
+      dials: [dial('速度变化量', -10, 4, 2, (v) => sign(v) + ' m/s', R)],
+      at: ([dv]) => [[240 + 18 * dv, 96]],
+      fig: velocityFig,
+      read: ([dv]) =>
+        '沿水平轴合成　10 ' + (dv < 0 ? '−' : '+') + ' ' + Math.abs(dv) + ' = ' + (10 + dv) + ' m/s',
+      check: ([dv]) =>
+        dv === -4
+          ? ''
+          : dv >= 0
+            ? '向右接会使车速增加或不变。看看末速度的箭头比初速度短了几格。'
+            : '现在合成后是 ' +
+              (10 + dv) +
+              ' m/s，与末速还差 ' +
+              Math.abs(4 + dv) +
+              ' 格。' +
+              (dv < -4 ? '向右回一点。' : '再向左一些。'),
+      good: '起点在 10，终点在 6，所以 Δv = 6 − 10 = −4 m/s。负号给出向左，箭头的长度给出大小。',
+      hints: [
+        '两支速度箭头已经共用零点。把它们的箭头尖投到橙色那一行。',
+        '从初速度尖端的正下方，向末速度尖端所在的竖线画。',
+      ],
+      diagnose: ([v]) => (v >= 0 ? '矢量减法方向反了' : '速度变化量读格'),
+    },
+    pick(
+      '再判加速度',
+      '刚才的车在 2 s 内由向右 10 m/s 匀减到向右 6 m/s。哪一项是它的加速度？',
+      () => velocityFig([-4], true),
+      ['向左 4 m/s²', '向左 2 m/s²', '向右 2 m/s²'],
+      1,
+      [
+        '4 m/s 是两秒合计的变化量。加速度要算每秒平均改变多少。',
+        'a = Δv / Δt = −4 / 2 = −2 m/s²。时间为正，加速度与速度变化量同向。',
+        '速率的变化值算对了。保留 Δv 的负号再除以正的时间。',
+      ],
+      ['写出带正负号的速度变化量，再除以经历的时间。']
+    ),
+    pick(
+      '把车头掉转',
+      '另一辆车向左开，2 s 内由 10 m/s 匀减到 6 m/s。仍取向右为正，加速度为多少？',
+      () =>
+        axis(34, 157, 330, 157, '') +
+        label(236, 177, '向右为正') +
+        dash(288, 22, 288, 161) +
+        label(288, 176, '0') +
+        left(21, 25, '初速', B) +
+        arrow(288, 54, 88, 54, B, 3.5) +
+        label(184, 32, '−10 m/s', B, 15) +
+        left(21, 95, '末速', T) +
+        arrow(288, 122, 168, 122, T, 3.5) +
+        label(228, 99, '−6 m/s', T, 15),
+      ['+2 m/s²', '−2 m/s²', '+8 m/s²'],
+      0,
+      [
+        'Δv = −6 − (−10) = +4 m/s，除以 2 s 得 +2 m/s²。考场先定正方向，再用末速度减初速度。',
+        '减速只说明 a 与 v 反向。车头朝左，变化量会指向哪边？',
+        '初、末速度都得带负号。相减时要把初速度整个放进括号。',
+      ],
+      ['在纸上标出 −10 和 −6，从前者指向后者。']
+    )
+  )
+
+  const directions = [0, 37, 53, 90, 127, 143, 180, 217, 233, 270, 307, 323]
+  const compass = [
+    '水平向右',
+    '右下 37°',
+    '右下 53°',
+    '竖直向下',
+    '左下 53°',
+    '左下 37°',
+    '水平向左',
+    '左上 37°',
+    '左上 53°',
+    '竖直向上',
+    '右上 53°',
+    '右上 37°',
+  ]
+  const exact = (d) =>
+    [0, 90, 180, 270].includes(d)
+      ? [cos(d), sin(d)]
+      : [Math.round(cos(d) * 10) / 10, Math.round(sin(d) * 10) / 10]
+  const tip = (x, y, l, i) => {
+    const [a, b] = exact(directions[i])
+    return [x + l * a, y + l * b]
+  }
+  const turn = (name, i, c) => dial(name, 0, 11, i, (j) => compass[j], c)
+  const cartSketch = () => incline + block + dot(180, 82, 3, K)
+  const triplet = () => [turn('重力 G', 2, R), turn('支持力 N', 9, B), turn('摩擦力 f', 6, T)]
+  const forcePos = (v) => v.map((j, i) => tip(180, 82, [70, 56, 42][i], j))
+  const forceFig = (v, ok, flip) =>
+    (flip ? fade(hills + slope, 0.26) + cart : cartSketch()) +
+    forcePos(v)
+      .map(([x, y], j) => arrow(180, 82, x, y, [R, B, T][j], 3))
+      .join('') +
+    dot(180, 82, 3, K) +
+    (ok ? label(180, 166, 'G', R, 16) + label(225, 24, 'N', B, 16) + label(130, 53, 'f', T, 16) : '')
+  const forceGood = [3, 10, 7]
+  const inclineArt = () =>
+    scene(hills + slope + cart) +
+    arrow(215, 76, 258, 108, '#173d48', 4) +
+    label(247, 65, '匀速下滑', K, 14) +
+    label(66, 137, '车轮锁死', R, 15)
+  function massModel(_v, _ok, flip) {
+    return (
+      (flip ? inclineArt() : scene(group(hills, '', 0.16, 'class="hp-isolate"') + slope + cart)) +
+      (!flip
+        ? onSlope(box(-40, -29, 80, 53, 'none', R, 7)) +
+          left(12, 28, '圈出整辆车', R, 14) +
+          line(155, 65, 80, 41, R, 1.6) +
+          arrow(228, 74, 277, 110, T, 3) +
+          label(262, 63, '相对斜面滑动', T)
+        : '')
+    )
+  }
+  function projection([u, n]) {
+    const x = 180,
+      y = 82,
+      a = x + 1.2 * u,
+      b = y + 0.9 * u,
+      c = x - 0.9 * n,
+      d = y + 1.2 * n
+    return (
+      fade(incline, 0.4) +
+      dash(105, 26, 286, 161) +
+      dash(227, 19, 104, 183) +
+      label(288, 145, '沿坡', R) +
+      label(90, 178, '入坡', B) +
+      arrow(x, y, x, 157, K, 3) +
+      label(x, 173, '50 N', K) +
+      dash(a, b, a + c - x, b + d - y, B) +
+      dash(c, d, a + c - x, b + d - y, R) +
+      arrow(x, y, a, b, R, 3.2) +
+      arrow(x, y, c, d, B, 3.2) +
+      dot(a + c - x, b + d - y, 4.5, W, K, 2) +
+      dot(x, y, 3, K) +
+      left(15, 22, '竖直向下为重力', K)
+    )
+  }
+  lab(
+    'P03-2',
+    '从矿车画到受力图',
+    pick(
+      '选择研究对象',
+      '风车坡上，一辆锁死车轮的矿车沿固定直坡匀速下滑。忽略空气阻力。想求坡面对车的摩擦力，先圈出谁？',
+      inclineArt,
+      ['矿车和斜坡', '整辆矿车', '只圈车上的矿石'],
+      1,
+      [
+        '把坡也圈进来，车坡间的摩擦变成内力，不能直接从整体的平衡式中读出。',
+        '只圈整辆车，坡对车的接触力就是外力。下一步让周围景物淡出。',
+        '矿石没有直接接触斜坡。要让坡的作用出现在图上，得圈进与坡接触的车轮。',
+      ],
+      ['想求的力需要穿过你圈出的边界。'],
+      { next: '淡化山坡', desc: '车轮锁死，矿车向右下方滑动。' }
+    ),
+    pick(
+      '画图前查施力物体',
+      '车轮锁死，整车相对斜坡向右下滑。没有绳拉或推力。整车所受的外力有哪些？',
+      massModel,
+      ['重力、支持力', '重力、支持力、向下的冲力', '重力、支持力、滑动摩擦力'],
+      2,
+      [
+        '车轮在粗糙坡面上滑动，接触处沿坡也有作用。只有重力与支持力，车会加速下滑。',
+        '谁持续给车向下的冲力？已经在运动不需要额外的力维持。检查车轮与坡的接触。',
+        '地球给重力，粗糙坡面给支持力和摩擦力。把整车缩成一点，保留三支力的方向。',
+      ],
+      ['先查重力，再逐个看接触面。'],
+      { flip: ['看原景', '圈出车'], next: '画三支箭头' }
+    ),
+    {
+      name: '画力的方向',
+      q: '斜坡向右下倾约 37°。整车相对坡面匀速下滑。把三支力的箭头转到正确位置，长度已给好。',
+      dials: triplet(),
+      at: forcePos,
+      fig: forceFig,
+      flip: ['叠上矿车', '只看草图'],
+      read: '沿坡向右下为运动方向，角度从水平线量起。',
+      check: ([g, n, f]) =>
+        g !== 3
+          ? '把山坡转一转，地球吸引车的方向会跟着转吗？先找竖直向下。'
+          : n !== 10
+            ? '坡面只能把车顶离接触面。沿着与坡面成直角、指向坡外的方向画。'
+            : f !== 7
+              ? '车轮锁死后相对坡面向右下滑。摩擦沿接触面，阻碍这种相对滑动。'
+              : '',
+      good: '重力竖直向下，支持力垂直坡面向外，滑动摩擦力沿坡向上。三力的矢量和为零，符合匀速直线运动。',
+      hints: [
+        '判断方向只问两个问题。谁施力？接触处相对谁滑动？',
+        '支持力斜向右上，与水平成 53°。摩擦力和沿坡下滑方向相反。',
+      ],
+      diagnose: ([g, n]) => (g !== 3 ? '重力随斜面转动' : n !== 10 ? '支持力与法线' : '摩擦与相对滑动'),
+    },
+    {
+      name: '分解重力',
+      q: '车质量为 5 kg，g 取 10 m/s²，坡角 θ 满足 sin θ = 0.6，cos θ = 0.8。调两分量，让虚线交点与重力箭头尖重合。',
+      dials: [dial('沿坡向下', 0, 50, 40, ' N', R), dial('垂直压向坡面', 0, 50, 20, ' N', B)],
+      at: ([u, n]) => [
+        [180 + 1.2 * u, 82 + 0.9 * u],
+        [180 - 0.9 * n, 82 + 1.2 * n],
+      ],
+      fig: projection,
+      touch: '拖圆环按 5 N 调整，滑杆和方向键可微调。',
+      snap: (p, i, v) => {
+        const x = p.x - 180,
+          y = p.y - 82
+        v[i] = clip(Math.round((i ? -0.6 * x + 0.8 * y : 0.8 * x + 0.6 * y) / 7.5) * 5, 0, 50)
+      },
+      read: ([u, n]) => '两分量的合力大小为 ' + num(Math.hypot(u, n), 1) + ' N。还要核对方向。',
+      check: ([u, n]) =>
+        u === 30 && n === 40
+          ? ''
+          : u === 40 && n === 30
+            ? '两个数对调了。坡角很小时，重力几乎全压向坡面，哪一项该更大？'
+            : u !== 30
+              ? '沿坡方向取重力在坡面上的投影。想象坡面放平，这个分量要趋于零。'
+              : '沿坡分量已经对了。找重力与指向坡内的法线之间的夹角。',
+      good: '沿坡有 50 sin θ = 30 N，垂直坡面有 50 cos θ = 40 N。匀速时，摩擦力和支持力分别与这两个分量平衡。分量用来替换原力，列式时只计一次。',
+      hints: ['先作过研究对象的坡面平行线和垂线。', '重力和指向坡内的法线也夹 θ 角。法向分量是邻边。'],
+    },
+    pick(
+      '回到考卷',
+      '图中是刚才匀速下滑的受力图。若同一辆车保持车轮锁死，改为沿同一坡向上滑，离手后还在上滑时，哪支力反向？',
+      () => forceFig(forceGood, true, false),
+      ['只有摩擦力 f', '支持力 N 和摩擦力 f', '没有力反向'],
+      0,
+      [
+        '相对滑动方向变了，f 改为沿坡向下。重力与支持力仍按原方向。上滑阶段有沿坡向下的合力，速度减小。',
+        '坡没有翻面，支持力依然指向坡外。重新检查哪个力受相对滑动控制。',
+        '车轮相对坡面改为向上滑。摩擦力还应该指向坡顶吗？',
+      ],
+      ['先在图边添一支新的速度箭头。'],
+      { read: '原图　G = 50 N，N = 40 N，f = 30 N。' }
+    )
+  )
+
+  // The two velocity triangles are exact 3:4:5 triangles. One grid step is
+  // 10 viewBox units. Positive y in the question points up, away from row 152.
+  const A = [103, 122],
+    C = [243, 102],
+    O = [163, 42],
+    normals = [10, 7]
+  function flightFrame() {
+    return (
+      field(103, 12, 140, 140) +
+      left(12, 24, '⊗ B', B, 16) +
+      arrow(47, 80, ...A, T, 3) +
+      arrow(...C, 285, 46, T, 3) +
+      label(42, 61, '入射 v₁', T) +
+      label(305, 34, '出射 v₂', T) +
+      right(74, 136, 'A') +
+      left(252, 116, 'B') +
+      dot(...A, 3.7) +
+      dot(...C, 3.7)
+    )
+  }
+  const normalPos = (v) => v.map((i, j) => tip(...(j ? C : A), 55, i))
+  function normalFig(v, ok) {
+    const ends = v.map((i, j) => tip(...(j ? C : A), 112, i))
+    return (
+      flightFrame() +
+      ends.map((p, j) => dash(...(j ? C : A), ...p, j ? P : R)).join('') +
+      normalPos(v)
+        .map((p, j) => arrow(...(j ? C : A), ...p, j ? P : R, 3))
+        .join('') +
+      (ok ? dot(...O, 4, W, K) : '') +
+      label(180, 184, '两支速度均沿轨迹的切线', S)
+    )
+  }
+  const centerPos = ([x, y]) => [[103 + 10 * x, 152 - 10 * y]]
+  function centerFig(v, ok) {
+    const [u, w] = centerPos(v)[0]
+    return (
+      grid(103, 12, 140, 140, 10, 10) +
+      flightFrame() +
+      dash(...A, 175, 26, R) +
+      dash(...C, 147, 30, P) +
+      axis(103, 152, 269, 152, 'x') +
+      axis(103, 152, 103, 6, '') +
+      label(65, 18, 'y') +
+      rep(
+        8,
+        (i) =>
+          label(103 + 20 * i, 168, 2 * i, S, 12) + (i && i !== 2 ? right(94, 152 - 20 * i, i * 2, S, 12) : '')
+      ) +
+      dash(u, w, u, 152, B) +
+      dash(u, w, 103, w, B) +
+      dot(u, w, 3, B) +
+      (ok
+        ? line(...A, ...O, R, 2) +
+          line(...C, ...O, P, 2) +
+          label(176, 30, 'O', K, 16) +
+          arc(...O, 100, 126.87, 36.87, T, 3)
+        : '')
+    )
+  }
+  function turnFig([n]) {
+    const x = 176,
+      y = 96,
+      r = 70,
+      a = 126.87,
+      b = a - 15 * n
+    const p = [134, 152],
+      q = [232, 138]
+    return (
+      field(134, 75, 98, 98) +
+      dot(x, y, r, 'none', L) +
+      dot(x, y, 3) +
+      label(176, 80, 'O') +
+      line(...p, x, y, R, 2) +
+      line(...q, x, y, P, 2) +
+      arrow(78, 110, ...p, T, 3) +
+      arrow(...q, 274, 82, T, 3) +
+      dot(...p, 3) +
+      dot(...q, 3) +
+      label(115, 166, 'A') +
+      label(252, 148, 'B') +
+      left(15, 19, '⊗ B', B, 15) +
+      arc(x, y, r, a, b, T, 3) +
+      vec(...point(x, y, r, b + 12), 14, b - 84, T, 2.5) +
+      right(345, 18, '转过 ' + n * 15 + '°', R, 15)
+    )
+  }
+  lab(
+    'P18-2',
+    '作辅助线找轨道圆心',
+    pick(
+      '先判弯向',
+      '正粒子从 A 斜向右下射入垂直纸面向里的匀强磁场，只受磁场力，从右边界 B 飞出。刚进入时受力朝哪边？',
+      flightFrame,
+      ['右下，沿 v₁', '右上，与 v₁ 垂直', '左下，与 v₁ 垂直'],
+      1,
+      [
+        '如果沿速度受力，速率将增加。磁场力对运动电荷不做功，先排除沿速度的方向。',
+        '沿速度看，正电荷在向里的磁场中向左偏。此处速度斜向右下，受力斜向右上。',
+        '垂直关系找对了。磁感线穿过左手掌，四指沿正电荷的运动方向，检查拇指指向。',
+      ],
+      ['⊗ 表示磁场指入纸内。把速度暂时转到向右，想想正电荷会朝哪边偏。'],
+      { read: '入射速度向右 4 份、向下 3 份。出射速度向右 3 份、向上 4 份。', next: '画两条半径' }
+    ),
+    {
+      name: '补两条法线',
+      q: '转动 A、B 处的短箭头，让它们都从切点指向圆心。角度相对水平线，37°、53° 分别代表 3∶4、4∶3 的直角边比。',
+      dials: [turn('从 A 画', 0, R), turn('从 B 画', 9, P)],
+      fig: normalFig,
+      at: normalPos,
+      read: 'A 处速度朝右下约 37°，B 处速度朝右上约 53°。',
+      check: ([a, b]) =>
+        a !== 10
+          ? a === 4
+            ? 'A 处垂直了，箭头指到了圆心的反侧。回想正电荷受力方向。'
+            : 'A 处速度斜向右下，半径必须与速度成 90°，先把橙色箭头转到受力方向。'
+          : b !== 7
+            ? b === 1
+              ? 'B 处垂直关系成立。沿出射速度看，圆心应在左侧，把紫色箭头倒过来。'
+              : 'B 处速度斜向右上，圆心在出射方向的左侧。两条垂线的正向延长线应相交。'
+            : '',
+      good: '磁场力提供向心力，力沿半径向内。两条垂线相交，圆心有了唯一的位置。',
+      hints: [
+        '速度总是切线方向。把直角尺的一条边贴住速度箭头。',
+        '从 A 往右上画，从 B 往左上画，半径与水平夹角分别约为 53°、37°。',
+      ],
+      diagnose: ([a]) => (a !== 10 ? '入射切线与半径' : '出射切线与半径'),
+    },
+    {
+      name: '定位圆心',
+      q: '把蓝色点拖到圆心。以磁场左下角为原点，向右、向上为正，A 在 (0, 3)，B 在 (14, 5)。每格 1 cm。',
+      dials: [dial('横坐标 x', 0, 14, 10, ' cm'), dial('纵坐标 y', 0, 14, 8, ' cm')],
+      fig: centerFig,
+      at: centerPos,
+      snap: (p, i, v) => {
+        v[0] = clip(Math.round((p.x - 103) / 10), 0, 14)
+        v[1] = clip(Math.round((152 - p.y) / 10), 0, 14)
+      },
+      read: ([x, y]) =>
+        '到 A 为 ' +
+        num(Math.hypot(x, y - 3), 1) +
+        ' cm，到 B 为 ' +
+        num(Math.hypot(x - 14, y - 5), 1) +
+        ' cm。',
+      check: ([x, y]) =>
+        x === 6 && y === 11
+          ? ''
+          : x === 6
+            ? '横坐标已经对齐。纵坐标要从左下角向上数。'
+            : 3 * (y - 3) === 4 * x
+              ? '点在 A 的法线上。沿这条线移到另一条法线的交点。'
+              : '先把蓝点移到两条虚线相交处，再查两段半径是否等长。',
+      good: '圆心 O(6, 11)，OA、OB 都长 10 cm。OA 的两直角边是 6 cm 和 8 cm，OB 的是 8 cm 和 6 cm。',
+      hints: [
+        '圆心既在 A 处速度的垂线上，也在 B 处速度的垂线上。',
+        '从 A 出发，每向右数 3 格就向上数 4 格。',
+      ],
+    },
+    {
+      name: '截取场内圆弧',
+      q: '沿正确的转向拖出场内轨迹。第一次飞出磁场时，半径一共转过多大的角？图已缩放。',
+      dials: [dial('转角', 1, 23, 2, (n) => n * 15 + '°', T)],
+      at: ([n]) => [point(176, 96, 70, 126.87 - n * 15)],
+      fig: turnFig,
+      read: ([n]) => '按匀速圆周运动，所选圆弧用时为 ' + n + ' / 24 个周期。',
+      check: ([n]) =>
+        n === 6
+          ? ''
+          : n < 6
+            ? '还没有碰到右边界。顺着入射速度方向，继续沿圆弧前进。'
+            : '已经越过 B 点。场外磁场力为零，粒子不再沿圆弧走。把终点退到第一次出界处。',
+      good: '两速度垂直，半径也垂直。顺着入射方向到 B 只走 90°，所以 t = T / 4。出界后沿 B 点切线做匀速直线运动。',
+      hints: ['转角可以由两条切线的夹角推断。', '按真实运动方向，出现第一次出界就停。'],
+    },
+    pick(
+      '换成负电荷',
+      '若换成等质量、等电荷量绝对值的负粒子，以同一速度从 A 射入。图中虚线是原来的半径方向，新的圆心在哪一侧？',
+      () =>
+        field(112, 16, 126, 155) +
+        dot(112, 105, 4) +
+        label(94, 120, 'A') +
+        left(18, 20, '⊗ B', B, 15) +
+        arrow(56, 63, 112, 105, T, 3) +
+        dash(58, 177, 166, 33, R) +
+        dot(58, 177, 4, R) +
+        dot(166, 33, 4, R) +
+        label(37, 177, '乙') +
+        label(187, 32, '甲') +
+        label(290, 103, '磁场区', B),
+      ['甲侧，仍在场内', '无法有圆心', '乙侧，可以在场外'],
+      2,
+      [
+        '速率与磁场没变，半径长度不变，但电性翻转会改变受力方向。',
+        '场内那一小段仍是圆弧。只要能画出圆弧，就能讨论它所在圆的圆心。',
+        '电荷变号，力反向。半径长度由质量、速率、电荷量绝对值和磁感应强度决定，圆心移到乙侧。只有实际圆弧需要在磁场内。',
+      ],
+      ['负电荷所受磁场力与同速度正电荷相反。']
+    )
+  )
+
+  // A short construction can stand alone, or sit between a prediction and
+  // a transfer problem. Each point's locus is also its pointer snap path.
+  function move(name, q, f, at, fig, read, target, wrong, h1, h2, good, extras = {}) {
+    const wrap = (fn) =>
+      typeof fn === 'function' && !Array.isArray(f) ? (v, ...rest) => fn(v[0], ...rest) : fn
+    return {
+      name,
+      q,
+      dials: Array.isArray(f) ? f : [f],
+      at: !at ? null : Array.isArray(f) ? at : ([n]) => [at(n)],
+      fig: wrap(fig),
+      read: wrap(read),
+      check: (v) => {
+        const hit =
+          typeof target === 'function'
+            ? wrap(target)(v)
+            : v.every((n, i) => n === (Array.isArray(target) ? target[i] : target))
+        return hit ? '' : textFor(wrap(wrong), v)
+      },
+      hints: [h1, h2],
+      good: wrap(good),
+      ...extras,
+    }
+  }
+  function work(id, title, ...parameters) {
+    lab(id, title, move(...parameters))
+  }
+  const rail = (x, y, w) =>
+    line(x, y, x + w, y, K, 2) +
+    rep(Math.floor(w / 12), (i) => line(x + 12 * i, y, x + 12 * i - 6, y + 7, S, 1))
+  const ticks = (x, y, w, n, format = (i) => i, c = S) =>
+    line(x, y, x + w, y, c, 1.4) +
+    rep(
+      n + 1,
+      (i) =>
+        line(x + (w * i) / n, y, x + (w * i) / n, y + 5, c, 1.4) +
+        label(x + (w * i) / n, y + 18, format(i), c, 12)
+    )
+  const row = (x, y, w, h, c) => soft(x, y, w, h, c) + box(x, y, w, h, 'none', c, 2)
+  const mass = (x, y, text, c = B, w = 48, h = 30) =>
+    row(x - w / 2, y - h, w, h, c) + label(x, y - h / 2, text, c)
+  const reel = (x, y, r, a, c) =>
+    dot(x, y, r, W, c, 2) +
+    rep(4, (i) => line(x, y, ...point(x, y, r - 3, a + i * 90), c, 1.8)) +
+    dot(x, y, 4, c) +
+    dot(...point(x, y, r, a), 3.5, c)
+  const battery = (x, y, c = K) =>
+    line(x - 5, y - 16, x - 5, y + 16, c, 2.2) +
+    line(x + 5, y - 9, x + 5, y + 9, c, 3) +
+    label(x - 19, y - 14, '+', R, 15)
+  const spring = (x, y, w, c = K, n = 10) =>
+    path(
+      'M' +
+        [x, y] +
+        'h7' +
+        rep(
+          n,
+          (i) => 'l' + [(w - 14) / n / 4, -9] + 'l' + [(w - 14) / n / 2, 18] + 'l' + [(w - 14) / n / 4, -9]
+        ) +
+        'h7',
+      c,
+      1.9
+    )
+  const meter = (x, y, t, c = B) => dot(x, y, 17, W, c, 2) + label(x, y, t, c, 15)
+  const energyBars = (a, b, n, scale = 1, unit = ' J') =>
+    left(13, 63, a[0], B) +
+    left(13, 127, b[0], R) +
+    row(96, 51, n * scale, 25, L) +
+    row(96, 115, n * scale, 25, L) +
+    box(96, 52, a[1] * scale, 23, B) +
+    box(96, 116, b[1] * scale, 23, R) +
+    right(347, 63, num(a[1]) + unit, B) +
+    right(347, 127, num(b[1]) + unit, R)
+  const gauge = (x, y, w, v, c = B) =>
+    line(x, y, x + w, y, S, 3) + line(x, y, x + w * v, y, c, 4) + dot(x + w * v, y, 4, c)
+  const axisFrame = (xName, yName, x = 48, y = 154) => axis(x, y, 334, y, xName) + axis(x, y, x, 17, yName)
+  const along = (x, y, d, n, c) => arrow(x, y, x + d * n, y, c, 3)
+
+  work(
+    'P01-1',
+    '标出整车出隧道的瞬间',
+    '车头还是车尾',
+    '车长 6 m，隧道长 30 m。车头刚到入口时开始计程。向右拖动车头，停在整车刚离开隧道的一刻。',
+    dial('车头位移', 0, 40, 15, ' m'),
+    (n) => [64 + 7 * n, 110],
+    (n) =>
+      row(64, 44, 210, 94, L) +
+      line(64, 44, 274, 44, K, 5) +
+      label(169, 26, '隧道长 30 m') +
+      rep(2, (i) => dash(64 + i * 210, 44, 64 + i * 210, 156, T)) +
+      rail(14, 130, 329) +
+      pixel(car, 22 + 7 * n, 110, 42 / 26) +
+      ticks(64, 156, 280, 8, (i) => 5 * i) +
+      arrow(22 + 7 * n, 85, 64 + 7 * n, 85, B) +
+      label(43 + 7 * n, 68, '6 m', B),
+    (n) => '车尾相对出口的坐标为 ' + sign(n - 36) + ' m，向右为正。',
+    36,
+    (n) =>
+      n === 30
+        ? '现在只有车头抵达出口，车尾还在洞里。'
+        : n < 36
+          ? '看左侧车尾，它还没有到出口。'
+          : '车尾已经越过出口了，往回退一点。',
+    '车不能缩成一个点。分别标记车头和车尾。',
+    '出洞那一刻，车头已经超过出口一整辆车长。',
+    '盯住同一个点。车尾从入口后 6 m 到出口，向右移动 30 + 6 = 36 m。'
+  )
+
+  const tape = [0, 4, 10, 18, 28, 40],
+    tapeX = (i) => 35 + 7 * tape[i]
+  work(
+    'P02-1',
+    '在纸带上夹出瞬时速度',
+    '找时间中点',
+    '小车匀加速运动。打点频率 50 Hz，相邻字母之间另有 4 个点未画。拖两端夹子，选出以 C 为时间中点的最短计数点区间。',
+    [dial('左夹子', 0, 1, 0, (n) => 'AB'[n], R), dial('右夹子', 3, 5, 5, (n) => 'ABCDEF'[n], B)],
+    ([i, j]) => [
+      [tapeX(i), 47],
+      [tapeX(j), 47],
+    ],
+    ([i, j]) =>
+      row(14, 74, 331, 54, L) +
+      row(tapeX(i), 81, tapeX(j) - tapeX(i), 40, T) +
+      line(tapeX(i), 47, tapeX(j), 47, T, 3) +
+      rep(2, (k) => line(tapeX(k ? j : i), 47, tapeX(k ? j : i), 97, k ? B : R, 2)) +
+      rep(
+        6,
+        (k) => dot(tapeX(k), 101, 3) + label(tapeX(k), 149, 'ABCDEF'[k]) + label(tapeX(k), 174, tape[k], S)
+      ) +
+      left(14, 18, '刻度单位为 cm'),
+    ([i, j]) =>
+      '跨 ' +
+      (j - i) +
+      ' 段，历时 ' +
+      num(0.1 * (j - i)) +
+      ' s，平均速度 ' +
+      num((tape[j] - tape[i]) / (10 * (j - i))) +
+      ' m/s。',
+    [1, 3],
+    ([i, j]) =>
+      i + j === 4
+        ? '时间中点对了。再把两边各缩短一段，找最短区间。'
+        : '看 C 左右各有几段。匀加速时，等时的两段长度通常不同。',
+    '两个计数点相隔 5 个周期，即 0.10 s。',
+    '紧贴 C，向左、向右各取一个计数间隔。',
+    'BD 之间经过 0.20 s，位移 14 cm。匀变速直线运动的平均速度等于时间中点的瞬时速度，所以 C 处为 0.70 m/s。'
+  )
+
+  const brake = (t) => Math.max(0, 12 - 3 * t)
+  const gain = (t) => 12 * Math.min(4, t) - 1.5 * Math.min(t, 4) ** 2 - 6 * t
+  work(
+    'P02-2',
+    '在速度图上截取最小车距',
+    '同速时刻',
+    '前车以 6 m/s 匀速行驶。后车起初落后 9 m，速度 12 m/s，立即以 3 m/s² 匀减速至停下。拖动时间线，找出车距最小的瞬间。',
+    dial('经过时间', 0, 12, 7, (n) => num(n / 2) + ' s'),
+    (n) => [48 + n * 21, 96],
+    (n) =>
+      grid(48, 38, 252, 120, 42, 30) +
+      axisFrame('t / s', 'v / (m·s⁻¹)', 48, 158) +
+      fade(
+        path(
+          'M48 98V38L' + [48 + 21 * Math.min(n, 4), 158 - 10 * brake(Math.min(n, 4) / 2)] + 'V98Z',
+          T,
+          1,
+          T
+        ),
+        0.18
+      ) +
+      (n > 4
+        ? fade(
+            path(
+              'M132 98L' +
+                [48 + 21 * Math.min(n, 8), 158 - 10 * brake(n / 2)] +
+                (n > 8 ? 'H' + (48 + n * 21) : '') +
+                'V98Z',
+              R,
+              1,
+              R
+            ),
+            0.18
+          )
+        : '') +
+      line(48, 38, 216, 158, B, 3) +
+      line(216, 158, 300, 158, B, 3) +
+      line(48, 98, 300, 98, T, 3) +
+      line(48 + n * 21, 34, 48 + 21 * n, 158, R, 2) +
+      label(31, 38, '12') +
+      label(31, 98, '6') +
+      rep(7, (i) => label(48 + i * 42, 176, i, S)) +
+      label(253, 81, '前车', T) +
+      label(130, 51, '后车', B),
+    (n) => '后车速度 ' + num(brake(n / 2)) + ' m/s，当前车距 ' + num(9 - gain(n / 2), 3) + ' m。',
+    4,
+    (n) =>
+      n < 4
+        ? '后车还比较快，车距仍在缩小。'
+        : n >= 8
+          ? '后车已经停下。不能把后车的速度延长到负值。'
+          : '此时前车更快，车距已经转为增大。',
+    '先看两条速度线谁高，比较两车的快慢。',
+    '车距由减转增的分界点在两条速度线的交点。',
+    '2 s 时两车同速。后车多走的距离等于两线夹出的三角形面积，6 × 2 ÷ 2 = 6 m。最小车距 3 m，没有相遇。'
+  )
+
+  work(
+    'P02-3',
+    '追踪松手后的上升段',
+    '保留初速度',
+    '升降台以 20 m/s 匀速上升时松开小球。忽略空气阻力，g 取 10 m/s²。沿时间线找到球第一次到达最高点的时刻。',
+    dial('松手后', 0, 8, 1, (n) => num(n / 2) + ' s'),
+    (n) => [48 + 31 * n, 165],
+    (n) =>
+      axis(61, 145, 61, 20, 'h / m') +
+      dash(61, 145, 315, 145, S) +
+      label(41, 145, '0') +
+      rep(4, (i) => label(40, 145 - 25 * (i + 1), 5 * (i + 1), S)) +
+      rep(9, (i) => dot(149, 145 - 5 * (10 * i - 1.25 * i * i), 4, L)) +
+      dot(149, 145 - 5 * (10 * n - 1.25 * n * n), 8, T) +
+      arrow(199, 88, 199, 88 - 2.9 * (20 - 5 * n), B, 3) +
+      label(274, 87, '竖直速度', B) +
+      ticks(48, 165, 248, 4, (i) => i + ' s'),
+    (n) => '向上为正。高度变化 ' + num(10 * n - 1.25 * n * n) + ' m，速度 ' + sign(20 - 5 * n) + ' m/s。',
+    4,
+    (n) =>
+      n < 4 ? '松开时，球跟着平台向上运动。现在速度仍为正。' : '现在球已开始下落。回到速度刚由正转负的时刻。',
+    '松手只撤去了平台的作用。',
+    '设向上为正，速度随时间按 v = 20 − 10t 变化。',
+    '2 s 后速度为零，球已继续上升 20 m。这一瞬间仍受重力，加速度依然竖直向下。'
+  )
+
+  work(
+    'P03-1',
+    '复原弹簧的自然长度',
+    '量形变量',
+    '在弹性限度内，弹簧被拉到 18 cm 时拉力为 6 N，拉到 21 cm 时为 12 N。拖动自由端，复原不受拉力时的长度。',
+    dial('假设原长', 10, 20, 13, ' cm'),
+    (n) => [41 + 13 * n, 132],
+    (n) =>
+      line(41, 25, 41, 156, K, 4) +
+      rep(3, (i) => spring(41, 39 + i * 46, 13 * [18, 21, n][i], [R, T, B][i])) +
+      label(272, 19, '6 N', R) +
+      label(313, 65, '12 N', T) +
+      left(53, 15, '左端固定') +
+      ticks(41, 158, 286, 11, (i) => i * 2),
+    (n) => '长度刻度为 cm。相对假设原长，两次伸长分别为 ' + num(18 - n) + ' cm 和 ' + num(21 - n) + ' cm。',
+    15,
+    (n) => (n >= 18 ? '受拉时要比原长更长。' : '拉力加倍时，两个伸长量也应为 1∶2。检查刚刚读出的差值。'),
+    '两次拉力相差 6 N，两次长度相差 3 cm。',
+    '把拉力再减小 6 N，弹簧应从 18 cm 再缩短 3 cm。',
+    'k = 6 / 0.03 = 200 N/m。拉力为 6 N 时伸长 3 cm，所以原长是 15 cm。胡克定律从自然长度起算。'
+  )
+
+  work(
+    'P03-3',
+    '张开双绳找临界角',
+    '分解张力',
+    '两条相同轻绳对称悬挂 100 N 的灯箱。每条绳最多承受 100 N。向外拖支点，找出仍能静止的最大夹角。',
+    dial('两绳夹角', 0, 14, 6, (n) => n * 10 + '°'),
+    (n) => point(180, 126, 112, -90 + n * 5),
+    (n) =>
+      rep(2, (i) => {
+        const a = -90 + (i ? 1 : -1) * n * 5,
+          p = point(180, 126, 112, a)
+        return line(180, 126, ...p, K, 3) + dot(...p, 5, T) + dash(...p, p[0], 126, B)
+      }) +
+      dash(180, 14, 180, 126) +
+      arc(180, 126, 30, -90 - n * 5, -90 + n * 5, R) +
+      line(180, 126, 180, 142, K, 2) +
+      mass(180, 174, '100 N', T, 73, 32) +
+      left(12, 19, '左右对称'),
+    (n) => '若要平衡，每条绳需提供 ' + num(50 / cos(n * 5), 1) + ' N 的拉力。',
+    12,
+    (n) => (n < 12 ? '绳还没到承重上限，可以继续张开。' : '所需张力已超过每条绳的上限。缩小夹角。'),
+    '两支张力的水平分量互相抵消。',
+    '每边承担 50 N 的竖直分量。设一条绳与竖直方向的夹角为 α，单绳有 T cos α = 50 N。',
+    'T 达到 100 N 时，α 为 60°。题目问两绳之间的夹角，需取 2α = 120°。图形越平，所需张力越大。'
+  )
+
+  work(
+    'P04-1',
+    '给加速的砝码配张力',
+    '隔离再校验',
+    '4 kg 小车与 1 kg 砝码用轻绳跨过光滑轻滑轮，桌面光滑，g 取 10 m/s²。拖动张力箭头，使两者沿绳方向的加速度大小一致。',
+    dial('绳的张力', 0, 10, 5, ' N'),
+    (n) => [111 + 10 * n, 61],
+    (n) =>
+      rail(14, 78, 235) +
+      mass(81, 78, '4 kg', B, 60, 34) +
+      line(111, 61, 253, 61) +
+      dot(253, 72, 11, W, K) +
+      line(264, 72, 264, 115) +
+      mass(264, 146, '1 kg', R, 50, 31) +
+      arrow(111, 61, 111 + 10 * n, 61, B, 3.2) +
+      arrow(306, 133, 306, 133 - 10 * n, B, 3) +
+      arrow(318, 86, 318, 186, R, 3) +
+      label(131, 28, '两处拉力等大', B) +
+      label(106, 143, '砝码重力 10 N', R),
+    (n) => '小车向右加速度 ' + num(n / 4) + ' m/s²，砝码向下加速度 ' + num(10 - n) + ' m/s²。',
+    8,
+    (n) =>
+      n === 10
+        ? '若张力与砝码重力相等，砝码就没有加速度，两端不能同步。'
+        : n < 8
+          ? '砝码算出的加速度较大。增加张力会使它减小，同时让小车加快。'
+          : '小车算出的加速度较大，试着减小张力。',
+    '分别给小车、砝码列出沿绳方向的合力。',
+    '小车有 T = 4a，砝码有 10 − T = a。',
+    '联立得 a = 2 m/s²，T = 8 N。加速下落的砝码重力大于张力，不能直接把 10 N 代作小车的拉力。'
+  )
+
+  work(
+    'P04-2',
+    '让电梯秤显示真实读数',
+    '下降减速',
+    '电梯向下运动，匀减速，速率每秒减小 2 m/s。50 kg 乘客站在秤上，g 取 10 m/s²。拖动支持力箭头，使受力图与运动相符。',
+    dial('支持力', 0, 8, 4, (n) => 100 * n + ' N'),
+    (n) => [213, 109 - 11 * n],
+    (n) =>
+      row(23, 22, 93, 151, L) +
+      dot(69, 79, 11, T) +
+      line(69, 91, 69, 124, T, 9) +
+      line(69, 120, 56, 148, T, 6) +
+      line(69, 120, 82, 148, T, 6) +
+      box(44, 152, 51, 9, B) +
+      arrow(133, 60, 133, 132, T, 3) +
+      label(137, 44, 'v', T, 16) +
+      dot(213, 109, 5) +
+      arrow(213, 109, 213, 109 - 11 * n, B, 3) +
+      arrow(213, 109, 213, 164, R, 3) +
+      label(276, 157, '500 N', R) +
+      label(280, 34, '秤的支持力', B),
+    (n) => '向上为正。合力 ' + sign(100 * n - 500) + ' N，对应加速度 ' + sign(2 * n - 10) + ' m/s²。',
+    6,
+    (n) =>
+      n === 5
+        ? '若两力平衡，乘客会匀速下降。'
+        : n < 5
+          ? '重力更大时，向下运动会越来越快。'
+          : '支持力方向对了，再算质量乘加速度应是多少牛。',
+    '在纸上画一长一短两支向下的速度箭头。变化量指向哪边？',
+    '向上取正，N − mg = ma。这里 a = +2 m/s²。',
+    '合力向上 100 N，秤对人支持力为 600 N。人对秤的压力同样大。下降减速也会出现超重。'
+  )
+
+  function belt(x, v, b) {
+    const sx = 32 + 29 * x
+    return (
+      row(32, 111, 290, 30, L) +
+      reel(32, 126, 15, 0, T) +
+      reel(322, 126, 15, 0, T) +
+      rep(13, (i) => path('M' + [49 + 21 * i, 119] + 'l5 5 -5 5', T, 2)) +
+      mass(sx, 111, '箱', R, 34, 32) +
+      arrow(179, 41, 179 + v * 16, 41, R, 3) +
+      arrow(179, 68, 179 + b * 16, 68, T, 3) +
+      left(14, 27, '箱速', R) +
+      left(14, 60, '带速', T) +
+      dash(179, 12, 179, 80, S) +
+      ticks(32, 153, 290, 5, (i) => 2 * i + ' m')
+    )
+  }
+  function beltStage(i) {
+    const t = i / 4,
+      u = Math.min(3, t)
+    return { x: 4 - 2 * u + u * u + 4 * (t - u), v: -2 + 2 * u }
+  }
+  lab(
+    'P04-3',
+    '换带速，找共速时刻',
+    move(
+      '先试相对运动',
+      '水平带向右，箱子所受的唯一水平力是带的滑动摩擦力或静摩擦力。调两支速度，让箱子向右运动且正在减速，初始滑动速率恰为 2 m/s。',
+      [dial('箱初速度', -4, 8, 2, (n) => sign(n) + ' m/s', R), dial('带速', 1, 6, 4, ' m/s', T)],
+      ([v, b]) => [
+        [179 + 16 * v, 41],
+        [179 + 16 * b, 68],
+      ],
+      ([v, b]) => belt(4, v, b),
+      ([v, b]) =>
+        '向右为正。箱相对带的速度为 ' +
+        sign(v - b) +
+        ' m/s。' +
+        (v === b ? '无滑动。' : '摩擦对箱向' + (v < b ? '右。' : '左。')),
+      ([v, b]) => v - b === 2,
+      ([v, b]) =>
+        v <= 0
+          ? '先让箱子向右运动。'
+          : v === b
+            ? '已经共速，水平面上没有维持匀速所需的摩擦。'
+            : v < b
+              ? '带比箱快，摩擦正在帮助箱子向右加速。'
+              : '减速方向对了。再把两支速度箭头的长度差调到 2 m/s。',
+      '箱子相对带的速度等于箱速减带速。',
+      '沿带向右滑得更快，摩擦才会对箱向左。',
+      '即使两者都向右，只要箱比带跑得快，摩擦就使箱减速。若带更快，摩擦又能让箱加速。'
+    ),
+    move(
+      '给过程分段',
+      '现在带速固定为向右 4 m/s，箱从 4 m 刻度以 2 m/s 向左滑入，滑动时加速度向右 2 m/s²。拖动刻度下的时间线，找到首次共速时刻。',
+      dial('计时', 0, 15, 2, (n) => num(n / 4) + ' s', R),
+      (i) => [32 + 19.3 * i, 188],
+      (i) => {
+        const { x, v } = beltStage(i)
+        return belt(x, v, 4) + gauge(32, 188, 289.5, i / 15, R)
+      },
+      (i) => {
+        const { x, v } = beltStage(i)
+        return '箱速 ' + sign(v) + ' m/s，箱中心位于 ' + num(x) + ' m 刻度。以中心到达端点作为离带。'
+      },
+      12,
+      (i) =>
+        i === 4
+          ? '箱刚停下，带仍在向右传动。摩擦还会继续把它往右拉。'
+          : i > 12
+            ? '已经一起向右匀速了。退到刚达到带速的瞬间。'
+            : '检查箱速与带速是否相同，尤其留意箱速的正负号。',
+      '从 −2 m/s 开始，每秒增加 2 m/s。',
+      '同时检查带长。共速前若先到达端点，就要提前结束这一段。',
+      '−2 + 2t = 4 得 t = 3 s。箱先退到 3 m 刻度，再前进到 7 m 刻度，全程在带上。随后再匀速运动 0.75 s 即离开。'
+    ),
+    pick(
+      '缩短传送带',
+      '保持入带条件，把右端从 10 m 刻度缩到 6 m。以箱中心到端点为离带，离开时箱速怎样？',
+      () => belt(4, -2, 4) + line(206, 82, 206, 156, R, 3) + left(219, 96, '新端点', R),
+      ['小于 4 m/s', '恰好 4 m/s', '大于 4 m/s'],
+      0,
+      [
+        '理论共速点在 7 m 刻度，实际先到 6 m 离带。列式要先截断加速段。',
+        '共速需要空间。把端点位置与上一幅图的共速位置比较。',
+        '只有摩擦提供水平合力。达到带速后，摩擦没有继续加速它的理由。',
+      ],
+      ['把理论共速位置和实际带长画在同一条轴上。']
+    )
+  )
+
+  work(
+    'P04-4',
+    '跟着木板量滑动距离',
+    '分离两种位移',
+    '等质量滑块和长板在光滑水平地面上滑动。从滑块位于板左端到共速，滑块对地向右移 3 m，木板向右移 1 m。把尺的两端分别放在随板移动的原起点和此时的滑块下方。',
+    [dial('尺的左端', 0, 4, 0, ' m', B), dial('尺的右端', 1, 6, 5, ' m', R)],
+    ([i, j]) => [
+      [45 + 45 * i, 139],
+      [45 + 45 * j, 139],
+    ],
+    ([i, j]) =>
+      fade(row(45, 51, 180, 15, B) + mass(45, 51, '初', R, 30, 25), 0.58) +
+      row(90, 106, 180, 15, B) +
+      mass(180, 106, '末', R, 30, 25) +
+      arrow(53, 18, 174, 18, R, 2) +
+      dash(90, 107, 90, 167, B) +
+      dash(180, 107, 180, 167, R) +
+      line(45 + 45 * i, 139, 45 + 45 * j, 139, T, 4) +
+      ticks(45, 162, 270, 6) +
+      label(294, 42, '初始', S) +
+      label(307, 105, '共速', K),
+    ([i, j]) => '刻度单位为 m。两端的有向坐标差为 ' + sign(j - i) + ' m。',
+    [1, 3],
+    ([i, j]) =>
+      i === 0
+        ? '用地面上的旧刻度作起点，量到的是对地位移。板的左端也在移动。'
+        : i !== 1
+          ? '尺的零点要跟随木板左端。'
+          : '滑块最终所在的位置是右端，读它在地面坐标上的刻度。',
+    '把木板看成一把会平移的尺。',
+    '共速时板左端已到 1 m，滑块到了 3 m。',
+    '相对位移 = 3 − 1 = 2 m。若滑块一直相对板向右滑，这也是两表面间的相对路程。板长至少要覆盖这段距离。'
+  )
+
+  const cross = (n) => Math.sqrt(25 - n * n)
+  work(
+    'P05-1',
+    '把船头转向上游',
+    '合成船速',
+    '河水向右流，流速 3 m/s。船相对水的速率为 5 m/s。转动船头，让船正好到达正对岸。',
+    dial('船相对水的水平分量', -4, 4, 1, (n) => sign(n) + ' m/s'),
+    (n) => [150 + 24 * n, 160 - 24 * cross(n)],
+    (n) => {
+      const a = 150 + 24 * n,
+        b = 160 - 24 * cross(n)
+      return (
+        soft(0, 25, 360, 135, B) +
+        line(0, 25, 360, 25, T, 3) +
+        line(0, 160, 360, 160, T, 3) +
+        dash(150, 25, 150, 160) +
+        dot(150, 25, 4, R) +
+        label(150, 13, '正对岸', R) +
+        arrow(150, 160, a, b, B, 3) +
+        arrow(a, b, a + 72, b, T, 3) +
+        arrow(150, 160, a + 72, b, R, 3) +
+        left(10, 181, '船对水', B) +
+        label(162, 181, '水对岸', T) +
+        right(344, 181, '船对岸', R)
+      )
+    },
+    (n) => '船对岸的水平速度 ' + sign(3 + n) + ' m/s，横渡速度 ' + num(cross(n)) + ' m/s。',
+    -3,
+    (n) =>
+      n === 0
+        ? '正对河岸开，横渡用时最短，仍会随水漂向下游。'
+        : n > -3
+          ? '合速度偏向下游，让船头再向左一些。'
+          : '抵消水流后还在向上游偏，稍微向右转。',
+    '红色的合速度箭头应竖直。',
+    '让蓝色速度在水平方向的分量与水流速度等大反向。',
+    '船对水的水平分量取 −3 m/s，合速度正对河岸，大小为 4 m/s。若只求最短时间，要把 5 m/s 全用于横渡。'
+  )
+
+  const packagePoint = (n, t) => [50 + 8 * n * t, 23 + 40 * t * t]
+  work(
+    'P05-2',
+    '用频闪点倒推平抛初速',
+    '重合两串点',
+    '小包从 20 m 高处水平飞出，每隔 0.5 s 留下一个实心点。忽略阻力，g 取 10 m/s²。拖动蓝色初速度箭头，让试算的空心点与记录吻合。',
+    dial('水平初速度', 4, 18, 7, ' m/s'),
+    (n) => [50 + 12 * n, 23],
+    (n) =>
+      grid(50, 23, 288, 160, 48, 40) +
+      line(50, 22, 50, 183, K, 3) +
+      line(12, 183, 348, 183, K, 2) +
+      rep(5, (i) => right(39, 23 + 40 * i, i * 5, S, 12)) +
+      plot(50, (t) => packagePoint(n, 2 * t), B, 1.6) +
+      rep(
+        5,
+        (i) => dot(...packagePoint(12, i / 2), 3.7, R) + dot(...packagePoint(n, i / 2), 6, 'none', B, 2)
+      ) +
+      arrow(50, 23, 50 + 12 * n, 23, B, 3) +
+      label(306, 15, '格宽 6 m') +
+      label(302, 47, '落差 / m', S),
+    (n) => '0.5 s 内水平移动 ' + num(n * 0.5) + ' m。落地用时 2 s，射程 ' + 2 * n + ' m。',
+    12,
+    (n) =>
+      n < 12
+        ? '竖直坐标已经一致。看同一行的两点，试算点在实测点左侧。'
+        : '计算点越过实测点了。只需缩短每段水平间隔。',
+    '平抛的水平方向每段时间位移相等。',
+    '相邻实心点沿水平方向相隔 6 m，历时 0.5 s。',
+    '由水平匀速运动，初速为 6 ÷ 0.5 = 12 m/s。再由 20 = 5t² 得 t = 2 s，反查射程 24 m。'
+  )
+
+  const shot = (t) => [36 + 36 * t, 164 - 84 * t + 21 * t * t]
+  work(
+    'P05-3',
+    '在斜抛顶点补速度',
+    '拆开两个分量',
+    '球以水平向右 6 m/s、竖直向上 20 m/s 起飞，g 取 10 m/s²，不计阻力。拖动两个分量，拼出最高点的速度。',
+    [dial('向右分量', 0, 12, 2, ' m/s', B), dial('向上分量', -10, 10, -5, (n) => sign(n) + ' m/s', T)],
+    ([u, v]) => [
+      [108 + 7 * u, 80],
+      [108, 80 - 7 * v],
+    ],
+    ([u, v]) =>
+      plot(60, (t) => shot(t * 4), S, 1.7) +
+      rep(9, (i) => dot(...shot(i / 2), 3, S)) +
+      line(20, 164, 220, 164, K, 2) +
+      arrow(108, 80, 108 + 7 * u, 80, B, 3) +
+      arrow(108, 80, 108, 80 - 7 * v, T, 3) +
+      arrow(263, 55, 263, 113, R, 3) +
+      label(290, 85, 'g', R) +
+      label(287, 149, '重力向下', R) +
+      label(119, 181, '每 0.5 s 留一点', S),
+    ([u, v]) => '合速率为 ' + num(Math.hypot(u, v)) + ' m/s。',
+    [6, 0],
+    ([u, v]) =>
+      u !== 6
+        ? '横向没有力，水平方向的速度从起飞到落地都不变。'
+        : v < 0
+          ? '竖直分量为负，球已经越过顶点。'
+          : '竖直分量还向上，球仍在上升。',
+    '最高点是从上升转入下降的分界。',
+    '只有竖直分量经过零，水平速度仍然保留。',
+    '最高点仍以 6 m/s 水平向右运动。经过此点的瞬间，加速度仍为竖直向下的 g。'
+  )
+
+  const pulleys = (n) => {
+    const d = 25 / 160,
+      h = Math.sqrt(1 - d * d)
+    return (
+      rep(2, (i) =>
+        line(90 + 50 * d, 100 + 50 * h * (2 * i - 1), 250 + 25 * d, 100 + 25 * h * (2 * i - 1), K, 3)
+      ) +
+      reel(90, 100, 50, -30, B) +
+      reel(250, 100, 25, -90 + 10 * n, T) +
+      label(90, 24, '大轮 2R', B) +
+      label(251, 24, '小轮 R', T) +
+      label(90, 175, '顺时针 60°', B) +
+      label(250, 175, '顺时针 ' + n * 10 + '°', T)
+    )
+  }
+  work(
+    'P06-1',
+    '给双轮同步标记',
+    '跟踪带面',
+    '同一条张紧的皮带带动两轮，无打滑。两个标记最初都在轮顶。大轮已顺时针转 60°，请把小轮的标记拖到对应位置。',
+    dial('小轮转角', 0, 24, 6, (n) => 10 * n + '°', T),
+    (n) => point(250, 100, 25, -90 + 10 * n),
+    pulleys,
+    (n) => '小轮轮缘走过的弧长是大轮的 ' + num(n / 12, 2) + ' 倍。',
+    12,
+    (n) =>
+      n === 6
+        ? '相同角度适用于同轴刚性连接。这里两个轮子用带连接。'
+        : n < 12
+          ? '小轮轮缘走得还不够远。'
+          : '小轮轮缘走得太远，会发生打滑。',
+    '不打滑时，两轮轮缘在同一段时间通过的路程相等。',
+    '沿圆周走同样的长度，半径减半，转角加倍。',
+    '两轮轮缘通过相等的弧长，半径之比为 2∶1，转角之比为 1∶2。小轮角速度是大轮的两倍，轮缘线速度大小相等。'
+  )
+
+  work(
+    'P06-2',
+    '把绳张力调到临界',
+    '辨认单向约束',
+    '小球质量 1 kg，用轻绳系住在竖直面内做圆周运动。绳长 2.5 m，g 取 10 m/s²。调最高点速率，恰使绳的张力为零。',
+    dial('最高点速率', 1, 9, 3, ' m/s'),
+    (n) => [145 + n * 19, 42],
+    (n) =>
+      dot(145, 112, 70, 'none', L, 2) +
+      dot(145, 112, 4) +
+      dash(145, 42, 145, 112) +
+      dot(145, 42, 7, K) +
+      arrow(145, 42, 145 + 19 * n, 42, B, 3) +
+      arrow(145, 49, 145, 101, R, 3) +
+      label(115, 72, 'mg', R) +
+      label(144, 18, '最高点') +
+      left(239, 112, '圆心在下方', S),
+    (n) => {
+      const t = (n * n) / 2.5 - 10
+      return (
+        '按圆周运动反推，' +
+        (t < 0 ? '需绳向外推 ' + num(-t) + ' N，轻绳做不到。' : '所需张力为 ' + num(t) + ' N。')
+      )
+    },
+    5,
+    (n) =>
+      n < 5 ? '重力大于所需向心力。绳不能推，无法保持这条圆轨道。' : '所需向心力超过重力，绳仍须向下拉。',
+    '最高点沿半径方向列式，mg + T = mv² / r。',
+    '绳拉力最小为零，令重力恰好独自提供向心力。',
+    'v² = gr = 25，临界速率为 5 m/s。若把轻绳换成轻杆，杆还能推，临界条件就改变了。'
+  )
+
+  work(
+    'P07-1',
+    '从星心量出轨道半径',
+    '辨认半径',
+    '卫星在离均匀球形星球表面 2R 的高度绕行，R 是星球半径。拖动尺的两端，量出万有引力公式中应代入的距离。',
+    [dial('左端', 0, 2, 1, (n) => n + 'R', T), dial('右端', 2, 4, 4, (n) => n + 'R', B)],
+    ([i, j]) => [
+      [89 + i * 57, 161],
+      [89 + j * 57, 161],
+    ],
+    ([i, j]) =>
+      dot(89, 84, 57, 'none', T, 2) +
+      fade(dot(89, 84, 56, T), 0.12) +
+      dot(89, 84, 4) +
+      label(89, 60, '星心') +
+      arc(89, 84, 171, -24, 22, S, 1.8) +
+      dot(260, 84, 7, B) +
+      label(269, 64, '卫星', B) +
+      dash(89, 84, 260, 84) +
+      rep(3, (k) => dash(89 + k * 57, 84, 89 + k * 57, 161)) +
+      dash(260, 84, 260, 161, B) +
+      line(89 + i * 57, 161, 89 + j * 57, 161, T, 4) +
+      ticks(89, 161, 228, 4, (i) => i + 'R'),
+    ([i, j]) => '两个端点相距 ' + Math.abs(j - i) + 'R。',
+    [0, 3],
+    ([i, j]) =>
+      i !== 0
+        ? '从表面开始只能量到高度。均匀球体对外的引力可看作集中在球心。'
+        : '卫星距表面 2R，距离的右端要放在卫星处。',
+    '用引力计算的是两物体质心之间的距离。',
+    '从星心先到表面，再前进 2R。',
+    'r = R + 2R = 3R。忽略星球自转，此处引力加速度为表面值的 1/9。'
+  )
+
+  const transferFig = (n) =>
+    dot(106, 99, 19, T) +
+    dot(106, 99, 36, 'none', B, 1.8) +
+    dot(106, 99, 90, 'none', L, 1.8) +
+    '<ellipse cx="133" cy="99" rx="63" ry="' +
+    Math.sqrt(3240) +
+    '" fill="none" stroke="' +
+    R +
+    '" stroke-width="2.3"/>' +
+    dot(70, 99, 4, R) +
+    dot(196, 99, 4, R) +
+    label(54, 82, 'A') +
+    label(216, 99, 'B') +
+    arrow(70, 99, 70, 42, B, 3) +
+    arrow(34, 99, 34, 99 - 35 * n, T, 3) +
+    left(240, 56, '内圆轨道', B) +
+    left(240, 95, '转移轨道', R) +
+    left(240, 134, '点火增量', T)
+  work(
+    'P07-2',
+    '在近地点补点火方向',
+    '升轨点火',
+    '卫星在内圆轨道顺时针运动，经过左侧 A 点时速度向上。要在 A 点切入图中椭圆转移轨道，把点火造成的速度增量画成向上 1 格或向下 1 格。',
+    dial('切向增量', -1, 1, 0, (n) => ['向下 1 格', '不点火', '向上 1 格'][n + 1], T),
+    (n) => [34, 99 - 35 * n],
+    transferFig,
+    (n) => (n > 0 ? '卫星切向速度增大。' : n < 0 ? '卫星切向速度减小。' : '仍保持原来的切向速度。'),
+    1,
+    (n) =>
+      n === 0
+        ? '现有引力与做内圆运动的需要恰好匹配，无法自行升轨。'
+        : '减速后，现有引力相对偏大，轨道会向内弯。',
+    '切入外侧椭圆后，A 是椭圆的近地点。',
+    '增大同一位置的切向速率，原有引力不足以维持原来的小圆。',
+    '点火应使速度增加。高处圆轨道速率更小，和在同一点切入转移轨道时需要加速是两个条件。图中一格只表示方向。'
+  )
+
+  work(
+    'P08-1',
+    '标出恒牵引力启动的终点',
+    '功率上限',
+    '机车在平路上从静止启动，先以 4 kN 恒牵引力行驶，达到 48 kW 后改为恒功率。阻力恒为 2 kN。沿曲线拖动，找出两段的分界。',
+    dial('速度', 0, 24, 6, ' m/s'),
+    (v) => [46 + 10 * v, 160 - 29 * (v <= 12 ? 4 : 48 / v)],
+    (v) =>
+      grid(46, 44, 240, 116, 40, 29) +
+      axisFrame('', 'F / kN', 46, 160) +
+      label(302, 142, 'v / (m·s⁻¹)') +
+      line(46, 44, 166, 44, B, 3) +
+      plot(32, (t) => [166 + 120 * t, 160 - (29 * 48) / (12 + 12 * t)], B, 3) +
+      dash(46, 102, 286, 102, R) +
+      label(308, 102, '阻力', R) +
+      dash(46 + 10 * v, 160, 46 + 10 * v, 160 - 29 * (v <= 12 ? 4 : 48 / v), T) +
+      rep(7, (i) => label(46 + 40 * i, 180, i * 4, S, 12)) +
+      label(29, 44, '4') +
+      label(29, 102, '2'),
+    (v) => '当前牵引力 ' + num(v <= 12 ? 4 : 48 / v) + ' kN，牵引功率 ' + Math.min(48, 4 * v) + ' kW。',
+    12,
+    (v) =>
+      v < 12
+        ? '功率还没达到上限，牵引力仍可保持不变。'
+        : '这时已在恒功率段。回到牵引力刚要从 4 kN 减小的位置。',
+    '恒牵引力阶段，牵引功率与车速成正比。',
+    '用 48 kW 除以 4 kN，得到刚切换时的车速。',
+    '在 12 m/s 处切换。此时牵引力还大于阻力，车继续加速。最大车速由牵引力等于阻力决定，为 24 m/s。'
+  )
+
+  work(
+    'P08-2',
+    '用正负面积找回初动能',
+    '截取变力功',
+    '物体沿 x 轴正向运动，初动能 20 J，图中给出合力。拖动竖线，找出离开原点后动能第一次恢复到 20 J 的位置。',
+    dial('位移', 1, 9, 3, ' m'),
+    (n) => [42 + 30 * n, 95],
+    (n) =>
+      grid(42, 31, 270, 144, 30, 16) +
+      axisFrame('x / m', 'F / N', 42, 95) +
+      fade(path('M42 95V31L' + [42 + 30 * Math.min(n, 4), 31 + 16 * Math.min(n, 4)] + 'V95Z', T, 1, T), 0.3) +
+      (n > 4 ? fade(path('M162 95L' + [42 + 30 * n, 31 + 16 * n] + 'V95Z', R, 1, R), 0.25) : '') +
+      line(42, 31, 312, 175, B, 2.5) +
+      line(42 + 30 * n, 25, 42 + 30 * n, 181, B, 2) +
+      label(25, 31, '8') +
+      label(21, 159, '−8') +
+      rep(5, (i) => label(42 + 60 * i, 112, i * 2)),
+    (n) => '合力做功 ' + sign(8 * n - n * n) + ' J，动能 ' + (20 + 8 * n - n * n) + ' J。',
+    8,
+    (n) =>
+      n <= 4
+        ? '现在只有正功，动能还没有降回来。'
+        : n < 8
+          ? '力已经变成负值，可负面积尚小于正面积。'
+          : '负面积已经超过正面积。物体正比出发时慢。',
+    '用动能定理，动能恢复要求合力总功为零。',
+    '横轴两侧的三角形面积相等，符号相反。',
+    '0 到 4 m 做正功 16 J，4 到 8 m 做负功 16 J，合功为零。到 4 m 时动能最大，物体还在运动。'
+  )
+
+  work(
+    'P08-3',
+    '选门宽验证机械能',
+    '独立测速度',
+    '滑块从静止下降 0.20 m，g 取 10 m/s²。光电门记录遮光时间 0.010 s。校验记录中哪块窄挡片与机械能守恒的预期吻合。用挡片宽度除以遮光时间近似瞬时速度。',
+    dial('挡片宽度', 5, 35, 10, ' mm'),
+    (n) => [110 + 5 * n, 89],
+    (n) =>
+      line(14, 133, 346, 133, K, 2) +
+      row(110, 60, 5 * n, 73, B) +
+      line(110, 35, 110, 146, T, 2) +
+      line(110 + 5 * n, 35, 110 + 5 * n, 146, T, 2) +
+      arrow(26, 96, 89, 96, R, 3) +
+      label(182, 20, '遮光 0.010 s') +
+      ticks(110, 155, 175, 7, (i) => i * 5),
+    (n) => '由挡片读得 ' + num(n / 10) + ' m/s，单位质量的动能增加 ' + num((n * n) / 200, 3) + ' J/kg。',
+    20,
+    (n) =>
+      n < 20
+        ? '算出的动能增量小于重力势能减少量，看看能否由更宽的挡片得到吻合值。'
+        : '用该宽度算出的动能增量超过重力做功，检查宽度单位。',
+    '把两边能量同时除以质量。比较 gh 和 v² / 2。',
+    '先把宽度换成 m，再除以 0.010 s。',
+    '20 mm 对应 2 m/s，v² / 2 与 gh 都为 2 J/kg。实际验证要用已知挡片宽度独立测速，不能用守恒关系反算速度再证明守恒。'
+  )
+
+  work(
+    'P08-4',
+    '把摩擦功分给箱子和热',
+    '追踪相对路程',
+    '水平传送带把箱子向右加速。箱子只受摩擦力的水平作用。滑动阶段带面走了 8 m，箱子走了 3 m，摩擦力 4 N。把输入的 32 J 分给箱子动能与界面发热。',
+    dial('分给箱子', 0, 8, 5, (n) => 4 * n + ' J'),
+    (n) => [36 + 36 * n, 147],
+    (n) =>
+      left(16, 26, '带面', T) +
+      arrow(74, 26, 314, 26, T, 3) +
+      label(190, 44, '8 m', T) +
+      left(16, 77, '箱子', B) +
+      arrow(74, 77, 164, 77, B, 3) +
+      label(117, 96, '3 m', B) +
+      box(36, 134, 36 * n, 26, B) +
+      box(36 + 36 * n, 134, 36 * (8 - n), 26, R) +
+      label(94, 179, '动能', B) +
+      label(270, 179, '热量', R),
+    (n) => '动能增加 ' + 4 * n + ' J，界面发热 ' + 4 * (8 - n) + ' J。',
+    3,
+    (n) =>
+      n === 5
+        ? '5 m 是相对滑动的距离，用来算热量。箱子动能要用箱子对地的位移。'
+        : '箱子受的摩擦力向右，对箱子做正功。乘以箱子自身对地位移再试。',
+    '对箱子单独用动能定理。',
+    '热量则用摩擦力大小乘以相对滑动路程。',
+    '摩擦力对箱子做功 4 × 3 = 12 J，产生热量 4 × (8 − 3) = 20 J。两部分相加等于带面为此付出的 32 J。'
+  )
+
+  work(
+    'P14-1',
+    '补回接触过程的重力冲量',
+    '区分合力与支持力',
+    '1 kg 球以 3 m/s 向下撞地，0.20 s 后以 1 m/s 向上弹离。g 取 10 m/s²。向上取正，拖动地面平均支持力箭头，使合冲量与动量变化匹配。',
+    dial('平均支持力', 0, 8, 4, (n) => 5 * n + ' N'),
+    (n) => [211, 148 - 15 * n],
+    (n) =>
+      dot(57, 55, 11, B) +
+      arrow(57, 73, 57, 148, B, 3) +
+      label(58, 27, '碰前') +
+      dot(126, 106, 11, T) +
+      arrow(126, 89, 126, 64, T, 3) +
+      label(126, 27, '碰后') +
+      rail(23, 166, 300) +
+      dot(211, 148, 12, S) +
+      arrow(211, 148, 211, 148 - 15 * n, B, 3) +
+      arrow(277, 86, 277, 116, R, 3) +
+      label(283, 62, '重力', R),
+    (n) => '支持力的冲量 ' + n + ' N·s，重力的冲量 −2 N·s，合冲量 ' + sign(n - 2) + ' N·s。',
+    6,
+    (n) =>
+      n === 4
+        ? '4 N·s 是合冲量。地面对球的冲量还要抵消向下的重力冲量。'
+        : '初动量是 −3 kg·m/s，末动量是 +1 kg·m/s。比一比它们的差与合冲量。',
+    '反弹时速度反向，初末动量要带符号。',
+    '(平均支持力 − 重力) × 0.20 s = 动量变化量。',
+    'Δp = 1 − (−3) = 4 kg·m/s，合力平均值为 20 N，地面的平均支持力为 30 N。'
+  )
+
+  work(
+    'P14-2',
+    '筛掉不可能的碰后速度',
+    '先守恒再查分离',
+    '两球各 1 kg。A 以 6 m/s 从左追上静止的 B，发生一维碰撞，外力冲量忽略，损失动能 8 J。调碰后速度，使总动量、能量和分离条件同时满足。',
+    [
+      dial('左球 A', -2, 8, 5, (n) => sign(n) + ' m/s', B),
+      dial('右球 B', -2, 8, 1, (n) => sign(n) + ' m/s', T),
+    ],
+    ([a, b]) => [
+      [91 + 14 * a, 59],
+      [207 + 14 * b, 129],
+    ],
+    ([a, b]) =>
+      dot(91, 59, 15, W, B, 2) +
+      dot(207, 129, 15, W, T, 2) +
+      label(91, 23, 'A', B, 16) +
+      label(207, 166, 'B', T, 16) +
+      arrow(91, 59, 91 + 14 * a, 59, B, 3) +
+      arrow(207, 129, 207 + 14 * b, 129, T, 3) +
+      dash(91, 81, 207, 104, L) +
+      left(12, 183, '分行画出，向右为正'),
+    ([a, b]) => '总动量 ' + sign(a + b) + ' kg·m/s，总动能 ' + num((a * a + b * b) / 2) + ' J。',
+    [2, 4],
+    ([a, b]) =>
+      a + b !== 6
+        ? '碰前总动量为 +6 kg·m/s。先调整到两速度之和为 6 m/s。'
+        : a * a + b * b !== 20
+          ? '动量已经守恒。碰前动能 18 J，损失 8 J 后应剩多少？'
+          : '两项守恒检查都通过了，但左球比右球更快，刚碰完就会继续挤入对方。',
+    '先使速度和等于 6，再查两速度的平方和。',
+    '满足两条等式的两组解中，只能留下右球速度不小于左球的一组。',
+    'A 为 2 m/s，B 为 4 m/s。碰后两球可以分开，动能为 10 J。动量和动能只给候选，最后还要查运动条件。'
+  )
+
+  work(
+    'P14-3',
+    '把船移回质心约束的位置',
+    '人船反冲',
+    '人 50 kg，均匀船 100 kg，均从静止开始，忽略水平方向外力。人从左端走到右端，相对船向右 6 m。向左拖船，让系统质心留在原处。',
+    dial('船向左位移', 0, 6, 1, ' m'),
+    (n) => [165 - 21 * n, 144],
+    (n) =>
+      fade(row(165, 55, 126, 18, B) + dot(165, 42, 10, R), 0.55) +
+      dash(207, 12, 207, 187, K) +
+      dot(207, 62, 4, T) +
+      row(165 - 21 * n, 135, 126, 18, B) +
+      dot(291 - 21 * n, 122, 10, R) +
+      dot(249 - 21 * n, 144, 5, T) +
+      left(14, 65, '初始', S) +
+      left(14, 175, '绿色点为系统质心', T),
+    (n) => '人相对岸向右 ' + (6 - n) + ' m，系统质心相对初始位置的位移为 ' + sign(2 - n) + ' m。',
+    2,
+    (n) => (n < 2 ? '绿色点偏右，船应再向左退。' : '船退得过多，系统质心向左偏了。'),
+    '船的质心在船中央。系统初动量为零，质心保持静止。',
+    '设船向左退 x，人对地向右移动 6 − x。用 50(6 − x) = 100x。',
+    '船相对岸向左 2 m，人相对岸向右 4 m。两者的对地位移大小相加才是人走过的船长。'
+  )
+
+  function charged(x, y, n, r = 29) {
+    const c = n > 0 ? R : n < 0 ? B : S
+    return dot(x, y, r, W, c, 2) + label(x, y, sign(n) + 'e', c, 15)
+  }
+  work(
+    'P09-1',
+    '把电子转到等势平衡',
+    '负电荷迁移',
+    '两个完全相同的孤立金属小球，甲带 +6e，乙带 −2e，远离外电场。让它们接触再分开。把电子从乙移到甲，复原最终状态。',
+    dial('转移电子数', 0, 8, 1, ' 个'),
+    (n) => [279 - 24 * n, 164],
+    (n) =>
+      charged(78, 90, 6 - n) +
+      charged(279, 90, n - 2) +
+      label(78, 33, '甲', K, 15) +
+      label(279, 33, '乙', K, 15) +
+      arrow(235, 90, 123, 90, B, 2.7) +
+      label(179, 64, '电子', B) +
+      rep(9, (i) => dot(279 - 24 * i, 164, 3, i < n ? B : L)) +
+      left(13, 165, '迁移量', B),
+    (n) => '甲 ' + sign(6 - n) + 'e，乙 ' + sign(n - 2) + 'e，总电量 +4e。',
+    4,
+    (n) =>
+      n === 2
+        ? '乙失去两个电子后刚好中性，此时甲仍带正电。两球还没有平衡。'
+        : n < 4
+          ? '甲仍比乙更缺电子。'
+          : '电子移得太多，乙反而比甲更缺电子。',
+    '同样大小的球在对称、无外场条件下分到相同净电荷。',
+    '先把正负电荷代数相加，除以二，再对照甲的电荷变化。',
+    '两球各为 +2e。甲的净电荷从 +6e 降到 +2e，共得到 4 个电子。这里按带符号的电荷量求和，电子由乙移向甲。'
+  )
+
+  work(
+    'P09-2',
+    '移动电荷恢复原力',
+    '平方反比',
+    '两点电荷最初相距 3 cm。现在只把右侧的正电荷的电荷量增为 4 倍。移动它，使排斥力大小恢复到原值。',
+    dial('间距', 2, 9, 4, ' cm'),
+    (n) => [46 + 30 * n, 100],
+    (n) =>
+      dash(136, 30, 136, 155) +
+      label(136, 17, '原位置') +
+      dot(46, 100, 17, W, R, 2) +
+      label(46, 100, '+q', R) +
+      dot(46 + 30 * n, 100, 17, W, B, 2) +
+      label(46 + 30 * n, 65, '+4Q', B) +
+      arrow(45, 130, 45 - Math.min(32, 500 / (n * n)), 130, R, 3) +
+      arrow(46 + 30 * n, 130, 46 + 30 * n + Math.min(32, 500 / (n * n)), 130, B, 3) +
+      ticks(46, 154, 270, 9),
+    (n) => '当前力为原来的 ' + num(36 / (n * n)) + ' 倍。横轴刻度为 cm，箭头只标方向。',
+    6,
+    (n) => (n < 6 ? '斥力仍偏大，试着把两点拉得更远。' : '斥力已小于原值。距离的影响按平方计算。'),
+    '只改变一个电荷的电荷量，分子放大 4 倍。',
+    '要让分母也放大 4 倍，距离应乘以多少？',
+    'r² 增为原来的 4 倍，r 增为 2 倍，所以相距 6 cm。若换成相距很近的金属球，先检查点电荷近似是否合适。'
+  )
+
+  work(
+    'P09-3',
+    '沿连线找零场点',
+    '叠加场强',
+    '相距 9 cm 的两个点电荷分别为 +Q 和 +4Q。把探针移到它们之间场强为零的位置。',
+    dial('距 +Q', 1, 8, 5, ' cm'),
+    (n) => [45 + 30 * n, 95],
+    (n) =>
+      dot(45, 95, 14, W, R, 2) +
+      label(45, 55, '+Q', R) +
+      dot(315, 95, 14, W, T, 2) +
+      label(315, 55, '+4Q', T) +
+      line(59, 95, 301, 95, L) +
+      dash(45 + 30 * n, 39, 45 + 30 * n, 150, B) +
+      arrow(45 + 30 * n, 65, 45 + 30 * n + Math.min(95, 405 / n ** 2), 65, R, 3) +
+      arrow(45 + 30 * n, 125, 45 + 30 * n - Math.min(95, 1620 / (9 - n) ** 2), 125, T, 3) +
+      label(180, 16, '两场强的方向分行表示') +
+      ticks(45, 158, 270, 9),
+    (n) => '右侧电荷在此产生的场强大小是左侧的 ' + num((4 * n * n) / (9 - n) ** 2, 3) + ' 倍。',
+    3,
+    (n) => (n > 3 ? '右侧电荷的场强较大。探针应离它远一些。' : '左侧电荷的场强较大。向右调一点。'),
+    '这里两个场强方向相反，只需比较它们的大小。',
+    '要抵消 4 倍电荷量的影响，到 +4Q 的距离应是到 +Q 的 2 倍。',
+    '两段距离为 3 cm 和 6 cm。场强矢量和为零，此处电势仍为正，取无穷远处电势为零。'
+  )
+
+  work(
+    'P10-1',
+    '把位移投影到电场方向',
+    '有向投影',
+    '匀强电场水平向右，场强 100 V/m。电荷从 A 向右 4 cm、向上 3 cm 到 B。拖动橙色箭头，画出计算 A 到 B 电势差要用的位移。',
+    dial('沿场位移', -4, 6, 5, (n) => sign(n) + ' cm', R),
+    (n) => [151 + 29 * n, 153],
+    (n) =>
+      rep(4, (i) => arrow(21, 25 + 31 * i, 337, 25 + 31 * i, L, 2)) +
+      grid(35, 27, 290, 87, 29, 29) +
+      arrow(151, 114, 267, 27, B, 3) +
+      dot(151, 114, 4, B) +
+      label(137, 116, 'A', B) +
+      label(278, 23, 'B', B) +
+      dash(151, 114, 151, 165) +
+      dash(267, 27, 267, 165) +
+      arrow(151, 153, 151 + 29 * n, 153, R, 3) +
+      left(17, 15, '电场方向', K) +
+      arrow(82, 15, 133, 15, T, 2.2) +
+      ticks(35, 162, 290, 10, (i) => i - 4),
+    (n) => '刻度单位为 cm。按此有向位移算得 UAB = ' + sign(n) + ' V。',
+    4,
+    (n) =>
+      n === 5
+        ? '5 cm 是整段位移的大小。竖直分量与场强垂直，不贡献电场力的功。'
+        : n < 0
+          ? '从 A 到 B 是顺着电场的方向，位移投影应取正。'
+          : '把 B 点沿虚线投到下方刻度上。',
+    '用匀强电场中的关系 U = Ed，d 是两点连线在场强方向的投影。',
+    '向右的 4 cm 才沿电场方向。',
+    'UAB = 100 × 0.04 = 4 V。此处沿电场方向电势降低。若移送负电荷，电场力做负功。'
+  )
+
+  const plates = (n, live) =>
+    rep(2, (i) => box(180 + (i - 0.5) * 28 * n - 4, 35, 8, 111, i ? B : R)) +
+    rep(4, (i) => arrow(180 - 14 * n + 7, 47 + 29 * i, 180 + 14 * n - 7, 47 + 29 * i, T, 1.6)) +
+    label(180 - 14 * n, 18, '+', R, 16) +
+    label(180 + 14 * n, 18, '−', B, 16) +
+    ticks(180 - 14 * n, 163, 28 * n, n) +
+    left(10, 56, live ? '接电源' : '已断开', S)
+  lab(
+    'P10-2',
+    '拉动极板比较断开前后',
+    move(
+      '保持电压',
+      '平行板电容器始终接在 12 V 电源上，初始板间距 2 mm。忽略边缘效应。拖动右侧圆环，让两块板对称移动，让场强减半。',
+      dial('板间距', 1, 6, 2, ' mm'),
+      (n) => [180 + 14 * n, 92],
+      (n) => plates(n, true),
+      (n) => '电压 12 V。场强 ' + num(12 / n) + ' kV/m，电容为初始值的 ' + num(2 / n, 3) + ' 倍。',
+      4,
+      (n) => (n < 4 ? '间距还不够。电压固定时，场强与间距成反比。' : '此时场强已经低于原来的一半。'),
+      '先锁定电源维持的量。',
+      '初始场强 6 kV/m，要降到 3 kV/m。',
+      '间距从 2 mm 增至 4 mm，电压不变，场强与电容均减半，极板电荷量随之减半。'
+    ),
+    pick(
+      '先断开电源',
+      '恢复到最初的 12 V、2 mm，先断开电源，再拉开到 4 mm。极板面积与介质不变，忽略漏电。场强如何变化？',
+      () => plates(4, false),
+      ['减半', '不变', '增为两倍'],
+      1,
+      [
+        '电源已断开，不能再假定电压恒定。先问极板还能不能和电源交换电荷。',
+        '电荷量固定，电容减半，电压加倍。U 与 d 同时加倍，场强保持 6 kV/m。',
+        '加倍的是电压。板间距也加倍了，检验 E = U / d。',
+      ],
+      ['先用 Q = CU 判断电压，再除以间距。']
+    )
+  )
+
+  work(
+    'P10-3',
+    '追到粒子第一次撞板',
+    '先截断偏转时间',
+    '粒子从两板正中水平射入。板长 8 cm，上下板距中线各 2 cm。水平速度 2 cm/ms，竖直向下的恒加速度为 1 cm/ms²。沿虚线找粒子首次抵达边界的位置。',
+    dial('经过时间', 0, 12, 3, (n) => num(n / 4) + ' ms'),
+    (n) => [50 + 12 * n, 70 + 0.75 * n * n],
+    (n) =>
+      box(50, 14, 192, 8, R) +
+      box(50, 118, 192, 8, B) +
+      dash(50, 70, 242, 70) +
+      rep(25, (i) => dot(50 + 6 * i, 70 + (0.75 * i * i) / 4, 1.6, S)) +
+      plot(30, (t) => [50 + 12 * t * Math.min(8, n), 70 + 0.75 * (t * Math.min(8, n)) ** 2], T, 3) +
+      arrow(12, 70, 50, 70, K, 2.5) +
+      left(71, 46, '下偏 2 cm 即撞板') +
+      (n > 8 ? label(286, 150, '板外为假想延长', R) : label(168, 179, '板长 8 cm')),
+    (n) => '若不截断，水平位移 ' + num(n / 2) + ' cm，下偏 ' + num((n * n) / 32, 3) + ' cm。',
+    8,
+    (n) =>
+      n < 8 ? '粒子还在两板之间，继续往前追。' : '下偏已超过半间距。粒子早已撞板，延长线不再代表真实运动。',
+    '若走完整个水平板长，需要 4 ms。另算向下运动 2 cm 需要多久。',
+    '用竖直位移等于加速度乘时间平方的一半来找撞板时刻。',
+    '2 ms 时首次到达下板，只前进了 4 cm。撞板在先，不能直接用 8 cm 的板长求整个偏转过程。'
+  )
+
+  work(
+    'P11-1',
+    '给四倍长的导线配直径',
+    '面积随直径平方变化',
+    '相同材料、相同温度下，新导线长度为原来的 4 倍。拖动截面边缘，选出与原电阻相同的直径。原线直径为 1.0 mm。',
+    dial('新线直径', 1, 7, 3, (n) => num(n / 2) + ' mm'),
+    (n) => [251 + 10 * n, 88],
+    (n) =>
+      dot(81, 88, 20, 'none', T, 2) +
+      dot(251, 88, 10 * n, 'none', B, 2) +
+      line(61, 88, 101, 88, T, 2) +
+      line(251 - 10 * n, 88, 251 + 10 * n, 88, B, 2) +
+      label(81, 174, '原截面', T) +
+      label(251, 174, '新截面', B),
+    (n) => '横截面积比为 ' + num((n * n) / 4) + '，新电阻为原来的 ' + num(16 / n ** 2, 3) + ' 倍。',
+    4,
+    (n) =>
+      n < 4
+        ? '截面还不够大，不能抵消长度带来的电阻增加。'
+        : '截面增大得过多。直径增为 2 倍时，半径也增为 2 倍。',
+    '电阻与长度成正比，与横截面积成反比。',
+    '横截面积要变为 4 倍，圆面积正比于直径的平方。',
+    '直径取 2.0 mm，截面积是原来的 4 倍。与长度的 4 倍正好抵消。'
+  )
+
+  const shunt = (n) =>
+    path('M22 93H77V45H277V140H77V93 M277 93H340') +
+    meter(177, 45, 'G') +
+    dot(77, 93, 4) +
+    dot(277, 93, 4) +
+    box(137, 126, 80, 28, W, T) +
+    label(177, 140, num(n / 2) + ' Ω', T) +
+    arrow(84, 45, 128, 45, B, 2.6) +
+    arrow(84, 140, 128, 140, T, 2.6) +
+    label(177, 14, '表头 99 Ω', B) +
+    label(177, 83, '并联分流', T) +
+    gauge(77, 177, 200, (n - 1) / 9, T)
+  work(
+    'P11-2',
+    '给小量程表头接分流器',
+    '分配并联电流',
+    '表头满偏电流 1 mA，内阻 99 Ω。并联分流电阻，改装成 100 mA 电流表。仅做计算模拟，调整阻值，让表头恰好满偏。',
+    dial('分流电阻', 1, 10, 6, (n) => num(n / 2) + ' Ω', T),
+    (n) => [77 + (200 * (n - 1)) / 9, 177],
+    shunt,
+    (n) =>
+      '若总电流为 100 mA，表头分得 ' +
+      num((100 * n) / (198 + n), 3) +
+      ' mA。' +
+      (n > 2 ? '超过量程，请勿实接。' : ''),
+    2,
+    (n) => (n > 2 ? '通过表头的电流太大，要让旁路更容易导电。' : '旁路分走的电流过多，试着增大分流电阻。'),
+    '满偏时通过分流电阻的是 99 mA。',
+    '并联两支路电压相等，表头两端为 1 mA × 99 Ω。',
+    '分流电阻应为 0.099 V ÷ 0.099 A = 1 Ω。量程扩大到 100 倍，分流支路电流是表头电流的 99 倍。'
+  )
+
+  const terminals = [49, 149, 294]
+  function voltLead(n) {
+    const x = terminals[n]
+    return (
+      path('M49 97V164H169 M179 164H233 M273 164H310V97H49') +
+      battery(174, 164) +
+      dot(233, 164, 3) +
+      dot(273, 164, 3) +
+      line(233, 164, 267, 143, K, 2) +
+      meter(99, 97, 'A', T) +
+      box(186, 83, 66, 28, W, K) +
+      label(219, 97, 'Rx') +
+      path('M205 36H294V97', B, 2.7) +
+      path('M171 36H151V64H' + x + 'V97', R, 2.7) +
+      meter(188, 36, 'V', B) +
+      rep(3, (i) => dot(terminals[i], 97, 4, i === n ? R : K) + label(terminals[i], 121, '甲乙丙'[i])) +
+      label(147, 17, '+', R, 15) +
+      label(228, 17, '−', B, 15) +
+      left(12, 188, '开关断开，导线交叉无点处不连接', S)
+    )
+  }
+  lab(
+    'P11-3',
+    '把电压表接到待测电阻两端',
+    move(
+      '移动红表笔',
+      '测小电阻 Rx，希望电压表只跨接 Rx。负端已接丙。拖动红色圆环，把正端接到合适的接线柱。',
+      dial('正端接到', 0, 2, 0, (n) => '甲乙丙'[n], R),
+      (n) => [terminals[n], 97],
+      voltLead,
+      (n) => ['现在跨接电流表与 Rx。', '现在只跨接 Rx。', '两端接在同一点。'][n],
+      1,
+      (n) => (n === 0 ? '电流表有内阻，这样测得的电压含电流表的分压。' : '两表笔处于同一电势，示数将为零。'),
+      '先沿 Rx 左右两端找中间没有其他元件的两根导线。',
+      '红表笔应接在电流表之后、Rx 之前。',
+      '电流表位于电压表支路之外。电压表只测 Rx 两端，电流表会把两支路的电流一起计入。'
+    ),
+    pick(
+      '判断系统误差',
+      '保持图中接法，闭合开关。考虑电压表的分流，直接用 U / I 算出的电阻和 Rx 谁大？',
+      () => voltLead(1),
+      ['测量值偏大', '测量值偏小', '恰好相等'],
+      1,
+      [
+        '电压是 Rx 两端的电压，真正偏大的是分母中的电流。',
+        '电流表还计入电压表的电流，分母偏大，所以 U / I 偏小。小电阻满足 Rx 远小于电压表内阻时，这种误差较小。',
+        '真实电压表有有限内阻，接上后会有一小股电流通过。',
+      ],
+      ['顺着电流表往后追，电流在乙处分成两路。'],
+      { read: '图示为接线时的断开状态，判断闭合后的读数。' }
+    )
+  )
+
+  work(
+    'P12-1',
+    '把电动机输入功率分流',
+    '电热与机械功率',
+    '电动机正常匀速转动，端电压 12 V，电流 2 A，线圈电阻 1 Ω。忽略其他损耗。拖动分界点，让红段代表线圈发热功率。',
+    dial('线圈发热', 0, 12, 7, (n) => 2 * n + ' W', R),
+    (n) => [36 + n * 24, 98],
+    (n) =>
+      box(36, 76, 24 * n, 44, R) +
+      box(36 + 24 * n, 76, (12 - n) * 24, 44, T) +
+      label(180, 34, '输入 24 W') +
+      label(83, 143, '电热', R) +
+      label(260, 143, '机械输出', T) +
+      ticks(36, 163, 288, 6, (i) => 4 * i + ' W'),
+    (n) =>
+      '用于发热 ' + n * 2 + ' W，输出 ' + (24 - n * 2) + ' W，效率 ' + num((100 * (12 - n)) / 12, 1) + '%。',
+    2,
+    (n) =>
+      n === 12
+        ? '转动时还有机械输出，电能并未全变成热。'
+        : '从线圈的电流和电阻算焦耳热。端电压不能全部当作线圈的电阻压降。',
+    '先用 UI 求输入功率。',
+    '热功率用 I²R。输入中扣除热功率，剩下的是机械输出。',
+    '热功率为 2² × 1 = 4 W，机械输出 20 W。效率约 83.3%。只有转子被卡住等特殊条件下，才可近似按纯电阻处理。'
+  )
+
+  const powerLoad = (r) => (144 * r) / (r + 4) ** 2
+  work(
+    'P12-2',
+    '把负载移到功率峰值',
+    '匹配内外电阻',
+    '电源电动势 12 V，内阻 4 Ω，接可调纯电阻。仅作理论模拟，拖动负载工作点，让外电阻获得的功率最大。',
+    dial('负载电阻', 1, 12, 8, ' Ω'),
+    (r) => [45 + 22 * r, 159 - 13 * powerLoad(r)],
+    (r) =>
+      grid(45, 42, 264, 117, 44, 39) +
+      axisFrame('', 'P / W', 45, 159) +
+      label(312, 143, 'R / Ω') +
+      plot(80, (t) => [45 + 264 * t, 159 - 13 * powerLoad(12 * t)], B, 2.8) +
+      dash(45 + 22 * r, 159, 45 + 22 * r, 159 - 13 * powerLoad(r), R) +
+      rep(7, (i) => label(45 + 44 * i, 180, 2 * i, S, 12)) +
+      rep(3, (i) => right(33, 120 - 39 * i, (i + 1) * 3)),
+    (r) => '外电阻功率 ' + num(powerLoad(r)) + ' W，供电效率 ' + num((100 * r) / (r + 4), 1) + '%。',
+    4,
+    (r) =>
+      r < 4
+        ? '减小外电阻虽然使电流增大，电源内部的热损耗也随之增大。'
+        : '增大负载电阻会提高效率，输出功率却已经越过峰顶。',
+    '把路端功率写为 I²R，电流用闭合电路欧姆定律表示。',
+    '看峰顶处横坐标与内阻的关系。',
+    'R 与内阻同为 4 Ω 时，输出功率达到 9 W，效率为 50%。实际电源还要遵守允许电流与散热限制。'
+  )
+
+  function sourceFit([a, b]) {
+    return (
+      grid(55, 34, 232, 120, 58, 20) +
+      axisFrame('I / A', 'U / V', 55, 154) +
+      line(55, 154 - 10 * a, 287, 154 - 10 * b, B, 2.5) +
+      rep(3, (i) => dot(113 + 58 * i, 54 + 20 * i, 4.5, R)) +
+      rep(5, (i) => label(55 + 58 * i, 175, num(i / 4), S, 12)) +
+      rep(7, (i) => right(43, 154 - 20 * i, num(1.8 + i * 0.2), S, 12))
+    )
+  }
+  work(
+    'P12-3',
+    '过实测点拟合电源图线',
+    '截距与负斜率',
+    '电源电动势和内阻恒定。三次理想测量的路端电压标在图上。调直线两端，使它通过三点。注意纵轴从 1.8 V 起画。',
+    [
+      dial('I = 0 时', 0, 12, 10, (n) => num(1.8 + n * 0.1) + ' V'),
+      dial('I = 1 A 时', 0, 12, 8, (n) => num(1.8 + n * 0.1) + ' V', T),
+    ],
+    ([a, b]) => [
+      [55, 154 - 10 * a],
+      [287, 154 - 10 * b],
+    ],
+    sourceFit,
+    ([a, b]) => '纵截距 ' + num(1.8 + a * 0.1) + ' V，斜率 ' + sign((b - a) * 0.1) + ' V/A。',
+    [12, 4],
+    ([a, b]) =>
+      a - b !== 8
+        ? '读两个相隔较远的测量点。电流每增加 0.50 A，电压降低了多少？'
+        : '斜率与测量点一致，再把直线平移到穿过三点。',
+    '从红点读出两组电流与电压。',
+    'I 从 0.25 A 到 0.75 A，U 由 2.8 V 降至 2.4 V。',
+    'U = E − Ir。斜率 −0.8 V/A 对应内阻 0.8 Ω。纵截距为 3.0 V，是电动势。截距可用图线外推得到。'
+  )
+
+  work(
+    'P13-1',
+    '把线圈推入匀强磁场',
+    '圈出有效面积',
+    '单匝矩形线圈宽 4 cm、高 6 cm，垂直纸面向里的磁场 B = 0.50 T。向右推动线圈，直到磁通量第一次达到 0.90 mWb。向里为正。',
+    dial('向右移动', 0, 9, 1, ' cm'),
+    (n) => [145 + 20 * n, 96],
+    (n) =>
+      field(145, 16, 196, 160) +
+      soft(145 + 20 * Math.max(0, n - 4), 36, 20 * Math.min(n, 4), 120, T) +
+      box(65 + 20 * n, 36, 80, 120, 'none', B) +
+      line(145 + 20 * n, 36, 145 + 20 * n, 156, B, 3) +
+      left(15, 18, '右侧有磁场', K) +
+      label(74, 185, '尺上每格 1 cm') +
+      ticks(145, 167, 180, 9),
+    (n) => '场内面积 ' + 6 * Math.min(4, n) + ' cm²，磁通量 ' + num(0.3 * Math.min(4, n)) + ' mWb。',
+    3,
+    (n) => (n < 3 ? '场内面积还偏小，再向右推一些。' : '线圈已经全部入场，继续平移不改变有效面积。'),
+    '只有矩形与磁场重叠的部分对磁通量有贡献。',
+    '每移入 1 cm，增加 6 cm² 的有效面积，磁通量增加 0.30 mWb。',
+    '移入 3 cm 时，有效面积 18 cm²，磁通量为 0.90 mWb。完全入场后保持方向平移，磁通量不再变化。'
+  )
+
+  work(
+    'P13-2',
+    '调波长改变单个光子的能量',
+    '固定光束总功率',
+    '真空中的单色光从 600 nm 开始调节，光束功率保持不变。拖动第一处波峰，使每个光子的能量变为原来的 1.5 倍。',
+    dial('波长', 3, 9, 6, (n) => 100 * n + ' nm'),
+    (n) => [27 + 10 * n, 48],
+    (n) =>
+      line(27, 78, 336, 78, L) +
+      plot(205, (t) => [27 + 300 * t, 78 - 30 * cos((360 * 300 * t) / (10 * n))], B, 2.4) +
+      dot(27, 48, 4, B) +
+      dash(27, 25, 27, 53) +
+      dash(27 + 10 * n, 25, 27 + 10 * n, 53) +
+      line(27, 24, 27 + 10 * n, 24, T, 2.5) +
+      left(139, 23, '相邻波峰间距为 λ', T) +
+      label(181, 135, '相同时间内发出的光子数示意', S) +
+      rep(n, (i) => dot(84 + 24 * i, 169, 7, T)),
+    (n) => '光子能量为原来的 ' + num(6 / n) + ' 倍，每秒光子数为原来的 ' + num(n / 6) + ' 倍。',
+    4,
+    (n) =>
+      n > 4
+        ? '想增加单个光子的能量，需要提高频率、缩短波长。'
+        : '单个光子的能量已经超过所需值。增大波长试试。',
+    '光子的能量与频率成正比。',
+    '真空中频率与波长成反比，能量乘以 1.5 时波长要除以 1.5。',
+    '波长应调到 400 nm。总功率固定，同一时间内发出的光子数变为原来的 2/3。'
+  )
+
+  work(
+    'P18-1',
+    '给弯导线画等效长度',
+    '连接电流首尾',
+    '一条弯导线完全位于垂直纸面向里的匀强磁场中，电流从 A 经折点流向 C。拖动箭头的终点，画出用来计算合安培力的等效直导线。',
+    dial('从 A 连到', 0, 3, 1, (n) => 'BDEC'[n], R),
+    (n) =>
+      [
+        [95, 49],
+        [187, 85],
+        [221, 31],
+        [300, 137],
+      ][n],
+    (n) =>
+      field(28, 14, 306, 157) +
+      path('M52 137L95 49L187 85L221 31L300 137', B, 3) +
+      arrow(113, 56, 155, 72, B, 2.5) +
+      arrow(239, 55, 263, 87, B, 2.5) +
+      rep(5, (i) => {
+        const x = [52, 95, 187, 221, 300][i],
+          y = [137, 49, 85, 31, 137][i]
+        return dot(x, y, 3) + label(x + [0, -16, 8, 18, 0][i], y + [20, -9, 18, -6, 19][i], 'ABDEC'[i])
+      }) +
+      arrow(
+        52,
+        137,
+        [
+          [95, 49],
+          [187, 85],
+          [221, 31],
+          [300, 137],
+        ][n][0],
+        [
+          [95, 49],
+          [187, 85],
+          [221, 31],
+          [300, 137],
+        ][n][1],
+        R,
+        3
+      ) +
+      label(176, 186, '电流从 A 流入，从 C 流出', B),
+    (n) => '当前连接 A 与 ' + ['B', 'D', 'E', 'C'][n] + '。',
+    3,
+    '导线在磁场中还没有结束。再沿电流追到下一个折点，检查终点。',
+    '逐段画出同方向的电流长度矢量。',
+    '各段首尾相接，合矢量起于整条导线的起点，终于整条导线的终点。',
+    '用 A 指向 C 的有向线段，长度取 AC。电流等效向右，磁场向里，合安培力向上。此法要求整段所处磁场均匀。'
+  )
+
+  work(
+    'P18-3',
+    '调电场让正粒子直穿',
+    '交叉场选速',
+    '正粒子以 2.0 × 10³ m/s 水平向右进入选速器。磁场向纸内，B = 0.50 T。重力可忽略。调整竖直向下的电场，使粒子沿原直线穿过。',
+    dial('电场强度', 0, 10, 7, (n) => n * 200 + ' V/m', R),
+    (n) => [189, 92 + n * 8],
+    (n) =>
+      field(52, 20, 252, 151) +
+      box(52, 15, 252, 7, R) +
+      box(52, 170, 252, 7, B) +
+      arrow(21, 92, 116, 92, T, 3) +
+      label(54, 72, 'v', T, 16) +
+      dash(112, 92, 330, 92, S) +
+      dot(189, 92, 6, K) +
+      arrow(189, 92, 189, 52, B, 3) +
+      arrow(189, 92, 189, 92 + n * 8, R, 3) +
+      left(204, 48, '磁场力', B) +
+      left(204, 131, '电场力', R) +
+      label(34, 19, '+', R, 16) +
+      label(34, 174, '−', B, 16),
+    (n) =>
+      '单位正电荷所受合力为 ' +
+      Math.abs(1000 - 200 * n) +
+      ' N/C' +
+      (n === 5 ? '。' : '，向' + (n < 5 ? '上。' : '下。')),
+    5,
+    (n) => (n < 5 ? '向上的磁场力占优，粒子刚进入便会向上偏。' : '向下的电场力占优。减弱电场试试。'),
+    '两力垂直速度且方向相反。',
+    '直穿要求 qE = qvB，两边约去 q。',
+    'E = vB = 1000 V/m。若入射速度不变，改成负粒子时两力一起反向，仍会直穿。'
+  )
+
+  function loop(n) {
+    const p = 135 + 25 * n
+    return (
+      field(135, 19, 194, 145) +
+      box(p - 100, 39, 100, 100, 'none', B) +
+      arrow(41, 17, 97, 17, T, 2.5) +
+      label(100, 180, '右移进入磁场', T) +
+      (n < 4 ? arrow(p - 100, 63, p - 100, 115, R, 2.7) + arrow(p, 115, p, 63, R, 2.7) : '')
+    )
+  }
+  lab(
+    'P19-1',
+    '沿线圈追感应电流',
+    pick(
+      '先判磁通量变化',
+      '闭合线圈正在从左向右进入向纸内的匀强磁场。忽略自感。在线圈的入场阶段，左侧竖边的感应电流指向哪边？',
+      () =>
+        field(135, 19, 194, 145) +
+        box(85, 39, 100, 100, 'none', B) +
+        arrow(42, 17, 101, 17, T, 3) +
+        arrow(59, 85, 59, 42, R, 3) +
+        arrow(59, 99, 59, 142, B, 3) +
+        label(36, 43, '甲', R) +
+        label(36, 144, '乙', B),
+      ['向上，甲方向', '向下，乙方向', '没有电流'],
+      1,
+      [
+        '左边向上对应顺时针，产生的磁场向里，会使原来的向里磁通量增加得更快。',
+        '向里磁通量增加，线圈产生向外的磁场，电流逆时针，左侧竖边向下。',
+        '线圈总面积不变，处在磁场里的那部分面积却在增加。',
+      ],
+      ['先判线圈需要产生的磁场方向，再用右手螺旋定则。']
+    ),
+    move(
+      '截取电量',
+      '单匝线圈从刚入场起移动，每进入一格，磁通量增加 2 mWb。线圈总电阻 2 Ω。拖动线圈，直到通过截面的电荷量达到 3 mC。',
+      dial('已进入', 0, 4, 1, ' 格'),
+      (n) => [135 + 25 * n, 88],
+      loop,
+      (n) => '磁通量增加 ' + 2 * n + ' mWb，通过电荷量 ' + n + ' mC。',
+      3,
+      (n) =>
+        n < 3 ? '变化的磁通量还不够。再向右推进。' : '线圈已经全部入场。回推到累计电荷量恰为 3 mC 的位置。',
+      '电量可由平均电流乘时间求得。',
+      '用法拉第电磁感应定律消去时间，单匝线圈有 q = |ΔΦ| / R。',
+      '进入 3 格，磁通量改变 6 mWb，电量 3 mC。若入场速度加倍，同一路段电流增大，历时缩短，总电量不变。'
+    )
+  )
+
+  work(
+    'P19-2',
+    '调导体棒速度平衡拉力',
+    '检验电磁阻尼',
+    '光滑平行导轨间距 1 m，左端接电阻，总电阻 2 Ω。棒受向右恒力 2 N，磁场垂直导轨平面向里，B = 1 T。调棒速让安培力恰好平衡拉力。',
+    dial('向右棒速', 0, 8, 2, ' m/s'),
+    (n) => [180 + 19 * n, 23],
+    (n) =>
+      field(39, 43, 287, 123) +
+      path('M326 50H51V162H326') +
+      box(40, 83, 22, 44, W, K) +
+      box(175, 38, 10, 136, B) +
+      arrow(180, 23, 180 + 19 * n, 23, B, 3) +
+      label(148, 23, 'v', B, 16) +
+      arrow(180, 111, 180 - 16 * n, 111, R, 3) +
+      arrow(180, 111, 244, 111, T, 3) +
+      label(101, 186, '安培力向左', R) +
+      label(243, 186, '恒力向右', T),
+    (n) => '电动势 ' + n + ' V，电流 ' + num(n / 2) + ' A，安培力大小 ' + num(n / 2) + ' N。',
+    4,
+    (n) => (n < 4 ? '阻力还不足以平衡恒力，棒会继续加速。' : '阻力超过恒力，棒会减速。'),
+    '先算动生电动势 BLv，再求回路电流。',
+    '安培力 BIL 与 v 成正比，调到 2 N。',
+    'v = 4 m/s 时电流为 2 A，安培力为 2 N。恒力功率 8 W，电阻发热功率也为 8 W。'
+  )
+
+  work(
+    'P19-3',
+    '给断电线圈接续流方向',
+    '重画断开后的回路',
+    '开关已断开。断开前线圈电流从左向右，线圈与电阻 R 一直并联。忽略寄生电容。拖动电阻支路的箭头，表示断开瞬间之后的电流。',
+    dial('通过 R', -1, 1, 1, (n) => ['向左', '为零', '向右'][n + 1], R),
+    (n) => [180 + n * 86, 111],
+    (n) =>
+      path('M70 139V47H110 M250 47H290V139H70') +
+      spring(110, 47, 140, B, 9) +
+      box(151, 127, 58, 24, W, K) +
+      label(180, 139, 'R') +
+      arrow(112, 21, 248, 21, B, 3) +
+      label(176, 81, '线圈原电流向右', B) +
+      arrow(180, 111, 180 + n * 86, 111, R, 3) +
+      label(180, 179, '断开后只剩这个闭合回路', S),
+    (n) => (n === 0 ? '暂定电阻中无电流。' : '暂定电流从' + (n < 0 ? '右向左。' : '左向右。')),
+    -1,
+    (n) =>
+      n === 0
+        ? '电源断开，线圈和电阻仍组成回路。线圈原电流不会突变到零。'
+        : '若两支路同时向右，右端电流将流向哪里？从线圈的右端沿导线追踪。',
+    '自感会阻碍原电流的改变。',
+    '线圈电流先保持向右，在右端绕回电阻。',
+    '线圈电流瞬间仍向右，通过 R 从右向左。随后线圈磁场能转化为热，电流逐渐衰减。'
+  )
+
+  work(
+    'P15-1',
+    '找到同一位置的另一次经过',
+    '用速度分辨阶段',
+    '弹簧振子从最右端静止释放，振幅 10 cm。沿时间线追踪一周，找出它位于平衡位置右侧 5 cm 且正在减速的时刻。',
+    dial('振动时间', 0, 12, 2, (n) => n + 'T / 12'),
+    (n) => [36 + 24 * n, 181],
+    (n) => {
+      const x = 179 + 100 * cos(30 * n)
+      return (
+        rail(21, 113, 315) +
+        line(18, 68, 18, 113, K, 3) +
+        spring(18, 95, x - 36, S, 8) +
+        mass(x, 113, '球', B, 36, 36) +
+        dash(179, 43, 179, 122) +
+        ticks(79, 123, 200, 4, (i) => i * 5 - 10) +
+        arrow(x, 29, x - 52 * sin(30 * n), 29, T, 3) +
+        arrow(x, 57, x - 52 * cos(30 * n), 57, R, 3) +
+        left(18, 27, '速度', T) +
+        left(18, 55, '加速度', R) +
+        gauge(36, 181, 288, n / 12)
+      )
+    },
+    (n) =>
+      '位移 ' +
+      sign(10 * cos(30 * n)) +
+      ' cm。' +
+      (n % 6 === 0 ? '此时速度为零。' : '速度向' + (n < 6 ? '左。' : '右。')),
+    10,
+    (n) =>
+      n === 2
+        ? '位置对了。现在向左运动，加速度也向左，速率在增加。找下一次经过。'
+        : '先沿位置刻度找 +5 cm。减速时速度应与指向平衡位置的加速度反向。',
+    '在平衡位置右侧，加速度始终向左。',
+    '第二次经过 +5 cm 时速度向右，振子正奔向右端。',
+    '时刻为 10T / 12，即 5T / 6。同一位移对应相同的加速度，速度却可能相反。'
+  )
+
+  work(
+    'P15-2',
+    '把单摆的尺量到球心',
+    '选对摆长终点',
+    '小摆角单摆。轻线从悬点到均匀摆球顶部的长度为 90 cm，球直径为 2 cm。图中放大了球。拖动标尺下端，选出计入周期公式的摆长。',
+    dial('标尺终点', 0, 2, 0, (n) => ['球顶', '球心', '球底'][n]),
+    (n) => [227, 99 + 38 * n],
+    (n) =>
+      line(85, 22, 209, 22, K, 4) +
+      line(148, 22, 148, 99, K, 2) +
+      dot(148, 137, 38, W, T, 2) +
+      dot(148, 137, 4, T) +
+      dash(148, 22, 227, 22) +
+      dash(148, 99 + 38 * n, 227, 99 + 38 * n) +
+      line(227, 22, 227, 99 + 38 * n, B, 3) +
+      label(91, 63, '90 cm') +
+      label(70, 139, '直径 2 cm') +
+      left(258, 60, '标尺', B),
+    (n) => '按当前终点，摆长取 ' + (90 + n) + ' cm。',
+    1,
+    (n) => (n === 0 ? '只量到球顶，漏掉了球心到球顶的一段。' : '量到球底多算了一段半径。'),
+    '小球近似为质点，质点位置取在球心。',
+    '从悬点量到球顶，再加一个半径。',
+    '摆长约为 90 + 1 = 91 cm。代入周期公式前先换成 0.91 m。摆球要足够小，偏角也要足够小。'
+  )
+
+  function waveFrame(n) {
+    const y = 99 + 51 * sin(22.5 * n)
+    return (
+      grid(27, 48, 306, 102, 51, 51) +
+      line(18, 99, 340, 99, S) +
+      fade(
+        plot(120, (t) => [27 + 306 * t, 99 - 51 * sin(540 * t - 180)], S, 2),
+        0.44
+      ) +
+      plot(145, (t) => [27 + 306 * t, 99 - 51 * sin(540 * t - 180 - 22.5 * n)], B, 2.5) +
+      dash(129, 32, 129, 170) +
+      dot(129, y, 6, R) +
+      label(129, 18, 'P', R, 15) +
+      arrow(202, 20, 299, 20, B, 2.7) +
+      gauge(27, 182, 306, n / 16)
+    )
+  }
+  work(
+    'P16-1',
+    '平移波形追踪一个质点',
+    '从传播看振动',
+    '蓝色横波向右传播，灰线保留初始波形。P 最初正在平衡位置。向右拖动底部时间点，找到 P 第一次抵达波谷的时刻。',
+    dial('经过时间', 0, 16, 0, (n) => n + 'T / 16'),
+    (n) => [27 + (306 * n) / 16, 182],
+    waveFrame,
+    (n) => 'P 的横坐标固定，竖直位移为 ' + sign(-sin(22.5 * n)) + ' 倍振幅。',
+    4,
+    (n) => (n < 4 ? 'P 正在向下，尚未到达波谷。' : '波谷已向右移过 P。退回到蓝色波谷刚对准 P 的位置。'),
+    'P 只上下振动。波向右，P 接下来重复左邻质点的状态。',
+    '波形前进四分之一波长，需要四分之一周期。',
+    '初始波形的左邻点低于 P，所以 P 先向下振动。T / 4 时第一次到波谷。波速向右，P 的振动方向却竖直。'
+  )
+
+  work(
+    'P16-2',
+    '标出两种可能的波峰去向',
+    '补齐整波长',
+    '波沿正方向传播，波长 4 m。图中蓝线到橙线相隔 0.5 s，波速大于 0 且小于 18 m/s。把两个标记按从近到远排好，标出蓝线在 0 m 处的波峰可能到达的两个位置。',
+    [dial('近处', 0, 9, 2, ' m', B), dial('远处', 0, 9, 8, ' m', T)],
+    ([i, j]) => [
+      [42 + 30 * i, 28],
+      [42 + 30 * j, 136],
+    ],
+    ([i, j]) =>
+      grid(42, 45, 270, 78, 30, 39) +
+      plot(120, (t) => [42 + 270 * t, 84 - 39 * cos(810 * t)], B, 2.5) +
+      plot(120, (t) => [42 + 270 * t, 84 - 39 * cos(810 * t - 90)], R, 2.5) +
+      dot(42, 45, 5, B) +
+      line(42 + 30 * i, 28, 42 + 30 * i, 123, B, 1.8) +
+      line(42 + 30 * j, 45, 42 + 30 * j, 136, T, 1.8) +
+      ticks(42, 151, 270, 9),
+    ([i, j]) => '两种位移对应波速 ' + 2 * i + ' m/s 和 ' + 2 * j + ' m/s。',
+    [1, 5],
+    ([i, j]) =>
+      i >= j
+        ? '请把较近的位置给上方的蓝色圆环。'
+        : j === 9
+          ? '9 m 对应 18 m/s，恰好被速度上限排除。'
+          : '每支标记都要对准橙线的波峰。相邻两个波峰相隔整整一个波长。',
+    '只看两幅波形，无法判断中间有没有多传播整波长。',
+    '正向平移量为 1 m 加若干个 4 m，严格小于 9 m。',
+    '波峰可到达 1 m 或 5 m 处，波速分别为 2 m/s、10 m/s。速度范围用于筛选出这两种可能。'
+  )
+
+  work(
+    'P16-3',
+    '移动探针找第一个减弱点',
+    '比较两段波程',
+    '两个同频同相波源相距 10 m，波长均为 4 m，两列波在考察区振幅相等。沿连线从中点向右移动，找到第一个始终静止的点。',
+    dial('距左波源', 10, 19, 10, (n) => num(n / 2) + ' m'),
+    (n) => [35 + 14.5 * n, 93],
+    (n) =>
+      dot(35, 93, 10, B) +
+      dot(325, 93, 10, T) +
+      label(35, 55, 'S₁', B, 16) +
+      label(325, 55, 'S₂', T, 16) +
+      line(35, 93, 325, 93, L, 2) +
+      dash(180, 27, 180, 149) +
+      arrow(35, 71, 35 + 14.5 * n, 71, B, 2.6) +
+      arrow(325, 116, 35 + 14.5 * n, 116, T, 2.6) +
+      line(35 + 14.5 * n, 67, 35 + 14.5 * n, 120, R, 2.5) +
+      ticks(35, 153, 290, 10) +
+      label(180, 17, '中点'),
+    (n) => '两段波程为 ' + num(n / 2) + ' m 和 ' + num(10 - n / 2) + ' m，差 ' + (n - 10) + ' m。',
+    12,
+    (n) =>
+      n === 16
+        ? '这也是减弱点，但中点与这里之间还有一个。'
+        : n < 12
+          ? '两段距离之差还不够半个波长。'
+          : '回到第一次相差半个波长的位置。',
+    '同相波源的两列波相差半波长的奇数倍时振动减弱。',
+    '每向右移动 1 m，一段增加 1 m，另一段减少 1 m。',
+    '距左波源 6 m、距右波源 4 m，波程差为 2 m。相位相反且振幅相等，因而完全抵消。'
+  )
+
+  const glassRay = (n) => {
+    const a = n * 5,
+      s = Math.SQRT2 * sin(a),
+      angle = (Math.asin(Math.min(1, s)) * 180) / pi
+    return (
+      soft(0, 94, 360, 106, B) +
+      line(8, 94, 352, 94, K, 2) +
+      dash(180, 10, 180, 190, S) +
+      arrow(...point(180, 94, 88, 90 + a), 180, 94, R, 3) +
+      vec(180, 94, 88, 90 - a, T, 2.4) +
+      (n <= 9 ? vec(180, 94, n === 9 ? 135 : 81, -90 + angle, B, 3) : '') +
+      left(12, 23, '空气', S) +
+      left(12, 177, '玻璃', B) +
+      right(349, 178, '反射光', T) +
+      right(349, 24, n <= 9 ? '折射光' : '无折射光', B)
+    )
+  }
+  lab(
+    'P17-1',
+    '追踪折射光与反射光',
+    move(
+      '寻找临界角',
+      '光从折射率为 √2 的玻璃射向空气，空气折射率取 1。拖动红色入射光线，找到折射光刚好沿界面射出的瞬间。',
+      dial('入射角', 1, 16, 6, (n) => 5 * n + '°', R),
+      (n) => point(180, 94, 88, 90 + 5 * n),
+      glassRay,
+      (n) =>
+        n <= 9
+          ? '折射角 ' +
+            num((Math.asin(Math.min(1, Math.SQRT2 * sin(5 * n))) * 180) / pi, 1) +
+            '°，角度从法线量起。'
+          : '已进入全反射区。',
+      9,
+      (n) =>
+        n < 9
+          ? '折射光仍向空气一侧斜着射出。让它再远离法线一些。'
+          : '现在已经没有折射光。向回调到两种情况的边界。',
+      '临界角对应折射角 90°。',
+      '根据折射定律，临界角的正弦等于 1 / √2。',
+      '入射角为 45° 时折射光沿界面传播。入射角严格大于临界角，才不再有折射光。'
+    ),
+    move(
+      '改用一面镜子',
+      '让光从左侧水平射入。绕中心转动平面镜，把反射光准确送进正上方的接收器。',
+      dial('镜面与水平夹角', 1, 17, 5, (n) => 5 * n + '°', B),
+      (n) => point(180, 110, 80, -5 * n),
+      (n) =>
+        line(...point(180, 110, 80, 180 - 5 * n), ...point(180, 110, 80, -5 * n), B, 5) +
+        dash(...point(180, 110, 68, 90 - 5 * n), ...point(180, 110, 68, -90 - 5 * n)) +
+        arrow(25, 110, 180, 110, R, 3) +
+        vec(180, 110, 93, -10 * n, T, 3) +
+        box(166, 8, 28, 9, T) +
+        left(17, 88, '入射光', R) +
+        left(210, 16, '接收器', T),
+      (n) => '镜面转过 5°，反射方向转过 10°。当前光线转向 ' + 10 * n + '°。',
+      9,
+      (n) => (n < 9 ? '反射光偏向右边，让镜面再陡一些。' : '反射光已经偏左，减小镜面倾角。'),
+      '用虚线法线检查两边的角度。',
+      '光要转过直角，镜面与入射光线应成 45°。',
+      '镜面斜向右上 45°，入射角和反射角都是 45°。镜面转动时法线跟着转，反射方向的变化量是镜面转角的两倍。'
+    )
+  )
+
+  work(
+    'P17-2',
+    '跨多条亮纹量间距',
+    '先数间隔',
+    '双缝干涉条纹中心均匀分布。把两支游标放在从左数第 2 和第 7 条亮纹中心，读出总间距。',
+    [
+      dial('左游标', 0, 16, 0, (n) => num(n * 0.5) + ' mm', T),
+      dial('右游标', 0, 16, 16, (n) => num(n * 0.5) + ' mm', R),
+    ],
+    ([a, b]) => [
+      [43 + 17 * a, 28],
+      [43 + 17 * b, 136],
+    ],
+    ([a, b]) =>
+      box(21, 42, 318, 80, '#16293d') +
+      rep(9, (i) =>
+        rep(7, (j) =>
+          group(box(43 + 34 * i - (7 - j) * 1.7, 42, (7 - j) * 3.4, 80, '#8cebe5'), '', 0.12 + 0.07 * j)
+        )
+      ) +
+      line(43 + 17 * a, 28, 43 + 17 * a, 123, T, 2) +
+      line(43 + 17 * b, 41, 43 + 17 * b, 136, R, 2) +
+      ticks(43, 152, 272, 8),
+    ([a, b]) => '两游标读数差为 ' + sign((b - a) / 2) + ' mm。',
+    [2, 12],
+    ([a, b]) =>
+      a % 2 || b % 2
+        ? '有游标停在暗纹。先对准最亮的中心。'
+        : '左侧第一条亮纹对准 0 mm，这个起点也要计入条纹序号。',
+    '从第一条亮纹往后数，第二条亮纹与第一条相邻。',
+    '第 2 条到第 7 条之间共有 5 个亮纹间隔。',
+    '读数分别为 1.0 mm 和 6.0 mm，总长 5.0 mm。除以 5 个间隔，平均间距 1.0 mm。用它和双缝间距、屏距可求波长。'
+  )
+
+  work(
+    'P20-1',
+    '用直流的热效应匹配交流',
+    '按整周期等热',
+    '矩形交变电流通过 1 Ω 电阻。每周期的前 5 s 为 +1 A，后 3 s 为 −3 A。拖动直流参照线，使同一电阻在相同时间产生相同热量。',
+    dial('参照直流', 0, 8, 2, (n) => num(n / 2) + ' A', T),
+    (n) => [260, 105 - 11 * n],
+    (n) =>
+      grid(51, 17, 240, 154, 30, 22) +
+      axisFrame('t / s', 'i / A', 51, 105) +
+      path('M51 83H201V171H291', B, 3) +
+      dash(51, 105 - 11 * n, 291, 105 - 11 * n, T) +
+      rep(3, (i) => label(51 + 30 * [0, 5, 8][i], 122, [0, 5, 8][i], S)) +
+      right(39, 83, '+1', B) +
+      right(39, 171, '−3', B) +
+      left(111, 17, '绿色虚线为直流参照', T),
+    (n) => '同样经过 8 s，参照直流产生 ' + num(2 * n * n) + ' J 的热量。',
+    4,
+    (n) =>
+      n < 4
+        ? '热量偏小。负向的 3 A 同样产生热，不能把两段相减。'
+        : '热量过多。最大电流只持续了 3 s，不能把它用满整周期。',
+    '分两段用电流的平方乘电阻与时间。',
+    '一个周期内发热为 1² × 5 + 3² × 3 = 32 J。用直流在 8 s 内匹配。',
+    '8I² = 32，等效直流为 2 A。非正弦电流按热效应求有效值，峰值除以根号二不适用于这列矩形波。'
+  )
+
+  work(
+    'P20-2',
+    '调整匝数压低线损',
+    '先求线路电流',
+    '理想升压变压器的原线圈接 1 kV 交流电源，原线圈 100 匝。送端功率恒为 100 kW，线路总电阻 2 Ω，功率因数为 1。拖动副线圈末端，使线损降到 800 W。',
+    dial('副线圈', 1, 8, 2, (n) => 100 * n + ' 匝'),
+    (n) => [218, 29 + 17 * n],
+    (n) =>
+      box(111, 23, 96, 157, 'none', S, 8) +
+      box(126, 37, 66, 128, 'none', S, 5) +
+      plot(48, (t) => [116 + 13 * sin(360 * t), 73 + 34 * t], R, 3) +
+      plot(160, (t) => [200 + 18 * cos(n * 360 * t), 29 + 17 * n * t], B, 3) +
+      left(22, 77, '1 kV', R) +
+      left(22, 105, '100 匝', R) +
+      left(250, 29, '升压侧', B) +
+      left(250, 61, n + ' kV', B) +
+      left(250, 93, num(100 / n, 1) + ' A', B),
+    (n) => '线路发热功率 ' + num(20000 / n ** 2, 1) + ' W。匝数按比例示意。',
+    5,
+    (n) =>
+      n < 5 ? '线损仍过大。提高送端电压可降低输电电流。' : '已经低于 800 W，回退到恰好达到目标的电压。',
+    '先用线损功率等于线路电流的平方乘电阻。',
+    '目标电流为 20 A。用送端功率除以电流，求副线圈电压。',
+    '送端电压须为 5 kV，副原线圈匝数比为 5，所以副线圈 500 匝。计算线损要用线上的电流。'
+  )
+
+  work(
+    'P21-1',
+    '截取第一次磁场能最大时刻',
+    '追踪电磁振荡',
+    '理想 LC 回路从电容器带电量最大、线圈电流为零开始自由振荡。沿电荷曲线移动，找出线圈磁场能第一次达到最大值的时刻。',
+    dial('经过周期数', 0, 16, 6, (n) => n + ' / 16'),
+    (n) => [50 + 16 * n, 80 - 42 * cos(22.5 * n)],
+    (n) =>
+      grid(50, 38, 256, 84, 64, 42) +
+      axisFrame('t', 'q', 50, 80) +
+      plot(64, (t) => [50 + 256 * t, 80 - 42 * cos(360 * t)], B, 2.5) +
+      dash(50 + n * 16, 26, 50 + n * 16, 132, T) +
+      label(306, 104, 'T') +
+      box(50, 147, 256 * cos(22.5 * n) ** 2, 17, B) +
+      box(50 + 256 * cos(22.5 * n) ** 2, 147, 256 * sin(22.5 * n) ** 2, 17, R) +
+      left(50, 182, '电场能', B) +
+      right(306, 182, '磁场能', R),
+    (n) =>
+      '电场能占 ' +
+      num(100 * cos(22.5 * n) ** 2, 1) +
+      '%，磁场能占 ' +
+      num(100 * sin(22.5 * n) ** 2, 1) +
+      '%。',
+    4,
+    (n) =>
+      n === 12
+        ? '此时磁场能也最大，但已是第二次。'
+        : n < 4
+          ? '电容器上还有净电荷，能量尚未全部转入磁场。'
+          : '检查更早的电荷曲线过零时刻。',
+    '理想回路总电磁能保持不变。',
+    '电容器的电场能与电荷量的平方成正比。',
+    '第一次 q = 0 在 T / 4，此时电流大小最大，能量全在线圈磁场中。下一次在 3T / 4，电流反向。'
+  )
+
+  work(
+    'P21-2',
+    '把雷达回波折成往返路程',
+    '区分往返时间',
+    '雷达发出脉冲后 60 μs 收到静止目标的回波，忽略处理延迟。电磁波每微秒传播 300 m。移动反射目标，让两段路程对应的总用时与记录一致。',
+    dial('目标距离', 3, 18, 13, ' km'),
+    (n) => [44 + 16 * n, 96],
+    (n) =>
+      line(44, 48, 44, 127, K, 4) +
+      arrow(44, 59, 44 + 16 * n, 59, B, 2.8) +
+      arrow(44 + 16 * n, 120, 44, 120, T, 2.8) +
+      box(40 + 16 * n, 44, 8, 91, R) +
+      left(18, 22, '雷达') +
+      label(44 + 16 * n, 22, '目标', R) +
+      ticks(44, 156, 288, 6, (i) => i * 3),
+    (n) => '去程与回程各 ' + num((n * 10) / 3) + ' μs，共 ' + num((n * 20) / 3) + ' μs。横轴单位 km。',
+    9,
+    (n) =>
+      n === 18
+        ? '18 km 是去程加回程的距离，把路程平分给两个方向。'
+        : n < 9
+          ? '回波来得太早，目标应更远。'
+          : '回波晚于 60 μs，目标要再靠近雷达。',
+    '从发射到接收，波经过两段路。',
+    '60 μs 中有一半用于去程。单程 30 μs。',
+    '目标距雷达 300 × 30 = 9000 m，即 9 km。若有处理延迟，要先扣除，再对传播时间折半。'
+  )
+
+  work(
+    'P22-1',
+    '用标定线反查压力',
+    '扣除零点偏置',
+    '压力传感器线性标定时，0 kPa 输出 0.50 V，80 kPa 输出 2.10 V。把读数游标沿直线移到 1.50 V，再读出压力。',
+    dial('压力', 0, 16, 15, (n) => 5 * n + ' kPa'),
+    (n) => [48 + 15 * n, 149 - 7 * n],
+    (n) =>
+      grid(48, 37, 240, 112, 30, 14) +
+      axisFrame('', 'U / V', 48, 149) +
+      label(315, 131, 'p / kPa') +
+      line(48, 149, 288, 37, B, 3) +
+      dash(48, 79, 315, 79, R) +
+      right(39, 79, '1.5', R) +
+      right(39, 149, '0.5') +
+      right(39, 37, '2.1') +
+      dash(48 + 15 * n, 149 - 7 * n, 48 + 15 * n, 149, T) +
+      rep(5, (i) => label(48 + 60 * i, 167, 20 * i)),
+    (n) => '此时输出 ' + num(0.5 + 0.1 * n) + ' V，扣除零点后的净信号为 ' + num(0.1 * n) + ' V。',
+    10,
+    (n) =>
+      n === 15
+        ? '若按 1.50 V 直接除以斜率，会得到 75 kPa。看纵轴起点，零压力也有信号。'
+        : '让蓝线上的圆环与橙色等电压线相交，再向下读横坐标。',
+    '标定线的斜率要用输出变化量除以压力变化量。',
+    '每 1 kPa 对应 0.020 V，待测压力产生的净电压是 1.00 V。',
+    '压力为 (1.50 − 0.50) ÷ 0.020 = 50 kPa。这个线性关系只在已标定范围内有依据。'
+  )
+
+  work(
+    'P22-2',
+    '给光控开关设定阈值',
+    '选择分压输出',
+    '光敏电阻随天暗增大，与定值电阻串联接 6 V 电源。控制端跨接光敏电阻，不分流，电压达到 4 V 时开灯。调整定值电阻，使灯在光敏电阻增至 8 kΩ 时刚好开启。',
+    dial('定值电阻', 1, 10, 7, ' kΩ'),
+    (n) => [51 + n * 23, 176],
+    (n) =>
+      path('M52 80V30H176V141H52V90') +
+      line(36, 80, 68, 80, K, 2) +
+      line(43, 90, 61, 90, K, 3) +
+      label(66, 66, '+', R, 15) +
+      box(162, 43, 28, 32, W, B) +
+      box(162, 94, 28, 32, W, T) +
+      label(123, 56, n + ' kΩ', B) +
+      label(119, 109, '8 kΩ', T) +
+      label(25, 120, '6 V') +
+      path('M176 85H268V141H176', S, 1.6) +
+      dot(176, 85, 3) +
+      dot(176, 141, 3) +
+      meter(268, 112, 'V', T) +
+      label(267, 52, n <= 4 ? '灯亮' : '灯灭', n <= 4 ? R : S, 16) +
+      gauge(74, 176, 207, (n - 1) / 9, B),
+    (n) =>
+      '光敏电阻两端 ' +
+      num(48 / (8 + n)) +
+      ' V。' +
+      (n === 4 ? '刚好达到阈值。' : n < 4 ? '超过阈值。' : '未达到阈值。'),
+    4,
+    (n) =>
+      n < 4
+        ? '电压已经高于 4 V，灯会亮得太早。增加串联的定值电阻。'
+        : '下方的光敏电阻分得太少，试着减小上方的定值电阻。',
+    '串联两电阻电压比等于电阻比。',
+    '总电压为 6 V，光敏电阻分得 4 V，定值电阻分得 2 V。',
+    '定值电阻为 8 × 2 ÷ 4 = 4 kΩ。天再暗些，光敏电阻增大，分得电压更高，灯保持开启。'
+  )
+
+  const moleculeU = (z) => (20 / z) ** 12 - 2 * (20 / z) ** 6
+  const moleculePoint = (n) => [46 + 12 * (n - 17), 101 - 50 * moleculeU(n)]
+  work(
+    'P23-1',
+    '在势能曲线上找平衡距离',
+    '从势能判断作用力',
+    '图示一对分子的势能随距离变化，取相距无穷远时势能为零。沿曲线移动，找出附近微小偏离会受到恢复作用的平衡位置。',
+    dial('间距', 17, 40, 28, (n) => num(n / 20) + ' 倍参考长度'),
+    moleculePoint,
+    (n) =>
+      axisFrame('r', '', 28, 101) +
+      label(13, 21, 'U') +
+      plot(160, (t) => moleculePoint(17 + 23 * t), B, 2.7) +
+      dash(...moleculePoint(n), moleculePoint(n)[0], 176) +
+      left(142, 23, '横向箭头示意分子受力', S) +
+      dot(178, 59, 8, T) +
+      dot(282, 59, 8, R) +
+      (n === 20
+        ? ''
+        : arrow(178, 59, 178 + (n > 20 ? 33 : -33), 59, T, 3) +
+          arrow(282, 59, 282 + (n > 20 ? -33 : 33), 59, R, 3)),
+    (n) =>
+      '按图中势能单位，U = ' +
+      num(moleculeU(n), 3) +
+      '。' +
+      (n === 20 ? '合力为零。' : n < 20 ? '表现为斥力。' : '表现为引力。'),
+    20,
+    (n) =>
+      n > 20
+        ? '这里距离减小时势能会降低，两分子相吸。试着靠近势能谷底。'
+        : '这里距离增大时势能会降低，两分子互斥。稍微拉开。',
+    '稳定平衡时，向两边移动都会使势能升高。',
+    '沿曲线找斜率为零的最低点。',
+    '谷底左右两侧的作用都指向平衡距离。平衡时势能最低，选择无穷远为零后，这个最低值为负。'
+  )
+
+  work(
+    'P23-2',
+    '铺开油膜估算分子直径',
+    '先量面积',
+    '一滴 0.020 mL 溶液中纯油酸体积分数为 1/5000。为练习读图，把单分子油膜近似为菱形。每格 1 cm，拖动两支尺，量出两条完整对角线。',
+    [dial('水平长度', 5, 12, 7, ' cm', B), dial('竖直长度', 3, 8, 5, ' cm', T)],
+    ([u, v]) => [
+      [78 + 20 * u, 98],
+      [178, 18 + 20 * v],
+    ],
+    ([u, v]) =>
+      grid(38, 18, 280, 160, 20, 20) +
+      fade(path('M78 98L178 18L278 98L178 178Z', R, 2, R), 0.22) +
+      path('M78 98L178 18L278 98L178 178Z', R, 2) +
+      arrow(78, 98, 78 + 20 * u, 98, B, 3) +
+      arrow(178, 18, 178, 18 + 20 * v, T, 3) +
+      left(15, 16, '俯视图'),
+    ([u, v]) =>
+      '依当前两段长度，估算面积 ' + num((u * v) / 2) + ' cm²，油膜厚度约 ' + num(80 / (u * v), 3) + ' nm。',
+    [10, 8],
+    ([u, v]) =>
+      u !== 10
+        ? '从最左端量到最右端。留意格线根数比间隔数多一。'
+        : '找出菱形上下两个顶点，再数两点间的完整格数。',
+    '菱形面积等于两条对角线长度乘积的一半。',
+    '只有纯油酸构成油膜。用 0.020 mL 除以 5000，得到纯油酸体积。',
+    '面积 40 cm²，即 0.004 m²。纯油酸体积为 4 × 10⁻¹² m³，除以面积得约 1 nm。用单分子层厚度估算分子直径。'
+  )
+
+  const piston = (v, p, stop = false) => {
+    const x = 46 + v * 39
+    return (
+      soft(46, 46, v * 39, 99, B) +
+      path('M328 43H45V149H328', K, 3) +
+      box(x - 4, 43, 8, 106, S) +
+      line(x + 4, 95, 338, 95, K, 3) +
+      rep(18, (i) =>
+        dot(46 + (v * 39 * (((i * 7) % 18) + 0.5)) / 18, 58 + ((i * i * 13 + i * 11) % 79), 2.8, B)
+      ) +
+      (stop ? box(246, 43, 16, 14, R) + box(246, 135, 16, 14, R) + label(295, 122, '限位', R) : '') +
+      left(17, 19, '气压 ' + num(p) + ' kPa', B) +
+      ticks(46, 162, 273, 7, (i) => i + ' L')
+    )
+  }
+  work(
+    'P24-1',
+    '压缩气体读表压',
+    '还原绝对压强',
+    '封闭气体初始体积 6 L，表压 50 kPa，外界大气压 100 kPa。缓慢等温压缩，拖动活塞，直到表压为 200 kPa。',
+    dial('气体体积', 2, 6, 5, ' L'),
+    (v) => [46 + 39 * v, 95],
+    (v) => piston(v, 900 / v),
+    (v) => '气体绝对压强 ' + num(900 / v) + ' kPa，表压 ' + num(900 / v - 100) + ' kPa。',
+    3,
+    (v) => (v > 3 ? '目标说的是表压，气体的实际压强要再加 100 kPa。' : '已经压得过多，适当向右移活塞。'),
+    '温度和气体质量不变，绝对压强与体积之积恒定。',
+    '初始绝对压强为 150 kPa，目标绝对压强为 300 kPa。',
+    '绝对压强变为 2 倍，体积从 6 L 减至 3 L。若直接把两次表压代入，会错判为体积缩至四分之一。'
+  )
+
+  const warm = (v) => piston(Math.min(5, v / 100), Math.max(100, v / 5), true)
+  lab(
+    'P24-2',
+    '找到活塞撞限位的温度',
+    move(
+      '从等压到等容',
+      '一定量理想气体初温 300 K、体积 3 L。水平轻活塞无摩擦，外界压强恒为 100 kPa。慢慢加热，找出体积首次达到 5 L 限位的温度。',
+      dial('气体温度', 6, 14, 8, (n) => 50 * n + ' K'),
+      (n) => [120 + 26 * (n - 6), 21],
+      (n) => warm(50 * n) + gauge(120, 21, 208, (n - 6) / 8, B),
+      (n) => '体积 ' + num(Math.min(5, n / 2)) + ' L，压强 ' + Math.max(100, 10 * n) + ' kPa。',
+      10,
+      (n) => (n < 10 ? '尚未到限位，活塞还能向右移动。' : '活塞已经顶住了。退回到压强刚要开始升高的时候。'),
+      '活塞能自由移动的阶段，气体压强由外界压强决定。',
+      '等压时体积除以热力学温度不变。',
+      'T = 300 × 5 ÷ 3 = 500 K。随后继续加热，活塞不再移动，转为等容升温。'
+    ),
+    pick(
+      '检查下一段',
+      '仍接着加热到 600 K。气体最终压强是多少？图中停在刚达到限位的一刻。',
+      () => warm(500),
+      ['100 kPa', '120 kPa', '200 kPa'],
+      1,
+      [
+        '限位能提供额外作用，外界大气压不再独自决定内部压强。',
+        '500 K 时开始等容，此后 p 与 T 成正比，终压 100 × 600 ÷ 500 = 120 kPa。',
+        '从 300 K 到 500 K 体积一直在增大，不能把全过程当作等容。',
+      ],
+      ['以刚到限位的状态为第二段的起点。']
+    )
+  )
+
+  work(
+    'P24-3',
+    '拉动双面液膜的滑杆',
+    '数清两层表面',
+    '矩形框内有肥皂膜，滑杆长 0.10 m，每一面的表面张力系数为 0.030 N/m。忽略重力和摩擦。拖动拉力，使滑杆恰好平衡。',
+    dial('水平拉力', 0, 10, 3, ' mN'),
+    (n) => [187 + 15 * n, 98],
+    (n) =>
+      soft(53, 36, 134, 123, B) +
+      path('M281 36H53V159H281', S, 3) +
+      box(182, 28, 10, 140, T) +
+      arrow(187, 98, 187 + 15 * n, 98, B, 3.3) +
+      arrow(181, 64, 136, 64, R, 2.7) +
+      arrow(181, 132, 136, 132, R, 2.7) +
+      label(115, 97, '前后两面', R) +
+      label(118, 182, '滑杆长 0.10 m') +
+      label(284, 79, '拉力', B),
+    (n) => '向右拉力为 ' + n + ' mN。每一面向左拉滑杆 3 mN。',
+    6,
+    (n) =>
+      n === 3
+        ? '只算了朝向你的一面。肥皂膜还有背面。'
+        : n < 6
+          ? '向左的表面张力合力较大。'
+          : '施加的拉力超过了两面的总作用。',
+    '液膜总想收缩，滑杆同时接触两层液面。',
+    '每面给滑杆的力等于张力系数乘滑杆长度。',
+    'F = 2 × 0.030 × 0.10 N = 0.006 N，即 6 mN。若是单个自由表面，不能沿用因子 2。'
+  )
+
+  work(
+    'P25-1',
+    '给压缩过程画热流方向',
+    '统一功和热的符号',
+    '外界对气体做功 80 J，气体内能只增加 30 J。拖动热流箭头补足能量收支，规定吸热为正。',
+    dial('气体吸热', -8, 8, 4, (n) => sign(10 * n) + ' J', R),
+    (n) => [223 - 14 * n, 111],
+    (n) =>
+      row(136, 43, 87, 117, T) +
+      arrow(24, 77, 136, 77, B, 3) +
+      label(77, 50, '做功 80 J', B) +
+      label(179, 70, '气体') +
+      label(178, 145, '+30 J', T) +
+      arrow(223, 111, 223 - 14 * n, 111, R, 3) +
+      label(281, 82, '热流', R) +
+      label(174, 183, '以气体为研究对象'),
+    (n) =>
+      '两项收支相加为 ' +
+      sign(80 + 10 * n) +
+      ' J，' +
+      (n === 0 ? '无热交换。' : n > 0 ? '热量流入。' : '热量流出。'),
+    -5,
+    (n) =>
+      n >= 0
+        ? '仅外界做功就已超过内能增量。多余的能量必须流出。'
+        : '放热方向找对了，再比较 80 J 与 30 J 的差。',
+    '把流入系统的功和热都记为正。',
+    'ΔU = W + Q。这里 W 为 +80 J，ΔU 为 +30 J。',
+    'Q = 30 − 80 = −50 J。气体放热 50 J，同时内能增加 30 J。仅看内能是否增加不能判定吸热还是放热。'
+  )
+
+  work(
+    'P25-2',
+    '圈出热机一周的净功',
+    '读取压强体积图',
+    '气体沿矩形顺时针循环。低压 100 kPa，体积从 1 L 变到 3 L。拖动上边，使气体一周对外做净功 400 J。',
+    dial('高压', 3, 8, 4, (n) => 50 * n + ' kPa'),
+    (n) => [176, 178 - 18 * n],
+    (n) =>
+      grid(56, 34, 240, 144, 80, 18) +
+      axisFrame('', 'p / kPa', 56, 178) +
+      label(330, 163, 'V / L') +
+      row(136, 178 - 18 * n, 160, 18 * (n - 2), B) +
+      arrow(165, 178 - 18 * n, 232, 178 - 18 * n, B, 2.5) +
+      arrow(234, 142, 171, 142, B, 2.5) +
+      rep(4, (i) => label(56 + 80 * i, 190, i, S, 12)) +
+      rep(4, (i) => right(45, 142 - 36 * i, 100 * (i + 1), S, 12)),
+    (n) => '膨胀做功 ' + n * 100 + ' J，压缩阶段外界做功 200 J，净输出 ' + (n * 100 - 200) + ' J。',
+    6,
+    (n) =>
+      n === 4
+        ? '400 J 只是膨胀阶段对外做的功。压缩又要收回一部分。'
+        : '闭合曲线的面积只取高低压之差。每 1 kPa·L 对应 1 J。',
+    '等容段没有体积变化，边界功为零。',
+    '净功 = (高压 − 低压) × (最大体积 − 最小体积)。',
+    '高压 300 kPa，净功为 (300 − 100) × 2 = 400 J。一个循环后内能回到原值，净吸热量同样为 400 J。'
+  )
+
+  const levels = [-8, -5, -2, -1],
+    levelY = (n) => 14 - 20 * levels[n]
+  work(
+    'P26-1',
+    '画一支能级跃迁箭头',
+    '用能差匹配谱线',
+    '某原子有图示四个能级，单位为 eV。移动跃迁箭头的起点和终点，画出能发射 4 eV 光子的一次跃迁。只考虑能量条件。',
+    [
+      dial('初态', 0, 3, 1, (n) => num(levels[n]) + ' eV', B),
+      dial('末态', 0, 3, 2, (n) => num(levels[n]) + ' eV', R),
+    ],
+    ([i, j]) => [
+      [133, levelY(i)],
+      [230, levelY(j)],
+    ],
+    ([i, j]) =>
+      rep(4, (k) => line(73, levelY(k), 323, levelY(k), K, 1.7) + right(58, levelY(k), num(levels[k]))) +
+      label(133, 14, '初态', B) +
+      label(230, 14, '末态', R) +
+      arrow(133, levelY(i), 230, levelY(j), R, 3) +
+      dot(133, levelY(i), 4, B),
+    ([i, j]) =>
+      i === j
+        ? '处于同一能级。'
+        : (i > j ? '发射' : '吸收') + '光子的能量为 ' + Math.abs(levels[i] - levels[j]) + ' eV。',
+    [3, 1],
+    ([i, j]) =>
+      i <= j
+        ? '发射时原子的能量必须降低，箭头应从上指向下。'
+        : '方向已正确，检查初、末能级的差值是否为 4 eV。',
+    '纵坐标数值越大，能量越高。负数也这样比较。',
+    '从初态能量减去 4 eV，所得数还要落在图中的某条能级线上。',
+    '从 −1 eV 向 −5 eV 跃迁，原子少了 4 eV，光子恰好带走这部分能量。一次跃迁只对应一条谱线。'
+  )
+
+  work(
+    'P26-2',
+    '给光电子加反向电压',
+    '截住最快电子',
+    '入射光子能量 3.4 eV，金属逸出功 2.0 eV。忽略接触电势。拖动反向电压，让最快的光电子恰好耗尽初动能。',
+    dial('反向电压大小', 0, 10, 3, (n) => num(n * 0.2) + ' V', R),
+    (n) => [62 + 24 * n, 166],
+    (n) =>
+      box(39, 27, 11, 104, B) +
+      box(303, 27, 11, 104, S) +
+      label(45, 14, '+', B, 16) +
+      label(308, 14, '−', R, 16) +
+      label(106, 23, '发射极', B) +
+      label(254, 23, '收集极', S) +
+      box(77, 72, Math.max(0, 7 - n) * 27, 16, T) +
+      line(77, 67, 77, 93, T, 2) +
+      arrow(275, 116, 275 - 16 * n, 116, R, 3) +
+      label(179, 55, '剩余动能示意', T) +
+      gauge(62, 166, 240, n / 10, R),
+    (n) =>
+      n > 7 ? '最快电子也到不了收集极。' : '若到达收集极，最大剩余动能为 ' + num(1.4 - 0.2 * n) + ' eV。',
+    7,
+    (n) =>
+      n < 7 ? '最快电子仍有剩余动能，可以再提高阻挡电压。' : '已经完全截止。找刚好截止所需的最小反向电压。',
+    '单个光子先支付逸出功，剩余部分成为最大初动能。',
+    '反向电场对电子做负功。电压每增加 1 V，电子需要多克服 1 eV。',
+    '最大初动能为 1.4 eV，遏止电压大小为 1.4 V。提高同频光的强度，不会提高最快电子的初动能。'
+  )
+
+  work(
+    'P26-3',
+    '缩短电子的物质波波长',
+    '用加速电压调动量',
+    '初速为零的电子通过加速电压后做低速运动。开始为 100 V。沿电压刻度拖动，使德布罗意波长缩短到原来的一半。',
+    dial('加速电压', 1, 9, 2, (n) => 100 * n + ' V'),
+    (n) => [30 + 37.5 * (n - 1), 173],
+    (n) =>
+      plot(120, (t) => [30 + 300 * t, 52 + 23 * sin(720 * t)], S, 1.8) +
+      plot(160, (t) => [30 + 300 * t, 120 + 23 * sin(720 * t * Math.sqrt(n))], B, 2.6) +
+      left(15, 16, '原波形', S) +
+      left(15, 90, '调整后', B) +
+      gauge(30, 173, 300, (n - 1) / 8),
+    (n) =>
+      '同一长度内画出的周期数为原来的 ' +
+      num(Math.sqrt(n), 3) +
+      ' 倍，波长为原来的 ' +
+      num(1 / Math.sqrt(n), 3) +
+      ' 倍。',
+    4,
+    (n) =>
+      n === 2
+        ? '电压加倍使动能加倍，动量只增加到原来的根号二倍。'
+        : n < 4
+          ? '波长仍偏长，继续增大动量。'
+          : '波长已经短于目标。退到下方刚好有四个周期的位置。',
+    '物质波波长与动量成反比。',
+    '低速下动能为动量平方除以两倍质量。动量加倍需要四倍的动能。',
+    '电压调到 400 V。由 eU 等于动能，动量正比于电压的平方根，所以波长减半。'
+  )
+
+  work(
+    'P27-1',
+    '从衰变计数中扣掉本底',
+    '追踪净计数率',
+    '保持探测器位置和效率不变，测量同一放射源，本底稳定为每分钟 20 次。起初总计数率为每分钟 180 次。图示期望值，忽略随机涨落。把时间点移到放射源活度首次减为原来四分之一的时刻。',
+    dial('经过时间', 0, 16, 5, (n) => n + ' h'),
+    (n) => [49 + 16 * n, 153 - 104 * 2 ** (-n / 4)],
+    (n) =>
+      grid(49, 49, 256, 117, 32, 13) +
+      axisFrame('', '总计数率 / (次·min⁻¹)', 49, 166) +
+      label(334, 144, 't / h') +
+      plot(90, (t) => [49 + 256 * t, 153 - 104 * 2 ** (-4 * t)], B, 2.6) +
+      dash(49, 153, 302, 153, R) +
+      label(266, 105, '本底', R) +
+      line(266, 117, 266, 150, R, 1.3) +
+      rep(4, (i) => right(39, 153 - 26 * i, 20 + 40 * i, S, 12)) +
+      right(39, 49, '180', S, 12) +
+      rep(5, (i) => label(49 + 64 * i, 183, i * 4, S, 12)),
+    (n) =>
+      '总计数率约 ' +
+      num(20 + 160 * 2 ** (-n / 4), 1) +
+      ' 次/分，净计数率约 ' +
+      num(160 * 2 ** (-n / 4), 1) +
+      ' 次/分。',
+    8,
+    (n) => (n < 8 ? '净计数率还大于初始值的四分之一。' : '先扣除 20 次/分。稳定的本底不随放射源一起衰减。'),
+    '初始净计数率为 160 次/分。',
+    '目标净计数率为 40 次/分，此时测到的总计数率应为 60 次/分。',
+    '8 h 时满足要求。活度减为四分之一经历了两个半衰期，所以半衰期为 4 h。'
+  )
+
+  lab(
+    'P27-2',
+    '补齐核反应前后的粒子',
+    move(
+      '同时守恒两个数',
+      '氘核与氚核聚变，产物为一个氦核和一个未知粒子 X。拖动 X 的质量数与电荷数，补齐反应。',
+      [dial('X 的质量数', 0, 3, 2, '', B), dial('X 的电荷数', -1, 2, 1, (n) => sign(n), R)],
+      ([a, z]) => [
+        [238 + 29 * a, 44],
+        [238 + 29 * (z + 1), 147],
+      ],
+      ([a, z]) =>
+        label(133, 93, '²₁H + ³₁H → ⁴₂He +', K, 19) +
+        label(278, 93, 'X', K, 26) +
+        right(260, 80, a, B, 16) +
+        right(260, 107, sign(z), R, 16) +
+        gauge(238, 44, 87, a / 3, B) +
+        gauge(238, 147, 87, (z + 1) / 3, R) +
+        left(17, 44, '质量数', B) +
+        left(17, 147, '电荷数', R),
+      ([a, z]) =>
+        '反应前质量数之和为 5，电荷数之和为 2。当前产物两项分别为 ' + (4 + a) + ' 和 ' + (2 + z) + '。',
+      [1, 0],
+      ([a, z]) =>
+        a !== 1
+          ? '先平衡上标。左边核子总数为 2 + 3，氦核已有 4 个。'
+          : '上标平衡了。再看下标，两边的总电荷数要相等。',
+      '质量数数核子，电荷数用元电荷为单位。',
+      '氦核带走全部两个单位的正电荷。',
+      'X 质量数为 1，电荷数为 0，是中子。质量数守恒不妨碍反应释放能量。'
+    ),
+    pick(
+      '质量亏损',
+      '同一聚变过程释放能量。比较反应前后各粒子的静质量之和，应有什么关系？',
+      () => label(180, 78, '²₁H + ³₁H → ⁴₂He + ¹₀n', K, 21) + label(180, 132, '前后各有 5 个核子', T, 15),
+      ['反应后更小', '相等', '反应后更大'],
+      0,
+      [
+        '释放的能量来自静质量之和的减小。反应的质量数仍为 5。',
+        '核子总数守恒，核子在不同结合状态下的体系静质量却会变化。',
+        '若反应后静质量之和更大，通常需要外界为增加的静能提供能量。',
+      ],
+      ['释放能量等于静质量亏损乘以光速的平方。']
+    )
+  )
+
+  work(
+    'P28-1',
+    '按发电曲线核定储能容量',
+    '用面积算电量',
+    '海岛救援站 8 小时内负载恒为 2 kW。发电功率前 4 小时为 5 kW，后 4 小时为 0。电池起初空，充电效率 80%，放电效率 100%，忽略功率限制，允许弃电。选出刚好不断电的最小可用容量。',
+    dial('可用容量', 0, 12, 4, ' kW·h'),
+    (n) => [59 + 20 * n, 175],
+    (n) =>
+      row(58, 29, 120, 60, T) +
+      row(178, 89, 120, 40, R) +
+      path('M58 29H178V129H298', T, 3) +
+      line(58, 89, 298, 89, R, 2.6) +
+      label(118, 54, '富余', T) +
+      label(238, 109, '缺口', R) +
+      right(47, 29, '5 kW', T) +
+      right(47, 89, '2 kW', R) +
+      rep(3, (i) => label(58 + 120 * i, 145, 4 * i + ' h')) +
+      gauge(59, 175, 240, n / 12),
+    (n) =>
+      '第 4 小时末电池储能 ' +
+      num(Math.min(n, 9.6)) +
+      ' kW·h，最多支撑后半段 ' +
+      num(Math.min(n, 9.6) / 2) +
+      ' h。',
+    8,
+    (n) =>
+      n < 8
+        ? '后半段连续 4 小时没有发电。容量需要覆盖整个缺口。'
+        : '已能覆盖缺口，还可以减小容量。多余的电允许弃用。',
+    '先用功率乘以时间得到后半段需要的电能。',
+    '再查前半段能否充够。富余 3 kW 持续 4 h，经充电后可存入 9.6 kW·h。',
+    '后半段需 8 kW·h，前半段最多可存入 9.6 kW·h，所以可用容量取 8 kW·h 即可。额定功率不能替代分时电量。'
+  )
+
+  function fibre(n) {
+    const span = 100 / Math.tan(rad(5 * n)),
+      pts = [[40, 96]]
+    let x = 40 + span / 2,
+      y = 46
+    while (x < 321) {
+      pts.push([x, y])
+      if (n >= 8) break
+      x += span
+      y = 192 - y
+    }
+    if (n < 8) {
+      const [a, b] = pts[pts.length - 1]
+      pts.push([321, b + (y > b ? 1 : -1) * (321 - a) * Math.tan(rad(5 * n))])
+    }
+    return (
+      soft(40, 46, 281, 100, B) +
+      line(40, 46, 321, 46, B, 2) +
+      line(40, 146, 321, 146, B, 2) +
+      dash(25, 96, 337, 96) +
+      path('M' + pts.join('L'), R, 2.7) +
+      vec(40, 96, 42, -5 * n, R, 2.5) +
+      left(20, 19, '包层 n = 1.20', S) +
+      right(335, 175, '纤芯 n = 1.50', B)
+    )
+  }
+  work(
+    'P29-1',
+    '找光纤内可全反射的最大档',
+    '追踪侧壁光路',
+    '光在直光纤的轴截面内传播，纤芯折射率为 1.50，包层为 1.20。角度每档 5°。转动光线，找出在侧面仍满足全反射条件的最大轴向夹角档。图中未画透射光。',
+    dial('光与轴线夹角', 1, 11, 4, (n) => 5 * n + '°', R),
+    (n) => point(40, 96, 42, -5 * n),
+    fibre,
+    (n) => '光相对侧壁法线的入射角为 ' + (90 - 5 * n) + '°。' + (n < 8 ? '满足全反射条件。' : '存在透射光。'),
+    7,
+    (n) => (n < 7 ? '还能把轴向夹角增大一档。' : '入射角已小于临界角。减小与轴线的夹角。'),
+    '侧壁法线垂直轴线。临界角满足 sin C = 1.20 / 1.50。',
+    '临界角约 53.1°，侧壁入射角须大于这个值。',
+    '35° 档对应侧壁入射角 55°，仍可全反射。40° 档只剩 50°，会漏光。实际光程长于沿轴量得的光纤长度。'
+  )
+
+  work(
+    'P30-1',
+    '给飞船上的两次事件对时',
+    '选取固有时',
+    '飞船相对空间站以 0.6c 匀速飞行。舱内同一只钟先后发出两个脉冲，空间站系测得两事件相隔 10 s。调飞船钟的走时，使两系读数相符。',
+    dial('船钟走时', 5, 14, 10, ' s'),
+    (n) => [47 + 19 * n, 137],
+    (n) =>
+      left(21, 19, '空间站系记录两次发射', B) +
+      gauge(47, 51, 266, 10 / 14, B) +
+      label(237, 71, '10 s', B) +
+      left(21, 105, '舱内原地钟', T) +
+      gauge(47, 137, 266, n / 14, T) +
+      label(47 + n * 19, 161, n + ' s', T) +
+      left(21, 184, '比较的是发射时刻，已扣除传播时延。', S),
+    (n) => '按船钟的走时换算，空间站系的时间间隔为 ' + num(1.25 * n) + ' s。',
+    8,
+    (n) =>
+      n >= 10
+        ? '两个脉冲在飞船系的同一地点发出。原地钟的时间间隔较短。'
+        : '固有时应等于空间站系的时间间隔乘以根号下 1 减速度比的平方。',
+    '先指出哪一系中的两次发射发生在同一地点。',
+    '相对速度为 0.6c，洛伦兹因子为 1.25。空间站系间隔 = 1.25 × 船钟间隔。',
+    '船钟是原地钟，记录固有时 8 s。题目比较的是两次发射，不能把接收脉冲的传播延迟混进来。'
+  )
+
+  const collision = (n) =>
+    rail(13, 140, 331) +
+    line(330, 51, 330, 140, K, 4) +
+    (n < 0
+      ? mass(67, 140, '1 kg', B) +
+        mass(159, 140, '2 kg', T) +
+        arrow(67, 87, 128, 87, B, 3) +
+        label(100, 65, '6 m/s', B)
+      : mass(163 + 4 * n, 140, '3 kg', T, 68)) +
+    spring(197 + 4 * Math.max(0, n), 124, 133 - 4 * Math.max(0, n), R, 7) +
+    label(250, 84, '固定端弹簧', R) +
+    (n < 0 ? label(173, 171, '碰撞时尚未接触弹簧', S) : gauge(55, 174, 250, n / 8, B))
+  lab(
+    'P31-1',
+    '把碰撞与压簧拆成两段',
+    pick(
+      '给守恒律划边界',
+      '光滑水平面上，1 kg 小车以 6 m/s 撞上静止的 2 kg 小车，粘在一起，再压缩墙上的轻弹簧。哪个过程可对两车直接用动量守恒？',
+      () => collision(-1),
+      ['碰撞前到最大压缩', '仅压缩弹簧的过程', '两车粘合的短暂碰撞'],
+      2,
+      [
+        '压缩阶段，固定在墙上的弹簧会给两车外力冲量。把过程切在刚碰完处。',
+        '压缩时两车整体会慢下来，说明车的总动量正在变化。',
+        '碰撞时弹簧还没参与。两车水平总动量是 6 kg·m/s，粘合后总质量 3 kg，因此共同速度为 2 m/s。',
+      ],
+      ['给两车画个圈，检查各阶段谁能跨过边界给它们水平冲量。']
+    ),
+    move(
+      '匹配最大压缩量',
+      '两车粘合后总质量 3 kg，正以 2 m/s 接触轻弹簧。劲度系数 300 N/m。拖动下方刻度，找到两车刚好停下时的压缩量。',
+      dial('压缩量', 0, 8, 2, (n) => 5 * n + ' cm'),
+      (n) => [55 + (250 * n) / 8, 174],
+      collision,
+      (n) => '弹性势能 ' + num(0.375 * n * n, 3) + ' J，可用的碰后动能为 6 J。',
+      4,
+      (n) =>
+        n > 4
+          ? '所需弹性势能已经超过碰后动能。粘合时损失的能量不能再用于压簧。'
+          : '弹簧只接收了一部分碰后动能，小车还在运动。',
+      '从刚接触弹簧到最大压缩，车与弹簧的机械能守恒。',
+      '令弹性势能 kx² / 2 等于碰后的动能 6 J。',
+      '最大压缩量为 0.20 m。两车粘合时损失了 12 J 机械能，所以压簧只从 6 J 算起。'
+    )
+  )
+
+  const boardFig = (t, l = 7) => {
+    const a = 32 + 27 * (4 * t - (t * t) / 2),
+      b = 32 + 13.5 * t * t
+    return (
+      rail(16, 139, 323) +
+      row(b, 111, 27 * l, 27, T) +
+      mass(a, 111, '块', B, 32) +
+      dash(a, 46, a, 153, B) +
+      dash(b, 54, b, 153, T) +
+      arrow(b, 61, a, 61, R, 2.5) +
+      label(180, 25, '蓝线跟块，绿线跟板左端') +
+      ticks(32, 162, 270, 10)
+    )
+  }
+  lab(
+    'P31-2',
+    '在共速前截出临界板长',
+    move(
+      '确定最后滑动时刻',
+      '光滑地面上一块长板静止，滑块从板左端向右滑入，初速 4 m/s。滑动时，块的加速度向左，板的加速度向右，大小均为 1 m/s²。先设板足够长，拖动滑块到刚共速的位置。',
+      dial('经过时间', 0, 8, 3, (n) => num(n / 4) + ' s'),
+      (n) => [32 + 27 * (n - (n * n) / 32), 95],
+      (n) => boardFig(n / 4),
+      (n) => '块速 ' + num(4 - n / 4) + ' m/s，板速 ' + num(n / 4) + ' m/s。下方刻度单位为 m。',
+      8,
+      '块还比板快，板上滑过的相对距离仍在增加。',
+      '两边的速度都在变。',
+      '块速 4 − t 与板速 t 相等时停止相对滑动。',
+      '2 s 刚共速。滑块对地向右 6 m，板左端向右 2 m，两者的距离在此刻达到最大值。'
+    ),
+    move(
+      '量最短板长',
+      '保留刚刚求出的共速位置。把板的右端缩到恰好接住滑块的临界长度，滑块视作质点。',
+      dial('木板长度', 1, 8, 6, ' m', T),
+      (n) => [86 + 27 * n, 124],
+      (n) => boardFig(2, n),
+      (n) => (n < 4 ? '这种长度会提前滑出，图示共速状态无法实现。' : '共速时板面还余 ' + (n - 4) + ' m。'),
+      4,
+      (n) =>
+        n === 6
+          ? '6 m 是块对地位移，左端也跟着往右走了。'
+          : n < 4
+            ? '滑块在共速前就会掉落，板需要更长。'
+            : '仍有多余板面。继续缩短到右端与滑块位置重合。',
+      '共速之前，相对滑动一直朝右。',
+      '从滑块对地位移中减去板的对地位移。',
+      '最短板长为 6 − 2 = 4 m。共速后两者无需摩擦力就能一起匀速前进，不再增加相对位移。'
+    )
+  )
+
+  const roundExit = (n) => {
+    const valid = n >= 5
+    return (
+      arc(133, 107, 60, 90, 270, K, 3) +
+      rail(24, 167, 317) +
+      dash(133, 47, 133, 167) +
+      dot(133, 107, 3) +
+      label(152, 105, 'O') +
+      dot(133, 47, 5, B) +
+      arrow(133, 47, 133 + 20 * n, 47, B, 3) +
+      (valid
+        ? plot(50, (t) => [133 + 24 * n * t, 47 + 120 * t * t], T, 2.6) + dot(133 + 24 * n, 167, 5, T)
+        : label(243, 98, '不能贴轨到顶', R)) +
+      label(152, 20, '顶端离轨') +
+      label(67, 186, '地面') +
+      label(226, 186, '半径 2.5 m', S)
+    )
+  }
+  work(
+    'P31-3',
+    '让小球恰好贴轨到顶再平抛',
+    '先验约束再算落点',
+    '小球沿竖直光滑半圆轨道内侧上行，到最高点轨道终止。最低点与地面齐平，半径 2.5 m，g 取 10 m/s²。调最高点速率，恰好贴轨到顶并水平飞出。',
+    dial('顶部速率', 1, 8, 3, ' m/s'),
+    (n) => [133 + 20 * n, 47],
+    roundExit,
+    (n) => (n < 5 ? '假定顶点支持力将小于零。' : '从顶点平抛 1 s 后落地，水平射程 ' + n + ' m。'),
+    5,
+    (n) =>
+      n < 5
+        ? '若按这个速率到达顶点，轨道需要拉住球。单面轨道只能推，不能保证贴轨。'
+        : '轨道仍须向下推球。题目要的是支持力刚好为零的临界速率。',
+    '到顶前与飞出后用不同模型。最高点先查重力能否恰好提供向心力。',
+    '临界条件为 v² = gr。飞出位置离地高 2r。',
+    '临界顶速为 5 m/s。离轨后只受重力，从 5 m 高处平抛，1 s 后落地，水平射程 5 m。'
+  )
+
+  const exitAngle = (n) => (n === 7 ? (Math.asin(0.6) * 180) / pi : 5 * n)
+  const crossField = (n) => {
+    const a = exitAngle(n)
+    return (
+      field(51, 23, 75, 157) +
+      arrow(12, 157, 51, 157, K, 2.5) +
+      dot(51, 157, 3) +
+      dash(51, 32, 51, 157) +
+      dot(51, 32, 4) +
+      label(31, 31, 'O') +
+      arc(51, 32, 125, 90, 90 - a, B, 2.7) +
+      line(51, 32, ...point(51, 32, 125, 90 - a), T, 1.8) +
+      vec(...point(51, 32, 125, 90 - a), 39, -a, T, 2.7) +
+      left(216, 57, '宽 3 cm', B) +
+      left(216, 89, '半径 5 cm', T) +
+      left(216, 121, '右侧无磁场', S)
+    )
+  }
+  work(
+    'P32-1',
+    '在磁场边界切出速度方向',
+    '先定位出射点',
+    '正粒子水平向右进入宽 3 cm 的带状匀强磁场，磁场向纸内，轨道半径 5 cm。拖动圆弧到第一次到达右边界的位置，判断出射方向。',
+    dial('转过角度', 1, 15, 4, (n) => (n === 7 ? '约 37°' : 5 * n + '°')),
+    (n) => point(51, 32, 125, 90 - exitAngle(n)),
+    crossField,
+    (n) => '按试画圆弧，横向前进 ' + num(5 * sin(exitAngle(n)), 2) + ' cm，出射速度须沿切线。',
+    7,
+    (n) =>
+      n < 7 ? '圆弧还在场内，没到达右边界。' : '假想圆弧越过了右边界，粒子已经离场。回退到首次接触右边界处。',
+    '先从入射点向上作半径，圆心 O 在入射点正上方。',
+    '转角 θ 满足 r sin θ = 3 cm，所以 sin θ = 3/5。',
+    '由 3∶4∶5 三角形，偏角约 37°，出射速度向右上。离开磁场后若无其他力，沿该切线匀速前进。'
+  )
+
+  work(
+    'P32-2',
+    '让双棒间的磁通量停止变化',
+    '求最终共同速度',
+    '相同的两根导体棒跨在光滑平行导轨上组成闭合回路，每根质量 1 kg。匀强磁场向纸内，忽略自感。左棒初速向右 6 m/s，右棒静止，初距足够大不会相撞。拖动两棒速度，复原最终稳定状态。',
+    [dial('左棒速度', 0, 6, 5, ' m/s', B), dial('右棒速度', 0, 6, 0, ' m/s', T)],
+    ([i, j]) => [
+      [67 + 18 * i, 74],
+      [212 + 18 * j, 125],
+    ],
+    ([i, j]) =>
+      field(21, 29, 315, 138) +
+      line(21, 43, 336, 43, K, 2.5) +
+      line(21, 153, 336, 153, K, 2.5) +
+      box(62, 34, 10, 128, B) +
+      box(207, 34, 10, 128, T) +
+      arrow(67, 74, 67 + 18 * i, 74, B, 3) +
+      arrow(212, 125, 212 + 18 * j, 125, T, 3) +
+      label(178, 184, '图中棒距不按比例', S),
+    ([i, j]) => '总动量 ' + (i + j) + ' kg·m/s，两棒速度差的大小 ' + Math.abs(i - j) + ' m/s。',
+    [3, 3],
+    ([i, j]) =>
+      i + j !== 6
+        ? '两根棒所受安培力等大反向，沿轨总动量应保持初值。'
+        : '动量对了，但棒距还在变化，回路仍有感应电流。',
+    '达到稳定后，线圈有效面积不再变化。',
+    '两棒同速，同时保持总动量为 6 kg·m/s。',
+    '最终共同速度为 3 m/s。动能从 18 J 降至 9 J，减少的 9 J 转为回路的焦耳热。'
+  )
+
+  const fallFit = (n) =>
+    grid(45, 32, 240, 132, 48, 12) +
+    axisFrame('', 'x / m', 45, 164) +
+    label(318, 152, ['', 't / s', 't² / s²', 't³ / s³'][n], S, 12) +
+    line(45, 152, 285, 32, T, 1.7) +
+    rep(6, (i) => dot(45 + 240 * (i / 5) ** n, 152 - 120 * (i / 5) ** 2, 4, B)) +
+    rep(6, (i) => label(45 + 48 * i, 182, num(i / 5), S, 12)) +
+    rep(3, (i) => right(35, 152 - 60 * i, num(0.1 + i * 0.5), S, 12))
+  lab(
+    'P33-1',
+    '把位移数据变成直线',
+    move(
+      '选择横轴',
+      '物体从静止开始做匀加速直线运动，尺上初始读数 0.10 m。纵轴取尺上位置 x。切换横轴的时间幂次，使所有点落在首尾两点的连线上。',
+      dial('横轴取', 1, 3, 1, (n) => ['', 't', 't²', 't³'][n]),
+      null,
+      fallFit,
+      (n) => '横轴依次可选时间、时间平方和时间立方。当前取 ' + ['', 't', 't²', 't³'][n] + '。',
+      2,
+      (n) =>
+        n === 1
+          ? '图线向上弯。相等时间内位移越来越大，x 对 t 不呈直线。'
+          : '现在中间的数据点在首尾连线上方，幂次取得太大。',
+      '从静止出发，位移与时间的平方成正比。',
+      '位置表达式为 x = x₀ + at² / 2。横轴应取 t²。',
+      '横轴为时间平方时，截距是初始位置，斜率是加速度的一半。'
+    ),
+    pick(
+      '再读斜率',
+      '用图线两端点 (0, 0.10) 和 (1.00, 1.10) 算加速度，单位采用国际单位制。',
+      () => fallFit(2),
+      ['1.0 m/s²', '2.0 m/s²', '2.2 m/s²'],
+      1,
+      [
+        '你算出了斜率。对照位置表达式，斜率只对应一半加速度。',
+        '斜率为 (1.10 − 0.10) ÷ 1.00 = 1.00 m/s²，加速度为 2.00 m/s²。',
+        '要扣掉尺上的初始读数，直线不能强行通过原点。',
+      ],
+      ['先写出包含初始位置的运动学方程。']
+    )
+  )
+
+  work(
+    'P33-2',
+    '从倒数坐标读出电源参数',
+    '重排电路方程',
+    '把外电阻 R 对电流倒数 1/I 作图，理想测量点如图。拖动两端拟合直线，确定电动势和内阻。虚线下方是外推区域。',
+    [dial('纵截距', -3, 1, 0, ' Ω', B), dial('横轴为 3 时', 5, 10, 6, ' Ω', T)],
+    ([a, b]) => [
+      [58, 138 - a * 11],
+      [283, 138 - b * 11],
+    ],
+    ([a, b]) =>
+      grid(58, 28, 225, 143, 37.5, 11) +
+      axisFrame('', 'R / Ω', 58, 138) +
+      soft(58, 138, 225, 33, R) +
+      dash(58, 138, 283, 138, R) +
+      label(303, 186, '(1/I) / A⁻¹') +
+      line(58, 138 - 11 * a, 283, 138 - 11 * b, B, 2.5) +
+      rep(5, (i) => dot(133 + 37.5 * i, 116 - 16.5 * i, 4, R)) +
+      rep(4, (i) => label(58 + 75 * i, 154, i, S, 12)) +
+      rep(6, (i) => right(45, 160 - 22 * i, 2 * i - 2, S, 12)),
+    ([a, b]) => '直线斜率 ' + num((b - a) / 3) + ' V，纵截距 ' + sign(a) + ' Ω。',
+    [-1, 8],
+    ([a, b]) =>
+      b - a !== 9
+        ? '横轴为电流倒数。用横坐标 1 和 3 对应的两个点算斜率。'
+        : '斜率正确，平移直线到覆盖红色数据点。注意截距可能为负。',
+    '将 E = I(R + r) 两边同除以 I，再把 R 单独移到一侧。',
+    'R = E × (1/I) − r。斜率为 E，纵截距为 −r。',
+    '由 (1, 2) 和 (3, 8)，斜率为 3 V，纵截距为 −1 Ω。电动势 3 V，内阻 1 Ω。外推直线即可，无需短接电源。'
+  )
+
+  return (s) => {
+    const task = labs[s?.id]
+    return task ? { title: task.title, html: () => html(draft(s, task)) } : null
+  }
+})()
+;
+// hands-chemistry.js
+'use strict'
+// A small workbench for each topic. In these tasks, moving a control changes a
+// chemical system or a proposed model. Only an explicit check records evidence.
+const chemistryHands = (() => {
+  const {
+    t,
+    label,
+    r,
+    p,
+    l,
+    o,
+    f,
+    g,
+    arrow,
+    dash,
+    dot,
+    xy,
+    rep,
+    chip,
+    panel,
+    ball,
+    tag,
+    tint,
+    num,
+    pixels,
+    white,
+    ink,
+    pine,
+    blue,
+    edge,
+    gray,
+    brick,
+    orange,
+    sun,
+    ice,
+    fog,
+    warm,
+    plum,
+    lilac,
+    line,
+    teal,
+    sea,
+  } = islandInk
+  const { vessel, tube, conical, volumetric, colors, glass, rim } = inkLab
+  const copper = ['#4b2727', '#823b25', '#bb582e', '#e88250', '#ffbf7f', '#ffe8b1']
+  const zinc = ['#29384e', '#4a647b', '#798b9f', '#9fbdc8', '#dde2e5', '#fff']
+  const charcoal = ['#1a252d', '#333a40', '#4a4c54', '#697078', '#a4a6a9', '#fff']
+  const pearl = ['#455966', '#859da6', '#b1c4c8', '#dcebed', '#f6fbfc', '#fff']
+  const raw = String.raw
+  const map = (rows, fn) => rows.map(fn).join('')
+  const clamp = (x, m, n) => Math.min(n, Math.max(m, x))
+  // Saved parameters are indices/numbers only. Never interpolate stored strings.
+  const read = (d, k, n, init = 0, min = 0) =>
+    Object.hasOwn(d, k) && Number.isInteger(d[k]) && d[k] >= min && d[k] <= n ? d[k] : init
+  const join = (...cells) => `<div class="hc-track">${cells.join('')}</div>`
+  const lineUp = (...cells) => `<div class="hc-row">${cells.join('')}</div>`
+  const called = (what, control) => `<div class="hc-field"><strong>${what}</strong>${control}</div>`
+  const svg = (desc, body, h = 216) =>
+    `<svg viewBox="0 0 360 ${h}" role="img" aria-label="${esc(desc)}" data-ink="1" xmlns="http://www.w3.org/2000/svg"><title>${esc(desc)}</title>${body}</svg>`
+  const numbers = (...pairs) =>
+    `<div class="hc-values">${map(pairs, ([a, b]) => `<span>${a}<b>${b}</b></span>`)}</div>`
+  const registry = Object.create(null)
+  const install = (ids, title, make) => {
+    for (const id of ids.split(' ')) registry[id] = { title, make }
+  }
+  function clean(d) {
+    for (const k of Object.keys(d)) delete d[k]
+  }
+  function scene(s) {
+    const { title, make } = registry[s.id],
+      d = handsState(s)
+    const handlers = new Map(),
+      checks = []
+    const value = (k, n, init, min) => read(d, k, n, init, min)
+    const control = (key, caption, fn, { on, off = false, aria = '', cls = '', quiet = false } = {}) => {
+      if (!off)
+        handlers.set(key, () => {
+          if (!quiet) d.checked = 0
+          fn()
+        })
+      return btn(
+        caption,
+        'hChem:' + key,
+        'hc-key ' + cls,
+        (off ? ' disabled' : '') +
+          (aria ? ' aria-label="' + esc(aria) + '"' : '') +
+          (on === undefined ? '' : ' aria-pressed="' + !!on + '"')
+      )
+    }
+    const choose = (key, items, init = -1, quiet = false) => {
+      const picked = value(key, items.length - 1, init)
+      return lineUp(
+        map(items, (a, i) =>
+          control(
+            key + i,
+            a,
+            () => {
+              d[key] = i
+            },
+            { on: picked === i, quiet }
+          )
+        )
+      )
+    }
+    const count = (key, caption, max, start = 0, min = 0, unit = '') => {
+      const v = value(key, max, start, min)
+      return `<div class="hc-spin"><span>${caption}</span>${control(
+        key + 'Less',
+        '−',
+        () => {
+          d[key] = v - 1
+        },
+        { off: v <= min, aria: caption + '减一' }
+      )}<output aria-live="polite">${v}${unit}</output>${control(
+        key + 'More',
+        '＋',
+        () => {
+          d[key] = v + 1
+        },
+        { off: v >= max, aria: caption + '加一' }
+      )}</div>`
+    }
+    const check = (step, ok, fix) => checks.push({ step, ok, fix })
+    const answer = (key, prompt, items, right, fix, step = prompt) => {
+      const v = value(key, items.length - 1, -1)
+      check(
+        step,
+        v === right,
+        v === -1 ? '先判断「' + (prompt || step) + '」。' : Array.isArray(fix) ? fix[v] : fix
+      )
+      return called(prompt, choose(key, items))
+    }
+    const swapped = value('variant', 8)
+    const c = { s, id: s.id, d, value, variant: swapped, control, choose, count, answer, check }
+    const view = make(c)
+    const { question, figure, caption, tools = '', inputs, explain, hint, next, step, foot = '' } = view
+    const bad = checks.find((v) => !v.ok)
+    const tested = value('checked', 1),
+      open = value('hint', 1)
+    const test = control(
+      'verify',
+      '检验推断',
+      () => {
+        d.checked = 1
+        handsRecord(s, !bad, bad?.step || step)
+      },
+      { cls: 'hc-submit', off: !!tested }
+    )
+    const help = control(
+      'hint',
+      open ? '收起提示' : '找线索',
+      () => {
+        d.hint = 1 - open
+      },
+      { quiet: true, on: !!open }
+    )
+    const reset = control(
+      'reset',
+      '重来',
+      () => {
+        clean(d)
+        d.variant = swapped
+      },
+      { quiet: true }
+    )
+    const more = next
+      ? control(
+          'other',
+          next[0],
+          () => {
+            clean(d)
+            d.variant = next[1]
+          },
+          { quiet: true }
+        )
+      : ''
+    const result = tested
+      ? `<div class="hc-result" data-outcome="${bad ? 'retry' : 'pass'}" tabindex="-1" role="status"><strong>${bad ? '再看一步' : '验证通过'}</strong>${bad ? bad.fix : explain}</div>`
+      : ''
+    const html = () => `<section class="hc-book" aria-label="${esc(title)}">
+      <div class="hc-lead">${question}</div>
+      <div class="hc-grid">
+        <div class="hc-stage">
+          <div class="hc-pane">${figure}</div>
+          ${tools}
+          <div class="hc-caption">${caption}</div>
+        </div>
+        <div class="hc-desk">
+          ${inputs}
+          ${open ? `<div class="hc-hint" role="status">${hint}</div>` : ''}
+          <div class="hc-actions">${test}${help}${reset}</div>
+          ${result}
+        </div>
+      </div>
+      ${more || foot ? `<div class="hc-foot">${foot}${more}</div>` : ''}
+    </section>`
+    return { html, handlers, rotate: c.rotate }
+  }
+  function active() {
+    const lab = $('handsLab')
+    if (!lab || !$('modal').open) return
+    const s = bySkill[lab.dataset.id]
+    return s && registry[s.id] ? { lab, s } : null
+  }
+  handlers.hChem = (key, el) => {
+    const a = active()
+    if (!a || !a.lab.contains(el)) return
+    const fn = scene(a.s).handlers.get(key)
+    if (!fn) return
+    fn()
+    if (key !== 'verify' && !db.hands[a.s.id]?.data.checked) handsTouched(a.s)
+    repaintHands(a.s)
+    const { lab } = a
+    if (key === 'verify') {
+      const report = lab.querySelector('.hc-result')
+      if (report) {
+        report.focus({ preventScroll: true })
+        report.scrollIntoView({ block: 'nearest', behavior: 'instant' })
+      }
+    } else if (key === 'other' || key === 'reset') {
+      $('modal').scrollTop = 0
+      lab.querySelector('button:not(:disabled)')?.focus({ preventScroll: true })
+    } else if (document.activeElement === document.body || document.activeElement === $('modal')) {
+      const fallback = lab.querySelector('.hc-submit:not(:disabled)')
+      fallback?.focus({ preventScroll: true })
+    }
+  }
+
+  // Zn/Cu: progress is the extent in 0.010 mol steps, never a clock.
+  // Opening either path stops current; it cannot undo deposited copper.
+  function cellImage(n, wired, bridge, micro, flip) {
+    const live = wired && bridge,
+      dir = flip ? -1 : 1
+    const left = flip ? 306 : 54,
+      right = 360 - left,
+      cut = left + dir * 43
+    const circuit =
+      p(`M${left} 88V38H${cut}M${cut + dir * 31} 38H${right}V88`, ink, 4) +
+      l(cut, 38, cut + 31 * dir, wired ? 38 : 21, brick, 4) +
+      [cut, cut + 31 * dir].map((x) => o(x, 38, 4.2, sun, ink, 1.8)).join('') +
+      o(180, 38, 30, white, ink, 3) +
+      rep(7, (j) => l(...xy(180, 48, 18, 195 + j * 25), ...xy(180, 48, 22, 195 + j * 25), gray, 1.5)) +
+      t(180, 60, 'G', ink, 13) +
+      l(180, 48, ...xy(180, 48, 23, live ? 317 : 270), brick, 2.5) +
+      dot(180, 48, 3, edge) +
+      t(180 + dir * 38, 28, '＋', brick) +
+      t(180 - dir * 38, 28, '−', blue)
+    const half = (zn, x) => {
+      const L = x === 54,
+        cx = L ? 87 : 273,
+        depth = zn ? 51 - 5 * n : 51
+      return (
+        vessel(
+          cx,
+          217,
+          146,
+          99,
+          0.81,
+          zn ? 'water' : ['#70bce9', '#7dc4eb', '#8ccaee', '#99d1f1', '#a7d9f5'][n],
+          '',
+          false
+        ) +
+        panel(x - 12, 81, 24, 65 + depth, zn ? zinc : copper) +
+        panel(x - 14, 77, 28, 12, zn ? zinc : copper) +
+        (!zn
+          ? rep(n * 7, (j) => ball(x + [-12, 11, 0][j % 3], 192 - ((j * 17) % 49), 4 + (j % 3), copper))
+          : '') +
+        tag(x, 110, zn ? 'Zn' : 'Cu', ink, 15, 42) +
+        (micro
+          ? tag(cx, 173, zn ? 'Zn²⁺' : 'Cu²⁺', zn ? edge : blue, 15, 54) +
+            (live
+              ? arrow(
+                  x + (L ? 1 : -1) * (zn ? 15 : 32),
+                  188,
+                  x + (L ? 1 : -1) * (zn ? 32 : 15),
+                  188,
+                  zn ? edge : blue,
+                  2,
+                  6
+                )
+              : '')
+          : '') +
+        t(cx, 239, zn ? 'ZnSO₄ 溶液' : 'CuSO₄ 溶液', ink, 15)
+      )
+    }
+    const salt = bridge
+      ? p('M125 184V106H235V184', glass, 21) +
+        p('M125 184V106H235V184', '#dbebe0', 17) +
+        t(180, 87, 'KNO₃ 盐桥', edge, 14) +
+        (micro && live
+          ? [true, false]
+              .map((isMinus) => {
+                const q = (isMinus ? -1 : 1) * dir,
+                  x = 180 + q * 55
+                return (
+                  arrow(180 + q * 4, 106, x, 106, isMinus ? brick : blue, 2.4, 7) +
+                  arrow(x, 112, x, 180, isMinus ? brick : blue, 2.4, 7) +
+                  tag(x, 136, isMinus ? 'NO₃⁻' : 'K⁺', isMinus ? brick : blue, 14, isMinus ? 46 : 33)
+                )
+              })
+              .join('')
+          : '')
+      : dash(125, 104, 235, 104, gray, 2) + tag(180, 99, '盐桥已取出', edge, 14, 93)
+    const electron =
+      micro && live
+        ? arrow(180 + dir * 57, 25, right - dir * 8, 25, pine, 2.5) +
+          tag(180 + dir * 88, 16, 'e⁻', pine, 15, 33) +
+          `<g class="hc-charge" style="--hc-flow:${dir * 36}px">${dot(180 + dir * 65, 38, 4, sun)}</g>`
+        : ''
+    return svg(
+      '锌铜原电池，锌在' +
+        (flip ? '右' : '左') +
+        '侧。' +
+        (live ? '电流表偏转。' : '无持续电流。') +
+        (micro && live ? '电子从锌到铜，硝酸根向锌侧，钾离子向铜侧。' : ''),
+      circuit + half(true, left) + half(false, right) + salt + electron,
+      251
+    )
+  }
+  install('C06-2', '追踪原电池的电子与离子', (c) => {
+    const { d, value, control, choose, answer, check } = c
+    const mode = value('view', 2),
+      n = value('amount', 4),
+      wired = value('wire', 1),
+      bridge = !value('out', 1)
+    const flip = c.variant === 1,
+      live = wired && bridge,
+      advance = (0.02 * n).toFixed(2)
+    const status = !wired ? '开关断开' : !bridge ? '盐桥已取出' : n === 4 ? '达到演示上限' : '电路接通'
+    const art =
+      mode === 2
+        ? `<div class="hc-eq"><b>锌极 · 氧化</b>${raw`$\ce{Zn -> Zn^2+ + 2e-}$`}
+        <b>铜极 · 还原</b>${raw`$\ce{Cu^2+ + 2e- -> Cu}$`}
+        <b>相加，约去电子</b>${raw`$\ce{Zn + Cu^2+ -> Zn^2+ + Cu}$`}
+        <small>每溶解 1 mol 锌，导线中转移 2 mol 电子，铜极析出 1 mol 铜。</small></div>`
+        : cellImage(n, wired, bridge, mode === 1, flip)
+    const controls = join(
+      choose('view', ['宏观现象', '微观粒子', '符号表达'], 0, true),
+      lineUp(
+        control(
+          'switch',
+          wired ? '断开开关' : '闭合开关',
+          () => {
+            d.wire = 1 - wired
+          },
+          { on: !!wired }
+        ),
+        control(
+          'bridge',
+          bridge ? '拔出盐桥' : '插回盐桥',
+          () => {
+            d.out = +bridge
+          },
+          { on: bridge }
+        ),
+        control(
+          'pass',
+          n === 4 ? '已走四份' : '推进一份',
+          () => {
+            d.amount = n + 1
+          },
+          { off: !live || n >= 4, cls: 'hc-primary' }
+        )
+      )
+    )
+    check(
+      '接通内外电路',
+      n > 0,
+      '先让电流表指针偏转，再推进一份反应。只接通导线时，怎样维持两侧溶液的电中性？'
+    )
+    const side = flip ? ['左侧铜池', '右侧锌池'] : ['左侧锌池', '右侧铜池']
+    const a = answer(
+      'electron',
+      '正常放电时，电子从哪边流入外电路？',
+      side,
+      +flip,
+      '锌片溶解时，锌原子留下两个电子。把这块金属和导线连起来看。',
+      '外电路电子方向'
+    )
+    const b = answer(
+      'anion',
+      flip ? '放电时，盐桥中 K⁺ 移向哪边？' : '放电时，盐桥中 NO₃⁻ 移向哪边？',
+      side,
+      0,
+      flip
+        ? '铜离子得到电子离开溶液，原有的硫酸根还留在这里。哪一侧需要补充正电荷？'
+        : '锌原子进入溶液形成正离子。若没有负离子移来补偿，哪一边会积累正电荷？',
+      '盐桥电荷补偿'
+    )
+    const picks = Array.from({ length: 5 }, (_, j) => raw`$${(0.64 * j).toFixed(2)}\ \mathrm g$`)
+    const m = value('mass', 4)
+    const input = called(
+      '这一刻，铜片累计增重多少？',
+      lineUp(
+        control(
+          'down',
+          '−',
+          () => {
+            d.mass = m - 1
+          },
+          { off: !m, aria: '铜片增重减少一份' }
+        ),
+        `<span class="hc-reading">${picks[m]}</span>`,
+        control(
+          'up',
+          '＋',
+          () => {
+            d.mass = m + 1
+          },
+          { off: m === 4, aria: '铜片增重增加一份' }
+        )
+      )
+    )
+    check(
+      '电量与析铜',
+      m === n,
+      '铜离子得到 2 个电子才生成 1 个铜原子。将累计电子的物质的量除以 2，再乘铜的摩尔质量。'
+    )
+    return {
+      step: '电极、盐桥与质量',
+      question: '两池都浸着金属片，为什么只接通导线还不够？',
+      figure:
+        art +
+        numbers(['电路', status], ['累计电子', advance + ' mol'], ['锌片减重', (0.65 * n).toFixed(2) + ' g']),
+      caption: live
+        ? '每推进一份，锌消耗 0.010 mol。' +
+          (n ? '对照三种视图，想一想每消耗 1 mol 锌会析出多少铜。' : '保持开关闭合，拔出盐桥，观察指针。')
+        : (!wired
+            ? '开关断开，电子无法沿导线通过。试着闭合开关。'
+            : '取走盐桥，离子通路中断，电流表指针回到零。') +
+          (n ? '已经析出的铜仍留在铜片上。' : !bridge ? '插回盐桥再比较。' : ''),
+      inputs: join(a, b, input),
+      tools: controls,
+      hint: '用同一份反应对照三层图。找出金属变薄的一边，再看哪种离子能抵消溶液中新增加的正电荷。',
+      explain: `放电时，锌原子失去电子，铜离子在铜片上得到电子。盐桥中的硝酸根向锌池、钾离子向铜池移动，补偿两侧溶液的电荷变化。累计有 ${advance} mol 电子通过导线，析出铜 ${(0.64 * n).toFixed(2)} g。`,
+      foot: '取锌、铜的摩尔质量分别为 65 g/mol、64 g/mol，忽略副反应。指针只示偏转，沉积厚度已放大。',
+      next: [flip ? '换回锌在左侧' : '交换两池再试', flip ? 0 : 1],
+    }
+  })
+
+  // Orthographic molecular and crystal views. Each point appears once. Short
+  // rod segments share the same depth sort as atoms, even at grazing angles.
+  const pigment = {
+    C: charcoal,
+    N: 'azure',
+    O: 'rose',
+    H: pearl,
+    Cl: 'jade',
+    Cu: copper,
+    Fe: zinc,
+    Na: 'iris',
+    Cs: 'ochre',
+    Si: zinc,
+    B: 'ochre',
+    F: 'jade',
+    Co: 'iris',
+    La: 'jade',
+  }
+  const atomCache = new Map()
+  function bead(x, y, s, R = 12) {
+    const id = s + R
+    if (!atomCache.has(id)) atomCache.set(id, ball(0, 0, R, pigment[s] || 'slate'))
+    return g(x, y, atomCache.get(id))
+  }
+  const keyRow = (items) =>
+    `<div class="hc-legend">${map(
+      items,
+      ([el, name]) =>
+        `<span><svg viewBox="0 0 24 24" aria-hidden="true">${bead(12, 12, el, 9)}</svg>${name || el}</span>`
+    )}</div>`
+  function rotator(c, { points, links, name, legend, active = () => true, k = 0 }) {
+    const turn = c.value('az', 359, 327),
+      tip = c.value('el', 89, 19, -89)
+    const zoom = k || 84 / Math.max(...points.map(([s, x, y, z]) => Math.hypot(x, y, z)))
+    const draw = (az, el) => {
+      const u = (az * Math.PI) / 180,
+        v = (el * Math.PI) / 180,
+        items = []
+      const coords = points.map((row, i) => {
+        const [s, x, y, z, size = 13] = row
+        const a = x * Math.cos(u) + z * Math.sin(u),
+          b = -x * Math.sin(u) + z * Math.cos(u)
+        const X = num(180 + a * zoom),
+          Y = num(111 + (y * Math.cos(v) - b * Math.sin(v)) * zoom)
+        const Z = y * Math.sin(v) + b * Math.cos(v)
+        const obj = s === 'e' ? dot(X - 5, Y, 3.1, plum) + dot(X + 5, Y, 3.1, plum) : bead(X, Y, s, size)
+        items.push([Z + 0.07, active(i) ? obj : tint(0.13, obj)])
+        return [X, Y, Z]
+      })
+      for (const [i, j, b = 1] of links) {
+        if (!coords[i] || !coords[j]) continue
+        const [x, y, z] = coords[i],
+          [X, Y, Z] = coords[j]
+        const dx = X - x,
+          dy = Y - y,
+          len = Math.hypot(dx, dy)
+        if (len < 0.5) continue
+        const n = Math.max(1, b),
+          offset = b > 1 ? 5.5 : 0
+        const w = b === 0 ? 1.5 : b < 0 ? 1.8 : b === 1 ? 4 : 2.75,
+          parts = b < 0 ? 1 : 4
+        for (let m = 0; m < n; m++)
+          for (let j = 0; j < parts; j++) {
+            const d = (m - (n - 1) / 2) * offset,
+              q = j / parts
+            const a = x - (d * dy) / len + q * dx,
+              y0 = y + (d * dx) / len + q * dy
+            items.push([
+              z + ((Z - z) * (j + 0.5)) / parts - 0.08,
+              l(
+                a,
+                y0,
+                a + dx / parts,
+                y0 + dy / parts,
+                b === 0 ? '#749897' : b === -2 ? brick : b < 0 ? plum : edge,
+                w,
+                b < 0 ? '5 3' : 'none'
+              ),
+            ])
+          }
+      }
+      return svg(
+        name + '，正交投影。水平 ' + az + '°，仰俯 ' + el + '°。球的大小只作标记。',
+        items
+          .sort((a, b) => a[0] - b[0])
+          .map((i) => i[1])
+          .join(''),
+        222
+      )
+    }
+    const move = (da, de, show) => {
+      c.d.az = (((turn + Math.round(da)) % 360) + 360) % 360
+      c.d.el = clamp(tip + Math.round(de), -89, 89)
+      if (show) show.innerHTML = draw(c.d.az, c.d.el)
+    }
+    c.rotate = move
+    const cmd = (key, caption, fn) => c.control(key, caption, fn, { quiet: true })
+    return {
+      figure:
+        `<div class="hc-rot" tabindex="0" role="group" aria-label="${esc(name)}，拖动或按方向键旋转">${draw(turn, tip)}</div>` +
+        keyRow(legend || [...new Set(points.map((e) => e[0]))].filter((s) => s !== 'e').map((v) => [v])),
+      tools: lineUp(
+        cmd('left', '左转', () => move(-30, 0)),
+        cmd('right', '右转', () => move(30, 0)),
+        cmd('up', '上转', () => move(0, -25)),
+        cmd('down', '下转', () => move(0, 25)),
+        cmd('front', '正视', () => {
+          c.d.az = 0
+          c.d.el = 0
+        })
+      ),
+      foot: '拖动模型或按方向键旋转。球的大小不表示半径。',
+    }
+  }
+  document.addEventListener('pointerdown', (e) => {
+    const target = e.target.closest?.('#handsLab .hc-rot')
+    if (!target || !e.isPrimary || e.button !== 0) return
+    const a = active()
+    if (!a) return
+    const move = scene(a.s).rotate
+    if (!move) return
+    const { clientX: x, clientY: y, pointerId: id } = e
+    const spin = (ev) => {
+      if (ev.pointerId === id && target.isConnected)
+        move((ev.clientX - x) * 0.75, (y - ev.clientY) * 0.75, target)
+    }
+    const end = (ev) => {
+      if (ev.pointerId !== id) return
+      target.removeEventListener('pointermove', spin)
+      target.removeEventListener('lostpointercapture', end)
+      if (target.isConnected) {
+        handsTouched(a.s)
+        save()
+      }
+    }
+    target.setPointerCapture(id)
+    target.addEventListener('pointermove', spin)
+    target.addEventListener('lostpointercapture', end)
+  })
+  document.addEventListener('keydown', (e) => {
+    const target = e.target.closest?.('#handsLab .hc-rot')
+    if (!target) return
+    const key = { ArrowLeft: [-15, 0], ArrowRight: [15, 0], ArrowUp: [0, 15], ArrowDown: [0, -15] }[e.key]
+    const a = active()
+    if (!key || !a) return
+    e.preventDefault()
+    scene(a.s).rotate?.(...key, target)
+    handsTouched(a.s)
+    save()
+  })
+  const many = (n, fn) => Array.from({ length: n }, (_, i) => fn(i))
+  const spokes = (n, r = 1) => many(n, (j) => [...xy(0, 0, r, (360 * j) / n - 90), 0])
+  const tetra = [
+    [1, 1, 1],
+    [1, -1, -1],
+    [-1, 1, -1],
+    [-1, -1, 1],
+  ].map((p) => p.map((x) => x / Math.sqrt(3)))
+  const axis = [
+    [1, 0, 0],
+    [-1, 0, 0],
+    [0, 1, 0],
+    [0, -1, 0],
+    [0, 0, 1],
+    [0, 0, -1],
+  ]
+  const star = (name, s, q, dirs, n = 1) => ({
+    name,
+    points: [[s, 0, 0, 0, 17], ...dirs.map((x) => [q, ...x, q === 'H' ? 10 : 14])],
+    links: dirs.map((_, i) => [0, i + 1, n]),
+  })
+  function spinner(c, key, labelText, goal, max, fix) {
+    const v = c.value(key, max)
+    c.check(labelText, v === goal, typeof fix === 'function' ? fix(v) : fix)
+    return c.count(key, labelText, max)
+  }
+  const cycle = (c, items) => items[c.variant % items.length]
+  const nextCase = (c, items, key = '换一个模型') => [key, (c.variant + 1) % items.length]
+  install('C14-1', '旋转分子，补全电子域', (c) => {
+    const bent = [
+      [0.791, 0.612, 0],
+      [-0.791, 0.612, 0],
+    ]
+    const nh = spokes(3, 0.938).map(([x, z]) => [x, 0.347, z])
+    const cases = [
+      [star('NH₃', 'N', 'H', nh), [[0, -1, 0]], 'N', 3, 2, '三角锥形'],
+      [
+        star('H₂O', 'O', 'H', bent),
+        [
+          [0, -0.58, 0.82],
+          [0, -0.58, -0.82],
+        ],
+        'O',
+        2,
+        1,
+        'V 形',
+      ],
+      [star('CO₂', 'C', 'O', axis.slice(0, 2), 2), [], 'C', 2, 0, '直线形'],
+      [star('CH₄', 'C', 'H', tetra), [], 'C', 4, 3, '正四面体形'],
+      [star('BF₃', 'B', 'F', spokes(3)), [], 'B', 3, 4, '平面三角形'],
+    ]
+    const [model, pairs, center, bonds, form, shape] = cycle(c, cases)
+    const show = c.value('layers', 1)
+    if (show) for (const pair of pairs) model.points.push(['e', ...pair])
+    const box = rotator(c, model)
+    const ins =
+      spinner(
+        c,
+        'directions',
+        '中心原子成键方向',
+        bonds,
+        5,
+        '只数中心原子连向几个原子。同一双键中的 σ 键和 π 键合起来只算一个电子域。'
+      ) +
+      spinner(
+        c,
+        'lone',
+        '中心原子孤电子对',
+        pairs.length,
+        4,
+        '从中心原子的价电子中扣除用于成键的电子，剩下的每两个组成一对。'
+      ) +
+      c.answer(
+        'shape',
+        '只看原子核的位置',
+        ['直线形', 'V 形', '三角锥形', '正四面体形', '平面三角形'],
+        form,
+        '试着把模型转到侧面。判断分子形状时看中心原子和相连的原子，不把孤电子对当作一个原子。',
+        '分子形状'
+      )
+    return {
+      ...box,
+      step: '成键方向与孤电子对',
+      question: `${model.name} 中心的 ${center} 周围有几个电子域？旋转到侧面再判断。`,
+      tools: join(box.tools, c.choose('layers', ['只看原子', '查中心孤电子对'], 0, true)),
+      inputs: ins,
+      caption: show
+        ? pairs.length
+          ? '一组紫色双点代表一对孤电子，位置仅示取向。'
+          : '中心原子没有孤电子对。'
+        : '双键沿同一方向，转动时注意被挡住的原子。',
+      hint: '先数与中心原子相连的原子，再检查中心原子的孤电子对。电子域数影响空间排布。',
+      explain: `${center} 周围共有 ${bonds + pairs.length} 个电子域，其中 ${pairs.length} 对是孤电子对。只保留各原子的位置，${model.name} 呈${shape}。`,
+      next: nextCase(c, cases),
+    }
+  })
+  function alkene(side = 0) {
+    const alt = side < 0 ? -1 : 1
+    return {
+      name: !side ? '乙烯' : (side === 1 ? '顺' : '反') + '-1,2-二氯乙烯',
+      points: [
+        ['C', -0.66, 0, 0],
+        ['C', 0.66, 0, 0],
+        [side ? 'Cl' : 'H', -1.27, -1, 0],
+        ['H', -1.27, 1, 0, 10],
+        [side ? 'Cl' : 'H', 1.27, -alt, 0],
+        ['H', 1.27, alt, 0, 10],
+      ],
+      links: [
+        [0, 1, 2],
+        [0, 2],
+        [0, 3],
+        [1, 4],
+        [1, 5],
+      ],
+    }
+  }
+  const acetylene = () => ({
+    name: '乙炔',
+    points: [
+      ['C', -0.6, 0, 0],
+      ['C', 0.6, 0, 0],
+      ['H', -1.65, 0, 0, 10],
+      ['H', 1.65, 0, 0, 10],
+    ],
+    links: [
+      [0, 1, 3],
+      [0, 2],
+      [1, 3],
+    ],
+  })
+  install('C14-2 C04-3', '拆开分子里的共用电子对', (c) => {
+    const peroxide = {
+      name: 'H₂O₂',
+      points: [
+        ['O', -0.72, 0, 0],
+        ['O', 0.72, 0, 0],
+        ['H', -0.97, 0.92, 0, 10],
+        ['H', 0.97, -0.33, 0.86, 10],
+      ],
+      links: [
+        [0, 1],
+        [0, 2],
+        [1, 3],
+      ],
+    }
+    const hc = {
+      name: 'HCN',
+      points: [
+        ['H', -1.1, 0, 0, 10],
+        ['C', 0, 0, 0],
+        ['N', 1.15, 0, 0],
+      ],
+      links: [
+        [0, 1],
+        [1, 2, 3],
+      ],
+    }
+    const basic = c.id === 'C04-3',
+      cases = basic ? [peroxide, alkene(), star('CH₄', 'C', 'H', tetra)] : [hc, acetylene(), alkene()]
+    const model = cycle(c, cases)
+    const total = model.links.reduce((a, v) => a + (v[2] || 1), 0),
+      n = model.links.length
+    const picked = c.value('mark', 2)
+    const box = rotator(c, {
+      ...model,
+      active: (i) =>
+        !picked ||
+        model.links.some(([a, b, v = 1]) => (a === i || b === i) && (picked === 1 ? v === 1 : v > 1)),
+    })
+    return {
+      ...box,
+      step: '共价键计数',
+      question: `转动 ${model.name}，区分相连的原子对数和共用电子对数。`,
+      tools: join(box.tools, c.choose('mark', ['全部', '单键两端', '多重键两端'], 0, true)),
+      caption: '亮色球标记所选键两端的原子。多根平行线表示键级，未画出轨道形状。',
+      inputs: basic
+        ? spinner(
+            c,
+            'single',
+            '单键数',
+            model.links.filter((v) => !v[2]).length,
+            7,
+            '找只有一条连接线的原子对，别漏看氢。'
+          ) +
+          spinner(
+            c,
+            'shared',
+            '共用电子对总数',
+            total,
+            9,
+            '双键含两对共用电子，单键含一对。未成键的孤电子对不计入。'
+          )
+        : spinner(c, 'sigma', 'σ 键数', n, 7, '每对成键原子之间都有一根 σ 键，即使两者之间形成三键。') +
+          spinner(c, 'pi', 'π 键数', total - n, 6, '先从每个多重键中扣掉一根 σ 键，剩下的才是 π 键。'),
+      hint: '转到正视图。先沿每一对相连的原子走一遍，再数哪些位置还有额外的平行线。',
+      explain: `${model.name} 中有 ${n} 对直接相连的原子，共用 ${total} 对电子。${basic ? '单键、双键分别按一对、两对计。' : '其中 ' + n + ' 根 σ 键，' + (total - n) + ' 根 π 键。'}`,
+      next: nextCase(c, cases),
+    }
+  })
+  install('C14-3 C17-2', '翻转视角，辨认双键两侧', (c) => {
+    const pol = c.id === 'C14-3',
+      cis = c.variant !== 1,
+      model = alkene(cis ? 1 : -1)
+    const focus = c.value('mark', 1)
+    const box = rotator(c, {
+      ...model,
+      name: '1,2-二氯乙烯',
+      active: (i) => !focus || [0, 1, 2, 4].includes(i),
+    })
+    return {
+      ...box,
+      step: pol ? '键偶极与分子极性' : '烯烃顺反异构',
+      question: '旋转整个分子，能让两个氯原子从双键的同侧变到异侧吗？',
+      tools: join(box.tools, c.choose('mark', ['看全部', '突出碳和氯'], 0, true)),
+      caption: '1,2-二氯乙烯。转动的是视角，原子之间的相对位置不变。',
+      inputs:
+        c.answer(
+          'side',
+          '两个氯相对双键轴位于',
+          ['同侧', '异侧'],
+          cis ? 0 : 1,
+          '沿着双键想象一条分界线。若从侧面看不清，可转回正视。',
+          '顺反位置'
+        ) +
+        (pol
+          ? c.answer(
+              'polar',
+              '该分子是',
+              ['极性分子', '非极性分子'],
+              cis ? 0 : 1,
+              '对照两根 C—Cl 键的方向。只有整体键偶极矢量和为零，才是非极性分子。',
+              '分子极性'
+            )
+          : c.answer(
+              'rotate',
+              '变为另一构型需要',
+              ['整体旋转', '改变双键的成键状态'],
+              1,
+              '整体旋转保留相对位置，碳碳双键不能像碳碳单键那样自由旋转。',
+              '双键旋转受限'
+            )),
+      hint: '先把两个氯都突出，再看碳碳双键轴是否将两个氯分开。',
+      explain:
+        (cis
+          ? '同侧为顺式，键偶极不能完全抵消，分子有极性。'
+          : '异侧为反式，分子有对称中心，键偶极相互抵消。') + '转动视角不会改变构型。',
+      next: ['换另一种构型', cis ? 1 : 0],
+    }
+  })
+
+  // Every conventional cube is assembled from integer triples in half-edge
+  // units. k nonzero coordinates means 2^k cells share that boundary site.
+  function cubic(c, name, sites, legend) {
+    const points = [],
+      links = [],
+      counts = [0, 0, 0, 0],
+      totals = {}
+    for (const x of [-1, 0, 1])
+      for (const y of [-1, 0, 1])
+        for (const z of [-1, 0, 1]) {
+          const q = x * x + y * y + z * z,
+            atom = sites[q]
+          if (!atom) continue
+          const j = points.length
+          if (q === 3)
+            points.forEach(([, u, v, w, , n], i) => {
+              if (n === 3 && (x - u) ** 2 + (y - v) ** 2 + (z - w) ** 2 === 4) links.push([i, j, 0])
+            })
+          totals[atom] = (totals[atom] || 0) + 1 / 2 ** q
+          counts[q]++
+          points.push([atom, x, y, z, 11, q])
+        }
+    const kind = c.value('kind', 4),
+      near = c.value('nearest', 1)
+    if (near && c.id === 'C15-4') {
+      const center = points.findIndex((v) => !v[5]),
+        base = points.findIndex((v) => v[5] === 3)
+      if (center >= 0)
+        points.forEach((v, i) => {
+          if (v[5] === 3) links.push([center, i, -2])
+        })
+      else
+        points.forEach(([, x, y, z, , n], i) => {
+          if (n === 1 && x + y + z === -1) links.push([base, i, -2])
+        })
+    }
+    const box = rotator(c, {
+      name,
+      points,
+      links,
+      legend,
+      active: (i) => !kind || points[i][5] === 4 - kind,
+      k: 53,
+    })
+    const selector = c.choose('kind', ['全部', '顶点', '棱心', '面心', '体心'], 0, true)
+    const known = kind
+      ? '亮起 ' + counts[4 - kind] + ' 个' + ['', '顶点', '棱心', '面心', '体心'][kind] + '位置。'
+      : '分层看位点，转动后检查背面。'
+    return { ...box, tools: join(box.tools, selector), known, totals }
+  }
+  install('C15-2', '转动晶胞，分层均摊', (c) => {
+    const cases = [
+      ['面心立方铜', [null, 'Cu', null, 'Cu'], 'Cu', 2, 4],
+      ['氯化钠', ['Na', 'Cl', 'Na', 'Cl'], 'Na', 4, 4],
+      ['氯化铯', ['Cs', null, null, 'Cl'], 'Cl', 8, 1],
+    ]
+    const [title, sites, atom, share, total] = cycle(c, cases)
+    const box = cubic(c, title, sites),
+      spot = { 2: '面心', 4: '棱心', 8: '顶点' }[share]
+    return {
+      ...box,
+      step: '晶胞位置均摊',
+      question: `${title}的这个常规晶胞里，${atom} 实际分到几份？`,
+      inputs:
+        c.answer(
+          'den',
+          spot + '粒子由几个晶胞共享？',
+          ['1', '2', '4', '8'],
+          Math.log2(share),
+          '数一数有几个坐标在边界上。每多一个边界方向，就多一倍相邻晶胞。',
+          '晶胞共享数'
+        ) +
+        spinner(
+          c,
+          'total',
+          atom + ' 折合粒子数',
+          total,
+          10,
+          '先将每类位点的数目除以共享数，再将同一元素的贡献相加。体心全归本晶胞。'
+        ),
+      caption: box.known + '方框表示晶胞边界，连线不表示化学键。',
+      hint: '想象沿每个方向把相同晶胞紧贴着铺开。顶点落在三组边界上，棱心落在两组，面心落在一组。',
+      explain:
+        atom === 'Na'
+          ? 'Na⁺ 占棱心和体心，12÷4＋1＝4。Cl⁻ 位于顶点与面心，8÷8＋6÷2 也等于 4。'
+          : atom === 'Cu'
+            ? '顶点 8÷8＝1，面心 6÷2＝3，合计 4 个铜原子。'
+            : '顶点 8 个 Cl⁻ 共贡献 1 个，体心 1 个 Cs⁺ 完全属于本晶胞，数目比为 1∶1。',
+      next: nextCase(c, cases, '换一种晶胞'),
+    }
+  })
+  install('C15-3', '从晶胞模型推算密度', (c) => {
+    const fe = c.variant === 1,
+      a = fe ? 286 : 361,
+      M = fe ? 56 : 64,
+      n = fe ? 2 : 4,
+      el = fe ? 'Fe' : 'Cu'
+    const title = fe ? '体心立方铁' : '面心立方铜',
+      box = cubic(c, title, fe ? ['Fe', null, null, 'Fe'] : [null, 'Cu', null, 'Cu'])
+    const u = c.value('total', 8),
+      exp = c.value('exp', 2, -1)
+    const density = (k) => (k * M) / (6.02e23 * (a * 1e-10) ** 3)
+    return {
+      ...box,
+      question: `${title}的边长为 ${a} pm。一个晶胞的质量和体积怎样配对？`,
+      step: '晶胞密度',
+      caption: box.known + `${el} 的摩尔质量取 ${M} g/mol。`,
+      figure:
+        box.figure +
+        numbers(
+          ['边长', a + ' pm'],
+          [
+            '按你的均摊数和单位换算',
+            exp === 1
+              ? density(u).toFixed(2) + ' g/cm³'
+              : exp < 0
+                ? '待换算'
+                : (density(u) * [1e6, 1, 1e-9][exp]).toExponential(2) + ' g/cm³',
+          ]
+        ),
+      inputs:
+        spinner(c, 'total', '晶胞内原子数', n, 8, '角上的八个粒子共贡献一个。再看体心或面心各占多少份。') +
+        c.answer(
+          'exp',
+          '1 pm 换成 cm 是',
+          ['10⁻¹² cm', '10⁻¹⁰ cm', '10⁻⁷ cm'],
+          1,
+          '皮米是 10⁻¹² 米。1 米等于 100 厘米，长度单位换好后还要把整个边长立方。',
+          '晶胞长度单位'
+        ),
+      hint: raw`单胞质量为 $nM/N_\mathrm A$，体积为 $a^3$。用克和厘米作单位，检查密度的数量级。`,
+      explain: `单胞中有 ${n} 个原子。单胞质量为 ${n}×${M}÷(6.02×10²³) g，除以 (${a}×10⁻¹⁰ cm)³，密度约 ${density(n).toFixed(2)} g/cm³。`,
+      next: [fe ? '换成面心立方铜' : '换成体心立方铁', fe ? 0 : 1],
+    }
+  })
+  install('C15-4', '在晶胞里找最近邻', (c) => {
+    const bcc = c.variant !== 1,
+      box = cubic(
+        c,
+        bcc ? '体心立方铁' : '面心立方铜',
+        bcc ? ['Fe', null, null, 'Fe'] : [null, 'Cu', null, 'Cu']
+      )
+    const target = bcc ? '体心' : '同一顶点',
+      show = c.value('nearest', 1)
+    return {
+      ...box,
+      question: `从${target}出发，找出本晶胞内的最近邻，再确定相切方向。`,
+      step: '相切与最近邻',
+      tools: join(
+        box.tools,
+        c.control(
+          'bond',
+          show ? '隐藏近邻线' : '标出胞内最近邻',
+          () => {
+            c.d.nearest = 1 - show
+          },
+          { on: !!show, quiet: true }
+        )
+      ),
+      caption: (bcc ? '体心立方铁。' : '面心立方铜。') + box.known + '图中球半径已缩小。',
+      inputs:
+        spinner(
+          c,
+          'local',
+          '本晶胞内最近邻数',
+          bcc ? 8 : 3,
+          12,
+          bcc ? '从体心到八个顶点的距离相同。' : '只看同一个顶点所在的三个面。相邻晶胞中的近邻这一步先不计。'
+        ) +
+        c.answer(
+          'contact',
+          '硬球相切沿哪条直线？',
+          ['棱', '面对角线', '体对角线'],
+          bcc ? 2 : 1,
+          '先连接等距最近邻，再把连线延长，看看它穿过哪个位置。',
+          '相切方向'
+        ),
+      hint: '相切方向上的相邻两个原子中心距等于 2r。从一个顶点经过图中间的原子中心到对面顶点，共跨四个半径。',
+      explain: bcc
+        ? raw`体心共有 8 个等距顶点作近邻，沿体对角线相切，$\sqrt3\,a=4r$。`
+        : raw`一个顶点在本胞内有 3 个相邻面心，考虑空间中全部晶胞时有 12 个最近邻。沿面对角线相切，$\sqrt2\,a=4r$。`,
+      next: [bcc ? '改看面心立方' : '改看体心立方', bcc ? 1 : 0],
+    }
+  })
+  install('C26-1', '让缺氧晶体恢复电中性', (c) => {
+    const more = c.variant === 1,
+      loss = more ? 2 : 1,
+      A = 30 - loss
+    const box = cubic(
+      c,
+      '钙钛矿理想位点',
+      ['Fe', 'O', null, 'La'],
+      [
+        ['La', 'La³⁺'],
+        ['Fe', '铁'],
+        ['O', '氧位点'],
+      ]
+    )
+    const want = c.value('reduced', 10),
+      q = 60 - want - 2 * A
+    return {
+      ...box,
+      step: '氧空位与电荷补偿',
+      question: `把 10 个 LaFeO₃ 晶胞放在一起，少 ${loss} 个 O²⁻。若仅靠铁变价补偿，多少个铁应变为二价？`,
+      caption: box.known + '图示无缺陷的理想位点，稀疏空位按 10 个晶胞的总量统计。',
+      figure:
+        box.figure +
+        numbers(
+          ['现有氧', A + ' 个'],
+          ['按你的分配，净电荷', q ? (q > 0 ? '＋' : '−') + Math.abs(q) + 'e' : '0']
+        ),
+      inputs:
+        spinner(c, 'oxygen', '原单胞的氧原子数', 3, 6, '面心氧各占一半，共有 6 个面。') +
+        spinner(
+          c,
+          'reduced',
+          '10 胞中二价铁数',
+          loss * 2,
+          10,
+          '每缺一个氧离子就少了两个单位的负电荷。一个铁由三价变二价，正电荷只减少一个单位。'
+        ),
+      hint: '未缺氧时铁全为三价。把每一份正负电荷都按 10 个晶胞的总量相加，检查结果是否为零。',
+      explain: `原来 10 个晶胞有 30 个氧离子。移去 ${loss} 个 O²⁻ 需要 ${2 * loss} 个 Fe³⁺ 降为 Fe²⁺，平均铁价态为＋${(3 - 0.2 * loss).toFixed(1)}。`,
+      next: [more ? '减少一个空位' : '再增加一个空位', more ? 0 : 1],
+    }
+  })
+  install('C15-1', '沿晶格追踪共享的氧', (c) => {
+    const silicon = c.variant === 0
+    const model = star(
+      silicon ? '二氧化硅局部网络' : '金刚石局部网络',
+      silicon ? 'Si' : 'C',
+      silicon ? 'O' : 'C',
+      tetra
+    )
+    if (silicon)
+      tetra.forEach(([x, y, z], j) => {
+        const coords = [x, y, z].map((v, i) => v * (i === j % 3 ? 1 : 2.25))
+        model.links.push([j + 1, model.points.length])
+        model.points.push(['Si', ...coords, 12])
+      })
+    const box = rotator(c, model)
+    return {
+      ...box,
+      step: '共价晶体局部均摊',
+      question: silicon
+        ? '每个硅周围有四个氧，为什么组成仍然是 SiO₂？'
+        : '金刚石中，每摩尔碳原子对应几摩尔碳碳键？',
+      caption: '看中心原子的完整近邻。只画局部连接，外层键已截断，桥角不按比例。',
+      inputs:
+        spinner(c, 'adj', '中心原子的近邻数', 4, 6, '转动到斜着看，数清中心原子直接连出的四条线。') +
+        spinner(
+          c,
+          'share',
+          silicon ? '每个氧连几个硅' : '每根键由几个碳共享',
+          2,
+          4,
+          '沿连接线向两端追踪，相邻的两个中心都会数到同一份。'
+        ) +
+        spinner(
+          c,
+          'n',
+          silicon ? '每个硅折合氧数' : '每个碳折合键数',
+          2,
+          5,
+          '把每个中心直接连出的数目除以共享数。'
+        ),
+      hint: '从中心向各方向数一次，再回头看相邻中心是否也会把同一个氧或同一根键计入。',
+      explain: silicon
+        ? '每个硅周围有四个氧，每个桥氧由两个硅共享，氧与硅的原子数之比为 2∶1。'
+        : '一个碳连出四根键，每根被两个碳共享。1 mol 碳原子对应 2 mol 碳碳键。',
+      next: [silicon ? '换成金刚石' : '换成二氧化硅', silicon ? 1 : 0],
+    }
+  })
+  install('C15-5', '绕中心离子数配位原子', (c) => {
+    const count = c.variant === 1,
+      model = star('钴配合物内界', 'Co', 'N', axis)
+    if (count)
+      for (const [i, j] of [
+        [0, 2],
+        [1, 4],
+        [3, 5],
+      ]) {
+        const a = model.points.length
+        model.points.push(
+          ['C', ...axis[i].map((u, k) => 1.22 * u + 0.69 * axis[j][k]), 9],
+          ['C', ...axis[j].map((u, k) => 1.22 * u + 0.69 * axis[i][k]), 9]
+        )
+        model.links.push([i + 1, a], [a, a + 1], [a + 1, j + 1])
+      }
+    const box = rotator(c, model)
+    return {
+      ...box,
+      question: count
+        ? '每个乙二胺用两个氮与钴配位。六根配位键对应几个配体？'
+        : '六个氨分子围绕一个钴离子。若改用双齿配体，配位数一定改变吗？',
+      caption: count
+        ? '省略氢。用 N—C—C—N 的连接关系辨认每个乙二胺，环的形状仅作示意。'
+        : '仅显示 [Co(NH₃)₆]³⁺ 中心和供体原子，省略氢。',
+      inputs:
+        spinner(c, 'coord', '钴的配位数', 6, 8, '数与中心钴直接相连的氮原子，转到斜侧看背后。') +
+        spinner(
+          c,
+          'lig',
+          '配体个数',
+          count ? 3 : 6,
+          8,
+          count
+            ? '两颗氮球若由同一条碳链连接，就属于同一个配体。'
+            : '每个氨分子用一个氮原子的孤电子对参与配位。'
+        ),
+      step: '配位数与配体数',
+      hint: '配位数数的是直接配位的原子。一个配体可以贡献多个配位原子。',
+      explain: '配位数都为 6。单齿氨配体需 6 个，双齿乙二胺配体只需 3 个。',
+      next: [count ? '换成氨' : '换成乙二胺', count ? 0 : 1],
+    }
+  })
+
+  // Illustrative elementary gas reaction A ⇌ 2B. The kinetic model gives
+  // dB/dt=k+(S-B)-2k-B², with S=2[A]+[B]. Integrate exactly between jumps.
+  const edits = [
+    ['压至 0.50 L', 0.5],
+    ['拉至 2.0 L', 2],
+    ['恒容加 A', 1, 0.5],
+    ['恒容加 B', 1, 0, 0.5],
+    ['恒容升温', 1, 0, 0, 1, 1.5],
+    ['加催化剂', 1, 0, 0, 0.5, 3],
+    ['恒容加惰气', 1],
+    ['恒压加惰气', 2],
+  ]
+  function kinetics(change) {
+    const [what, V, da = 0, db = 0, K = 0.5, k = 1] = edits[change],
+      a = (0.5 + da) / V,
+      b = (0.5 + db) / V
+    const S = 2 * a + b,
+      R = Math.sqrt(K * K + 8 * K * S),
+      B = (2 * K * S) / (R + K),
+      A = (S - B) / 2
+    const diff = (b * b) / a - K,
+      sign = Math.abs(diff) < 1e-8 ? 0 : diff < 0 ? 1 : -1
+    const at = (time) => {
+      const r = ((b - B) / (b + (R + K) / 4)) * Math.exp(-k * R * time)
+      const x = (B + (r * (R + K)) / 4) / (1 - r)
+      return [(S - x) / 2, x]
+    }
+    return { what, V, da, db, K, k, a, b, A, B, Q: (b * b) / a, sign, at }
+  }
+  function curves(m, stage, rates) {
+    const { a, b, k, K, at, A, B } = m
+    const both = ([x, y]) => (rates ? [K * k * x, k * y * y] : [x, y])
+    const colors = [blue, brick],
+      start = rates ? 0.25 : 0.5
+    const current = stage === 0 ? [start, start] : both(stage === 1 ? [a, b] : stage === 2 ? at(0.5) : [A, B])
+    const hi = Math.max(0.65, ...both([a, b]), ...both([A, B])) * 1.14
+    const y = (v) => num(178 - (119 * v) / hi),
+      X = [70, 104, 162, 318][stage]
+    const tracks = map(colors, (h, j) => {
+      const right = stage === 3 ? 214 : stage === 2 ? 58 : 0
+      const track = stage
+        ? `M104 ${y(both([a, b])[j])}` +
+          many(right / 2, (i) => `L${106 + 2 * i} ${y(both(at((1.5 * (i + 1)) / (115 - i)))[j])}`).join('')
+        : ''
+      return (
+        dash(39, y(start), 104, y(start), h, 2.2, j ? '4 6' : '10 0') +
+        (stage
+          ? dash(104, y(start), 104, y(both([a, b])[j]), h, 1.4) +
+            p(track, h, 2.3, 'none', j ? '6 4' : 'none')
+          : '') +
+        o(X, y(current[j]), j ? 3.1 : 5.1, j ? h : white, h, 2)
+      )
+    })
+    return svg(
+      '蓝色实线和红色虚线分别表示' +
+        (rates ? '正、逆反应速率' : 'A、B 浓度') +
+        '，原平衡至' +
+        ['原平衡', '条件刚改变', '反应中', '新平衡'][stage],
+      t(12, 19, rates ? '反应速率／(mol·L⁻¹·s⁻¹)' : '浓度／(mol·L⁻¹)', ink, 14, 'start') +
+        map(
+          colors,
+          (col, i) =>
+            p(`M${203 + 80 * i} 16h22`, col, 2.5, 'none', i ? '5 3' : 'none') +
+            t(250 + 80 * i, 21, (rates ? ['正向', '逆向'] : ['A', 'B'])[i], col, 14)
+        ) +
+        arrow(37, 178, 37, 41, edge) +
+        arrow(37, 178, 346, 178, edge) +
+        t(22, 182, '0', edge, 13) +
+        t(18, y(start) + 5, start.toFixed(2), edge, 13) +
+        dash(104, 50, 104, 178, gray, 1.2) +
+        t(104, 43, '改变条件', edge, 13) +
+        tracks +
+        t(64, 201, '原平衡', edge, 13) +
+        t(165, 201, '反应中', edge, 13) +
+        t(301, 201, '时间趋长', edge, 13),
+      214
+    )
+  }
+  function shift(c) {
+    const is = c.id,
+      rate = is === 'C06-3',
+      speed = is === 'C10-1',
+      gas = is === 'C10-3',
+      temp = is === 'C10-4',
+      advanced = is === 'C26-2'
+    const changes = rate
+      ? [5, 0, 2]
+      : speed
+        ? [2, 3, 0]
+        : gas
+          ? [6, 7, 0, 1]
+          : temp
+            ? [4, 5]
+            : advanced
+              ? [0, 2, 3, 1]
+              : [0, 1, 2, 3]
+    const i = changes[c.value('edit', changes.length - 1)],
+      m = kinetics(i),
+      s = c.value('at', 3)
+    const { a, b, A, B, Q, K, V, k, sign } = m,
+      rates = c.value('graph', 1, +rate)
+    const [x, y] = s === 0 ? [0.5, 0.5] : s === 1 ? [a, b] : s === 2 ? m.at(0.5) : [A, B]
+    const answerSign = sign > 0 ? 0 : sign < 0 ? 1 : 2
+    const ratio = sign > 0 ? 0 : sign < 0 ? 2 : 1
+    const times = ['原平衡', '刚改变', '反应中', '新平衡']
+    const shown = rates
+      ? numbers(
+          ['正向', ((s ? K * k : 0.5) * x).toFixed(3)],
+          ['逆向', ((s ? k : 1) * y * y).toFixed(3)],
+          ['体积', (s ? V : 1) + ' L']
+        )
+      : numbers(['c(A)', x.toFixed(3)], ['c(B)', y.toFixed(3)], ['体积', (s ? V : 1) + ' L'])
+    const arrowTask = () =>
+      c.answer(
+        'move',
+        '条件改变后，净反应方向如何？',
+        ['正向', '逆向', '不移动'],
+        answerSign,
+        '只看刚改变的一刻。反应商比新平衡常数小则正向，大则逆向，相等就不移动。',
+        '平衡移动'
+      )
+    // Check the first inference shown, then the remaining comparison.
+    let inputs, why
+    if (speed) {
+      inputs =
+        arrowTask() +
+        spinner(
+          c,
+          'ratio',
+          'B 的浓度变化速率是 A 的几倍',
+          2,
+          4,
+          '同一时间内，每转化一份 A 就有两份 B 同时生成或消耗。不要把扰动瞬间的跳变量算进反应。'
+        )
+      why = '取条件刚改变到 0.5 s 的同一段时间。两条线的浓度改变量绝对值之比为 1∶2，除以同一时间后仍为 1∶2。'
+    } else if (rate) {
+      inputs =
+        arrowTask() +
+        c.answer(
+          'flux',
+          '新平衡时的正、逆反应速率',
+          ['都等于零', '相等且非零', '不相等'],
+          1,
+          '两条浓度线水平，说明净变化率为零。换到速率图，看看两条线停在零线上方还是零线上。',
+          '动态平衡'
+        )
+      why = '可逆反应达到平衡时，正、逆反应速率相等且非零。催化剂能使两者同时增大，平衡组成不变。'
+    } else if (temp) {
+      inputs =
+        c.answer(
+          'kt',
+          '与原平衡相比，K 怎样变？',
+          ['变大', '变小', '不变'],
+          i === 4 ? 0 : 2,
+          '正向吸热，升温时 K 增大。催化剂同时改变正逆反应速率常数，不改变它们的比。',
+          '温度与平衡常数'
+        ) + arrowTask()
+      why =
+        i === 4
+          ? '升温后 K 变大，原来的 Q 小于新 K，反应正向进行，B 的平衡浓度升高。'
+          : '催化剂加快正、逆反应，K 不变。这个体系原本已经平衡，所以浓度不再改变。'
+    } else if (gas) {
+      inputs =
+        c.answer(
+          'instant',
+          '刚改变时 c(B) 与原来相比',
+          ['变大', '变小', '不变'],
+          V < 1 ? 0 : V > 1 ? 1 : 2,
+          '瞬间 B 的量不变。看容器体积是否改变，恒压加入惰性气体时题设体积增大。',
+          '体积与浓度'
+        ) + arrowTask()
+      why =
+        '对反应物和产物都没有加料。浓度同时变为原来的 1/V 倍，反应商也变为原来的 1/V 倍，这里 V 用升的数值。'
+    } else if (advanced) {
+      inputs =
+        arrowTask() +
+        c.answer(
+          'nB',
+          '再平衡时，B 比刚改变时',
+          ['增加', '减少', '相同'],
+          answerSign,
+          '反应进行阶段体积固定。先区分瞬间变化和随后的反应，再用变化量检查方向。',
+          '分段分析'
+        ) +
+        c.answer(
+          'back',
+          '计算净反应量时要扣除哪一项？',
+          ['初始 B', '刚改变后的 B', '无需扣除'],
+          1,
+          '体积跳变或直接加料会改变浓度。用反应前后两次 B 的物质的量作差，基准必须取改变条件后的瞬间。',
+          '反应量的起点'
+        )
+      why = `用改变后的体积 ${V} L 乘 B 的浓度变化，得净变化量 ${((B - b) * V).toFixed(3)} mol。A 的净变化量是它的负二分之一。`
+    } else {
+      inputs =
+        c.answer(
+          'quotient',
+          '刚改变时比较 Q 和 K',
+          ['Q ＜ K', 'Q ＝ K', 'Q ＞ K'],
+          ratio,
+          'Q 用改变后、反应前的浓度。B 的浓度要平方，A 的浓度只取一次。',
+          '瞬时反应商'
+        ) + arrowTask()
+      why = `刚改变时 Q＝${b.toFixed(2)}²÷${a.toFixed(2)}＝${Q.toFixed(3)}。当 Q 回到 ${K} 时，正、逆反应速率相等。`
+    }
+    const note = [
+      '只压缩容器',
+      '只扩大容器',
+      '加入 0.50 mol A',
+      '加入 0.50 mol B',
+      '正向吸热，升温后 K＝1.00',
+      '正、逆速率常数均乘 3',
+      '体积不变',
+      '保持总压，体积增至 2.0 L',
+    ][i]
+    return {
+      question: raw`$\ce{A(g) <=> 2B(g)}$ 已平衡。${note}，哪些量会发生变化？`,
+      figure: curves(m, s, rates) + shown,
+      tools: join(c.choose('at', times, 0, true), c.choose('graph', ['浓度曲线', '正逆速率'], +rate, true)),
+      caption: `初始 1.0 L，A、B 各 0.50 mol，K＝0.50。${s === 2 ? '当前为改变后 0.5 s。' : ''}时间轴后段压缩，按理想气体和基元反应模型。`,
+      inputs:
+        called(
+          '改变一个条件',
+          c.choose(
+            'edit',
+            changes.map((j) => edits[j][0]),
+            0
+          )
+        ) + inputs,
+      hint: raw`先点「刚改变」，把此刻的浓度代入 $Q=c^2(\mathrm B)/c(\mathrm A)$。再看新平衡，比较正、逆反应速率。`,
+      explain: why,
+      step: speed ? '浓度变化与速率' : temp ? '温度和催化剂' : '扰动与平衡',
+      foot: '本模型中 v正＝k正·c(A)，v逆＝k逆·c²(B)。',
+    }
+  }
+  install('C06-3 C10-1 C10-2 C10-3 C10-4 C26-2', '改变条件，回放平衡曲线', shift)
+
+  // Weak acid mass balance and electroneutrality, including water. Ideal
+  // concentrations at 25 °C; log-space bisection avoids jumps at equivalence.
+  function acid(total, sodium = 0) {
+    let lo = 0,
+      hi = 14
+    const Ka = 1.8e-5,
+      Kw = 1e-14
+    for (let i = 0; i < 55; i++) {
+      const m = (lo + hi) / 2,
+        h = 10 ** -m
+      if (h + sodium - Kw / h - (total * Ka) / (Ka + h) > 0) lo = m
+      else hi = m
+    }
+    const h = 10 ** -lo
+    return { pH: lo, h, alpha: Ka / (Ka + h) }
+  }
+  const scientific = (n) => {
+    if (!n) return '0'
+    const k = Math.floor(Math.log10(Math.abs(n)))
+    const power = String(k)
+      .split('')
+      .map((d) => (d === '-' ? '⁻' : '⁰¹²³⁴⁵⁶⁷⁸⁹'[+d]))
+      .join('')
+    return (n / 10 ** k).toPrecision(3) + '×10' + power
+  }
+  install('C11-1', '稀释醋酸，分开看电离度和浓度', (c) => {
+    const v = c.value('dil', 3, 0),
+      fold = [1, 2, 5, 10][v],
+      M = 0.1 / fold
+    const { pH, h, alpha } = acid(M),
+      initial = acid(0.1)
+    const beaker = (x, z, msg) =>
+      vessel(x, 173, 118, 146, 0.084 * z, 'water', '', false) +
+      rep(30, (i) => ball(x - 45 + (i % 10) * 10, 166 - Math.floor(i / 10) * 3 * z, 3.8, 'slate')) +
+      t(x, 196, msg, ink, 14)
+    c.check('改变体积', fold > 1, '先把同一份醋酸溶液加水稀释，再比较两个读数。')
+    return {
+      question: '加水后，更多醋酸分子变成离子，为什么溶液反而没那么酸？',
+      figure:
+        svg(
+          '稀释前后的醋酸溶液，相同容器，示意体积比。',
+          beaker(88, 1, '原液') +
+            beaker(271, fold, '原体积的 ' + fold + ' 倍') +
+            arrow(156, 101, 202, 101, blue) +
+            t(180, 85, '加水', blue)
+        ) +
+        numbers(
+          ['电离度', (100 * alpha).toFixed(2) + '%'],
+          ['c(H⁺) / mol·L⁻¹', scientific(h)],
+          ['pH', pH.toFixed(2)]
+        ),
+      tools: c.choose('dil', ['原液', '2 倍', '5 倍', '10 倍'], 0),
+      caption:
+        '原液 0.10 mol/L。球只示意总的含碳粒子，读数用物料和电荷守恒求得。25 ℃，醋酸的电离常数取 1.8×10⁻⁵。',
+      inputs:
+        called(
+          '与原液比较',
+          numbers(['原液电离度', (100 * initial.alpha).toFixed(2) + '%'], ['原 c(H⁺)', scientific(initial.h)])
+        ) +
+        c.answer(
+          'alpha',
+          '电离度',
+          ['增大', '减小', '不变'],
+          0,
+          '电离度是已经电离的醋酸占原有醋酸的比例。稀释让电离平衡向生成离子的一侧移动。'
+        ) +
+        c.answer(
+          'hydrogen',
+          '氢离子浓度',
+          ['增大', '减小', '不变'],
+          1,
+          '电离出的离子增多，但它们分布在更大的体积里。比较体积增长倍数和电离度增长倍数。'
+        ),
+      step: '稀释与电离',
+      hint: '电离度看比例，浓度要除以溶液体积。先读电离度，再读氢离子浓度。',
+      explain: `稀释到原体积的 ${fold} 倍，电离度只变为原来的 ${(alpha / initial.alpha).toFixed(2)} 倍，氢离子浓度下降，pH 升高。`,
+    }
+  })
+  install('C11-2', '调整盐溶液，寻找水解方向', (c) => {
+    const sodium = c.variant === 0,
+      v = c.value('dil', 2),
+      M = [0.1, 0.01, 0.001][v],
+      h = acid(M, M)
+    const pH = sodium ? h.pH : 14 - h.pH
+    const sh = c.value('path', 2, -1),
+      sym = sodium ? 'CH₃COO⁻' : 'NH₄⁺',
+      what = sodium ? '醋酸钠' : '氯化铵'
+    return {
+      question: what + '溶液中，谁会与水发生明显的质子转移？',
+      figure: svg(
+        what + '溶液的 pH 标尺。',
+        vessel(74, 175, 113, 142, 0.79, 'water', '', false) +
+          tag(74, 102, sym, blue, 14, 95) +
+          tag(74, 146, sodium ? 'Na⁺' : 'Cl⁻', edge) +
+          l(160, 126, 337, 126, edge, 2) +
+          rep(15, (i) => l(160 + i * 12.6, 126, 160 + i * 12.6, i === 7 ? 136 : 132, edge, 1.5)) +
+          t(248, 157, '7', ink) +
+          t(176, 157, '酸性', brick) +
+          t(318, 157, '碱性', blue) +
+          arrow(160 + 12.6 * pH, 92, 160 + 12.6 * pH, 126, pine) +
+          t(247, 76, 'pH  ' + pH.toFixed(2), pine, 17) +
+          t(75, 199, what, ink)
+      ),
+      tools: c.choose('dil', ['0.1 mol/L', '0.01 mol/L', '0.001 mol/L'], 0),
+      caption: '按 25 ℃ 的稀溶液模型。醋酸的电离常数与一水合氨的电离常数均取 1.8×10⁻⁵。',
+      inputs:
+        c.answer(
+          'who',
+          '主要水解的离子',
+          sodium ? ['Na⁺', 'CH₃COO⁻'] : ['NH₄⁺', 'Cl⁻'],
+          sodium ? 1 : 0,
+          '先找能形成弱电解质的离子。强酸的酸根和强碱的阳离子在这里水解很弱。'
+        ) +
+        c.answer(
+          'path',
+          sym + ' 的质子转移',
+          ['从水得到 H⁺', '把 H⁺ 给水', '没有水解'],
+          sodium ? 0 : 1,
+          '水失去质子变成 OH⁻，水得到质子变成 H₃O⁺。把这件事与 pH 读数对照。'
+        ) +
+        (sh < 0
+          ? ''
+          : called('你的路径', sh === 0 ? sym + ' ← H⁺ ← H₂O' : sh === 1 ? sym + ' → H⁺ → H₂O' : '无转移')),
+      hint: '先判断 pH 在 7 的哪一侧，再沿质子转移的方向反推离子作用。',
+      explain: sodium
+        ? '醋酸根从水中得到质子，生成醋酸和 OH⁻，溶液呈碱性。'
+        : '铵根把质子转给水，形成氨和 H₃O⁺，溶液呈酸性。',
+      step: '盐的水解',
+      next: [sodium ? '改看氯化铵' : '改看醋酸钠', sodium ? 1 : 0],
+    }
+  })
+  install('C11-3', '给离子加权，写出电荷守恒', (c) => {
+    const weak = c.variant === 1,
+      ion = weak ? 'PO₄³⁻' : 'CO₃²⁻',
+      z = weak ? 3 : 2
+    const v = c.value('z', 4),
+      neutral = c.value('n', 3)
+    const strip = (y, n, sign, col) =>
+      rep(n, (i) => o(163 + i * 32, y, 14, white, col, 2) + t(163 + i * 32, y + 5, sign, col, 16))
+    return {
+      question: '写电荷守恒时，一个离子能不能只算一份？',
+      figure: svg(
+        '离子所带的负电荷与学生添加的正电荷数比较。',
+        t(67, 54, ion, blue, 17) +
+          strip(49, z, '−', blue) +
+          t(67, 117, '配平所需 Na⁺', ink, 14) +
+          strip(112, v, '＋', brick) +
+          t(67, 179, weak ? 'H₃PO₄' : 'H₂CO₃', edge, 16) +
+          strip(174, neutral, '＋', brick) +
+          t(313, 117, v === z ? '平衡' : '待查', v === z ? pine : brick) +
+          t(313, 179, neutral ? '待查' : '未加', edge)
+      ),
+      caption: '局部配对只核查电荷权重。整杯溶液还要列入 H⁺、OH⁻ 和各级酸根。',
+      inputs:
+        spinner(
+          c,
+          'z',
+          ion + ' 对应几份 Na⁺',
+          z,
+          4,
+          '先读右上角的电荷数，一个钠离子只能提供一个单位正电荷。'
+        ) +
+        spinner(
+          c,
+          'n',
+          '中性酸分子的权重',
+          0,
+          3,
+          '酸分子虽然含可电离的氢，但整个分子呈电中性，在电荷守恒式中贡献为零。'
+        ) +
+        c.answer(
+          'a',
+          'H⁺ 与哪一项写在等号同侧？',
+          ['Na⁺', 'OH⁻', ion],
+          0,
+          '若把阳离子的电荷总数写在左侧，H⁺ 和 Na⁺ 应在同一侧。'
+        ),
+      hint: '在同一体积的溶液里，每种离子的物质的量乘它的电荷数，再分正、负相加。',
+      explain: weak
+        ? '磷酸根、磷酸氢根、磷酸二氢根分别乘 3、2、1，磷酸分子不贡献电荷。'
+        : '正电荷浓度为 c(Na⁺)＋c(H⁺)，负电荷浓度为 c(OH⁻)＋c(HCO₃⁻)＋2c(CO₃²⁻)。两者相等。',
+      step: '电荷守恒中的权重',
+      next: [weak ? '换成碳酸体系' : '换成磷酸体系', weak ? 0 : 1],
+    }
+  })
+  install('C11-4', '移动滴定点，辨认计量点', (c) => {
+    const strong = c.variant === 1,
+      vol = [0, 12.5, 24.9, 25, 25.1, 37.5, 50],
+      j = c.value('vol', 6)
+    const at = (x) => {
+      if (!strong) return acid(2.5 / (25 + x), (0.1 * x) / (25 + x)).pH
+      const q = (2.5 - 0.1 * x) / (25 + x)
+      return -Math.log10(q >= 0 ? (q + Math.sqrt(q * q + 4e-14)) / 2 : 2e-14 / (Math.sqrt(q * q + 4e-14) - q))
+    }
+    const X = (v) => 42 + v * 5.6,
+      Y = (v) => 184 - v * 11,
+      x = vol[j],
+      ph = at(x)
+    const path = many(201, (i) => i / 4)
+      .concat([24.95, 24.99, 24.999, 25.001, 25.01, 25.05])
+      .sort((a, b) => a - b)
+    const name = strong ? '盐酸' : '醋酸'
+    c.check('选择计量点', j === 3, '先移动到等物质的量处。酸碱浓度相同，一元酸和一元碱按 1∶1 反应。')
+    return {
+      question: '向 25.00 mL ' + name + '中滴加等浓度的 NaOH。在哪个体积恰好完全反应？',
+      figure:
+        svg(
+          name + '的酸碱滴定曲线，当前已加入 ' + x + ' 毫升，pH ' + ph.toFixed(2),
+          arrow(42, 184, 42, 18, edge) +
+            arrow(42, 184, 341, 184, edge) +
+            t(65, 20, 'pH', edge) +
+            map(
+              [0, 3, 7, 10, 14],
+              (v) => t(25, Y(v) + 5, v, ink, 13) + dash(42, Y(v), 322, Y(v), v === 7 ? gray : line, 1.3)
+            ) +
+            map([0, 12.5, 25, 37.5, 50], (v) => t(X(v), 202, v, ink, 13)) +
+            p(
+              map(path, (u, k) => (k ? 'L' : 'M') + num(X(u)) + ' ' + num(Y(at(u)))),
+              pine,
+              2.3
+            ) +
+            dash(X(x), Y(ph), X(x), 184, brick) +
+            dot(X(x), Y(ph), 5.8, brick) +
+            t(267, 158, '加碱体积／mL', edge, 13)
+        ) + numbers(['已滴加', x.toFixed(2) + ' mL'], ['溶液 pH', ph.toFixed(2)]),
+      tools: c.choose(
+        'vol',
+        vol.map((v) => v.toFixed(2)),
+        0
+      ),
+      caption: '点体积读数移动标记。温度 25 ℃，两种溶液浓度均为 0.100 mol/L，忽略体积变化，按体积加和计算。',
+      inputs:
+        c.answer(
+          'ph',
+          '计量点溶液的酸碱性',
+          ['酸性', '中性', '碱性'],
+          strong ? 1 : 2,
+          '恰好反应后检查剩余的盐。酸和碱都不再过量，弱酸根还可能水解。'
+        ) +
+        c.answer(
+          'where',
+          '过量 0.10 mL 碱后，主要看',
+          ['盐水解', '过量 OH⁻', '原酸浓度'],
+          1,
+          '越过计量点后，额外加入的强碱主导 pH。'
+        ),
+      hint: '选 24.90、25.00 和 25.10 mL 对比读数。计量点由物质的量决定，不能只看 pH 为 7 的位置。',
+      explain:
+        '计量点为 25.00 mL。' +
+        (strong
+          ? 'NaCl 不发生明显水解，pH 约为 7。'
+          : '醋酸根水解，溶液呈碱性，pH 约为 ' + at(25).toFixed(2) + '。'),
+      next: [strong ? '换成醋酸' : '换成盐酸', strong ? 0 : 1],
+      step: '计量点与过量',
+    }
+  })
+  install('C11-5', '混合溶液，寻找沉淀起点', (c) => {
+    const M = [1e-5, 2e-5, 4e-5, 8e-5],
+      a = M[c.value('ag', 3)],
+      b = M[c.value('cl', 3, 2)],
+      Q = (a * b) / 4,
+      K = 1.8e-10
+    const show = c.value('mix', 1),
+      solid = Q > K,
+      ppt = Math.max(0, (a / 2 + b / 2 - Math.hypot((a - b) / 2, 2 * Math.sqrt(K))) / 2)
+    const icon = show
+      ? vessel(
+          180,
+          158,
+          164,
+          124,
+          0.81,
+          'water',
+          solid ? rep(21, (i) => o(12 + 7 * i, 115 - (i % 3) * 2, 4, white, gray, 0.8)) : '',
+          false
+        ) + t(180, 190, solid ? '有 AgCl 析出的趋势' : '未达到沉淀条件', ink)
+      : map(
+          [
+            ['AgNO₃', a],
+            ['NaCl', b],
+          ],
+          ([name, v], i) =>
+            vessel(91 + i * 178, 154, 125, 119, 0.63, 'water', '', false) +
+            tag(91 + i * 178, 113, name, blue) +
+            t(91 + i * 178, 182, scientific(v) + ' mol/L', ink, 13)
+        )
+    return {
+      question: '等体积混合两种溶液。调节原液浓度，看什么时候有氯化银析出。',
+      figure:
+        svg('等体积混合前后，氯化银的沉淀判断。', icon, 203) +
+        (show ? numbers(['混合瞬间 Q', scientific(Q)], ['平衡时析出量', scientific(ppt) + ' mol/L']) : ''),
+      tools: c.choose('mix', ['分开', '模拟混合'], 0, true),
+      caption: '25 ℃，AgCl 的溶度积取 1.8×10⁻¹⁰。按稀溶液和体积加和模型，固体示意不代表肉眼可见。',
+      inputs:
+        called('原液浓度均以 10⁻⁵ mol/L 为单位', '') +
+        called('AgNO₃', c.choose('ag', ['1', '2', '4', '8'], 0)) +
+        called('NaCl', c.choose('cl', ['1', '2', '4', '8'], 2)) +
+        c.answer(
+          'test',
+          '混合瞬间的离子积',
+          ['小于溶度积', '等于溶度积', '大于溶度积'],
+          solid ? 2 : 0,
+          '必须用混合后的浓度。等体积混合使两种离子的初始浓度分别减半，乘积变为原来的四分之一。'
+        ),
+      hint: '先计算尚未发生沉淀时的 c(Ag⁺) 和 c(Cl⁻)，相乘后与溶度积比较。',
+      explain:
+        '混合瞬间 Q＝' +
+        scientific(Q) +
+        (solid ? '，超过溶度积，两种离子等量消耗，直到离子积降至溶度积。' : '，低于溶度积，溶液不饱和。'),
+      step: '混合后的离子积',
+    }
+  })
+
+  // The paper process is a materials balance. Choose the operation, then
+  // physically assign each marked element to one of the filter outlets.
+  const plant = [
+    {
+      feed: 'CuO、Fe₂O₃、SiO₂',
+      target: '铜、铁都进溶液，留下沙粒',
+      op: ['水洗', '足量稀硫酸', '稀氨水'],
+      key: 1,
+      why: ['氧化铜和氧化铁难溶于水，单纯水洗不能把两者溶解。', '', '稀氨水不能将氧化铁转化为可溶的铁盐。'],
+      rows: [
+        ['Si', 'SiO₂', 2, '二氧化硅通常不与稀硫酸反应。'],
+        ['Cu', 'Cu²⁺', 1, '氧化铜和稀硫酸反应生成可溶的硫酸铜。'],
+        ['Fe', 'Fe³⁺', 1, '氧化铁同样能消耗氢离子，生成三价铁盐。'],
+      ],
+      hint: '先找能与酸反应的氧化物，再问相应的盐能否溶于水。',
+      eq: raw`$\ce{CuO + 2H+ -> Cu^2+ + H2O}$。铁也进入滤液，下一步要设法除铁。`,
+    },
+    {
+      feed: 'CuSO₄、Fe₂(SO₄)₃',
+      target: '先除去铁，同时保留溶液中的铜',
+      op: ['pH 2.0', 'pH 5.5', 'pH 3.6'],
+      key: 2,
+      why: [
+        'pH 还未达到铁沉淀完全所需的 3.2，滤液中仍有过多铁离子。',
+        '铜离子也开始沉淀，目标元素会随滤渣损失。',
+        '',
+      ],
+      rows: [
+        ['Fe', 'Fe(OH)₃', 2, '铁在 pH 达到 3.2 后视为沉淀完全。'],
+        ['Cu', 'Cu²⁺', 1, 'pH 低于 4.2 时，题设铜离子尚未开始沉淀。'],
+        ['S', '硫酸根等', 1, '硫元素仍以含硫酸根的可溶性粒子为主。'],
+      ],
+      hint: '将铁沉淀完全的 pH 作为下限，将铜刚开始沉淀的 pH 作为不能达到的上限。',
+      note: '题设铁在 pH 3.2 沉淀完全，铜在 4.2 开始沉淀。用 NaOH 调节。',
+      eq: raw`$\ce{Fe^3+ + 3OH- -> Fe(OH)3 v}$。按题给数据应控制 $3.2\le \mathrm{pH}<4.2$。`,
+    },
+    {
+      feed: 'NaCl、MgCl₂',
+      target: '沉淀除镁，避免引入新的金属离子',
+      op: ['NaOH', 'KOH', 'BaCl₂'],
+      key: 0,
+      why: [
+        '',
+        '氢氧根可以除镁，钾离子却会留在精盐溶液中。',
+        '氯化钡可用于除去硫酸根，不能在这里沉淀镁离子。',
+      ],
+      rows: [
+        ['Na', 'Na⁺', 1, '钠离子留在水中。'],
+        ['Cl', 'Cl⁻', 1, '氯离子不参与这一步沉淀反应。'],
+        ['Mg', 'Mg(OH)₂', 2, '镁离子和氢氧根形成难溶的氢氧化镁。'],
+      ],
+      hint: '除去原有杂质时，还要把试剂带进来的阳离子算进去。',
+      eq: raw`$\ce{Mg^2+ + 2OH- -> Mg(OH)2 v}$。过滤后再用盐酸除去过量的碱。`,
+    },
+    {
+      feed: 'NaCl、CaCl₂、少量 BaCl₂',
+      target: '一次除去钙与过量的钡',
+      op: ['Na₂SO₄', 'K₂CO₃', 'Na₂CO₃'],
+      key: 2,
+      why: ['硫酸钙微溶，且会再次引入硫酸根。', '两种沉淀都能生成，但引入了钾离子。', ''],
+      rows: [
+        ['Ca', 'CaCO₃', 2, '碳酸钙难溶于水。'],
+        ['Na', 'Na⁺', 1, '钠盐可溶，钠进入滤液。'],
+        ['Ba', 'BaCO₃', 2, '过量钡离子也和碳酸根形成沉淀。'],
+      ],
+      hint: '加入的阴离子应让钙、钡都沉淀，多余的阴离子还要容易除去。',
+      eq: '先加入钡盐去硫酸根，再用碳酸钠除钙和多余的钡。沉淀滤掉以后才能酸化。',
+    },
+    {
+      feed: 'Na₂SO₄、NaCl',
+      target: '把硫转为硫酸钡称量，钡盐稍过量',
+      op: ['BaCl₂', 'CaCl₂', 'Ba(NO₃)₂ 与 Na₂CO₃'],
+      key: 0,
+      why: ['', '硫酸钙微溶，难以保证硫酸根完全沉淀。', '若碳酸根也参与沉淀，称得的固体就可能含碳酸钡。'],
+      rows: [
+        ['Na', 'Na⁺', 1, '溶液中的钠离子不参与反应。'],
+        ['S', 'BaSO₄', 2, '每摩尔硫酸根对应一摩尔硫酸钡。'],
+        ['Cl', 'Cl⁻', 1, '氯离子留在溶液中，洗涤沉淀时也应洗去。'],
+      ],
+      hint: '称量法要求目标粒子尽量沉淀完全，且所得固体的组成明确。',
+      eq: '静置后另取少量上层清液，继续加入氯化钡溶液，若无新沉淀才说明硫酸根已沉淀完全。',
+    },
+  ]
+  function outlets(msg, rows, loc, done) {
+    const arrowLine = (y) => p(`M147 109H172V${y}H198`, edge, 2) + arrow(191, y, 205, y, edge)
+    const sample = (x, y, slots, clr) =>
+      map(slots, ([s], j) => {
+        const p = x + (j - (slots.length - 1) / 2) * 43
+        return chip(p - 19, y - 18, 38, 27, clr) + t(p, y + 1, s, ink, 15)
+      })
+    const portion = (k) => rows.filter((_, j) => loc[j] === k)
+    return svg(
+      '过滤分流。' + rows.map(([s], j) => s + ['待分配', '去滤液', '去滤渣'][loc[j]]).join('，'),
+      t(78, 44, '待分配的元素', edge) +
+        vessel(78, 158, 134, 93, 0.79, 'water', '', false) +
+        sample(78, 126, portion(0), white) +
+        t(78, 185, msg, ink, 14) +
+        arrowLine(54) +
+        arrowLine(164) +
+        p('M151 96H195L177 117V135L169 139V117Z', glass, 2, white) +
+        p('M156 99H190L173 114Z', gray, 1, ice) +
+        t(280, 22, '滤液', blue, 15) +
+        vessel(278, 88, 141, 57, 0.78, 'water', '', false) +
+        t(280, 129, '滤渣', brick, 15) +
+        p('M209 147L231 194H326L348 147Z', edge, 2, white) +
+        sample(278, 66, portion(1), white) +
+        sample(278, 174, portion(2), warm) +
+        t(180, 220, done ? '这一步的主要存在形式' : '按过滤结果把元素分到两处', edge, 13),
+      231
+    )
+  }
+  install('C08-1 C21-1 C24-1 C24-2', '追踪元素的去向', (c) => {
+    const options = { 'C08-1': [2, 3], 'C21-1': [4, 3], 'C24-1': [0, 1], 'C24-2': [1, 0] }[c.id]
+    const i = cycle(c, options),
+      v = plant[i],
+      loc = v.rows.map((_, j) => c.value('bin' + j, 2))
+    const reagent = c.answer(
+      'agent',
+      i === 1 ? '调至哪个 pH？' : '选用哪种试剂？',
+      v.op,
+      v.key,
+      v.why,
+      '试剂与目的'
+    )
+    const rows = map(v.rows, ([s, species, bin, tip], j) => {
+      c.check(
+        s + ' 的去向',
+        loc[j] === bin,
+        loc[j] ? tip : '还没标出 ' + s + ' 的去向。过滤后它主要留在液体里还是固体中？'
+      )
+      return `<div class="hc-part"><strong>${s}</strong>${c.choose('bin' + j, ['待定', '滤液', '滤渣'], 0)}</div>`
+    })
+    const good =
+      c.value('checked', 1) && c.value('agent', 2, -1) === v.key && v.rows.every((r, i) => loc[i] === r[2])
+    return {
+      question: v.feed + ' 的混合物，怎样' + v.target + '？',
+      figure:
+        outlets(i === 1 ? '调节后过滤' : '反应后过滤', v.rows, loc, good) +
+        (good ? numbers(...v.rows.map((r) => [r[0], r[1]])) : ''),
+      caption: v.note || '只追踪列出的元素。按高中常用溶解性规律判断，忽略微量残留。',
+      inputs: reagent + called('为每种元素指定主要去向', join(rows)),
+      hint: v.hint,
+      explain: v.eq,
+      step: '过滤前后元素去向',
+      next: nextCase(c, options, i === 0 ? '接着除铁' : i === 1 ? '回看酸浸' : '换一份混合物'),
+    }
+  })
+  install('C24-3', '调节结晶条件，核对回收率', (c) => {
+    const warm = c.value('hot', 1),
+      mass = [100, 50, 25, 20][c.value('water', 3)]
+    const K = 80 - Math.min(80, mass * (warm ? 1.1 : 0.316)),
+      salt = 8 - Math.min(8, mass * (warm ? 0.37 : 0.36))
+    const bar = (y, total, k, msg, col) =>
+      t(82, y, msg, edge) +
+      r(33, y + 17, 290, 21, line) +
+      r(33, y + 17, (290 * k) / total, 21, col) +
+      t(317, y, `${k.toFixed(2)} g 析出`, col, 14, 'end')
+    c.check(
+      '钾盐结晶条件',
+      !salt && K > 0,
+      salt
+        ? '水蒸发过多，氯化钠也达到饱和并析出，晶体会混杂。'
+        : '先使硝酸钾达到过饱和。降低温度或蒸发部分水都可能做到。'
+    )
+    c.check(
+      '结晶量最大',
+      !warm && mass === 25,
+      '给定四种剩余水量，试着在不析出氯化钠的前提下，减少母液中还溶着的硝酸钾。'
+    )
+    return {
+      step: '分步结晶与回收',
+      question: '水中有 80 g 硝酸钾和 8 g 氯化钠。怎样让硝酸钾尽量多析出，且不混入食盐？',
+      figure:
+        svg(
+          '有色段为析出比例，浅色段为留在母液中的比例。',
+          bar(46, 80, K, 'KNO₃  80 g', blue) +
+            bar(127, 8, salt, 'NaCl  8 g', brick) +
+            t(180, 201, '每条色带代表该盐的全部质量', edge, 14)
+        ) +
+        numbers(
+          ['钾盐回收率', ((100 * K) / 80).toFixed(1) + '%'],
+          ['母液中 KNO₃', (80 - K).toFixed(2) + ' g']
+        ),
+      inputs:
+        called('蒸发后剩余的水', c.choose('water', ['100 g', '50 g', '25 g', '20 g'], 0)) +
+        called('过滤时的温度', c.choose('hot', ['20 ℃', '60 ℃'], 0)) +
+        c.answer(
+          'layer',
+          '此时应该收集',
+          ['滤液', '滤渣'],
+          1,
+          '目标是已经析出的晶体。滤液中仍然溶解的钾盐尚未被回收。'
+        ),
+      caption:
+        '题设近似两盐互不影响。每 100 g 水中，20 ℃ 可溶硝酸钾 31.6 g、食盐 36 g，60 ℃ 时分别为 110 g、37 g。',
+      hint: '先确定留下多少水才能把 8 g 食盐全部留在溶液中。再比较两个温度下母液能留住多少硝酸钾。',
+      explain: '在 20 ℃ 留 25 g 水，可溶食盐 9 g、硝酸钾 7.9 g。因此 72.1 g 硝酸钾析出，约回收 90.1%。',
+    }
+  })
+
+  // Routes are assembled from actual condensed structures. The marked
+  // substring is the local group to watch, not a detached species.
+  const fragments = {
+    ethene: ['CH₂', '＝', 'CH₂'],
+    ethyl: ['CH₃CH₂', 'Br'],
+    alcohol: ['CH₃CH₂', 'OH'],
+    acid: ['CH₃', 'COOH'],
+    aldehyde: ['CH₃', 'CHO'],
+    ester: ['CH₃', 'COO', 'CH₂CH₃'],
+    dibromo: ['BrCH₂', 'CH₂Br'],
+    ethane: ['CH₃', 'CH₃'],
+    benzyl: ['C₆H₅CH₂', 'OH'],
+    phenol: ['C₆H₅', 'OH'],
+    phenolate: ['C₆H₅', 'ONa'],
+    phenyl: ['CH₃', 'COO', 'C₆H₅'],
+    propanol: ['CH₃CH₂CH₂', 'OH'],
+    sec: ['CH₃', 'CH(OH)', 'CH₃'],
+    propanal: ['CH₃CH₂', 'CHO'],
+    propanoic: ['CH₃CH₂', 'COOH'],
+    ketone: ['CH₃', 'CO', 'CH₃'],
+    methylester: ['CH₃CH₂', 'COO', 'CH₃'],
+    amide: ['CH₃', 'CONH₂'],
+    acetate: ['CH₃', 'COONa'],
+    propylene: ['CH₃CH', '＝', 'CH₂'],
+    phenylBr: ['C₆H₅', 'Br'],
+    tribromophenol: ['C₆H₂Br₃', 'OH'],
+    benzoic: ['C₆H₅', 'COOH'],
+  }
+  const routes = [
+    [
+      'ethene',
+      '与水加成',
+      'alcohol',
+      '铜催化氧化',
+      'aldehyde',
+      ['acid', 'aldehyde', 'alcohol', 'ethane'],
+      '碳碳双键打开，一边接 H，另一边接 OH。加水与加氢的产物不同。',
+      '乙醇催化氧化时，羟基所在的碳和羟基各失去一个氢，形成醛基。',
+      '乙烯中的双键转化为单键，形成乙醇，再氧化为乙醛。',
+    ],
+    [
+      'aldehyde',
+      '充分氧化',
+      'acid',
+      '与乙醇酯化',
+      'ester',
+      ['alcohol', 'acid', 'methylester', 'ester'],
+      '醛基被氧化成为羧基，原有的两个碳仍相连。',
+      '酯基单键氧连接的乙基来自乙醇，羰基一侧的甲基来自乙酸。',
+      '乙醛先转成乙酸，再与乙醇形成乙酸乙酯。另一种四碳酯不能只凭分子式排除。',
+    ],
+    [
+      'ethyl',
+      'NaOH 水溶液，加热',
+      'alcohol',
+      '铜催化氧化',
+      'aldehyde',
+      ['ethene', 'aldehyde', 'alcohol', 'acid'],
+      '这里是氢氧化钠水溶液，Br 所在的位置换成 OH。消去反应需看溶剂。',
+      '产物来自伯醇的催化氧化，先到醛这一步。',
+      '卤代烃在碱性水溶液中水解，所得伯醇能氧化为醛。',
+    ],
+    [
+      'ethyl',
+      'NaOH 醇溶液，加热',
+      'ethene',
+      '与 Br₂ 加成',
+      'dibromo',
+      ['dibromo', 'ethyl', 'alcohol', 'ethene'],
+      '醇溶液中加热，脱去溴和相邻碳上的氢，两个碳间形成双键。',
+      '两个溴原子分别连到原双键的两个碳上。',
+      '同一卤代烃在不同条件下走水解或消去两条路线。消去所得乙烯可与溴加成。',
+    ],
+    [
+      'sec',
+      '催化氧化',
+      'ketone',
+      '与氢气加成',
+      'sec',
+      ['propanal', 'sec', 'ketone', 'propanoic'],
+      '羟基所在碳同时连接两个碳，氧化时保留这两个碳碳键，羰基在链内。',
+      '氢气加在碳氧双键两端，羟基的位置由原羰基决定。',
+      '仲醇氧化得到酮，羰基加氢可回到仲醇。',
+    ],
+    [
+      'propanol',
+      '铜催化氧化',
+      'propanal',
+      '银镜反应后酸化',
+      'propanoic',
+      ['propanoic', 'ketone', 'propanal', 'acid'],
+      '羟基在链端，催化氧化形成端位醛基，碳数仍为三。',
+      '醛基被银氨溶液氧化为羧酸盐，酸化后生成羧酸。',
+      '丙醇、丙醛、丙酸的主碳链没有改变，关注末端碳上的氧化程度。',
+    ],
+    [
+      'phenyl',
+      '足量 NaOH 水解，追踪苯环',
+      'phenolate',
+      '加酸至酸性',
+      'phenol',
+      ['phenol', 'phenolate', 'benzoic', 'benzyl'],
+      '苯环与酯基单键氧直接相连。水解后的酚在过量碱中形成酚盐。',
+      '酚盐酸化后得到酚，苯环与氧之间没有多出的亚甲基。',
+      '酚酯碱性水解需要考虑酚继续耗碱。这里每摩尔酯共耗两摩尔 NaOH，另一产物是乙酸钠。',
+    ],
+    [
+      'amide',
+      '碱性水解，追踪含碳产物',
+      'acetate',
+      '加酸至酸性',
+      'acid',
+      ['alcohol', 'acid', 'acetate', 'aldehyde'],
+      '水解断开酰胺中的碳氮键。碱性条件下含羧基的一侧以盐的形式存在。',
+      '加入足量酸，羧酸根结合质子。碳骨架不变。',
+      '乙酰胺碱性水解生成乙酸盐和氨，乙酸盐酸化得到乙酸。',
+    ],
+  ]
+  const formula = (k) => fragments[k].join('')
+  const molecule = (k) => {
+    const [a, b, c = ''] = fragments[k]
+    return `<span class="hc-form">${a}<b>${b}</b>${c}</span>`
+  }
+  function chain(c) {
+    const list = {
+      'C07-1': [0, 3],
+      'C07-2': [1, 0],
+      'C18-1': [2, 3],
+      'C18-2': [4, 5],
+      'C18-3': [5, 4],
+      'C18-4': [6, 1],
+      'C18-5': [7, 6],
+    }[c.id]
+    const [base, op1, middle, op2, end, pool, why1, why2, summary] = routes[cycle(c, list)]
+    const a = c.value('one', 3, -1),
+      b = c.value('two', 3, -1),
+      step = c.value('dest', 1, a === -1 ? 0 : 1)
+    const place = (n) => {
+      c.d[step ? 'two' : 'one'] = n
+      if (!step && b < 0) c.d.dest = 1
+      if (step && a < 0) c.d.dest = 0
+    }
+    const piece = (slot, data, op) =>
+      `<div class="hc-edge"><span aria-hidden="true">↓</span>${op}</div>` +
+      c.control(
+        'slot' + slot,
+        data < 0 ? '放入' + (slot ? '产物' : '中间体') : molecule(pool[data]),
+        () => {
+          c.d.dest = slot
+        },
+        {
+          on: step === slot,
+          cls: 'hc-slot',
+          quiet: true,
+          aria: (slot ? '产物' : '中间体') + (data < 0 ? '留空' : formula(pool[data])) + '，点击选中位置',
+        }
+      )
+    c.check('第一步结构变化', pool[a] === middle, a < 0 ? '先把第一步生成的结构放入中间位置。' : why1)
+    c.check('第二步结构变化', pool[b] === end, b < 0 ? '再根据第二个箭头，接上末端的结构。' : why2)
+    return {
+      step: '官能团路线',
+      question: '把结构接到两个箭头后面。哪一处化学键随条件改变？',
+      figure: `<div class="hc-chain"><strong>${molecule(base)}</strong>${piece(0, a, op1)}${piece(1, b, op2)}</div>`,
+      inputs:
+        called(
+          '选一块结构放入' + (step ? '产物' : '中间体') + '位置',
+          `<div class="hc-shelf">${map(pool, (s, j) => c.control('tile' + j, molecule(s), () => place(j), { aria: '放入 ' + formula(s), on: (step ? b : a) === j }))}</div>`
+        ) +
+        lineUp(
+          c.control(
+            'erase',
+            '取下所选结构',
+            () => {
+              c.d[step ? 'two' : 'one'] = -1
+            },
+            { off: (step ? b : a) < 0 }
+          )
+        ),
+      caption: '先点位置再点结构，也可替换已放好的结构。棕色标出要比较的局部。只追踪指定的有机产物。',
+      hint: why1,
+      explain: summary,
+      next: nextCase(c, list, '换一条路线'),
+    }
+  }
+  install('C07-1 C07-2 C18-1 C18-2 C18-3 C18-4 C18-5', '拼接官能团变化路线', chain)
+  // Rooted unlabeled carbon trees give the equivalence classes of hydrogen
+  // environments for these saturated examples (no stereochemical splitting).
+  function alkane(c) {
+    const nmr = c.id === 'C16-2',
+      branched = c.variant === 0
+    const pts = branched
+      ? [
+          [47, 91],
+          [137, 91],
+          [227, 91],
+          [317, 91],
+          [137, 169],
+        ]
+      : many(5, (j) => [40 + 70 * j, 110])
+    const pairs = branched
+      ? [
+          [0, 1],
+          [1, 2],
+          [2, 3],
+          [1, 4],
+        ]
+      : [
+          [0, 1],
+          [1, 2],
+          [2, 3],
+          [3, 4],
+        ]
+    const neighbors = (k) => pairs.filter((q) => q.includes(k)).map(([i, j]) => (i === k ? j : i))
+    const key = (k, parent = -1) =>
+      '(' +
+      neighbors(k)
+        .filter((j) => j !== parent)
+        .map((j) => key(j, k))
+        .sort()
+        .join('') +
+      ')'
+    const keys = pts.map((_, k) => key(k)),
+      basis = c.value('base', 4),
+      identical = pts.map((_, i) => keys[i] === keys[basis])
+    const total = identical.reduce((a, v, i) => a + (v ? 4 - neighbors(i).length : 0), 0)
+    const selected = pts.map((_, i) => !!c.value('site' + i, 1))
+    const buttons = map(pts, (_, i) =>
+      c.control(
+        'same' + i,
+        String(i + 1),
+        () => {
+          c.d['site' + i] = +!selected[i]
+        },
+        { on: selected[i], aria: '选取位置 ' + (i + 1) }
+      )
+    )
+    c.check(
+      '等效氢分组',
+      selected.every((on, i) => on === identical[i]),
+      '把基准位置本身也选上。沿碳链向周围逐层对照，先比较所连氢数，再看相邻原子所处的环境。'
+    )
+    const second = nmr
+      ? spinner(c, 'nH', '选中组的氢数', total, 8, '把环境相同的各组氢数相加。峰面积与氢的总数成正比。')
+      : spinner(
+          c,
+          'nCl',
+          '不同一氯代物的种数',
+          new Set(keys).size,
+          5,
+          '氢的不同环境各给一种一氯代物。这里不计立体异构。'
+        )
+    return {
+      step: '碳骨架与等效氢',
+      question: nmr
+        ? '哪几组氢会合并成同一组峰？在结构上把它们标出来。'
+        : '只换一个氢。先把生成同一种一氯代物的全部位置标出来。',
+      figure: svg(
+        '戊烷异构体，位置编号只用于点选。',
+        map(pairs, ([i, j]) => l(...pts[i], ...pts[j], ink, 2.5)) +
+          map(
+            pts,
+            ([x, y], i) =>
+              chip(x - 27, y - 19, 54, 38, selected[i] ? fog : white) +
+              t(
+                x,
+                y + 6,
+                ['', '', 'CH₂', 'CH₃'][4 - neighbors(i).length] || 'CH',
+                selected[i] ? pine : ink,
+                17
+              ) +
+              t(x, y - 25, String(i + 1), basis === i ? brick : gray, 14) +
+              (basis === i ? l(x - 20, y + 18, x + 20, y + 18, brick, 3) : '')
+          )
+      ),
+      tools: called('更换基准位置', c.choose('base', ['1', '2', '3', '4', '5'], 0)),
+      inputs: called('选同一环境的全部位置，含基准', lineUp(buttons)) + second,
+      caption: '棕色下划线是基准，浅绿色是你的分组。编号只供定位，不代表系统命名顺序。',
+      hint: '把每个位置看成起点，沿各方向数相邻碳。支链能通过交换重合，也属于相同环境。这里忽略立体化学和峰裂分。',
+      explain: `与基准同组的是 ${identical
+        .map((v, i) => (v ? i + 1 : 0))
+        .filter(Boolean)
+        .join('、')} 号位，共 ${total} 个氢。全分子有 ${new Set(keys).size} 类氢。`,
+      next: [branched ? '改用直链戊烷' : '改用支链戊烷', branched ? 1 : 0],
+    }
+  }
+  install('C16-2 C17-1', '在碳链上标出等效氢', alkane)
+  install('C17-3', '转动甲苯，区分环和侧链', (c) => {
+    const points = spokes(6).map((x) => ['C', ...x, 12])
+    const links = many(6, (i) => [i, (i + 1) % 6, i % 2 ? 1 : 2])
+    const outer = spokes(6, 1.77)
+    outer.forEach((d, i) => {
+      links.push([i, points.length])
+      points.push([i ? 'H' : 'C', ...d, i ? 9 : 12])
+    })
+    const phase = (c.value('phase', 2) * Math.PI) / 6
+    for (let i = 0; i < 3; i++) {
+      links.push([6, points.length])
+      points.push([
+        'H',
+        0.69 * Math.cos(phase + (i * Math.PI * 2) / 3),
+        -2.015,
+        0.69 * Math.sin(phase + (i * Math.PI * 2) / 3),
+        9,
+      ])
+    }
+    const focus = c.value('focus', 2)
+    const box = rotator(c, {
+      name: '甲苯碳骨架',
+      points,
+      links,
+      active: (i) => focus === 0 || (focus === 1 ? i === 6 || i > 11 : i < 6 || (i > 6 && i < 12)),
+    })
+    return {
+      ...box,
+      step: '甲苯的共面条件',
+      question: '从侧面看苯环，再转动甲基。哪些原子始终在苯环平面内？',
+      inputs:
+        called('只转动甲基', c.choose('phase', ['0°', '30°', '60°'], 0)) +
+        spinner(
+          c,
+          'carbon',
+          '一定共面的碳数',
+          7,
+          8,
+          '苯环上的每个碳都是平面三角形环境。甲基碳与其中一个碳直接相连。'
+        ) +
+        spinner(
+          c,
+          'hydrogen',
+          '始终在环平面内的氢',
+          5,
+          8,
+          '五个环氢的位置固定。甲基上的三个氢可以随碳碳单键转动。'
+        ),
+      tools: join(box.tools, c.choose('focus', ['全部', '突出侧链', '突出苯环和环氢'], 0, true)),
+      caption: '环内交替单双键是凯库勒式。只转甲基时，整个分子的观察角度不变。',
+      hint: '转到几乎沿环平面的方向，比较不同甲基转角下，哪几个原子的位置不动。',
+      explain:
+        '甲苯有 7 个碳、5 个环氢始终共面。转动甲基还可让其中一个甲基氢落在该平面内，最多 13 个原子共面。',
+    }
+  })
+
+  // One coefficient is fixed to remove the scale degeneracy. Other positive
+  // entries are integer unknowns. The two columns are recomputed from atoms
+  // and charges, independently of the coefficient checks.
+  const ledger = {
+    'C01-2': [
+      '硫酸恰好中和氢氧化钡。要生成一份沉淀，还会生成几份水？',
+      'Ba²⁺ OH⁻ H⁺ SO₄²⁻ / BaSO₄↓ H₂O',
+      [-1, 2, 2, -1, -1, 2],
+      '每份氢氧化钡给两个氢氧根，别只配平硫酸钡沉淀。',
+      '这里沉淀、中和同时发生。硫酸钡计一份，氢离子与氢氧根分别计两份。',
+    ],
+    'C01-4': [
+      '酸性条件下，一份高锰酸根能氧化几份亚铁离子？',
+      'MnO₄⁻ Fe²⁺ H⁺ / Mn²⁺ Fe³⁺ H₂O',
+      [-1, 5, 8, -1, 5, 4],
+      '锰从＋7 价降到＋2 价。先让铁失去的电子与锰得到的电子相等，再用水和氢离子补氧、氢。',
+      '一个锰得五个电子，每个铁失一个电子，所以需要五个亚铁离子。最后两侧净电荷都是＋17。',
+    ],
+    'C02-1': [
+      '过氧化钠吸收二氧化碳时，氧气从哪一部分氧中产生？',
+      'Na₂O₂ CO₂ / Na₂CO₃ O₂',
+      [-2, 2, 2, 1],
+      '先按钠确定碳酸钠，再按碳确定二氧化碳，最后将剩余氧配成氧分子。',
+      '过氧化钠中氧为−1价。两份过氧化钠中，有两个氧升到 0 价，还有两个降到−2价，放出一份氧气。',
+    ],
+    'C02-2': [
+      '久置光照会消耗氯水的有效成分。次氯酸分解时怎样配平？',
+      'HClO / HCl O₂',
+      [2, 2, -1],
+      '氧气是双原子分子。为了生成一份氧气，需要几份含一个氧的次氯酸？',
+      '氯从＋1价降到−1价，氧从−2价升到 0 价。次氯酸减少时，氯水的漂白能力减弱。',
+    ],
+    'C03-1': [
+      '铁和三价铁离子都变成亚铁离子。两个来源各贡献几份？',
+      'Fe Fe³⁺ / Fe²⁺',
+      [-1, 2, 3],
+      '一个铁原子变为二价铁失去两个电子。一个三价铁离子只需得到一个电子。',
+      '两个铁离子共得两个电子，金属铁再给出一个亚铁离子。两侧铁的总数都是 3，净电荷都是＋6。',
+    ],
+    'C05-1': [
+      '碘水因二氧化硫褪色。配平后能否证明这是氧化还原反应？',
+      'SO₂ I₂ H₂O / SO₄²⁻ I⁻ H⁺',
+      [-1, 1, 2, -1, 2, 4],
+      '硫从＋4 价升到＋6 价，碘单质变为碘离子。再查氧和氢的缺口。',
+      '硫失两个电子，一份碘得到两个电子。褪色源于碘被还原，证明二氧化硫具有还原性。',
+    ],
+    'C05-2': [
+      '二氧化氮与水反应，氮分别升价和降价。它们分成几份？',
+      'NO₂ H₂O / HNO₃ NO',
+      [3, 1, 2, -1],
+      '一个氮从＋4 价降到＋2 价要得到两个电子。每形成一份硝酸只失一个电子。',
+      '两份氮升价、一份降价。三个氮原子中两个进入硝酸，一个进入一氧化氮。',
+    ],
+    'C12-1': [
+      '碱性氢氧燃料电池放电时，正极消耗一份氧气，生成几份氢氧根？',
+      'O₂ H₂O e⁻ / OH⁻',
+      [-1, 2, 4, 4],
+      '正极发生还原反应。每个氧由 0 价降至−2价，电荷由外电路送来的电子补足。',
+      '正极消耗一份氧气和两份水，得到四份电子并生成四份氢氧根。氢氧根向氧化氢气的负极一侧迁移。',
+    ],
+    'C25-2': [
+      '用酸性高锰酸钾滴定过氧化氢，两种反应物的计量比是多少？',
+      'MnO₄⁻ H₂O₂ H⁺ / Mn²⁺ O₂ H₂O',
+      [-2, 5, 6, -2, 5, -8],
+      '两份高锰酸根共得十份电子。每份过氧化氢中的两个氧从−1价升到 0 价，共失两份电子。',
+      '高锰酸根和过氧化氢的物质的量之比为 2∶5。若消耗高锰酸根 0.40 mmol，样品含过氧化氢 1.00 mmol。',
+    ],
+  }
+  function atoms(s) {
+    const subs = '₀₁₂₃₄₅₆₇₈₉',
+      sup = '⁰¹²³⁴⁵⁶⁷⁸⁹',
+      out = {}
+    for (const [, symbol, digit] of s.matchAll(/([A-Z][a-z]?)([₀-₉]?)/gu))
+      out[symbol] = (out[symbol] || 0) + (digit ? subs.indexOf(digit) : 1)
+    const z = s.match(/([⁰¹²³⁴⁵⁶⁷⁸⁹]?)([⁺⁻])$/u)
+    if (z) out.电荷 = (z[1] ? sup.indexOf(z[1]) : 1) * (z[2] === '⁻' ? -1 : 1)
+    return out
+  }
+  function equalBars(a, b, x, n, v) {
+    const u = 120 / Math.max(1, Math.abs(a), Math.abs(b))
+    return (
+      r(x - 152, n - 11, 120, 17, line) +
+      r(x + 32, n - 11, 120, 17, line) +
+      r(x - 32 - u * Math.abs(a), n - 11, u * Math.abs(a), 17, a === b ? pine : blue) +
+      r(x + 32, n - 11, u * Math.abs(b), 17, a === b ? pine : brick) +
+      t(x, n + 3, v, ink, 14) +
+      t(x - 165, n + 3, a, edge, 13) +
+      t(x + 165, n + 3, b, edge, 13)
+    )
+  }
+  install(Object.keys(ledger).join(' '), '配平反应，核对守恒', (c) => {
+    const [question, body, target, hint, explain] = ledger[c.id]
+    const seq = body.split(' '),
+      cut = seq.indexOf('/')
+    seq.splice(cut, 1)
+    const lines = {},
+      symbols = [],
+      ints = []
+    const inputs = map(seq, (s, j) => {
+      const fixed = target[j] < 0,
+        n = fixed ? -target[j] : c.value('factor' + j, 9)
+      ints.push(n)
+      for (const [symbol, amount] of Object.entries(atoms(s))) {
+        if (!lines[symbol]) {
+          symbols.push(symbol)
+          lines[symbol] = [0, 0]
+        }
+        lines[symbol][+(j >= cut)] += n * amount
+      }
+      return fixed ? '' : c.count('factor' + j, s, 9)
+    })
+    const row = (s, i) => `<span class="hc-term"><b>${ints[i] || '□'}</b>${s}</span>`
+    const diff = symbols.find((name) => lines[name][0] !== lines[name][1]),
+      zero = ints.indexOf(0)
+    c.check('反应物和生成物', zero < 0, seq[zero] + ' 的系数还空着。本题各物质都要参与反应。')
+    if (diff) {
+      const [a, b] = lines[diff]
+      c.check(
+        diff === '电荷' ? '电荷守恒' : '原子守恒',
+        false,
+        (diff === '电荷' ? '两侧净电荷分别为 ' : diff + ' 原子左右两侧分别有 ') + a + ' 和 ' + b + '。' + hint
+      )
+    }
+    return {
+      question,
+      step: '配平与守恒',
+      inputs: called('调节方框中的系数', join(inputs)),
+      figure:
+        `<div class="hc-equation"><div>${seq.slice(0, cut).map(row).join('＋')}</div><span>↓</span><div>${seq
+          .slice(cut)
+          .map((s, j) => row(s, j + cut))
+          .join('＋')}</div></div>` +
+        svg(
+          '对照反应前后各元素原子数及净电荷。',
+          t(94, 24, '反应前', blue) +
+            t(266, 24, '反应后', brick) +
+            map(symbols, (k, j) => equalBars(...lines[k], 180, 55 + 31 * j, k)),
+          43 + 31 * symbols.length
+        ),
+      caption: '初始给出的系数固定。每行按该行较大绝对值缩放，净电荷看正负号。绿色表示这一行相等。',
+      hint,
+      explain,
+    }
+  })
+
+  // A sequential bench uses a removable queue. The beaker at each position
+  // depicts the proposed operation, never an observation of an invalid trial.
+  const bench = {
+    'C01-3': [
+      '样液只可能含 NaCl 和 Na₂CO₃。已有少量样液，怎样检验氯离子？',
+      [
+        ['滴加 AgNO₃', '银', '碳酸根也会与银离子生成沉淀。应先排除它的干扰。'],
+        ['观察是否有白色沉淀', '沉', '要观察的是加入硝酸银后的现象。'],
+        ['先加足量稀硝酸', '酸', '稀硝酸不会引入氯离子，应在加入银盐之前除去碳酸根。'],
+        ['先加稀盐酸', '酸', '盐酸会带入氯离子，即使原液中没有氯离子也可能出现白色沉淀。'],
+        ['待气泡逸尽', '泡', '此处先确认碳酸根已充分反应，再加银盐检验。'],
+      ],
+      [2, 4, 0, 1],
+      '样液已分出。假设其中确有碳酸钠，氯化钠是否存在未知。',
+      '先消除会和银离子生成沉淀的干扰物，同时不要引入待测离子。',
+      '稀硝酸把碳酸根转化为二氧化碳和水。此后加硝酸银，若有白色沉淀，可判有氯离子。',
+    ],
+    'C02-5': [
+      '配制指定浓度的食盐水。样品已在烧杯中全部溶解并恢复室温，接下来怎么办？',
+      [
+        ['定容至刻度', '容', '烧杯和玻璃棒上残留的溶质也要先转入，定容之后不能再加洗液。'],
+        ['倒出少量再补水', '酸', '取出溶液会一起取走溶质，定容过量不能用这种方法补救。'],
+        ['沿玻璃棒转移', '移', '先将烧杯中的溶液沿玻璃棒引入容量瓶。'],
+        ['加塞并反复颠倒摇匀', '摇', '这是定容后的操作，先完成定量转移并定容。'],
+        ['洗涤并合并洗液', '水', '应在转移后洗涤原烧杯和玻璃棒，把洗液也转入容量瓶。'],
+      ],
+      [2, 4, 0, 3],
+      '容量瓶已查漏并洗净。定容包括加水至接近标线，再逐滴调节液面。',
+      '先确保溶质全部进入容量瓶，再锁定总体积。',
+      '沿棒转移、洗涤并合并洗液保证溶质的量。定容决定总体积，最后摇匀以保证各处浓度相同。',
+    ],
+    'C05-3': [
+      '手中已有一份可能含铵盐的无色试液。怎样根据逸出气体检验铵根？',
+      [
+        ['检验试纸是否变蓝', '蓝', '先明确原试纸的颜色，并使湿润试纸靠近管口。'],
+        ['加 NaOH 溶液', '碱', '先营造碱性条件，让铵根向氨转化。'],
+        ['加热混合液', '热', '先加入碱，氨在加热时更容易逸出。'],
+        ['管口放干燥红色试纸', '红', '氨要先溶于水才能使试纸明显变色，应使用湿润的红色石蕊试纸。'],
+        ['湿润红色石蕊试纸靠近管口', '红', '题中检验已逸出的气体。加药和生气步骤在前，试纸不能碰到碱液。'],
+      ],
+      [1, 2, 4, 0],
+      '只推理检验原理，不直接闻气体。假设无其他挥发性碱干扰。',
+      '氨气易溶于水，所得溶液呈碱性。注意试纸的颜色和干湿。',
+      '逸出气体若使湿润红色石蕊试纸变蓝，说明有氨生成。排除其他干扰后可判断有铵根。',
+    ],
+    'C25-1': [
+      '干燥样品完全燃烧后，分别称量水和二氧化碳。按气流方向连接装置。',
+      [
+        ['称量碱石灰管', '管', '碱石灰既能吸收水也能吸收二氧化碳。先单独吸收水，才能区分两者的质量。'],
+        ['末端防护管', '护', '防护管在最末端，阻挡空气中的水和二氧化碳进入已称量的吸收管。'],
+        ['完全燃烧室', '炉', '先在不带水与二氧化碳的氧气中完全燃烧样品，燃烧产物才能送去吸收。'],
+        ['称量无水氯化钙管', '管', '这一管应装在燃烧室后方，先吸收燃烧产生的水。'],
+        ['在两管之间通入湿空气', '泡', '外界水分或二氧化碳会让称量结果偏大。'],
+      ],
+      [2, 3, 0, 1],
+      '入口是已除水和二氧化碳的氧气，只考虑样品中的碳、氢、氧。图示功能，不表示气密连接细节。',
+      '先选只吸收一种待测物的装置，再选同时能吸收两种物质的装置。',
+      '先用无水氯化钙吸水，再用碱石灰吸收二氧化碳。最后的防护管不能计入质量增量。',
+    ],
+  }
+  function apparatus(k) {
+    if (k === '移' || k === '摇' || k === '容')
+      return g(
+        0,
+        0,
+        volumetric(0, 60, 'water', 1, k === '移' ? 29 : 0, k === '摇') +
+          (k === '移' ? l(-11, -58, 5, -1, glass, 5) + l(-11, -58, 5, -1, white, 2) : ''),
+        k === '摇' ? 152 : 0,
+        0.59
+      )
+    if (k === '蓝' || k === '红')
+      return g(
+        0,
+        0,
+        panel(-33, -8, 66, 16, pearl) + r(-27, -5, 53, 10, k === '红' ? '#b94343' : '#355bce'),
+        -20
+      )
+    if (k === '热' || k === '炉')
+      return (
+        panel(-29, -23, 58, 51, zinc) +
+        panel(-31, 19, 62, 11, charcoal) +
+        r(-21, -15, 42, 27, ink) +
+        p('M-9 8Q-14 0 -5 -11Q-2 -5 0 -6Q6 -18 11 2L8 8Z', orange, 2, sun)
+      )
+    if (k === '护' || k === '管')
+      return (
+        r(-34, -5, 68, 10, glass) +
+        panel(-24, -16, 48, 32, k === '护' ? zinc : pearl) +
+        rep(14, (j) => ball(-17 + (j % 7) * 6, -4 + 9 * Math.floor(j / 7), 4, k === '护' ? charcoal : pearl))
+      )
+    if (k === '酸' || k === '银' || k === '碱')
+      return (
+        panel(-14, -27, 28, 15, zinc) +
+        panel(-23, -17, 46, 47, pearl) +
+        r(-19, -13, 38, 37, white) +
+        t(0, 11, { 酸: '酸', 银: 'Ag⁺', 碱: '碱' }[k], edge, 14)
+      )
+    return tube(
+      0,
+      36,
+      'water',
+      71,
+      29,
+      0.66,
+      k === '泡'
+        ? rep(7, (j) => o(j % 2 ? 6 : -6, -11 - 5 * j, 3, white, sea, 1.4))
+        : k === '沉'
+          ? rep(8, (j) => ball(-8 + 5 * (j % 4), -7 - Math.floor(j / 4) * 6, 4, pearl))
+          : ''
+    )
+  }
+  install(Object.keys(bench).join(' '), '排好实验步骤', (c) => {
+    const [question, pool, target, caption, hint, explain] = bench[c.id]
+    const seq = Array.isArray(c.d.queue)
+      ? c.d.queue
+          .filter((v, i, a) => Number.isInteger(v) && pool[v] && a.indexOf(v) === i)
+          .slice(0, target.length)
+      : []
+    const rack = map(target, (_, i) => {
+      const x = i % 2 ? 253 : 76,
+        y = i > 1 ? 150 : 53
+      const item = pool[seq[i]]
+      return (
+        chip(x - 56, y - 39, 112, 80, item ? white : '#e8f0ee') +
+        t(x - 43, y - 17, i + 1, gray, 14) +
+        (item ? g(x, y, apparatus(item[1]), 0, 0.86) : t(x, y + 5, '待放入', edge, 13))
+      )
+    })
+    for (const [i, v] of target.entries()) {
+      c.check(
+        '实验次序第' + (i + 1) + '步',
+        seq[i] === v,
+        pool[seq[i]]?.[2] || '还有空位。按逻辑顺序加入下一项操作。'
+      )
+    }
+    const placed = map(seq, (j, i) =>
+      c.control(
+        'remove' + i,
+        i + 1 + '　' + pool[j][0] + '　×',
+        () => {
+          c.d.queue = seq.filter((_, k) => i !== k)
+        },
+        { aria: '取下第' + (i + 1) + '步' + pool[j][0] }
+      )
+    )
+    return {
+      question,
+      step: '实验次序',
+      figure: svg(
+        '实验操作草案。' + seq.map((j) => pool[j][0]).join('、'),
+        rack +
+          arrow(139, 53, 187, 53) +
+          p('M314 53H334V101H77V106', edge, 2) +
+          arrow(77, 102, 77, 112, edge, 2, 6) +
+          arrow(139, 150, 187, 150),
+        202
+      ),
+      tools: placed ? lineUp(placed) : '',
+      caption,
+      inputs:
+        called(
+          '按顺序放四项，有一项多余',
+          join(
+            map(pool, ([a], i) =>
+              c.control(
+                'place' + i,
+                a,
+                () => {
+                  c.d.queue = [...seq, i]
+                },
+                { off: seq.includes(i) || seq.length === target.length }
+              )
+            )
+          )
+        ) + '点已放入的步骤可取下。',
+      hint,
+      explain,
+    }
+  })
+  install('C01-1', '更换隔膜，观察粒子去向', (c) => {
+    const membrane = c.value('kind', 1),
+      rinse = c.value('run', 1)
+    const dots = (xs, ys, off, col) =>
+      rep(12, (i) => ball(xs + 27 * (i % 4) + off, ys + 30 * Math.floor(i / 4), 3, col))
+    const flows = rinse ? 1 : 0
+    return {
+      question: '含有少量氯化钠的氢氧化铁胶体，怎样让小离子通过而保留胶粒？',
+      figure: svg(
+        '两侧示意可透过的粒子种类，青色和蓝色小点表示离子，红棕色大点表示胶粒。',
+        r(15, 47, 330, 125, colors.water) +
+          p('M15 32V173H345V32', glass, 2.4) +
+          t(90, 25, '原样品侧', ink) +
+          t(267, 25, '膜外', ink) +
+          rep(membrane ? 16 : 5, (i) =>
+            r(173, 33 + i * (membrane ? 9 : 30), 14, membrane ? 5 : 15, zinc[2])
+          ) +
+          dots(40 + flows * 173, 76, 0, 'azure') +
+          dots(52 + flows * 173, 84, 0, 'jade') +
+          rep(6, (j) =>
+            ball(48 + 41 * (j % 3) + (rinse && !membrane ? 183 : 0), 61 + 61 * Math.floor(j / 3), 9, copper)
+          ) +
+          t(180, 202, membrane ? '半透膜' : '滤纸', edge)
+      ),
+      tools: join(
+        c.choose('kind', ['滤纸', '合适的半透膜'], 0),
+        c.choose('run', ['接触前', '看可通过的粒子'], 0, true)
+      ),
+      caption: '红棕色大点代表胶粒，蓝点和绿点代表小离子。只示意哪些粒子可以通过，不代表一次分离的数量。',
+      inputs:
+        called('选择能留下胶体的隔膜', '') +
+        (() => {
+          c.check('胶体与膜', membrane === 1, '普通滤纸能让胶粒和小离子一起通过，不能分开两者。')
+          return ''
+        })() +
+        c.answer(
+          'again',
+          '半透膜外换用新蒸馏水的目的',
+          ['维持小离子的浓度差', '让胶粒沉降', '使膜孔缩小'],
+          0,
+          '膜外小离子积累会减小内外浓度差。换水能让小离子继续净扩散到外侧。'
+        ),
+      hint: '比较胶粒和离子的尺度。合适的半透膜截留胶粒，普通滤纸孔径通常要大得多。',
+      explain: '渗析时，半透膜允许小离子通过并截留胶粒。多次更换膜外的水，有利于进一步除去小离子。',
+      step: '渗析与过滤',
+    }
+  })
+  install('C16-3', '把萃取剂分成几份', (c) => {
+    const n = c.value('parts', 3, 0) + 1,
+      k = c.value('ratio', 1) ? 6 : 3
+    const keep = 100 / (100 + (k * 60) / n),
+      left = keep ** n,
+      what = c.value('which', 1, -1)
+    const colors = ['#f7b57e', '#c6eaf5']
+    return {
+      question: '给 100 mL 水溶液配 60 mL 萃取剂。每次换新溶剂，怎样取出的溶质更多？',
+      figure:
+        svg(
+          '轻质萃取剂在上，水层在下。条带显示每次平衡后的水层残留。',
+          p('M44 40H105V124L78 160L77 184H71L70 160L44 124Z', glass, 2, white) +
+            f('M46 100H103V122L76 156H72L46 122Z', colors[1]) +
+            r(46, 100 - 36 / n, 57, 36 / n, colors[0]) +
+            panel(60, 166, 27, 8, zinc) +
+            t(74, 28, '单次用量', ink) +
+            t(74, 206, 60 / n + ' mL', edge) +
+            t(242, 28, '水层剩余比例', ink) +
+            rep(n, (j) => {
+              const q = keep ** (j + 1),
+                y = 57 + 39 * j
+              return (
+                t(149, y + 6, j + 1, edge) +
+                r(166, y - 8, 109, 17, line) +
+                r(166, y - 8, 109 * q, 17, blue) +
+                t(316, y + 5, (q * 100).toFixed(1) + '%', ink, 14)
+              )
+            })
+        ) +
+        numbers(
+          ['水层残留', (left * 100).toFixed(1) + '%'],
+          ['累计转出', ((1 - left) * 100).toFixed(1) + '%']
+        ),
+      tools: c.choose('parts', ['1 次', '2 次', '3 次', '4 次'], 0),
+      caption:
+        '图中橙色表示密度较小的有机层，蓝色表示水层。假定两种溶剂互不相溶，溶质不缔合、不电离，忽略体积变化。',
+      inputs:
+        called('分配比 K＝有机层浓度／水层浓度', c.choose('ratio', ['K＝3', 'K＝6'], 0)) +
+        (() => {
+          c.check('萃取效率', n === 4, '总用量不变，每次只用一部分新溶剂。比较每种方案最后一条色带的长度。')
+          return ''
+        })() +
+        c.answer(
+          'which',
+          '保留哪一层再用新萃取剂？',
+          ['上层', '下层'],
+          1,
+          '这里有机层在上，要将下层水溶液与下一份新溶剂接触。'
+        ),
+      hint: '单次萃取后水层留下的比例为 100／(100＋K×单次有机层体积)。每做一次就再乘一次。',
+      explain:
+        '给出的四种方案中，四次等分能转出最多溶质。K＝' +
+        k +
+        ' 时最终水层残留约 ' +
+        (left * 100).toFixed(1) +
+        '%。',
+      step: '多次萃取',
+    }
+  })
+
+  install('C04-1', '拼出核素和它的离子', (c) => {
+    const plus = c.variant === 1,
+      A = plus ? 23 : 18,
+      P = plus ? 11 : 8,
+      q = plus ? 1 : -2,
+      atom = plus ? '²³Na⁺' : '¹⁸O²⁻'
+    const n = c.value('neutron', 15, 10),
+      e = c.value('electron', 14, 8)
+    const ring = Math.max(0, e - 10)
+    const orbit = (k, R) =>
+      k
+        ? o(180, 112, R, 'none', gray, 1.2) +
+          rep(k, (j) => ball(...xy(180, 112, R, -90 + (j * 360) / k), 6, 'azure'))
+        : ''
+    const nucleus = rep(P + n, (j) =>
+      ball(
+        ...xy(180, 112, j ? (j < 7 ? 13 : j < 19 ? 24 : 35) : 0, (j * 360) / (j < 7 ? 6 : j < 19 ? 12 : 18)),
+        6.3,
+        j < P ? 'rose' : zinc
+      )
+    )
+    return {
+      question: `想拼出 ${atom}。已知质子数为 ${P}，应放多少个中子和电子？`,
+      figure:
+        svg(
+          '核外排布示意。红球代表质子，灰球代表中子，蓝球代表电子。',
+          orbit(Math.min(2, e), 49) + orbit(clamp(e - 2, 0, 8), 75) + orbit(ring, 98) + nucleus,
+          225
+        ) +
+        keyRow([
+          ['O', '质子'],
+          ['Fe', '中子'],
+          ['N', '电子'],
+        ]) +
+        numbers(['质量数', P + n], ['净电荷', (P > e ? '＋' : '') + (P - e)]),
+      inputs:
+        c.count('neutron', '中子数', 15, 10) +
+        c.count('electron', '电子数', 14, 8) +
+        c.answer(
+          'which',
+          '同位素改变的是',
+          ['质子数', '中子数', '电子数'],
+          1,
+          '同一元素的质子数固定，核外电子的增减只改变电荷。'
+        ),
+      caption: '球和轨道仅作粒子计数示意，不表示核内结构、真实轨迹或离子的稳定性。',
+      hint: '质量数是质子数加中子数。右上角的电荷数等于质子数减去电子数。',
+      step: '核素与离子',
+      explain: `质量数 ${A} 减质子数 ${P}，得中子数 ${A - P}。离子电荷数为 ${q}，核外共有 ${P - q} 个电子。`,
+      next: [plus ? '再拼氧离子' : '再拼钠离子', plus ? 0 : 1],
+      ...(() => {
+        c.check('质量数与中子数', P + n === A, '改变中子数，直到原子核的质量数等于左上角的数。')
+        c.check(
+          '离子电荷与电子数',
+          P - e === q,
+          '阴离子的电子数多于质子数，阳离子相反。用质子数减去电子数检查。'
+        )
+        return {}
+      })(),
+    }
+  })
+  install('C04-2', '给等电子离子排出大小', (c) => {
+    const ions = [
+      ['Na⁺', 11],
+      ['O²⁻', 8],
+      ['Mg²⁺', 12],
+      ['F⁻', 9],
+    ]
+    const order = Array.isArray(c.d.order)
+      ? c.d.order.filter((j, i, a) => Number.isInteger(j) && ions[j] && a.indexOf(j) === i)
+      : []
+    const remove = (i) => {
+      c.d.order = order.filter((v) => v !== i)
+    }
+    const play = map(ions, ([name], j) =>
+      c.control('pick' + j, name, () => (order.includes(j) ? remove(j) : (c.d.order = [...order, j])), {
+        on: order.includes(j),
+      })
+    )
+    const spots = many(4, (i) => {
+      const x = 50 + 86 * i
+      const data = ions[order[i]]
+      return data
+        ? o(x, 91, 34, 'none', edge, 1.2) +
+            o(x, 91, 22, 'none', edge, 1.2) +
+            rep(8, (j) => ball(...xy(x, 91, 34, 45 * j), 4, 'azure')) +
+            rep(2, (j) => ball(x, 91 + (j === 0 ? -22 : 22), 4, 'azure')) +
+            t(x, 96, '＋' + data[1], brick, 14) +
+            t(x, 148, data[0], ink, 16)
+        : o(x, 91, 33, 'none', line, 3) + t(x, 96, '第' + (i + 1) + '位', gray, 13)
+    })
+    c.check(
+      '半径排序',
+      order.length === 4 && order.every((v, i) => !i || ions[order[i - 1]][1] < ions[v][1]),
+      '检查顺序。电子排布相同时，质子越多，原子核把电子拉得越紧，半径反而越小。'
+    )
+    return {
+      question: '这四种离子都有十个电子。按半径从大到小，把它们依次放入轨道图。',
+      figure: svg(
+        '待排离子共同具有两层电子，圆圈半径仅为示意。',
+        spots.join('') +
+          arrow(25, 24, 329, 24, pine) +
+          tag(179, 29, '你的排序', edge) +
+          t(50, 185, '半径大', edge) +
+          t(308, 185, '半径小', edge),
+        202
+      ),
+      tools: lineUp(play),
+      caption: '按顺序选择，再点可取下。圆内数字表示核电荷数，圆的大小不表示实际半径。',
+      inputs:
+        called('核外电子排布', numbers(['第一层', '2'], ['第二层', '8'])) +
+        c.answer(
+          'why',
+          '等电子时，半径最小的离子具有',
+          ['最多的质子', '最少的质子'],
+          0,
+          '先固定电子层数和电子排布，比较核对电子的吸引。'
+        ),
+      hint: '先按质子数从少到多排，观察图中央的核电荷数。',
+      step: '等电子离子半径',
+      explain: '核电荷数从 8 增到 12，半径依次减小，O²⁻ ＞ F⁻ ＞ Na⁺ ＞ Mg²⁺。',
+    }
+  })
+  install('C13-1', '把电子排进等能轨道', (c) => {
+    const cases = [
+      ['氧', 4],
+      ['氮', 3],
+      ['氟', 5],
+    ]
+    const [name, N] = cycle(c, cases),
+      state = many(3, (j) => c.value('box' + j, 3))
+    const pairs = state.filter((k) => k === 3).length,
+      sum = state.filter((k) => k).length + pairs
+    const singles = state.filter((k) => k === 1 || k === 2),
+      marks = ['空', '↑', '↓', '↑↓']
+    c.check('价电子数', sum === N, '把已填的电子总数与 ' + N + ' 对照。只排入 2p 亚层，2s 已经排满。')
+    c.check('单占优先', pairs === N - 3, '检查有没有留空的 2p 轨道。等能轨道应尽可能先单独占据。')
+    c.check(
+      '自旋平行',
+      new Set(singles).size === 1,
+      '检查单占轨道的箭头。基态时各单占轨道的电子自旋方向平行。'
+    )
+    const orbital = (x, k) =>
+      p(`M${x - 27} 54h54v60h-54z`, edge, 2, white) +
+      (k === 1 || k === 3 ? arrow(x - 10, 103, x - 10, 65, blue) : '') +
+      (k >= 2 ? arrow(x + 10, 65, x + 10, 103, brick) : '')
+    return {
+      question: '基态' + name + '原子的 2p 亚层有 ' + N + ' 个电子。怎样排布才符合洪特规则？',
+      figure:
+        svg(
+          '2s 已满。2p 轨道依次为 ' + state.map((k) => marks[k]).join('、'),
+          orbital(51, 3) +
+            t(51, 141, '2s', edge) +
+            map(
+              state,
+              (k, j) => orbital(154 + 76 * j, k) + t(154 + 76 * j, 141, '轨道 ' + (j + 1), edge, 13)
+            ) +
+            t(230, 36, '2p 亚层', ink, 15),
+          163
+        ) + numbers(['已排入 2p', sum], ['未成对电子', singles.length]),
+      inputs: map(state, (_, j) => called('轨道 ' + (j + 1), c.choose('box' + j, marks, 0))),
+      caption: '箭头表示自旋方向。成对电子的自旋方向相反。等能轨道可交换位置，全部自旋也可整体反转。',
+      hint: '先在每个等能轨道放一个同向电子，多出来的才与原有电子反向配对。',
+      explain:
+        '三个 2p 轨道先各有一个电子。基态' +
+        name +
+        '原子在 2p 亚层有 ' +
+        pairs +
+        ' 对成对电子、' +
+        singles.length +
+        ' 个未成对电子。',
+      step: '基态轨道占据',
+      next: nextCase(c, cases, '换一个原子'),
+    }
+  })
+  install('C13-2', '在逐级电离能中找突跃', (c) => {
+    const alt = c.variant === 1,
+      E = alt ? [578, 1817, 2745, 11577] : [738, 1451, 7733, 10543]
+    const after = c.value('jump', 2, -1),
+      num = alt ? 3 : 2
+    const bars = map(E, (n, i) => {
+      const x = 53 + 85 * i,
+        h = n / 90
+      return (
+        r(x - 21, 177 - h, 42, h, i === after + 1 && after >= 0 ? brick : blue) +
+        t(x, 169 - h, n, edge, 14) +
+        t(x, 198, '第' + (i + 1) + '级', edge, 13)
+      )
+    })
+    return {
+      question: '第三周期的一种金属。失去几个电子后，再移走电子突然变难？',
+      figure: svg(
+        '前四级电离能数据柱状图。',
+        bars +
+          lineK() +
+          t(99, 20, '电离能／(kJ·mol⁻¹)', edge, 13) +
+          (after < 0 ? '' : dash(96 + 85 * after, 34, 96 + 85 * after, 178, brick, 2)),
+        210
+      ),
+      tools: called(
+        '标记突跃发生在哪两级之间',
+        c.answer(
+          'jump',
+          '',
+          ['1 与 2', '2 与 3', '3 与 4'],
+          num - 1,
+          '应比较相邻两级，找进入更内层电子时的显著突跃。',
+          '逐级电离能突跃'
+        )
+      ),
+      inputs:
+        spinner(
+          c,
+          'outer',
+          '原子的最外层电子数',
+          num,
+          6,
+          '突跃之前移出的电子都在最外层。数清突跃线左边有几根柱。'
+        ) +
+        c.answer(
+          'who',
+          '根据周期和最外层电子数推断',
+          ['Na', 'Mg', 'Al'],
+          num - 1,
+          '它是第三周期金属。将最外层电子数与主族序数对应。'
+        ),
+      caption: '取常用近似值。图中各柱都从零开始，移动虚线以标出第一次跨电子层的突跃。',
+      hint: '一般电离能都会逐级增大。关键是何时从最外层进入内层，而不是找数值最大的柱。',
+      step: '逐级电离能与价电子',
+      explain:
+        '第 ' +
+        num +
+        ' 级后电离能显著增加，说明最外层有 ' +
+        num +
+        ' 个电子，对应' +
+        (alt ? '铝' : '镁') +
+        '。',
+      next: ['换另一组数据', alt ? 0 : 1],
+    }
+    function lineK() {
+      return l(17, 177, 342, 177, edge, 2)
+    }
+  })
+
+  // A schematic reaction coordinate. Only vertical differences are measured.
+  install('C06-1 C09-1', '给反应能量图标高度', (c) => {
+    const start = c.id === 'C06-1',
+      cat = c.value('cat', 1),
+      end = c.variant === 1
+    const A = end ? 120 : 60,
+      delta = end ? -40 : 40,
+      B = A + delta
+    const peak = cat ? 130 : 160,
+      y = (h) => 202 - 0.95 * h
+    const profile = (h, col, d) =>
+      p(`M45 ${y(A)}H92C139 ${y(A)} 116 ${y(h)} 178 ${y(h)}S217 ${y(B)} 266 ${y(B)}H335`, col, 2.4, 'none', d)
+    const draw =
+      arrow(30, 204, 30, 16, edge) +
+      arrow(30, 204, 346, 204, edge) +
+      t(98, 18, '能量／(kJ·mol⁻¹)', edge, 13) +
+      t(306, 224, '反应进程', edge, 13) +
+      profile(160, cat ? gray : blue, cat ? '4 4' : 'none') +
+      (cat ? profile(130, pine, 'none') : '') +
+      t(69, y(A) - 11, A, ink, 14) +
+      t(305, y(B) - 11, B, ink, 14) +
+      t(176, y(160) - 11, 160, cat ? gray : blue) +
+      (cat ? t(178, y(130) + 24, 130, pine) : '') +
+      t(70, y(A) + 22, '反应物', edge, 13) +
+      t(300, y(B) + 22, '生成物', edge, 13)
+    const q = c.value('target', 2),
+      names = ['反应热', '正向活化能', '逆向活化能'],
+      base = [A, A, B][q],
+      top = [B, peak, peak][q]
+    const mark =
+      arrow(226, y(base), 226, y(top), brick, 2.4, 7) +
+      dash(191, y(top), 244, y(top), brick) +
+      dash(190, y(base), 250, y(base), brick)
+    const w = +end
+    const choice = c.answer(
+      'type',
+      '该方向的反应',
+      ['吸热', '放热'],
+      w,
+      '只比较起点和终点。生成物能量高于反应物则吸热，低于反应物则放热。',
+      '焓变符号'
+    )
+    const second = start
+      ? c.answer(
+          'reason',
+          '升温引发反应能证明它吸热吗？',
+          ['能', '不能'],
+          1,
+          '启动反应需要越过能垒，吸热或放热却由两个端点的相对高度决定。',
+          '启动条件与反应热'
+        )
+      : c.answer(
+          'catalyst',
+          '催化剂改变了',
+          ['焓变', '正逆活化能', '平衡常数'],
+          1,
+          '切换有无催化剂，观察哪些高度会变。改变反应路径时，始态和终态仍相同。'
+        )
+    const choices = [10, 30, 60, 100]
+    if (!choices.includes(peak - A)) choices.push(peak - A)
+    choices.sort((a, b) => a - b)
+    return {
+      question: '峰高、起点和终点，分别决定哪一种能量差？',
+      figure:
+        svg('能量变化图，纵向数值可比较，水平轴表示反应进程。', draw + mark, 235) +
+        numbers([[names[q], '（终点减起点）'].join(''), top - base + ' kJ/mol']),
+      tools: join(c.choose('target', names, 0, true), c.choose('cat', ['无催化剂', '加入催化剂'], 0)),
+      caption: '定压反应的示意能量图。把催化路径近似为一个峰，虚线保留原路径。',
+      inputs:
+        choice +
+        second +
+        c.answer(
+          'ea',
+          '当前正向活化能（kJ/mol）',
+          choices.map(String),
+          choices.indexOf(peak - A),
+          '正向从反应物走到当前路径的峰顶，不能用峰顶的数值直接作答。',
+          '活化能读图'
+        ),
+      hint: '点三种高度比较红箭头。正向、逆向的起点不同，越过的是同一个峰。',
+      explain: `焓变为 ${B}−${A}＝${delta} kJ/mol，正向活化能为 ${peak}−${A}＝${peak - A} kJ/mol。改变反应路径，不改变焓变。`,
+      step: '焓变与活化能',
+      next: ['换一幅能量图', end ? 0 : 1],
+    }
+  })
+  install('C09-2', '翻转反应式，约去中间物', (c) => {
+    const rev = c.value('rev', 1),
+      two = c.value('two', 1),
+      series = c.variant === 1
+    const factor = two ? 2 : 1,
+      sign = rev ? -1 : 1,
+      heat = factor * (-393.5 - 283 * sign)
+    const left = factor * (rev ? 1 : 0),
+      right = factor * (rev ? 1 : 2),
+      target = series ? 2 : 1
+    c.check('反向消元', rev === 1, '看两行 CO₂ 出现的位置。同在一侧只能相加，把第二行倒过来才能消去。')
+    c.check('统一计量', factor === target, '检查题目需要生成几摩尔 CO，再把两个反应的系数和焓变一起倍乘。')
+    const equation = (a, b, H) =>
+      `<div class="hc-eq-line"><span>${a} → ${b}</span><b>${H.toFixed(1)} kJ</b></div>`
+    const co = two ? '2CO＋O₂' : 'CO＋½O₂',
+      carbon = two ? '2C＋2O₂' : 'C＋O₂',
+      dioxide = two ? '2CO₂' : 'CO₂'
+    return {
+      question: '用两条燃烧反应，求石墨与氧气反应生成 ' + target + ' mol 一氧化碳的焓变。',
+      figure:
+        `<div class="hc-heat">${equation(carbon, dioxide, -393.5 * factor)}${rev ? equation(dioxide, co, 283 * factor) : equation(co, dioxide, -283 * factor)}</div>` +
+        svg(
+          '两式相加前，二氧化碳在左侧和右侧的份数。',
+          t(180, 18, 'CO₂ 的计量数', edge) +
+            t(91, 47, '左侧', blue) +
+            t(269, 47, '右侧', brick) +
+            equalBars(left, right, 180, 79, 'CO₂'),
+          100
+        ) +
+        numbers(['两式相加后的焓变', heat.toFixed(1) + ' kJ']),
+      tools: join(
+        c.choose('rev', ['第二式按原向', '倒转第二式'], 0),
+        c.choose('two', ['两式原系数', '两式各乘 2'], 0)
+      ),
+      caption: '反应物中的碳为石墨，其余物质均为气体。在同温同压下比较，图中热量对应所示反应的计量数。',
+      inputs:
+        c.answer(
+          'reverse',
+          '第二式反向时，焓变应',
+          ['改符号', '取倒数', '保持不变'],
+          0,
+          '逆过程的起点和终点交换位置，终点减起点得到相反数。',
+          '盖斯定律反向'
+        ) +
+        c.answer(
+          'oxygen',
+          '目标反应消耗多少 mol O₂？',
+          ['0.5', '1', '2'],
+          series ? 1 : 0,
+          '两式中的氧气也要抵消，最终每个 CO 只含一个氧原子。',
+          '氧守恒'
+        ),
+      hint: '保留石墨为反应物和 CO 为生成物。分别找到它们所在的式子，再看哪一行要倒转。',
+      explain:
+        '反向时第二式吸热。相加后 CO₂ 抵消，生成 ' + target + ' mol CO 的焓变为 ' + -110.5 * target + ' kJ。',
+      step: '盖斯消元',
+      next: ['改变目标产量', series ? 0 : 1],
+    }
+  })
+  install('C09-3', '给量热杯算一笔热量', (c) => {
+    const cup = c.value('cup', 1),
+      loss = +!!c.value('loss', 1),
+      C = cup ? 40 : 0,
+      k = loss ? 0.9 : 1
+    const rise = (2860 * k) / (418 + C)
+    const graph = (x, T, name) =>
+      r(x - 8, 47, 16, 114, white) +
+      p(`M${x - 8} 158V42H${x + 8}V158`, glass, 2) +
+      o(x, 165, 15, white, glass, 2) +
+      dot(x, 165, 11, orange) +
+      r(x - 4, 154 - (T - 18) * 8, 8, (T - 18) * 8 + 10, orange) +
+      rep(13, (j) => l(x + 8, 154 - j * 8, x + (j % 2 ? 13 : 18), 154 - j * 8, edge, 1)) +
+      t(x, 27, T.toFixed(2) + ' ℃', ink) +
+      t(x, 206, name, edge)
+    return {
+      question: '两种溶液各 50.0 mL，等量强酸强碱反应放热 2.86 kJ。为什么温度计有时读得偏低？',
+      figure:
+        svg(
+          '量热杯的初始和最终温度。',
+          graph(72, 20, '混合前') +
+            graph(284, 20 + rise, '混合后') +
+            arrow(116, 95, 245, 95, edge) +
+            t(180, 78, '酸碱中和', edge) +
+            t(180, 123, 'ΔT ' + rise.toFixed(2) + ' K', brick)
+        ) +
+        numbers(
+          ['溶液吸热', (418 * rise).toFixed(0) + ' J'],
+          ['杯体吸热', (C * rise).toFixed(0) + ' J'],
+          ['环境吸热', loss ? '286 J' : '0 J']
+        ),
+      tools: join(
+        c.choose('cup', ['忽略杯体热容', '杯体 40 J/K'], 0),
+        c.choose('loss', ['绝热', '损失 10%'], 0)
+      ),
+      caption: '混合液共 100 g，比热容为 4.18 J/(g·K)。设杯体与溶液初温相同，忽略其他热效应。',
+      inputs:
+        c.answer(
+          'sum',
+          '恢复反应放热总量要计入',
+          ['仅溶液', '所有吸热部分'],
+          1,
+          '已放出的热量会流向溶液、容器或环境。检查三项之和。'
+        ) +
+        c.answer(
+          'bias',
+          '若实际有散热，却只按溶液温升计算，放热量',
+          ['偏大', '偏小', '不变'],
+          1,
+          '散入环境的热量没有引起温度计读数升高，按溶液温升计算会少算。'
+        ),
+      hint: '依次打开杯体热容和环境散热，比较温升与三项吸热量之和。',
+      explain: '溶液吸收的热量是 418ΔT J。杯体吸热或向环境散热都会使温升变小，只算溶液吸热会低估反应放热量。',
+      step: '量热误差',
+    }
+  })
+
+  // Moving arrowheads are the learner's proposed circuit. Ionic and external
+  // paths stay distinct even when the direction is deliberately wrong.
+  install('C12-2', '切换充放电，给两条通路定向', (c) => {
+    const charging = c.value('mode', 1),
+      view = c.value('view', 1)
+    const moves = charging ? 1 - view : view
+    const route = (y, i, k, txt) => {
+      const path = c.value(i, 1, -1)
+      return (
+        (path < 0
+          ? dash(85, y, 275, y, gray, 2)
+          : path
+            ? arrow(267, y, 93, y, k, 2.7, 8)
+            : arrow(93, y, 267, y, k, 2.7, 8)) + tag(180, y - 9, txt, k, 14)
+      )
+    }
+    const base =
+      rep(4, (j) => panel(39, 107 + j * 18, 82, 9, charcoal)) +
+      rep(3, (j) => panel(238, 106 + j * 23, 83, 17, 'iris')) +
+      panel(173, 106, 14, 68, pearl) +
+      rep(4, (j) => r(173, 113 + 15 * j, 14, 4, white)) +
+      rep(3, (j) => ball(moves ? 282 : 80, 120 + 18 * j, 6, 'jade'))
+    const left = c.value('electron', 1, -1)
+    const motion = charging ? '充电' : '放电'
+    return {
+      question: `${motion}时，电子和锂离子各沿哪条通路移动？给两条线画上箭头。`,
+      figure: svg(
+        '左侧为石墨，右侧为磷酸铁锂材料。图中箭头表示提交前的预测。',
+        p('M52 107V44H308V107', edge, 2.2) +
+          tag(180, 49, charging ? '直流电源' : '用电器', ink, 15, 94) +
+          (charging ? t(129, 29, '−', blue) + t(231, 29, '＋', brick) : '') +
+          t(180, 20, '外电路 e⁻', brick, 14) +
+          (left < 0
+            ? ''
+            : [62, 246]
+                .map((x) => arrow(left ? x + 51 : x, 44, left ? x : x + 51, 44, brick, 3, 9))
+                .join('')) +
+          vessel(180, 184, 325, 91, 0.81, 'water', '', false) +
+          base +
+          route(146, 'ion', pine, '电解质中 Li⁺') +
+          t(81, 209, moves ? 'C₆' : 'LiC₆', ink, 15) +
+          t(278, 209, moves ? 'LiFePO₄' : 'FePO₄', ink, 15) +
+          t(180, 209, '隔膜', gray, 13),
+        223
+      ),
+      tools: join(c.choose('mode', ['放电', '充电'], 0), c.choose('view', ['迁移前', '迁移后'], 0, true)),
+      inputs:
+        c.answer(
+          'electron',
+          '外电路中电子的传递方向',
+          ['左 → 右', '左 ← 右'],
+          charging,
+          '放电时石墨中的锂失去电子，充电时反过来。电子通过外电路，不能通过电解质。'
+        ) +
+        c.answer(
+          'ion',
+          '电解质中 Li⁺ 的迁移方向',
+          ['左 → 右', '左 ← 右'],
+          charging,
+          '比较迁移前后，两块材料中哪一块增加了锂？电子和锂离子需要到达同一侧，保持电中性。'
+        ) +
+        c.answer(
+          'charge',
+          '转移 0.10 mol 电子，对应 Li⁺',
+          ['0.05 mol', '0.10 mol', '0.20 mol'],
+          1,
+          '一个锂离子带一个单位正电荷。'
+        ),
+      caption: '绿色小球标记嵌入的锂。对照理想端点组成，箭头表示你的预测。外电路箭头只表示两端传递的总方向。',
+      step: '充放电通路',
+      hint: '先切换迁移前后，找到锂从哪一极脱出。再考虑另一极接受锂离子时，还要得到多少负电荷。',
+      explain: charging
+        ? '充电时磷酸铁锂脱出 Li⁺。电源把电子送往石墨一侧，Li⁺ 经电解质移向石墨。'
+        : '放电时 LiC₆ 脱出 Li⁺ 并失去电子。两者分别经电解质、外电路到达右侧，形成 LiFePO₄。',
+    }
+  })
+  install('C12-3', '接线并控制铜层增重', (c) => {
+    const rev = c.value('wire', 1, 0),
+      step = c.value('dose', 4),
+      target = c.variant === 1 ? 4 : 2
+    const amount = 0.32 * step * (rev ? 1 : -1),
+      delta = (rev ? 1 : -1) * step * 3
+    c.check('镀件接线', rev === 1, '镀件要增重就要得到铜。铜离子在哪里得到电子？把镀件接在电源负极。')
+    c.check(
+      '电量与析铜',
+      step === target,
+      '每通过 0.010 mol 电子只析出 0.005 mol 铜。以 64 g/mol 换算，检查是否达到目标。'
+    )
+    const plus = rev ? 1 : -1
+    const image =
+      p('M87 91V38H273V91', edge, 3) +
+      panel(136, 20, 88, 36, zinc) +
+      t(153, 44, rev ? '＋' : '−', ink, 16) +
+      t(207, 44, rev ? '−' : '＋', ink, 16) +
+      t(180, 16, '直流电源', edge, 13) +
+      vessel(180, 194, 289, 113, 0.78, 'cu', '', false) +
+      panel(71, 65, 32, 36, copper) +
+      panel(71 + delta / 2, 101, 32 - delta, 73, copper) +
+      panel(257, 65, 32, 36, copper) +
+      panel(257 - delta / 2, 101, 32 + delta, 73, copper) +
+      (step ? arrow(180 - 54 * plus, 151, 180 + 54 * plus, 151, ink, 2.5) + '' : '') +
+      tag(180, 130, 'Cu²⁺', blue) +
+      t(87, 217, '纯铜板', ink) +
+      t(273, 217, '铜制工件', ink)
+    return {
+      question: `在铜制工件上电镀铜，怎样使右侧工件增重 ${(0.32 * target).toFixed(2)} g？`,
+      figure:
+        svg('铜制工件和铜板接在直流电源两端，比较两极质量变化。', image, 231) +
+        numbers(['铜板变化', (-amount).toFixed(2) + ' g'], ['工件变化', amount.toFixed(2) + ' g']),
+      inputs:
+        called('工件接在哪一极？', c.choose('wire', ['电源正极', '电源负极'], 0)) +
+        c.count('dose', '通电份数', 4) +
+        c.answer(
+          'bath',
+          '在题设模型中，Cu²⁺ 总量',
+          ['增大', '不变', '减小'],
+          1,
+          '铜阳极也在变化。阳极每溶解一个铜原子，阴极恰好析出一个铜原子。'
+        ),
+      caption:
+        '横向箭头示意铜的净转移。每份为 0.010 mol 电子。比较同样初始状态下的接线方案，假定只有铜的溶解与析出。',
+      hint: '阴极得电子、质量增加。先使接线方向正确，再以每份电量对应的铜质量为单位调整。',
+      explain: '镀件接负极作阴极，铜板接正极。每份转移的电子对应 0.32 g 铜，工件增重与铜板减重相等。',
+      step: '电镀接线与电量',
+      next: ['改变增重要求', c.variant === 1 ? 0 : 1],
+    }
+  })
+  install('C12-4', '划破镀层，比较铁的腐蚀', (c) => {
+    const cu = c.value('metal', 1),
+      scratch = c.value('gap', 1),
+      wet = c.value('wet', 1, 1),
+      live = scratch && wet
+    const layer = cu ? copper : zinc,
+      metal = cu ? '铜' : '锌'
+    const plate =
+      panel(36, 121, 287, 64, zinc) +
+      panel(36, 102, scratch ? 112 : 287, 20, layer) +
+      (scratch ? panel(209, 102, 114, 20, layer) : '') +
+      t(180, 170, '铁基体', white, 15) +
+      t(86, 25, metal + '层', edge) +
+      (wet
+        ? p('M44 100Q173 -35 311 100V102H209V120H148V102H44Z', sea, 1.6, colors.water) +
+          tag(180, 67, '含氧水膜', pine, 14)
+        : '') +
+      (scratch ? arrow(180, 77, 180, 108, brick, 2.3, 6) : '') +
+      (live
+        ? arrow(cu ? 179 : 81, 136, cu ? 81 : 179, 136, ink, 2.3) +
+          tag(125, 142, 'e⁻', ink, 13, 34) +
+          arrow(cu ? 188 : 118, cu ? 118 : 102, cu ? 188 : 118, 77, brick, 2.1, 7) +
+          tag(cu ? 242 : 103, 72, cu ? 'Fe²⁺' : 'Zn²⁺', brick, 14, 52)
+        : '')
+    c.check('比较腐蚀条件', !!live, '在相同的含氧水膜下把镀层划破。镀层仍完整时，铁没有直接接触溶液。')
+    return {
+      question: '镀层破损后，哪一种金属还能替铁失去电子？',
+      figure: svg(
+        '镀' + metal + '铁片剖面。' + (live ? (cu ? '铁被氧化。' : '锌被氧化。') : '当前未画出电偶腐蚀。'),
+        plate,
+        201
+      ),
+      tools: join(
+        c.choose('metal', ['镀锌', '镀铜'], 0),
+        c.choose('gap', ['完整', '划破'], 0),
+        c.choose('wet', ['干燥', '含氧水膜'], 1)
+      ),
+      caption: '假定有导电的近中性水膜，忽略钝化。箭头只在两种金属都暴露于水膜时显示。',
+      inputs:
+        c.answer(
+          'anode',
+          '图中更易失电子的金属',
+          ['铁', metal],
+          cu ? 0 : 1,
+          '在该环境下，锌比铁活泼，铁比铜活泼。判断谁优先氧化。'
+        ) +
+        c.answer(
+          'faster',
+          '相对单独暴露的铁，破损处铁腐蚀',
+          ['加快', '减缓'],
+          cu ? 0 : 1,
+          '若电子从铁流出，铁消耗加快。若电子由另一金属供给，铁受到保护。'
+        ),
+      hint: '沿金属内部的电子箭头反向追踪。电子从哪里流出，那里的金属原子就更易被氧化。',
+      explain: cu
+        ? '铁作负极，铁的腐蚀加快。铜表面主要发生氧气的还原。'
+        : '锌作负极，锌溶解并向铁供电子，铁在锌耗尽前受到保护。',
+      step: '破损后的电偶腐蚀',
+    }
+  })
+
+  install('C07-3', '分样检验淀粉水解程度', (c) => {
+    const stage = c.value('stage', 2, 1),
+      iodine = c.value('iodine', 1),
+      test = c.value('cu', 1),
+      neutral = c.value('alk', 1)
+    const blueColor = iodine && stage !== 2,
+      red = test && neutral && stage !== 0
+    const solid = red ? rep(17, (j) => ball(-19 + 6 * (j % 7), -10 - 6 * Math.floor(j / 7), 4, copper)) : ''
+    c.check(
+      '分样检验',
+      !!iodine && !!test && !!neutral,
+      '甲、乙要分别取样。将乙中的残余酸中和并调成碱性，否则检验还原性糖的结果不可靠。'
+    )
+    const answers = [
+      ['显蓝', '不显蓝'],
+      ['有砖红色沉淀', '无砖红色沉淀'],
+    ]
+    return {
+      question: '一份淀粉样品既能使碘液变蓝，又检出还原性糖，是否矛盾？',
+      figure: svg(
+        '两支独立试管。' + (blueColor ? '甲呈蓝色。' : '') + (red ? '乙有砖红色沉淀。' : ''),
+        tube(90, 159, blueColor ? '#213e88' : iodine ? '#ead69b' : 'water', 137, 54, 0.67) +
+          tube(270, 159, test && neutral ? '#a3d8ed' : 'water', 137, 54, 0.67, solid) +
+          t(90, 182, '甲 · 碘液', ink) +
+          t(270, 182, '乙 · 还原性糖', ink) +
+          t(90, 207, !iodine ? '待检验' : answers[0][+!blueColor], edge, 13) +
+          t(270, 207, !test ? '待检验' : neutral ? answers[1][+!red] : '酸性，暂不判读', edge, 13),
+        222
+      ),
+      tools: c.choose('stage', ['未水解', '部分水解', '完全水解'], 1),
+      caption: '模拟酸催化水解。甲已冷却，乙用新制氢氧化铜检验。按教材模型忽略淀粉还原性末端。',
+      inputs:
+        called('甲 · 加入碘液', c.choose('iodine', ['未加', '加入'], 0)) +
+        called('乙 · 先处理残余酸', c.choose('alk', ['保持酸性', '调至碱性'], 0)) +
+        called('乙 · 加新制氢氧化铜并加热', c.choose('cu', ['未检验', '观察'], 0)) +
+        c.answer(
+          'both',
+          '两种阳性同时出现说明',
+          ['未水解', '部分水解', '完全水解'],
+          1,
+          '甲检验剩余淀粉，乙检验有还原性的产物。两者可同时存在。'
+        ),
+      hint: '同一种检验只能证明某一类物质仍存在。把两管的结果合在一起，再判断反应进程。',
+      explain: '部分水解时仍有淀粉，也有还原性糖。碘液变蓝说明淀粉没耗尽，出现砖红色沉淀说明已发生水解。',
+      step: '分样与干扰控制',
+    }
+  })
+  install('C19-1', '拆开二糖，追踪葡萄糖', (c) => {
+    const n = c.value('sucrose', 4, 2),
+      hydro = c.value('split', 1)
+    const halves = (j, x, y) => ball(x - 19, y, 15, 'jade') + ball(x + 19, y, 15, j < n ? 'ochre' : 'jade')
+    const picture = rep(4, (j) => {
+      const x = 62 + j * 78
+      return (
+        t(x, 24, j < n ? '蔗糖' : '麦芽糖', edge, 14) +
+        l(x - 22, 60, x + 22, 60, ink, 6) +
+        halves(j, x, 60) +
+        (hydro ? arrow(x, 89, x, 115, pine) + halves(j, x, 145) : dash(x, 91, x, 156, gray))
+      )
+    })
+    return {
+      question: '一共 4 mol 二糖，改变蔗糖与麦芽糖的配比后，完全水解能得到多少葡萄糖？',
+      figure:
+        svg('每对球代表一份二糖，青色代表葡萄糖部分，金色代表果糖部分。', picture, 177) +
+        keyRow([
+          ['Cl', '葡萄糖部分'],
+          ['B', '果糖部分'],
+        ]),
+      tools: join(
+        c.count('sucrose', '蔗糖的量', 4, 2, 0, ' mol'),
+        c.choose('split', ['水解前', '完全水解'], 0, true)
+      ),
+      inputs:
+        spinner(c, 'glu', '葡萄糖（mol）', 8 - n, 8, '一份蔗糖给出一份葡萄糖，一份麦芽糖给出两份葡萄糖。') +
+        spinner(c, 'fru', '果糖（mol）', n, 4, '这两种二糖中，只有蔗糖水解会给出果糖。') +
+        spinner(c, 'water', '消耗水（mol）', 4, 8, '每份二糖断开一处糖苷键，需要一份水。'),
+      caption: '每对球代表 1 mol 二糖，只表示组成和连接。当前麦芽糖有 ' + (4 - n) + ' mol。',
+      hint: '先切到水解后数两种颜色，再用生成单糖总数检查是否为二糖总数的两倍。',
+      step: '二糖水解计量',
+      explain:
+        '葡萄糖为 ' +
+        n +
+        '＋2×' +
+        (4 - n) +
+        '＝' +
+        (8 - n) +
+        ' mol，果糖为 ' +
+        n +
+        ' mol。总共消耗 4 mol 水。',
+    }
+  })
+  install('C19-2 C20-2', '断开缩合键，补上端基', (c) => {
+    const pep = c.id === 'C19-2',
+      ring = pep && c.variant === 1,
+      n = pep ? 4 : 5
+    const names = pep ? ['甘', '丙', '丝', '缬'] : ['A', 'B', 'A', 'B', 'A']
+    const cut = many(ring ? n : n - 1, (i) => c.value('cut' + i, 1)),
+      count = cut.filter(Boolean).length
+    const units = ring
+      ? [
+          [96, 60],
+          [264, 60],
+          [264, 165],
+          [96, 165],
+        ]
+      : many(n, (i) => [38 + (i * 284) / (n - 1), 98])
+    const image =
+      map(cut, (flag, i) => {
+        const [x, y] = units[i],
+          [u, v] = units[(i + 1) % n],
+          m = (x + u) / 2,
+          h = (y + v) / 2
+        return (
+          (flag ? p(`M${m - 7} ${h - 7}l14 14m-14 0l14 -14`, brick, 3) : l(x, y, u, v, pine, 4)) +
+          t(m + (x === u ? 17 : 0), h + (x === u ? 5 : -19), i + 1, edge, 13)
+        )
+      }) +
+      map(
+        units,
+        ([x, y], i) => o(x, y, 20, pep ? fog : i % 2 ? warm : ice, edge, 1.8) + t(x, y + 5, names[i], ink, 14)
+      ) +
+      (pep && !ring ? t(33, 154, 'N 端', edge, 13) + t(324, 154, 'C 端', edge, 13) : '')
+    const pieces = count + (ring && !count ? 1 : ring ? 0 : 1)
+    return {
+      question: pep
+        ? '水解指定的肽键，断开两处会得到几个片段？'
+        : '一条线性聚酯片段有五个单体残基。任断开三处酯键，消耗几份水？',
+      figure:
+        svg('连接图，红叉表示被水解的键。', image, ring ? 214 : 176) + numbers(['已断开', count + ' 处']),
+      tools: called(
+        '点编号断开或恢复',
+        lineUp(
+          map(cut, (on, i) =>
+            c.control(
+              'break' + i,
+              '键 ' + (i + 1),
+              () => {
+                c.d['cut' + i] = 1 - on
+              },
+              { on: !!on }
+            )
+          )
+        )
+      ),
+      caption: pep
+        ? ring
+          ? '环肽只考虑主链。第一次断开把环变成链。'
+          : '圆圈为氨基酸残基，连线为肽键。由 N 端沿主链读到 C 端。'
+        : 'A、B 分别表示二元酸与二元醇残基。仅计图示线性分子，端点不再向外延伸。',
+      inputs:
+        (() => {
+          c.check(
+            '断键位置',
+            count === (pep ? 2 : 3),
+            '先在图上按题意断开指定数量的连接。红叉标记已断开的键。'
+          )
+          return ''
+        })() +
+        spinner(
+          c,
+          'parts',
+          '所得片段数',
+          pieces,
+          6,
+          '顺着没断开的线逐段数。开链分子每断一处多一段，环第一次断开时只是开环。'
+        ) +
+        spinner(
+          c,
+          'water',
+          '消耗水的分子数',
+          count,
+          6,
+          '每水解一根连接键都要消耗一分子水，两个断口各补上相应基团。'
+        ),
+      step: pep ? '肽键水解' : '缩聚物端基',
+      hint: pep
+        ? '断开 —CO—NH— 后，一侧补 OH，另一侧补 H。'
+        : '水解一处酯键恢复羧基和羟基。一份水恰好补上一对断口。',
+      explain:
+        '已断开 ' +
+        count +
+        ' 根键，消耗 ' +
+        count +
+        ' 个水分子，得到 ' +
+        pieces +
+        ' 个片段。' +
+        (ring ? '第一次断键后仍为同一分子。' : '线性链的片段数比断键数多一。'),
+      next: pep ? [ring ? '改用直链' : '试一个环肽', ring ? 0 : 1] : null,
+    }
+  })
+  install('C19-3', '核对双链中的配对计数', (c) => {
+    const gc = c.value('gc', 6, 3)
+    const bases = rep(6, (i) => {
+      const x = i * 51 + 51
+      return (
+        chip(x - 17, 37, 34, 34, i < gc ? lilac : ice) +
+        t(x, 59, i < gc ? 'G' : 'A', ink, 16) +
+        chip(x - 17, 126, 34, 34, i < gc ? fog : warm) +
+        t(x, 148, i < gc ? 'C' : 'T', ink, 16) +
+        rep(i < gc ? 3 : 2, (j) =>
+          dash(x + 9 * j - (i < gc ? 9 : 4.5), 73, x + 9 * j - (i < gc ? 9 : 4.5), 123, edge, 2.3)
+        )
+      )
+    })
+    return {
+      question: '固定 6 对碱基，用一对 G 与 C 替换一对 A 与 T，氢键总数怎样变化？',
+      figure: svg(
+        '双链中 A、T 配两条氢键，G、C 配三条。',
+        l(27, 54, 332, 54, gray, 4) +
+          l(27, 143, 332, 143, gray, 4) +
+          bases +
+          t(180, 188, '虚线表示氢键，排列仅作计数示意', edge, 13),
+        205
+      ),
+      tools: c.count('gc', 'G 与 C 配对数', 6, 3),
+      caption: '只统计碱基配对，省略糖、磷酸和双螺旋结构。',
+      inputs:
+        spinner(c, 'total', '两条链中的碱基总数', 12, 16, '每一个碱基对包含两个碱基。') +
+        c.answer(
+          'h',
+          '氢键总数',
+          many(7, (i) => String(12 + i)),
+          gc,
+          '每一对至少给两根氢键，每对 G 与 C 再多一根。'
+        ),
+      hint: '先把 6 对都看成 A 与 T 配对，算出最低值。每换一对，数一次多出来的虚线。',
+      explain: '氢键数为 2×6＋' + gc + '＝' + (12 + gc) + '。改变配对类型不改变总碱基数。',
+      step: '碱基与氢键',
+    }
+  })
+  install('C20-1', '圈出链节，还原加聚单体', (c) => {
+    const X = c.variant === 1 ? 'Cl' : 'CH₃',
+      p = c.value('start', 4),
+      q = c.value('size', 4, 1, 1)
+    const highlight = chip(17 + 54 * p, 49, Math.min(6 - p, q) * 54, 114, fog)
+    const art =
+      highlight +
+      l(11, 95, 349, 95, edge, 2) +
+      rep(6, (j) => {
+        const x = 44 + 54 * j
+        return (
+          tag(x, 100, j % 2 ? 'CH' : 'CH₂', ink, 15, 42) +
+          (j % 2 ? l(x, 109, x, 127, edge, 2) + t(x, 146, X, ink, 15) : '') +
+          t(x, 39, j + 1, gray, 13)
+        )
+      })
+    c.check(
+      '最小重复片段',
+      q === 2,
+      '沿碳链数最短的重复单位。一个碳没有包含完整的取代规律，四个碳则重复了两次。'
+    )
+    return {
+      question: '移动高亮区域，圈出最短的完整链节，再确定原单体中的碳碳键。',
+      step: '加聚链节逆推',
+      figure: svg('主链上的偶数位碳连着 ' + X + '，淡绿色表示圈出的片段。', art, 184),
+      tools: join(c.count('start', '向右移动', 4), c.count('size', '拟选主链碳数', 4, 1, 1)),
+      inputs:
+        called('已选主链碳数', String(Math.min(6 - p, q))) +
+        c.answer(
+          'order',
+          '还原单体时相邻两碳之间需补成',
+          ['单键', '双键', '三键'],
+          1,
+          '这个加聚物主链没有双键，脱离高分子链的两个碳各有一个价键要补。'
+        ) +
+        c.answer(
+          'carbon',
+          '原单体的碳原子总数',
+          ['2', '3', '4'],
+          X === 'Cl' ? 0 : 1,
+          '别漏看侧基。氯原子不是碳原子，甲基则另含一个碳。'
+        ),
+      caption: '左右端的横线表示碳链还向两侧延伸。每个重复片段都应完整保留侧基。',
+      hint: '相邻两个碳所连的基团不同。选好片段后移动两位，检查两次是否相同。',
+      explain:
+        '原单体写作 CH₂＝CH' + (X === 'Cl' ? 'Cl' : 'CH₃') + '。链节两侧各有一根接续键，逆推时恢复一根双键。',
+      next: ['换一个取代基', c.variant === 1 ? 0 : 1],
+    }
+  })
+
+  install('C02-3', '称等质量的轻水和重水', (c) => {
+    const light = c.value('light', 3, 1),
+      heavy = c.value('heavy', 3, 1),
+      L = light,
+      H = heavy * 0.9
+    const row = (n, k, h) =>
+      t(58, n, h ? 'D₂O' : 'H₂O', ink, 16) +
+      rep(k, (j) =>
+        g(
+          120 + 67 * j,
+          n - 7,
+          ball(0, 0, 13, 'rose') + ball(-13, 12, 8, h ? zinc : pearl) + ball(13, 12, 8, h ? zinc : pearl)
+        )
+      ) +
+      t(319, n, k * 18 + ' g', edge)
+    c.check('控制样品质量', L === heavy, '把两份样品质量调成相同值，再比较电子数。每个图标表示 18 g 样品。')
+    return {
+      question: '轻水和重水分子中的电子一样多，等质量样品的电子总数也一样吗？',
+      figure:
+        svg(
+          '轻水和重水的质量对照，水分子图标各代表十八克样品。',
+          row(43, light, false) +
+            row(114, heavy, true) +
+            t(180, 167, '每个图标代表 18 g，不代表分子数相同', edge, 13),
+          185
+        ) + numbers(['轻水', L.toFixed(2) + ' mol'], ['重水', H.toFixed(2) + ' mol']),
+      tools: join(c.count('light', '轻水份数', 3, 1, 1), c.count('heavy', '重水份数', 3, 1, 1)),
+      inputs:
+        c.answer(
+          'unit',
+          '一个 D₂O 分子的电子数',
+          ['8', '10', '12'],
+          1,
+          '氘比氢多一个中子，核电荷数仍然是 1。氧原子有 8 个电子。'
+        ) +
+        c.answer(
+          'electrons',
+          '等质量轻水与重水的电子数之比',
+          ['1∶1', '9∶10', '10∶9'],
+          2,
+          '以相同的质量除以各自摩尔质量。电子总数之比等于这两种分子个数之比。'
+        ),
+      caption: 'H、D、O 的相对原子质量分别取 1、2、16。白球表示 H，灰球表示 D。',
+      hint: '单个分子的电子数都等于 8＋2。再比较等质量样品中分子的物质的量。',
+      explain: '等质量时 H₂O 和 D₂O 的物质的量之比为 20∶18＝10∶9。换同位素改变质量，未改变每个分子的电子数。',
+      step: '粒子总量与同位素',
+    }
+  })
+  install('C02-4', '移动活塞，寻找气体摩尔体积', (c) => {
+    const m = c.value('mol', 2, 1, 1),
+      P = c.value('pressure', 1) ? 2 : 1,
+      T = c.value('temp', 2)
+    const temp = [0, 25, 100][T],
+      V = (22.414 * m * (temp + 273.15)) / (273.15 * P),
+      X = 39 + 4.31 * V
+    c.check('温度与压强', !T && P === 1, '将温度和压强调回标准状况。常温常压下不能直接使用每摩尔约 22.4 L。')
+    return {
+      question: '调节容器，让两摩尔理想气体在标准状况下占有约 44.8 L。',
+      figure: svg(
+        '活塞内气体体积随温度、物质的量和压强变化。',
+        p('M330 45H39V143H330', glass, 3) +
+          r(41, 48, X - 41, 92, ice) +
+          rep(m * 8, (j) => ball(47 + (X - 57) * (((j * 7) % 17) / 17), 58 + 21 * (j % 4), 5, 'azure')) +
+          panel(X, 45, 9, 99, zinc) +
+          r(X + 8, 90, 335 - X, 9, edge) +
+          l(39, 168, 321, 168, gray, 1.6) +
+          rep(
+            7,
+            (i) =>
+              l(39 + i * 43.1, 160, 39 + i * 43.1, 174, edge, 1.4) + t(39 + i * 43.1, 192, 10 * i, edge, 13)
+          ) +
+          t(331, 192, 'L', ink) +
+          t(180, 24, '体积 ' + V.toFixed(2) + ' L', pine, 15),
+        206
+      ),
+      tools: c.count('mol', '气体（mol）', 2, 1, 1),
+      inputs:
+        called('温度', c.choose('temp', ['0 ℃', '25 ℃', '100 ℃'], 0)) +
+        called('压强', c.choose('pressure', ['1 atm', '2 atm'], 0)) +
+        (() => {
+          c.check('物质的量', m === 2, '题目需要两摩尔。温度和压强一定，体积与物质的量成正比。')
+          return ''
+        })() +
+        c.answer(
+          'twice',
+          '温度、气体量不变，压强加倍，体积变为',
+          ['原来的一半', '原来的两倍'],
+          0,
+          '温度不变时，给定物质的量的理想气体满足 pV 不变。'
+        ),
+      caption: '以 0 ℃、1 atm 为标准状况，1 atm＝101.325 kPa。小球只示意气体的量。',
+      hint: '先在 1 mol 下调出约 22.4 L，再把物质的量加倍。',
+      explain: '先核准气体状态，再由 V＝nVₘ 得约 44.8 L。若等温把压强加倍，同一份气体体积减半。',
+      step: '气体摩尔体积条件',
+    }
+  })
+  install('C03-2', '用产气量反推合金组成', (c) => {
+    const t = c.value('parts', 10, 2),
+      ratio = c.variant === 1 ? 7 : 5
+    const bar = rep(10, (i) => panel(28 + 30 * i, 49, 29, 54, i < t ? zinc : copper))
+    c.check(
+      '产气量与合金组成',
+      t === ratio,
+      '只有锌提供电子。一摩尔锌对应一摩尔氢气。调整锌所占的格数，直到计算的氢气体积相符。'
+    )
+    return {
+      question:
+        '13.0 g 铜锌合金与足量稀盐酸反应，得到标准状况下 ' +
+        (0.448 * ratio).toFixed(3) +
+        ' L 氢气。怎样配出相同的合金？',
+      figure:
+        svg(
+          '十格等质量的铜锌合金配比，灰色为锌，橙色为铜。',
+          bar +
+            rep(10, (i) =>
+              i < t
+                ? arrow(42 + 30 * i, 119, 42 + 30 * i, 147, blue, 1.8, 6) + dot(42 + 30 * i, 161, 5, sea)
+                : panel(28 + 30 * i, 145, 29, 19, copper)
+            ),
+          186
+        ) +
+        keyRow([
+          ['Fe', '锌'],
+          ['Cu', '铜'],
+        ]) +
+        numbers(
+          ['锌质量', (1.3 * t).toFixed(1) + ' g'],
+          ['铜质量', (13 - 1.3 * t).toFixed(1) + ' g'],
+          ['预测气体', (0.448 * t).toFixed(3) + ' L']
+        ),
+      tools: c.count('parts', '十格中锌占几格', 10, 2),
+      inputs:
+        c.answer(
+          'solid',
+          '过滤后留在滤纸上的主要是',
+          ['锌', '铜', '氯化锌'],
+          1,
+          '锌能置换酸中的氢，铜不与稀盐酸直接放出氢气。氯化锌易溶。'
+        ) +
+        c.answer(
+          'oxidation',
+          '每生成 1 mol 氢气转移电子',
+          ['1 mol', '2 mol', '4 mol'],
+          1,
+          '两个氢离子各得到一个电子后结合成一个氢分子。'
+        ),
+      caption: '每格代表 1.30 g。锌的摩尔质量取 65 g/mol，气体摩尔体积取 22.4 L/mol。忽略副反应。',
+      hint: '先用气体体积除以摩尔体积，再用锌和氢气的对应关系求出锌的质量。',
+      explain:
+        '锌的物质的量为 ' +
+        (0.02 * ratio).toFixed(2) +
+        ' mol，占合金质量的 ' +
+        ratio * 10 +
+        '%。剩下的是铜，可用称量残渣的方法交叉检查。',
+      step: '合金组成',
+      next: ['换一份样品', c.variant === 1 ? 0 : 1],
+    }
+  })
+  install('C05-4', '给玻璃配料，追踪二氧化碳', (c) => {
+    const a = c.value('na', 4),
+      b = c.value('ca', 4),
+      si = a + b
+    const row = (h, m, q, color) => t(63, h + 5, m, ink, 14) + rep(q, (j) => ball(140 + j * 24, h, 10, color))
+    c.check('硅酸钠的来源', a === 2, '每一份纯碱恰好供应两份钠原子，足够形成一份硅酸钠。')
+    c.check('硅酸钙的来源', b === 3, '每一份碳酸钙供应一份钙，形成一份硅酸钙。')
+    return {
+      question: '按教材简化反应，用足量二氧化硅制得 2 mol 硅酸钠和 3 mol 硅酸钙，应投入多少碳酸盐？',
+      figure:
+        svg(
+          '两种碳酸盐反应后对应的硅酸盐和二氧化碳的物质的量。每球为一摩尔。',
+          row(38, 'Na₂SiO₃', a, 'azure') +
+            row(92, 'CaSiO₃', b, 'ochre') +
+            l(19, 121, 337, 121, edge, 1) +
+            row(150, 'CO₂', si, charcoal),
+          182
+        ) + numbers(['消耗 SiO₂', si + ' mol'], ['释放 CO₂', si + ' mol']),
+      inputs:
+        c.count('na', '纯碱（mol）', 4) +
+        c.count('ca', '碳酸钙（mol）', 4) +
+        c.answer(
+          'mass',
+          '达到目标时释放的 CO₂ 质量',
+          ['44 g', '132 g', '220 g'],
+          2,
+          '两种碳酸盐各自都有一个碳原子，不能漏掉纯碱释放的二氧化碳。'
+        ),
+      caption: '每球表示 1 mol 产物。只追踪两种碳酸盐与二氧化硅的反应，实际玻璃还含其他组分。',
+      hint: '碳酸根中的碳去了哪里？算出两种碳酸盐的总量，再按碳守恒求二氧化碳。',
+      explain: '消耗纯碱 2 mol、碳酸钙 3 mol。每摩尔碳酸盐给出 1 mol 二氧化碳，合计 5 mol，即 220 g。',
+      step: '玻璃配料与碳守恒',
+    }
+  })
+  install('C16-1', '从燃烧产物拼回分子式', (c) => {
+    const x = c.value('C', 4),
+      y = c.value('H', 8),
+      z = c.value('O', 3),
+      M = x * 12 + y + 16 * z
+    const oxygen = c.variant === 1,
+      H = oxygen ? 4 : 6,
+      target = oxygen ? 60 : 46
+    const goals = [2, H, oxygen ? 2 : 1]
+    const shape = (a, N, i) =>
+      t(29, 42 + 51 * i, a, ink, 16) +
+      rep(N, (j) => bead(67 + 30 * j, 36 + 51 * i, a, 12)) +
+      t(327, 42 + 51 * i, N, edge, 15)
+    c.check('从二氧化碳求碳', x === 2, '0.20 mol 二氧化碳带出 0.20 mol 碳。原物质有 0.10 mol。')
+    c.check('由水求氢', y === H, '每摩尔水含两摩尔氢原子，要把水的物质的量乘以 2。')
+    c.check(
+      '差量求氧',
+      z === goals[2],
+      '燃烧消耗的氧也进入产物。先从原样品质量中扣除碳和氢的质量，再把余量换成氧原子数。'
+    )
+    return {
+      question:
+        '0.10 mol 含碳、氢、氧的纯有机物质量为 ' +
+        (target * 0.1).toFixed(1) +
+        ' g。由完全燃烧数据反推分子式。',
+      figure:
+        svg(
+          '候选分子中碳、氢、氧原子的个数示意，不表示连接方式。',
+          shape('C', x, 0) + shape('H', y, 1) + shape('O', z, 2),
+          170
+        ) +
+        numbers(
+          ['按你的配比，样品质量', (M * 0.1).toFixed(1) + ' g'],
+          ['生成 CO₂', (x * 0.1).toFixed(2) + ' mol'],
+          ['生成 H₂O', (y * 0.05).toFixed(2) + ' mol']
+        ),
+      inputs:
+        called('实测产物', numbers(['二氧化碳', '0.20 mol'], ['水', (H * 0.05).toFixed(2) + ' mol'])) +
+        join(c.count('C', '每分子含 C', 4), c.count('H', '每分子含 H', 8), c.count('O', '每分子含 O', 3)),
+      caption: '只对照元素组成，不代表你的配比一定能形成稳定分子。相对原子质量取 C 为 12、H 为 1、O 为 16。',
+      hint: '先匹配二氧化碳与水的物质的量，最后用样品质量锁定氧原子数。',
+      explain: `碳、氢质量分别为 2.4 g 和 ${(0.1 * H).toFixed(1)} g。余下 ${(1.6 * goals[2]).toFixed(1)} g 是氧，对应分子式 ${oxygen ? 'C₂H₄O₂' : 'C₂H₆O'}。`,
+      next: ['换一份燃烧数据', oxygen ? 0 : 1],
+      step: '燃烧分析',
+    }
+  })
+
+  function flowBar(total, items) {
+    const scale = 294 / total
+    return svg(
+      '物料或排放量分解。' + items.map(([s, v]) => s + ' ' + num(v) + ' 千克').join('，'),
+      map(items, ([name, v, color], j) => {
+        const y = j * 66 + 26
+        return (
+          t(32, y, name, ink, 14, 'start') +
+          t(325, y, num(v) + ' kg', color, 15, 'end') +
+          r(33, y + 8, 294, 18, line) +
+          r(33, y + 8, v * scale, 18, color)
+        )
+      }),
+      items.length * 66
+    )
+  }
+  install('C08-2', '沿矿石追踪铁的回收量', (c) => {
+    const r = [60, 75, 85, 90, 95][c.value('yield', 4, 1)],
+      ore = c.variant === 1 ? 900 : 800
+    const Fe = ore * 0.7,
+      actual = (r * Fe) / 100,
+      goal = ore === 900 ? 530 : 500
+    const best = ore === 900 ? 85 : 90
+    c.check(
+      '选择最低达标回收率',
+      r === best,
+      actual < goal
+        ? '当前铁的回收量低于目标，继续提高回收率。'
+        : '已达到目标。再看看前一档是否也能满足要求。'
+    )
+    return {
+      question:
+        '1 t 赤铁矿中 Fe₂O₃ 占 ' +
+        ore / 10 +
+        '%。至少回收 ' +
+        goal +
+        ' kg 铁，给出的最低达标回收率是哪一档？',
+      figure: flowBar(1000, [
+        ['氧化铁的质量', ore, brick],
+        ['原料中铁的总质量', Fe, blue],
+        ['回收到的铁', actual, pine],
+      ]),
+      tools: called('铁的回收率', c.choose('yield', ['60%', '75%', '85%', '90%', '95%'], 1)),
+      inputs:
+        c.answer(
+          'fraction',
+          '氧化铁中铁的质量分数',
+          ['56%', '70%', '80%'],
+          1,
+          '一份 Fe₂O₃ 中铁的相对质量是 2×56，氧是 3×16。'
+        ) +
+        c.answer(
+          'den',
+          '回收率的分母取',
+          ['矿石总质量', '原矿中铁的总质量'],
+          1,
+          '回收率要在同一种元素的基础上比较。杂质和化合态氧都不能当作铁。'
+        ),
+      caption: '每条灰带对应 1000 kg。其余杂质不含铁，铁、氧相对原子质量分别取 56、16。',
+      hint: '先算原矿中最多能提供多少铁，再用目标质量除以这个理论值。选择给出的回收率，检查结果。',
+      explain: `铁的理论质量为 ${ore}×70%＝${Fe} kg。最低回收率约为 ${((100 * goal) / Fe).toFixed(2)}%，所列方案中最低达标值为 ${best}%。`,
+      step: '品位与回收率',
+      next: ['更换矿石品位', ore === 900 ? 0 : 1],
+    }
+  })
+  install('C08-3', '给碳捕集装置划定核算范围', (c) => {
+    const p = c.value('pct', 4, 1),
+      k = c.value('kind', 1),
+      mass = 200 * p,
+      power = mass * (k ? 0.25 : 0.1),
+      out = 1000 - mass + power
+    c.check(
+      '达标所需捕集量',
+      p === 4,
+      out > 400 ? '将未捕集量和额外发电排放相加。若大于 400 kg，继续提高捕集率。' : '找到满足目标的捕集量。'
+    )
+    return {
+      question: '每生产一吨产品原排放 1000 kg CO₂。现在要降到不超过 400 kg，捕集率达到 60% 就够了吗？',
+      figure: flowBar(1000, [
+        ['未捕集的 CO₂', 1000 - mass, brick],
+        ['供电额外排放', power, blue],
+        ['合计排放', out, pine],
+      ]),
+      tools: join(
+        c.choose('pct', ['0%', '20%', '40%', '60%', '80%'], 1),
+        c.choose('kind', ['较低碳电源', '较高碳电源'], 0)
+      ),
+      caption:
+        '题设捕集的碳全部封存。每捕集 1 kg CO₂，供电另排放 ' +
+        (k ? '0.25' : '0.10') +
+        ' kg CO₂。忽略其他环节。',
+      inputs:
+        c.answer(
+          'sign',
+          '计算净减排量时，供电排放应',
+          ['从捕集量中扣除', '加到捕集量中', '忽略'],
+          0,
+          '供电产生了新的排放，它会抵消部分减排效果。'
+        ) +
+        c.answer(
+          'cap',
+          '60% 捕集率能否达标？',
+          ['能', '不能'],
+          1,
+          '只计算未捕集部分已经是 400 kg，再把发电排放纳入核算。'
+        ),
+      hint: '先选 60%，查看第二条色带。切换电源，看合计排放能否达到限值。',
+      explain:
+        '捕集量为 800 kg，其中一部分减排效益被电力排放抵消。所选电源下净减少 ' +
+        num(mass - power) +
+        ' kg，合计排放 ' +
+        out +
+        ' kg。',
+      step: '碳捕集核算范围',
+    }
+  })
+  install('C22-1', '试算重复使用的临界次数', (c) => {
+    const q = c.value('wash', 2),
+      wash = 0.5 + q,
+      n = c.value('uses', 24, 8, 1),
+      a = 4.5 * n,
+      b = 36 + n * wash
+    const X = (u) => 42 + 12 * u,
+      Y = (v) => 186 - 1.3 * v,
+      cut = 36 / (4.5 - wash)
+    c.check(
+      '重复使用的临界点',
+      n === cut + 1,
+      n === cut
+        ? '现在两者恰好相等。题目要求严格低于，还需再用一次。'
+        : n < cut
+          ? '可重复杯的累计排放还比较高。增加使用次数，观察交点。'
+          : '满足严格低于，但还可以减少使用次数。寻找第一个满足条件的整数。'
+    )
+    return {
+      question: '一个可重复使用杯的制造排放为 36 g。用多少次后，总排放第一次低于一次性杯？',
+      figure:
+        svg(
+          '横轴使用次数，纵轴累计排放克数。蓝线是一次性杯，棕线是重复杯。',
+          arrow(42, 186, 42, 22, edge) +
+            arrow(42, 186, 345, 186, edge) +
+            t(112, 20, '累计排放／g', ink) +
+            l(42, Y(0), 330, Y(108), blue, 2.7) +
+            l(42, Y(36), 330, Y(36 + 24 * wash), brick, 2.7) +
+            t(24, Y(36) + 5, '36', edge, 13) +
+            dash(X(n), Y(Math.max(a, b)), X(n), 186, gray) +
+            dot(X(n), Y(a), 5, blue) +
+            dot(X(n), Y(b), 4, brick) +
+            t(287, 211, '使用次数', edge, 13) +
+            t(112, 208, '当前 ' + n + ' 次', pine, 14),
+          221
+        ) + numbers(['一次性杯 · 蓝线', a.toFixed(1) + ' g'], ['重复杯 · 棕线', b.toFixed(1) + ' g']),
+      tools: c.count('uses', '使用次数', 24, 8, 1),
+      caption:
+        '按同一功能单位计算，均以克二氧化碳当量表示。一次性杯每次 4.5 g，重复杯每次都要清洗。忽略其他差异。',
+      inputs:
+        called('每次清洗排放', c.choose('wash', ['0.5 g', '1.5 g', '2.5 g'], 0)) +
+        c.answer(
+          'once',
+          '只在开始计入一次的是',
+          ['清洗排放', '重复杯制造排放'],
+          1,
+          '重复杯制作一次，每次使用还要清洗。两类排放要分开。'
+        ),
+      hint: '在图中找到交点。横坐标取整数，如果交点恰为整数，还要多用一次才严格低于。',
+      explain: `36＋${wash}n＜4.5n，得到 n＞${cut}。满足条件的最小整数是 ${cut + 1}。`,
+      step: '环境收益临界值',
+    }
+  })
+  install('C23-1', '比较吸附剂的单位质量效果', (c) => {
+    const a = c.value('a', 2),
+      b = c.value('b', 2, 1),
+      doses = [0.1, 0.2, 0.4],
+      dropA = [2, 3, 4],
+      dropB = [1.6, 2.9, 4.2]
+    const row = (x, j, h, name) =>
+      vessel(x, 160, 117, 116, 0.78, `hsl(201 58% ${66 + 5 * h}%)`, '', false) +
+      rep([3, 6, 12][j], (k) => ball(x - 41 + (k % 6) * 16, 149 - 10 * Math.floor(k / 6), 6, charcoal)) +
+      t(x, 27, name + ' · ' + doses[j] + ' g', ink, 14) +
+      t(x, 187, '去除 ' + num(h) + ' mg', edge) +
+      t(x, 209, '去除率 ' + Math.round(h * 20) + '%', pine, 13)
+    const eA = dropA[a] / doses[a],
+      eB = dropB[b] / doses[b]
+    c.check(
+      '控制吸附剂用量',
+      a === b,
+      '比较材料本身的效果，除了染料初始量、时间、温度相同，还应把吸附剂质量也调成相同。'
+    )
+    return {
+      question: '同一批染料水分装两杯，每杯含 5 mg 染料。去除率高就代表吸附剂本身更好吗？',
+      figure: svg(
+        '两杯吸附对照实验，黑色小球表示吸附剂。',
+        row(91, a, dropA[a], '甲') + row(270, b, dropB[b], '乙'),
+        222
+      ),
+      inputs:
+        called('甲用量', c.choose('a', ['0.1 g', '0.2 g', '0.4 g'], 0)) +
+        called('乙用量', c.choose('b', ['0.1 g', '0.2 g', '0.4 g'], 1)) +
+        c.answer(
+          'better',
+          '同质量时，本次每克去除更多的是',
+          ['甲', '乙'],
+          eA > eB ? 0 : 1,
+          '将每杯减少的染料质量除以所加吸附剂质量，并检查两杯用量相同。'
+        ) +
+        c.answer(
+          'proof',
+          '颜色变浅能否证明染料已降解？',
+          ['能', '不能'],
+          1,
+          '吸附也能让水中染料浓度下降。还需证据判断分子结构是否改变。'
+        ),
+      caption: '使用示例实验数据。两杯体积、温度和处理时间相同，水色只示深浅，剂量变化时换用新样品。',
+      hint: '先选一组等质量的对照，再计算 mg/g。更换剂量后，不同材料的排序可能改变。',
+      step: '控制用量与单位效果',
+      explain: `在所选剂量下，甲、乙每克分别去除 ${num(eA)} 和 ${num(eB)} mg 染料。这个结论只适用于给定条件。`,
+    }
+  })
+  install('C25-3', '只改一个条件，设计腐蚀对照', (c) => {
+    const salt = c.variant === 1,
+      air = c.value('air', 1, 1),
+      brine = c.value('salt', 1),
+      hot = c.value('hot', 1)
+    const vesselArt = (x, oxygen, hasSalt, temperature) =>
+      tube(
+        x,
+        155,
+        'water',
+        123,
+        46,
+        0.72,
+        g(0, -36, panel(-4, -30, 8, 60, zinc) + panel(-10, -31, 20, 8, pearl), 12)
+      ) +
+      t(x, 181, oxygen ? '含氧' : '除氧并隔绝空气', edge, 13) +
+      t(x, 205, (hasSalt ? '盐水' : '纯水') + ' · ' + (temperature ? 40 : 25) + ' ℃', ink, 14)
+    c.check(
+      '只改变目标条件',
+      salt ? brine === 1 : air === 0,
+      '两组的目标条件必须不同。先让乙组的' + (salt ? '含盐情况' : '溶氧情况') + '与甲组不同。'
+    )
+    c.check(
+      '排除伴随因素',
+      salt ? air === 1 : brine === 0,
+      '还同时改变了' + (salt ? '溶氧情况' : '溶液含盐情况') + '。乙组这项应与甲组一致。'
+    )
+    c.check('温度控制', !hot, '温度也影响腐蚀速率。两组温度需保持相同。')
+    return {
+      question: '只改变乙组条件，检验' + (salt ? '食盐' : '氧气') + '对铁钉腐蚀的影响。',
+      figure: svg(
+        '对照实验设置，不显示实验结果。',
+        t(91, 21, '甲 · 固定', ink) +
+          t(269, 21, '乙 · 可调', pine) +
+          vesselArt(91, 1, 0, 0) +
+          vesselArt(269, air, brine, hot),
+        221
+      ),
+      inputs:
+        called('乙组溶氧', c.choose('air', ['已除氧', '含氧'], 1)) +
+        called('乙组液体', c.choose('salt', ['纯水', '盐水'], 0)) +
+        called('乙组温度', c.choose('hot', ['25 ℃', '40 ℃'], 0)) +
+        c.answer(
+          'same',
+          '另一项也需相同的是',
+          ['铁钉暴露面积', '最终腐蚀量'],
+          0,
+          '初始面积应控制相同，最终腐蚀量是待测结果。'
+        ),
+      caption:
+        '图示初始条件，省略控温和控氧装置。两组铁钉材质、暴露面积、液体体积、观察时间相同。比较盐分时保持相同溶氧浓度。',
+      hint: '目标因素不同，其他可能影响结果的因素相同。不要把需要测量的结果当作控制条件。',
+      step: '单变量对照',
+      explain:
+        '两组只改变了' +
+        (salt ? '是否加盐' : '是否含氧') +
+        '。比较等时间内的铁损失量，就可以评估该因素在本条件下的影响。',
+      next: [salt ? '改查溶氧' : '改查盐分', salt ? 0 : 1],
+    }
+  })
+
+  // Registration
+  return (s) => {
+    const spec = registry[s?.id]
+    if (!spec) return null
+    return { title: spec.title, html: () => scene(s).html() }
+  }
+})()
+;
+// ability.js
+'use strict'
+// A projection of primary records. Re-open it after grading to see the new
+// evidence. No shadow mastery percentage to migrate or keep in sync.
+const partName = (q) => modelDecisions[q?.s?.id]?.labels[q.level] || '本题'
+function learningLinks(s) {
+  if (!s || s.custom) return []
+  const links = new Set([...(modelDecisions[s.id]?.prerequisites || []), lessonBefore[s.id]])
+  const paper = tripSaved(s)?.paper?.key
+  if (paper) for (const skill of tripPapers(s)[paper]?.prerequisites || []) links.add(skill.id)
+  return [...links].map((id) => bySkill[id]).filter((a) => a && a !== s && a.sub === s.sub)
+}
+function coreGap(s) {
+  return s?.qs.slice(0, 2).find((q) => missed(q) || stat(q).help)
+}
+function timeFromDay(t) {
+  if (!Number.isFinite(t)) return '待安排'
+  const n = t - today()
+  return n === 0
+    ? '今天'
+    : n === 1
+      ? '明天'
+      : n === -1
+        ? '昨天'
+        : n < 0
+          ? '已到期'
+          : n < 8
+            ? n + ' 天后'
+            : dayStamp(t)
+}
+function evidenceDay(t) {
+  if (!t) return
+  const d = new Date(t)
+  return Math.floor(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 86400000)
+}
+function skillExams(s) {
+  const records = new Set([
+    ...Object.keys(db.originals),
+    ...Object.keys(db.examStudy),
+    ...Object.keys(db.examWork),
+  ])
+  return Array.from(records, (key) => pastItems[key]).filter((item) => item && item.ids[0] === s.id)
+}
+function skillExperiments(s) {
+  return labTopics.flatMap((ids, index) => (ids.includes(s.id) ? [index] : []))
+}
+function evidenceFor(s) {
+  const levels = [...s.qs, s.transfer].filter(Boolean)
+  const papers = skillExams(s)
+  const grades = papers.filter((it) => answerLetters(it) && db.originals[it.key])
+  const pages = guideByLesson(s.id)
+  const labs = skillExperiments(s)
+  const log = tripSaved(s)
+  const decisions = evidence(s) || {}
+  const pair = db.pairs[s.id]
+  const related = []
+  for (const key of Object.keys(db.cases)) {
+    const file = caseFiles[key],
+      record = db.cases[key]
+    if (!file) continue
+    file.tasks.forEach((q, i) => {
+      if (q.s.id !== s.id || !(record.checked & (1 << i))) return
+      related.push({
+        title: file.title + ' · 第 ' + (i + 1) + ' 问',
+        day: record.day,
+        ok: !(record.weak & (1 << i)),
+        href: 'cases/' + s.sub + '/' + key,
+      })
+    })
+  }
+  const stories = episodeEvidence(s)
+  const activeHands = db.hands[s.id]?.last
+  const observations = [
+    ...levels.map(stat),
+    ...pages.map(leafLog),
+    ...grades.map((it) => db.originals[it.key]),
+  ]
+  const last = Math.max(
+    -Infinity,
+    ...[
+      ...observations,
+      ...Object.values(log?.tasks || {}),
+      log?.operation,
+      pair,
+      db.probes[s.id],
+      activeHands,
+      decisions.peer,
+      decisions.decision,
+      ...papers.map((it) => db.examWork[it.key]),
+      ...labs.map((i) => db.benches[i]?.test),
+      ...related,
+      ...stories,
+    ]
+      .map((item) => item?.day)
+      .filter(Number.isFinite),
+    ...[...labs.map((i) => db.benches[i]?.touched), ...pages.map((l) => leafLog(l).read)]
+      .map(evidenceDay)
+      .filter(Number.isFinite)
+  )
+  const next = Math.min(
+    ...observations.map((t) => t.due).filter(Number.isSafeInteger),
+    s.transfer && !stat(s.transfer).attempts ? firstSeen(s) + 7 : Infinity
+  )
+  const other = pendingChecks().filter((r) => r.s === s || (r.index != null && labs.includes(r.index)))
+  const mistakes = levels.filter(missed)
+  const wrongSources = grades.filter((it) => !db.originals[it.key].correct)
+  const pins = levels.filter((q) => db.star[q.key])
+  return {
+    s,
+    levels,
+    log,
+    decisions,
+    activeHands,
+    last,
+    next,
+    grades,
+    papers,
+    wrongSources,
+    pages,
+    labs,
+    pins,
+    other,
+    mistakes,
+    pair,
+    related,
+    stories,
+    issues: mistakes.length + wrongSources.length + other.length,
+  }
+}
+function abilityButton(s, compact = false) {
+  if (!s || s.custom) return ''
+  return btn(
+    icon('chart', 16) + '<span>能力档案</span>',
+    'ability:' + s.id,
+    'text ability-link' + (compact ? ' compact' : ''),
+    'title="能力档案" aria-label="能力档案"'
+  )
+}
+function canTarget(s, q) {
+  return q !== s.transfer || (firstSeen(s) + 7 <= today() && Number.isFinite(firstSeen(s)))
+}
+function partStatus(s, q) {
+  const a = stat(q)
+  if (!canTarget(s, q)) {
+    const at = firstSeen(s) + 7
+    return [Number.isFinite(at) ? timeFromDay(at) + '检验' : '初练后第 7 天', 'wait']
+  }
+  if (a.independent)
+    return [
+      due(q)
+        ? '该回顾了'
+        : q.type === 'written'
+          ? '自评通过'
+          : q.level === 4
+            ? '迁移已通过'
+            : a.corrected
+              ? '已独立订正'
+              : '独立答对',
+      'ok',
+    ]
+  if (a.obstacle?.skip && !a.correct) return ['上次跳过', 'retry']
+  if (!a.correct && missed(q)) return [a.error || '还需订正', 'retry']
+  if (a.help) return ['试着不用提示', 'retry']
+  return [flowHasDraft(tripTask(s, 6, q.level)) ? '继续草稿' : q.level === 4 ? '换个情境' : '未尝试', 'wait']
+}
+function nextForSkill(info) {
+  const { s, levels, other, mistakes, wrongSources, activeHands } = info
+  const retry = mistakes[0] || levels.find((q) => stat(q).help && !won(q))
+  const saved = flowResume(s)
+  if (saved)
+    return {
+      label: '继续作答',
+      why: '上次停在「' + tripSteps[saved.stage] + '」第 ' + (saved.spot + 1) + ' 问，草稿还在。',
+      act: 'go:' + flowTaskPath(saved),
+    }
+  const quick = other.find((x) => x.method)
+  if (quick && (!retry || retry.level > 0))
+    return {
+      label: '重辨条件',
+      why: '先把「' + quick.kind + '」中没选对的条件判断清楚，再独立列式。',
+      act: 'abilityFix:' + s.id + ':' + other.indexOf(quick),
+    }
+  if (retry) {
+    const a = stat(retry)
+    const support = a.miss >= 2 && !a.best && !a.correct
+    if (support && !handsComplete(s) && handsModule(s))
+      return {
+        label: '动手推演',
+        why: '「' + partName(retry) + '」错过 ' + a.miss + ' 次，先自己摆出题设关系。',
+        act: 'hands:' + s.id,
+      }
+    return {
+      label: '独立重做',
+      why: (a.help ? '上次看过提示' : '上次在这里卡住了') + '，这次只练「' + partName(retry) + '」。',
+      act: 'retry:' + retry.key,
+    }
+  }
+  if (activeHands && (!activeHands.ok || activeHands.finished === false) && handsModule(s))
+    return {
+      label: activeHands.ok ? '继续推演' : '动手推演',
+      why: activeHands.ok
+        ? '已完成「' + activeHands.step + '」，把剩下的操作和原理连起来。'
+        : '再做一次「' + activeHands.step + '」，看判断和操作能否对上。',
+      act: 'hands:' + s.id,
+    }
+  if (other.length)
+    return {
+      label: '回到错因',
+      why: '在「' + other[0].kind + '」中有一个条件没辨清。',
+      act: 'abilityFix:' + s.id + ':0',
+    }
+  if (wrongSources.length)
+    return {
+      label: '订正原题',
+      why: examLabel(wrongSources[0]) + ' 需要再试一次。',
+      act: sheetAct('one-' + wrongSources[0].key),
+    }
+  const transfer = s.transfer && due(s.transfer) && !stat(s.transfer).attempts ? s.transfer : null
+  const dueQ = transfer || levels.filter(due).sort((a, b) => stat(a).due - stat(b).due)[0]
+  if (dueQ)
+    return {
+      label: transfer ? '做迁移题' : '独立回顾',
+      why: (transfer ? '已满一周，换个情境试试' : '现在回想一下') + '「' + partName(dueQ) + '」。',
+      act: 'retry:' + dueQ.key,
+    }
+  const next = levels.find((q) => canTarget(s, q) && !won(q))
+  const before = learningLinks(s).map(coreGap).find(Boolean)
+  if (before && !done(s))
+    return {
+      label: '补这一题',
+      why: '本关会用到「' + partName(before) + '」，上次还没独立答对。',
+      act: 'retry:' + before.key,
+    }
+  if (placementReady(s) && !info.log?.passedPaper)
+    return {
+      label: '挑战真题',
+      why: '基础和变式已独立验证，试着从真题中认出这个模型。',
+      act: tripWhere(s, 7),
+    }
+  if (next && (done(s) || info.decisions.decision?.pick === 0))
+    return {
+      label: '独立练习',
+      why: '接下来试做「' + partName(next) + '」，约 ' + questionMinutes(next) + ' 分钟。',
+      act: 'retry:' + next.key,
+    }
+  if (!next && Object.keys(tripPapers(s)).length)
+    return { label: '挑战真题', why: '本关分阶训练已经完成，试着把方法用到试卷里。', act: tripWhere(s, 7) }
+  return {
+    label: '练第一步',
+    why: '先试着决定怎么入手，暂时不用算出结果。',
+    act: 'go:' + decisionRoute(s.id),
+  }
+}
+function trackLine(name, detail, act, kind = '') {
+  const body = `<span>${esc(name)}</span><small>${esc(detail)}</small>${act ? icon('right', 14) : '<i></i>'}`
+  return act ? btn(body, act, 'ability-row ' + kind) : `<div class="ability-row ${kind}">${body}</div>`
+}
+function trackFold(label, items, count = '') {
+  if (!items.length) return ''
+  return `<details class="ability-fold"><summary>${esc(label)}<small>${esc(count)}</small>${icon('down', 14)}</summary>${items.join('')}</details>`
+}
+function abilityReport(s) {
+  const info = evidenceFor(s)
+  const {
+    levels,
+    log,
+    decisions,
+    activeHands,
+    last,
+    next,
+    papers,
+    grades,
+    wrongSources,
+    pages,
+    labs,
+    pins,
+    other,
+    mistakes,
+    pair,
+    related,
+    stories,
+    issues,
+  } = info
+  const suggestion = nextForSkill(info)
+  const before = learningLinks(s)
+  const near = levels.map((q, i) => {
+    const [status, color] = partStatus(s, q)
+    const star = pins.includes(q) ? '★ ' : ''
+    return trackLine(star + partName(q), status, canTarget(s, q) ? 'retry:' + q.key : '', color)
+  })
+  const need = before.map((a) => {
+    const q = coreGap(a)
+    return trackLine(
+      q ? partName(q) : a.name,
+      q ? '补一道基础题' : basicsReady(a) ? '基础已通过' : '回看讲解',
+      q ? 'retry:' + q.key : 'go:lesson/' + a.id,
+      q ? 'retry' : ''
+    )
+  })
+  const thought = []
+  const { peer, decision } = decisions
+  if (peer)
+    thought.push(
+      trackLine(
+        '同伴快判',
+        peer.pick === modelCoaches[s.id].check.right ? '已辨清' : '再判断',
+        'go:lesson/' + s.id + '/peer'
+      )
+    )
+  if (decision)
+    thought.push(
+      trackLine(
+        '解题第一步',
+        decision.pick ? '再判断' : decision.miss ? '已订正' : '判断正确',
+        'go:' + decisionRoute(s.id)
+      )
+    )
+  if (activeHands)
+    thought.push(
+      trackLine(
+        activeHands.step,
+        activeHands.ok ? (activeHands.finished === false ? '继续推演' : '操作通过') : '再推演',
+        'hands:' + s.id
+      )
+    )
+  if (log)
+    for (const n of [1, 2, 3, 4, 5, 7]) {
+      if (tripDone(s, n))
+        thought.push(
+          trackLine(n === 7 ? '真题改编挑战' : tripSteps[n], n === 2 ? '操作完成' : '已完成', tripWhere(s, n))
+        )
+      else if (n === log.stage || Object.keys(log.tasks).some((k) => k.startsWith(n + '.')))
+        thought.push(trackLine(tripSteps[n], '接着练', tripWhere(s, n)))
+    }
+  if (db.probes[s.id])
+    thought.push(
+      trackLine('条件变式', db.probes[s.id].weak ? '有疑问' : '判断正确', 'go:lesson/' + s.id + '/trial')
+    )
+  if (pair)
+    thought.push(
+      trackLine(
+        '真题对读',
+        pair.answers.filter((i) => i !== -1).length + ' / 3 已作答',
+        'go:pairs/' + s.sub + '/' + s.id
+      )
+    )
+  for (const x of [...related, ...stories])
+    thought.push(trackLine(x.title, x.ok ? '已作答' : '可以再试', 'go:' + x.href))
+  const sources = papers
+    .sort(
+      (a, b) =>
+        Number(wrongSources.includes(b)) - Number(wrongSources.includes(a)) ||
+        (db.originals[b.key]?.day || 0) - (db.originals[a.key]?.day || 0)
+    )
+    .map((it) => {
+      const a = grades.includes(it) && db.originals[it.key]
+      return trackLine(
+        examLabel(it),
+        a
+          ? a.correct
+            ? '原题答对'
+            : '原题待订正'
+          : db.examStudy[it.key] === 2
+            ? '自评想起'
+            : db.examStudy[it.key] === 1
+              ? '自评需复习'
+              : '研读草稿',
+        a ? sheetAct('one-' + it.key) : itemAct(it),
+        a ? (a.correct ? 'ok' : 'retry') : ''
+      )
+    })
+  const materials = pages.map((l) => {
+    const r = leafLog(l)
+    return trackLine(
+      l.name,
+      r.tries ? (leafFailed(l) ? '待辨析' : r.blind ? '自测答对' : '开卷答对') : r.read ? '已读' : '查手册',
+      'go:' + guideUrl(s.sub, l.id),
+      leafFailed(l) ? 'retry' : ''
+    )
+  })
+  const labLines = labs.map((i) =>
+    trackLine(
+      experimentsList[i][1],
+      db.practicalDone[i] ? '已完成模拟' : db.benches[i]?.live ? '继续操作' : '进入实验',
+      'go:lab/experiment/' + i
+    )
+  )
+  const fixes = [
+    ...mistakes.map((q) => trackLine(partName(q), stat(q).error || '独立重做', 'retry:' + q.key, 'retry')),
+    ...other.map((r, i) =>
+      trackLine(r.kind + ' · ' + (r.note || r.title), dayLabel(r.day), 'abilityFix:' + s.id + ':' + i)
+    ),
+    ...wrongSources.map((it) => trackLine(examLabel(it), '原题订正', sheetAct('one-' + it.key), 'retry')),
+  ]
+  const notes = Number.isFinite(last) ? '最近学习 ' + dayLabel(last) : '尚无作答记录'
+  return `<article class="ability-profile">
+    <div class="ability-heading">${districtIcon(s, 45) || pixelArt(s.code, 45)}<div><small>${esc(districtOf(s)?.name || s.ch.title)}</small><h3>${esc(s.name)}</h3>
+    <small>${esc(notes)}　·　下次复习 ${esc(next <= today() ? '今天' : timeFromDay(next))}</small></div></div>
+    <div class="ability-next"><div><b>下一步</b><p>${esc(suggestion.why)}</p></div>${action(suggestion.label, suggestion.act)}</div>
+    <div class="ability-rows"><h4>分项练习 <small>独立完成 ${done(s)} / 4　·　隔周迁移另记</small></h4>${near.join('')}</div>
+    ${trackFold('要订正的地方', fixes, issues + ' 项')}
+    ${trackFold('前面用过的方法', need, before.some(coreGap) ? '有基础题可补' : '可选读')}
+    ${trackFold('判断、操作与综合运用', thought, thought.length + ' 项')}
+    ${trackFold('原卷与研读', sources, grades.length + ' 道已核对')}
+    ${trackFold('相关实验', labLines, labs.filter((i) => db.practicalDone[i]).length + ' / ' + labs.length + ' 完成')}
+    ${trackFold('查知识手册', materials, pages.filter((l) => leafLog(l).tries).length + ' / ' + pages.length + ' 已作答')}
+    <p class="muted ability-foot">记录按最近一次作答显示。读过、借助提示完成或做对一个短判断，都不会替你通过分阶题。综合原题只归入主考点。</p>
+    <div class="actions">${btn('看讲解', 'go:lesson/' + s.id, 'text')}${btn('本关真题', 'go:exams/' + s.sub + '/' + s.id, 'text')}${handsButton(s)}</div>
+    </article>`
+}
+handlers.ability = (id) => {
+  const s = bySkill[id]
+  if (!s || s.custom || s.sub !== ss()) return
+  pop('能力档案', abilityReport(s))
+  $('modal').classList.add('ability-modal')
+}
+handlers.abilityFix = (id, index) => {
+  const s = bySkill[id]
+  if (!s || s.sub !== ss()) return
+  const hit = evidenceFor(s).other[Number(index)]
+  if (!hit) return handlers.ability(id)
+  if (hit.quest) return dispatch(hit.act)
+  const list = pendingChecks()
+  const i = list.findIndex((r) => r.key === hit.key)
+  if (i < 0) return handlers.ability(id)
+  jump('errors/checks/' + s.sub)
+  resetNotebook()
+  notebook.key = hit.key
+  notebook.page = Math.floor(i / notebookSize)
+  render(false)
+  $('bookEntry')?.scrollIntoView({ block: 'start' })
+}
+function profileIndex(active) {
+  const order = new Map(lessonPlan().map(({ s }, i) => [s, i]))
+  return `<details class="log-details profile-index"><summary>分项能力档案${icon('down', 15)}</summary>${active
+    .slice()
+    .sort((a, b) => order.get(a) - order.get(b))
+    .map((s) => {
+      const q = s.qs.find(missed)
+      return trackLine(s.name, q ? partName(q) : done(s) + ' / 4 已通过', 'ability:' + s.id, q ? 'retry' : '')
+    })
+    .join('')}</details>`
+}
+// Group the visible, filtered queue only. Labels come from the student's
+// explicit reason or the answered subskill, never an inferred diagnosis.
+function groupNotebook(cards) {
+  const box = $('queueFilter')
+  if (!box) return
+  if (errorTab >= 4 || (!cards.length && !notebook.group)) {
+    box.hidden = true
+    return
+  }
+  const groups = new Map()
+  for (const item of cards) {
+    const s = item.q?.s
+    if (!s || s.custom) continue
+    const list = groups.get(s.id) || []
+    list.push(item)
+    groups.set(s.id, list)
+  }
+  const rows = [...groups.entries()].sort((a, b) => b[1].length - a[1].length)
+  const focus = notebook.group && bySkill[notebook.group]
+  box.hidden = !focus && rows.length < 2
+  box.innerHTML = focus
+    ? `<div class="filter-focus">${btn(icon('x', 16) + esc(focus.name), 'modelFilter:all', 'text', 'title="取消模型筛选"')}
+    ${abilityButton(focus)}${btn('练第一步', 'workDecision:' + focus.id, 'text')}</div>`
+    : `<details><summary>${icon('layers', 15)}按模型整理 <small>${rows.length} 个模型</small>${icon('down', 14)}</summary>
+    <div class="group-models">${rows
+      .map(([id, list]) => {
+        const tags = new Set(list.map((c) => c.tag || partName(c.q)))
+        return btn(
+          `<span><b>${esc(bySkill[id].name)}</b><small>${esc([...tags].slice(0, 2).join(' · '))}</small></span>
+        <span>${list.length} 题</span>${icon('right', 14)}`,
+          'modelFilter:' + id,
+          'group-model'
+        )
+      })
+      .join('')}</div></details>`
+}
+handlers.modelFilter = (id) => {
+  notebook.group = Object.hasOwn(modelDecisions, id) ? id : ''
+  notebook.page = 0
+  notebook.key = null
+  notebook.marked.clear()
+  paintNotebook()
+  $('queueFilter')?.scrollIntoView({ block: 'nearest' })
+}
+;
+// study-plan.js
+'use strict'
+// Stages shape the order of work. The syllabus boundary is a separate, hard
+// filter. A prerequisite outside that boundary is only a voluntary reference.
+const studyPhases = {
+  school: ['同步学习', '先跟课堂进度，再用本章变式检验。'],
+  preview: ['提前预习', '从现象和基本概念入手，先判条件再计算。'],
+  term: ['阶段考试', '围绕考试范围，先补错因和常考的基础分。'],
+  round1: ['一轮复习', '按前置关系梳理主干，逐步补齐基础与变式。'],
+  round2: ['二轮专题', '串联已学方法，优先检验模型辨析和跨章迁移。'],
+  final: ['考前冲刺', '先做易忘、易错的短题，减少连续长计算。'],
+}
+function goalPhase(sub = ss()) {
+  const goal = db.direction[sub]?.phase
+  return Object.hasOwn(studyPhases, goal) ? goal : 'school'
+}
+function planFactors(sub, ids, phase, minutes) {
+  const history = []
+  for (const row of db.history) {
+    if (ids.has(questions[row[0]]?.s.id)) history.push(row)
+    if (history.length === 16) break
+  }
+  const recent = history.slice(0, 4).filter((a) => a[1] === today())
+  const loaded =
+    recent.length >= 3 &&
+    (recent.filter((r) => !r[2]).length >= 3 ||
+      recent.filter((r) => questions[r[0]]?.level >= 2 || r[3] > 180).length >= 3)
+  const rate = history.filter((r) => r[2]).length / (history.length || 1)
+  const support = history.length >= 4 && rate < 0.5
+  const fluent = history.length >= 6 && rate >= 0.8
+  const sprint = minutes === 5 || phase === 'final'
+  const anchors = new Map()
+  for (const id of ids) {
+    for (const a of learningLinks(bySkill[id])) {
+      if (ids.has(a.id)) anchors.set(a.id, (anchors.get(a.id) || 0) + 1)
+    }
+  }
+  return { sub, ids, loaded, support, fluent, sprint, minutes, phase, anchors }
+}
+function personalizePlan(tip, context) {
+  const { s, rank, group, target, needs, test } = tip
+  const { phase, ids, sprint, minutes, fluent, support, loaded, anchors } = context
+  const own = target || s.qs.find((q) => !won(q)) || s.qs[0]
+  const state = stat(own)
+  const prior = learningLinks(s).filter((a) => ids.has(a.id))
+  const gap = prior.find(coreGap)
+  const unseen = prior.filter((a) => !done(a)).length
+  const hard = own.type === 'written' || own.level > 1 || rank?.level > 2.38
+  const inReach = fluent || done(s) >= 2
+  const wantBasics = support || loaded || phase === 'preview' || sprint
+  const cost = questionMinutes(own)
+  const repeated = !!state.miss && !won(own)
+  const delay = Number.isInteger(state.due) ? Math.min(10, Math.max(0, today() - state.due)) : 0
+  // Within the same urgency band, prefer work that is both useful and
+  // achievable. A hard deadline, targeted error or overdue recall still wins.
+  let gain = examScore(s) + delay * 2 + Math.min(3, state.miss || 0) * 4
+  if (wantBasics) {
+    gain += Math.min(4, anchors.get(s.id) || 0) * 7 - (hard && !inReach ? 25 : 0)
+    gain -= (sprint ? 7 : 3) * cost + Math.min(unseen, 3) * 4
+    if (own.level === 0 || own.type === 'pick') gain += 6
+  }
+  if (minutes && cost > minutes) gain -= 35
+  if (gap && !done(s)) gain -= 30
+  if (phase === 'term' || phase === 'final') gain += Math.min(18, rank?.average * 5 || 0) + (repeated ? 8 : 0)
+  if (phase === 'round1')
+    gain += Math.min(5, anchors.get(s.id) || 0) * 4 + Math.max(0, 28 - Number(s.code.slice(1)))
+  if (phase === 'round2') {
+    const mixed = rank?.items?.some((it) => it.ids[0] === s.id && it.ids.length >= 2 && visibleExam(it, ids))
+    gain += Number(mixed) * 16 + Number(inReach && own.level >= 2) * 14
+    if (!tip.direct && [10, 12].includes(tip.tier)) tip.tier = 10
+  }
+  if (db.star[own.key] && state.day !== today()) gain += 8
+  tip.gain = gain
+  tip.phase = phase
+  tip.short = sprint || loaded
+  tip.foundation = gap
+  tip.own = own
+  if (target) {
+    const piece = '「' + partName(target) + '」'
+    if (repeated && tip.tier <= 1) {
+      tip.detail =
+        (state.error ? '你把错因记为「' + state.error + '」' : piece + '已经错过 ' + state.miss + ' 次') +
+        '，先用约 ' +
+        cost +
+        ' 分钟' +
+        (state.error ? '重做' + piece : '独立重做这一题') +
+        '。'
+      if (state.miss >= 2 && !state.best && !handsComplete(s) && handsModule(s)) {
+        tip.rebuild = true
+        tip.detail = piece + '已经错过 ' + state.miss + ' 次，先动手验证这一步再重做。'
+      }
+    }
+    if (tip.tier === 2) tip.detail = '上次练' + piece + '时用过提示，这次试着自己写出第一步。'
+    if (tip.tier === 3)
+      tip.detail = '诊断时' + (state.obstacle?.skip ? '跳过了' : '没答对') + piece + '，现在再试一次。'
+    if (tip.review)
+      tip.detail = '「' + partName(target) + '」到了回顾日，用约 ' + cost + ' 分钟试试还能否独立做对。'
+    if (tip.transfer) tip.detail = '初练已满一周，换个情境独立试试「' + partName(target) + '」。'
+  } else if (group) {
+    tip.detail = '上次在「' + group.kind + '」里没选对，先花两分钟重辨条件。'
+  } else if (test) {
+    tip.detail = examLabel(test) + ' 上次没答对，回到原题再找一次切入点。'
+  } else if (!tip.finished && !tip.recall) {
+    if (placementReady(s) && !tripDone(s, 7))
+      tip.detail = '基础判断和变式已独立通过，试试在真题中找出同样的关键条件。'
+    else if (gap && !done(s) && !needs)
+      tip.detail = '本关会用到「' + partName(coreGap(gap)) + '」，先补这一题会更好上手。'
+    else if (loaded) tip.detail = '刚才连续做了几道题，先用一个短判断回顾「' + partName(own) + '」。'
+    else if (support && !done(s) && !needs)
+      tip.detail = '最近几题还需要帮助，先练「' + partName(own) + '」再做综合题。'
+    else if (phase === 'preview')
+      tip.detail = '先从一个现象想清「' + partName(s.qs[0]) + '」，再试着说明理由。'
+    else if (phase === 'round1') tip.detail = '先理清「' + partName(own) + '」，再衔接这一章的变式。'
+    else if (phase === 'round2' && inReach)
+      tip.detail = '用「' + partName(own) + '」检查换个情境后还能否选对模型。'
+    else if (phase === 'final' || phase === 'term')
+      tip.detail = '在考试范围内，先用约 ' + cost + ' 分钟检查「' + partName(own) + '」。'
+    else if (tip.tier === 6 || tip.tier === 7 || tip.tier === 10)
+      tip.detail = '已独立答对 ' + done(s) + ' 道，接着检验「' + partName(own) + '」。'
+    else if (!needs && typeof rank?.hits === 'number' && rank.hits > 0 && tip.tier !== 11)
+      tip.detail =
+        '近五年的 ' + rank.total + ' 份样卷中有 ' + rank.hits + ' 份涉及本关，先练「' + partName(own) + '」。'
+  }
+  return tip
+}
+function validDirection(value) {
+  if (value === undefined) return true
+  return (
+    !!value &&
+    typeof value === 'object' &&
+    !Array.isArray(value) &&
+    Object.entries(value).every(
+      ([sub, v]) =>
+        ['P', 'C'].includes(sub) &&
+        v &&
+        typeof v.phase === 'string' &&
+        Object.hasOwn(studyPhases, v.phase) &&
+        (!v.plan || validSession(v.plan, sub))
+    )
+  )
+}
+const timeChoices = [5, 15, 30, 60, 0]
+function phaseSelect(sub) {
+  return `<label class="study-budget">${icon('flag', 16)}学习阶段
+    <select id="studyPhase">${Object.entries(studyPhases)
+      .map(
+        ([key, [name]]) =>
+          `<option value="${key}" ${goalPhase(sub) === key ? 'selected' : ''}>${name}</option>`
+      )
+      .join('')}</select>
+    </label><p id="phaseInfo" class="muted"></p>`
+}
+function timeChooser() {
+  const time = studyBudget()
+  const visible = timeChoices.includes(time) ? timeChoices : [5, time, ...timeChoices.slice(1)]
+  return `<div class="time-chooser">
+    ${btn(studyPhases[goalPhase()][0] + icon('down', 14), 'range', 'text time-goal', 'aria-label="调整阶段和范围"')}
+    <div role="group" aria-label="本次能学多久">${visible.map((n) => btn(n ? n + ' 分' : '自由', 'setMinutes:' + n, '', `aria-label="${n ? n + ' 分钟' : '自由学习'}" aria-pressed="${n === time}"`)).join('')}</div>
+  </div>`
+}
+handlers.setMinutes = (n) => {
+  if (!studyBudgets.includes(+n)) return
+  db.traveler.minutes = +n
+  assignStudyPlan()
+  save()
+  render(false)
+  if (+n) handlers.dayPlan()
+}
+const scheduleParts = [
+  'decide',
+  'practice',
+  'guide',
+  'model',
+  'source',
+  'observe',
+  'derive',
+  'check',
+  'operate',
+  'peer',
+]
+function validSession(plan, sub) {
+  if (
+    !plan ||
+    !validScope(sub, plan.scope) ||
+    !Number.isSafeInteger(plan.day) ||
+    !studyBudgets.includes(plan.minutes) ||
+    !Array.isArray(plan.steps) ||
+    !plan.steps.length ||
+    plan.steps.length > 12
+  )
+    return false
+  return (
+    plan.steps.every((step) => {
+      const s = bySkill[step?.id]
+      if (
+        !s ||
+        s.sub !== sub ||
+        !mainline(s) ||
+        !scopeContains(s.code, sub, plan.scope) ||
+        !scheduleParts.includes(step.kind) ||
+        !Number.isInteger(step.cost) ||
+        step.cost < 1 ||
+        step.cost > 30
+      )
+        return false
+      if (step.kind === 'practice' && (!Number.isInteger(step.level) || step.level < 0 || step.level > 4))
+        return false
+      if (step.kind === 'source') {
+        const item = pastItems[step.key]
+        return !!item?.ids?.includes(s.id) && visibleExam(item, scopeTopics(sub, plan.scope))
+      }
+      return true
+    }) && plan.steps.reduce((sum, e) => sum + e.cost, 0) <= plan.minutes
+  )
+}
+function newSession(plan, minutes = studyBudget()) {
+  const lead = plan.find((x) => x.tier < 20) || plan[0]
+  const { s, phase } = lead
+  let free = minutes
+  const steps = []
+  const push = (kind, lesson, cost, extra = {}) => {
+    if (
+      cost > free ||
+      steps.some((row) => row.kind === kind && lesson.id === row.id && row.level === extra.level)
+    )
+      return
+    steps.push({ id: lesson.id, kind, cost, ...extra })
+    free -= cost
+  }
+  const practice = (q) => {
+    if (q && canTarget(q.s, q) && !(won(q) && stat(q).day === today()))
+      push('practice', q.s, questionMinutes(q), { level: q.level })
+  }
+  const paper = (lesson, item) => {
+    const q = item || examMatches(lesson, { strict: true, limit: 1 })[0]?.item
+    if (
+      !q ||
+      !visibleExam(q, scopeTopics()) ||
+      (db.originals[q.key]?.day === today() && db.originals[q.key].correct)
+    )
+      return
+    push('source', lesson, Math.min(15, Math.max(3, Math.ceil((q.points || 6) * 0.75))), { key: q.key })
+  }
+  const stage = (kind, n, cost) => {
+    if (!tripDone(s, n)) push(kind, s, cost)
+  }
+  const risks = plan.filter((x) => x.tier <= 6)
+  const coreOnly = minutes <= 10
+  const fast = phase === 'term' || phase === 'final'
+  const advancing = phase === 'round2'
+  const verified = placementReady(s) && !s.qs.some(missed)
+  if (lead.group && !lead.target) push('check', s, 2)
+  if (lead.test && !lead.target && !lead.group) paper(s, lead.test)
+  if (lead.rebuild) push('model', s, 3)
+  if (lead.target) practice(lead.target)
+  if (coreOnly || fast) {
+    for (const row of risks.slice(1, 4)) {
+      if (row.target && (row.target.type !== 'written' || minutes > 10)) practice(row.target)
+    }
+  }
+  if (verified && !lead.target && !lead.group && !lead.test) {
+    paper(s)
+    if (!steps.length) practice(s.qs.find((q) => q.level >= 2 && !won(q)))
+  }
+  if (!verified && !coreOnly && (phase === 'preview' || (minutes >= 30 && !advancing && !fast))) {
+    stage('observe', 1, 2)
+    if (handsModule(s)) push('model', s, 4)
+    else stage('operate', 2, 4)
+    stage('derive', 4, 3)
+  }
+  if ((!verified && evidence(s)?.decision?.day !== today()) || evidence(s)?.decision?.pick)
+    push('decide', s, 1)
+  if (!verified && !coreOnly && !fast && !advancing && !complete(s)) stage('guide', 5, 4)
+  const ready = s.qs.filter((q) => !won(q))
+  if (advancing && done(s) >= 2) practice(ready.find((q) => q.level >= 2))
+  if (advancing && minutes >= 15) paper(s)
+  if (!coreOnly) {
+    for (const q of minutes < 30 ? ready.slice(0, 2) : ready) practice(q)
+    if (
+      minutes >= 15 &&
+      !verified &&
+      !complete(s) &&
+      !steps.some((row) => row.kind === 'model' || row.kind === 'operate')
+    ) {
+      if (handsModule(s)) push('model', s, 3)
+      else stage('operate', 2, 3)
+    }
+    if (minutes >= 30) paper(s)
+  }
+  if (coreOnly || fast || !steps.length) {
+    for (const { s: a } of plan) {
+      if (free <= 1 || steps.length >= 4) break
+      if (a !== s && !placementReady(a) && evidence(a)?.decision?.day !== today()) push('decide', a, 1)
+    }
+    practice(s.qs.find((q) => !won(q)))
+  }
+  if (minutes >= 30 && phase !== 'preview') {
+    const neighbor = plan.find(
+      (row) => row.s !== s && (row.s.ch === s.ch || learningLinks(s).includes(row.s)) && row.tier < 20
+    )
+    if (neighbor) {
+      if (!placementReady(neighbor.s) && evidence(neighbor.s)?.decision?.day !== today())
+        push('decide', neighbor.s, 1)
+      practice(neighbor.own)
+      if (minutes >= 60) paper(neighbor.s)
+    }
+  }
+  if (!steps.length) push('peer', s, 1)
+  // Save only curriculum identifiers. Learned state is always read back
+  // from the original exercise, experiment or source-paper record.
+  const result = { day: today(), scope: currentScope(), minutes, steps }
+  if (steps.length > 12) steps.length = 12
+  return result
+}
+function sessionPart(step) {
+  const { id, kind, level, cost } = step,
+    s = bySkill[id]
+  const item = pastItems[step.key]
+  const ready = evidence(s)
+  const q = level === 4 ? s.transfer : s.qs[level]
+  function task(title, act, done, tag) {
+    // A placement can be passed after this plan was made. Keep its earlier
+    // entries available, without creating fictitious completion records.
+    const optional =
+      !done &&
+      ['decide', 'observe', 'operate', 'guide', 'model', 'derive'].includes(kind) &&
+      placementReady(s) &&
+      !s.qs.some(missed) &&
+      !(kind === 'decide' && ready?.decision?.pick) &&
+      !(kind === 'model' && db.hands[s.id]?.last?.finished === false)
+    return { s, kind, title, act, done: !!done, optional, cost, tag, q, item }
+  }
+  switch (kind) {
+    case 'decide':
+      return task(
+        '解题第一步',
+        'workDecision:' + id,
+        ready?.decision?.day === today() && ready.decision.pick === 0,
+        s.name
+      )
+    case 'peer':
+      return task(
+        '同伴快判',
+        'go:lesson/' + s.id + '/peer',
+        ready?.peer?.day === today() && ready.peer.pick === modelCoaches[s.id].check.right,
+        s.name
+      )
+    case 'practice':
+      return task(
+        partName(q),
+        'retry:' + q.key,
+        won(q) && stat(q).day === today(),
+        q.level === 4 ? '隔周迁移' : s.name
+      )
+    case 'model':
+      return task(
+        handsModule(s)?.title || '动手验证',
+        handsModule(s) ? 'hands:' + s.id : tripWhere(s, 2),
+        handsComplete(s),
+        s.name
+      )
+    case 'source': {
+      const graded = answerLetters(item)
+      const a = graded ? db.originals[item.key] : db.examWork[item.key]
+      const clear = a?.day === today() && (graded ? a.correct : db.examStudy[item.key] === 2)
+      return task(
+        examLabel(item),
+        graded ? sheetAct('one-' + item.key) : itemAct(item),
+        clear,
+        graded ? '原卷作答' : '写第一步，核对后自评'
+      )
+    }
+    case 'check':
+      return task(
+        '重辨易错条件',
+        'targetCheck:' + id,
+        !topicEvidence(rangeSkills(), ss(), currentScope()).checks.has(id),
+        s.name
+      )
+    default: {
+      const n = { observe: 1, operate: 2, derive: 4, guide: 5 }[kind]
+      return task(
+        ['', '观察与预测', '动手验证', '', '从条件推导', '跟做关键步骤'][n],
+        tripWhere(s, n),
+        tripDone(s, n),
+        s.name
+      )
+    }
+  }
+}
+function assignStudyPlan(phase = goalPhase()) {
+  const dir = (db.direction[ss()] = { phase })
+  if (studyBudget()) dir.plan = newSession(lessonPlan())
+}
+function dayPlan() {
+  const plan = db.direction[ss()]?.plan
+  if (
+    !plan ||
+    plan.day !== today() ||
+    plan.scope !== currentScope() ||
+    plan.minutes !== studyBudget() ||
+    !validSession(plan, ss())
+  )
+    return null
+  const available = plan.steps.map(sessionPart)
+  const rows = available.filter((row) => !row.optional)
+  if (!rows.length) return null
+  return {
+    rows,
+    optional: available.filter((row) => row.optional),
+    done: rows.filter((r) => r.done).length,
+    next: rows.find((r) => !r.done),
+    total: rows.reduce((n, r) => n + r.cost, 0),
+  }
+}
+function planLink() {
+  if (!studyBudget()) return ''
+  const now = dayPlan()
+  return btn(
+    icon('time', 15) + '本次安排' + (now ? '　' + now.done + ' / ' + now.rows.length : ''),
+    'dayPlan',
+    'text open-today'
+  )
+}
+handlers.dayPlan = () => {
+  if (!studyBudget()) return handlers.range()
+  if (!dayPlan()) {
+    assignStudyPlan()
+    save()
+  }
+  const now = dayPlan()
+  if (!now) return
+  const { rows, done, total, next, optional } = now
+  pop(
+    '本次安排',
+    `<div class="session-list">
+    <small>${studyPhases[goalPhase()][0]}　·　约 ${total} 分钟　·　${done} / ${rows.length} 项</small>
+    <h3>${esc(next ? next.s.name : '本次安排已完成')}</h3>
+    <p>${esc(next ? sessionReason(next) : '可以先休息，间隔几天再做有助于记牢。')}</p>
+    ${rows.map((row, i) => btn(`<i>${row.done ? icon('check', 17) : i + 1}</i><span><b>${esc(row.title)}</b><small>${esc(row.tag)}</small></span><small>${row.done ? '已完成' : row.cost + ' 分钟'}</small>${icon('right', 14)}`, row.act, 'part-line' + (row === next ? ' current' : '') + (row.done ? ' done' : ''))).join('')}
+    ${optional.length ? '<details><summary>两题已验证，可跳过 ' + optional.length + ' 项</summary>' + optional.map((row) => btn(esc(row.title) + ' · ' + esc(row.s.name), row.act, 'text')).join('') + '</details>' : ''}
+    <p class="muted">可以按自己的节奏挑着做。完成情况随作答更新，未完成的草稿保留在学习记录里。</p>
+    <div class="actions">${next ? action('继续学习', next.act) : btn('回到学习台', 'go:home', 'btn primary')}${btn('调整范围与阶段', 'range', 'text')}</div>
+    </div>`
+  )
+}
+handlers.workDecision = (id) => {
+  if (!Object.hasOwn(modelDecisions, id)) return
+  const d = db.drills[id]
+  if (d && (d.pos === d.ids.length || d.pick != null)) return handlers.newDecision(id)
+  jump(decisionRoute(id))
+}
+function sessionCue(s) {
+  if (!studyBudget()) return ''
+  const plan = dayPlan()
+  if (!plan?.rows.some((row) => row.s === s)) return ''
+  const next = plan.next
+  const text = next
+    ? `本次安排 ${plan.done} / ${plan.rows.length}　·　${esc(next.title)}`
+    : '这次安排的练习已完成'
+  return `<div class="session-cue">${btn(icon('time', 16) + text + icon('right', 14), 'dayPlan', 'text')}</div>`
+}
+// The session stores identifiers, not a diagnosis. Use the latest attempt,
+// so an old error never follows a student who has already repaired it.
+function sessionReason(row) {
+  const { s, kind, title, q, item } = row
+  if (kind === 'practice') {
+    const a = stat(q)
+    const goal = '「' + title + '」'
+    if (a.mode === 'diagnostic' && !won(q))
+      return '入岛诊断时' + (a.obstacle?.skip ? '跳过了' : '没答对') + goal + '，这次先写清题目给了什么。'
+    if (missed(q)) {
+      const note = {
+        审题遗漏: '圈出限制条件，再写所求量。',
+        知识遗忘: '先试着默写规律，再判断能否使用。',
+        选错方法: '先看条件符合哪种模型。',
+        条件判断: '列出规律生效的条件，逐条对照题干。',
+        计算或单位: '列式后先统一单位，再代数值。',
+        表达不全: '把依据、中间量和结论分开写。',
+      }
+      return (
+        goal +
+        '答错过 ' +
+        a.miss +
+        ' 次，' +
+        (Object.hasOwn(note, a.error) ? note[a.error] : '先说出第一步的依据再动笔。')
+      )
+    }
+    if (a.help && !won(q)) return '上次练' + goal + '时用过提示，这次先独立试一遍。'
+    if (q.level === 4 && !a.attempts) return '初练已满一周，换个情境检验能否独立解决' + goal + '。'
+    if (due(q)) return goal + '到了回顾日，先合上笔记试一遍。'
+    if (db.star[q.key]) return '你收藏过' + goal + '，现在试着独立解一遍。'
+    return (
+      (done(s) ? '本关已独立完成 ' + done(s) + ' 题，接着练' : '从题干中找出已知条件，先练') + goal + '。'
+    )
+  }
+  if (kind === 'model' || kind === 'operate') {
+    const knot = s.qs.find((a) => missed(a) && stat(a).miss >= 2)
+    if (knot) return '「' + partName(knot) + '」反复出错，先在图上试试改变一个条件会怎样。'
+    return '先预测结果，再动手做「' + title + '」，看看哪条证据能验证你的想法。'
+  }
+  if (kind === 'source') {
+    const a = db.originals[item.key]
+    if (a && !a.correct) return '上次「' + title + '」没通过，先独立重做再核对条件。'
+    return '用「' + title + '」试试能否从一段新材料里认出本关的模型。'
+  }
+  if (kind === 'decide') {
+    const decision = evidence(s)?.decision
+    if (decision && decision.pick !== 0) return '上次选错了起手方法，先比较各个方法的适用条件。'
+    const old = s.qs.find(missed)
+    if (old) return '上次没答对「' + partName(old) + '」，先不计算，判断该从哪里入手。'
+    const rank = topicStats[s.id]
+    if (!done(s) && rank?.hits > 0)
+      return '近五年 ' + rank.total + ' 份样卷中有 ' + rank.hits + ' 份涉及本关，先看题干选第一步。'
+    return done(s)
+      ? '本关已独立完成 ' + done(s) + ' 题，换个情境再选一次方法。'
+      : '读完题干先选第一步，看看哪些条件决定了解法。'
+  }
+  return (
+    {
+      check: '上次容易混淆的条件还没订正，先比较两种说法的差别。',
+      observe: '带着开场问题看图，试着分清哪些量改变，哪些量不变。',
+      derive: '从已知条件出发，试着把图里的关系写成式子。',
+      guide: '跟做关键一步，再独立完成一道同类题。',
+      peer: '检查同伴的说法，试着指出依据或找出反例。',
+    }[kind] || studyPhases[goalPhase()][1]
+  )
+}
+;
+// question-kit.js
+'use strict'
+// Tools never navigate away from the active form. There is no automatic
+// submission or analytics. The issue link uses only known public identifiers.
+function kitContext() {
+  if (route === 'quest') {
+    const at = flowFromURL(...args)
+    if (!at) return
+    const s = bySkill[at.id]
+    const q = at.stage === 6 ? [...s.qs, s.transfer][at.spot] : null
+    const code =
+      q?.key || `${s.id} · ${tripSteps[at.stage]} ${at.spot + 1}${at.paper ? ' · ' + at.paper : ''}`
+    return { code, title: s.name, s, from: at, stem: $('questPrompt'), aid: at.stage >= 5 }
+  }
+  if (route === 'run' && currentRun()) {
+    const r = currentRun(),
+      q = currentQ()
+    const blind = r.deferred || ['two', 'diagnostic', 'chapter', 'stage', 'daily'].includes(r.mode)
+    return {
+      code: q.key,
+      title: q.s.custom ? '自编练习' : blind ? '独立练习' : q.s.name,
+      s: q.s,
+      from: { kind: 'run', id: q.s.id, key: q.key, start: r.start },
+      stem: document.querySelector('.solve-grid .prompt-side'),
+      aid: !blind && !q.s.custom,
+    }
+  }
+  if (route === 'sheet' || route === 'item') {
+    const r = liveSheet?.r
+    const it = route === 'sheet' && r ? pastItems[r.keys[r.index]] : readingOriginal?.item
+    if (!it) return
+    return {
+      code: it.key,
+      title: examLabel(it),
+      s: bySkill[it.ids[0]],
+      from: flowOrigin(),
+      stem: document.querySelector('.sheet-task'),
+      aid: route === 'item',
+    }
+  }
+  if (route === 'exams' && args[1] === 'first') {
+    const d = db.drills[drillKey(args[2] || ss())]
+    const s = bySkill[d?.ids?.[d.pos]]
+    if (s) return { code: s.id + ' · 解题第一步', title: s.name, s, stem: $('decisionPrompt'), aid: false }
+  }
+}
+function questionKitButton() {
+  return btn(
+    icon('layers', 17) + '<span>工具</span>',
+    'studyKit',
+    'text kit-entry',
+    'aria-label="题目工具" title="题目工具"'
+  )
+}
+function kitIssue(code) {
+  const release = document.querySelector('meta[name="island-release"]')?.content || '开发版'
+  const safe = String(code).slice(0, 115)
+  const params = new URLSearchParams({
+    title: '题目反馈 · ' + safe,
+    body: `题目编号　${safe}\n网站版本　${release}\n\n问题出在哪里？\n\n我认为应当怎样修改？\n`,
+  })
+  return `<a class="text issue-link" target="_blank" rel="noopener noreferrer" href="https://github.com/kvx07/LiHuaGo/issues/new?${esc(params.toString())}">${icon('flag', 16)}反馈题目问题${icon('arrow', 14)}</a>`
+}
+handlers.studyKit = () => {
+  const view = kitContext()
+  if (!view?.stem) return
+  const pinned = view.stem.classList.contains('stem-pinned')
+  const label = pinned ? '取消固定' : '固定题干'
+  const note = pinned ? '恢复随页面滚动。' : '保留题目，边看条件边作答。'
+  const helped =
+    view.from?.kind === 'run'
+      ? currentRun().help[view.code] || currentRun().results[view.code]
+      : view.from?.kind === 'quest' && (flowRow()?.result || flowRow()?.help)
+  const coaching = view.from && !helped && view.from.kind !== 'lesson'
+  const mod = view.aid && handsModule(view.s)
+  const model = mod
+    ? `<button type="button" class="kit-option" data-act="hands:${view.s.id}">${icon('compass', 20)}
+    <span><b>${esc(mod.title)}</b><small>${coaching ? '动手推演会计为辅助。作答草稿会保留。' : '动手验证条件，关闭后回到这里。'}</small></span>${icon('right', 16)}</button>`
+    : ''
+  const aid = view.aid
+    ? `<button type="button" class="kit-option" data-act="quickStudy">${icon('book', 20)}
+    <span><b>速查原理与公式</b><small>${coaching ? '打开后，本次计为辅助练习。' : '核对适用条件，不会清空作答。'}</small></span>${icon('right', 16)}</button>`
+    : ''
+  pop(
+    '题目工具',
+    `<section class="kit-menu">
+   <small>${esc(view.title)}</small>
+   ${aid}${model}
+   <button type="button" class="kit-option" data-act="pinQuestion">${icon('layers', 20)}<span><b>${label}</b><small>${note}</small></span>${icon('right', 16)}</button>
+   ${view.s.custom ? '' : `<div class="kit-report">${kitIssue(view.code)}<small>会在 GitHub 打开带题号和版本的草稿。提交后公开，请勿填写个人信息。</small></div>`}
+  </section>`
+  )
+}
+handlers.pinQuestion = () => {
+  const el = kitContext()?.stem
+  if (!el) return
+  const pinned = el.classList.toggle('stem-pinned')
+  if (pinned) {
+    el.setAttribute('tabindex', '0')
+    el.insertAdjacentHTML(
+      'afterbegin',
+      btn(icon('x', 15) + '取消固定', 'pinQuestion', 'text release-pin', 'aria-label="取消固定题干"')
+    )
+    el.scrollTop = 0
+  } else {
+    el.querySelector('.release-pin')?.remove()
+    if (el.id === 'questPrompt' || el.id === 'decisionPrompt') el.tabIndex = -1
+    else el.removeAttribute('tabindex')
+  }
+  closePop()
+  if (pinned) el.scrollIntoView({ block: 'start' })
+  el.focus({ preventScroll: true })
+}
+function markAid(ctx, label = '已查阅原理') {
+  if (!ctx?.aid) return
+  flowHelp(ctx.from)
+  const inputRow = flowRow()
+  if (inputRow?.help && !inputRow?.result && !document.querySelector('.quest-aid')) {
+    $('questError')?.insertAdjacentHTML(
+      'beforebegin',
+      `<p class="quest-aid">${label}，本次计为辅助练习。</p>`
+    )
+  }
+  if (route === 'run' && currentRun().help[ctx.code]) {
+    const note = document.querySelector('.hintnote')
+    if (note) note.textContent = label + '，本次计为辅助练习。'
+  }
+}
+handlers.quickStudy = () => {
+  const ctx = kitContext()
+  if (!ctx?.aid) return
+  markAid(ctx)
+  const { s } = ctx
+  const related = learningLinks(s)
+  pop(
+    '速查原理与公式',
+    `<article class="quick-study">
+    <h3>${pixelArt(s.code, 32)}${esc(s.name)}</h3>
+    ${principle(s)}
+    ${related.length ? `<div class="quick-before"><small>还会用到</small>${related.map((a) => `<details><summary>${esc(a.name)}${icon('down', 16)}</summary>${principle(a)}</details>`).join('')}</div>` : ''}
+    <div class="actions">${action('收起，接着作答', 'close')}</div></article>`
+  )
+  islandMath.typeset($('modal'))
+}
+;
+// safety-copies.js
+'use strict'
+// Best-effort device recovery, separate from the synchronous primary save.
+// Only the three most recent study days and the last pre-import copy are
+// retained. These copies never silently overwrite a student's active work.
+const safetyCopies = (() => {
+  const offKey = 'lihuago:no-copies'
+  const downloaded = 'lihuago:last-export'
+  const archive = 'lihuago:recovery'
+  let pending, timer, connection
+  function local(key) {
+    try {
+      return localStorage.getItem(key)
+    } catch {
+      return null
+    }
+  }
+  const enabled = () => local(offKey) !== '1'
+  function access() {
+    if (connection) return connection
+    connection = new Promise((resolve, reject) => {
+      const req = indexedDB.open(archive, 1)
+      req.onupgradeneeded = () => req.result.createObjectStore('copies', { keyPath: 'id' })
+      req.onsuccess = () => {
+        const h = req.result
+        h.onversionchange = () => {
+          h.close()
+          connection = null
+        }
+        resolve(h)
+      }
+      req.onerror = req.onblocked = () => reject(new Error('storage'))
+    })
+    connection.catch(() => {
+      connection = null
+    })
+    return connection
+  }
+  async function transact(mode, work) {
+    const h = await access()
+    return new Promise((resolve, reject) => {
+      const tx = h.transaction('copies', mode)
+      const query = work(tx.objectStore('copies'))
+      tx.oncomplete = () => resolve(query?.result)
+      tx.onerror = tx.onabort = () => reject(new Error('storage'))
+    })
+  }
+  async function store(raw, prior = false) {
+    if (!enabled() || !raw) return false
+    try {
+      const data = JSON.parse(raw)
+      if (!data || !['P', 'C'].includes(data.subject)) return false
+      if (
+        ![
+          'answers',
+          'activity',
+          'runs',
+          'reports',
+          'voyages',
+          'journal',
+          'examWork',
+          'guideLog',
+          'practicalDone',
+          'sheets',
+          'benches',
+          'custom',
+          'scratch',
+          'episodes',
+          'hands',
+          'insights',
+          'star',
+        ].some((k) => Object.keys(data[k] || {}).length)
+      )
+        return false
+      const time = Date.now()
+      const entry = {
+        time,
+        id: prior ? 'prior' : 'd' + today(),
+        raw,
+        count: Object.keys(data.answers || {}).length,
+      }
+      await transact('readwrite', (rows) => {
+        if (!enabled()) return
+        if (!prior && raw !== local(keyName)) return
+        rows.put(entry)
+        const keys = rows.getAllKeys()
+        keys.onsuccess = () => {
+          const days = keys.result
+            .filter((k) => k.startsWith('d'))
+            .sort((a, b) => Number(b.slice(1)) - Number(a.slice(1)))
+          for (const k of days.slice(3)) rows.delete(k)
+        }
+      })
+      return true
+    } catch {
+      return false
+    }
+  }
+  function flush() {
+    clearTimeout(timer)
+    timer = undefined
+    const raw = pending
+    pending = null
+    return store(raw)
+  }
+  function propose(raw) {
+    pending = raw
+    if (!timer) timer = setTimeout(flush, 8000)
+  }
+  function begin() {
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden && pending) flush()
+    })
+    window.addEventListener('pagehide', () => {
+      if (pending) flush()
+    })
+  }
+  function status() {
+    const exported = Number(local(downloaded))
+    if (!Number.isSafeInteger(exported) || !exported) return '尚未导出进度'
+    return '上次导出 ' + dayStamp(evidenceDay(exported), true)
+  }
+  function remind() {
+    if (db.history.length < 12) return ''
+    const days = new Set(db.history.map((row) => row[1])).size
+    if (days < 3 || Date.now() - (Number(local(downloaded)) || 0) < 7 * 86400000) return ''
+    return btn(icon('cloud', 15) + '备份进度', 'copies', 'text backup-reminder')
+  }
+  function mark() {
+    try {
+      localStorage.setItem(downloaded, String(Date.now()))
+    } catch {}
+  }
+  function manager() {
+    return `<div class="copy-entry">${btn(icon('layers', 15) + '本机恢复点', 'copies', 'text')}<small>${esc(status())}</small></div>`
+  }
+  async function display() {
+    pop(
+      '本机恢复点',
+      `<section class="copy-list">
+      <p>自动保留最近 3 个学习日的进度，以及上次恢复备份前的记录。可用来找回误操作前的作答。</p>
+      <div class="copy-notice"><b>清理站点数据也会删除恢复点。</b> 换设备或清理浏览器前，请导出文件并妥善保管。</div>
+      <div class="actions">${btn('导出到文件', 'backup', 'btn primary')}${btn('从文件恢复', 'restore', 'btn')}</div>
+      <small id="lastCopy">${esc(status())}</small>
+      <div id="copyPicker" role="status">正在读取本机记录…</div>
+      <p role="status" id="message" class="importstatus"></p>
+      <div class="actions">${btn(enabled() ? '停止并清除恢复点' : '开启本机恢复点', 'copiesToggle', 'text muted')}${btn('返回设置', 'settings', 'text')}</div>
+      </section>`
+    )
+    const box = $('copyPicker')
+    if (!enabled()) {
+      box.textContent = '已关闭自动恢复点。日常作答仍保存在当前浏览器。'
+      return
+    }
+    try {
+      if (pending) await flush()
+      const rows = await transact('readonly', (store) => store.getAll())
+      if (!box.isConnected) return
+      box.innerHTML =
+        rows
+          .sort((a, b) => b.time - a.time)
+          .map((row) => {
+            const time = new Date(row.time)
+            const date = time.toLocaleString('zh-CN', {
+              year: 'numeric',
+              month: 'numeric',
+              day: 'numeric',
+              hour: '2-digit',
+              minute: '2-digit',
+              hour12: false,
+            })
+            return btn(
+              `<span>${row.id === 'prior' ? '恢复前 · ' : ''}${esc(date)}<small>${esc(row.count)} 道训练题有记录</small></span>查看${icon('right', 15)}`,
+              'openCopy:' + row.id,
+              'copy-item'
+            )
+          })
+          .join('') || '学习并保存进度后，这里会显示可选的恢复点。'
+    } catch {
+      box.textContent = '浏览器暂不支持本机恢复点。可以导出文件备份。'
+    }
+  }
+  async function openCopy(key) {
+    try {
+      if (!/^d\d+$|^prior$/.test(key)) return
+      const box = $('copyPicker')
+      const row = await transact('readonly', (store) => store.get(key))
+      if (!box?.isConnected) return
+      reviewBackup({ app: 'LiHuaGo', version: 1, data: JSON.parse(row.raw) })
+    } catch {
+      toast('该恢复点未通过检查，请换一个或从文件恢复。')
+    }
+  }
+  async function change(on) {
+    try {
+      if (on) {
+        localStorage.removeItem(offKey)
+        await store(local(keyName))
+      } else {
+        localStorage.setItem(offKey, '1')
+        pending = null
+        clearTimeout(timer)
+        timer = undefined
+        await transact('readwrite', (store) => store.clear())
+      }
+      display()
+    } catch {
+      if (!on) {
+        try {
+          localStorage.removeItem(offKey)
+        } catch {}
+      }
+      toast('未能改变本机恢复点设置，原有记录保留。')
+    }
+  }
+  function toggle() {
+    if (!enabled()) return change(true)
+    pop(
+      '清除本机恢复点？',
+      `<p>将停止自动创建恢复点，并删除已有的本机副本。当前学习进度和已导出的文件不会受影响。</p>
+      <div class="actions">${btn('保留恢复点', 'copies')}${btn('停止并清除', 'clearCopies', 'btn')}</div>`
+    )
+  }
+  async function prior() {
+    const raw = local(keyName)
+    if (!raw || !enabled()) return false
+    if (pending === raw) pending = null
+    return store(raw, true)
+  }
+  return {
+    propose,
+    begin,
+    manager,
+    display,
+    openCopy,
+    toggle,
+    flush,
+    remind,
+    status,
+    mark,
+    prior,
+    clear: () => change(false),
+  }
+})()
+handlers.copies = safetyCopies.display
+handlers.openCopy = safetyCopies.openCopy
+handlers.copiesToggle = safetyCopies.toggle
+handlers.clearCopies = safetyCopies.clear
 ;
 // ambience.js
 'use strict'

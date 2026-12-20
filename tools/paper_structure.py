@@ -11,7 +11,7 @@ import sys
 from playwright.sync_api import sync_playwright
 
 from exam_figures import STEPS
-from exercise_all import BASE, DOCS, local
+from exercise_all import load_all_diagrams, BASE, DOCS, local
 from figure_audit import LAYOUT
 from pairs import INSTALL
 
@@ -96,5 +96,6 @@ if __name__ == '__main__':
         page.on('pageerror', lambda e: faults.append(str(e)))
         page.route('**/*', lambda r: local(r) if r.request.url.startswith(BASE) else r.abort())
         page.goto(BASE, timeout=120000)
+        load_all_diagrams(page)
         inspect(page, chosen, faults)
         browser.close()

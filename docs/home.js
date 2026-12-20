@@ -3,36 +3,47 @@ function hero(s, tip, tasks) {
   const sub = ss(),
     run = tasks.find((a) => a.within),
     first = !db.traveler.arrived && !hasStudied() && !run
-  const finished = !run && tip.tier >= 20
-  const step = nextStudy(tip)
-  const fresh = first && !db.scope[sub]
+  const scheduled = dayPlan()?.next
+  const chosen = scheduled && !run
+  const finished = !run && !chosen && tip.tier >= 20
+  const step = chosen ? { label: '开始这一步', act: scheduled.act, time: scheduled.cost } : nextStudy(tip)
+  const fresh = first && !db.scope[sub] && !chosen
   const heading = run
     ? run.name.length > 18
       ? run.name.slice(0, 17) + '…'
       : run.name
     : finished
       ? '这一程已通过'
-      : s.name
+      : chosen
+        ? scheduled.s.name
+        : s.name
   const overline = run
     ? '接着上次 · ' + run.kind
     : finished
       ? '进度达成'
-      : (fresh ? '初次入岛' : tip.badge) + ' · 约 ' + step.time + ' 分钟'
+      : (fresh ? '初次入岛' : chosen ? studyPhases[goalPhase()][0] : tip.badge) +
+        ' · 约 ' +
+        step.time +
+        ' 分钟'
   const desc = run
     ? run.desc
     : finished
       ? '当前范围的分阶练习已全部独立完成。可以回顾旧题，或扩大范围。'
       : fresh
         ? s.lead
-        : tip.detail
+        : chosen
+          ? sessionReason(scheduled)
+          : tip.detail
   const buttons = run
     ? action(run.button, run.act) + btn(icon('list') + '全部记录', 'go:log/' + sub, 'text')
     : finished
       ? action('查看复习', 'go:review') + btn(icon('settings') + '调整范围', 'range', 'text')
       : action(fresh ? '开始学习' : step.label, step.act) +
-        (fresh
-          ? btn(icon('target') + '入岛诊断', 'diag', 'text')
-          : btn(icon('book') + '看讲解', 'go:lesson/' + s.id, 'text'))
+        (chosen
+          ? planLink()
+          : fresh
+            ? btn(icon('target') + '入岛诊断', 'diag', 'text')
+            : btn(icon('book') + '看讲解', 'go:lesson/' + s.id, 'text'))
   return (
     '<section class="hero"><canvas id="coast" aria-hidden="true"></canvas><div class="story">' +
     '<div class="eyebrow"><span class="signal"></span>' +
@@ -48,6 +59,7 @@ function hero(s, tip, tasks) {
     esc(desc) +
     '</p><div class="actions">' +
     buttons +
+    (chosen ? '' : planLink()) +
     '</div></div>' +
     islandMotion.control() +
     '</section>'
@@ -218,8 +230,8 @@ function outOfRangeResume(task) {
     'side-resume',
     `title="${esc(task.desc)}"`
   )
-  const hide = task.voyage
-    ? btn(icon('x', 16), 'shelveTrip:' + task.voyage, 'ico muted', `aria-label="收起${esc(task.name)}，保留学习记录"`)
+  const hide = task.hide
+    ? btn(icon('x', 16), task.hide, 'ico muted', `aria-label="收起${esc(task.name)}，保留学习记录"`)
     : ''
   return `<div class="outside-study">${resume}${hide}</div>`
 }
@@ -230,6 +242,7 @@ pages.home = () => {
     s = lessons[0],
     sub = ss()
   $('app').innerHTML =
+    timeChooser() +
     hero(
       s,
       plan.find((t) => t.s === s),

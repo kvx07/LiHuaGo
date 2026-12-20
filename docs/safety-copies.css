@@ -1,0 +1,58 @@
+.copy-entry,
+.copy-item {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+.copy-entry {
+  flex-wrap: wrap;
+  margin: 10px 0;
+  font-size: 14px;
+}
+.copy-item {
+  width: 100%;
+  text-align: left;
+  border: 0;
+  border-top: 1px solid var(--line);
+  background: none;
+  justify-content: space-between;
+  padding: 12px 0;
+  border-radius: 0;
+  color: var(--accent);
+}
+.copy-item span {
+  margin-right: auto;
+  color: var(--ink);
+  font-weight: 550;
+}
+.copy-notice {
+  margin: 14px 0;
+  padding: 14px;
+  background: var(--light);
+  border-radius: 8px;
+  line-height: 1.7;
+}
+.copy-list small,
+.copy-entry small {
+  display: block;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 400;
+}
+#lastCopy {
+  margin: 8px 0 18px;
+}
+#copyPicker {
+  color: var(--muted);
+  margin: 6px 0;
+}
+.copy-list .actions {
+  flex-wrap: wrap;
+  justify-content: start;
+  gap: 10px;
+}
+#foot .backup-reminder {
+  font-size: 13px;
+  color: var(--accent);
+  gap: 6px;
+}

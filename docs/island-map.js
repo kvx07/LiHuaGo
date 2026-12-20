@@ -174,7 +174,7 @@ const chartRoutes = (() => {
     const ctx = st.canvas.getContext('2d')
     const w = (layer.width = st.canvas.width = Math.ceil(width / 2))
     const h = (layer.height = st.canvas.height = Math.ceil(height / 2))
-    const palette = seascapes[st.theme % seascapes.length]
+    const { palette, markers } = districtAtlas.scenery(seascapes[st.theme % seascapes.length], st.nodes, cell)
     const sparkles = landscape(layer.getContext('2d'), w, h, points, palette, st.theme, cell)
     const player = dockArt.player(tripLook())
     ctx.imageSmoothingEnabled = false
@@ -190,6 +190,11 @@ const chartRoutes = (() => {
       // A small explorer stands on the selected island. Position always follows keyboard or tap.
       const [x, y] = points[st.selected]
       const offset = x < 32 ? 11 : -28
+      const landmark = markers[st.selected]
+      if (landmark) {
+        const left = offset < 0 ? x + 13 : x - 13 - landmark.width
+        ctx.drawImage(landmark, left, y - landmark.height + 7)
+      }
       ctx.drawImage(player, x + offset, y - 17, 14, 20)
     }
     islandMotion.register(st.canvas, st.drawFrame)
@@ -222,21 +227,16 @@ const chartRoutes = (() => {
     el.innerHTML =
       '<canvas aria-hidden="true"></canvas>' +
       nodes
-        .map(
-          ({ code, name, done }, i) =>
-            '<button type="button" class="dock' +
-            (done ? ' settled' : '') +
-            '" aria-pressed="' +
-            (selected === i) +
-            '" aria-label="' +
-            esc(i + 1 + '. ' + name + (done ? '，已过关' : '')) +
-            '"><span class="dock-sprite">' +
-            pixelArt(code, 40) +
-            (done ? '<i>' + icon('check', 12) + '</i>' : '') +
-            '</span><span class="dock-label">' +
-            esc(name) +
-            '</span></button>'
-        )
+        .map(({ code, name, done }, i) => {
+          const district = districtOf(code)
+          const place = district ? '，' + district.name : ''
+          const label = esc(i + 1 + '. ' + name + (done ? '，已过关' : '') + place)
+          const tick = done ? '<i>' + icon('check', 12) + '</i>' : ''
+          return `<button type="button" class="dock${done ? ' settled' : ''}"
+            aria-pressed="${selected === i}" aria-label="${label}" title="${esc(name + place)}">
+            <span class="dock-sprite">${pixelArt(code, 40)}${tick}</span>
+            <span class="dock-label">${esc(name)}</span></button>`
+        })
         .join('')
     const buttons = Array.from(el.querySelectorAll('.dock'))
     const canvas = el.querySelector('canvas')

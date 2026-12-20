@@ -636,3 +636,63 @@
   min-width: 0;
   overflow-wrap: anywhere;
 }
+
+#moveCheck {
+  flex-wrap: wrap;
+}
+#moveHint p {
+  margin: 4px 0 8px;
+}
+#moveHint #paperCue {
+  font-weight: 650;
+  margin: 3px 0 11px;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+#moveHint .cue-limit {
+  font-size: 14px;
+  line-height: 1.75;
+}
+#moveHint details {
+  border-top: 1px solid #176c6030;
+}
+#moveHint summary {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 600;
+  color: var(--accent);
+  min-height: 42px;
+}
+#moveHint small {
+  font-size: 13px;
+  color: var(--muted);
+}
+.guide-plate .rowhead,
+.guide-plate .actions {
+  padding: 7px 12px;
+  gap: 8px;
+}
+.guide-plate .rowhead {
+  margin: 0;
+}
+.guide-plate .rowhead b {
+  min-width: 0;
+  line-height: 1.6;
+}
+.guide-plate .rowhead small {
+  white-space: nowrap;
+}
+.guide-plate .actions {
+  justify-content: space-between;
+}
+.guide-plate .worked-caption:empty {
+  display: none;
+}
+#finishWalk {
+  margin: 8px 0;
+  width: 100%;
+}
+#fullReasoning .reason-method:focus {
+  outline: none;
+}

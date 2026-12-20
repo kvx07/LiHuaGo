@@ -1,0 +1,208 @@
+/* A single inline drawer follows the active answer, including in dialogs. */
+.notation {
+  --nt-page: #f3f8f6;
+  --nt-key: #fff;
+  --nt-line: #bed4cd;
+  --nt-ink: #184e46;
+  --nt-note: #47635e;
+  --nt-pick: #08675d;
+  --nt-on: white;
+  --nt-hover: #dfefea;
+  display: block;
+  min-width: 0;
+  max-width: 34rem;
+  width: 100%;
+  margin: 6px 0;
+  color: var(--nt-ink);
+  font:
+    500 14px/1.35 system-ui,
+    'PingFang SC',
+    'Microsoft YaHei',
+    sans-serif;
+  text-align: left;
+  container-type: inline-size;
+}
+.notation [hidden] {
+  display: none !important;
+}
+.notation-nav,
+.notation-pages,
+.notation-footer {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.notation button.notation-key {
+  appearance: none;
+  background: var(--nt-key);
+  color: var(--nt-ink);
+  border: 1px solid var(--nt-line);
+  border-radius: 7px;
+  min-width: 38px;
+  min-height: 38px;
+  padding: 3px 7px;
+  margin: 0;
+  font: inherit;
+  line-height: 1.25;
+  letter-spacing: 0;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  text-align: center;
+  touch-action: manipulation;
+}
+.notation .notation-nav button {
+  font-size: 15px;
+  background: var(--nt-page);
+}
+.notation .notation-nav button:not([aria-controls]) {
+  font-size: 17px;
+}
+.notation .notation-nav [aria-controls]::after {
+  content: '';
+  display: inline-block;
+  vertical-align: 0.18em;
+  margin-left: 6px;
+  border: 4px solid transparent;
+  border-top-color: currentColor;
+  border-bottom: 0;
+}
+.notation .notation-nav [aria-expanded='true']::after {
+  transform: rotate(180deg);
+}
+.notation-panel {
+  padding: 6px;
+  margin-top: 5px;
+  border: 1px solid var(--nt-line);
+  background: var(--nt-page);
+  border-radius: 9px;
+}
+.notation .notation-pages {
+  margin-bottom: 5px;
+}
+.notation .notation-pages button,
+.notation .notation-footer button {
+  padding: 3px 6px;
+  min-width: 36px;
+  min-height: 36px;
+  background: transparent;
+  border-color: transparent;
+  font-size: 14px;
+}
+.notation .notation-pages button {
+  flex: 1;
+}
+.notation-keys {
+  display: grid;
+  gap: 4px;
+  grid-template-columns: repeat(auto-fit, minmax(38px, 1fr));
+}
+.notation .notation-keys button {
+  min-width: 0;
+  padding: 3px 1px;
+  font-size: 18px;
+  box-shadow: 0 1px 0 var(--nt-line);
+}
+.notation .notation-wide {
+  grid-template-columns: repeat(auto-fit, minmax(76px, 1fr));
+}
+.notation .notation-wide button,
+.notation .notation-keys .notation-convert {
+  font-size: 15px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.notation .notation-keys .notation-convert {
+  grid-column: span 2;
+}
+.notation .notation-keys button.notation-script {
+  font-size: 22px;
+}
+.notation .notation-keys button.notation-power {
+  font-size: 15px;
+}
+.notation .notation-footer {
+  margin-top: 6px;
+  padding-top: 3px;
+  border-top: 1px solid var(--nt-line);
+}
+.notation .notation-tip {
+  flex: 1;
+  min-width: 65px;
+  font-size: 13px;
+  color: var(--nt-note);
+}
+.notation .notation-status:not(:empty) {
+  margin-top: 5px;
+  color: var(--nt-ink);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.notation button.notation-key:focus-visible {
+  outline: 2px solid var(--nt-pick);
+  outline-offset: 1px;
+}
+@media (hover: hover) {
+  .notation button.notation-key:hover:not(:disabled) {
+    background: var(--nt-hover);
+    color: var(--nt-ink);
+  }
+}
+.notation button.notation-key:is([aria-expanded='true'], [aria-pressed='true']):not(:disabled) {
+  color: var(--nt-on);
+  border-color: var(--nt-pick);
+  background: var(--nt-pick);
+  box-shadow: none;
+}
+@container (max-width: 285px) {
+  .notation .notation-nav button {
+    padding-inline: 5px;
+    font-size: 14px;
+  }
+  .notation .notation-nav [aria-controls]::after {
+    display: none;
+  }
+  .notation .notation-pages button {
+    padding-inline: 2px;
+    font-size: 13px;
+  }
+  .notation .notation-keys button {
+    font-size: 16px;
+  }
+  .notation .notation-wide button,
+  .notation .notation-keys .notation-convert {
+    font-size: 14px;
+  }
+}
+[data-season='night'] .notation {
+  --nt-page: #163635;
+  --nt-key: #214847;
+  --nt-line: #4a716f;
+  --nt-ink: #e8faf4;
+  --nt-note: #bddbd6;
+  --nt-pick: #9ee8cf;
+  --nt-on: #113e3a;
+  --nt-hover: #305e5b;
+}
+@media (prefers-color-scheme: dark) {
+  .notation {
+    --nt-page: #163635;
+    --nt-key: #214847;
+    --nt-line: #4a716f;
+    --nt-ink: #e8faf4;
+    --nt-note: #bddbd6;
+    --nt-pick: #9ee8cf;
+    --nt-on: #113e3a;
+    --nt-hover: #305e5b;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .notation button.notation-key {
+    transition: none;
+  }
+}
+@media print {
+  .notation {
+    display: none !important;
+  }
+}

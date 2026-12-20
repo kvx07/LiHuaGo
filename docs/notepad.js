@@ -17,6 +17,8 @@ function figureFrame(raw, caption = '放大图示') {
   )
 }
 function workingDrawing() {
+  if (route === 'review' && args[1] === 'story' && typeof episodeDrawing === 'function')
+    return episodeDrawing()
   if (route === 'cases') return caseDrawing()
   if (route === 'recite' && $('recitalPrompt')) return recitalDrawing()
   if (route === 'quest') {
@@ -149,7 +151,7 @@ function showDrawing(original, initial) {
     $('paperHint').textContent =
       (pen < 0 ? '点 + 放大，拖动查看。选彩笔后可在图上标注。' : '用手指、手写笔或鼠标书写。') +
       (record
-        ? ['cases', 'quest'].includes(route)
+        ? ['cases', 'quest'].includes(route) || (route === 'review' && args[1] === 'story')
           ? '草稿保留至本题重做。'
           : '本组交卷前保留草稿。'
         : '关闭后清除标注。')

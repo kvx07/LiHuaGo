@@ -2,7 +2,7 @@
 import os
 import sys
 from playwright.sync_api import sync_playwright
-from exercise_all import BASE, local
+from exercise_all import load_all_diagrams, BASE, local
 
 URL = sys.argv[1] if len(sys.argv) > 1 else os.getenv('LIHUAGO_TEST_URL', BASE)
 CHROMIUM = os.getenv('CHROMIUM', '/usr/bin/chromium')
@@ -47,6 +47,7 @@ with sync_playwright() as pw:
     ready = False
     for attempt in range(3):
         page.goto(URL, wait_until='domcontentloaded', timeout=60000)
+        load_all_diagrams(page)
         for _ in range(30):
             ready = page.evaluate("typeof guidePlates === 'object' && Object.keys(guidePlates).length > 490 && typeof questions === 'object' && typeof skills === 'object' && typeof pixelFigures === 'object' && document.readyState === 'complete'")
             if ready: break

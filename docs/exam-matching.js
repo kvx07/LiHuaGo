@@ -28,7 +28,7 @@ function examMatches(s, { items, scope, strict = false, playable = false, limit 
 
   // A correct answer after a hint, seeing a solution, and oral recall are
   // deliberately weaker evidence than making the decision independently.
-  const basics = (skill) => skill.qs.slice(0, 2).every(won)
+  const basics = basicsReady
   const gap = (q) => !won(q) && (missed(q) || stat(q).help || stat(q).obstacle?.skip)
   const struggling = (skill) => skill.qs.slice(0, 2).some(gap)
   const unresolved = db.probes[s.id]?.weak || db.pairs[s.id]?.weak
@@ -57,7 +57,9 @@ function examMatches(s, { items, scope, strict = false, playable = false, limit 
       : '四道分阶题都已独立答对，这次把几个条件连起来用。'
   } else if (basics(s)) {
     target = 2
-    evidence = '前两道分阶题已独立答对，这次再多走一步。'
+    evidence = placementReady(s)
+      ? '基础判断和变式已独立通过，这次用真题检验能否自己认出模型。'
+      : '前两道分阶题已独立答对，这次再多走一步。'
   } else if (solved) {
     target = 2
     evidence = '你已答对同一主考点的原卷题，换一份材料检验方法。'

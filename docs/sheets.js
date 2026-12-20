@@ -25,6 +25,8 @@ function sheetLabel(id) {
 // Preserve work that used to have a mark scheme. Once a paper is limited
 // to discussion, it cannot enter new tests or affect new scores.
 const pastChoices = new Set([
+  'C2026-河北-11',
+  'C2026-河北-3',
   'P2022-河北-3',
   'C2023-江苏-3',
   'C2026-福建-5',
@@ -604,7 +606,7 @@ function sheetQuestion(focus = false) {
     $('sheetTask').innerHTML = '<div id="sheetTaskHead"></div><div id="sheetSource"></div>'
   $('sheetTaskHead').innerHTML =
     `<div class="sheet-heading"><span id="sheetProgress"></span><h2 tabindex="-1">${esc(examLabel(it))}</h2>
-  ${btn('标记', 'sheetFlag', 'text', 'id="sheetFlag"')}</div>
+  ${btn('标记', 'sheetFlag', 'text', 'id="sheetFlag"')}${questionKitButton()}</div>
   <div class="sheet-from">${examSource(it)}${label && label !== String(it.num) ? '<small>按学生卷第 ' + label + ' 题作答</small>' : ''}</div>`
   setupPaperReader(it)
   $('sheetAnswer').innerHTML = `

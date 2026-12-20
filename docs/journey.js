@@ -163,7 +163,7 @@ function scopeDialog(isTest, sub, draft = {}) {
        ${
          isTest
            ? ''
-           : `<label class="study-budget">${icon('time', 16)}本次可用时间
+           : `${phaseSelect(sub)}<label class="study-budget">${icon('time', 16)}本次可用时间
          <select id="studyMinutes">${studyBudgets.map((m) => `<option value="${m}" ${m === studyBudget() ? 'selected' : ''}>${m ? m + ' 分钟' : '不限'}</option>`).join('')}</select></label>`
        }
        <div class="actions">${
@@ -196,7 +196,10 @@ function scopeDialog(isTest, sub, draft = {}) {
           .filter(Boolean)
           .join('，')
       : `共 ${list.length} 关，已通过 ${n} 关`
-    const target = isTest ? null : lessonPlan(sub, chosen)[0]
+    const target = isTest
+      ? null
+      : lessonPlan(sub, chosen, { phase: $('studyPhase').value, minutes: Number($('studyMinutes').value) })[0]
+    if (!isTest) $('phaseInfo').textContent = studyPhases[$('studyPhase').value][1]
     const intro =
       target && target.tier < 20
         ? `<div class="scope-start"><small>第一关建议</small><b>${esc(target.s.name)}</b><span>${esc(target.badge)}</span></div><p class="range-reason">${esc(target.detail)} ${esc(studyOffer(target, Number($('studyMinutes').value)))}。</p>`
@@ -208,7 +211,7 @@ function scopeDialog(isTest, sub, draft = {}) {
   }
   $('diagScope').onchange = update
   $('scopeStyle').onchange = update
-  if (!isTest) $('studyMinutes').onchange = update
+  if (!isTest) $('studyPhase').onchange = $('studyMinutes').onchange = update
   update()
 }
 handlers.diag = () => scopeDialog(true, ss())
@@ -220,6 +223,7 @@ handlers.range = () => scopeDialog(false, ss())
 handlers.saveScope = () => {
   db.scope[ss()] = chosenScope()
   db.traveler.minutes = Number($('studyMinutes').value)
+  assignStudyPlan($('studyPhase').value)
   courseState.sub = null
   save()
   if (route === 'world') jump('world/' + ss(), true)

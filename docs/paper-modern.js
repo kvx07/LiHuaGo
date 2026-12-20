@@ -3670,7 +3670,7 @@
               bandWave(53, 287, y, 23, 1.25, j ? 0 : pi / 2, c) +
               label(322, y + 5, j ? 't/s' : 'x/m') +
               label(20, y + 5, 'y/m', edge, 13) +
-              label(228, y - 27, j ? 'x = 0' : 't = 1 s', c, 13) +
+              label(j ? 211 : 228, y - 26, j ? 'x = 0' : 't = 1 s', c, 13) +
               rep(
                 6,
                 (k) =>
@@ -5212,7 +5212,7 @@
           r(X(0), 64.5, X(1) - X(0), 77, ice) +
           axes +
           trace((q) => sin(tau * q), 0, 3, blue) +
-          brace(X(0), 52, X(1), '一个周期', teal, -19) +
+          brace(X(0), 52, X(1), '一个周期', teal, -25) +
           label(231, 38, '1 ms', teal, 16) +
           note('选一次向正方向过平衡位置为计时起点', i, 194)
         )
@@ -10330,11 +10330,11 @@
         const { axes, stroke, mark, lineAt } = chart({
           x: 50,
           w: 188,
-          y: 99,
-          h: 108,
+          y: 98,
+          h: 127,
           lo: 0.6,
           hi: 1.2,
-          top: 30,
+          top: 29,
           bottom: 16,
           base: 16,
           xt: [0.6, 0.8, [1, '1.0'], 1.2],
@@ -15611,7 +15611,7 @@
         arrow(0, 3, 0, -h - 8, ink, 1.65, 7) +
         label(-8, -h - 9, 'p', edge) +
         label(w + 17, 5, reciprocal ? '1/V' : 'V', ink, 13) +
-        label(-17, 18, 'ABCD'[j], edge, 15) +
+        label(-23, 11, 'ABCD'[j], edge, 15) +
         (solution && !reciprocal
           ? ''
           : even

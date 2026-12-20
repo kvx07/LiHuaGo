@@ -74,6 +74,21 @@ def check(browser,url):
         assert pg.locator('#readerPhoto img').count()==n+1
         act('close')
         click('#cutPhoto')
+    # The source pictures omit some formulae. Keep verified condition notes
+    # above the image in both views without showing the solution.
+    pg.set_viewport_size({'width':320,'height':770})
+    for code,fragment in [(5,'NO₃⁻'), (9,'对甲苯磺酸钠'), (10,'0.85'), (12,'催化剂'), (13,'Al³⁺'), (14,'pH')]:
+        go(f'sheet/C/one-C2026-河北-{code}')
+        if pg.locator('#readHere').count(): click('#readHere')
+        pg.wait_for_selector('#examImages .photo-loaded')
+        assert fragment in pg.locator('#examImages .reader-context').inner_text()
+        assert js('document.documentElement.scrollWidth<=innerWidth+1')
+        click('#growPhoto')
+        assert fragment in pg.locator('#readerPhoto .reader-context').inner_text()
+        assert '解析' not in pg.locator('#readerPhoto .reader-context').inner_text()
+        act('close')
+        click('#cutPhoto')
+    assert js("['3','11'].every(n=>!answerLetters(pastItems['C2026-河北-'+n]))")
     go('sheet/C/one-C2025-广西-4')
     click('#readHere')
     pg.wait_for_selector('#examImages .only-stem')
@@ -81,15 +96,21 @@ def check(browser,url):
     def masked(id):
         return pg.locator(id+' .only-stem').evaluate("""f=>{
             const image=f.querySelector('img').getBoundingClientRect(),box=f.getBoundingClientRect()
-            return image.height>1 && Math.abs(box.height/image.height-156/400)<0.005 &&
-              ['clip','hidden'].includes(getComputedStyle(f).overflow) && Math.abs(box.top-image.top)<1
+            // On a portrait phone the reader rotates 90 degrees. Image
+            // height then projects onto screen width, with the top at right.
+            const rotated=f.closest('#readerPhoto')&&matchMedia('(max-width: 760px) and (orientation: portrait)').matches
+            const extent=rotated?'width':'height',edge=rotated?'right':'top'
+            return image[extent]>1 && Math.abs(box[extent]/image[extent]-156/400)<0.005 &&
+              ['clip','hidden'].includes(getComputedStyle(f).overflow) && Math.abs(box[edge]-image[edge])<1
         }""")
-    assert masked('#examImages')
-    click('#growPhoto')
-    assert masked('#readerPhoto')
-    click('#readerLarger')
-    assert masked('#readerPhoto')
-    act('close')
+    for w,h in [(320,770),(390,844),(880,400),(1180,850)]:
+        pg.set_viewport_size({'width':w,'height':h})
+        assert masked('#examImages')
+        click('#growPhoto')
+        assert masked('#readerPhoto')
+        click('#readerLarger')
+        assert masked('#readerPhoto')
+        act('close')
     go('sheet/C/one-C2025-广西-5')
     click('#readHere')
     pg.wait_for_selector('#examImages .photo-error')

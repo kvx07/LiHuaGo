@@ -4,6 +4,8 @@
 'use strict'
 const $ = (id) => document.getElementById(id)
 const glyphs = {
+  compass:
+    'M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0ZM16.5 7.5 13.6 13.6 7.5 16.5 10.4 10.4ZM10.4 10.4l3.2 3.2',
   play: 'M7 4v16l13-8Z',
   strike: 'M3 12h18M16 6c-3-4-11-3-10 1 .2 2 2.4 2.7 5 3.2m3 3.7c7 2.2 1.6 9-6 5.2L6 18',
   undo: 'M3 10l6-6M3 10l6 6M3 10h11q7 0 7 6v3',
@@ -147,6 +149,7 @@ function render(scroll = true) {
           : stations[target]?.[0]
   if (['exams', 'expedition', 'pairs', 'sheet', 'item', 'cases', 'handbook', 'recite', 'log'].includes(route))
     deep = target
+  if (route === 'review' && detail === 'story') deep = target
   if (route === 'errors') deep = detail
   if (route === 'course') deep = chapters[target]?.sub
   if (['P', 'C'].includes(deep) && deep !== db.subject) {
@@ -230,6 +233,7 @@ function render(scroll = true) {
     '<div class="wrap"><span>理化岛　 /　' +
     subjects[db.subject] +
     '　·　原创高考题型训练</span>' +
+    safetyCopies.remind() +
     btn('', 'offlineInfo', 'text', 'id="networkHint" hidden') +
     btn(storageOK ? '进度保存在本机' : '未能保存，点此导出', 'settings', 'text', 'id="storageLink"') +
     '</div>'
@@ -499,6 +503,9 @@ const progressStore = (() => {
       (name === 'examWork' && route === 'item' && readingOriginal?.key === key) ||
       (name === 'sheets' && route === 'sheet' && liveSheet?.id === key) ||
       (name === 'cases' && route === 'cases' && args[1] === key) ||
+      (name === 'episodes' && route === 'review' && args[1] === 'story' && args[2] === key) ||
+      (name === 'hands' && $('modal')?.open && $('handsLab')?.dataset.id === key) ||
+      (name === 'scratch' && route === 'lesson' && args[0] === key) ||
       (name === 'recitals' && route === 'recite' && ss() === key) ||
       (name === 'pairs' && route === 'pairs' && args[1] === key) ||
       (name === 'runs' && route === 'run' && key === ss()) ||
@@ -591,11 +598,13 @@ const progressStore = (() => {
         else if (value && typeof value === 'object' && !Array.isArray(value))
           merged[name] = mergeMap(name, value, db[name] || {}, other[name] || {})
         else merged[name] = mergeEntry(value, db[name], other[name])
-        if (name !== 'motion') notice = true
+        if (!['motion', 'lite'].includes(name)) notice = true
       }
       if (other.motion !== base.motion) merged.motion = mergeEntry(base.motion, db.motion, other.motion)
+      const visualChange = merged.lite !== db.lite || merged.motion !== db.motion
       Object.assign(db, merged)
       snapshot = raw
+      if (visualChange) islandMotion.refresh()
       changed ||= notice
       return true
     } catch {
@@ -626,7 +635,7 @@ const progressStore = (() => {
       bar.dataset.status = blocked || 'failed'
       toast(warning)
       bar.innerHTML = `<div>${icon('cloud', 22)}<p>${esc(warning)}</p><div class="actions">
-        ${blocked === 'broken' ? btn('导出原文件', 'damagedData', 'text') : ''}
+        ${blocked === 'broken' ? btn('导出原文件', 'damagedData', 'text') + btn('查找恢复点', 'copies', 'text') : ''}
         ${btn('导出本页', 'backup', 'text')}
         ${blocked ? btn('载入本机记录', 'reloadProgress', 'btn') : btn('重试保存', 'retrySave', 'btn')}</div></div>`
     }
@@ -637,7 +646,10 @@ const progressStore = (() => {
       try {
         if (reconcile(localStorage.getItem(keyName)) && write) {
           const raw = JSON.stringify(db)
-          if (snapshot !== raw) localStorage.setItem(keyName, raw)
+          if (snapshot !== raw) {
+            localStorage.setItem(keyName, raw)
+            safetyCopies.propose(raw)
+          }
           snapshot = raw
           failed = false
         }
@@ -676,7 +688,9 @@ const progressStore = (() => {
     }
   }
   function listen() {
+    islandMotion.refresh()
     updateStatus()
+    safetyCopies.begin()
     window.addEventListener('storage', (e) => {
       if (e.key === keyName || e.key == null) sync(false)
     })
@@ -1031,7 +1045,7 @@ function scopeDialog(isTest, sub, draft = {}) {
        ${
          isTest
            ? ''
-           : `<label class="study-budget">${icon('time', 16)}本次可用时间
+           : `${phaseSelect(sub)}<label class="study-budget">${icon('time', 16)}本次可用时间
          <select id="studyMinutes">${studyBudgets.map((m) => `<option value="${m}" ${m === studyBudget() ? 'selected' : ''}>${m ? m + ' 分钟' : '不限'}</option>`).join('')}</select></label>`
        }
        <div class="actions">${
@@ -1064,7 +1078,10 @@ function scopeDialog(isTest, sub, draft = {}) {
           .filter(Boolean)
           .join('，')
       : `共 ${list.length} 关，已通过 ${n} 关`
-    const target = isTest ? null : lessonPlan(sub, chosen)[0]
+    const target = isTest
+      ? null
+      : lessonPlan(sub, chosen, { phase: $('studyPhase').value, minutes: Number($('studyMinutes').value) })[0]
+    if (!isTest) $('phaseInfo').textContent = studyPhases[$('studyPhase').value][1]
     const intro =
       target && target.tier < 20
         ? `<div class="scope-start"><small>第一关建议</small><b>${esc(target.s.name)}</b><span>${esc(target.badge)}</span></div><p class="range-reason">${esc(target.detail)} ${esc(studyOffer(target, Number($('studyMinutes').value)))}。</p>`
@@ -1076,7 +1093,7 @@ function scopeDialog(isTest, sub, draft = {}) {
   }
   $('diagScope').onchange = update
   $('scopeStyle').onchange = update
-  if (!isTest) $('studyMinutes').onchange = update
+  if (!isTest) $('studyPhase').onchange = $('studyMinutes').onchange = update
   update()
 }
 handlers.diag = () => scopeDialog(true, ss())
@@ -1088,6 +1105,7 @@ handlers.range = () => scopeDialog(false, ss())
 handlers.saveScope = () => {
   db.scope[ss()] = chosenScope()
   db.traveler.minutes = Number($('studyMinutes').value)
+  assignStudyPlan($('studyPhase').value)
   courseState.sub = null
   save()
   if (route === 'world') jump('world/' + ss(), true)
@@ -1268,7 +1286,7 @@ function foundations(s) {
   let parent = bySkill[lessonBefore[s.id]],
     depth = 0,
     first
-  while (parent && !parent.qs.slice(0, 2).every(won)) {
+  while (parent && !basicsReady(parent)) {
     first = parent
     depth++
     parent = bySkill[lessonBefore[parent.id]]
@@ -1292,9 +1310,14 @@ function topicEvidence(list, sub = ss(), scope) {
     if (visibleExam(item, ids) && !mistakes.has(item.ids[0])) mistakes.set(item.ids[0], item)
   return { checks, mistakes }
 }
-function lessonPlan(sub = ss(), scope = currentScope(sub)) {
+function lessonPlan(
+  sub = ss(),
+  scope = currentScope(sub),
+  { phase = goalPhase(sub), minutes = studyBudget() } = {}
+) {
   const list = rangeSkills(sub, scope)
   const ids = new Set(list.map((s) => s.id))
+  const context = planFactors(sub, ids, phase, minutes)
   const selected = schoolFocus(sub, scope)
   const { checks, mistakes } = topicEvidence(list, sub, scope)
   const last = bySkill[db.last[sub]]
@@ -1427,6 +1450,7 @@ function lessonPlan(sub = ss(), scope = currentScope(sub)) {
         : '从本章的概念和基本方法开始。'
     )
   })
+  for (const row of entries) personalizePlan(row, context)
   entries.sort(
     (a, b) =>
       a.tier - b.tier ||
@@ -1434,6 +1458,7 @@ function lessonPlan(sub = ss(), scope = currentScope(sub)) {
       (a.order ?? 0) - (b.order ?? 0) ||
       b.dueCount - a.dueCount ||
       a.steps - b.steps ||
+      b.gain - a.gain ||
       b.when - a.when ||
       byFocus(a.s, b.s) ||
       a.s.id.localeCompare(b.s.id)
@@ -1478,7 +1503,7 @@ function whyLesson(id) {
      <p>${esc(tip.detail)}</p>
      <small>${esc(studyOffer(tip))}。时间按题型和最近的独立作答估算，可随时保存进度。</small>
      ${tip.needs ? btn(icon('book', 16) + '先看「' + esc(tip.needs.name) + '」', 'go:lesson/' + tip.needs.id, 'text') : ''}
-     ${sample}
+     ${abilityButton(s)}${sample}
      <div class="why-range">
        <small>学习范围</small>
        ${btn(esc(rangeName(ss(), currentScope())) + icon('down', 15), 'range', 'text')}
@@ -1574,7 +1599,7 @@ function examMatches(s, { items, scope, strict = false, playable = false, limit 
 
   // A correct answer after a hint, seeing a solution, and oral recall are
   // deliberately weaker evidence than making the decision independently.
-  const basics = (skill) => skill.qs.slice(0, 2).every(won)
+  const basics = basicsReady
   const gap = (q) => !won(q) && (missed(q) || stat(q).help || stat(q).obstacle?.skip)
   const struggling = (skill) => skill.qs.slice(0, 2).some(gap)
   const unresolved = db.probes[s.id]?.weak || db.pairs[s.id]?.weak
@@ -1603,7 +1628,9 @@ function examMatches(s, { items, scope, strict = false, playable = false, limit 
       : '四道分阶题都已独立答对，这次把几个条件连起来用。'
   } else if (basics(s)) {
     target = 2
-    evidence = '前两道分阶题已独立答对，这次再多走一步。'
+    evidence = placementReady(s)
+      ? '基础判断和变式已独立通过，这次用真题检验能否自己认出模型。'
+      : '前两道分阶题已独立答对，这次再多走一步。'
   } else if (solved) {
     target = 2
     evidence = '你已答对同一主考点的原卷题，换一份材料检验方法。'
@@ -1915,7 +1942,7 @@ const chartRoutes = (() => {
     const ctx = st.canvas.getContext('2d')
     const w = (layer.width = st.canvas.width = Math.ceil(width / 2))
     const h = (layer.height = st.canvas.height = Math.ceil(height / 2))
-    const palette = seascapes[st.theme % seascapes.length]
+    const { palette, markers } = districtAtlas.scenery(seascapes[st.theme % seascapes.length], st.nodes, cell)
     const sparkles = landscape(layer.getContext('2d'), w, h, points, palette, st.theme, cell)
     const player = dockArt.player(tripLook())
     ctx.imageSmoothingEnabled = false
@@ -1931,6 +1958,11 @@ const chartRoutes = (() => {
       // A small explorer stands on the selected island. Position always follows keyboard or tap.
       const [x, y] = points[st.selected]
       const offset = x < 32 ? 11 : -28
+      const landmark = markers[st.selected]
+      if (landmark) {
+        const left = offset < 0 ? x + 13 : x - 13 - landmark.width
+        ctx.drawImage(landmark, left, y - landmark.height + 7)
+      }
       ctx.drawImage(player, x + offset, y - 17, 14, 20)
     }
     islandMotion.register(st.canvas, st.drawFrame)
@@ -1963,21 +1995,16 @@ const chartRoutes = (() => {
     el.innerHTML =
       '<canvas aria-hidden="true"></canvas>' +
       nodes
-        .map(
-          ({ code, name, done }, i) =>
-            '<button type="button" class="dock' +
-            (done ? ' settled' : '') +
-            '" aria-pressed="' +
-            (selected === i) +
-            '" aria-label="' +
-            esc(i + 1 + '. ' + name + (done ? '，已过关' : '')) +
-            '"><span class="dock-sprite">' +
-            pixelArt(code, 40) +
-            (done ? '<i>' + icon('check', 12) + '</i>' : '') +
-            '</span><span class="dock-label">' +
-            esc(name) +
-            '</span></button>'
-        )
+        .map(({ code, name, done }, i) => {
+          const district = districtOf(code)
+          const place = district ? '，' + district.name : ''
+          const label = esc(i + 1 + '. ' + name + (done ? '，已过关' : '') + place)
+          const tick = done ? '<i>' + icon('check', 12) + '</i>' : ''
+          return `<button type="button" class="dock${done ? ' settled' : ''}"
+            aria-pressed="${selected === i}" aria-label="${label}" title="${esc(name + place)}">
+            <span class="dock-sprite">${pixelArt(code, 40)}${tick}</span>
+            <span class="dock-label">${esc(name)}</span></button>`
+        })
         .join('')
     const buttons = Array.from(el.querySelectorAll('.dock'))
     const canvas = el.querySelector('canvas')
@@ -2016,6 +2043,7 @@ const chartRoutes = (() => {
 const activityTypes = {
   exercise: ['分阶与组卷', '独立答对', 'pencil'],
   decision: ['思路与判断', '答对', 'idea'],
+  hands: ['动手建模', '通过', 'compass'],
   mission: ['探索任务', '独立完成', 'compass'],
   sheet: ['原卷选择题', '完全答对', 'pencil'],
   guide: ['手册自测', '答对', 'book'],
@@ -2139,6 +2167,54 @@ function activeStudy() {
     })
   }
   const progress = (n, m) => '已作答 ' + n + ' / ' + m + ' 题'
+  const story = episodeActive(sub)
+  if (story)
+    offer(
+      'map',
+      '综合任务',
+      story.name,
+      story.desc,
+      story.act,
+      story.when,
+      '继续任务',
+      story.within !== false
+    )
+  for (const [id, row] of Object.entries(db.scratch)) {
+    const s = bySkill[id]
+    if (!row.touched || !row.reading || !s || s.sub !== sub) continue
+    const summary = {
+      worked: '例题的第一步',
+      recall: '遮住讲解的自测',
+      insight: '图解第 ' + row.step + ' 步',
+    }[row.reading]
+    if (!summary) continue
+    offer(
+      s.code,
+      '课程讲解',
+      s.name,
+      summary + '已保存，可接着读。',
+      'go:lesson/' + id + '/' + row.reading,
+      row.touched,
+      '继续讲解',
+      topics.has(id)
+    )
+    tasks.at(-1).hide = 'shelveDraft:scratch:' + id
+  }
+  for (const [id, row] of Object.entries(db.hands)) {
+    const s = bySkill[id]
+    if (!row.touched || !s || s.sub !== sub || !handsModule(s)) continue
+    offer(
+      s.code,
+      '动手建模',
+      s.name,
+      handsModule(s).title + '，上次的操作已保留。',
+      'hands:' + id,
+      row.touched,
+      '继续操作',
+      topics.has(id)
+    )
+    tasks.at(-1).hide = 'shelveDraft:hands:' + id
+  }
   const sprint = db.drills[drillKey(sub)]
   if (sprint && sprint.pos < sprint.ids.length && (sprint.pos || sprint.pick != null)) {
     offer(
@@ -2213,6 +2289,7 @@ function activeStudy() {
       topics.has(id)
     )
     tasks.at(-1).voyage = id
+    tasks.at(-1).hide = 'shelveTrip:' + id
     tasks.at(-1).draft = !!pending
   }
   if (r)
@@ -2232,7 +2309,10 @@ function activeStudy() {
       'chart',
       '真题研读',
       examLabel(item),
-      bySkill[item.ids[0]].name + ' · 第一步已保存，继续写或对照解题思路。',
+      bySkill[item.ids[0]].name +
+        (work.walk !== undefined
+          ? ' · 已保存读图位置，继续核对推导。'
+          : ' · 第一步已保存，继续写或对照解题思路。'),
       itemAct(item),
       draftTime(work),
       '继续研读',
@@ -2322,11 +2402,21 @@ function studyRows(list) {
         a.act,
         'log-action'
       )
-      return a.voyage
-        ? `<div class="log-outing">${body}${btn(icon('x', 18), 'shelveTrip:' + a.voyage, 'ico muted', `title="从接着上次中收起，保留学习记录" aria-label="收起${esc(a.name)}，保留学习记录"`)}</div>`
+      return a.hide
+        ? `<div class="log-outing">${body}${btn(icon('x', 18), a.hide, 'ico muted', `title="从接着上次中收起，保留学习记录" aria-label="收起${esc(a.name)}，保留学习记录"`)}</div>`
         : body
     })
     .join('')
+}
+handlers.shelveDraft = (area, id) => {
+  if (!['scratch', 'hands'].includes(area) || !Object.hasOwn(modelDecisions, id)) return
+  const d = db[area][id]
+  if (!d) return
+  delete d.touched
+  if (area === 'scratch') delete d.reading
+  save()
+  render(false)
+  toast('已从学习台收起。草稿和步骤仍留在原处。')
 }
 handlers.shelveTrip = (id) => {
   if (!db.voyages[id] || !islandMissions[id]) return
@@ -2398,7 +2488,10 @@ function dailyPractice(limit = 6) {
         // topic when the learner has explicitly selected a single chapter.
         const delay = only ? row.steps * 2 : 0
         add(5 + (q.level === first ? 0 : 1) + delay, reason)
-      } else if (won(q) && status.day !== now) add(90, '提前巩固', status.due || Infinity)
+      } else if (won(q) && status.day !== now) {
+        if (db.star[q.key] && now - status.day >= 3) add(8, '回看收藏', status.due || Infinity)
+        else add(90, '提前巩固', status.due || Infinity)
+      }
     }
   }
   const result = [],
@@ -2480,7 +2573,7 @@ function paintPractice(limit) {
       })
       .join('')}</div>
     <details class="log-details"><summary>查看考点与选题依据${icon('down', 15)}</summary>
-    ${rows.map(({ q, reason, stage }) => `<div class="daily-focus"><b>${esc(q.s.name)}</b><small>${esc(reason)}　·　${stage}</small></div>`).join('')}
+    ${rows.map(({ q, reason, stage }) => `<div class="daily-focus"><b>${esc(partName(q))}</b><small>${esc(reason)}　·　${stage}</small></div>`).join('')}
     <p>限在学范围。先处理到期任务和错题，再参考原卷、易混判断、诊断结果和同关训练表现。已答对的题当天不再加入。</p></details>
     <label class="daily-mode"><input type="checkbox" id="dailyDelayed">交卷后一起核对</label>
     <div class="actions">${action('开始 ' + n + ' 题', 'dailyStart')}${btn(icon('sheet', 16) + '打印题单', 'dailyPrint', 'text')}</div>`
@@ -2615,7 +2708,7 @@ pages.log = (s, d) => {
         ${correctionLinks(corrections)}
        </div>
        <p>${!due.total && !corrections.length ? '暂时没有到期或待订正的题。' : due.total && corrections.length ? '待订正的题也可能在到期任务里。' : ''}</p>
-       <div class="log-completion"><small>在学范围　${active.length} 关</small><b>${n} 关通过，${stable} 关稳定</b></div>
+       ${profileIndex(active)}<div class="log-completion"><small>在学范围　${active.length} 关</small><b>${n} 关通过，${stable} 关稳定</b></div>
        <div class="log-meter" role="img" aria-label="已过关 ${n}，其中稳定 ${stable}"><div style="width:${(n / active.length) * 100}%"></div><span style="width:${(stable / active.length) * 100}%"></span></div>
        <p>通过四阶，且在第一次作答满一周后独立解出迁移题，才会标记稳定。</p>
      </section>
@@ -2634,36 +2727,47 @@ function hero(s, tip, tasks) {
   const sub = ss(),
     run = tasks.find((a) => a.within),
     first = !db.traveler.arrived && !hasStudied() && !run
-  const finished = !run && tip.tier >= 20
-  const step = nextStudy(tip)
-  const fresh = first && !db.scope[sub]
+  const scheduled = dayPlan()?.next
+  const chosen = scheduled && !run
+  const finished = !run && !chosen && tip.tier >= 20
+  const step = chosen ? { label: '开始这一步', act: scheduled.act, time: scheduled.cost } : nextStudy(tip)
+  const fresh = first && !db.scope[sub] && !chosen
   const heading = run
     ? run.name.length > 18
       ? run.name.slice(0, 17) + '…'
       : run.name
     : finished
       ? '这一程已通过'
-      : s.name
+      : chosen
+        ? scheduled.s.name
+        : s.name
   const overline = run
     ? '接着上次 · ' + run.kind
     : finished
       ? '进度达成'
-      : (fresh ? '初次入岛' : tip.badge) + ' · 约 ' + step.time + ' 分钟'
+      : (fresh ? '初次入岛' : chosen ? studyPhases[goalPhase()][0] : tip.badge) +
+        ' · 约 ' +
+        step.time +
+        ' 分钟'
   const desc = run
     ? run.desc
     : finished
       ? '当前范围的分阶练习已全部独立完成。可以回顾旧题，或扩大范围。'
       : fresh
         ? s.lead
-        : tip.detail
+        : chosen
+          ? sessionReason(scheduled)
+          : tip.detail
   const buttons = run
     ? action(run.button, run.act) + btn(icon('list') + '全部记录', 'go:log/' + sub, 'text')
     : finished
       ? action('查看复习', 'go:review') + btn(icon('settings') + '调整范围', 'range', 'text')
       : action(fresh ? '开始学习' : step.label, step.act) +
-        (fresh
-          ? btn(icon('target') + '入岛诊断', 'diag', 'text')
-          : btn(icon('book') + '看讲解', 'go:lesson/' + s.id, 'text'))
+        (chosen
+          ? planLink()
+          : fresh
+            ? btn(icon('target') + '入岛诊断', 'diag', 'text')
+            : btn(icon('book') + '看讲解', 'go:lesson/' + s.id, 'text'))
   return (
     '<section class="hero"><canvas id="coast" aria-hidden="true"></canvas><div class="story">' +
     '<div class="eyebrow"><span class="signal"></span>' +
@@ -2679,6 +2783,7 @@ function hero(s, tip, tasks) {
     esc(desc) +
     '</p><div class="actions">' +
     buttons +
+    (chosen ? '' : planLink()) +
     '</div></div>' +
     islandMotion.control() +
     '</section>'
@@ -2849,8 +2954,8 @@ function outOfRangeResume(task) {
     'side-resume',
     `title="${esc(task.desc)}"`
   )
-  const hide = task.voyage
-    ? btn(icon('x', 16), 'shelveTrip:' + task.voyage, 'ico muted', `aria-label="收起${esc(task.name)}，保留学习记录"`)
+  const hide = task.hide
+    ? btn(icon('x', 16), task.hide, 'ico muted', `aria-label="收起${esc(task.name)}，保留学习记录"`)
     : ''
   return `<div class="outside-study">${resume}${hide}</div>`
 }
@@ -2861,6 +2966,7 @@ pages.home = () => {
     s = lessons[0],
     sub = ss()
   $('app').innerHTML =
+    timeChooser() +
     hero(
       s,
       plan.find((t) => t.s === s),
@@ -3120,7 +3226,14 @@ function courseKeywords(s) {
   const n = notes[s.id]
   const labNames = labTopics.flatMap((list, i) => (list.includes(s.id) ? [experimentsList[i][1]] : []))
   const head = cleanCourseName(
-    [s.id, s.name, modelAliases[s.id] || '', ...labNames, ...guideByLesson(s.id).map((l) => l.name)].join(' ')
+    [
+      s.id,
+      s.name,
+      modelAliases[s.id] || '',
+      ...(modelDecisions[s.id]?.labels || []),
+      ...labNames,
+      ...guideByLesson(s.id).map((l) => l.name),
+    ].join(' ')
   )
   const body = cleanCourseName(
     [
@@ -3132,6 +3245,8 @@ function courseKeywords(s) {
       s.ch.book,
       searchNames[s.code],
       n?.question,
+      modelCoaches[s.id]?.first,
+      modelDecisions[s.id]?.prompt,
       n?.example,
       n?.steps?.join(' '),
       ...s.qs.map((q) => q.text),
@@ -7823,6 +7938,8 @@ function sheetLabel(id) {
 // Preserve work that used to have a mark scheme. Once a paper is limited
 // to discussion, it cannot enter new tests or affect new scores.
 const pastChoices = new Set([
+  'C2026-河北-11',
+  'C2026-河北-3',
   'P2022-河北-3',
   'C2023-江苏-3',
   'C2026-福建-5',
@@ -8402,7 +8519,7 @@ function sheetQuestion(focus = false) {
     $('sheetTask').innerHTML = '<div id="sheetTaskHead"></div><div id="sheetSource"></div>'
   $('sheetTaskHead').innerHTML =
     `<div class="sheet-heading"><span id="sheetProgress"></span><h2 tabindex="-1">${esc(examLabel(it))}</h2>
-  ${btn('标记', 'sheetFlag', 'text', 'id="sheetFlag"')}</div>
+  ${btn('标记', 'sheetFlag', 'text', 'id="sheetFlag"')}${questionKitButton()}</div>
   <div class="sheet-from">${examSource(it)}${label && label !== String(it.num) ? '<small>按学生卷第 ' + label + ' 题作答</small>' : ''}</div>`
   setupPaperReader(it)
   $('sheetAnswer').innerHTML = `
@@ -9597,7 +9714,10 @@ function setupPaperReader(item) {
     if (chem.lead) {
       const material = document.createElement('p')
       material.className = 'reader-context'
-      material.textContent = /^(?:据图练习|题图说明)　/.test(chem.lead) ? chem.lead : '共用材料　' + chem.lead
+      const text = /^(?:据图练习|题图说明)　/.test(chem.lead) ? chem.lead : '共用材料　' + chem.lead
+      // Keep missing statements separate from the explanations. In the
+      // enlarged reader these lines must travel with the original image.
+      material.textContent = text.replace(/　(?=[ABCD]　|[①②③□] )/gu, '\n')
       $('examImages').append(material)
     }
     if (chem.context) image(chem.context, '共用材料', chem.context, chem.contextBounds)
@@ -9744,9 +9864,12 @@ function validReading(work) {
       Object.hasOwn(pastItems, key) &&
       r &&
       Number.isSafeInteger(r.day) &&
+      (r.walk === undefined || (Number.isInteger(r.walk) && r.walk >= 0 && r.walk <= 30)) &&
       (r.touched === undefined || (Number.isSafeInteger(r.touched) && r.touched >= 0)) &&
       (r.from === undefined ||
-        (r.from && typeof r.from.id === 'string' && [0, 1].includes(r.from.spot) &&
+        (r.from &&
+          typeof r.from.id === 'string' &&
+          [0, 1].includes(r.from.spot) &&
           !!examLinks[r.from.id]?.[key])) &&
       typeof r.draft === 'string' &&
       r.draft.length <= 720 &&
@@ -9819,7 +9942,7 @@ function workLink(item, here) {
 }
 function unfinishedOriginals(sub = ss()) {
   return Object.entries(db.examWork)
-    .filter(([k, val]) => val.draft?.trim() && k[0] === sub && pastItems[k])
+    .filter(([k, val]) => (val.draft?.trim() || val.walk !== undefined) && k[0] === sub && pastItems[k])
     .sort((a, b) => draftTime(b[1]) - draftTime(a[1]))
     .map(([key]) => pastItems[key])
 }
@@ -9860,7 +9983,7 @@ function drawItemPage(item) {
   ${title(examLabel(item), itemSummary(item), `<div class="actions">${journalButton(key)}${originalDoor(item)}</div>`)}
   <div class="read-original">
    <section class="surface sheet-task">
-   <small>题意摘要</small>
+   <div class="kit-stem-head"><small>题意摘要</small>${questionKitButton()}</div>
    <h2>${esc(task)}</h2>${examPreview(item, art)}
    ${unscored ? `<p class="sheet-hint">本题仅供研读。${p.extra ? '补充材料不计入考频。' : '题面或参考答案有疑问，核对时请查看下方说明。'}</p>` : ''}
    <div class="sheet-from">${examSource(item)}</div><div id="sheetSource"></div>
@@ -9871,14 +9994,22 @@ function drawItemPage(item) {
      <label for="firstMove">${p.sub === 'P' ? '选哪个对象和过程？用题干里的条件列出关键关系。' : '找出设问和限制条件，写出反应、守恒关系或判断依据。'}</label>
      <textarea id="firstMove" rows="4" maxlength="720" placeholder="可以只写关键式，也可以先在纸上做。">${esc(state.draft)}</textarea>
      <div class="work-control"><small id="moveCount" role="status"></small>
-      <button type="button" class="text" id="seePrompt">${icon('bulb', 15)}看切入提示</button></div>
-     <p id="moveHint" hidden>${esc(base.lead)}　${esc(notes[base.id].question)}</p>
-     <div class="actions" id="moveCheck"><button type="button" id="openMethod" class="btn primary">对照速解${icon('eye', 16)}</button>
+      <button type="button" class="text" id="seePrompt" aria-expanded="false" aria-controls="moveHint">${icon('bulb', 15)}看切入提示</button></div>
+     <div id="moveHint" hidden><small>从这一步想起</small>
+       <p id="paperCue">${esc(paperCues[key])}</p>
+     <details id="methodCue"><summary>再看一条模型提示 ${icon('down', 15)}</summary><small>${esc(base.name)} · 同类问题的常用思路</small>
+       <p>${esc(modelCoaches[base.id].first)}</p>
+       <p class="cue-limit">${esc(modelCoaches[base.id].boundary || base.lead)}</p></details></div>
+     <div class="actions" id="moveCheck">
+     ${paperShelf.includes(key) ? '<button type="button" id="startWalk" class="btn primary">' + walkLabel() + icon('right', 16) + '</button>' : ''}
+     <button type="button" id="openMethod" class="btn">对照速解${icon('eye', 16)}</button>
      ${state.prior ? '<button type="button" class="text" id="pastMove">看上次作答</button>' : ''}</div>
      <div id="itemNoteSlot">${journalText(key)}</div>
     </article>
     <article class="surface reasoning" id="methodCard" tabindex="-1" hidden>
      <h2>${pixelArt('idea', 29)}对照解题思路</h2>
+     <button type="button" id="finishWalk" class="btn primary" hidden>展开完整速解${icon('eye', 16)}</button>
+     <div id="fullReasoning">
      <p class="reason-method">${esc(method)}</p>
      ${art ? '' : companionArt(item)}
      ${sourceCredit(item)}
@@ -9889,9 +10020,11 @@ function drawItemPage(item) {
        <div class="actions">${btn('图解原理' + icon('right', 15), 'go:lesson/' + id, 'text')}${btn('练同类题' + icon('right', 15), 'learn:' + id, 'text')}</div></details>`
        })
        .join('')}</div>
-     <div class="move-assess"><p>能独立写出第一步吗？</p>${selfRate('exam', key, db.examStudy[key])}
+     </div><div class="move-assess"><p>能独立写出第一步吗？</p>${selfRate('exam', key, db.examStudy[key])}
      <small id="moveReview"></small></div>
-     <div class="actions"><button type="button" id="noteMove" class="text">${icon('pen', 15)}整理成笔记</button>
+     <div class="actions">
+     ${btn(icon('book', 15) + '回看原理', 'go:lesson/' + base.id, 'text', 'id="walkLesson" hidden')}
+     <button type="button" id="noteMove" class="text">${icon('pen', 15)}整理成笔记</button>
      <button type="button" id="writeAgain" class="text muted">${icon('repeat', 15)}合上再写</button></div>
     </article>
    </div>
@@ -9910,7 +10043,27 @@ function drawItemPage(item) {
     $('moveCount').textContent =
       field.value.length + ' / 720' + (state.draft && storageOK ? '　已存本机' : '')
   }
+  function walkLabel() {
+    return state.walk === undefined ? '分步核对' : state.walk ? '继续第 ' + state.walk + ' 步' : '继续读图'
+  }
+  function saveWalk(i) {
+    if (i === undefined && state.walk === undefined) return
+    if (i === undefined) delete state.walk
+    else state.walk = i
+    state.day = today()
+    state.touched = Date.now()
+    if (!state.draft && !state.prior && state.walk === undefined) delete db.examWork[key]
+    else db.examWork[key] = state
+    save()
+  }
+  readingOriginal.changePart = (i) => {
+    if ($('fullReasoning').hidden) saveWalk(i)
+  }
   function writeDraft() {
+    if (state.walk !== undefined) {
+      delete state.walk
+      if ($('startWalk')) $('startWalk').innerHTML = walkLabel() + icon('right', 16)
+    }
     state.day = today()
     state.draft = field.value
     state.touched = Date.now()
@@ -9928,39 +10081,60 @@ function drawItemPage(item) {
   $('seePrompt').onclick = (e) => {
     const hint = $('moveHint')
     hint.hidden = !hint.hidden
-    if (!hint.hidden) flowHelp()
+    if (hint.hidden) $('methodCue').open = false
+    else flowHelp()
     e.currentTarget.setAttribute('aria-expanded', String(!hint.hidden))
     e.currentTarget.innerHTML = icon('bulb', 15) + (hint.hidden ? '看切入提示' : '收起提示')
   }
-  $('openMethod').onclick = () => {
+  if ($('startWalk')) $('startWalk').onclick = () => compareAnswer(true)
+  $('openMethod').onclick = () => compareAnswer(false)
+  $('finishWalk').onclick = () => {
+    saveWalk()
+    $('finishWalk').hidden = $('walkLesson').hidden = true
+    $('fullReasoning').hidden = false
+    extra.hidden = false
+    check.querySelector('.move-assess').hidden = false
+    $('fullReasoning').querySelector('.reason-method').setAttribute('tabindex', '-1')
+    $('fullReasoning').querySelector('.reason-method').focus({ preventScroll: true })
+    $('fullReasoning').scrollIntoView({ block: 'nearest' })
+  }
+  function compareAnswer(guided) {
     flowHelp()
+    if (guided && state.walk !== undefined && !field.value) field.value = state.prior
     if (field.value.trim()) {
       state.prior = field.value
       state.draft = ''
       delete state.from
       state.day = today()
       db.examWork[key] = state
-      save()
+      if (!guided) save()
     }
-    showMethod()
+    saveWalk(guided ? (state.walk ?? 1) : undefined)
+    showMethod(guided)
   }
   // Returning from a lesson may redisplay an already opened solution.
   // Never resubmit it or overwrite a more recent draft from another tab.
   readingOriginal.reopen = () => {
     if (state.draft || flowOrigin()) return
     field.value = state.prior
-    showMethod()
+    showMethod(state.walk !== undefined)
     if (field.value) $('moveCount').textContent = '上次作答'
   }
-  function showMethod() {
+  function showMethod(guided = false) {
+    $('moveHint').hidden = true
+    $('finishWalk').hidden = !guided
+    $('walkLesson').hidden = !guided || !!flowOrigin()
+    $('fullReasoning').hidden = guided
+    check.querySelector('.move-assess').hidden = guided
     $('moveCount').textContent = field.value.trim() ? '本次作答' : '纸上或口头作答'
     $('moveCheck').hidden = true
     $('seePrompt').hidden = true
     field.readOnly = true
     field.hidden = !field.value
     if (paperShelf.includes(key) && !check.querySelector('.worked-figure, .paper-wait'))
-      check.querySelector('.reason-method').insertAdjacentHTML('beforebegin', examWalk(item))
-    extra.hidden = check.hidden = false
+      $('finishWalk').insertAdjacentHTML('beforebegin', examWalk(item, true, guided ? state.walk : undefined))
+    extra.hidden = guided
+    check.hidden = false
     check.focus({ preventScroll: true })
     check.scrollIntoView({ block: 'nearest' })
     updateMoveReview(key)
@@ -9973,6 +10147,8 @@ function drawItemPage(item) {
   $('writeAgain').onclick = () => {
     field.value = ''
     check.querySelector('.worked-figure, .paper-wait')?.remove()
+    if ($('startWalk')) $('startWalk').innerHTML = '分步核对' + icon('right', 16)
+    $('methodCue').open = false
     $('moveHint').hidden = check.hidden = extra.hidden = true
     $('moveCheck').hidden = $('seePrompt').hidden = field.readOnly = field.hidden = false
     $('seePrompt').innerHTML = icon('bulb', 15) + '看切入提示'
@@ -10233,7 +10409,7 @@ function savedPapers(query) {
     index = Math.max(0, Math.min(examView.cursor, Math.ceil(matches.length / n) - 1))
   const controls = pager(matches.length, index, n, 'searchPage')
   const recent = drafts.length
-    ? `<details class="surface sheet-drafts study-drafts"><summary>未核对的第一步 · ${drafts.length}${icon('down', 15)}</summary>${drafts.map((it) => btn(`<div><b>${esc(examLabel(it))}</b><small>${esc(it.task)}</small></div>${icon('right', 15)}`, itemAct(it), 'reportrow')).join('')}</details>`
+    ? `<details class="surface sheet-drafts study-drafts"><summary>继续研读 · ${drafts.length}${icon('down', 15)}</summary>${drafts.map((it) => btn(`<div><b>${esc(examLabel(it))}</b><small>${esc(it.task)}</small></div>${icon('right', 15)}`, itemAct(it), 'reportrow')).join('')}</details>`
     : ''
   return (
     recent +
@@ -10772,7 +10948,7 @@ handlers.flipStudy = (id, el) => {
   document.title = (showRecall ? '自测' : plainMath(bySkill[id].name)) + ' · 理化岛'
   if (showRecall) {
     $('flash').innerHTML = flashQuestion(bySkill[id])
-    $('recallWrite').value = ''
+    $('recallWrite').value = db.scratch[id]?.recallWrite || ''
   }
   window.scrollTo(0, 0)
 }
@@ -10841,7 +11017,7 @@ function workedExample(s, n) {
       <p>${esc(n.example)}</p>
       <details class="attempt-steps"><summary>${icon('pen', 15)}写下第一步${icon('down', 15)}</summary>
         <label><span class="muted">先找已知条件，试着写出第一条关系。</span>
-        <textarea id="working" maxlength="600" rows="2" placeholder="在这里试算，离开本页前可存入笔记"></textarea></label>
+        <textarea id="working" maxlength="600" rows="2" placeholder="草稿随输入保存在本机，也可存入笔记"></textarea></label>
         <div class="save-draft">${btn(icon('note', 15) + '存入笔记', 'keepExample:' + s.id, 'text')}</div></details>
       <details class="solution"><summary>${icon('eye', 16)}核对解题过程${icon('down', 15)}</summary>
         <p>${esc(n.solution)}</p></details>
@@ -10855,9 +11031,10 @@ pages.lesson = (id) => {
   const a = topicStats[id]
   const origin = flowOrigin()
   const source = lessonMaterial(id)
-  const back = origin && origin.kind !== 'lesson'
-    ? flowReturn(origin)
-    : source && { label: source.label, act: 'backToMaterial' }
+  const back =
+    origin && origin.kind !== 'lesson'
+      ? flowReturn(origin)
+      : source && { label: source.label, act: 'backToMaterial' }
   $('app').innerHTML = `
     <div class="lessontrail">
       ${btn(icon('back', 16) + esc(back?.label || s.ch.book + ' · ' + s.ch.title), back?.act || 'go:course/' + s.code, 'text muted', 'id="readerBack"')}
@@ -10868,7 +11045,7 @@ pages.lesson = (id) => {
     <div id="preview">
       <div class="reader-head">
         ${pixelArt(s.code, 52)}
-        <div><h1>${esc(s.name)}</h1><p>${esc(s.lead)}</p></div>${journalButton(s.id)}
+        <div><h1>${esc(s.name)}</h1><p>${esc(s.lead)}</p></div><span class="lesson-tools">${abilityButton(s)}${journalButton(s.id)}</span>
       </div>
       <div id="noteSlot">${journalText(id)}</div>
       ${readingBar(s)}
@@ -10876,9 +11053,9 @@ pages.lesson = (id) => {
         <h2 class="inquiry">${esc(n.question)}</h2>
         <div class="insight-grid">
           <div class="teachingfig">${figureFrame(teachingVisual(s), '放大图解并标注')}</div>
-          <div class="reasoning"><ol class="derivation">${n.steps.map((v) => '<li>' + esc(v) + '</li>').join('')}</ol></div>
+          <div class="reasoning">${readingTools(s)}<ol class="derivation" id="proofLines">${n.steps.map((v) => '<li>' + esc(v) + '</li>').join('')}</ol>${reasonControls(s)}</div>
         </div>
-        ${lessonMethod(s)}
+        <div id="afterProof">${lessonMethod(s)}</div>
 
       </article>
       ${guideDoor(s)}
@@ -10902,10 +11079,19 @@ pages.lesson = (id) => {
         </aside>
       </div>
     </div>`
+  lessonScratch(s)
+  restoreReasoning(s, args[1])
   if (changes[id]) mountProbe($('probeBody'), id)
   const focus = args[1]
+  if (focus === 'peer') {
+    const el = document.querySelector('.peer-question')
+    el.open = true
+    requestAnimationFrame(() => {
+      if (el.isConnected) el.scrollIntoView({ block: 'center' })
+    })
+  }
   if (focus === 'recall') $('unmask').click()
-  if (['trial', 'worked', 'paperPiece'].includes(focus)) {
+  if (['insight', 'trial', 'worked', 'paperPiece'].includes(focus)) {
     const el = document.querySelector('[data-act="readPart:' + focus + '"]')
     requestAnimationFrame(() => {
       if (el?.isConnected) el.click()
@@ -10951,3 +11137,88 @@ pages.lesson = (id) => {
   addEventListener('scroll', queue, { passive: true })
   addEventListener('resize', queue)
 })()
+// The illustration stays independent: many views contrast two cases or
+// conditions, so their indices need not correspond to the lines of the proof.
+function readingTools(s) {
+  const review = learningLinks(s)
+  return `<div class="read-tools">
+    ${btn(icon('layers', 16) + '逐步推导', 'reasonStart:' + s.id, 'text', 'id="reasonStart" aria-controls="proofLines afterProof" aria-pressed="false"')}
+    ${review.length || entryFoundations[s.id] ? btn(icon('book', 16) + '回顾基础', 'priorMethod:' + s.id, 'text') : ''}
+  </div>`
+}
+function reasonControls(s) {
+  return `<div id="reasonControls" class="reason-controls" hidden>
+   ${btn(icon('back', 15) + '上一步', 'reasonStep:' + s.id + ':-1', 'text', 'id="reasonPrev" aria-controls="proofLines"')}
+   <span role="status" id="reasonStatus"></span>
+   ${btn('下一步' + icon('arrow', 15), 'reasonStep:' + s.id + ':1', 'btn', 'id="reasonNext" aria-controls="proofLines afterProof"')}
+   </div>`
+}
+function readReasoning(s, count, active) {
+  const lines = $('proofLines').children
+  const all = lines.length
+  const step = Math.max(0, Math.min(all, count))
+  for (let i = 0; i < all; i++) {
+    lines[i].hidden = !!step && i >= step
+    if (i === step - 1) lines[i].setAttribute('aria-current', 'step')
+    else lines[i].removeAttribute('aria-current')
+  }
+  $('reasonStart').setAttribute('aria-pressed', !!step)
+  $('reasonStart').innerHTML = icon('layers', 16) + (step ? '完整推导' : '逐步推导')
+  $('reasonControls').hidden = !step
+  $('afterProof').hidden = !!step && step !== all
+  $('reasonStatus').textContent = step ? `第 ${step} / ${all} 步` : ''
+  $('reasonNext').innerHTML = (step === all ? '看方法' : '下一步') + icon('arrow', 15)
+  $('reasonPrev').disabled = step < 2
+  if (active) {
+    readDraft(s, 'step', step)
+    if (step) {
+      if (document.activeElement === $('reasonPrev') && step === 1)
+        $('reasonNext').focus({ preventScroll: true })
+      const node = lines[step - 1]
+      const rect = node.getBoundingClientRect()
+      if (rect.top < 130 || rect.bottom > innerHeight - 50) node.scrollIntoView({ block: 'center' })
+    }
+  }
+}
+function restoreReasoning(s, focus) {
+  const d = db.scratch[s.id]
+  if (d?.view) {
+    const holder = $('insight').querySelector('.field-lesson')
+    const b = holder?.querySelectorAll('.field-switch button')[d.view]
+    if (b) handlers.field(s.id, d.view, b)
+  }
+  if (focus === 'peer' && d?.step) readDraft(s, 'step', 0)
+  else if (d?.step) readReasoning(s, d.step, false)
+}
+handlers.reasonStart = (id) => readReasoning(bySkill[id], $('reasonControls').hidden ? 1 : 0, true)
+handlers.reasonStep = (id, delta) => {
+  const s = bySkill[id]
+  const next = (db.scratch[id]?.step || 0) + Number(delta)
+  if (next < 1) return
+  if (next > notes[id].steps.length) {
+    readReasoning(s, 0, true)
+    const method = $('afterProof')
+    method.tabIndex = -1
+    method.focus({ preventScroll: true })
+    method.scrollIntoView({ block: 'start' })
+  } else readReasoning(s, next, true)
+}
+handlers.priorMethod = (id) => {
+  const links = learningLinks(bySkill[id]).sort((a, b) => Number(!!coreGap(b)) - Number(!!coreGap(a)))
+  const link = (a) => `<details class="prior-card"${a === links[0] ? ' open' : ''}><summary>
+      ${pixelArt(a.code, 26)}<span>${esc(a.name)}${coreGap(a) ? '<small>建议先复习</small>' : ''}</span>${icon('down', 16)}
+    </summary><p>${esc(a.why)}</p><strong>${esc(a.rule)}</strong><p>${esc(a.trap)}</p>
+    ${btn('完整讲解' + icon('right', 15), 'go:lesson/' + a.id, 'text')}</details>`
+  const intro = entryFoundations[id]
+  const basics = intro
+    ? `<article class="prior-intro"><h3>${esc(intro[0])}</h3><p>${esc(intro[1])}</p><div><b>试着想一想</b><p>${esc(intro[2])}</p>
+  <details><summary>${icon('eye', 16)}核对想法</summary><p>${esc(intro[3])}</p></details></div></article>`
+    : ''
+  pop(
+    '回顾基础',
+    basics +
+      links.map(link).join('') +
+      `<div class="actions">${btn('继续推导', 'close', 'btn primary')}</div>`
+  )
+  islandMath.typeset($('modal'))
+}

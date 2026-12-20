@@ -578,26 +578,41 @@ function setupConveyor(el) {
 // One shared clock for visible game art. Instructional experiments own their scientific time.
 const islandMotion = (() => {
   const reduce = window.matchMedia('(prefers-reduced-motion: reduce)')
+  // Reading the listener's .matches during a frame can consume a pending
+  // media change in Chromium. Keep one published value for every scene.
+  let systemReduced = reduce.matches
   const scenes = new Map()
   let frame = 0,
     request = null,
-    last = 0
-  const enabled = () => db.motion === 'play' || (db.motion !== 'pause' && !reduce.matches)
+    last = 0,
+    timer = null
+  const enabled = () => db.motion === 'play' || (db.motion !== 'pause' && !systemReduced)
   function active() {
     return enabled() && !document.hidden && Array.from(scenes.values()).some((s) => s.visible)
   }
   function update() {
-    if (active() && !request) request = requestAnimationFrame(tick)
-    if (!active() && request) {
-      cancelAnimationFrame(request)
-      request = null
+    if (!active()) {
+      if (request !== null) cancelAnimationFrame(request)
+      if (timer !== null) clearTimeout(timer)
+      request = timer = null
+      return
     }
+    if (request !== null || timer !== null) return
+    // Skip the idle frames between actual draws, without changing simulation clocks.
+    const lapse = 1000 / (db.lite ? 6 : 12)
+    const delay = lapse - (performance.now() - last)
+    if (delay > 16)
+      timer = setTimeout(() => {
+        timer = null
+        update()
+      }, delay - 10)
+    else request = requestAnimationFrame(tick)
   }
   function tick(now) {
     request = null
-    if (now - last >= 1000 / 12) {
+    if (now - last >= 1000 / (db.lite ? 6 : 12) - 1) {
       last = now
-      frame++
+      frame += db.lite ? 2 : 1
       for (const [el, scene] of scenes) {
         if (!el.isConnected) drop(el)
         else if (scene.visible) scene.draw(frame)
@@ -641,7 +656,8 @@ const islandMotion = (() => {
   }
   function refresh() {
     document.querySelectorAll('.motion-switch').forEach((b) => (b.outerHTML = control()))
-    document.body.classList.toggle('still', !enabled())
+    document.body.classList.toggle('lite', !!db.lite)
+    document.body.classList.toggle('still', !enabled() || !!db.lite)
     for (const scene of scenes.values()) scene.draw(frame)
     update()
   }
@@ -653,12 +669,17 @@ const islandMotion = (() => {
     if (focus) document.querySelector('.motion-switch')?.focus({ preventScroll: true })
   }
   document.addEventListener('visibilitychange', update)
-  reduce.addEventListener?.('change', refresh)
+  function preferenceChanged(event) {
+    systemReduced = event.matches
+    refresh()
+  }
+  if (reduce.addEventListener) reduce.addEventListener('change', preferenceChanged)
+  else reduce.addListener?.(preferenceChanged)
   refresh()
   function redraw(el) {
     scenes.get(el)?.draw(frame)
   }
-  return { reset, register, control, toggle, drop, enabled, redraw }
+  return { reset, register, control, toggle, drop, enabled, redraw, refresh }
 })()
 ;
 // pixels.js
@@ -2238,7 +2259,7 @@ const lightEmblem = (() => {
     const mark = document.querySelector('#mast .logo')
     if (!mark) return
     const start = () => {
-      if (islandMotion.enabled() && !matchMedia('(prefers-reduced-motion: reduce)').matches)
+      if (!db.lite && islandMotion.enabled() && !matchMedia('(prefers-reduced-motion: reduce)').matches)
         mark.classList.add('lighting')
     }
     function finish(e) {

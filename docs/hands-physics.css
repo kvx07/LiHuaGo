@@ -1,0 +1,336 @@
+/* Physics sketchbook. Preserve contrast on diagrams independently of the map. */
+.hp {
+  --hp-ink: #153834;
+  --hp-quiet: #46635f;
+  --hp-rule: #c4d4ce;
+  --hp-paper: #f6faf6;
+  --hp-blue: #125e9b;
+  --hp-jade: #046f59;
+  --hp-rust: #ac4222;
+  --hp-purple: #7548a2;
+  --hp-good: #e8f5eb;
+  --hp-bad: #fff0e5;
+  color: var(--hp-ink);
+  line-height: 1.55;
+  font-size: 15px;
+}
+.hp-steps,
+.hp-steps span,
+.hp footer,
+.hp-dial label,
+.hp-dial > div,
+.hp-btn {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  min-width: 0;
+}
+.hp-steps {
+  min-height: 38px;
+  font-size: 14px;
+  color: var(--hp-jade);
+  flex-wrap: wrap;
+}
+.hp-steps span {
+  gap: 4px;
+  max-width: 140px;
+  flex: 1;
+}
+.hp-steps i {
+  flex: 1;
+  height: 5px;
+  background: var(--hp-rule);
+  border-radius: 4px;
+}
+.hp-steps .hp-past {
+  background: var(--hp-jade);
+}
+.hp-steps .hp-current {
+  background: var(--hp-rust);
+}
+.hp-steps .hp-sub {
+  margin-left: auto;
+  font-size: 14px;
+}
+.hp #hp-q {
+  font-size: 16px;
+  line-height: 1.7;
+  font-weight: 600;
+  margin: 6px 0 14px;
+}
+.hp-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.6fr) minmax(220px, 1fr);
+  gap: 18px;
+  align-items: center;
+}
+.hp-view {
+  margin: 0;
+  min-width: 0;
+  border-radius: 9px;
+  background: var(--hp-paper);
+  overflow: hidden;
+  border: 1px solid var(--hp-rule);
+}
+.hp-view svg {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1.8;
+  height: auto;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: pan-y;
+}
+.hp-view text {
+  font-weight: 600;
+  stroke: var(--hp-paper);
+  stroke-width: 3px;
+  paint-order: stroke fill;
+  stroke-linejoin: round;
+  pointer-events: none;
+}
+.hp-view svg.hp-drag {
+  touch-action: none;
+}
+.hp-view [data-hpd] {
+  cursor: grab;
+  touch-action: none;
+}
+.hp-view [data-hpd]:active {
+  cursor: grabbing;
+}
+.hp-view figcaption {
+  padding: 7px 12px;
+  font-size: 14px;
+  color: var(--hp-ink);
+  border-top: 1px solid var(--hp-rule);
+}
+.hp-view figcaption:empty,
+.hp-feedback:empty {
+  display: none;
+}
+.hp-controls {
+  display: grid;
+  gap: 8px;
+  align-content: center;
+  min-width: 0;
+}
+.hp-help {
+  font-size: 13px;
+  color: var(--hp-quiet);
+}
+.hp-btn {
+  justify-content: center;
+  border-radius: 8px;
+  background: transparent;
+  border: 1px solid var(--hp-rule);
+  font-size: 15px;
+  font-weight: 550;
+  min-height: 42px;
+  line-height: 1.45;
+  padding: 8px 12px;
+}
+.hp-btn:hover:not(:disabled) {
+  background: var(--hp-good);
+  border-color: var(--hp-jade);
+}
+.hp .hp-btn:focus-visible,
+.hp input:focus-visible {
+  outline: 2px solid var(--hp-blue);
+  outline-offset: 2px;
+}
+.hp .hp-btn:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+.hp .hp-option {
+  text-align: left;
+  justify-content: flex-start;
+  gap: 10px;
+}
+.hp-option span {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--hp-quiet);
+}
+.hp .hp-option[aria-pressed='true'] {
+  background: var(--hp-good);
+  border-color: var(--hp-jade);
+  color: var(--hp-jade);
+  box-shadow: inset 3px 0 var(--hp-jade);
+  opacity: 1;
+}
+.hp .hp-option[aria-pressed='true'] span {
+  color: var(--hp-jade);
+}
+.hp .hp-sub {
+  font-size: 14px;
+  border-color: transparent;
+  color: var(--hp-quiet);
+  padding: 5px 7px;
+  min-height: 38px;
+}
+.hp .hp-primary {
+  background: var(--hp-jade);
+  color: var(--hp-paper);
+  border-color: var(--hp-jade);
+  margin-left: auto;
+  padding-inline: 18px;
+}
+.hp .hp-primary:hover:not(:disabled) {
+  background: var(--hp-ink);
+  color: var(--hp-paper);
+}
+.hp-dial {
+  min-width: 0;
+}
+.hp-dial label {
+  justify-content: space-between;
+  font-size: 14px;
+  color: var(--hp-c);
+  font-weight: 600;
+  line-height: 1.45;
+}
+.hp-dial output {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.hp-dial > div {
+  margin-top: 3px;
+}
+.hp-tick {
+  flex: none;
+  min-height: 36px;
+  width: 36px;
+  font-size: 19px;
+  padding: 0;
+  color: var(--hp-c);
+}
+.hp-dial input {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  margin: 0;
+  height: 34px;
+  accent-color: var(--hp-c);
+  touch-action: pan-y;
+  cursor: pointer;
+}
+.hp-feedback {
+  margin-top: 12px;
+  display: grid;
+  gap: 8px;
+}
+.hp #hp-q:focus,
+.hp-feedback:focus {
+  outline: none;
+}
+.hp-feedback > div {
+  padding: 10px 14px;
+  border-radius: 8px;
+}
+.hp-result.hp-good {
+  background: var(--hp-good);
+}
+.hp-good b {
+  color: var(--hp-jade);
+}
+.hp-result.hp-bad {
+  background: var(--hp-bad);
+}
+.hp-bad b {
+  color: var(--hp-rust);
+}
+.hp-guide {
+  font-size: 14px;
+  background: var(--hp-paper);
+}
+.hp-guide b {
+  color: var(--hp-blue);
+}
+.hp-guide > div + div {
+  margin-top: 5px;
+}
+.hp footer {
+  margin: 14px 0 0;
+  flex-wrap: wrap;
+}
+@media (max-width: 680px) {
+  .hp-layout {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 11px;
+  }
+  .hp-controls {
+    gap: 7px;
+  }
+  .hp-view {
+    width: 100%;
+    max-width: 480px;
+    margin: auto;
+  }
+  .hp-steps span {
+    max-width: 90px;
+  }
+  .hp #hp-q {
+    font-size: 15px;
+    margin: 3px 0 9px;
+  }
+  .hp footer {
+    margin-top: 9px;
+    gap: 4px;
+  }
+  .hp .hp-primary {
+    padding-inline: 12px;
+  }
+}
+@media (max-width: 380px) {
+  #modal.hands-panel:has(.hp) {
+    padding-inline: 12px;
+  }
+  #modal.hands-panel:has(.hp) .modalbar h2 {
+    font-size: 18px;
+  }
+  .hp .hp-sub {
+    padding-inline: 3px;
+  }
+  .hp-steps {
+    gap: 4px;
+  }
+}
+@media (prefers-color-scheme: dark) {
+  #modal:has(.hp),
+  #modal:has(.hp) .modalbar,
+  #modal:has(.hp) .ico {
+    background: #102625;
+    color: #deebe4;
+  }
+  #modal:has(.hp) .ico:hover {
+    background: #244740;
+  }
+  .hp {
+    color-scheme: dark;
+    --hp-ink: #e1efe8;
+    --hp-quiet: #afc7c1;
+    --hp-rule: #466860;
+    --hp-paper: #182f2d;
+    --hp-jade: #80e3c6;
+    --hp-rust: #ffad86;
+    --hp-blue: #8ec9fa;
+    --hp-purple: #ceb0ff;
+    --hp-good: #184339;
+    --hp-bad: #472e24;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  body:not(.still) .hp-reveal .hp-view .hp-isolate {
+    animation: hp-fade 0.6s ease-out both;
+  }
+  @keyframes hp-fade {
+    from {
+      opacity: 1;
+    }
+    to {
+      opacity: 0.16;
+    }
+  }
+}

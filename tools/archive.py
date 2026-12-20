@@ -3,7 +3,7 @@ import json
 import os
 import sys
 from playwright.sync_api import sync_playwright
-from exercise_all import BASE,local
+from exercise_all import load_all_diagrams, BASE,local
 
 INSTALL=r"""() => {
   const need=(v,text)=>{if(!v)throw Error(location.hash+' '+innerWidth+'px '+text)}
@@ -37,7 +37,13 @@ INSTALL=r"""() => {
       need(one('.sheet-from .student-paper').getAttribute('href')===(studentBooklet(it)?.url||chemistrySource(it)?.url),'original')
       need(!one('#sheetSource img')&&!one('#sheetSource iframe'),'unwanted load')
       tap('#seePrompt')
-      need(islandMath.source($('moveHint')).includes(bySkill[it.ids[0]].lead),'cue')
+      need(islandMath.source($('paperCue'))===paperCues[key] && paperCues[key].trim().length>0,'original prompt')
+      need($('seePrompt').getAttribute('aria-expanded')==='true' && !$('methodCue').open && $('methodCard').hidden,'initial only')
+      tap('#methodCue summary')
+      need(islandMath.source($('methodCue')).includes(modelCoaches[it.ids[0]].first),'model cue')
+      if(innerWidth<=360)width()
+      tap('#seePrompt')
+      need(!$('methodCue').open && $('moveHint').hidden && $('methodCard').hidden,'hide hints')
       tap('#openMethod')
       need(islandMath.source(one('.reason-method'))===it.method&&!$('methodCard').hidden,'method')
       need(document.querySelectorAll('.reason-points details').length===it.ids.length,'missing topics')
@@ -100,6 +106,7 @@ def test(browser,url):
     p.on('pageerror',lambda e:errors.append(str(e)))
     if url==BASE:p.route(BASE+'**',local)
     p.goto(url,timeout=60000)
+    load_all_diagrams(p)
     js=p.evaluate
     js(INSTALL)
     js("jump('item/P/P2026-北京-18')")

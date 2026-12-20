@@ -318,7 +318,7 @@ const lightEmblem = (() => {
     const mark = document.querySelector('#mast .logo')
     if (!mark) return
     const start = () => {
-      if (islandMotion.enabled() && !matchMedia('(prefers-reduced-motion: reduce)').matches)
+      if (!db.lite && islandMotion.enabled() && !matchMedia('(prefers-reduced-motion: reduce)').matches)
         mark.classList.add('lighting')
     }
     function finish(e) {

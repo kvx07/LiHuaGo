@@ -28,6 +28,18 @@ def local(route):
         route.fulfill(status=404, body='Missing local asset')
 
 
+def load_all_diagrams(page):
+    """Request all deferred packs for exhaustive artwork tests only."""
+    if not page.evaluate("!!document.getElementById('paper-assets')"):
+        return
+    page.evaluate("""() => {
+        for (const pack of JSON.parse(document.getElementById('paper-assets').textContent))
+            paperShelf.slot(pastItems[pack.keys[0]], 'question')
+    }""")
+    page.wait_for_function("""() => JSON.parse(document.getElementById('paper-assets').textContent)
+        .every(p => p.keys.every(k => !!examScenes[k]))""", timeout=90000)
+
+
 # Batch the interactions inside Chromium to avoid one round trip per click.
 # Only setup uses the app's state. All answer and navigation events go through
 # the rendered DOM, including the second submit after self-assessment.

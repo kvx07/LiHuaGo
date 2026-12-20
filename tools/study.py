@@ -1,6 +1,6 @@
 """Browser regression tests of the lessons, paper index and all 39 experiment benches."""
 from playwright.sync_api import sync_playwright
-from exercise_all import BASE, local
+from exercise_all import load_all_diagrams, BASE, local
 import os
 import sys
 
@@ -148,6 +148,7 @@ def study(browser, url):
     if url==BASE:
         pg.route(BASE+'**',local)
     pg.goto(url,timeout=60000)
+    load_all_diagrams(pg)
     assert not errors,errors
     pg.evaluate(INTERACTIONS)
     pg.evaluate("""()=>{
