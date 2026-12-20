@@ -69,13 +69,13 @@ function portSelect(sub, requested, plan) {
   )
 }
 function portStatus(s) {
-  const f = portFlags()[islandPanorama.keys.indexOf(s.id)]
+  const f = portLevel(s)
   return ['待修复', '已运转', '已独立掌握', '已完成迁移'][f]
 }
-function portBrief(s) {
+function portBrief(s, suggestion) {
   const site = islandMissions[s.id],
     mode = tripMode()
-  const same = scopeContains(s.code, s.sub),
+  const same = s.sub === ss() && scopeContains(s.code, s.sub),
     n = tripNext(s)
   const tier = tripCleared(s).length
   const name =
@@ -110,6 +110,7 @@ function portBrief(s) {
     </div>
     <div class="port-do">${side}
       ${btn(icon('book', 16) + '看知识讲解', 'go:lesson/' + s.id, 'text muted')}
+      ${same && suggestion ? btn('推荐理由', 'routeWhy:' + s.id, 'text muted atlas-reason') : ''}
     </div>`
 }
 function portItinerary(plan) {
@@ -166,32 +167,48 @@ function portRepairs() {
         .join('')}
      </section>`
 }
-function portProfile() {
+function portProfile(harbor) {
   return `<div class="port-profile">
       ${btn(`${dockArt.face(tripLook(), 38)}<b data-tex-skip>${esc(tripName())}</b>${icon('pen', 15)}`, 'go:tailor', 'text', 'title="修改角色"')}
       <span class="spacer"></span>
+      ${btn(icon('map', 16) + (harbor ? '推荐章节' : '归航港'), 'go:world/' + ss() + (harbor ? '' : '/port'), 'text')}
       ${btn(icon('play', 15) + '序章', 'go:arrival', 'text muted')}
       ${btn(icon('medal', 18) + '成就', 'go:honors', 'text')}
     </div>`
 }
-pages.world = (sub, requested) => {
-  const plan = lessonPlan(),
-    flags = portFlags()
-  let selected = portSelect(ss(), requested, plan)
-  const repaired = flags.filter(Boolean).length,
-    keys = islandPanorama.keys
-  const caption = `<h1>归航港</h1><span>修复 ${repaired} / 4</span>`
+
+pages.world = (sub, requested, freeSite) => {
+  const plan = lessonPlan()
+  const harbor =
+    requested === 'port' || (Object.hasOwn(islandSites, requested) && bySkill[requested]?.sub !== ss())
+  const candidate =
+    Object.hasOwn(islandChart.stops, requested) && bySkill[requested]?.sub === ss() ? requested : undefined
+  let selected = harbor ? portSelect(ss(), freeSite || requested, plan) : candidate || islandDefault(plan)
+  const region = harbor ? null : bySkill[selected].code
+  const keys = harbor ? islandPanorama.keys : islandChart.regions[region].keys
+  const flags = keys.map((id) => portLevel(bySkill[id]))
+  const progress = `运转 ${flags.filter(Boolean).length} / ${keys.length}`
+  const caption = islandCaption(region, progress, plan)
+  const summary = () =>
+    portBrief(
+      bySkill[selected],
+      plan.some((e) => e.s.id === selected)
+    )
+  const label = harbor
+    ? ''
+    : `${chapters[region].title}。从左向右是${keys.map((k) => islandMissions[k].title).join('、')}。选择地点查看现场。`
   $('app').innerHTML =
     tripToolbar() +
     `
-      <section class="port-book">
-        ${portScene({ pins: true, caption })}
-        <div class="port-brief" id="portBrief" aria-live="polite">${portBrief(bySkill[selected])}</div>
-      </section>
-      ${portProfile()}
-      ${portRepairs()}
-      ${portItinerary(plan)}`
+  <section class="port-book ${harbor ? 'free-port' : 'island-region'}">
+    ${portScene({ pins: true, caption, label })}
+    <div class="port-brief" id="portBrief" aria-live="polite">${summary()}</div>
+  </section>
+  ${portProfile(harbor)}
+  ${portRepairs()}
+  ${portItinerary(plan)}`
   const area = $('portSites')
+  area.dataset.count = String(keys.length)
   function choose(id, focus = false) {
     const changed = id !== selected
     selected = id
@@ -203,9 +220,12 @@ pages.world = (sub, requested) => {
       if (focus && current) el.focus({ preventScroll: true })
     }
     if (changed) {
-      $('portBrief').innerHTML = portBrief(bySkill[id])
+      $('portBrief').innerHTML = summary()
+      islandMath.typeset($('portBrief'))
       harborSound.play('tap')
-      history.replaceState(null, '', '#/world/' + ss() + '/' + id)
+      args = harbor ? [ss(), 'port', id] : [ss(), id]
+      history.replaceState(null, '', '#/world/' + args.join('/'))
+      if (!islandMotion.enabled()) islandMotion.redraw($('dockView'))
     }
   }
   function resize(piers, w, h) {
@@ -214,23 +234,31 @@ pages.world = (sub, requested) => {
       .map(([x, y], j) => {
         const id = keys[j],
           s = bySkill[id]
-        return `<button type="button" data-site="${id}" class="port-locus ${flags[j] ? 'lit' : ''}"
-          aria-controls="portBrief" aria-label="${portNames[j]}，${esc(s.name)}，${portStatus(s)}"
-          style="left:${(x / w) * 100}%;top:${((y + (w < 500 ? 15 : 9)) / h) * 100}%">
-          <span>${flags[j] ? icon('check', 14) : ''}${portNames[j]}<small>${portScience[j]}</small></span>
+        const name = harbor ? portNames[j] : islandChart.stops[id].name
+        const desc = `${islandMissions[id].title}，${s.name}，${portStatus(s)}`
+        const offset = harbor ? (w < 500 ? 15 : 9) : w < 500 ? 18 : 13
+        return `<button type="button" data-site="${id}" data-progress="${flags[j]}" class="port-locus ${flags[j] ? 'lit' : ''}"
+         aria-controls="portBrief" aria-label="${esc(desc)}" title="${esc(desc)}"
+         style="left:${(x / w) * 100}%;top:${((y + offset) / h) * 100}%">
+          <span>${flags[j] ? icon('check', 14) : ''}${esc(name)}${harbor ? `<small>${portScience[j]}</small>` : ''}</span>
          </button>`
       })
       .join('')
     choose(selected, on)
   }
   area.onclick = (e) => {
-    const button = e.target.closest('[data-site]')
-    if (button) choose(button.dataset.site)
+    const el = e.target.closest('[data-site]')
+    if (el) choose(el.dataset.site)
   }
   area.onkeydown = (e) => {
-    if (e.metaKey || e.altKey || e.ctrlKey) return
+    if (e.metaKey || e.altKey || e.ctrlKey || e.isComposing) return
     const steps = { ArrowLeft: -1, ArrowRight: 1, a: -1, d: 1, A: -1, D: 1 }
     const pos = keys.indexOf(selected)
+    if (e.key === 'Enter') {
+      e.preventDefault()
+      if (!e.repeat) jump(tripEntry(bySkill[selected]))
+      return
+    }
     const i =
       e.key === 'Home'
         ? 0
@@ -244,5 +272,5 @@ pages.world = (sub, requested) => {
       choose(keys[i], true)
     }
   }
-  closeHarbor = mountPort({ flags, resize })
+  closeHarbor = mountPort({ flags, resize, region, getTarget: () => selected, look: tripLook() })
 }

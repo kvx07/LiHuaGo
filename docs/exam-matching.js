@@ -12,9 +12,18 @@ function examMatches(s, { items, scope, strict = false, playable = false, limit 
       : [...topicStats[s.id].items, ...fieldExamples.filter((it) => it.ids.includes(s.id))])
   const allowed = scope instanceof Set ? scope : scopeTopics(s.sub, scope ?? currentScope(s.sub))
   const pair = comparisons[s.id]
-  const previous = db.voyages?.[s.id]?.paper
+  const voyage = db.voyages?.[s.id]
+  const previous = voyage?.paper
   const last = links[previous?.key]
-  const passed = !!(last && previous.drill && previous.variant)
+  // Orders and progress belong to a particular pair of questions, including
+  // after a manual switch. Historical stars don't erase a recent mistake.
+  const attempts = (key) => [voyage?.tasks?.['7.0@' + key], voyage?.tasks?.['7.1@' + key]]
+  const passed = !!(
+    last &&
+    previous.drill &&
+    previous.variant &&
+    !attempts(previous.key).some((row) => row?.weak)
+  )
   const now = today()
 
   // A correct answer after a hint, seeing a solution, and oral recall are
@@ -23,9 +32,9 @@ function examMatches(s, { items, scope, strict = false, playable = false, limit 
   const gap = (q) => !won(q) && (missed(q) || stat(q).help || stat(q).obstacle?.skip)
   const struggling = (skill) => skill.qs.slice(0, 2).some(gap)
   const unresolved = db.probes[s.id]?.weak || db.pairs[s.id]?.weak
+  const advancedGap = s.qs.slice(2).some(gap) || (s.transfer && gap(s.transfer))
   const solved = topicStats[s.id].items.some(
-    (item) =>
-      item.ids[0] === s.id && db.originals[item.key]?.correct && visibleExam(item, allowed)
+    (item) => item.ids[0] === s.id && db.originals[item.key]?.correct && visibleExam(item, allowed)
   )
   const independent = done(s)
   let target = 1
@@ -34,7 +43,7 @@ function examMatches(s, { items, scope, strict = false, playable = false, limit 
     evidence = '前两道基础题还有一步没能独立完成，先换个情境练这一步。'
   } else if (unresolved) {
     evidence = '上次辨析还有错项，先重新判断适用条件。'
-  } else if (s.qs.slice(2).some(gap) || (s.transfer && gap(s.transfer))) {
+  } else if (advancedGap) {
     target = basics(s) ? 2 : 1
     evidence = '进阶练习还有一步需要订正，先把关键条件理清。'
   } else if (complete(s)) {
@@ -51,7 +60,8 @@ function examMatches(s, { items, scope, strict = false, playable = false, limit 
   } else if (independent) {
     evidence = '已独立答对本关 ' + independent + ' 道分阶题，先补齐基础判断。'
   }
-  if (passed && !struggling(s) && !unresolved && last.level >= target) {
+  const repairing = struggling(s) || unresolved || advancedGap
+  if (passed && !repairing && last.level >= target) {
     target = Math.min(3, last.level + 1)
     evidence = '上次两问都已独立完成，换份材料再验证一次。'
   }
@@ -70,7 +80,9 @@ function examMatches(s, { items, scope, strict = false, playable = false, limit 
     // fewer skills. Never infer failure on every tag of a composite question.
     const primary = item.ids[0] === s.id
     const paired = pair?.tasks.find((task) => task.item === item)
-    const goal = link?.goal || paired?.caption || '找出题中用到「' + s.name + '」的条件'
+    const goal =
+      link?.goal ||
+      (paired ? '从「' + paired.caption + '」中辨认本关条件' : '判断题中哪些条件适合用「' + s.name + '」')
     const role = primary ? '主考点' : '关联考点'
     const before = link?.prerequisites ?? [bySkill[lessonBefore[s.id]]].filter(Boolean)
     const prerequisites = playable
@@ -82,56 +94,65 @@ function examMatches(s, { items, scope, strict = false, playable = false, limit 
     // A multi-part question sometimes contains a self-contained early step.
     // Respect the boundary of the actual exercise first. An intact paper
     // within that boundary is still preferred to an extract at the same level.
-    const beyond = playable
-      ? !allowed.has(s.id) || before.some((skill) => !allowed.has(skill.id) && skill.code > s.code)
-      : outside.length > 0
+    const later = before.find((skill) => !allowed.has(skill.id) && skill.code > s.code)
+    if (strict && playable && before.some((skill) => !allowed.has(skill.id))) continue
+    const beyond = playable ? !allowed.has(s.id) || !!later : outside.length > 0
 
     const record = db.originals[item.key]
     const error = primary && record?.correct === false
     const due = primary && record?.due <= now
     const repeat = playable && previous?.key === item.key
-    const passedHere = repeat && passed
+    const rows = playable ? attempts(item.key) : []
+    const recentError = rows.some((row) => row?.weak)
+    const passedHere = repeat ? passed : playable && !recentError && rows.every((row) => row?.solo)
     const active = repeat && !passed
-    const review = error && !passedHere && level <= target && !blocked
-    const familiar = record?.correct || db.examStudy[item.key] === 2
+    const review = (error || recentError) && !passedHere && level <= target && !blocked
+    const familiar = !!record?.correct || db.examStudy[item.key] === 2
     // Prefer a precise, scoped objective and a manageable step before
     // optimizing variety. Difficult past mistakes can wait for prerequisites.
     const priority = [
-      Number(beyond),
       Number(!active),
+      Number(beyond),
       Number(!review),
       Number(!primary && !link),
       Number(blocked && level > 1),
-      Number(passedHere),
+      Number(!repairing && passedHere),
       Math.abs(level - target),
       Number(level > target),
       Number(outside.length > 0),
-      Number(!link && !paired),
+      Number(familiar && !due),
+      link ? 0 : paired ? 1 : 2,
+      link ? Math.abs(link.level - target) : 0,
       Number(!primary),
       Number(!!item.p.extra),
-      Number(familiar && !due),
       Number(!due && db.examStudy[item.key] !== 1),
       needs.length,
       outside.length,
       item.ids.length,
     ]
 
-    let reason = active && previous.started !== false
-      ? '上次这两问还没有全部独立答对，先接着练。'
-      : review
-        ? '原卷作答中这道题还待订正，先重做它最关键的一步。'
-        : evidence
-    if (!primary) reason += '原题主考「' + bySkill[item.ids[0]].name + '」，本关只练其中一个判断。'
+    let reason = evidence
+    if (recentError && (review || active)) {
+      reason = rows[0]?.weak
+        ? '上次第一问还需要帮助，先把选用方法的条件找全。'
+        : '上次换了条件后还没能独立完成，重点比较两问的差别。'
+    } else if (active && previous.started !== false) {
+      reason = '上次这两问还没有全部独立答对，先接着练。'
+    } else if (review) {
+      reason = '原卷作答中这道题还待订正，先重做它最关键的一步。'
+    }
+    if (!playable && level > target) reason += '整题难度较高，先读与本关有关的条件。'
+    if (!primary)
+      reason += '原题主考「' + bySkill[item.ids[0]].name + '」，本关关注其中的「' + s.name + '」。'
     if (needs.length) {
       const need = needs.find(struggling) || needs[0]
       reason += blocked
         ? '「' + need.name + '」还有基础题待订正。'
         : '不熟悉「' + need.name + '」时可以先复习。'
     }
+    if (playable && later) reason += '这两问还会用到所选范围以后的「' + later.name + '」。'
     if (outside.length) {
-      reason += playable
-        ? '整题超出在学范围，这里只练独立改编的两问。'
-        : '整题超出在学范围，仅供研读。'
+      reason += playable ? '整题超出在学范围，这里只练独立改编的两问。' : '整题超出在学范围，仅供研读。'
     }
     results.push({
       item,
@@ -140,7 +161,7 @@ function examMatches(s, { items, scope, strict = false, playable = false, limit 
       goal,
       target,
       level,
-      ready: !needs.length && (playable || !outside.length),
+      ready: !needs.length && !beyond,
       prerequisites,
       needs,
       outside,
@@ -158,7 +179,11 @@ function examMatches(s, { items, scope, strict = false, playable = false, limit 
       const delta = a.priority[i] - b.priority[i]
       if (delta) return delta
     }
-    return a.item.p.region.localeCompare(b.item.p.region, 'zh') || a.item.num - b.item.num || a.item.key.localeCompare(b.item.key)
+    return (
+      a.item.p.region.localeCompare(b.item.p.region, 'zh') ||
+      a.item.num - b.item.num ||
+      a.item.key.localeCompare(b.item.key)
+    )
   })
   return results.slice(0, limit == null ? results.length : Math.max(0, limit))
 }

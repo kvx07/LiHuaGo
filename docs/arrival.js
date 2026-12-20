@@ -43,7 +43,7 @@ function introduceTraveler(sub) {
 }
 handlers.portSkip = (sub) => {
   introduceTraveler(sub)
-  jump('world/' + ss())
+  jump('world/' + ss() + '/port')
 }
 pages.arrival = (act, k) => {
   const sub = Object.hasOwn(portCalls, k) ? k : ss()

@@ -332,7 +332,7 @@ function tripSpeak(npc, text, tail = '', extra = '') {
   return `<div class="trip-speech ${extra}"><div class="trip-face">${dockArt.face(npc, 58)}</div><div><div class="trip-from">${esc(name)}<small>${esc(job)}</small></div><p>${esc(text)}</p>${tail}</div></div>`
 }
 function tripToolbar(s) {
-  const target = s ? 'world/' + s.sub : 'home'
+  const target = s ? 'world/' + s.sub + '/' + s.id : 'home'
   return `<div class="trip-tools">
        ${btn(icon('back', 17) + (s ? '海岛' : '学习台'), 'go:' + target, 'text trip-back')}
        ${s ? `<span class="trip-loc">${esc(islandMissions[s.id].title)}</span>` : ''}
@@ -340,6 +340,6 @@ function tripToolbar(s) {
        </div>`
 }
 function tripMast(logo, s) {
-  const back = btn(icon('back', 16) + '海岛', 'go:world/' + s.sub, 'text trip-back')
+  const back = btn(icon('back', 16) + '海岛', 'go:world/' + s.sub + '/' + s.id, 'text trip-back')
   return `<div class="wrap top quest-mast">${logo}${back}<span class="trip-loc">${esc(islandMissions[s.id].title)}</span><span class="spacer"></span>${modeTabs()}${tripSound()}</div>`
 }

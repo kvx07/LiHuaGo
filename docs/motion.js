@@ -79,5 +79,8 @@ const islandMotion = (() => {
   document.addEventListener('visibilitychange', update)
   reduce.addEventListener?.('change', refresh)
   refresh()
-  return { reset, register, control, toggle, drop, enabled }
+  function redraw(el) {
+    scenes.get(el)?.draw(frame)
+  }
+  return { reset, register, control, toggle, drop, enabled, redraw }
 })()

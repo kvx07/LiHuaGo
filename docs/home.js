@@ -265,11 +265,12 @@ pages.home = () => {
 function harborLinks() {
   const registered = !!db.traveler.arrived,
     stats = honorStats()
-  const site = portFlags().filter(Boolean).length
+  const sites = skills.filter((s) => s.sub === ss() && islandMissions[s.id])
+  const lit = sites.filter((s) => portLevel(s)).length
   return `<div class="harbor-links">
       ${btn(`${dockArt.face(tripLook(), 34)}<span data-tex-skip>${esc(registered ? tripName() : '角色装扮')}</span>${stats.pin === undefined ? icon('pen', 14) : honorCrest(stats.pin, true, 21)}`, 'go:tailor', 'text harbor-owner', 'aria-label="编辑角色和称呼"')}
       <span class="spacer"></span>
-      ${btn(`${pixelArt('map', 26)}<b>海岛探索</b>${site ? `<small>${site} / 4</small>` : ''}`, 'go:world/' + ss(), 'text')}
+      ${btn(`${pixelArt('map', 26)}<b>海岛探索</b>${lit ? `<small>${lit} / ${sites.length}</small>` : ''}`, 'go:world/' + ss(), 'text')}
       ${btn(icon('medal', 19) + '成就', 'go:honors', 'text')}
     </div>`
 }

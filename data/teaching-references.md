@@ -32,3 +32,17 @@
 - [曲一线高中图书目录](https://www.quyixian.com/book/?id=3)用于核对 5·3 书系公开展示的同步、基础练习与总复习定位。站内自定“观察—操作—发现—推导—引导—独立—真题”的节奏。没有把目录、宣传页当成书内例题，也没有复制教辅页面。
 - [张修鹏《原电池中的七个“不一定”》](https://www.hxzxs.cn/view-6070-1.html)用于辨析根据金属活动性直接判断极性的陷阱。课堂以具体介质和电极反应为依据。参考 [OpenStax Chemistry 2e 17.2](https://openstax.org/books/chemistry-2e/pages/17-2-galvanic-cells) 核查电子流与离子迁移。信号灯场景含升压和储能，解题时不假设任意一节原电池都能直接点亮任意灯。[低功耗升压器件示例](https://www.ti.com/product/BQ25504)。
 - [彭琳《高中化学平衡常数解题妙用例析》](https://www.hxzxs.cn/view-12148-1.html)第三、四部分供反应方向和平衡转化率的题型设计参考。比较同一反应、同一温度、相同表达式下的反应商与平衡常数。参考 [OpenStax Chemistry 2e 13.1](https://openstax.org/books/chemistry-2e/pages/13-1-chemical-equilibria) 核查动态平衡含义。模拟中的时间单位仅用于比较过程。
+
+## 从公开材料到课堂插图
+
+[挑战关的真题索引](challenge-sources.tsv)列出 390 个选题依据，包含卷面题号、教学目标、原卷及改编难度、前置考点和来源。每道原卷对应两问，第一问提炼原题中的关键判断，第二问改变情境或约束。原卷作答另行记录。
+
+| 学科 | 章节与读图方法 |
+| --- | --- |
+| 物理 | [运动与力、机械能、动量和波](references/mechanics.md) |
+| 物理 | [电场、电路、磁场、光学和近代物理](references/fields.md) |
+| 物理与化学 | [热学、化学平衡、物质结构](references/structure.md) |
+| 化学 | [必修、反应热与电化学](references/reactions.md) |
+| 化学 | [有机化学与材料](references/organic.md) |
+
+各页注明实际查看的范围。学校名称沿用公开转载页或题头的标注。以上材料用于核对考法、术语和科学原理，学校阶段卷不计入高考考频统计。

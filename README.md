@@ -6,7 +6,9 @@
 
 ## 海岛探索
 
-在[归航港](https://kvx07.github.io/LiHuaGo/#/world/P)点一处地标，动手试一次。第一次来可以给角色起名、选装扮、与同伴通话。音效默认关闭，序章随时可跳过。现场地图可点击站点、左右滑动，或用方向键和回车操作。
+[物理](https://kvx07.github.io/LiHuaGo/#/world/P)和[化学](https://kvx07.github.io/LiHuaGo/#/world/C)共 59 章、161 个探索地点。地图从所选范围的推荐章节开始。点左上方章名可搜知识点和地点。想跨章试试，可以去[归航港](https://kvx07.github.io/LiHuaGo/#/world/P/port)，也可以在目录里点其他章节。浏览不更改已选范围。
+
+第一次来可以给角色起名、选装扮、与同伴通话。音效默认关闭，序章随时可跳过。现场地图可点击站点、左右滑动，或用方向键和回车操作。
 
 | 现场 | 先动手 | 再想一个问题 |
 | --- | --- | --- |
@@ -15,7 +17,7 @@
 | [灯塔电源室](https://kvx07.github.io/LiHuaGo/#/quest/C06-2) | 选择电极、接好外电路和盐桥 | 为什么锌片上有铜析出，信号灯却不一定亮？ |
 | [恒温反应塔](https://kvx07.github.io/LiHuaGo/#/quest/C10-2) | 取样、调容积、观察反应前后 | 各物质浓度相等时，系统一定处于平衡吗？ |
 
-探索沿观察、操作、发现规律、推导、引导解题、独立训练和真题挑战前进。专注模式收起剧情，冲刺模式从独立作答开始。可自由切换，三种模式共享作答、草稿、提示和订正记录。真题挑战的两问为有出处的教学改编，原卷另计。点「选题依据与换题」可查看难度、前置条件和推荐理由。
+探索沿观察、操作、发现规律、推导、引导解题、独立训练和真题挑战前进。专注模式收起剧情，冲刺模式从独立作答开始。可自由切换，三种模式共享作答、草稿、提示和订正记录。真题挑战为 [390 道有出处的原卷题](data/challenge-sources.tsv)各编写一组改编与迁移练习，共 780 问。每问都有题图和答后图，原卷作答另计。点「选题依据与换题」可查看难度、前置条件和推荐理由。
 
 [能力成就](https://kvx07.github.io/LiHuaGo/#/honors)以实际完成的任务为依据。需要帮助的步骤会收到同伴的委托，回到错题本独立解出后消除。上次的笔记可在以后重访时打开。学习记录里可把暂不继续的探索收起，草稿保留。课堂设计参考[阶段试卷与教学资料](data/teaching-references.md)。
 
@@ -78,6 +80,11 @@ GitHub Pages 从 main 分支的 docs 目录发布。浏览器端无需外部依�
 ```sh
 node tools/validate.mjs
 python3 tools/harbor.py
+python3 tools/archipelago.py
+python3 tools/exam_matching.py --full
+python3 tools/read_figures.py
+python3 tools/worked_figures.py
+python3 tools/exam_figures.py
 python3 tools/art_inventory.py --check
 node tools/check_math.mjs
 node tools/check_models.mjs

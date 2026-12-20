@@ -1,12 +1,12 @@
 'use strict'
+function portLevel(s) {
+  const v = tripSaved(s)
+  if (!v?.operation) return 0
+  if (!tripRepaired(s)) return 1
+  return v.passedPaper ? 3 : 2
+}
 function portFlags() {
-  return islandPanorama.keys.map((id) => {
-    const s = bySkill[id],
-      v = tripSaved(s)
-    if (!v?.operation) return 0
-    if (!tripRepaired(s)) return 1
-    return v.passedPaper ? 3 : 2
-  })
+  return islandPanorama.keys.map((id) => portLevel(bySkill[id]))
 }
 function portScene({ arrival = false, pins = false, label = '', caption = '', control = true } = {}) {
   const desc = arrival
@@ -26,9 +26,9 @@ function mountPort(options = {}) {
   function mount() {
     const compact = media.matches
     cv.width = compact ? 316 : 560
-    cv.height = compact ? 223 : 222
+    cv.height = compact ? (options.region ? 234 : 223) : 222
     painter = dockArt.paint(cv)
-    panorama = islandPanorama.build(cv.width, cv.height, options)
+    panorama = (options.region ? islandOverlook : islandPanorama).build(cv.width, cv.height, options)
     islandMotion.drop(cv)
     islandMotion.register(cv, (t) => panorama.scene(painter, t))
     options.resize?.(panorama.piers, cv.width, cv.height)

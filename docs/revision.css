@@ -127,6 +127,10 @@ dialog.plan-dialog {
 .quick #retrievalWrite {
   min-height: 80px;
 }
+.quick :is(.last-attempt, .quick-evidence, .solution, h3) {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
 .quick .quick-evidence {
   padding: 13px 16px;
   margin: 14px 0;

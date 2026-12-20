@@ -7626,6 +7626,10 @@ dialog.plan-dialog {
 .quick #retrievalWrite {
   min-height: 80px;
 }
+.quick :is(.last-attempt, .quick-evidence, .solution, h3) {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
 .quick .quick-evidence {
   padding: 13px 16px;
   margin: 14px 0;
@@ -15644,6 +15648,470 @@ svg [data-material] {
     font-size: 13px;
   }
   .harbor-links .harbor-owner > svg {
+    display: none;
+  }
+}
+/* island-nav.css */
+/* The dark controls stay in the sky. Every apparatus and its label share
+   a single target, with a visible selected state even for a paused scene. */
+.world .port-title {
+  z-index: 3;
+  max-width: calc(100% - 84px);
+  padding: 0;
+  background: #102337ea;
+  min-height: 44px;
+  border: 1px solid #fff1c935;
+  border-radius: 9px;
+  box-shadow: 0 2px #0d263388;
+}
+.world .port-title h1 {
+  min-width: 0;
+  font-size: 16px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+}
+.world .port-title .atlas-lit {
+  flex: none;
+  margin: 0 14px 0 1px;
+}
+.atlas-open,
+.atlas-side {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  color: #fff6d8;
+  gap: 10px;
+}
+.atlas-open {
+  padding: 0 12px 0 15px;
+  max-width: 100%;
+  border-radius: 8px;
+}
+.atlas-open span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.atlas-open svg {
+  flex: none;
+  color: #ffda85;
+}
+.atlas-arrows {
+  display: flex;
+  border-left: 1px solid #ffedbb40;
+}
+.atlas-side {
+  justify-content: center;
+  min-width: 44px;
+}
+.atlas-side:first-child svg {
+  transform: rotate(180deg);
+}
+.atlas-side:last-child {
+  border-radius: 0 8px 8px 0;
+}
+.atlas-open:hover,
+.atlas-side:hover {
+  background: #27465a;
+}
+.world .port-title button:focus-visible {
+  outline-color: #ffe190;
+  outline-offset: -3px;
+}
+.world .port-scene .motion-switch {
+  z-index: 3;
+  top: 18px;
+  bottom: auto;
+  width: 44px;
+  height: 44px;
+  right: 18px;
+}
+.world .port-locus:focus-visible {
+  outline-color: #fff3cc;
+  border-radius: 7px;
+}
+.island-region .port-sites {
+  container-type: inline-size;
+  --cap: 17%;
+}
+.island-region .port-sites[data-count='4'] {
+  --cap: 21%;
+}
+.island-region .port-sites[data-count='3'] {
+  --cap: 26%;
+}
+.island-region .port-sites:is([data-count='1'], [data-count='2']) {
+  --cap: 31%;
+}
+.island-region .port-locus {
+  width: min(13%, 130px);
+  max-width: var(--cap);
+}
+.island-region .port-locus:before {
+  inset: -12cqw 0 0;
+}
+.island-region .port-locus[data-progress='3'] > span:not(:hover) {
+  box-shadow:
+    0 2px 0 #09253a,
+    0 0 0 2px #edb555;
+}
+.island-region .port-locus[data-site='C06-2']:before {
+  top: -18cqw;
+}
+.world .port-profile .text:first-child {
+  min-width: 0;
+}
+.world .port-profile .text:not(:first-child) {
+  flex: none;
+}
+.world .port-profile .text svg,
+.world .port-profile .text img {
+  flex: none;
+}
+.world .port-do .atlas-reason {
+  font-size: 13px;
+  color: var(--muted);
+  min-height: 27px;
+}
+.world .port-code {
+  line-height: 1.65;
+}
+.world .port-call p {
+  overflow-wrap: anywhere;
+}
+dialog.sea-atlas[open] {
+  display: flex;
+  flex-direction: column;
+  height: min(760px, 88dvh);
+  max-height: 94dvh;
+  padding: 0 22px 10px;
+  overflow: hidden;
+  width: min(584px, 95%);
+}
+.sea-atlas .modalbar,
+.atlas-filters,
+.atlas-jumps {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.atlas-filters {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(102px, 35%);
+}
+.atlas-find {
+  display: flex;
+  align-items: center;
+  position: relative;
+  min-width: 0;
+}
+.atlas-find svg {
+  position: absolute;
+  left: 12px;
+  color: var(--muted);
+  pointer-events: none;
+}
+.atlas-filters :is(input, select) {
+  width: 100%;
+  font-size: 15px;
+  min-width: 0;
+  min-height: 44px;
+  background: #fff;
+  border: 1px solid #cddcd6;
+  border-radius: 9px;
+  color: var(--ink);
+  padding: 6px 8px;
+}
+.atlas-find input {
+  padding-left: 36px;
+}
+.atlas-jumps {
+  padding: 5px 0;
+  gap: 20px;
+  border-bottom: 1px solid var(--line);
+}
+.atlas-jumps .text {
+  min-height: 40px;
+  font-size: 14px;
+}
+.atlas-jumps .text:last-child {
+  margin-left: auto;
+}
+#atlasList {
+  overflow: auto;
+  min-height: 0;
+  flex: 1;
+  overscroll-behavior: contain;
+  padding-right: 3px;
+  scrollbar-color: #bed0c9 transparent;
+  scrollbar-width: thin;
+}
+#atlasList h3 {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--muted);
+  background: white;
+  padding: 11px 4px 6px;
+  margin: 0;
+  position: sticky;
+  top: 0;
+  z-index: 1;
+}
+.atlas-row {
+  display: flex;
+  align-items: center;
+  padding: 12px 11px;
+  min-height: 64px;
+  width: 100%;
+  gap: 15px;
+  border-radius: 10px;
+  text-align: left;
+  scroll-margin: 42px 0;
+  outline-offset: -3px;
+}
+.atlas-row > svg,
+.atlas-row > img {
+  flex: none;
+}
+.atlas-row > span:first-of-type {
+  flex: 1;
+  min-width: 0;
+}
+.atlas-row b,
+.atlas-row small {
+  display: block;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+.atlas-row small {
+  font-size: 13px;
+  color: #536f6c;
+  margin-top: 3px;
+}
+.atlas-row b {
+  font-size: 16px;
+  font-weight: 600;
+}
+.atlas-row[aria-current] {
+  background: #e6f3ec;
+  color: #075f54;
+}
+.atlas-row:hover {
+  background: #f0f5ef;
+}
+.atlas-number {
+  font-variant-numeric: tabular-nums;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--accent);
+  font-size: 14px;
+  flex: none;
+}
+.atlas-info {
+  text-align: center;
+  color: var(--muted);
+  font-size: 13px;
+  border-top: 1px solid var(--line);
+  padding-top: 9px;
+}
+@media (max-width: 974px) {
+  .world .port-title {
+    left: 14px;
+    top: 12px;
+  }
+  .world .port-scene .motion-switch {
+    top: 12px;
+    right: 14px;
+  }
+}
+@media (max-width: 727px) {
+  .world .port-do .atlas-reason {
+    display: none;
+  }
+  .world .port-profile {
+    gap: 15px;
+  }
+  .world .port-title {
+    left: 10px;
+    top: 9px;
+    max-width: calc(100% - 70px);
+  }
+  .world .port-title h1 {
+    font-size: 14px;
+  }
+  .world .port-scene .motion-switch {
+    top: 9px;
+    right: 10px;
+  }
+  .atlas-open {
+    padding: 0 9px;
+    gap: 5px;
+  }
+  .island-region .port-locus {
+    width: var(--cap);
+  }
+  .island-region .port-locus:before {
+    inset: -20cqw 0 0;
+  }
+  .island-region .port-locus[data-site='C06-2']:before {
+    top: -29cqw;
+  }
+}
+@media (max-width: 539px) {
+  .world .port-title .atlas-lit {
+    display: none;
+  }
+  .free-port .port-title .atlas-lit {
+    display: block;
+  }
+  .world .port-title,
+  .atlas-open {
+    min-height: 40px;
+  }
+  .world .port-title {
+    max-width: calc(100% - 67px);
+  }
+  .atlas-open span {
+    white-space: normal;
+    overflow: visible;
+    line-height: 1.45;
+    text-align: left;
+    letter-spacing: 0;
+  }
+  .atlas-open {
+    padding-block: 4px;
+  }
+  .world .port-profile {
+    gap: 10px;
+  }
+  .island-region .port-locus > span {
+    padding: 5px 7px;
+    line-height: 1.4;
+  }
+  .island-region [data-count='5'] .port-locus > span {
+    padding: 5px;
+    font-size: 13px;
+  }
+  .island-region .port-locus svg {
+    display: block;
+    position: absolute;
+    top: -8px;
+    right: -1px;
+    background: #0b6855;
+    border: 1px solid #aee7b9;
+    border-radius: 50%;
+    width: 15px;
+    height: 15px;
+    color: white;
+  }
+  .island-region .port-locus:before {
+    inset: -22cqw -2px 0;
+  }
+  .world .port-profile [data-act='go:arrival'] {
+    display: none;
+  }
+}
+@media (max-width: 460px) {
+  .atlas-arrows {
+    display: none;
+  }
+  .world .port-title .atlas-lit {
+    display: block;
+    font-size: 12px;
+    margin-right: 9px;
+  }
+  .world .port-title h1 {
+    font-size: 13px;
+  }
+  .world .port-do {
+    gap: 6px 14px;
+  }
+  .world .port-do .btn {
+    font-size: 14px;
+    padding-inline: 12px;
+  }
+  dialog.sea-atlas[open] {
+    padding: 0 12px 9px;
+  }
+  .atlas-row {
+    padding: 11px 6px;
+    gap: 9px;
+  }
+  .atlas-row > :is(svg, img):first-child {
+    width: 32px;
+    height: 32px;
+  }
+  .atlas-row b {
+    font-size: 15px;
+  }
+  .atlas-row small {
+    font-size: 12px;
+  }
+  .atlas-jumps {
+    gap: 12px;
+  }
+  .atlas-jumps .text {
+    font-size: 13px;
+    gap: 4px;
+  }
+  .atlas-find input {
+    padding-left: 27px;
+  }
+  .atlas-find svg {
+    left: 7px;
+  }
+  .atlas-filters {
+    gap: 6px;
+    grid-template-columns: minmax(0, 1fr) minmax(92px, 34%);
+  }
+  .atlas-filters :is(input, select) {
+    font-size: 14px;
+  }
+  .atlas-info {
+    font-size: 12px;
+  }
+  .atlas-number {
+    font-size: 13px;
+    gap: 3px;
+  }
+}
+@media (max-width: 379px) {
+  .world .port-do {
+    gap: 6px 12px;
+  }
+  .world .port-profile .text {
+    font-size: 13px;
+    gap: 4px;
+  }
+  .world .port-do .btn {
+    font-size: 13px;
+  }
+  .world .port-profile .text:first-child b {
+    max-width: 5em;
+  }
+  .world .port-profile .spacer {
+    display: none;
+  }
+  .world .port-profile .text:first-child {
+    margin-right: auto;
+  }
+  .island-region .port-locus > span {
+    padding: 5px;
+  }
+  .atlas-jumps .text:last-child svg {
+    display: none;
+  }
+}
+@media (max-height: 480px) {
+  .sea-atlas .modalbar {
+    padding: 4px 0;
+  }
+  .atlas-jumps {
+    padding: 0;
+  }
+  .atlas-info {
     display: none;
   }
 }

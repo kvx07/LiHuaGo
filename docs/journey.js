@@ -214,7 +214,8 @@ handlers.saveScope = () => {
   db.scope[ss()] = chosenScope()
   courseState.sub = null
   save()
-  render(false)
+  if (route === 'world') jump('world/' + ss(), true)
+  else render(false)
   toast('已按所选范围更新推荐')
 }
 handlers.skipDiag = () => {
