@@ -290,3 +290,4 @@ function printGuide(list, orders = list.map(() => shuffle([0, 1, 2])), withKeys 
   $('guidePaperToggle').onclick = () => printGuide(list, orders, !withKeys)
 }
 handlers.guidePrint = () => printGuide(guideBrowse.visible)
+handlers.guideScopedDue = () => openRecital(guidePracticeSet().filter(leafDue), '在学范围 · 到期回顾')

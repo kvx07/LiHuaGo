@@ -26,6 +26,7 @@ function start(qs, mode, name, limit = 0, scope = null, delayed = mode === 'two'
   const run = currentRun()
   if (
     run?.mode === mode &&
+    (mode !== 'diagnostic' || run.scope === scope) &&
     !!run.deferred === !!delayed &&
     (run.limit || 0) === limit &&
     JSON.stringify(run.keys) === JSON.stringify(keys)
@@ -61,7 +62,10 @@ handlers.replace = () => {
     start: Date.now(),
   })
   pendingStart = null
-  if (run.mode === 'diagnostic' && run.scope) db.scope[ss()] = run.scope
+  if (run.mode === 'diagnostic' && run.scope) {
+    db.scope[ss()] = run.scope
+    courseState.sub = null
+  }
   run.keys.forEach((k) => {
     const q = questions[k]
     if (q.type === 'pick') run.order[k] = shuffle(q.ans.map((a, i) => i))

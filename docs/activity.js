@@ -111,8 +111,18 @@ function activeStudy() {
     trip = db.treks[sub],
     r = db.recitals[sub],
     tasks = []
-  const offer = (art, kind, name, desc, act, when, button = '继续') => {
-    tasks.push({ art, kind, name, desc, act, when: Number.isSafeInteger(when) ? when : 0, button })
+  const topics = scopeTopics(sub)
+  const offer = (art, kind, name, desc, act, when, button = '继续', fits = true) => {
+    tasks.push({
+      art,
+      kind,
+      name,
+      desc,
+      act,
+      when: Number.isSafeInteger(when) ? when : 0,
+      button,
+      within: !db.scope[sub] || fits,
+    })
   }
   const progress = (n, m) => '已作答 ' + n + ' / ' + m + ' 题'
   if (run) {
@@ -130,7 +140,8 @@ function activeStudy() {
           : progress(n, run.keys.length) + '，已保留答案和草稿。',
       'resume',
       run.touched || run.start,
-      mark ? '继续自评' : done ? '回到答题页' : '继续训练'
+      mark ? '继续自评' : done ? '回到答题页' : '继续训练',
+      run.keys.every((k) => topics.has(questions[k]?.s.id))
     )
   }
   if (r)
@@ -141,7 +152,8 @@ function activeStudy() {
       progress(r.picks.length, r.keys.length) + '，上次的选项顺序和演算已保留。',
       'go:recite/' + sub,
       r.when || r.start,
-      '继续自测'
+      '继续自测',
+      r.keys.every((k) => scopeContains(handbook[k]?.through))
     )
   for (const d of currentSheets()) {
     const n = countSheet(d)
@@ -153,7 +165,8 @@ function activeStudy() {
       progress(n.answered, d.keys.length) + '，标记 ' + n.marks + ' 题。交卷后再核对答案。',
       sheetAct(d.id),
       d.stamp,
-      '继续作答'
+      '继续作答',
+      d.keys.every((k) => pastItems[k] && visibleExam(pastItems[k], topics))
     )
   }
   for (const [id, d] of Object.entries(db.cases)) {
@@ -166,7 +179,8 @@ function activeStudy() {
         caseProgress(f) + '　·　' + caseSteps[d.pos],
         casePath(f),
         d.when,
-        d.status === 'mark' ? '继续自评' : '接着解题'
+        d.status === 'mark' ? '继续自评' : '接着解题',
+        caseInScope(links[f.i])
       )
   }
   if (
@@ -182,7 +196,8 @@ function activeStudy() {
       `已点亮 ${trekCount(trip)} / ${trip.items.length} 盏。`,
       'go:expedition/' + sub,
       trip.when || trip.day * 86400000,
-      '继续挑战'
+      '继续挑战',
+      trip.items.every((item) => topics.has(item.id))
     )
   for (const [id, pair] of Object.entries(db.pairs)) {
     if (id[0] !== sub || pair.answers[2] !== -1 || pair.answers.every((k) => k === -1)) continue
@@ -193,7 +208,8 @@ function activeStudy() {
       progress(pair.answers.filter((k) => k !== -1).length, 3) + '，比较两种条件再解变式。',
       'go:pairs/' + sub + '/' + id,
       pair.when || pair.day * 86400000,
-      '继续对读'
+      '继续对读',
+      topics.has(id)
     )
   }
   for (const [id, b] of Object.entries(db.benches)) {
@@ -207,7 +223,8 @@ function activeStudy() {
       '仪器状态已保存。' + (b.rows.length ? '已有 ' + b.rows.length + ' 组记录。' : ''),
       'go:lab/experiment/' + id,
       b.touched,
-      '继续实验'
+      '继续实验',
+      scopeContains(code)
     )
   }
   return tasks.sort((a, b) => b.when - a.when)
@@ -216,7 +233,7 @@ function studyRows(list) {
   return list
     .map((a) =>
       btn(
-        `${pixelArt(a.art, 36)}<span><small>${esc(a.kind)}</small><b>${esc(a.name)}</b>
+        `${pixelArt(a.art, 36)}<span><small>${esc(a.kind)}${a.within ? '' : ' · 原范围的进度'}</small><b>${esc(a.name)}</b>
       <small>${esc(a.desc)}</small></span>${icon('right', 16)}`,
         a.act,
         'log-action'

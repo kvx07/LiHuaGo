@@ -10,7 +10,7 @@ const leafFailed = (l) => !!leafLog(l).tries && leafLog(l).pick !== l.task.key
 const leafDue = (l) => Number.isSafeInteger(leafLog(l).due) && leafLog(l).due <= today()
 function guidePracticeSet(sub = ss(), scope = currentScope(sub)) {
   const end = rangeEnd(sub, scope)
-  return guidePool(sub).filter((l) => l.through && l.through <= end)
+  return guidePool(sub).filter((l) => l.through && (oneChapter(scope) ? l.through === end : l.through <= end))
 }
 function guideLessonSet(id, extra = false) {
   return guideByLesson(id).filter((l) => (extra ? !l.through : !!l.through))

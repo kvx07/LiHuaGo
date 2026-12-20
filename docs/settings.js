@@ -39,7 +39,11 @@ handlers.settings = () => {
   const count = skills.filter((s) => !s.custom).length
   pop(
     '学习设置',
-    '<h3>本机进度</h3><p>学习记录保存在当前浏览器。清理站点数据或切换设备前，请先导出。恢复备份将替换本机记录。</p><div class="actions">' +
+    '<div class="settings-help">' +
+      btn(pixelArt('compass', 25) + '使用指南', 'tour', 'text') +
+      btn(icon('map', 17) + '学习范围', 'range', 'text') +
+      '</div>' +
+      '<h3>本机进度</h3><p>学习记录保存在当前浏览器。清理站点数据或切换设备前，请先导出。恢复备份将替换本机记录。</p><div class="actions">' +
       btn('导出进度', 'backup') +
       btn('恢复备份', 'restore') +
       '</div>' +

@@ -716,3 +716,112 @@ body.still .dock-sprite {
     display: none;
   }
 }
+.scope-style:not([hidden]) {
+  display: grid;
+  grid-template-columns: 1.25fr 1fr;
+  gap: 8px;
+  margin: -1px 0 16px;
+}
+.scope-style label {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  cursor: pointer;
+  border-radius: 7px;
+  padding: 9px 4px;
+  border: 1px solid var(--line);
+  font-size: 14px;
+  min-height: 45px;
+}
+.scope-style label:has(:checked) {
+  border-color: var(--accent);
+  color: var(--deep);
+  font-weight: 650;
+  background: #eef8f2;
+}
+.scope-style input {
+  width: 15px;
+  height: 15px;
+  accent-color: var(--accent);
+  margin: 0;
+}
+.scope-style label:has(:focus-visible) {
+  outline: 2px solid var(--orange);
+  outline-offset: 2px;
+}
+.scope-start {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  padding: 12px 15px;
+  margin: 5px 0 14px;
+  border-radius: 9px;
+  background: #f4f7f5;
+  gap: 5px;
+}
+.scope-start b {
+  font-size: 15px;
+  grid-column: 1 / -1;
+}
+.scope-start small,
+.scope-start span {
+  font-size: 13px;
+  color: var(--muted);
+}
+.scope-start span {
+  grid-column: 2;
+  grid-row: 1;
+  color: var(--accent);
+}
+@media (max-width: 415px) {
+  .diag .actions {
+    gap: 12px;
+  }
+  .diag .actions .btn {
+    padding-inline: 14px;
+  }
+  .scope-style {
+    gap: 5px;
+  }
+  .scope-style label {
+    font-size: 13px;
+    gap: 5px;
+  }
+  .diag-count {
+    font-size: 13px;
+  }
+}
+@media (max-width: 560px) {
+  .home .split > section > .rowhead:has(.choose-range) {
+    flex-wrap: wrap;
+    gap: 4px 10px;
+    margin-bottom: 10px;
+  }
+  .home .choose-range {
+    order: 3;
+    width: 100%;
+    max-width: none;
+    justify-content: flex-start;
+    min-height: 31px;
+    text-align: left;
+  }
+  .home .split > section > .rowhead .text:last-child {
+    margin-left: auto;
+  }
+  .home .split > section > .rowhead:has(.choose-range) h2 {
+    margin-right: auto;
+  }
+  .home .choose-range span {
+    font-size: 14px;
+  }
+}
+.range-matching small {
+  font-size: 14px;
+  flex: 1;
+  min-width: 120px;
+  line-height: 1.55;
+}
+.range-matching .text {
+  white-space: nowrap;
+  flex: none;
+}

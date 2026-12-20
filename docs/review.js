@@ -84,7 +84,10 @@ function upcomingPanel(queue) {
    ${btn('全部日程' + icon('right', 15), 'calendar', 'text')}</div>${dayBar(queue)}</section>`
 }
 function todayReview(queue) {
-  const run = currentRun()
+  const active = currentRun()
+  const ids = scopeTopics()
+  const run =
+    active && (!db.scope[ss()] || active.keys.every((k) => ids.has(questions[k]?.s.id))) ? active : null
   const { qs, lesson, exam, original, scenarios, leaves } = queue[0],
     wrong = subQuestions().filter(missed)
   const checks = pendingChecks().length
@@ -151,9 +154,11 @@ function todayReview(queue) {
     (scenarios.length && qs.length + original.length + recall) ||
     (leaves.length && queue[0].total > leaves.length)
       ? btn('查看到期任务', 'dayQueue:0', 'text')
-      : qs.length && recall
-        ? btn('另有 ' + recall + ' 项回忆', 'dayQueue:0', 'text')
-        : btn('如何排期', 'intervals', 'text')
+      : active && !run
+        ? btn('接着上次', 'go:log/' + ss(), 'text')
+        : qs.length && recall
+          ? btn('另有 ' + recall + ' 项回忆', 'dayQueue:0', 'text')
+          : btn('如何排期', 'intervals', 'text')
   return `<section class="revision-priority"><div class="priority-label">${pixelArt('calendar', 27)}今天　·　${dayStamp(today())}</div>
      <h2>${esc(name)}</h2><p>${esc(desc)}</p>
      <div class="actions">${call}${side}</div></section>`
@@ -172,7 +177,7 @@ handlers.calendar = () => {
   const days = weekQueue().filter((day) => day.total)
   pop(
     '全部日程',
-    `<p>今天包含逾期项。计划随作答更新，点开日期可查看具体内容。</p>` +
+    `<p>今天包含逾期项。调整范围后，之前学过的内容仍按原计划复习。点日期查看详情。</p>` +
       (days
         .map(({ d, qs, lesson, exam, original, scenarios, leaves, total }) =>
           btn(
@@ -199,7 +204,7 @@ handlers.dayQueue = (value) => {
   pop(
     `${dayStamp(today() + d)}　${weekDayLabel(d)}`,
     `<div class="day-detail">
-   ${!total ? '<p>这一天暂时没有安排。</p>' : `<p>${d ? '这是当前预计的任务。每次作答后，日程会跟着更新。' : '包含从前几天顺延的任务，分组完成即可。'}</p>`}
+   ${!total ? '<p>这一天暂时没有安排。</p>' : `<p>${d ? '这是当前预计的任务。每次作答后，日程会跟着更新。' : '包含逾期项和此前范围内的任务。可分组完成。'}</p>`}
    ${section('练习题', qs, (q) => q.s.name + (q.level === 4 ? ' · 迁移' : ''), 'due')}
    ${section('原卷选择题', original, (it) => examLabel(it), sheetAct('due-' + ss()))}
    ${section('综合变式', scenarios, (f) => f.title, scenarios.length ? casePath(scenarios[0]) : '')}
@@ -212,25 +217,24 @@ handlers.dayQueue = (value) => {
 
 function weakLinks() {
   const tasks = []
-  const quick = new Set(
-    pendingChecks()
-      .map((item) => item.s?.id)
-      .filter(Boolean)
-  )
-  for (const s of subSkills().filter((s) => !s.custom)) {
+  const base = rangeSkills()
+  const { checks, mistakes } = topicEvidence(base, ss(), currentScope())
+  for (const s of base) {
     const questions = [...s.qs, s.transfer].filter(Boolean)
     const recent = questions.filter((q) => missed(q) || stat(q).help)
     const count = recent.length
-    const probe = quick.has(s.id),
+    const item = mistakes.get(s.id),
+      probe = checks.get(s.id),
       concept = db.seen[s.id] === 1
-    if (!count && !probe && !concept) continue
+    if (!count && !probe && !concept && !item) continue
     const score =
       (recent.length ? Math.max(...recent.map((q) => priorityFor(q))) : 0) +
       examScore(s) / 4 +
       (probe ? 45 : 0) +
+      (item ? 52 : 0) +
       (concept ? 18 : 0) +
       10 * count
-    tasks.push({ score, s, recent, probe, concept })
+    tasks.push({ score, s, recent, probe, concept, item })
   }
   return tasks.sort((a, b) => b.score - a.score)
 }
@@ -240,9 +244,10 @@ function weakChapterPanel() {
   const list = short.length
     ? `<div class="surface issue-list">
    ${short
-     .map(({ s, recent, probe, concept }) => {
+     .map(({ s, recent, probe, concept, item }) => {
        const evidence = [
          recent.length && recent.length + ' 题需重做',
+         item && '真题待订正',
          probe && '判断易混',
          concept && '原理待回想',
        ]
@@ -260,7 +265,7 @@ function weakChapterPanel() {
   const useful = wrong
     ? btn('辨清 ' + wrong + ' 个判断' + icon('right', 16), 'go:errors/checks', 'text')
     : btn('去错题本' + icon('right', 16), 'go:errors', 'text')
-  return tasks.length || wrong
+  return tasks.length
     ? `<section class="target-links">
     <div class="rowhead"><h2>优先补练</h2>${useful}</div>${list}</section>`
     : ''
@@ -268,7 +273,7 @@ function weakChapterPanel() {
 handlers.targeted = (id) => {
   const task = weakLinks().find((t) => t.s.id === id)
   if (!task) return
-  const { s, recent, probe, concept } = task
+  const { s, recent, probe, concept, item } = task
   const reasons = [...new Set(recent.map((q) => stat(q).error).filter(Boolean))]
   pop(
     s.name,
@@ -276,6 +281,7 @@ handlers.targeted = (id) => {
   <p>${esc(s.lead)}</p>
   <div class="formula">${esc(s.rule)}</div>
   ${reasons.map((r) => `<p><b>${esc(r)}</b>　${esc(obstacleTips[r])}</p>`).join('')}
+  ${item ? btn('回看真题 · ' + esc(examLabel(item)) + icon('right', 15), itemAct(item), 'text') : ''}
   ${probe ? btn('重辨条件' + icon('right', 15), 'targetCheck:' + id, 'text') : ''}
   ${recent.map((q) => btn(`<div><b>${stages[q.level] || '迁移'}　·　${label(q)}</b><small>${missed(q) ? '待订正' : '用过提示'}</small></div><span>重做</span>${icon('right', 16)}`, 'retry:' + q.key, 'reportrow')).join('')}
   <div class="actions">${action(concept ? '回忆原理' : '重看讲解', 'go:lesson/' + s.id + (concept ? '/recall' : ''))}
@@ -289,7 +295,8 @@ handlers.retryTopic = (id) => {
 }
 handlers.targetCheck = (id) => {
   const list = pendingChecks()
-  const j = list.findIndex((item) => item.s?.id === id)
+  const entry = topicEvidence(rangeSkills(), ss(), currentScope()).checks.get(id)
+  const j = list.findIndex((item) => item.key === entry?.key)
   jump('errors/checks')
   if (j < 0) return
   resetNotebook()
@@ -301,25 +308,31 @@ handlers.targetCheck = (id) => {
 function chapterAtlas() {
   const chs = mainChapters(ss()),
     all = mainS()
-  const progress = chs.map((c) => {
-    const list = c.list.filter((s) => !s.custom)
-    const done = list.filter(complete).length
-    const stable = list.filter(mastered).length
-    const studied = list.some((s) => s.qs.some((q) => stat(q).attempts))
-    const cls =
-      stable === list.length ? 'verified' : done === list.length ? 'cleared' : studied ? 'started' : ''
-    const desc = `第 ${parseInt(c.code.slice(1))} 章 ${c.title} · 通过 ${done}/${list.length} 关，其中 ${stable} 关稳定`
-    return btn(
-      String(+c.code.slice(1)),
-      'atlas:' + c.code,
-      cls,
-      `aria-label="${esc(desc)}" title="${esc(desc)}"`
-    )
+  const focus = schoolFocus()
+  const progress = books[ss()].slice(0, -2).map(([title], i) => {
+    const group = chs.filter((c) => c.i === i)
+    const buttons = group.map((c) => {
+      const list = c.list.filter((s) => !s.custom)
+      const cleared = list.filter(complete).length
+      const stable = list.filter(mastered).length
+      const studied = list.some((s) => s.qs.some((q) => stat(q).attempts))
+      const cls =
+        stable === list.length ? 'verified' : cleared === list.length ? 'cleared' : studied ? 'started' : ''
+      const desc = `${title} 第 ${c.num} 章 ${c.title} · 通过 ${cleared}/${list.length} 关，其中 ${stable} 关稳定`
+      return btn(
+        String(c.num),
+        'atlas:' + c.code,
+        cls,
+        `aria-label="${esc(desc)}" title="${esc(desc)}"` + (c.code === focus ? ' aria-current="step"' : '')
+      )
+    })
+    return `<div class="atlas-volume"><b>${esc(title)}</b>
+     <div class="chapter-boxes" role="group" aria-label="${esc(title)}">${buttons.join('')}</div></div>`
   })
   return `<section class="mastery-atlas">${cardsHeader('主线掌握情况', 'courseInfo', '判定方法')}
   <div class="surface atlas-body"><div class="atlas-score">
     <span><b>${all.filter(complete).length}</b> / ${all.length} 关通过</span><span><b>${all.filter(mastered).length}</b> 关稳定</span>
-  </div><div class="chapter-boxes" aria-label="按教材先后查看章节">${progress.join('')}</div>
+  </div><div class="atlas-volumes">${progress.join('')}</div>
   <div class="atlas-legend">${[
     ['', '未练'],
     ['started', '已练'],
@@ -328,12 +341,12 @@ function chapterAtlas() {
   ]
     .map(([k, name]) => `<span><i class="${k}"></i>${name}</span>`)
     .join('')}</div>
-  <small>按教材章节顺序排列，点击数字查看。</small></div></section>`
+  <small>按教材章号排列。点章号查看每一关。</small></div></section>`
 }
 handlers.courseInfo = () =>
   pop(
     '主线掌握情况',
-    `<p>统计必修和选择性必修课程。数字是连续的章节编号，可点开看每一关。</p>
+    `<p>统计必修和选择性必修课程。数字与教材章号对应，点开可查看各关进度。</p>
   <div class="interval-rule"><h3>通过</h3><p>在理解、巩固、串联和深入四阶题中各自独立答对。用过提示的题需要重新独立完成。</p>
   <h3>稳定</h3><p>四阶通过，且在首次练习至少 7 天后独立通过新的迁移题。后续再做错，会回到待巩固状态。</p></div>`
   )
@@ -372,9 +385,8 @@ pages.review = () => {
    ${title('复习计划', '', `<div class="actions">${btn('范围 · ' + esc(rangeName(ss(), currentScope())) + icon('down', 14), 'range', 'text muted')}${btn(icon('time', 16) + '训练记录', 'report', 'btn')}</div>`)}
    <div class="surface revision-head">${todayReview(queue)}${upcomingPanel(queue)}</div>
    ${sheetDoor()}
-   ${caseDoor()}
-   <div class="revision-columns"><div>
-   <section class="paper-picker">${cardsHeader('自主组卷')}
+   <div class="revision-columns"><div>${weakChapterPanel()}
+   <section class="paper-picker">${cardsHeader('按进度组卷', 'go:log/' + ss() + '/daily', '今日短练')}
      <div class="surface">${Object.entries(modeInfo)
        .map(([k, [name, desc, sprite]]) =>
          btn(
@@ -385,8 +397,8 @@ pages.review = () => {
        )
        .join('')}</div></section>
     ${pathsPane()}</div>
-    <aside>${weakChapterPanel()}${recallPanel()}${guideReviewDoor()}${chapterAtlas()}</aside>
-   </div>`
+    <aside>${recallPanel()}${guideReviewDoor()}</aside>
+   </div>${chapterAtlas()}`
 }
 
 handlers.due = () => {

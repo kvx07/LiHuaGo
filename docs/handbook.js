@@ -510,15 +510,15 @@ function guideDoor(s) {
 }
 function guideReviewDoor() {
   const sub = ss(),
-    run = db.recitals[sub],
-    list = guidePool(),
+    run = db.recitals[sub]?.keys.every((k) => scopeContains(handbook[k]?.through)) ? db.recitals[sub] : null,
+    list = guidePracticeSet(),
     due = list.filter(leafDue).length
   return `<section class="guide-return">
       ${cardsHeader('知识手册', 'go:' + guideUrl(sub), '查知识点')}
       <div class="surface"><div>${pixelArt('book', 35)}
         <div><b>${run ? '继续手册自测' : due ? due + ' 条待回顾' : '合上讲解自测'}</b>
         <p>${run ? '上次已答 ' + run.picks.length + ' / ' + run.keys.length + ' 题' : due ? '做完再回看原理和易错条件。' : '从在学范围抽题，优先做薄弱考点。'}</p></div>
-      </div>${btn((run ? '继续' : due ? '开始回顾' : '抽测 ' + Math.min(8, guidePracticeSet().length) + ' 题') + icon('arrow', 15), run ? 'go:recite/' + sub : due ? 'guideDue' : 'guideScopeTest', 'btn')}</div>
+      </div>${btn((run ? '继续' : due ? '开始回顾' : '抽测 ' + Math.min(8, guidePracticeSet().length) + ' 题') + icon('arrow', 15), run ? 'go:recite/' + sub : due ? 'guideScopedDue' : 'guideScopeTest', 'btn')}</div>
     </section>`
 }
 function explainDiagram(l, box) {

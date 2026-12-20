@@ -844,3 +844,58 @@
     gap: 4px;
   }
 }
+.case-range,
+.case-points {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+.case-range {
+  justify-content: space-between;
+  margin: 0 0 14px;
+  color: var(--muted);
+}
+.case-range .text {
+  font-size: 14px;
+  text-align: left;
+}
+.case-range small {
+  flex: none;
+  font-size: 13px;
+}
+.case-tools {
+  margin-bottom: 9px;
+}
+.case-points {
+  flex-wrap: wrap;
+  margin: 0 0 17px;
+  gap: 4px 7px;
+  color: #879c94;
+}
+.case-points button {
+  font-size: 13px;
+  min-height: 27px;
+  padding: 0;
+  color: #23675e;
+  font-weight: 500;
+  text-align: left;
+}
+.case-points button:hover {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.case-card p {
+  margin-bottom: 8px;
+}
+@media (max-width: 380px) {
+  .case-range .text {
+    font-size: 13px;
+    gap: 5px;
+  }
+  .case-points {
+    margin-bottom: 9px;
+  }
+  .case-card p {
+    line-height: 1.68;
+  }
+}

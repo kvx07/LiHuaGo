@@ -88,7 +88,8 @@ function pickTrip(sub, scope) {
             ? 190
             : Math.min(150, (now - past.day) * 30)) +
       (s.qs.some(missed) ? 80 : 0) +
-      (db.focus[sub]?.includes(s.id) ? 55 : 0) +
+      (diagnosisOpen(s) ? 55 : 0) +
+      (scope === bySkill[s.id].code ? 105 : 0) +
       (recent ? -135 : 0) +
       examScore(s) +
       Math.random() * 45
@@ -116,8 +117,17 @@ function pickTrip(sub, scope) {
     day: now,
   }
 }
+function otherTrip(trip) {
+  return (
+    trip &&
+    db.scope[ss()] &&
+    trip.scope !== currentScope() &&
+    trip.items.some((item) => !scopeContains(bySkill[item.id].code))
+  )
+}
 function trekLabel() {
   const trip = db.treks[ss()]
+  if (otherTrip(trip)) return '原范围 · ' + trekCount(trip) + ' / ' + trip.items.length + ' 关'
   if (!trip) return '判断条件 · ' + Math.min(rangeSkills().length, 5) + ' 关'
   return trip.pos === trip.items.length
     ? '已点亮 · 查看回顾'
@@ -126,7 +136,7 @@ function trekLabel() {
 function tripQuestion(item) {
   return item.repair ? grounds[item.id] : changeTask(changes[item.id], item.i)
 }
-function trekSettings() {
+function trekSettings(useCurrent = false) {
   const sub = ss(),
     trip = db.treks[sub],
     previous = trip.scope
@@ -134,7 +144,7 @@ function trekSettings() {
   const scopes = [
     ...new Set([currentScope(), 'first', 'comp', 'main', previous, ...books[sub].map((_, i) => 'book' + i)]),
   ].filter((scope) => scope !== 'book0')
-  const old = previous === 'book0' ? 'first' : previous
+  const old = useCurrent ? currentScope() : previous === 'book0' ? 'first' : previous
   pop(
     '选择挑战范围',
     `<label class="field">这一次想练什么？<select id="trekPool">
@@ -159,7 +169,8 @@ function trekSettings() {
   }
   select.onchange()
 }
-handlers.trekSettings = trekSettings
+handlers.trekSettings = () => trekSettings()
+handlers.tripCurrent = () => trekSettings(true)
 handlers.newTrip = () => {
   const sub = ss()
   const scope =
@@ -234,6 +245,7 @@ pages.expedition = () => {
        <h1>${pixelArt('beacon', 35)}灯塔挑战</h1>
        ${btn(esc(area.name) + icon('down', 16), 'trekSettings', 'text choose-trek', 'aria-label="挑战范围，' + esc(area.name) + '"')}
        ${btn(icon('back', 16) + '学习台', 'go:home', 'text muted walk-back')}</div>
+       ${otherTrip(trip) ? '<div class="trip-note">这组挑战沿用之前的范围。可以继续，也可以按新的学习进度另开一组。' + btn('按当前范围选题' + icon('right', 15), 'tripCurrent', 'text') + '</div>' : ''}
        <div class="trek-layout">
         <div class="walk-panel surface">
           <div class="trail-scene"><canvas aria-hidden="true" id="walkView"></canvas>${islandMotion.control()}</div>

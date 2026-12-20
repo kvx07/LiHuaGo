@@ -1,16 +1,15 @@
 'use strict'
 // A statement of confidence is evidence about recall only. It never awards a scored exercise.
-const recallItems = () => [...papers.flatMap((p) => p.items), ...fieldExamples]
+const recallItems = () => Object.values(pastItems)
 function validRecall(memory) {
   if (memory === undefined) return true
-  const valid = new Set([...Object.keys(notes), ...recallItems().map((t) => t.key)])
   return (
     !!memory &&
     typeof memory === 'object' &&
     !Array.isArray(memory) &&
     Object.entries(memory).every(
       ([key, v]) =>
-        valid.has(key) &&
+        (Object.hasOwn(notes, key) || Object.hasOwn(pastItems, key)) &&
         v &&
         Number.isSafeInteger(v.day) &&
         Number.isSafeInteger(v.due) &&
@@ -42,40 +41,41 @@ function saveRecall(kind, key, value) {
   marks[key] = value
   save()
 }
+// Read only saved dates rather than scanning every paper on each render.
 function recallSchedule() {
-  const group = new Map()
-  for (const kind of ['lesson', 'exam']) {
-    for (const item of recallPool(kind)) {
-      const due = recallDate(kind, item.key || item.id)
-      if (!Number.isFinite(due)) continue
-      const day = Math.max(0, due - today())
-      if (!group.has(day)) group.set(day, { lesson: [], exam: [] })
-      group.get(day)[kind].push(item)
-    }
+  const group = new Map(),
+    day = today()
+  const entries = new Set([...Object.keys(db.memory), ...Object.keys(db.seen), ...Object.keys(db.examStudy)])
+  for (const key of entries) {
+    if (key[0] !== ss()) continue
+    const kind = Object.hasOwn(pastItems, key) ? 'exam' : 'lesson'
+    const item = kind === 'exam' ? pastItems[key] : notes[key] && bySkill[key]
+    if (!item) continue
+    const due = recallDate(kind, key)
+    if (!Number.isFinite(due)) continue
+    const d = Math.max(0, due - day)
+    if (!group.has(d)) group.set(d, { lesson: [], exam: [] })
+    group.get(d)[kind].push(item)
   }
   return group
 }
 function recallCount(kind) {
-  return recallPool(kind).filter((it) => recallDate(kind, it.key || it.id) <= today()).length
+  return recallSchedule().get(0)?.[kind].length || 0
 }
 function selectRecall(kind, scope = 'normal') {
   const exam = kind === 'exam',
     marked = recallMarks(kind)
-  let source =
-    route === 'exams' && exam
-      ? examView.mode === 'extra'
-        ? selectedExtras()
-        : selectedItems()
-      : recallPool(kind)
-  if (route === 'home' || route === 'review') {
-    const topics = new Set(rangeSkills().map((s) => s.id))
-    source = source.filter(
-      (it) => marked[it.key || it.id] || (exam ? it.ids.every((id) => topics.has(id)) : topics.has(it.id))
-    )
-  }
-  const when = (it) => recallDate(kind, it.key || it.id)
   const key = (it) => it.key || it.id
-  if (scope === 'due') source = source.filter((it) => when(it) <= today())
+  const when = (it) => recallDate(kind, key(it))
+  let source
+  if (scope === 'due') source = recallSchedule().get(0)?.[kind] || []
+  else if (route === 'exams' && exam) source = examView.mode === 'extra' ? selectedExtras() : selectedItems()
+  else {
+    const topics = scopeTopics()
+    source = exam
+      ? recallPool(kind).filter((it) => visibleExam(it, topics))
+      : rangeSkills().filter((s) => notes[s.id])
+  }
   const rank = (it) => {
     if (marked[key(it)] === 1) return 300
     if (when(it) <= today()) return 220 + Math.min(today() - when(it), 60)
@@ -201,6 +201,8 @@ handlers.quickRate = (value) => {
   showQuick()
 }
 function recallPanel() {
+  const todayDue = recallSchedule().get(0),
+    topics = scopeTopics()
   return `<section class="recall-shortcuts">
    ${cardsHeader('快速回忆')}
    <div class="surface">
@@ -209,7 +211,9 @@ function recallPanel() {
      ['exam', '真题起手式', 'pencil'],
    ]
      .map(([k, name, sprite]) => {
-       const count = recallCount(k)
+       const count =
+         todayDue?.[k].filter((it) => (k === 'exam' ? visibleExam(it, topics) : topics.has(it.id))).length ||
+         0
        return btn(
          `${pixelArt(sprite, 30)}<span>${name}<small>${count ? count + ' 项到期' : '口述或写下第一步'}</small></span>${icon('right', 16)}`,
          'sprint:' + k,
@@ -217,6 +221,6 @@ function recallPanel() {
        )
      })
      .join('')}
-   <p>每组最多 5 题。优先复习到期项，其余从当前范围和学过的内容中选。</p></div>
+   <p>每组最多 5 题。只选当前范围，优先复习到期项。</p></div>
  </section>`
 }

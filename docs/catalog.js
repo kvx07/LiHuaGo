@@ -4,9 +4,17 @@ pages.course = (code) => {
   const ch = chapters[code],
     sub = ss(),
     isDeep = ch?.sub === sub
-  if (courseState.sub !== sub || isDeep) {
+  if (courseState.sub !== sub || isDeep || code === 'current' || code === 'all') {
     const first = isDeep ? ch : recommended()[0].ch
-    courseState = { sub, book: first.i, only: false, search: '', code: first.code, map: courseState.map }
+    const preferred = !isDeep && (code === 'current' || (code !== 'all' && oneChapter(currentScope())))
+    courseState = {
+      sub,
+      book: preferred ? -2 : first.i,
+      only: false,
+      search: '',
+      code: first.code,
+      map: courseState.map,
+    }
   }
   const st = courseState
   const list = subSkills().filter((s) => !s.custom)
@@ -22,7 +30,7 @@ pages.course = (code) => {
     ) +
     '<div class="tools"><label class="search">' +
     icon('search') +
-    '<input id="search" type="search" placeholder="搜索所有册次、章节、模型或关键词" aria-label="搜索课程"></label>' +
+    '<input id="search" type="search" placeholder="搜全部课程、模型或关键词" aria-label="搜索课程"></label>' +
     '<label class="toggle"><input id="only" type="checkbox">只看主攻</label>' +
     '<div class="view-toggles" aria-label="课程视图"><button type="button" data-act="catalogView:map">' +
     icon('map', 16) +
@@ -30,6 +38,7 @@ pages.course = (code) => {
     icon('list', 16) +
     '目录</button></div></div>' +
     '<div class="catalog"><aside><div id="books"></div><label class="mobile-book"><select id="bookPick" aria-label="选择册次">' +
+    '<option value="-2">在学范围</option>' +
     books[sub].map(([b], i) => '<option value="' + i + '">' + esc(b) + '</option>').join('') +
     '<option value="-1">全部册次</option></select></label></aside><section class="lands"><div id="bookHeader"></div><div id="bookMap" class="archipelago" role="group" aria-label="选择章节"></div><div id="units"></div></section></div>'
   $('search').value = st.search
@@ -51,7 +60,7 @@ function unitMarkup(ch, list, isOpen, asPanel = false) {
     pixelArt(ch.code, 38) +
     '<div>' +
     '<small>' +
-    (courseState.search || courseState.book === -1 ? esc(ch.book) + ' · ' : '') +
+    (courseState.search || courseState.book < 0 ? esc(ch.book) + ' · ' : '') +
     '第 ' +
     ch.num +
     ' 章</small><strong>' +
@@ -135,14 +144,33 @@ function catalog() {
   chartRoutes.clear()
   const st = courseState
   const terms = st.search.split(/\s+/).filter(Boolean)
-  const results = Object.values(chapters)
-    .filter((ch) => ch.sub === ss() && (st.search || st.book < 0 || ch.i === st.book))
+  const viewing = st.book === -2 && !terms.length
+  const allowed = schoolChapters()
+  const chapterList = viewing
+    ? allowed
+    : Object.values(chapters).filter(
+        (ch) => ch.sub === ss() && (st.search || st.book < 0 || ch.i === st.book)
+      )
+  const plan = lessonPlan()
+  const rank = new Map(plan.map(({ s }, i) => [s, i]))
+  const order = (a, b) =>
+    viewing ? rank.get(a) - rank.get(b) : foundations(a).depth - foundations(b).depth || byFocus(a, b)
+  const results = chapterList
     .map((ch) => [
       ch,
-      ch.list.filter((s) => (!st.only || s.priority === 1) && matchesCourse(s, terms)).sort(byFocus),
+      ch.list
+        .filter((s) => (!viewing || !s.custom) && (!st.only || s.priority === 1) && matchesCourse(s, terms))
+        .sort(order),
     ])
-    .filter((a) => a[1].length)
+    .filter(([, list]) => list.length)
+  const currentBtn = btn(
+    `<div>在学范围<small>${plan.filter((t) => t.finished).length} / ${plan.length} 关</small></div>${icon('right', 14)}`,
+    'book:-2',
+    'book' + (viewing ? ' active' : ''),
+    `aria-pressed="${viewing}"`
+  )
   $('books').innerHTML =
+    currentBtn +
     books[ss()]
       .map(([b], i) => {
         const list = subSkills().filter((s) => s.ch.i === i)
@@ -165,11 +193,15 @@ function catalog() {
     btn(
       '全部册次' + icon('right', 14),
       'book:-1',
-      'book' + (st.book < 0 && !st.search ? ' active' : ''),
-      'aria-pressed="' + (st.book < 0 && !st.search) + '"'
+      'book' + (st.book === -1 && !st.search ? ' active' : ''),
+      'aria-pressed="' + (st.book === -1 && !st.search) + '"'
     )
   $('bookPick').value = st.search ? '-1' : String(st.book)
-  const map = st.map && st.book >= 0 && !st.search && results.length > 0
+  const map =
+    st.map &&
+    (st.book >= 0 || (viewing && results.length > 1 && results.length <= 5)) &&
+    !st.search &&
+    results.length > 0
   document
     .querySelectorAll('.view-toggles button')
     .forEach((b, i) => b.setAttribute('aria-pressed', String(i === 0 ? map : !map)))
@@ -188,7 +220,13 @@ function catalog() {
       ) +
       btn('清除搜索', 'clearSearch', 'text') +
       '</div>'
-    : ''
+    : viewing
+      ? '<div class="matching flex between range-matching"><small>在学范围 · ' +
+        esc(rangeName(ss(), currentScope())) +
+        '</small>' +
+        btn(icon('settings', 15) + '调整', 'range', 'text') +
+        '</div>'
+      : ''
   if (!results.length) {
     $('units').innerHTML = blank(
       '没有匹配的考点',
@@ -212,7 +250,7 @@ function catalog() {
   const show = (i, update = true) => {
     const [ch, list] = results[i]
     st.code = ch.code
-    if (update) history.replaceState(null, '', '#/course/' + ch.code)
+    if (update && !viewing) history.replaceState(null, '', '#/course/' + ch.code)
     $('units').innerHTML = unitMarkup(ch, list, true, true)
   }
   show(chosen, false)
@@ -220,7 +258,7 @@ function catalog() {
     $('bookMap'),
     results.map(([ch, list]) => ({ name: ch.title, code: ch.code, done: list.every(complete) })),
     chosen,
-    st.book + (ss() === 'C' ? 3 : 0),
+    Math.max(st.book, 0) + (ss() === 'C' ? 3 : 0),
     show
   )
 }
@@ -228,10 +266,14 @@ handlers.book = (i) => {
   const st = courseState
   st.book = +i
   st.search = ''
-  st.code = null
+  st.code = st.book === -2 ? recommended()[0].code : null
   $('search').value = ''
   catalog()
-  history.replaceState(null, '', '#/course' + (st.map && st.code ? '/' + st.code : ''))
+  history.replaceState(
+    null,
+    '',
+    '#/course' + (st.book === -2 ? '/current' : st.map && st.code ? '/' + st.code : '')
+  )
 }
 handlers.clearSearch = () => {
   $('search').value = courseState.search = ''
@@ -248,7 +290,8 @@ handlers.catalogView = (k) => {
       st.book = chapters[st.code]?.i ?? 0
       $('search').value = st.search = ''
     }
-    if (st.book < 0) st.book = chapters[st.code]?.i ?? 0
+    if (st.book === -1 || (st.book === -2 && (schoolChapters().length < 2 || schoolChapters().length > 5)))
+      st.book = chapters[st.code]?.i ?? 0
   }
   catalog()
 }

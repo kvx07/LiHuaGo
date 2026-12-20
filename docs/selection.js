@@ -4,22 +4,29 @@ const modeInfo = {
   one: ['一轮复习', '同一考点先做基础题，再做进阶题。对照两题，找出仍能使用原方法的条件。', 'book'],
   two: ['二轮复习', '混排跨章和深入题，限时独立作答。交卷前可改答案，交卷后再核对纸笔题。', 'flag'],
 }
-function priorityFor(q, focus = 'balance') {
+function weakTopic(s, evidence) {
+  return (
+    s.qs.some((q) => missed(q) || stat(q).help) ||
+    (s.transfer && (missed(s.transfer) || stat(s.transfer).help)) ||
+    db.seen[s.id] === 1 ||
+    !!db.probes[s.id]?.weak ||
+    evidence.checks.has(s.id) ||
+    evidence.mistakes.has(s.id)
+  )
+}
+function priorityFor(q, focus = 'balance', evidence, focusCode = null) {
   const a = stat(q),
     s = q.s
-  const wrong = missed(q),
-    postponed = due(q),
-    isTransfer = q.level === 4 && !a.attempts
-  const obstacle = wrong ? 130 : a.help ? 75 : 0
-  const overdue = postponed ? 48 + Math.min(32, Math.max(0, today() - (a.due ?? firstSeen(s) + 7))) : 0
-  const evidence =
-    (db.probes[s.id]?.weak ? 20 : 0) +
-    (db.seen[s.id] === 1 ? 12 : 0) +
-    (db.focus[ss()]?.includes(s.id) && !complete(s) ? 10 : 0)
-  const fresh = !a.attempts ? (focus === 'fresh' ? 160 : 17) : a.day === today() && won(q) ? -20 : 0
+  const obstacle = missed(q) ? 155 : a.help ? 105 : 0
+  const overdue = due(q) ? 52 + Math.min(32, Math.max(0, today() - (a.due ?? firstSeen(s) + 7))) : 0
+  const related = evidence?.checks.has(s.id) || evidence?.mistakes.has(s.id) || db.probes[s.id]?.weak ? 52 : 0
+  const recall = db.seen[s.id] === 1 ? 38 : 0
+  const placement = diagnosisOpen(s) ? 24 : 0
+  const fresh = !a.attempts ? (focus === 'fresh' ? 580 : 17) : a.day === today() && won(q) ? -52 : 0
   const exam = (focus === 'key' ? 0.84 : 0.32) * examScore(s)
-  const base = obstacle + overdue + evidence + fresh + exam + (isTransfer && postponed ? 42 : 0)
-  return base
+  const classroom = s.code === focusCode ? 48 : 0
+  const transfer = q.level === 4 && !a.attempts && due(q) ? 42 : 0
+  return obstacle + overdue + Math.max(related, recall, placement) + fresh + exam + transfer + classroom
 }
 function smart(qs, n, focus = 'balance') {
   const list = shuffle(qs).sort((a, b) => priorityFor(b, focus) - priorityFor(a, focus))
@@ -36,16 +43,8 @@ function smart(qs, n, focus = 'balance') {
 function selectionPool(k, chs, focus = 'balance') {
   const all = chs.flatMap((c) => c.list).filter((s) => !s.custom)
   const list = all.filter((s) => focus !== 'key' || s.priority === 1)
-  const filtered =
-    focus === 'weak'
-      ? list.filter(
-          (s) =>
-            s.qs.some((q) => missed(q) || stat(q).help) ||
-            (s.transfer && (missed(s.transfer) || stat(s.transfer).help)) ||
-            db.seen[s.id] === 1 ||
-            db.probes[s.id]?.weak
-        )
-      : list
+  const evidence = focus === 'weak' ? topicEvidence(all) : null
+  const filtered = focus === 'weak' ? list.filter((s) => weakTopic(s, evidence)) : list
   const pool = filtered.flatMap((s) => s.qs)
   if (k === 'stage') return pool.filter((q) => q.level <= 2)
   if (k === 'one') return pool
@@ -53,14 +52,26 @@ function selectionPool(k, chs, focus = 'balance') {
   const transfer = filtered.map((s) => s.transfer).filter((q) => q && firstSeen(q.s) + 7 <= today())
   return [...pool.filter((q) => q.level >= 2), ...transfer]
 }
-function buildSelection(k, pool, limit, focus = 'balance', avoid = new Set()) {
+function buildSelection(k, pool, limit, focus = 'balance', avoid = new Set(), focusCode = null) {
   if (!pool.length) return []
   const count = Math.min(pool.length, limit)
-  const priority = new Map(
-    shuffle(pool).map((q) => [q, priorityFor(q, focus) + Math.random() * 6 - (avoid.has(q.key) ? 36 : 0)])
-  )
-  const top = (a, b) => priority.get(b) - priority.get(a)
   const unique = [...new Set(pool.map((q) => q.s))]
+  const evidence = topicEvidence(unique)
+  // The preview remains stable when the student changes time or feedback
+  // options. Only an explicit request for another set displaces old items.
+  const priorities = new Map(
+    unique.map((s) => {
+      const introductory = k !== 'two' && focus !== 'key' && !s.qs.some((q) => stat(q).attempts)
+      return [s, introductory ? 33 * foundations(s).depth : 0]
+    })
+  )
+  const priority = new Map(
+    pool.map((q) => [
+      q,
+      priorityFor(q, focus, evidence, focusCode) - priorities.get(q.s) - (avoid.has(q.key) ? 2000 : 0),
+    ])
+  )
+  const top = (a, b) => priority.get(b) - priority.get(a) || a.level - b.level || a.key.localeCompare(b.key)
   if (k === 'one') {
     // Pair foundations and applications of the same idea. If there is only one model,
     // form its second non-overlapping pair before leaving any spaces empty.
@@ -115,7 +126,14 @@ function buildSelection(k, pool, limit, focus = 'balance', avoid = new Set()) {
     add(byBook, next.s.ch.i)
     add(byType, next.type)
   }
-  return k === 'two' ? shuffle(result) : result
+  return k === 'two'
+    ? result
+        .filter((_, i) => i % 3 === 0)
+        .concat(
+          result.filter((_, i) => i % 3 === 2),
+          result.filter((_, i) => i % 3 === 1)
+        )
+    : result
 }
 const courseChapters = () => Object.values(chapters).filter((ch) => ch.sub === ss())
 function plannedChapters() {
@@ -126,10 +144,7 @@ function plannedChapters() {
       $('chapterChoice').querySelectorAll('[data-select-chapter]:checked'),
       (el) => chapters[el.value]
     )
-  if (scope === 'current') {
-    const last = rangeEnd(ss(), currentScope())
-    return available.filter((c) => c.code <= last)
-  }
+  if (scope === 'current') return schoolChapters()
   if (scope === 'main') return mainChapters(ss())
   if (scope === 'comp') return available.filter((c) => c.book.startsWith('必修'))
   const code = $('pickChapter')?.value
@@ -164,7 +179,7 @@ function selectionHome() {
       : ''
 }
 let previewPlan
-function selectionSummary(k, qs) {
+function selectionSummary(k, qs, pool, focus, changes) {
   if (!qs.length)
     return `<p role="status">${!plannedChapters().length ? '请至少勾选一章。' : '所选范围内没有匹配的考点。试试按薄弱与考频组卷。'}</p>`
   const models = new Set(qs.map((q) => q.s.id))
@@ -179,11 +194,35 @@ function selectionSummary(k, qs) {
       : k === 'two'
         ? '作答时隐藏考点，退出后继续计时，超时仍可完成。'
         : '交卷模式可在作答时标记和改答。'
-  if (qs.length < +$('quantity').value) note = '已选入范围内全部可用题。' + note
+  if (qs.length === pool.length) note = '已用上范围内全部符合条件的题。' + note
+  const unique = [...new Set(pool.map((q) => q.s))]
+  const evidence = topicEvidence(unique)
+  const weak = new Set(qs.filter((q) => weakTopic(q.s, evidence)).map((q) => q.s)).size
+  const fresh = qs.filter((q) => !stat(q).attempts).length
+  const guide = {
+    balance: '优先选错题、用过提示的题和到期题。初学先巩固基础，再兼顾考频与章节覆盖。',
+    weak: '只选近期仍有错题、依赖提示、判断易混或原理没想起来的考点。',
+    key: '只选本科样本卷综合排序前约三分之一的主攻考点。',
+    fresh: '优先选未做过的题。题量不足时，补入学过的内容。',
+  }[focus]
+  const info = [weak && '薄弱考点 ' + weak + ' 个', fresh && '未做过 ' + fresh + ' 题'].filter(Boolean)
+  const topics =
+    k === 'two'
+      ? ''
+      : Array.from(models)
+          .map((id) => {
+            const s = bySkill[id]
+            return '<li>' + esc(s.name) + '<small>' + qs.filter((q) => q.s === s).length + ' 题</small></li>'
+          })
+          .join('')
   return `<div class="selection-head"><b>${qs.length} 题　·　${chapterCount} 章　·　${models.size} 个考点</b>
-    ${btn(icon('repeat', 15) + '换一组', 'reshuffle:' + k, 'text')}</div>
+    ${pool.length > qs.length ? btn(icon('repeat', 15) + '换一组', 'reshuffle:' + k, 'text') : ''}</div>
     <p class="selection-types">${types.map((group) => `${label(group[0])} ${group.length}`).join('　')}${need ? '　需补练 ' + need : ''}</p>
-    <p class="muted">${esc(note)}</p>`
+    <p class="muted">${changes ? '已更换 ' + changes + ' 题。' : ''}${esc(note)}</p>
+    <details class="selection-why"><summary>${k === 'two' ? '查看选题依据' : '查看考点与选题依据'}${icon('down', 15)}</summary>
+      <p>${esc(guide)}${info.length ? info.join('，') + '。' : ''}</p>
+      ${topics ? '<ul>' + topics + '</ul>' : ''}
+    </details>`
 }
 function planSelection(mode, replace = false) {
   const ch = plannedChapters()
@@ -191,11 +230,12 @@ function planSelection(mode, replace = false) {
   const focus = $('intent').value
   const pool = selectionPool(mode, ch, focus)
   const last = replace ? previewPlan.qs : []
-  const qs = buildSelection(mode, pool, +$('quantity').value, focus, new Set(last.map((q) => q.key)))
-  if (replace && qs.length > 1 && qs.every((q, i) => q === last[i]))
-    qs.push(...qs.splice(0, mode === 'one' ? 2 : 1))
+  const prior = new Set(last.map((q) => q.key))
+  const focusCode = $('scope').value === 'current' ? schoolFocus() : null
+  const qs = buildSelection(mode, pool, +$('quantity').value, focus, prior, focusCode)
+  const changes = replace ? qs.filter((q) => !prior.has(q.key)).length : 0
   previewPlan = { mode, sub: ss(), qs }
-  $('count').innerHTML = selectionSummary(mode, qs)
+  $('count').innerHTML = selectionSummary(mode, qs, pool, focus, changes)
   for (const b of $('planActions').querySelectorAll('button')) b.disabled = !qs.length
 }
 handlers.reshuffle = (mode) => planSelection(mode, true)
@@ -213,7 +253,7 @@ handlers.config = (k) => {
     name,
     `<div class="paper-config">
     <p>${esc(desc)}</p>
-    <label class="field">复习范围<select id="scope">${opts.map(([v, b]) => `<option value="${v}" ${v === (k === 'stage' ? 'current' : 'main') ? 'selected' : ''}>${esc(b)}</option>`).join('')}</select></label>
+    <label class="field">复习范围<select id="scope">${opts.map(([v, b]) => `<option value="${v}" ${v === 'current' ? 'selected' : ''}>${esc(b)}</option>`).join('')}</select></label>
     <div id="chapterChoice"></div>
     <label class="field">优先练什么<select id="intent">
       <option value="balance">按薄弱与考频</option>

@@ -851,32 +851,50 @@ const firstSoundings = {
   },
 }
 const firstTrail = {
-  P: 'P01-2 P02-2 P03-2 P04-1',
-  C: 'C01-2 C02-3 C03-1 C04-2',
+  P: 'P01-1 P01-2 P02-1 P03-1',
+  C: 'C01-1 C01-2 C01-4 C02-3',
 }
 function mainChapters(sub) {
   return Object.values(chapters).filter((ch) => ch.sub === sub && ch.i < books[sub].length - 2)
 }
+// Persist the choice on the run as well as the subject. Old backups using
+// 'first', 'comp', 'main' or just a chapter code retain their old boundary.
+const oneChapter = (scope) => typeof scope === 'string' && scope.startsWith('only-')
 function validScope(sub, scope) {
-  return (
-    ['P', 'C'].includes(sub) &&
-    typeof scope === 'string' &&
-    (['first', 'comp', 'main'].includes(scope) || mainChapters(sub).some((ch) => ch.code === scope))
-  )
+  if (!['P', 'C'].includes(sub) || typeof scope !== 'string') return false
+  if (['first', 'comp', 'main'].includes(scope)) return true
+  const code = oneChapter(scope) ? scope.slice(5) : scope
+  return mainChapters(sub).some((ch) => ch.code === code)
 }
 function rangeEnd(sub, scope) {
   const all = mainChapters(sub)
   if (scope === 'main') return all.at(-1).code
   if (scope === 'comp') return all.filter((ch) => ch.book.startsWith('必修')).at(-1).code
   if (scope === 'first' || !validScope(sub, scope)) return all.filter((ch) => ch.i === 0).at(-1).code
-  return scope
+  return oneChapter(scope) ? scope.slice(5) : scope
+}
+function scopeContains(code, sub = ss(), scope = currentScope(sub)) {
+  if (!code || code[0] !== sub) return false
+  const end = rangeEnd(sub, scope)
+  return oneChapter(scope) ? code === end : code <= end
+}
+function schoolChapters(sub = ss(), scope = currentScope(sub)) {
+  const end = rangeEnd(sub, scope)
+  return mainChapters(sub).filter((ch) => (oneChapter(scope) ? ch.code === end : ch.code <= end))
 }
 function rangeName(sub, scope) {
   if (scope === 'main') return '必修与选择性必修'
   if (scope === 'comp') return '全部必修'
   if (scope === 'first') return '必修第一册'
   const ch = chapters[rangeEnd(sub, scope)]
-  return '至「' + ch.title + '」'
+  return (oneChapter(scope) ? '仅' : '至') + '「' + ch.title + '」'
+}
+function schoolFocus(sub = ss(), scope = currentScope(sub)) {
+  const code = rangeEnd(sub, scope)
+  return oneChapter(scope) || scope === code ? code : null
+}
+function scopeTopics(sub = ss(), scope = currentScope(sub)) {
+  return new Set(rangeSkills(sub, scope).map((s) => s.id))
 }
 function currentScope(sub = ss()) {
   const scope = db.scope?.[sub]
@@ -893,9 +911,8 @@ function currentScope(sub = ss()) {
   return 'main'
 }
 function rangeSkills(sub = ss(), scope = currentScope(sub)) {
-  const through = rangeEnd(sub, scope)
-  return skills
-    .filter((s) => s.sub === sub && mainline(s) && s.code <= through)
+  return schoolChapters(sub, scope)
+    .flatMap((ch) => ch.list.filter((s) => !s.custom))
     .sort((a, b) => a.id.localeCompare(b.id))
 }
 function diagnosticQuestions(sub, scope) {
@@ -914,7 +931,7 @@ function diagnosticQuestions(sub, scope) {
     const s = q.s
     const typePenalty = (result.length % 2 === 0 ? 'pick' : 'number') === q.type ? 0 : 12
     const repeat = last?.keys.includes(q.key) ? 36 : stat(q).attempts ? 8 : 0
-    const recent = !result.length && s.code === pool.at(-1).code ? 90 : 0
+    const recent = s.code === pool.at(-1).code && result.length < (schoolFocus(sub, scope) ? 2 : 1) ? 265 : 0
     return (
       500 * count(s.id) +
       135 * count(group(s)) +
@@ -940,135 +957,112 @@ function scopeSelect(sub, scope) {
   const choices = [
     ['first', '必修第一册'],
     ['comp', '全部必修'],
-    ['main', '必修 + 选择性必修'],
+    ['main', '必修与选择性必修'],
   ]
+  const selected = oneChapter(scope) ? rangeEnd(sub, scope) : scope
   const option = ([key, label]) =>
-    '<option value="' + key + '" ' + (scope === key ? 'selected' : '') + '>' + esc(label) + '</option>'
+    `<option value="${key}"${key === selected ? ' selected' : ''}>${esc(label)}</option>`
   const exact = books[sub]
     .slice(0, -2)
     .map(
-      ([book], i) =>
-        '<optgroup label="' +
-        esc(book) +
-        ' · 学至">' +
-        mainChapters(sub)
-          .filter((ch) => ch.i === i)
-          .map((ch) => option([ch.code, '至第 ' + ch.num + ' 章 · ' + ch.title]))
-          .join('') +
-        '</optgroup>'
+      ([book], i) => `<optgroup label="${esc(book)}">
+      ${mainChapters(sub)
+        .filter((ch) => ch.i === i)
+        .map((ch) => option([ch.code, '第 ' + ch.num + ' 章 · ' + ch.title]))
+        .join('')}</optgroup>`
     )
     .join('')
-  return (
-    '<label class="field">已经学到哪里？<select id="diagScope" data-sub="' +
-    sub +
-    '">' +
-    choices.map(option).join('') +
-    exact +
-    '</select></label><div id="rangePreview" aria-live="polite"></div>'
-  )
+  return `<label class="field">学校学到哪里了？<select id="diagScope" data-sub="${sub}">
+      <optgroup label="按教材范围">${choices.map(option).join('')}</optgroup>${exact}</select></label>
+      <div class="scope-style" id="scopeStyle" hidden role="group" aria-label="选题范围">
+       <label><input type="radio" name="scopeMode" value="through" ${!oneChapter(scope) ? 'checked' : ''}>从第一章到这里</label>
+       <label><input type="radio" name="scopeMode" value="only" ${oneChapter(scope) ? 'checked' : ''}>只练本章</label>
+      </div>
+      <div id="rangePreview" aria-live="polite"></div>`
 }
-function scopeDialog(isTest, sub) {
-  const scope = currentScope(sub)
+function chosenScope() {
+  const selected = $('diagScope').value
+  return chapters[selected] && $('scopeStyle').querySelector('input:checked')?.value === 'only'
+    ? 'only-' + selected
+    : selected
+}
+function scopeDialog(isTest, sub, draft = {}) {
+  const scope = draft[sub] || currentScope(sub)
   const last = db.reports.find((r) => r.mode === 'diagnostic' && r.sub === sub)
   pop(
     isTest ? '入岛诊断' : '调整学习范围',
-    '<div class="diagintro">' +
-      pixelArt(isTest ? 'compass' : 'map', 56) +
-      '<div><b>' +
-      (isTest ? '六道短题，选出你的第一关' : '让推荐跟上学校进度') +
-      '</b><p>' +
-      (isTest
-        ? '独立作答，暂时不会可以跳过。结果只用来安排练习。'
-        : '学习路线和推荐关卡会同步更新。所有课程仍可自由进入。') +
-      '</p></div></div>' +
-      (isTest
-        ? '<div class="diag-sub">' +
-          ['P', 'C']
-            .map((k) =>
-              btn(
-                pixelArt(k === 'P' ? 'P26' : 'flask', 27) + subjects[k],
-                'diagSub:' + k,
-                '',
-                'aria-pressed="' + (sub === k) + '"'
-              )
-            )
-            .join('') +
-          '</div>'
-        : '') +
-      scopeSelect(sub, scope) +
-      '<div class="actions">' +
-      (isTest
-        ? action('开始诊断', 'diagnose') + btn('直接选关', 'skipDiag', 'text')
-        : action('保存范围', 'saveScope') + btn('重新诊断', 'openDiag', 'text')) +
-      '</div>' +
-      (last && sub === ss()
-        ? '<div class="lastdiag">' +
-          btn(
-            '上次诊断 · 独立完成 ' +
-              last.keys.filter((k) => last.results[k].ok).length +
-              ' / ' +
-              last.keys.length +
-              icon('right', 15),
-            'go:result/' + last.date,
-            'text'
-          ) +
-          '</div>'
-        : '')
+    `<div class="diagintro">${pixelArt(isTest ? 'compass' : 'map', 51)}
+        <div><b>${isTest ? '用 6 道短题找准第一关' : '让推荐跟上学校进度'}</b>
+        <p>${isTest ? '不限时，不熟悉可以跳过。做完会告诉你先补哪一步。' : '调整后会更新学习路线、今日短练和组卷默认范围。原有记录和复习日程都会保留。'}</p></div>
+       </div>
+       ${isTest ? `<div class="diag-sub">${['P', 'C'].map((k) => btn(pixelArt(k === 'P' ? 'P26' : 'flask', 27) + subjects[k], 'diagSub:' + k, '', `aria-pressed="${sub === k}"`)).join('')}</div>` : ''}
+       ${scopeSelect(sub, scope)}
+       <div class="actions">${
+         isTest
+           ? action('开始诊断', 'diagnose') + btn('直接选关', 'skipDiag', 'text')
+           : action('保存范围', 'saveScope') + btn('按此范围诊断', 'openDiag', 'text')
+       }
+       </div>
+       ${last && sub === ss() ? `<div class="lastdiag">${btn('上次诊断 · 独立完成 ' + last.keys.filter((k) => last.results[k].ok).length + ' / ' + last.keys.length + icon('right', 15), 'go:result/' + last.date, 'text')}</div>` : ''}`
   )
   $('modal').classList.add('diag')
+  $('diagScope').scopeDraft = draft
   function update() {
-    const chosen = $('diagScope').value
-    const end = chapters[rangeEnd(sub, chosen)]
-    const qs = diagnosticQuestions(sub, chosen)
+    const chosen = chosenScope()
+    draft[sub] = chosen
+    const end = chapters[rangeEnd(sub, chosen)],
+      exact = schoolFocus(sub, chosen)
+    $('scopeStyle').hidden = !exact
+    const list = rangeSkills(sub, chosen)
+    const n = list.filter(complete).length
+    const info = oneChapter(chosen)
+      ? '本次只选这一章'
+      : exact
+        ? '优先练本章，也会复习前面的内容'
+        : '从第一章到「' + end.title + '」'
+    const qs = isTest ? diagnosticQuestions(sub, chosen) : []
     const pick = qs.filter((q) => q.type === 'pick').length
-    const arr = rangeSkills(sub, chosen)
-    $('rangePreview').innerHTML =
-      '<div class="diagpath">' +
-      pixelArt(end.code, 34) +
-      '<div><b>' +
-      esc(subjects[sub] + ' · ' + end.book) +
-      '</b><small>从第一章到「' +
-      esc(end.title) +
-      '」，共 ' +
-      arr.length +
-      ' 关</small></div></div>' +
-      (isTest
-        ? '<div class="diag-count">' +
-          icon('sheet', 15) +
-          [pick ? pick + ' 道选择' : '', qs.length > pick ? qs.length - pick + ' 道填空' : '']
-            .filter(Boolean)
-            .join('，') +
-          '　·　不限时</div>'
-        : '')
+    const label = isTest
+      ? [pick ? `${pick} 道选择` : '', qs.length > pick ? `${qs.length - pick} 道填空` : '']
+          .filter(Boolean)
+          .join('，')
+      : `共 ${list.length} 关，已通过 ${n} 关`
+    const target = isTest ? null : lessonPlan(sub, chosen)[0]
+    const intro =
+      target && !complete(target.s)
+        ? `<div class="scope-start"><small>第一关建议</small><b>${esc(target.s.name)}</b><span>${esc(target.badge)}</span></div>`
+        : ''
+    $('rangePreview').innerHTML = `<div class="diagpath">${pixelArt(end.code, 40)}
+         <div><b>${esc(exact ? end.title : subjects[sub] + ' · ' + rangeName(sub, chosen))}</b>
+         <small>${esc(info)}</small></div></div>
+         ${intro}<div class="diag-count">${icon(isTest ? 'sheet' : 'flag', 16)}${label}${isTest ? ' · 覆盖 ' + new Set(qs.map((q) => q.s.id)).size + ' 个考点' : ''}</div>`
   }
   $('diagScope').onchange = update
+  $('scopeStyle').onchange = update
   update()
 }
 handlers.diag = () => scopeDialog(true, ss())
 handlers.diagSub = (sub) => {
-  if (sub !== $('diagScope').dataset.sub) scopeDialog(true, sub)
+  if (sub !== $('diagScope').dataset.sub) scopeDialog(true, sub, $('diagScope').scopeDraft)
 }
-handlers.openDiag = () => {
-  const val = $('diagScope').value
-  scopeDialog(true, ss())
-  $('diagScope').value = val
-  $('diagScope').onchange()
-}
+handlers.openDiag = () => scopeDialog(true, ss(), { [ss()]: chosenScope() })
 handlers.range = () => scopeDialog(false, ss())
 handlers.saveScope = () => {
-  db.scope[ss()] = $('diagScope').value
+  db.scope[ss()] = chosenScope()
+  courseState.sub = null
   save()
   render(false)
   toast('已按所选范围更新推荐')
 }
 handlers.skipDiag = () => {
   db.subject = $('diagScope').dataset.sub
-  db.scope[ss()] = $('diagScope').value
+  db.scope[ss()] = chosenScope()
+  courseState.sub = null
   save()
   jump('course')
 }
 handlers.diagnose = () => {
-  const scope = $('diagScope').value,
+  const scope = chosenScope(),
     sub = $('diagScope').dataset.sub
   if (sub !== ss()) {
     db.subject = sub
@@ -1090,45 +1084,14 @@ function hasStudied(sub = ss()) {
     Object.keys(db.seen).some((id) => id[0] === sub)
   )
 }
-function priorityReason(s) {
-  if (mastered(s)) return '已通过一周后的迁移题'
-  if (complete(s)) return '四阶已通过'
-  if (db.focus[ss()]?.includes(s.id)) return '诊断建议补练'
-  if (s.qs.some(missed)) return '有题待订正'
-  if (s.qs.some((q) => stat(q).attempts)) return '上次未过关'
-  if (!hasStudied()) return '起步推荐'
-  if (s.ch === bySkill[db.last[ss()]]?.ch) return '接着上一章练'
-  if (s.priority === 1) return '主攻考点'
-  return '基础考点'
-}
-function recommended() {
-  const list = rangeSkills()
-  const last = bySkill[db.last[ss()]]
-  const focused = db.focus[ss()] || []
-  const trail = firstTrail[ss()].split(' ')
-  const early = currentScope() === 'first' && !db.focus[ss()]?.length
-  function weight(s) {
-    if (complete(s)) return mastered(s) ? -2000 : -1000
-    if (focused.includes(s.id)) return 1000
-    if (s.qs.some(missed)) return 800
-    if (s === last) return 700
-    if (last?.ch === s.ch) return 500
-    if (early && trail.includes(s.id)) return 400 - 10 * trail.indexOf(s.id)
-    if (s.qs.some((q) => stat(q).attempts)) return 300
-    return 0
-  }
-  return list.sort((a, b) => weight(b) - weight(a) || byFocus(a, b))
-}
-function routePreview() {
-  const recs = recommended()
-  const remaining = recs.filter((s) => !complete(s))
-  return (remaining.length ? remaining : recs).slice(0, 4)
-}
+
 function diagnosticBrief(r) {
   const bad = r.keys.filter((k) => !r.results[k].ok)
   const skipped = bad.filter((k) => r.results[k].skip).length
-  const focus = [...new Set(bad.map((k) => questions[k].s))].sort(byFocus)
-  const first = focus[0] || recommended().find((s) => !complete(s))
+  const focus = new Set(bad.map((k) => questions[k].s))
+  const plan = lessonPlan(r.sub || ss(), r.scope || currentScope())
+  const first =
+    plan.find((entry) => focus.has(entry.s) && !entry.finished)?.s || plan.find((entry) => !entry.finished)?.s
   const bits = ['pick', 'number']
     .map((type) => {
       const qs = r.keys.filter((k) => questions[k].type === type)
@@ -1163,7 +1126,7 @@ function diagnosticBrief(r) {
       ? '<div class="first-stop">' +
         pixelArt(first.code, 48) +
         '<div><small>' +
-        (focus.length ? '先补这一关' : '下一关建议') +
+        (focus.has(first) ? '先补这一关' : '下一关建议') +
         '</small><h2>' +
         esc(first.name) +
         '</h2><p>' +
@@ -1175,6 +1138,340 @@ function diagnosticBrief(r) {
         '</div>'
       : action('去复习', 'go:review')) +
     '</section>'
+  )
+}
+;
+// route-planner.js
+'use strict'
+// A later model borrows a method taught earlier. These edges guide an
+// introduction within a chapter; they never lock content or cross a boundary.
+const lessonBefore = Object.freeze({
+  'P01-2': 'P01-1',
+  'P02-2': 'P02-1',
+  'P02-3': 'P02-1',
+  'P03-3': 'P03-1',
+  'P04-2': 'P04-1',
+  'P04-3': 'P04-1',
+  'P04-4': 'P04-2',
+  'P05-2': 'P05-1',
+  'P05-3': 'P05-2',
+  'P06-2': 'P06-1',
+  'P07-2': 'P07-1',
+  'P08-3': 'P08-2',
+  'P08-4': 'P08-2',
+  'P09-3': 'P09-2',
+  'P10-2': 'P10-1',
+  'P10-3': 'P10-1',
+  'P11-3': 'P11-2',
+  'P12-3': 'P12-2',
+  'P14-2': 'P14-1',
+  'P14-3': 'P14-2',
+  'P15-2': 'P15-1',
+  'P16-2': 'P16-1',
+  'P16-3': 'P16-1',
+  'P18-3': 'P18-2',
+  'P19-2': 'P19-1',
+  'P19-3': 'P19-1',
+  'P20-2': 'P20-1',
+  'P21-2': 'P21-1',
+  'P22-2': 'P22-1',
+  'P24-2': 'P24-1',
+  'P25-2': 'P25-1',
+  'P27-2': 'P27-1',
+  'C01-2': 'C01-1',
+  'C01-3': 'C01-2',
+  'C02-4': 'C02-3',
+  'C02-5': 'C02-3',
+  'C03-2': 'C03-1',
+  'C04-2': 'C04-1',
+  'C04-3': 'C04-2',
+  'C05-3': 'C05-2',
+  'C07-2': 'C07-1',
+  'C07-3': 'C07-2',
+  'C09-2': 'C09-1',
+  'C09-3': 'C09-1',
+  'C10-2': 'C10-1',
+  'C10-3': 'C10-2',
+  'C10-4': 'C10-2',
+  'C11-2': 'C11-1',
+  'C11-3': 'C11-2',
+  'C11-4': 'C11-3',
+  'C11-5': 'C11-1',
+  'C12-2': 'C12-1',
+  'C12-3': 'C12-1',
+  'C12-4': 'C12-1',
+  'C13-2': 'C13-1',
+  'C14-3': 'C14-1',
+  'C15-2': 'C15-1',
+  'C15-3': 'C15-2',
+  'C15-4': 'C15-2',
+  'C15-5': 'C15-1',
+  'C16-2': 'C16-1',
+  'C17-2': 'C17-1',
+  'C17-3': 'C17-1',
+  'C18-2': 'C18-1',
+  'C18-3': 'C18-2',
+  'C18-4': 'C18-2',
+  'C18-5': 'C18-4',
+  'C20-2': 'C20-1',
+})
+function diagnosisOpen(s) {
+  return s.qs.some((q) => stat(q).mode === 'diagnostic' && (missed(q) || stat(q).help))
+}
+function visibleExam(it, ids) {
+  return it.ids.length > 0 && it.ids.every((id) => ids.has(id))
+}
+function foundations(s) {
+  let parent = bySkill[lessonBefore[s.id]],
+    depth = 0,
+    first
+  while (parent && !parent.qs.slice(0, 2).every(won)) {
+    first = parent
+    depth++
+    parent = bySkill[lessonBefore[parent.id]]
+  }
+  return { depth, first }
+}
+function topicEvidence(list, sub = ss(), scope) {
+  const ids = new Set(list.map((s) => s.id))
+  const checks = new Map()
+  if (sub === ss())
+    for (const entry of pendingChecks()) {
+      if (!entry.s || !ids.has(entry.s.id)) continue
+      if (scope && entry.leaf && !scopeContains(entry.leaf.through, sub, scope)) continue
+      const old = checks.get(entry.s.id)
+      if (!old || old.day < entry.day) checks.set(entry.s.id, entry)
+    }
+  // A composite question is evidence about the main method only. Do not mark
+  // all the secondary tags as failed, or recommend an out-of-scope paper.
+  const mistakes = new Map()
+  for (const item of originalErrors(sub))
+    if (visibleExam(item, ids) && !mistakes.has(item.ids[0])) mistakes.set(item.ids[0], item)
+  return { checks, mistakes }
+}
+function lessonPlan(sub = ss(), scope = currentScope(sub)) {
+  const list = rangeSkills(sub, scope)
+  const ids = new Set(list.map((s) => s.id))
+  const selected = schoolFocus(sub, scope)
+  const { checks, mistakes } = topicEvidence(list, sub, scope)
+  const last = bySkill[db.last[sub]]
+  const trail = firstTrail[sub].split(' ')
+  const start =
+    scope === 'first' &&
+    !list.some((s) => s.qs.some((q) => stat(q).attempts)) &&
+    !checks.size &&
+    !mistakes.size
+  const now = today()
+  const entries = list.map((s) => {
+    const direct = s.code === selected
+    const finished = complete(s)
+    const { first: related, depth } = foundations(s)
+    const needs = !!related && !done(s)
+    const tried = s.qs.filter((q) => stat(q).attempts)
+    const missedHere = tried.filter((q) => !won(q) && missed(q) && stat(q).mode !== 'diagnostic')
+    const recall = tried.filter((q) => !won(q) && stat(q).help)
+    const diagnosis = diagnosisOpen(s)
+    const group = checks.get(s.id)
+    const test = mistakes.get(s.id)
+    const dueCount = tried.filter(due).length
+    const activity = tried.some((q) => stat(q).mode !== 'diagnostic')
+    const when = Math.max(-1, ...tried.map((q) => stat(q).day))
+    const rank = topicStats[s.id]
+    const model = (tier, badge, detail, extra = {}) => ({
+      s,
+      tier,
+      badge,
+      detail,
+      direct,
+      finished,
+      diagnosis,
+      group,
+      test,
+      rank,
+      when,
+      dueCount,
+      needs: needs ? related : null,
+      steps: needs ? depth : 0,
+      ...extra,
+    })
+    if (finished)
+      return mastered(s)
+        ? model(21, '迁移题已通过', '隔周换一个情境，你仍能独立解答。')
+        : model(20, '本关已通过', '四道分阶题已独立答对，可以按日程巩固。')
+    if (missedHere.length) {
+      const target = missedHere
+        .slice()
+        .sort((a, b) => Number(due(b)) - Number(due(a)) || a.level - b.level)[0]
+      const note = stat(target).error
+      const count = missedHere.length
+      return model(
+        due(target) ? 0 : 1,
+        due(target) ? '错题已到期' : '订正错题',
+        `本关还有 ${count} 道错题。${note ? '你上次标记了「' + note + '」。' : ''}先试着独立重做第 ${target.level + 1} 题。`,
+        { target }
+      )
+    }
+    if (recall.length)
+      return model(
+        2,
+        '试着不用提示',
+        `第 ${recall[0].level + 1} 题上次用过提示。合上解析，自己从题目条件推到第一步。`,
+        { target: recall[0] }
+      )
+    if (diagnosis) {
+      const target = s.qs.find((q) => stat(q).mode === 'diagnostic' && !won(q))
+      return model(
+        3,
+        '诊断建议补练',
+        `入岛诊断中，你${stat(target).obstacle?.skip ? '跳过了' : '没有答对'}这道题。${needs ? '可以先看「' + related.name + '」。' : '从题图找出题目给的条件，再试一次。'}`,
+        { target }
+      )
+    }
+    if (group)
+      return model(4, '再辨易错条件', `你在「${group.kind}」中有一个判断需要复核。先找出结论成立的条件。`)
+    if (test)
+      return model(
+        4,
+        '从真题补基础',
+        `你做错的${examLabel(test)}主要考查这一模型。学完后回到原题，检验能否独立作答。`
+      )
+    if (db.seen[s.id] === 1)
+      return model(5, '再想一次原理', '你上次选择了再回忆。先试着说出公式的适用条件，再看例题。')
+    if (activity && s === last && (!selected || direct))
+      return model(
+        6,
+        '继续本关',
+        `已独立完成 ${done(s)} 道。接下来试一试第 ${s.qs.findIndex((q) => !won(q)) + 1} 题。`
+      )
+    if (direct) {
+      if (needs)
+        return model(9, '本章进阶', `这一关会用到「${related.name}」的知识。可以先做那一关的基础题。`)
+      if (activity) return model(7, '继续本章', `这一关已独立完成 ${done(s)} 道。可以接着练余下的题。`)
+      return model(
+        8,
+        '跟上课堂进度',
+        `你选了「${s.ch.title}」。${rank?.hits ? '在本章可以先学的内容中，优先安排高考常考的解法。' : '先用基础题理解这一章的概念。'}`
+      )
+    }
+    if (activity) return model(10, '继续练习', `本关已独立完成 ${done(s)} 道。先做没通过的题，检查解题步骤。`)
+    if (start && trail.includes(s.id))
+      return model(11, '入门路线', '先练基础判断和读图，再逐步过渡到计算题。', { order: trail.indexOf(s.id) })
+    if (!needs && last?.ch === s.ch && ids.has(last.id) && s !== last)
+      return model(12, '同章巩固', `你刚练过同一章的「${last.name}」。换一个问题试试。`)
+    if (needs) return model(14, '进阶应用', `先看「${related.name}」会更容易理解这一关。`)
+    return model(
+      13,
+      s.priority === 1 ? '高考常考' : '打好基础',
+      rank?.hits
+        ? '在可选的基础关中，综合参考近五年样本卷的出现次数、分值和题目难度。'
+        : '从本章的概念和基本方法开始。'
+    )
+  })
+  entries.sort(
+    (a, b) =>
+      a.tier - b.tier ||
+      Number(b.direct) - Number(a.direct) ||
+      (a.order ?? 0) - (b.order ?? 0) ||
+      b.dueCount - a.dueCount ||
+      a.steps - b.steps ||
+      b.when - a.when ||
+      byFocus(a.s, b.s) ||
+      a.s.id.localeCompare(b.s.id)
+  )
+  // Keep space for a new class beside older errors so a change of progress
+  // has an immediate visible effect even with a long correction list.
+  if (selected) {
+    const idx = entries.findIndex((e) => e.direct && !e.finished)
+    if (idx > 1) entries.splice(1, 0, ...entries.splice(idx, 1))
+  }
+  return entries
+}
+function recommended() {
+  return lessonPlan().map((row) => row.s)
+}
+function routePreview(plan = lessonPlan()) {
+  const remaining = plan.filter((row) => !row.finished)
+  return (remaining.length ? remaining : plan).slice(0, 4).map((row) => row.s)
+}
+function whyLesson(id) {
+  const tip = lessonPlan().find((row) => row.s.id === id)
+  if (!tip) return
+  const { rank, s } = tip
+  const sample = rank?.hits
+    ? `
+     <div class="model-stat">
+       <b>${rank.hits} / ${rank.total} 份</b>
+       <span>近五年样本卷涉及本考点，主考点平均每卷 ${rank.average.toFixed(1)} 分</span>
+       <progress value="${rank.hits}" max="${rank.total}" aria-label="出现此考点的样本卷比例"></progress>
+     </div>
+     <details class="route-notes">
+       <summary>考频怎样影响顺序？${icon('down', 15)}</summary>
+       <p>先看你选的章节、最近的错题和用过的提示。学习情况相近时，再比较真题数据。综合题只把分值计入主考点，其他相关考点只计出现次数。</p>
+       <p>样本中出现的比例占 50 分，每卷平均分值占 35 分（平均 8 分及以上得满分），容易上手的程度占 15 分。这个指标只用于安排练习顺序。</p>
+       ${btn('查看对应试卷' + icon('right', 15), 'go:exams/' + ss() + '/' + s.id, 'text')}
+     </details>`
+    : ''
+  pop(
+    '为什么推荐这一关',
+    `<div class="plan-why">
+     <div class="why-heading">${pixelArt(s.code, 41)}<div><small>${esc(tip.badge)} · ${done(s)} / 4 已通过</small><h3>${esc(s.name)}</h3></div></div>
+     <p>${esc(tip.detail)}</p>
+     ${tip.needs ? btn(icon('book', 16) + '先看「' + esc(tip.needs.name) + '」', 'go:lesson/' + tip.needs.id, 'text') : ''}
+     ${sample}
+     <div class="why-range">
+       <small>学习范围</small>
+       ${btn(esc(rangeName(ss(), currentScope())) + icon('down', 15), 'range', 'text')}
+     </div>
+     <div class="actions">${action('看讲解', 'go:lesson/' + s.id)}${btn(tip.target ? '重做这题' : '做题', tip.target ? 'retry:' + tip.target.key : 'learn:' + s.id, 'btn')}</div>
+     </div>`
+  )
+}
+handlers.routeWhy = whyLesson
+// A route chooser, available without a forced walkthrough or additional storage.
+handlers.tour = () => {
+  const sub = ss(),
+    studied = hasStudied(),
+    remaining = correctionCount(),
+    target = lessonPlan()[0]
+  const paths = [
+    ['map', '跟着学校学新课', '选教材和章节。只复习这一章时，勾选“只练本章”。', 'range'],
+    [
+      'compass',
+      studied ? '检查还有哪一步没懂' : '不知道从哪一关开始',
+      '做 6 道诊断题。没学过的可以跳过，结果不换算成考试分数。',
+      'diag',
+    ],
+    [
+      'pencil',
+      studied ? '想用几分钟巩固' : '想先学一个例题',
+      studied
+        ? '今日短练可以选 3、6 或 10 题，优先复习到期内容。'
+        : '从「' + target.s.name + '」开始。先看图，再自己推一遍，最后做题。',
+      studied ? 'go:log/' + sub + '/daily' : 'go:lesson/' + target.s.id,
+    ],
+    ['calendar', '周测前做一组题', '按已学范围组卷。可以逐题核对，也可以整卷做完再看解析。', 'config:stage'],
+    remaining
+      ? [
+          'idea',
+          '弄懂上次的错题',
+          '还有 ' + remaining + ' 项待订正。先找出看漏的条件，再独立重做。',
+          'corrections',
+        ]
+      : [
+          'book',
+          '想查一个知识点',
+          '到知识手册搜关键词，读完讲解后合上页面试答一道题。',
+          'go:handbook/' + sub,
+        ],
+  ]
+  pop(
+    '今天想学什么？',
+    `<div class="guide-start">
+       <div class="guide-range">${waymark('home', 23)}
+       <span>${subjects[sub]} · ${esc(rangeName(sub, currentScope()))}</span></div>
+       ${paths.map(([sprite, title, desc, act]) => btn(`${pixelArt(sprite, 36)}<span><b>${esc(title)}</b><small>${esc(desc)}</small></span>${icon('right', 16)}`, act, 'guide-choice')).join('')}
+       <p>进度按学科保存在这个浏览器。换设备前，请先到学习设置导出进度。</p>
+       </div>`
   )
 }
 ;
@@ -1565,8 +1862,18 @@ function activeStudy() {
     trip = db.treks[sub],
     r = db.recitals[sub],
     tasks = []
-  const offer = (art, kind, name, desc, act, when, button = '继续') => {
-    tasks.push({ art, kind, name, desc, act, when: Number.isSafeInteger(when) ? when : 0, button })
+  const topics = scopeTopics(sub)
+  const offer = (art, kind, name, desc, act, when, button = '继续', fits = true) => {
+    tasks.push({
+      art,
+      kind,
+      name,
+      desc,
+      act,
+      when: Number.isSafeInteger(when) ? when : 0,
+      button,
+      within: !db.scope[sub] || fits,
+    })
   }
   const progress = (n, m) => '已作答 ' + n + ' / ' + m + ' 题'
   if (run) {
@@ -1584,7 +1891,8 @@ function activeStudy() {
           : progress(n, run.keys.length) + '，已保留答案和草稿。',
       'resume',
       run.touched || run.start,
-      mark ? '继续自评' : done ? '回到答题页' : '继续训练'
+      mark ? '继续自评' : done ? '回到答题页' : '继续训练',
+      run.keys.every((k) => topics.has(questions[k]?.s.id))
     )
   }
   if (r)
@@ -1595,7 +1903,8 @@ function activeStudy() {
       progress(r.picks.length, r.keys.length) + '，上次的选项顺序和演算已保留。',
       'go:recite/' + sub,
       r.when || r.start,
-      '继续自测'
+      '继续自测',
+      r.keys.every((k) => scopeContains(handbook[k]?.through))
     )
   for (const d of currentSheets()) {
     const n = countSheet(d)
@@ -1607,7 +1916,8 @@ function activeStudy() {
       progress(n.answered, d.keys.length) + '，标记 ' + n.marks + ' 题。交卷后再核对答案。',
       sheetAct(d.id),
       d.stamp,
-      '继续作答'
+      '继续作答',
+      d.keys.every((k) => pastItems[k] && visibleExam(pastItems[k], topics))
     )
   }
   for (const [id, d] of Object.entries(db.cases)) {
@@ -1620,7 +1930,8 @@ function activeStudy() {
         caseProgress(f) + '　·　' + caseSteps[d.pos],
         casePath(f),
         d.when,
-        d.status === 'mark' ? '继续自评' : '接着解题'
+        d.status === 'mark' ? '继续自评' : '接着解题',
+        caseInScope(links[f.i])
       )
   }
   if (
@@ -1636,7 +1947,8 @@ function activeStudy() {
       `已点亮 ${trekCount(trip)} / ${trip.items.length} 盏。`,
       'go:expedition/' + sub,
       trip.when || trip.day * 86400000,
-      '继续挑战'
+      '继续挑战',
+      trip.items.every((item) => topics.has(item.id))
     )
   for (const [id, pair] of Object.entries(db.pairs)) {
     if (id[0] !== sub || pair.answers[2] !== -1 || pair.answers.every((k) => k === -1)) continue
@@ -1647,7 +1959,8 @@ function activeStudy() {
       progress(pair.answers.filter((k) => k !== -1).length, 3) + '，比较两种条件再解变式。',
       'go:pairs/' + sub + '/' + id,
       pair.when || pair.day * 86400000,
-      '继续对读'
+      '继续对读',
+      topics.has(id)
     )
   }
   for (const [id, b] of Object.entries(db.benches)) {
@@ -1661,7 +1974,8 @@ function activeStudy() {
       '仪器状态已保存。' + (b.rows.length ? '已有 ' + b.rows.length + ' 组记录。' : ''),
       'go:lab/experiment/' + id,
       b.touched,
-      '继续实验'
+      '继续实验',
+      scopeContains(code)
     )
   }
   return tasks.sort((a, b) => b.when - a.when)
@@ -1670,7 +1984,7 @@ function studyRows(list) {
   return list
     .map((a) =>
       btn(
-        `${pixelArt(a.art, 36)}<span><small>${esc(a.kind)}</small><b>${esc(a.name)}</b>
+        `${pixelArt(a.art, 36)}<span><small>${esc(a.kind)}${a.within ? '' : ' · 原范围的进度'}</small><b>${esc(a.name)}</b>
       <small>${esc(a.desc)}</small></span>${icon('right', 16)}`,
         a.act,
         'log-action'
@@ -1698,65 +2012,70 @@ handlers.corrections = () => {
 // chosen chapter. A transfer question stays hidden until at least a week later.
 function dailyPractice(limit = 6) {
   const now = today(),
-    pool = recommended(),
-    weak = new Set()
-  for (const it of originalErrors()) for (const id of it.ids) weak.add(id)
-  for (const item of pendingChecks()) if (item.s) weak.add(item.s.id)
-  const options = [],
-    stages = ['理解', '巩固', '串联', '深入', '延迟迁移']
-  pool.forEach((s, index) => {
+    plan = lessonPlan(),
+    options = []
+  const only = oneChapter(currentScope())
+  const names = [...stages, '隔周换题']
+  // Order by what happened, then spread the short set across topics.
+  // Within a group the same lesson order shown on the home map breaks ties.
+  for (const [index, row] of plan.entries()) {
+    const { s } = row
     const bundle = s.qs.slice()
     if (s.transfer && firstSeen(s) + 7 <= now) bundle.push(s.transfer)
     const first = s.qs.findIndex((q) => !won(q))
     for (const q of bundle) {
       const status = stat(q)
-      const transfer = !status.attempts && q === s.transfer
-      const overdue = due(q)
-      let reason, score
-      if (overdue) {
-        reason = transfer ? '一周后迁移' : missed(q) ? '到期错题' : status.help ? '去掉提示' : '到期回顾'
-        score = 5000 + (transfer ? 300 : missed(q) ? 450 : status.help ? 200 : 0)
+      const fresh = !status.attempts
+      const transfer = fresh && q === s.transfer
+      const add = (tier, reason, order = 0) =>
+        options.push({ q, tier, reason, index, order, stage: names[q.level] })
+      if (won(q) && status.day === now) continue
+      if (due(q)) {
+        const when = status.due ?? firstSeen(s) + 7
+        if (missed(q)) add(0, '错题已到期', when)
+        else if (status.help) add(0, '去掉提示再做', when)
+        else if (transfer) add(1, '隔周换题', when)
+        else add(2, '到期回顾', when)
       } else if (missed(q) || status.help) {
-        reason = missed(q) ? '错题订正' : '去掉提示'
-        score = 3800
-      } else if (!status.attempts && q.level < 4) {
-        if (q.level > first + 1 || (q.level === 3 && first < 3)) continue
-        const diagnosis = db.focus[ss()]?.includes(s.id)
-        reason = weak.has(s.id)
-          ? '易错点再练'
-          : diagnosis
-            ? '诊断建议'
+        if (status.mode === 'diagnostic') add(4, '诊断建议')
+        else add(3, missed(q) ? '错题订正' : '去掉提示再做')
+      } else if (fresh && q.level < 4) {
+        if (first < 0 || q.level > first + 1 || (q.level === 3 && first < 3)) continue
+        const reason =
+          row.group || row.test
+            ? '易错点再练'
             : done(s)
-              ? '继续进阶'
-              : s.priority === 1
-                ? '主攻考点'
-                : '基础练习'
-        score =
-          (weak.has(s.id) ? 3100 : diagnosis ? 2900 : done(s) ? 2600 : 2300) - (q.level > first ? 550 : 0)
-      } else if (status.day !== now && won(q)) {
-        score = 600 - Math.min(90, status.due - now)
-        reason = '提前巩固'
-      } else continue
-      options.push({
-        q,
-        score: score + priorityFor(q) + Math.max(0, 80 - index * 4),
-        reason,
-        stage: stages[q.level],
-      })
+              ? '继续练习'
+              : row.direct
+                ? '跟上课堂进度'
+                : row.tier >= 7
+                  ? row.badge
+                  : '巩固基础'
+        // Both basics of a prerequisite come before an unseen dependent
+        // topic when the learner has explicitly selected a single chapter.
+        const delay = only ? row.steps * 2 : 0
+        add(5 + (q.level === first ? 0 : 1) + delay, reason)
+      } else if (won(q) && status.day !== now) add(90, '提前巩固', status.due || Infinity)
     }
-  })
-  const picked = [],
-    seen = new Map()
-  const merit = (item) => item.score - 310 * (seen.get(item.q.s.id) || 0)
-  while (options.length && picked.length < limit) {
-    options.sort((a, b) => merit(b) - merit(a))
-    const item = options.shift()
-    if (picked.length && item.reason === '提前巩固' && picked[0].reason !== '提前巩固') break
-    picked.push(item)
-    const id = item.q.s.id
-    seen.set(id, (seen.get(id) || 0) + 1)
   }
-  return picked
+  const result = [],
+    used = new Map()
+  const uses = (item) => used.get(item.q.s.id) || 0
+  while (options.length && result.length < limit) {
+    options.sort(
+      (a, b) =>
+        a.tier - b.tier ||
+        uses(a) - uses(b) ||
+        a.order - b.order ||
+        a.index - b.index ||
+        a.q.level - b.q.level
+    )
+    const next = options.shift()
+    if (next.tier === 90 && result.length && result[0].tier !== 90) break
+    result.push(next)
+    used.set(next.q.s.id, uses(next) + 1)
+  }
+  return result
 }
 const dailyLimits = [3, 6, 10]
 function dailyForm() {
@@ -1953,9 +2272,9 @@ pages.log = (s, d) => {
 ;
 // home.js
 'use strict'
-function hero(s) {
+function hero(s, tip, tasks) {
   const sub = ss(),
-    run = activeStudy()[0],
+    run = tasks.find((a) => a.within),
     first = !hasStudied() && !run
   const finished = !run && complete(s)
   const heading = run
@@ -1967,27 +2286,36 @@ function hero(s) {
       : finished
         ? '这一程已通过'
         : s.name
-  const overline = run
-    ? '接着上次 · ' + run.kind
-    : first
-      ? '初次入岛'
-      : finished
-        ? '进度达成'
-        : priorityReason(s)
+  const overline = run ? '接着上次 · ' + run.kind : first ? '初次入岛' : finished ? '进度达成' : tip.badge
   const desc = run
     ? run.desc
     : first
       ? '先做 6 道短题，按学校进度找出最值得练的考点。'
       : finished
         ? '已独立完成当前范围的四阶训练。回顾旧题，或扩大范围尝试新关卡。'
-        : s.lead
+        : tip.target
+          ? tip.detail
+          : s.lead
   const buttons = run
     ? action(run.button, run.act) + btn(icon('list') + '全部记录', 'go:log/' + sub, 'text')
     : first
       ? action('入岛诊断', 'diag') + btn(icon('map') + '自己选关', 'go:course', 'text')
       : finished
         ? action('查看复习', 'go:review') + btn(icon('settings') + '调整范围', 'range', 'text')
-        : action('开始闯关', 'learn:' + s.id) + btn(icon('book') + '看讲解', 'go:lesson/' + s.id, 'text')
+        : tip.target
+          ? action(tip.diagnosis && tip.tier === 3 ? '重做诊断题' : '独立重做', 'retry:' + tip.target.key) +
+            btn(icon('book') + '看讲解', 'go:lesson/' + s.id, 'text')
+          : tip.group
+            ? action('辨清条件', 'targetCheck:' + s.id) +
+              btn(icon('book') + '看讲解', 'go:lesson/' + s.id, 'text')
+            : tip.test
+              ? action('再做这道真题', itemAct(tip.test)) +
+                btn(icon('book') + '看讲解', 'go:lesson/' + s.id, 'text')
+              : !done(s) && !db.seen[s.id]
+                ? action('看图学这一关', 'go:lesson/' + s.id) +
+                  btn(icon('play') + '直接闯关', 'learn:' + s.id, 'text')
+                : action('开始闯关', 'learn:' + s.id) +
+                  btn(icon('book') + '看讲解', 'go:lesson/' + s.id, 'text')
   return (
     '<section class="hero"><canvas id="coast" aria-hidden="true"></canvas><div class="story">' +
     '<div class="eyebrow"><span class="signal"></span>' +
@@ -2008,8 +2336,7 @@ function hero(s) {
     '</section>'
   )
 }
-function mapCard(s, i) {
-  const a = topicStats[s.id]
+function mapCard(s, i, tip) {
   return (
     '<div class="destination"><div class="dest-heading"><span class="order">' +
     String(i + 1).padStart(2, '0') +
@@ -2020,10 +2347,14 @@ function mapCard(s, i) {
     '</div><p>' +
     esc(s.lead) +
     '</p>' +
-    '<div class="dest-foot"><small>' +
-    esc(priorityReason(s)) +
-    (a?.hits ? '　·　' + a.hits + ' / ' + a.total + ' 份样本卷涉及' : '') +
-    '</small><div class="actions">' +
+    '<div class="dest-foot">' +
+    btn(
+      icon('target', 16) + esc(tip.badge) + icon('right', 15),
+      'routeWhy:' + s.id,
+      'text route-why',
+      'aria-label="为什么推荐' + esc(s.name) + '"'
+    ) +
+    '<div class="actions">' +
     btn('看讲解' + icon('book', 16), 'go:lesson/' + s.id, 'text') +
     btn('闯关' + icon('arrow', 16), 'learn:' + s.id, 'btn') +
     '</div></div></div>'
@@ -2048,22 +2379,24 @@ function activityWeek(rows) {
     })
     .join('')}</div></div>`
 }
-function homeLog() {
+function homeLog(tasks) {
   const sub = ss()
   const wrong = correctionCount(),
     dueCount = weekQueue()[0].total
-  const rowData = activitySummary(sub)
+  const rowData = activitySummary(sub),
+    activeRecital = tasks.find((d) => d.within && d.act === 'go:recite/' + sub),
+    guideCount = guidePracticeSet().filter(leafDue).length
   const todayCount = rowData.at(-1).total
   const logAct = 'go:log/' + sub
-  const passed = subSkills().filter(complete).length
+  const passed = rangeSkills().filter(complete).length
   return (
     '<aside>' +
-    cardsHeader('学习记录', logAct, '详情') +
+    cardsHeader('学习记录', logAct, tasks.length ? tasks.length + ' 项未完成' : '详情') +
     '<div class="surface logbook">' +
     '<div class="stats">' +
     [
       ['今日作答', todayCount, logAct],
-      ['已过关', passed, 'go:course'],
+      ['范围内过关', passed, 'go:course/current'],
       ['待订正', wrong, 'corrections'],
     ]
       .map(([label, count, act]) =>
@@ -2083,17 +2416,15 @@ function homeLog() {
       [
         'book',
         '知识手册',
-        db.recitals[sub]
-          ? '继续自测'
-          : guidePool(sub).filter(leafDue).length
-            ? guidePool(sub).filter(leafDue).length + ' 条到期'
-            : '查原理与自测',
-        db.recitals[sub] ? 'go:recite/' + sub : 'go:handbook/' + sub,
+        activeRecital ? '继续自测' : guideCount ? guideCount + ' 条到期' : '查原理与自测',
+        activeRecital ? 'go:recite/' + sub : guideCount ? 'guideScopedDue' : 'go:handbook/' + sub,
       ],
       hasStudied()
         ? ['pencil', '今日短练', '按进度选题', logAct + '/daily']
         : ['pencil', '真题起手式', '练习第一步', 'sprint:exam'],
-      ['compass', db.focus[sub] ? '重新诊断' : '入岛诊断', '6 道题', 'diag'],
+      hasStudied()
+        ? ['compass', db.focus[sub] ? '重新诊断' : '入岛诊断', '6 道题', 'diag']
+        : ['compass', '使用指南', '第一次使用', 'tour'],
     ]
       .map(([pic, name, b, act]) =>
         btn(
@@ -2107,27 +2438,51 @@ function homeLog() {
   )
 }
 function nextExperiment(s) {
-  const match = labTopics.findIndex((v, i) => v.includes(s.id) && !db.practicalDone[i])
-  if (match !== -1) return match
-  const ids = new Set(rangeSkills().map((t) => t.id))
-  const next = labTopics.findIndex((v, i) => v.some((id) => ids.has(id)) && !db.practicalDone[i])
-  return next !== -1 ? next : labTopics.findIndex((v) => v.includes(s.id))
+  const list = labTopics
+    .map((tags, i) => ({ tags, i, code: experimentsList[i][0] }))
+    .filter((entry) => scopeContains(entry.code))
+  const match = (entry) => entry.tags.includes(s.id)
+  const fresh = (entry) => !db.practicalDone[entry.i]
+  return (
+    (
+      list.find((entry) => match(entry) && fresh(entry)) ||
+      list.find(match) ||
+      list.find((entry) => entry.code === s.code && fresh(entry)) ||
+      list.find(fresh)
+    )?.i ?? -1
+  )
+}
+function modelExample(s) {
+  const allowed = scopeTopics()
+  const matches = (it) => visibleExam(it, allowed) && it.ids.includes(s.id)
+  const pool = topicStats[s.id].items.filter(matches)
+  return (
+    pool.sort(
+      (a, b) =>
+        Number(b.ids[0] === s.id) - Number(a.ids[0] === s.id) ||
+        Number(!!examScenes[b.key]) - Number(!!examScenes[a.key]) ||
+        a.level - b.level ||
+        b.p.year - a.p.year
+    )[0] || fieldExamples.find(matches)
+  )
 }
 function sideQuest(s) {
   const n = nextExperiment(s)
-  const item = topicStats[s.id]?.items[0] || fieldExamples.find((q) => q.ids.includes(s.id))
+  const item = modelExample(s)
   return (
     '<div class="paths">' +
     [
       ['beacon', '灯塔挑战', trekLabel(), 'go:expedition/' + ss()],
       [
         'flask',
-        n !== -1 ? '配套实验' : '实验室',
+        n !== -1 ? (labTopics[n].includes(s.id) ? '配套实验' : '在学实验') : '实验室',
         n !== -1 ? experimentsList[n][1] : '查看实验与复盘记录',
         n !== -1 ? 'go:lab/experiment/' + n : 'go:lab/experiments/' + ss(),
       ],
       ['book', '本章速记', s.ch.title, 'memorize:' + s.code],
-      ['chart', '真题对照', item ? examLabel(item) : '查看近五年样本', 'go:exams/' + ss() + '/' + s.id],
+      item
+        ? ['chart', '真题对照', examLabel(item), itemAct(item)]
+        : ['chart', '真题库', '含跨章题 · 自选范围', 'go:exams/' + ss() + '/' + s.id],
     ]
       .map(([art, title, desc, act]) =>
         btn(
@@ -2147,26 +2502,28 @@ function sideQuest(s) {
   )
 }
 pages.home = () => {
-  const lessons = routePreview(),
+  const plan = lessonPlan(),
+    tasks = activeStudy(),
+    lessons = routePreview(plan),
     s = lessons[0],
     sub = ss()
   $('app').innerHTML =
-    hero(s) +
+    hero(s, plan[0], tasks) +
     '<div class="split"><section>' +
     '<div class="rowhead"><h2>学习路线</h2>' +
     btn(
-      esc(rangeName(sub, currentScope())) + icon('down', 15),
+      '<span>' + esc(rangeName(sub, currentScope())) + '</span>' + icon('down', 15),
       'range',
       'text muted choose-range',
-      'aria-label="调整推荐范围"'
+      `aria-label="调整推荐范围，当前为${esc(rangeName(sub, currentScope()))}"`
     ) +
-    btn('全部关卡' + icon('right', 15), 'go:course', 'text') +
+    btn('全部关卡' + icon('right', 15), 'go:course/all', 'text') +
     '</div>' +
     '<div class="surface journey"><div id="routeMap" class="archipelago" role="group" aria-label="推荐关卡，选择岛屿查看详情"></div>' +
     '<div id="mapDetail" aria-live="polite">' +
-    mapCard(s, 0) +
+    mapCard(s, 0, plan[0]) +
     '</div></div></section>' +
-    homeLog() +
+    homeLog(tasks) +
     '</div>' +
     '<div id="extraPath">' +
     sideQuest(s) +
@@ -2178,7 +2535,7 @@ pages.home = () => {
     0,
     s.ch.i + (sub === 'C' ? 3 : 0),
     (i) => {
-      $('mapDetail').innerHTML = mapCard(lessons[i], i)
+      $('mapDetail').innerHTML = mapCard(lessons[i], i, plan[i])
       $('extraPath').innerHTML = sideQuest(lessons[i])
     }
   )
@@ -2191,9 +2548,17 @@ pages.course = (code) => {
   const ch = chapters[code],
     sub = ss(),
     isDeep = ch?.sub === sub
-  if (courseState.sub !== sub || isDeep) {
+  if (courseState.sub !== sub || isDeep || code === 'current' || code === 'all') {
     const first = isDeep ? ch : recommended()[0].ch
-    courseState = { sub, book: first.i, only: false, search: '', code: first.code, map: courseState.map }
+    const preferred = !isDeep && (code === 'current' || (code !== 'all' && oneChapter(currentScope())))
+    courseState = {
+      sub,
+      book: preferred ? -2 : first.i,
+      only: false,
+      search: '',
+      code: first.code,
+      map: courseState.map,
+    }
   }
   const st = courseState
   const list = subSkills().filter((s) => !s.custom)
@@ -2209,7 +2574,7 @@ pages.course = (code) => {
     ) +
     '<div class="tools"><label class="search">' +
     icon('search') +
-    '<input id="search" type="search" placeholder="搜索所有册次、章节、模型或关键词" aria-label="搜索课程"></label>' +
+    '<input id="search" type="search" placeholder="搜全部课程、模型或关键词" aria-label="搜索课程"></label>' +
     '<label class="toggle"><input id="only" type="checkbox">只看主攻</label>' +
     '<div class="view-toggles" aria-label="课程视图"><button type="button" data-act="catalogView:map">' +
     icon('map', 16) +
@@ -2217,6 +2582,7 @@ pages.course = (code) => {
     icon('list', 16) +
     '目录</button></div></div>' +
     '<div class="catalog"><aside><div id="books"></div><label class="mobile-book"><select id="bookPick" aria-label="选择册次">' +
+    '<option value="-2">在学范围</option>' +
     books[sub].map(([b], i) => '<option value="' + i + '">' + esc(b) + '</option>').join('') +
     '<option value="-1">全部册次</option></select></label></aside><section class="lands"><div id="bookHeader"></div><div id="bookMap" class="archipelago" role="group" aria-label="选择章节"></div><div id="units"></div></section></div>'
   $('search').value = st.search
@@ -2238,7 +2604,7 @@ function unitMarkup(ch, list, isOpen, asPanel = false) {
     pixelArt(ch.code, 38) +
     '<div>' +
     '<small>' +
-    (courseState.search || courseState.book === -1 ? esc(ch.book) + ' · ' : '') +
+    (courseState.search || courseState.book < 0 ? esc(ch.book) + ' · ' : '') +
     '第 ' +
     ch.num +
     ' 章</small><strong>' +
@@ -2322,14 +2688,33 @@ function catalog() {
   chartRoutes.clear()
   const st = courseState
   const terms = st.search.split(/\s+/).filter(Boolean)
-  const results = Object.values(chapters)
-    .filter((ch) => ch.sub === ss() && (st.search || st.book < 0 || ch.i === st.book))
+  const viewing = st.book === -2 && !terms.length
+  const allowed = schoolChapters()
+  const chapterList = viewing
+    ? allowed
+    : Object.values(chapters).filter(
+        (ch) => ch.sub === ss() && (st.search || st.book < 0 || ch.i === st.book)
+      )
+  const plan = lessonPlan()
+  const rank = new Map(plan.map(({ s }, i) => [s, i]))
+  const order = (a, b) =>
+    viewing ? rank.get(a) - rank.get(b) : foundations(a).depth - foundations(b).depth || byFocus(a, b)
+  const results = chapterList
     .map((ch) => [
       ch,
-      ch.list.filter((s) => (!st.only || s.priority === 1) && matchesCourse(s, terms)).sort(byFocus),
+      ch.list
+        .filter((s) => (!viewing || !s.custom) && (!st.only || s.priority === 1) && matchesCourse(s, terms))
+        .sort(order),
     ])
-    .filter((a) => a[1].length)
+    .filter(([, list]) => list.length)
+  const currentBtn = btn(
+    `<div>在学范围<small>${plan.filter((t) => t.finished).length} / ${plan.length} 关</small></div>${icon('right', 14)}`,
+    'book:-2',
+    'book' + (viewing ? ' active' : ''),
+    `aria-pressed="${viewing}"`
+  )
   $('books').innerHTML =
+    currentBtn +
     books[ss()]
       .map(([b], i) => {
         const list = subSkills().filter((s) => s.ch.i === i)
@@ -2352,11 +2737,15 @@ function catalog() {
     btn(
       '全部册次' + icon('right', 14),
       'book:-1',
-      'book' + (st.book < 0 && !st.search ? ' active' : ''),
-      'aria-pressed="' + (st.book < 0 && !st.search) + '"'
+      'book' + (st.book === -1 && !st.search ? ' active' : ''),
+      'aria-pressed="' + (st.book === -1 && !st.search) + '"'
     )
   $('bookPick').value = st.search ? '-1' : String(st.book)
-  const map = st.map && st.book >= 0 && !st.search && results.length > 0
+  const map =
+    st.map &&
+    (st.book >= 0 || (viewing && results.length > 1 && results.length <= 5)) &&
+    !st.search &&
+    results.length > 0
   document
     .querySelectorAll('.view-toggles button')
     .forEach((b, i) => b.setAttribute('aria-pressed', String(i === 0 ? map : !map)))
@@ -2375,7 +2764,13 @@ function catalog() {
       ) +
       btn('清除搜索', 'clearSearch', 'text') +
       '</div>'
-    : ''
+    : viewing
+      ? '<div class="matching flex between range-matching"><small>在学范围 · ' +
+        esc(rangeName(ss(), currentScope())) +
+        '</small>' +
+        btn(icon('settings', 15) + '调整', 'range', 'text') +
+        '</div>'
+      : ''
   if (!results.length) {
     $('units').innerHTML = blank(
       '没有匹配的考点',
@@ -2399,7 +2794,7 @@ function catalog() {
   const show = (i, update = true) => {
     const [ch, list] = results[i]
     st.code = ch.code
-    if (update) history.replaceState(null, '', '#/course/' + ch.code)
+    if (update && !viewing) history.replaceState(null, '', '#/course/' + ch.code)
     $('units').innerHTML = unitMarkup(ch, list, true, true)
   }
   show(chosen, false)
@@ -2407,7 +2802,7 @@ function catalog() {
     $('bookMap'),
     results.map(([ch, list]) => ({ name: ch.title, code: ch.code, done: list.every(complete) })),
     chosen,
-    st.book + (ss() === 'C' ? 3 : 0),
+    Math.max(st.book, 0) + (ss() === 'C' ? 3 : 0),
     show
   )
 }
@@ -2415,10 +2810,14 @@ handlers.book = (i) => {
   const st = courseState
   st.book = +i
   st.search = ''
-  st.code = null
+  st.code = st.book === -2 ? recommended()[0].code : null
   $('search').value = ''
   catalog()
-  history.replaceState(null, '', '#/course' + (st.map && st.code ? '/' + st.code : ''))
+  history.replaceState(
+    null,
+    '',
+    '#/course' + (st.book === -2 ? '/current' : st.map && st.code ? '/' + st.code : '')
+  )
 }
 handlers.clearSearch = () => {
   $('search').value = courseState.search = ''
@@ -2435,7 +2834,8 @@ handlers.catalogView = (k) => {
       st.book = chapters[st.code]?.i ?? 0
       $('search').value = st.search = ''
     }
-    if (st.book < 0) st.book = chapters[st.code]?.i ?? 0
+    if (st.book === -1 || (st.book === -2 && (schoolChapters().length < 2 || schoolChapters().length > 5)))
+      st.book = chapters[st.code]?.i ?? 0
   }
   catalog()
 }
@@ -11120,17 +11520,16 @@ function savedPapers(query) {
 // recall.js
 'use strict'
 // A statement of confidence is evidence about recall only. It never awards a scored exercise.
-const recallItems = () => [...papers.flatMap((p) => p.items), ...fieldExamples]
+const recallItems = () => Object.values(pastItems)
 function validRecall(memory) {
   if (memory === undefined) return true
-  const valid = new Set([...Object.keys(notes), ...recallItems().map((t) => t.key)])
   return (
     !!memory &&
     typeof memory === 'object' &&
     !Array.isArray(memory) &&
     Object.entries(memory).every(
       ([key, v]) =>
-        valid.has(key) &&
+        (Object.hasOwn(notes, key) || Object.hasOwn(pastItems, key)) &&
         v &&
         Number.isSafeInteger(v.day) &&
         Number.isSafeInteger(v.due) &&
@@ -11162,40 +11561,41 @@ function saveRecall(kind, key, value) {
   marks[key] = value
   save()
 }
+// Read only saved dates rather than scanning every paper on each render.
 function recallSchedule() {
-  const group = new Map()
-  for (const kind of ['lesson', 'exam']) {
-    for (const item of recallPool(kind)) {
-      const due = recallDate(kind, item.key || item.id)
-      if (!Number.isFinite(due)) continue
-      const day = Math.max(0, due - today())
-      if (!group.has(day)) group.set(day, { lesson: [], exam: [] })
-      group.get(day)[kind].push(item)
-    }
+  const group = new Map(),
+    day = today()
+  const entries = new Set([...Object.keys(db.memory), ...Object.keys(db.seen), ...Object.keys(db.examStudy)])
+  for (const key of entries) {
+    if (key[0] !== ss()) continue
+    const kind = Object.hasOwn(pastItems, key) ? 'exam' : 'lesson'
+    const item = kind === 'exam' ? pastItems[key] : notes[key] && bySkill[key]
+    if (!item) continue
+    const due = recallDate(kind, key)
+    if (!Number.isFinite(due)) continue
+    const d = Math.max(0, due - day)
+    if (!group.has(d)) group.set(d, { lesson: [], exam: [] })
+    group.get(d)[kind].push(item)
   }
   return group
 }
 function recallCount(kind) {
-  return recallPool(kind).filter((it) => recallDate(kind, it.key || it.id) <= today()).length
+  return recallSchedule().get(0)?.[kind].length || 0
 }
 function selectRecall(kind, scope = 'normal') {
   const exam = kind === 'exam',
     marked = recallMarks(kind)
-  let source =
-    route === 'exams' && exam
-      ? examView.mode === 'extra'
-        ? selectedExtras()
-        : selectedItems()
-      : recallPool(kind)
-  if (route === 'home' || route === 'review') {
-    const topics = new Set(rangeSkills().map((s) => s.id))
-    source = source.filter(
-      (it) => marked[it.key || it.id] || (exam ? it.ids.every((id) => topics.has(id)) : topics.has(it.id))
-    )
-  }
-  const when = (it) => recallDate(kind, it.key || it.id)
   const key = (it) => it.key || it.id
-  if (scope === 'due') source = source.filter((it) => when(it) <= today())
+  const when = (it) => recallDate(kind, key(it))
+  let source
+  if (scope === 'due') source = recallSchedule().get(0)?.[kind] || []
+  else if (route === 'exams' && exam) source = examView.mode === 'extra' ? selectedExtras() : selectedItems()
+  else {
+    const topics = scopeTopics()
+    source = exam
+      ? recallPool(kind).filter((it) => visibleExam(it, topics))
+      : rangeSkills().filter((s) => notes[s.id])
+  }
   const rank = (it) => {
     if (marked[key(it)] === 1) return 300
     if (when(it) <= today()) return 220 + Math.min(today() - when(it), 60)
@@ -11321,6 +11721,8 @@ handlers.quickRate = (value) => {
   showQuick()
 }
 function recallPanel() {
+  const todayDue = recallSchedule().get(0),
+    topics = scopeTopics()
   return `<section class="recall-shortcuts">
    ${cardsHeader('快速回忆')}
    <div class="surface">
@@ -11329,7 +11731,9 @@ function recallPanel() {
      ['exam', '真题起手式', 'pencil'],
    ]
      .map(([k, name, sprite]) => {
-       const count = recallCount(k)
+       const count =
+         todayDue?.[k].filter((it) => (k === 'exam' ? visibleExam(it, topics) : topics.has(it.id))).length ||
+         0
        return btn(
          `${pixelArt(sprite, 30)}<span>${name}<small>${count ? count + ' 项到期' : '口述或写下第一步'}</small></span>${icon('right', 16)}`,
          'sprint:' + k,
@@ -11337,7 +11741,7 @@ function recallPanel() {
        )
      })
      .join('')}
-   <p>每组最多 5 题。优先复习到期项，其余从当前范围和学过的内容中选。</p></div>
+   <p>每组最多 5 题。只选当前范围，优先复习到期项。</p></div>
  </section>`
 }
 ;
@@ -23996,7 +24400,8 @@ function pickTrip(sub, scope) {
             ? 190
             : Math.min(150, (now - past.day) * 30)) +
       (s.qs.some(missed) ? 80 : 0) +
-      (db.focus[sub]?.includes(s.id) ? 55 : 0) +
+      (diagnosisOpen(s) ? 55 : 0) +
+      (scope === bySkill[s.id].code ? 105 : 0) +
       (recent ? -135 : 0) +
       examScore(s) +
       Math.random() * 45
@@ -24024,8 +24429,17 @@ function pickTrip(sub, scope) {
     day: now,
   }
 }
+function otherTrip(trip) {
+  return (
+    trip &&
+    db.scope[ss()] &&
+    trip.scope !== currentScope() &&
+    trip.items.some((item) => !scopeContains(bySkill[item.id].code))
+  )
+}
 function trekLabel() {
   const trip = db.treks[ss()]
+  if (otherTrip(trip)) return '原范围 · ' + trekCount(trip) + ' / ' + trip.items.length + ' 关'
   if (!trip) return '判断条件 · ' + Math.min(rangeSkills().length, 5) + ' 关'
   return trip.pos === trip.items.length
     ? '已点亮 · 查看回顾'
@@ -24034,7 +24448,7 @@ function trekLabel() {
 function tripQuestion(item) {
   return item.repair ? grounds[item.id] : changeTask(changes[item.id], item.i)
 }
-function trekSettings() {
+function trekSettings(useCurrent = false) {
   const sub = ss(),
     trip = db.treks[sub],
     previous = trip.scope
@@ -24042,7 +24456,7 @@ function trekSettings() {
   const scopes = [
     ...new Set([currentScope(), 'first', 'comp', 'main', previous, ...books[sub].map((_, i) => 'book' + i)]),
   ].filter((scope) => scope !== 'book0')
-  const old = previous === 'book0' ? 'first' : previous
+  const old = useCurrent ? currentScope() : previous === 'book0' ? 'first' : previous
   pop(
     '选择挑战范围',
     `<label class="field">这一次想练什么？<select id="trekPool">
@@ -24067,7 +24481,8 @@ function trekSettings() {
   }
   select.onchange()
 }
-handlers.trekSettings = trekSettings
+handlers.trekSettings = () => trekSettings()
+handlers.tripCurrent = () => trekSettings(true)
 handlers.newTrip = () => {
   const sub = ss()
   const scope =
@@ -24142,6 +24557,7 @@ pages.expedition = () => {
        <h1>${pixelArt('beacon', 35)}灯塔挑战</h1>
        ${btn(esc(area.name) + icon('down', 16), 'trekSettings', 'text choose-trek', 'aria-label="挑战范围，' + esc(area.name) + '"')}
        ${btn(icon('back', 16) + '学习台', 'go:home', 'text muted walk-back')}</div>
+       ${otherTrip(trip) ? '<div class="trip-note">这组挑战沿用之前的范围。可以继续，也可以按新的学习进度另开一组。' + btn('按当前范围选题' + icon('right', 15), 'tripCurrent', 'text') + '</div>' : ''}
        <div class="trek-layout">
         <div class="walk-panel surface">
           <div class="trail-scene"><canvas aria-hidden="true" id="walkView"></canvas>${islandMotion.control()}</div>
@@ -36868,6 +37284,7 @@ function start(qs, mode, name, limit = 0, scope = null, delayed = mode === 'two'
   const run = currentRun()
   if (
     run?.mode === mode &&
+    (mode !== 'diagnostic' || run.scope === scope) &&
     !!run.deferred === !!delayed &&
     (run.limit || 0) === limit &&
     JSON.stringify(run.keys) === JSON.stringify(keys)
@@ -36903,7 +37320,10 @@ handlers.replace = () => {
     start: Date.now(),
   })
   pendingStart = null
-  if (run.mode === 'diagnostic' && run.scope) db.scope[ss()] = run.scope
+  if (run.mode === 'diagnostic' && run.scope) {
+    db.scope[ss()] = run.scope
+    courseState.sub = null
+  }
   run.keys.forEach((k) => {
     const q = questions[k]
     if (q.type === 'pick') run.order[k] = shuffle(q.ans.map((a, i) => i))
@@ -37554,92 +37974,104 @@ function finishPaper(run) {
 const links = [
   [
     '从受力到分段运动',
-    '摩擦方向看相对滑动，过程终点比较同速位置与物体边界。最后核对系统的热量。',
+    '先比较货箱和传送带的速度，画出货箱受到的摩擦力。再分别求出两者同速和货箱到达末端的时刻，哪个先到，第一段就算到哪里。',
     'P03-2 P04-3 P04-4 P08-4',
   ],
   [
     '从刹车到碰撞后滑行',
-    '先确定相遇前的速度。短暂碰撞看外力冲量，后续滑行看合力做功。',
+    '刹车结束时两车各有多快？把这两个速度作为碰前速度。碰撞时间很短，外力的冲量可忽略时用动量守恒。碰后再用动能定理求滑行距离。',
     'P02-2 P14-1 P14-2 P31-1',
   ],
   [
     '滑道、圆弧与落点',
-    '先用功能关系算速度，沿半径找离轨条件，最后用两个方向共用的时间求落点。',
+    '先用机械能守恒求小球在圆弧上的速度，再沿半径列牛顿第二定律，检查轨道能否提供所需的支持力。离开轨道时，速度沿切线方向。',
     'P08-3 P06-2 P05-2 P31-3',
   ],
-  ['万有引力与能量', '先分清匀速圆周和变轨过程，比较不同轨道的速度、周期与能量。', 'P06-1 P07-1 P07-2 P08-2'],
+  [
+    '万有引力与能量',
+    '在圆轨道上，万有引力提供向心力。转入椭圆轨道后，先在同一个点比较点火前后的速度，再判断机械能怎样变化。',
+    'P06-1 P07-1 P07-2 P08-2',
+  ],
   [
     '电场加速与有界磁场',
-    '电场做功改速率，磁场改变方向。在交界处把同一速度交给下一段。',
+    '先用电场力做功求粒子进入磁场时的速率。过入射点作速度的垂线，沿洛伦兹力方向找圆心，再看圆弧先碰到哪条边。',
     'P10-1 P10-3 P18-2 P32-1',
   ],
   [
     '切割磁感线的导体棒',
-    '依次追踪磁通量、回路电流、安培力和能量。双棒要分别画受力图。',
+    '先看两棒之间回路的面积怎样变，再判断感应电流方向。分别画出两根棒受到的安培力，用系统减少的机械能核对产生的焦耳热。',
     'P13-1 P18-1 P19-2 P32-2',
   ],
   [
     '电学读图与测量',
-    '还原真实电路，看清电表测了谁的电压，再判断斜率、截距的物理意义。',
+    '在电路图上圈出电压表的两个接线点，标出电流表所在的支路。把两表的读数写成一个关系式，再和图线的斜率、截距对照。',
     'P11-3 P12-3 P22-1 P33-2',
   ],
   [
     '振动、传播与波形',
-    '先看横轴是时刻还是位置。用质点运动判断传播方向，再排查整周期多解。',
+    '先读横轴。振动图像记录一个质点随时间的运动，波形图记录某一时刻各点的位置。两张波形图之间，波可能还多传播了整数个波长。',
     'P15-1 P16-1 P16-2',
   ],
   [
     '活塞与热力学',
-    '受力决定压强，几何关系给体积。分段列状态方程后，用内能变化核对做功和热量。',
+    '活塞能自由移动时，先根据受力平衡求气体压强。碰到限位后，体积不再变。把刚接触限位时的状态作为前后两段的共同条件。',
     'P03-3 P24-1 P24-2 P25-1',
   ],
   [
     '光、电与微观能量',
-    '区分能级差、单个光子的能量和电子最大初动能，最后用电压检验。',
+    '原子从高能级跃迁到低能级，能级差就是发出一个光子的能量。先和金属的逸出功比较，再用剩余的能量求光电子的最大初动能。',
     'P13-2 P26-1 P26-2 P10-1',
   ],
   [
     '从离子反应到流程除杂',
-    '先列出杂质和目标离子。用溶度积圈出可用条件，再检查滤液中带入的杂质。',
+    '把需要除去和需要保留的离子分成两列。分别求出杂质已基本沉淀、目标离子刚开始沉淀时的条件，取同时满足两边要求的范围。',
     'C01-2 C08-1 C11-5 C24-2',
   ],
   [
     '氧化还原与滴定换算',
-    '标变价元素，沿电子转移关系追溯待测量，最后处理分取比例和误差。',
+    '先由标准液的浓度和消耗体积求物质的量。再根据得失电子总数相等，求出分取溶液中的待测物。最后按分取体积占比还原到整份试样。',
     'C01-4 C03-1 C02-5 C25-2',
   ],
   [
     '反应原理与生产条件',
-    '先分清热效应、反应速率和平衡限度，再判断改变温压是否真的改善目标。',
+    '题目问的是反应快慢、平衡转化率，还是单位时间的产量？先认准要比较的量，再分别讨论温度和压强对速率及平衡的影响。',
     'C09-2 C10-2 C10-3 C26-2',
   ],
   [
     '滴定曲线与微粒守恒',
-    '找出反应前、恰好反应和过量区。先定性列物种，再用电荷和物料关系定量。',
+    '先比较加入的酸、碱的物质的量，判断谁还剩余。列出混合后溶液中的主要微粒，再用电荷守恒和物料守恒核对各微粒的浓度。',
     'C01-3 C11-1 C11-3 C11-4',
   ],
   [
     '电化学装置与离子膜',
-    '从价态变化定电极，外电路追电子，内电路查电荷平衡，计算时核对效率。',
+    '先在图上标出哪一极失电子、哪一极得电子。再看每边溶液净增了哪种电荷，结合膜允许通过的离子判断移动方向。',
     'C01-4 C06-2 C12-2 C12-3',
   ],
   [
     '从元素位置到分子性质',
-    '先排电子，再看成键和孤电子对。空间构型决定偶极能否抵消。',
+    '从价电子排布出发，数中心原子周围的成键电子对和孤电子对。画出分子的空间结构，检查各个键的极性能否相互抵消。',
     'C04-2 C13-1 C14-1 C14-3',
   ],
   [
     '晶胞、密度与缺陷',
-    '先用边界均摊计数，把密度换成晶胞质量，再用电中性检查离子价态。',
+    '先算一个晶胞实际含有多少个粒子，再用密度乘晶胞体积求质量。若某种离子有空位，剩下的离子仍要满足整个晶体呈电中性。',
     'C02-3 C15-2 C15-3 C26-1',
   ],
   [
     '从谱图到合成路线',
-    '先确定分子式与等效氢，再判断官能团和反应位置，最后用碳数排除错误路线。',
+    '先用燃烧数据确定原子个数比，再看氢谱有几组峰、峰面积之比是多少。画出候选结构，逐个核对反应位置和碳原子数。',
     'C16-1 C16-2 C18-3 C18-5',
   ],
-  ['酯、聚合物与水解', '先找能水解的键，再看产物能否继续耗碱。聚合物还要检查端基。', 'C07-2 C18-4 C20-2'],
-  ['气体定量与实验误差', '从气体的量追到反应物，再检验净化、吸收和称量的偏差方向。', 'C02-4 C05-2 C25-1'],
+  [
+    '酯、聚合物与水解',
+    '沿聚酯主链标出每一个酯基，再检查两端是否还有羧基。算耗碱量时，把水解消耗的碱和端基中和消耗的碱分别列出。',
+    'C07-2 C18-4 C20-2',
+  ],
+  [
+    '气体定量与实验误差',
+    '把气体从发生装置到吸收装置的路径画出来。逐段检查有没有漏气、夹带水蒸气或吸收不完全，再判断测得的质量偏大还是偏小。',
+    'C02-4 C05-2 C25-1',
+  ],
 ].map(([name, how, ids], i) => ({ name, how, ids: ids.split(' '), i, sub: ids[0] }))
 function bridge(s) {
   const path =
@@ -37650,40 +38082,51 @@ function bridge(s) {
     '<div class="surface pane sect"><div class="eyebrow">跨章串联</div><h3>' +
     path.name +
     '</h3><p class="muted ruletext">' +
-    path.how +
+    esc(path.how) +
     '</p>' +
+    (!caseInScope(path)
+      ? '<small class="further-note">包含当前范围以外的章节，可留到之后再练。</small>'
+      : '') +
     btn('串起来练 ' + path.ids.length + ' 题' + icon('arrow'), 'chain:' + path.i, 'text') +
     '</div>'
   )
 }
 function pathsPane() {
-  return (
-    '<section class="sect">' +
-    cardsHeader('跨章串联', 'go:cases/' + ss(), '综合大题') +
-    links
-      .filter((l) => l.sub === ss())
-      .map(
-        (l) =>
-          '<details class="surface recap"><summary><span>' +
-          l.name +
-          '</span><small>' +
-          l.ids.length +
-          ' 题</small>' +
-          icon('down', 16) +
-          '</summary><p>' +
-          l.how +
-          '</p><ol>' +
-          l.ids.map((k) => '<li>' + esc(bySkill[k].name) + '</li>').join('') +
-          '</ol>' +
-          '<div class="actions">' +
-          btn('分项练习' + icon('arrow'), 'chain:' + l.i, 'text') +
-          btn('共用材料 · 四问', casePath(chooseCase(l)), 'btn mini') +
-          '</div>' +
-          '</details>'
-      )
-      .join('') +
-    '</section>'
-  )
+  const section = (l) => `<details class="surface recap">
+       <summary><span>${esc(l.name)}</span><small>${l.ids.length} 题</small>${icon('down', 16)}</summary>
+       <p>${esc(l.how)}</p>
+       <ol>${l.ids.map((k) => '<li>' + esc(bySkill[k].name) + '</li>').join('')}</ol>
+       <div class="actions">
+         ${btn('分项练习' + icon('arrow'), 'chain:' + l.i, 'text')}
+         ${btn('同一材料练四问', casePath(chooseCase(l)), 'btn mini')}
+       </div></details>`
+  const all = links.filter((l) => l.sub === ss())
+  const current = all.filter(caseInScope)
+  const other = all.filter((l) => !current.includes(l))
+  const progress = (l) => {
+    const id = caseCode(l.i),
+      a = db.cases[id + 'a'],
+      b = db.cases[id + 'b']
+    if (a?.weak || b?.weak) return 0
+    if ((hasCaseWork(a) && a.status !== 'done') || (hasCaseWork(b) && b.status !== 'done')) return 1
+    if (l.ids.some((k) => bySkill[k].qs.some(missed))) return 2
+    if (l.ids.some((k) => bySkill[k].code === schoolFocus())) return 3
+    return 4 + Number(!!a?.rounds) + Number(!!b?.rounds)
+  }
+  current.sort((a, b) => progress(a) - progress(b) || a.i - b.i)
+  const more = (title, list) =>
+    list.length
+      ? `<details class="more-links">
+       <summary>${esc(title)} · ${list.length} 个专题${icon('down', 15)}</summary>
+       ${list.map(section).join('')}</details>`
+      : ''
+  return `<section class="sect link-shelf">
+       ${cardsHeader('跨章串联')}
+       ${caseDoor(current)}
+       ${current.slice(0, 2).map(section).join('')}
+       ${more('其余在学专题', current.slice(2))}
+       ${more('含范围外章节', other)}
+       </section>`
 }
 handlers.chain = (i) => {
   const l = links[i]
@@ -38560,9 +39003,20 @@ function caseSchedule() {
 function caseCount() {
   return Object.keys(caseFiles).filter((id) => id[0] === ss() && db.cases[id]?.rounds).length
 }
+function caseNeeds(path) {
+  const files = ['a', 'b'].map((s) => caseFiles[caseCode(path.i) + s])
+  return [
+    ...new Set(
+      [...path.ids.map((id) => bySkill[id]), ...files.flatMap((f) => f.tasks.map((t) => t.s))]
+        .filter(mainline)
+        .map((s) => s.code)
+    ),
+  ]
+}
 function caseInScope(path) {
-  const end = rangeEnd(ss(), currentScope())
-  return path.ids.every((id) => !mainline(bySkill[id]) || bySkill[id].code <= end)
+  const codes = new Set(schoolChapters().map((c) => c.code))
+  const topics = caseNeeds(path)
+  return topics.length > 0 && topics.every((code) => codes.has(code))
 }
 function chooseCase(path) {
   const code = caseCode(path.i),
@@ -38572,13 +39026,26 @@ function chooseCase(path) {
   if (r?.code === code) return r
   return db.cases[a.id]?.rounds && !db.cases[b.id]?.rounds ? b : a
 }
-function caseDoor() {
-  const active = recentCase()
+function caseDoor(current) {
+  const pending = recentCase()
+  const active = pending && current.includes(links[pending.i]) ? pending : null
+  const next = active ? '继续综合题 · ' + active.title : '跨章综合题'
+  const hint = active
+    ? caseProgress(active) + ' · 作答和草稿已保存'
+    : current.length
+      ? `在学范围内有 ${current.length} 个专题。先分步练 A 题，再独立练 B 题。`
+      : '当前范围还没覆盖完整专题。可以提前浏览，或先做本章练习。'
   return btn(
-    `${pixelArt(active?.tasks[0].s.code || 'map', 34)}<span><b>${active ? '继续综合题 · ' + esc(active.title) : '跨章综合题'}</b><small>${active ? caseProgress(active) + '　·　自动保留作答与草稿' : '同一道大题分四问，先跟练，再换条件独立完成。'}</small></span><small>${caseCount()} / 20</small>${icon('right', 18)}`,
-    active ? casePath(active) : 'go:cases/' + ss(),
+    `${pixelArt(active?.tasks[0].s.code || 'map', 34)}<span><b>${esc(next)}</b><small>${esc(hint)}</small></span><small>${active ? '继续' : current.length ? '在学专题' : '看全部'}</small>${icon('right', 18)}`,
+    active ? casePath(active) : 'openCases:' + (current.length ? 'range' : 'all'),
     'case-door'
   )
+}
+handlers.openCases = (filter) => {
+  const sub = ss()
+  caseQuery[sub] = ''
+  caseSelection[sub] = filter
+  jump('cases/' + sub)
 }
 function relatedCase(s) {
   const match =
@@ -38599,7 +39066,7 @@ function caseCatalogue() {
   const scope = paths.filter(caseInScope)
   const options = [
     ['all', '全部'],
-    ['range', '已学范围 ' + scope.length],
+    ['range', '在学范围 ' + scope.length],
     ['pending', '未完成'],
     ['weak', '待辨析 ' + weak.length],
   ]
@@ -38617,17 +39084,23 @@ function caseCatalogue() {
       )
     }
     return `<section class="surface case-card">
-      <div class="case-row">${pixelArt(file.tasks[0].s.code, 39)}<div><small>专题 ${code.slice(1)}${scope.includes(path) ? '　·　已学范围' : ''}</small><h2>${esc(path.name)}</h2></div></div>
+      <div class="case-row">${pixelArt(file.tasks[0].s.code, 39)}<div><small>专题 ${code.slice(1)}${scope.includes(path) ? '　·　在学范围' : '　·　跨章拓展'}</small><h2>${esc(path.name)}</h2></div></div>
       <p>${esc(path.how)}</p>
+      <div class="case-points">${caseNeeds(path)
+        .map((code) => btn(esc(chapters[code].title), 'atlas:' + code, 'case-topic', 'title="查看相关关卡"'))
+        .join('<span aria-hidden="true">·</span>')}</div>
       <div>${line(file)}${line(other)}</div>
       </section>`
   }
   $('app').innerHTML = `
    <div class="lessontrail">${btn(icon('back', 16) + '返回复习', 'go:review', 'text muted')}<small>已完成 ${caseCount()} / 20 题</small></div>
-   ${title(subjects[sub] + '跨章综合题', '每题 12 分。四问共用一份材料，数值自动核对，最后一问按步骤自评。', active ? action('继续上次作答', casePath(active)) : weak.length ? action('去辨析', 'go:errors/checks/' + sub) : '')}
+   ${title(subjects[sub] + '跨章综合题', '同一份材料连做四问。A 题分步练，B 题换条件独立做。每题 12 分，最后一问按步骤自评。', active ? action('继续上次作答', casePath(active)) : weak.length ? action('去辨析', 'go:errors/checks/' + sub) : '')}
    <div class="tools case-tools"><div class="segments">${options.map(([k, label]) => btn(label, 'filterCases:' + k, k === caseSelection[sub] ? 'active' : '')).join('')}</div>
      <label class="search">${icon('search', 18)}<input type="search" id="caseQuery" value="${esc(caseQuery[sub])}" maxlength="100" placeholder="题目、考点或条件" aria-label="搜索综合题"></label></div>
-   <div id="caseList"></div>`
+   <div class="case-range">
+      ${btn(icon('map', 16) + '<span>' + esc(rangeName(sub, currentScope())) + '</span>' + icon('down', 14), 'range', 'text')}
+      <small role="status" id="caseCount"></small>
+   </div><div id="caseList"></div>`
   const draw = () => {
     caseQuery[sub] = $('caseQuery').value
     const terms = caseQuery[sub].trim().split(/\s+/).map(searchKey)
@@ -38638,6 +39111,7 @@ function caseCatalogue() {
       if (caseSelection[sub] === 'pending' && db.cases[f.id]?.rounds && db.cases[other.id]?.rounds)
         return false
       if (caseSelection[sub] === 'range' && !scope.includes(path)) return false
+      if (!terms[0]) return true
       const row = searchKey(
         [
           path.name,
@@ -38652,6 +39126,8 @@ function caseCatalogue() {
       )
       return terms.every((x) => row.includes(x))
     })
+    visible.sort((a, b) => Number(scope.includes(b)) - Number(scope.includes(a)) || a.i - b.i)
+    $('caseCount').textContent = visible.length + ' 个专题'
     $('caseList').innerHTML = visible.length
       ? `<div class="case-grid">${visible.map(card).join('')}</div>`
       : caseSelection[sub] === 'range' && !scope.length
@@ -39200,7 +39676,7 @@ const leafFailed = (l) => !!leafLog(l).tries && leafLog(l).pick !== l.task.key
 const leafDue = (l) => Number.isSafeInteger(leafLog(l).due) && leafLog(l).due <= today()
 function guidePracticeSet(sub = ss(), scope = currentScope(sub)) {
   const end = rangeEnd(sub, scope)
-  return guidePool(sub).filter((l) => l.through && l.through <= end)
+  return guidePool(sub).filter((l) => l.through && (oneChapter(scope) ? l.through === end : l.through <= end))
 }
 function guideLessonSet(id, extra = false) {
   return guideByLesson(id).filter((l) => (extra ? !l.through : !!l.through))
@@ -48717,15 +49193,15 @@ function guideDoor(s) {
 }
 function guideReviewDoor() {
   const sub = ss(),
-    run = db.recitals[sub],
-    list = guidePool(),
+    run = db.recitals[sub]?.keys.every((k) => scopeContains(handbook[k]?.through)) ? db.recitals[sub] : null,
+    list = guidePracticeSet(),
     due = list.filter(leafDue).length
   return `<section class="guide-return">
       ${cardsHeader('知识手册', 'go:' + guideUrl(sub), '查知识点')}
       <div class="surface"><div>${pixelArt('book', 35)}
         <div><b>${run ? '继续手册自测' : due ? due + ' 条待回顾' : '合上讲解自测'}</b>
         <p>${run ? '上次已答 ' + run.picks.length + ' / ' + run.keys.length + ' 题' : due ? '做完再回看原理和易错条件。' : '从在学范围抽题，优先做薄弱考点。'}</p></div>
-      </div>${btn((run ? '继续' : due ? '开始回顾' : '抽测 ' + Math.min(8, guidePracticeSet().length) + ' 题') + icon('arrow', 15), run ? 'go:recite/' + sub : due ? 'guideDue' : 'guideScopeTest', 'btn')}</div>
+      </div>${btn((run ? '继续' : due ? '开始回顾' : '抽测 ' + Math.min(8, guidePracticeSet().length) + ' 题') + icon('arrow', 15), run ? 'go:recite/' + sub : due ? 'guideScopedDue' : 'guideScopeTest', 'btn')}</div>
     </section>`
 }
 function explainDiagram(l, box) {
@@ -49055,6 +49531,7 @@ function printGuide(list, orders = list.map(() => shuffle([0, 1, 2])), withKeys 
   $('guidePaperToggle').onclick = () => printGuide(list, orders, !withKeys)
 }
 handlers.guidePrint = () => printGuide(guideBrowse.visible)
+handlers.guideScopedDue = () => openRecital(guidePracticeSet().filter(leafDue), '在学范围 · 到期回顾')
 ;
 // notebook.js
 'use strict'
@@ -49661,22 +50138,29 @@ const modeInfo = {
   one: ['一轮复习', '同一考点先做基础题，再做进阶题。对照两题，找出仍能使用原方法的条件。', 'book'],
   two: ['二轮复习', '混排跨章和深入题，限时独立作答。交卷前可改答案，交卷后再核对纸笔题。', 'flag'],
 }
-function priorityFor(q, focus = 'balance') {
+function weakTopic(s, evidence) {
+  return (
+    s.qs.some((q) => missed(q) || stat(q).help) ||
+    (s.transfer && (missed(s.transfer) || stat(s.transfer).help)) ||
+    db.seen[s.id] === 1 ||
+    !!db.probes[s.id]?.weak ||
+    evidence.checks.has(s.id) ||
+    evidence.mistakes.has(s.id)
+  )
+}
+function priorityFor(q, focus = 'balance', evidence, focusCode = null) {
   const a = stat(q),
     s = q.s
-  const wrong = missed(q),
-    postponed = due(q),
-    isTransfer = q.level === 4 && !a.attempts
-  const obstacle = wrong ? 130 : a.help ? 75 : 0
-  const overdue = postponed ? 48 + Math.min(32, Math.max(0, today() - (a.due ?? firstSeen(s) + 7))) : 0
-  const evidence =
-    (db.probes[s.id]?.weak ? 20 : 0) +
-    (db.seen[s.id] === 1 ? 12 : 0) +
-    (db.focus[ss()]?.includes(s.id) && !complete(s) ? 10 : 0)
-  const fresh = !a.attempts ? (focus === 'fresh' ? 160 : 17) : a.day === today() && won(q) ? -20 : 0
+  const obstacle = missed(q) ? 155 : a.help ? 105 : 0
+  const overdue = due(q) ? 52 + Math.min(32, Math.max(0, today() - (a.due ?? firstSeen(s) + 7))) : 0
+  const related = evidence?.checks.has(s.id) || evidence?.mistakes.has(s.id) || db.probes[s.id]?.weak ? 52 : 0
+  const recall = db.seen[s.id] === 1 ? 38 : 0
+  const placement = diagnosisOpen(s) ? 24 : 0
+  const fresh = !a.attempts ? (focus === 'fresh' ? 580 : 17) : a.day === today() && won(q) ? -52 : 0
   const exam = (focus === 'key' ? 0.84 : 0.32) * examScore(s)
-  const base = obstacle + overdue + evidence + fresh + exam + (isTransfer && postponed ? 42 : 0)
-  return base
+  const classroom = s.code === focusCode ? 48 : 0
+  const transfer = q.level === 4 && !a.attempts && due(q) ? 42 : 0
+  return obstacle + overdue + Math.max(related, recall, placement) + fresh + exam + transfer + classroom
 }
 function smart(qs, n, focus = 'balance') {
   const list = shuffle(qs).sort((a, b) => priorityFor(b, focus) - priorityFor(a, focus))
@@ -49693,16 +50177,8 @@ function smart(qs, n, focus = 'balance') {
 function selectionPool(k, chs, focus = 'balance') {
   const all = chs.flatMap((c) => c.list).filter((s) => !s.custom)
   const list = all.filter((s) => focus !== 'key' || s.priority === 1)
-  const filtered =
-    focus === 'weak'
-      ? list.filter(
-          (s) =>
-            s.qs.some((q) => missed(q) || stat(q).help) ||
-            (s.transfer && (missed(s.transfer) || stat(s.transfer).help)) ||
-            db.seen[s.id] === 1 ||
-            db.probes[s.id]?.weak
-        )
-      : list
+  const evidence = focus === 'weak' ? topicEvidence(all) : null
+  const filtered = focus === 'weak' ? list.filter((s) => weakTopic(s, evidence)) : list
   const pool = filtered.flatMap((s) => s.qs)
   if (k === 'stage') return pool.filter((q) => q.level <= 2)
   if (k === 'one') return pool
@@ -49710,14 +50186,26 @@ function selectionPool(k, chs, focus = 'balance') {
   const transfer = filtered.map((s) => s.transfer).filter((q) => q && firstSeen(q.s) + 7 <= today())
   return [...pool.filter((q) => q.level >= 2), ...transfer]
 }
-function buildSelection(k, pool, limit, focus = 'balance', avoid = new Set()) {
+function buildSelection(k, pool, limit, focus = 'balance', avoid = new Set(), focusCode = null) {
   if (!pool.length) return []
   const count = Math.min(pool.length, limit)
-  const priority = new Map(
-    shuffle(pool).map((q) => [q, priorityFor(q, focus) + Math.random() * 6 - (avoid.has(q.key) ? 36 : 0)])
-  )
-  const top = (a, b) => priority.get(b) - priority.get(a)
   const unique = [...new Set(pool.map((q) => q.s))]
+  const evidence = topicEvidence(unique)
+  // The preview remains stable when the student changes time or feedback
+  // options. Only an explicit request for another set displaces old items.
+  const priorities = new Map(
+    unique.map((s) => {
+      const introductory = k !== 'two' && focus !== 'key' && !s.qs.some((q) => stat(q).attempts)
+      return [s, introductory ? 33 * foundations(s).depth : 0]
+    })
+  )
+  const priority = new Map(
+    pool.map((q) => [
+      q,
+      priorityFor(q, focus, evidence, focusCode) - priorities.get(q.s) - (avoid.has(q.key) ? 2000 : 0),
+    ])
+  )
+  const top = (a, b) => priority.get(b) - priority.get(a) || a.level - b.level || a.key.localeCompare(b.key)
   if (k === 'one') {
     // Pair foundations and applications of the same idea. If there is only one model,
     // form its second non-overlapping pair before leaving any spaces empty.
@@ -49772,7 +50260,14 @@ function buildSelection(k, pool, limit, focus = 'balance', avoid = new Set()) {
     add(byBook, next.s.ch.i)
     add(byType, next.type)
   }
-  return k === 'two' ? shuffle(result) : result
+  return k === 'two'
+    ? result
+        .filter((_, i) => i % 3 === 0)
+        .concat(
+          result.filter((_, i) => i % 3 === 2),
+          result.filter((_, i) => i % 3 === 1)
+        )
+    : result
 }
 const courseChapters = () => Object.values(chapters).filter((ch) => ch.sub === ss())
 function plannedChapters() {
@@ -49783,10 +50278,7 @@ function plannedChapters() {
       $('chapterChoice').querySelectorAll('[data-select-chapter]:checked'),
       (el) => chapters[el.value]
     )
-  if (scope === 'current') {
-    const last = rangeEnd(ss(), currentScope())
-    return available.filter((c) => c.code <= last)
-  }
+  if (scope === 'current') return schoolChapters()
   if (scope === 'main') return mainChapters(ss())
   if (scope === 'comp') return available.filter((c) => c.book.startsWith('必修'))
   const code = $('pickChapter')?.value
@@ -49821,7 +50313,7 @@ function selectionHome() {
       : ''
 }
 let previewPlan
-function selectionSummary(k, qs) {
+function selectionSummary(k, qs, pool, focus, changes) {
   if (!qs.length)
     return `<p role="status">${!plannedChapters().length ? '请至少勾选一章。' : '所选范围内没有匹配的考点。试试按薄弱与考频组卷。'}</p>`
   const models = new Set(qs.map((q) => q.s.id))
@@ -49836,11 +50328,35 @@ function selectionSummary(k, qs) {
       : k === 'two'
         ? '作答时隐藏考点，退出后继续计时，超时仍可完成。'
         : '交卷模式可在作答时标记和改答。'
-  if (qs.length < +$('quantity').value) note = '已选入范围内全部可用题。' + note
+  if (qs.length === pool.length) note = '已用上范围内全部符合条件的题。' + note
+  const unique = [...new Set(pool.map((q) => q.s))]
+  const evidence = topicEvidence(unique)
+  const weak = new Set(qs.filter((q) => weakTopic(q.s, evidence)).map((q) => q.s)).size
+  const fresh = qs.filter((q) => !stat(q).attempts).length
+  const guide = {
+    balance: '优先选错题、用过提示的题和到期题。初学先巩固基础，再兼顾考频与章节覆盖。',
+    weak: '只选近期仍有错题、依赖提示、判断易混或原理没想起来的考点。',
+    key: '只选本科样本卷综合排序前约三分之一的主攻考点。',
+    fresh: '优先选未做过的题。题量不足时，补入学过的内容。',
+  }[focus]
+  const info = [weak && '薄弱考点 ' + weak + ' 个', fresh && '未做过 ' + fresh + ' 题'].filter(Boolean)
+  const topics =
+    k === 'two'
+      ? ''
+      : Array.from(models)
+          .map((id) => {
+            const s = bySkill[id]
+            return '<li>' + esc(s.name) + '<small>' + qs.filter((q) => q.s === s).length + ' 题</small></li>'
+          })
+          .join('')
   return `<div class="selection-head"><b>${qs.length} 题　·　${chapterCount} 章　·　${models.size} 个考点</b>
-    ${btn(icon('repeat', 15) + '换一组', 'reshuffle:' + k, 'text')}</div>
+    ${pool.length > qs.length ? btn(icon('repeat', 15) + '换一组', 'reshuffle:' + k, 'text') : ''}</div>
     <p class="selection-types">${types.map((group) => `${label(group[0])} ${group.length}`).join('　')}${need ? '　需补练 ' + need : ''}</p>
-    <p class="muted">${esc(note)}</p>`
+    <p class="muted">${changes ? '已更换 ' + changes + ' 题。' : ''}${esc(note)}</p>
+    <details class="selection-why"><summary>${k === 'two' ? '查看选题依据' : '查看考点与选题依据'}${icon('down', 15)}</summary>
+      <p>${esc(guide)}${info.length ? info.join('，') + '。' : ''}</p>
+      ${topics ? '<ul>' + topics + '</ul>' : ''}
+    </details>`
 }
 function planSelection(mode, replace = false) {
   const ch = plannedChapters()
@@ -49848,11 +50364,12 @@ function planSelection(mode, replace = false) {
   const focus = $('intent').value
   const pool = selectionPool(mode, ch, focus)
   const last = replace ? previewPlan.qs : []
-  const qs = buildSelection(mode, pool, +$('quantity').value, focus, new Set(last.map((q) => q.key)))
-  if (replace && qs.length > 1 && qs.every((q, i) => q === last[i]))
-    qs.push(...qs.splice(0, mode === 'one' ? 2 : 1))
+  const prior = new Set(last.map((q) => q.key))
+  const focusCode = $('scope').value === 'current' ? schoolFocus() : null
+  const qs = buildSelection(mode, pool, +$('quantity').value, focus, prior, focusCode)
+  const changes = replace ? qs.filter((q) => !prior.has(q.key)).length : 0
   previewPlan = { mode, sub: ss(), qs }
-  $('count').innerHTML = selectionSummary(mode, qs)
+  $('count').innerHTML = selectionSummary(mode, qs, pool, focus, changes)
   for (const b of $('planActions').querySelectorAll('button')) b.disabled = !qs.length
 }
 handlers.reshuffle = (mode) => planSelection(mode, true)
@@ -49870,7 +50387,7 @@ handlers.config = (k) => {
     name,
     `<div class="paper-config">
     <p>${esc(desc)}</p>
-    <label class="field">复习范围<select id="scope">${opts.map(([v, b]) => `<option value="${v}" ${v === (k === 'stage' ? 'current' : 'main') ? 'selected' : ''}>${esc(b)}</option>`).join('')}</select></label>
+    <label class="field">复习范围<select id="scope">${opts.map(([v, b]) => `<option value="${v}" ${v === 'current' ? 'selected' : ''}>${esc(b)}</option>`).join('')}</select></label>
     <div id="chapterChoice"></div>
     <label class="field">优先练什么<select id="intent">
       <option value="balance">按薄弱与考频</option>
@@ -49996,7 +50513,10 @@ function upcomingPanel(queue) {
    ${btn('全部日程' + icon('right', 15), 'calendar', 'text')}</div>${dayBar(queue)}</section>`
 }
 function todayReview(queue) {
-  const run = currentRun()
+  const active = currentRun()
+  const ids = scopeTopics()
+  const run =
+    active && (!db.scope[ss()] || active.keys.every((k) => ids.has(questions[k]?.s.id))) ? active : null
   const { qs, lesson, exam, original, scenarios, leaves } = queue[0],
     wrong = subQuestions().filter(missed)
   const checks = pendingChecks().length
@@ -50063,9 +50583,11 @@ function todayReview(queue) {
     (scenarios.length && qs.length + original.length + recall) ||
     (leaves.length && queue[0].total > leaves.length)
       ? btn('查看到期任务', 'dayQueue:0', 'text')
-      : qs.length && recall
-        ? btn('另有 ' + recall + ' 项回忆', 'dayQueue:0', 'text')
-        : btn('如何排期', 'intervals', 'text')
+      : active && !run
+        ? btn('接着上次', 'go:log/' + ss(), 'text')
+        : qs.length && recall
+          ? btn('另有 ' + recall + ' 项回忆', 'dayQueue:0', 'text')
+          : btn('如何排期', 'intervals', 'text')
   return `<section class="revision-priority"><div class="priority-label">${pixelArt('calendar', 27)}今天　·　${dayStamp(today())}</div>
      <h2>${esc(name)}</h2><p>${esc(desc)}</p>
      <div class="actions">${call}${side}</div></section>`
@@ -50084,7 +50606,7 @@ handlers.calendar = () => {
   const days = weekQueue().filter((day) => day.total)
   pop(
     '全部日程',
-    `<p>今天包含逾期项。计划随作答更新，点开日期可查看具体内容。</p>` +
+    `<p>今天包含逾期项。调整范围后，之前学过的内容仍按原计划复习。点日期查看详情。</p>` +
       (days
         .map(({ d, qs, lesson, exam, original, scenarios, leaves, total }) =>
           btn(
@@ -50111,7 +50633,7 @@ handlers.dayQueue = (value) => {
   pop(
     `${dayStamp(today() + d)}　${weekDayLabel(d)}`,
     `<div class="day-detail">
-   ${!total ? '<p>这一天暂时没有安排。</p>' : `<p>${d ? '这是当前预计的任务。每次作答后，日程会跟着更新。' : '包含从前几天顺延的任务，分组完成即可。'}</p>`}
+   ${!total ? '<p>这一天暂时没有安排。</p>' : `<p>${d ? '这是当前预计的任务。每次作答后，日程会跟着更新。' : '包含逾期项和此前范围内的任务。可分组完成。'}</p>`}
    ${section('练习题', qs, (q) => q.s.name + (q.level === 4 ? ' · 迁移' : ''), 'due')}
    ${section('原卷选择题', original, (it) => examLabel(it), sheetAct('due-' + ss()))}
    ${section('综合变式', scenarios, (f) => f.title, scenarios.length ? casePath(scenarios[0]) : '')}
@@ -50124,25 +50646,24 @@ handlers.dayQueue = (value) => {
 
 function weakLinks() {
   const tasks = []
-  const quick = new Set(
-    pendingChecks()
-      .map((item) => item.s?.id)
-      .filter(Boolean)
-  )
-  for (const s of subSkills().filter((s) => !s.custom)) {
+  const base = rangeSkills()
+  const { checks, mistakes } = topicEvidence(base, ss(), currentScope())
+  for (const s of base) {
     const questions = [...s.qs, s.transfer].filter(Boolean)
     const recent = questions.filter((q) => missed(q) || stat(q).help)
     const count = recent.length
-    const probe = quick.has(s.id),
+    const item = mistakes.get(s.id),
+      probe = checks.get(s.id),
       concept = db.seen[s.id] === 1
-    if (!count && !probe && !concept) continue
+    if (!count && !probe && !concept && !item) continue
     const score =
       (recent.length ? Math.max(...recent.map((q) => priorityFor(q))) : 0) +
       examScore(s) / 4 +
       (probe ? 45 : 0) +
+      (item ? 52 : 0) +
       (concept ? 18 : 0) +
       10 * count
-    tasks.push({ score, s, recent, probe, concept })
+    tasks.push({ score, s, recent, probe, concept, item })
   }
   return tasks.sort((a, b) => b.score - a.score)
 }
@@ -50152,9 +50673,10 @@ function weakChapterPanel() {
   const list = short.length
     ? `<div class="surface issue-list">
    ${short
-     .map(({ s, recent, probe, concept }) => {
+     .map(({ s, recent, probe, concept, item }) => {
        const evidence = [
          recent.length && recent.length + ' 题需重做',
+         item && '真题待订正',
          probe && '判断易混',
          concept && '原理待回想',
        ]
@@ -50172,7 +50694,7 @@ function weakChapterPanel() {
   const useful = wrong
     ? btn('辨清 ' + wrong + ' 个判断' + icon('right', 16), 'go:errors/checks', 'text')
     : btn('去错题本' + icon('right', 16), 'go:errors', 'text')
-  return tasks.length || wrong
+  return tasks.length
     ? `<section class="target-links">
     <div class="rowhead"><h2>优先补练</h2>${useful}</div>${list}</section>`
     : ''
@@ -50180,7 +50702,7 @@ function weakChapterPanel() {
 handlers.targeted = (id) => {
   const task = weakLinks().find((t) => t.s.id === id)
   if (!task) return
-  const { s, recent, probe, concept } = task
+  const { s, recent, probe, concept, item } = task
   const reasons = [...new Set(recent.map((q) => stat(q).error).filter(Boolean))]
   pop(
     s.name,
@@ -50188,6 +50710,7 @@ handlers.targeted = (id) => {
   <p>${esc(s.lead)}</p>
   <div class="formula">${esc(s.rule)}</div>
   ${reasons.map((r) => `<p><b>${esc(r)}</b>　${esc(obstacleTips[r])}</p>`).join('')}
+  ${item ? btn('回看真题 · ' + esc(examLabel(item)) + icon('right', 15), itemAct(item), 'text') : ''}
   ${probe ? btn('重辨条件' + icon('right', 15), 'targetCheck:' + id, 'text') : ''}
   ${recent.map((q) => btn(`<div><b>${stages[q.level] || '迁移'}　·　${label(q)}</b><small>${missed(q) ? '待订正' : '用过提示'}</small></div><span>重做</span>${icon('right', 16)}`, 'retry:' + q.key, 'reportrow')).join('')}
   <div class="actions">${action(concept ? '回忆原理' : '重看讲解', 'go:lesson/' + s.id + (concept ? '/recall' : ''))}
@@ -50201,7 +50724,8 @@ handlers.retryTopic = (id) => {
 }
 handlers.targetCheck = (id) => {
   const list = pendingChecks()
-  const j = list.findIndex((item) => item.s?.id === id)
+  const entry = topicEvidence(rangeSkills(), ss(), currentScope()).checks.get(id)
+  const j = list.findIndex((item) => item.key === entry?.key)
   jump('errors/checks')
   if (j < 0) return
   resetNotebook()
@@ -50213,25 +50737,31 @@ handlers.targetCheck = (id) => {
 function chapterAtlas() {
   const chs = mainChapters(ss()),
     all = mainS()
-  const progress = chs.map((c) => {
-    const list = c.list.filter((s) => !s.custom)
-    const done = list.filter(complete).length
-    const stable = list.filter(mastered).length
-    const studied = list.some((s) => s.qs.some((q) => stat(q).attempts))
-    const cls =
-      stable === list.length ? 'verified' : done === list.length ? 'cleared' : studied ? 'started' : ''
-    const desc = `第 ${parseInt(c.code.slice(1))} 章 ${c.title} · 通过 ${done}/${list.length} 关，其中 ${stable} 关稳定`
-    return btn(
-      String(+c.code.slice(1)),
-      'atlas:' + c.code,
-      cls,
-      `aria-label="${esc(desc)}" title="${esc(desc)}"`
-    )
+  const focus = schoolFocus()
+  const progress = books[ss()].slice(0, -2).map(([title], i) => {
+    const group = chs.filter((c) => c.i === i)
+    const buttons = group.map((c) => {
+      const list = c.list.filter((s) => !s.custom)
+      const cleared = list.filter(complete).length
+      const stable = list.filter(mastered).length
+      const studied = list.some((s) => s.qs.some((q) => stat(q).attempts))
+      const cls =
+        stable === list.length ? 'verified' : cleared === list.length ? 'cleared' : studied ? 'started' : ''
+      const desc = `${title} 第 ${c.num} 章 ${c.title} · 通过 ${cleared}/${list.length} 关，其中 ${stable} 关稳定`
+      return btn(
+        String(c.num),
+        'atlas:' + c.code,
+        cls,
+        `aria-label="${esc(desc)}" title="${esc(desc)}"` + (c.code === focus ? ' aria-current="step"' : '')
+      )
+    })
+    return `<div class="atlas-volume"><b>${esc(title)}</b>
+     <div class="chapter-boxes" role="group" aria-label="${esc(title)}">${buttons.join('')}</div></div>`
   })
   return `<section class="mastery-atlas">${cardsHeader('主线掌握情况', 'courseInfo', '判定方法')}
   <div class="surface atlas-body"><div class="atlas-score">
     <span><b>${all.filter(complete).length}</b> / ${all.length} 关通过</span><span><b>${all.filter(mastered).length}</b> 关稳定</span>
-  </div><div class="chapter-boxes" aria-label="按教材先后查看章节">${progress.join('')}</div>
+  </div><div class="atlas-volumes">${progress.join('')}</div>
   <div class="atlas-legend">${[
     ['', '未练'],
     ['started', '已练'],
@@ -50240,12 +50770,12 @@ function chapterAtlas() {
   ]
     .map(([k, name]) => `<span><i class="${k}"></i>${name}</span>`)
     .join('')}</div>
-  <small>按教材章节顺序排列，点击数字查看。</small></div></section>`
+  <small>按教材章号排列。点章号查看每一关。</small></div></section>`
 }
 handlers.courseInfo = () =>
   pop(
     '主线掌握情况',
-    `<p>统计必修和选择性必修课程。数字是连续的章节编号，可点开看每一关。</p>
+    `<p>统计必修和选择性必修课程。数字与教材章号对应，点开可查看各关进度。</p>
   <div class="interval-rule"><h3>通过</h3><p>在理解、巩固、串联和深入四阶题中各自独立答对。用过提示的题需要重新独立完成。</p>
   <h3>稳定</h3><p>四阶通过，且在首次练习至少 7 天后独立通过新的迁移题。后续再做错，会回到待巩固状态。</p></div>`
   )
@@ -50284,9 +50814,8 @@ pages.review = () => {
    ${title('复习计划', '', `<div class="actions">${btn('范围 · ' + esc(rangeName(ss(), currentScope())) + icon('down', 14), 'range', 'text muted')}${btn(icon('time', 16) + '训练记录', 'report', 'btn')}</div>`)}
    <div class="surface revision-head">${todayReview(queue)}${upcomingPanel(queue)}</div>
    ${sheetDoor()}
-   ${caseDoor()}
-   <div class="revision-columns"><div>
-   <section class="paper-picker">${cardsHeader('自主组卷')}
+   <div class="revision-columns"><div>${weakChapterPanel()}
+   <section class="paper-picker">${cardsHeader('按进度组卷', 'go:log/' + ss() + '/daily', '今日短练')}
      <div class="surface">${Object.entries(modeInfo)
        .map(([k, [name, desc, sprite]]) =>
          btn(
@@ -50297,8 +50826,8 @@ pages.review = () => {
        )
        .join('')}</div></section>
     ${pathsPane()}</div>
-    <aside>${weakChapterPanel()}${recallPanel()}${guideReviewDoor()}${chapterAtlas()}</aside>
-   </div>`
+    <aside>${recallPanel()}${guideReviewDoor()}</aside>
+   </div>${chapterAtlas()}`
 }
 
 handlers.due = () => {
@@ -50653,7 +51182,11 @@ handlers.settings = () => {
   const count = skills.filter((s) => !s.custom).length
   pop(
     '学习设置',
-    '<h3>本机进度</h3><p>学习记录保存在当前浏览器。清理站点数据或切换设备前，请先导出。恢复备份将替换本机记录。</p><div class="actions">' +
+    '<div class="settings-help">' +
+      btn(pixelArt('compass', 25) + '使用指南', 'tour', 'text') +
+      btn(icon('map', 17) + '学习范围', 'range', 'text') +
+      '</div>' +
+      '<h3>本机进度</h3><p>学习记录保存在当前浏览器。清理站点数据或切换设备前，请先导出。恢复备份将替换本机记录。</p><div class="actions">' +
       btn('导出进度', 'backup') +
       btn('恢复备份', 'restore') +
       '</div>' +

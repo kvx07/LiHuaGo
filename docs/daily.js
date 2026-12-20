@@ -3,65 +3,70 @@
 // chosen chapter. A transfer question stays hidden until at least a week later.
 function dailyPractice(limit = 6) {
   const now = today(),
-    pool = recommended(),
-    weak = new Set()
-  for (const it of originalErrors()) for (const id of it.ids) weak.add(id)
-  for (const item of pendingChecks()) if (item.s) weak.add(item.s.id)
-  const options = [],
-    stages = ['理解', '巩固', '串联', '深入', '延迟迁移']
-  pool.forEach((s, index) => {
+    plan = lessonPlan(),
+    options = []
+  const only = oneChapter(currentScope())
+  const names = [...stages, '隔周换题']
+  // Order by what happened, then spread the short set across topics.
+  // Within a group the same lesson order shown on the home map breaks ties.
+  for (const [index, row] of plan.entries()) {
+    const { s } = row
     const bundle = s.qs.slice()
     if (s.transfer && firstSeen(s) + 7 <= now) bundle.push(s.transfer)
     const first = s.qs.findIndex((q) => !won(q))
     for (const q of bundle) {
       const status = stat(q)
-      const transfer = !status.attempts && q === s.transfer
-      const overdue = due(q)
-      let reason, score
-      if (overdue) {
-        reason = transfer ? '一周后迁移' : missed(q) ? '到期错题' : status.help ? '去掉提示' : '到期回顾'
-        score = 5000 + (transfer ? 300 : missed(q) ? 450 : status.help ? 200 : 0)
+      const fresh = !status.attempts
+      const transfer = fresh && q === s.transfer
+      const add = (tier, reason, order = 0) =>
+        options.push({ q, tier, reason, index, order, stage: names[q.level] })
+      if (won(q) && status.day === now) continue
+      if (due(q)) {
+        const when = status.due ?? firstSeen(s) + 7
+        if (missed(q)) add(0, '错题已到期', when)
+        else if (status.help) add(0, '去掉提示再做', when)
+        else if (transfer) add(1, '隔周换题', when)
+        else add(2, '到期回顾', when)
       } else if (missed(q) || status.help) {
-        reason = missed(q) ? '错题订正' : '去掉提示'
-        score = 3800
-      } else if (!status.attempts && q.level < 4) {
-        if (q.level > first + 1 || (q.level === 3 && first < 3)) continue
-        const diagnosis = db.focus[ss()]?.includes(s.id)
-        reason = weak.has(s.id)
-          ? '易错点再练'
-          : diagnosis
-            ? '诊断建议'
+        if (status.mode === 'diagnostic') add(4, '诊断建议')
+        else add(3, missed(q) ? '错题订正' : '去掉提示再做')
+      } else if (fresh && q.level < 4) {
+        if (first < 0 || q.level > first + 1 || (q.level === 3 && first < 3)) continue
+        const reason =
+          row.group || row.test
+            ? '易错点再练'
             : done(s)
-              ? '继续进阶'
-              : s.priority === 1
-                ? '主攻考点'
-                : '基础练习'
-        score =
-          (weak.has(s.id) ? 3100 : diagnosis ? 2900 : done(s) ? 2600 : 2300) - (q.level > first ? 550 : 0)
-      } else if (status.day !== now && won(q)) {
-        score = 600 - Math.min(90, status.due - now)
-        reason = '提前巩固'
-      } else continue
-      options.push({
-        q,
-        score: score + priorityFor(q) + Math.max(0, 80 - index * 4),
-        reason,
-        stage: stages[q.level],
-      })
+              ? '继续练习'
+              : row.direct
+                ? '跟上课堂进度'
+                : row.tier >= 7
+                  ? row.badge
+                  : '巩固基础'
+        // Both basics of a prerequisite come before an unseen dependent
+        // topic when the learner has explicitly selected a single chapter.
+        const delay = only ? row.steps * 2 : 0
+        add(5 + (q.level === first ? 0 : 1) + delay, reason)
+      } else if (won(q) && status.day !== now) add(90, '提前巩固', status.due || Infinity)
     }
-  })
-  const picked = [],
-    seen = new Map()
-  const merit = (item) => item.score - 310 * (seen.get(item.q.s.id) || 0)
-  while (options.length && picked.length < limit) {
-    options.sort((a, b) => merit(b) - merit(a))
-    const item = options.shift()
-    if (picked.length && item.reason === '提前巩固' && picked[0].reason !== '提前巩固') break
-    picked.push(item)
-    const id = item.q.s.id
-    seen.set(id, (seen.get(id) || 0) + 1)
   }
-  return picked
+  const result = [],
+    used = new Map()
+  const uses = (item) => used.get(item.q.s.id) || 0
+  while (options.length && result.length < limit) {
+    options.sort(
+      (a, b) =>
+        a.tier - b.tier ||
+        uses(a) - uses(b) ||
+        a.order - b.order ||
+        a.index - b.index ||
+        a.q.level - b.q.level
+    )
+    const next = options.shift()
+    if (next.tier === 90 && result.length && result[0].tier !== 90) break
+    result.push(next)
+    used.set(next.q.s.id, uses(next) + 1)
+  }
+  return result
 }
 const dailyLimits = [3, 6, 10]
 function dailyForm() {
