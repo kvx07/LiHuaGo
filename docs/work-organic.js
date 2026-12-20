@@ -16,6 +16,7 @@
     fog,
     ice,
     blue,
+    sea,
     brick,
     peach,
     warm,
@@ -46,7 +47,7 @@
     shelf,
     split,
   } = islandInk
-  const {} = inkMachines
+  const { coast, cart } = inkMachines
   const { beaker, vessel, tube, conical, bubbles, sediment, droplet, glass, clear } = inkLab
   const { polygon, skeleton, ring, bond, species } = inkBonds
   const paper = '#f5faf7',
@@ -74,6 +75,14 @@
     panel(x - 10, y - 11, 20, 22, hue) + label(x, y + 5, s, ink, 14)
   function puck(x, y, n, col = 'jade', radius = 7, step = 16) {
     return rep(n, (j) => ball(x + step * (j - (n - 1) / 2), y, radius, col))
+  }
+
+  // Bonds of a repeating chain cross both vertical brackets.
+  function repeatBrackets(left, right, top, bottom) {
+    return (
+      p(`M${left + 9} ${top}h-9V${bottom}h9M${right - 9} ${top}h9V${bottom}h-9`, edge, 1.9, 'none') +
+      t(right + 9, bottom + 5, 'n', edge, 14)
+    )
   }
 
   // C16-1. Weighing modules are shared; the carbon, hydrogen and oxygen
@@ -5213,6 +5222,1844 @@
         ],
       ],
       244
+    )
+  }
+
+  // C20-1. In a single alkene-derived unit, only the two end bonds
+  // turn back into a second shared pair. The ester oxygen in the
+  // vinyl acetate unit is on the chain side of the hydrolysed bond.
+  {
+    function viewer(msg, y = 28) {
+      return (
+        shelf(14, y - 3, 346, 7, 'slate') +
+        rep(2, (j) => panel(30 + 271 * j, y - 13, 28, 26, 'ochre') + bolt(44 + 271 * j, y)) +
+        badge(180, y + 5, msg, 229, pine, fog)
+      )
+    }
+    function origin(y, side, i) {
+      const free = i === 2
+      const x = 206
+      const cut = side === 'propene' ? y - 29 : y - 70
+      const tone = i ? teal : ink
+      const c = side === 'propene' ? 'CH' : 'C'
+      return (
+        (free
+          ? ''
+          : repeatBrackets(53, 307, cut, y + 72) +
+            bond(34, y, 96, y, 1, tone) +
+            bond(side === 'propene' ? 227 : 217, y, 326, y, 1, tone)) +
+        (i === 1
+          ? rep(2, (k) => {
+              const a = k ? 291 : 69
+              return l(a - 6, y + 11, a + 6, y - 11, brick, 2.5)
+            })
+          : '') +
+        species(115, y, free ? 'H₂C' : 'CH₂', ink, 17) +
+        bond(135, y, x - 11, y, free ? 2 : 1, tone, 5, 2.4) +
+        t(x - 6, y + 5, c, ink, 17, 'start') +
+        (side !== 'propene' ? bond(x, y - 12, x, y - 35) + t(x - 6, y - 41, 'CH₃', ink, 16, 'start') : '') +
+        bond(x, y + 12, x, y + 36) +
+        (side === 'methacrylate'
+          ? species(x, y + 50, 'C', ink, 16) +
+            bond(x - 11, y + 50, x - 43, y + 50, 2, ink, 4.9) +
+            species(x - 55, y + 50, 'O', ink, 16) +
+            bond(x + 10, y + 50, x + 27, y + 50) +
+            t(x + 32, y + 55, 'OCH₃', blue, 16, 'start')
+          : t(x - 6, y + 53, 'CH₃', blue, 16, 'start'))
+      )
+    }
+    function four(y, free) {
+      const xs = [63, 140, 218, 295]
+      return (
+        (free ? '' : repeatBrackets(29, 330, y - 29, y + 29) + bond(15, y, 45, y) + bond(313, y, 345, y)) +
+        rep(4, (j) => {
+          const x = xs[j],
+            double = free ? j !== 1 : j === 1
+          return (
+            panel(x - 12, y - 64, 24, 23, 'slate') +
+            label(x, y - 47, j + 1, ink, 14) +
+            species(x, y, !j && free ? 'H₂C' : !j || j === 3 ? 'CH₂' : 'CH', ink, 16) +
+            (j < 3 ? bond(x + 18, y, xs[j + 1] - 18, y, double ? 2 : 1, double ? blue : ink, 5, 2.2) : '')
+          )
+        })
+      )
+    }
+    fieldFigure(
+      'C20-1',
+      '从加聚链节复原双键的位置',
+      '这是由一种单烯形成的聚合物。沿两端伸出方括号的键走，经过的两个碳属于主链。与右侧主链碳相连的两个甲基是侧基。',
+      (i) => {
+        if (i <= 1)
+          return (
+            viewer(i ? '单烯的双键复原' : '单烯加聚的链节') +
+            origin(132, 'isobutene', i + 1) +
+            t(180, 242, i ? 'CH₂=C(CH₃)₂' : '斜线标出通向相邻链节的两根键', pine, 15)
+          )
+        return (
+          viewer(i === 2 ? '1,4-加聚的链节' : '复原的共轭二烯') +
+          four(133, i === 3) +
+          t(180, 205, i === 2 ? '中间是 2、3 号碳之间的双键' : '两个双键之间有一个单键', edge, 14) +
+          t(
+            180,
+            240,
+            i === 2 ? '两端分别由 1、4 号碳连接邻单元' : '1、2 之间和 3、4 之间各有一个双键',
+            pine,
+            14
+          )
+        )
+      },
+      [
+        ['认主链'],
+        [
+          '复原单烯',
+          String.raw`去掉伸向相邻链节的两根单键，主链中的两个碳便各少一根键。把两者间的单键改成双键，得到 $\ce{CH2=C(CH3)2}$。`,
+        ],
+        [
+          '对照二烯',
+          String.raw`另看 1,4-加聚形成的链节。沿主链连续数出四个碳，$\ce{C=C}$ 在中间。若直接把两个外侧单键改成双键，中间两个碳的成键数就会超过四。`,
+        ],
+        [
+          '复原二烯',
+          String.raw`将中间的双键还原成单键，同时恢复两端的双键，得到 $\ce{CH2=CH\bond{-}CH=CH2}$。主链碳的成键数都回到四。`,
+        ],
+      ],
+      261
+    )
+    workFigure(
+      'C20-1_0',
+      '两个主链碳和一个甲基的连接',
+      (i) =>
+        viewer(['给出的重复单元', '从两端去掉外伸的键', '保留甲基，恢复双键'][i]) +
+        origin(101, 'propene', i) +
+        t(180, 210, ['方括号表示这个单元重复出现', '两个主链碳各需补一根键', 'CH₂=CHCH₃　丙烯'][i], pine, 15),
+      [
+        [
+          '保留侧基',
+          String.raw`主链从一个 $\ce{CH2}$ 经过一个 $\ce{CH}$，再接到下个链节。$\ce{CH}$ 上的甲基在主链以外，复原时仍接在原来的碳上。`,
+        ],
+        [
+          '恢复双键',
+          String.raw`两个主链碳之间已经有一根单键，再增加一根键就都满足四价。单体为丙烯 $\ce{CH2=CHCH3}$。`,
+        ],
+      ],
+      232
+    )
+    workFigure(
+      'C20-1_1',
+      '含酯基的重复单元和主链的连接位置',
+      (i) =>
+        viewer(['从左到右追踪连续的键', '主链只经过两个碳', '加聚单体的结构'][i]) +
+        origin(133, 'methacrylate', i) +
+        t(180, 243, ['同一个碳上分别连接两个侧基', '下方的酯基不在主链上', 'CH₂=C(CH₃)COOCH₃'][i], pine, 15),
+      [
+        [
+          '分清主链与侧基',
+          '斜线标出的两根键连接前后链节。沿主链只经过碳碳单键，酯基在侧面。水解酯基不能断开这段主链。',
+        ],
+        [
+          '还原甲基丙烯酸甲酯',
+          String.raw`把两根外伸单键复原为主链碳之间增加的一根键，保留甲基和酯基。得到的 $\ce{CH2=C(CH3)COOCH3}$ 能发生加聚反应。`,
+        ],
+      ],
+      263
+    )
+    workFigure(
+      'C20-1_2',
+      '聚丁二烯链节中剩余双键的加成计量',
+      (i) => {
+        if (i === 2)
+          return (
+            viewer('每个双键加成一分子溴') +
+            repeatBrackets(29, 330, 66, 165) +
+            bond(14, 94, 45, 94) +
+            bond(313, 94, 345, 94) +
+            rep(4, (j) => {
+              const x = [63, 140, 218, 295][j]
+              return (
+                (!j || j === 3
+                  ? species(x, 94, 'CH₂', ink, 16)
+                  : t(x - 6, 99, 'CH', ink, 16, 'start') +
+                    bond(x, 106, x, 133, 1, brick) +
+                    species(x, 146, 'Br', brick, 16)) + (j < 3 ? bond(x + 18, 94, x + 59, 94) : '')
+              )
+            }) +
+            t(180, 203, '0.10 mol 链节恰好消耗 0.10 mol Br₂', edge, 14) +
+            t(180, 235, '0.10 × 160 g = 16.0 g', pine, 15)
+          )
+        return (
+          viewer(i ? '数链节中的双键' : '5.40 g 聚丁二烯') +
+          four(126, false) +
+          (i ? arrow(180, 174, 180, 138, teal, 2) : '') +
+          t(180, 200, i ? '每个链节有一个双键' : '链节的摩尔质量为 54 g/mol', edge, 14) +
+          t(180, 234, i ? '5.40 ÷ 54 = 0.10，链节共 0.10 mol' : 'Br₂ 的摩尔质量为 160 g/mol', pine, 14)
+        )
+      },
+      [
+        [
+          '数剩余双键',
+          String.raw`原单体有两个碳碳双键，1,4-加聚后每个链节只有一个。$5.40\,\mathrm{g}$ 试样含链节 $\dfrac{5.40}{54}=0.10\,\mathrm{mol}$。`,
+        ],
+        [
+          '由双键求溴的质量',
+          String.raw`每摩尔碳碳双键完全加成需要一摩尔 $\ce{Br2}$，故耗溴质量为 $0.10\times160=16.0\,\mathrm{g}$。图中只标出溴原子的连接位置，未标立体构型。`,
+        ],
+      ],
+      255
+    )
+    function acetate(y, alcohol = false, cut = false) {
+      return (
+        bond(50, y, 89, y) +
+        species(108, y, 'CH₂', ink, 16) +
+        bond(126, y, 159, y) +
+        t(164, y + 5, 'CH', ink, 16, 'start') +
+        bond(191, y, 300, y) +
+        bond(170, y + 11, 170, y + 32, 1, teal) +
+        t(164, y + 49, alcohol ? 'OH' : 'O', teal, 16, 'start') +
+        (alcohol
+          ? ''
+          : bond(181, y + 44, 221, y + 44, 1, cut ? brick : ink) +
+            species(233, y + 44, 'C', ink, 16) +
+            bond(233, y + 34, 233, y + 26, 2) +
+            species(233, y + 16, 'O', ink, 15) +
+            bond(245, y + 44, 264, y + 44) +
+            t(270, y + 49, 'CH₃', ink, 15, 'start') +
+            (cut ? l(195, y + 56, 207, y + 32, brick, 2.5) : ''))
+      )
+    }
+    function copolymer(i) {
+      if (!i)
+        return (
+          viewer('共聚物共 14.2 g') +
+          rep(2, (j) => {
+            const y = 79 + j * 64
+            return (
+              t(21, y + 5, j ? 'CH₂=CHOCOCH₃' : 'CH₂=CH₂', ink, 16, 'start') +
+              t(323, y + 5, j ? '86 g/mol' : '28 g/mol', edge, 15, 'end')
+            )
+          }) +
+          dash(15, 179, 345, 179, line, 1.5) +
+          t(180, 220, '侧基完全水解消耗 0.10 mol NaOH', pine, 14)
+        )
+      if (i === 2) {
+        const a = (284 * 5.6) / 14.2,
+          b = 284 - a
+        return (
+          viewer('把 14.2 g 分成两份') +
+          rep(2, (j) => {
+            const x = j ? 38 + a : 38,
+              w = j ? b : a,
+              hue = j ? 'jade' : 'slate'
+            return (
+              panel(x, 70, w, 37, hue) +
+              label(x + w / 2, 94, j ? '8.6 g' : '5.6 g', ink, 15) +
+              t(x + w / 2, 137, j ? '乙酸乙烯酯单元' : '乙烯单元', edge, 14) +
+              t(x + w / 2, 170, j ? '0.10 mol' : '0.20 mol', ink, 15)
+            )
+          }) +
+          t(180, 212, '单元数之比  0.20 ∶ 0.10 = 2 ∶ 1', pine, 15) +
+          t(180, 241, '长条按两种单元的质量分段', edge, 13)
+        )
+      }
+      return (
+        viewer(i === 1 ? '找消耗碱的单元' : '只看原来带酯基的单元') +
+        acetate(86, i === 3, i === 1) +
+        t(180, 181, i === 1 ? '每个酯基消耗一个 NaOH' : '绿色的氧仍连在主链上', edge, 14) +
+        t(180, 221, i === 1 ? '乙酸乙烯酯单元共 0.10 mol' : '水解后的单元为 —CH₂—CH(OH)—', pine, 15)
+      )
+    }
+    workFigure(
+      'C20-1_3',
+      '由两种单体的摩尔质量与共聚物的耗碱量判断组成',
+      copolymer,
+      [
+        [
+          '用耗碱量确定一种单元',
+          String.raw`一个乙酸乙烯酯单元含一个酯基，乙烯单元不含酯基。耗去 $0.10\,\mathrm{mol}$ 氢氧化钠，说明前者有 $0.10\,\mathrm{mol}$，在原聚合物中占 $8.6\,\mathrm{g}$。`,
+        ],
+        [
+          '扣除这部分质量',
+          String.raw`来自乙烯的单元共有 $14.2-8.6=5.6\,\mathrm{g}$，即 $0.20\,\mathrm{mol}$。按题目给出的顺序，乙烯与乙酸乙烯酯的单元数之比为 $2:1$。`,
+        ],
+        [
+          '追踪与主链相连的氧',
+          String.raw`原来的酯基中，直接连在主链碳上的氧在水解后形成羟基。原含酯基的单元变为 $\ce{\bond{-}CH2\bond{-}CH(OH)\bond{-}}$。这一步不改变两个单元的数量之比。`,
+        ],
+      ],
+      260
+    )
+    workFigure(
+      'C20-1_4',
+      '酯基水解前后聚合物干重的变化',
+      (i) => {
+        if (!i)
+          return (
+            viewer('原聚合物 17.2 g') +
+            acetate(76) +
+            t(180, 178, '水解前　—CH₂—CH(OCOCH₃)—　86 g/mol', ink, 14) +
+            t(180, 221, '水解后　—CH₂—CH(OH)—　44 g/mol', edge, 14)
+          )
+        if (i === 1)
+          return (
+            viewer('主链未断，重复单元数不变') +
+            acetate(76, true) +
+            t(180, 175, '原聚合物的重复单元', edge, 14) +
+            t(180, 218, '17.2 ÷ 86 = 0.20，合计 0.20 mol', pine, 15)
+          )
+        return (
+          viewer('只计干燥后的聚合物') +
+          rep(2, (j) => {
+            const y = 80 + 62 * j,
+              w = 2 * (j ? 44 : 86)
+            return (
+              t(47, y + 6, j ? '水解后' : '水解前', ink, 14) +
+              panel(83, y - 15, w, 31, j ? 'jade' : 'slate') +
+              label(83 + w / 2, y + 5, '0.20 mol', ink, 14) +
+              t(265, y + 6, j ? '8.8 g' : '17.2 g', edge, 15, 'start')
+            )
+          }) +
+          t(180, 198, '长条表示聚合物的质量', edge, 13) +
+          t(180, 231, '0.20 × 44 g = 8.8 g', pine, 15)
+        )
+      },
+      [
+        [
+          '先算原重复单元数',
+          String.raw`水解改变主链上的侧基，碳碳主链仍然相连。忽略端基和操作损失，重复单元的物质的量保持为 $17.2/86=0.20\,\mathrm{mol}$。`,
+        ],
+        [
+          '按新单元的质量折算',
+          String.raw`每摩尔新重复单元只有 $44\,\mathrm{g}$，所以聚合物的干重为 $0.20\times44=8.8\,\mathrm{g}$。从侧基脱离的小分子已不属于聚合物。`,
+        ],
+      ],
+      250
+    )
+  }
+
+  // C20-2. When the chain ends are part of the data the outward bonds
+  // have actual terminal groups. Brackets in structural diagrams always
+  // describe just one repeating unit, not the finite-molecule formula.
+  {
+    const tileAt = (x, y, text, hue = 'jade', w = 29) =>
+      panel(x - w / 2, y - 13, w, 26, hue) + label(x, y + 5, text, ink, 14)
+    function acidChain(i) {
+      if (i === 2)
+        return (
+          badge(180, 28, '12 个乳酸分子，连成一条开链', 266) +
+          rep(11, (j) => {
+            const x = 30 + 27 * j
+            return l(x, 111, x + 27, 111, teal, 3) + droplet(x + 13.5, 80, 'water', 1.05)
+          }) +
+          rep(12, (j) => ball(30 + 27 * j, 111, 8, 'jade')) +
+          t(180, 162, '小球表示单体留下的部分，水滴表示脱水', edge, 14) +
+          t(180, 198, '12 个分子只形成 11 个酯键', ink, 15) +
+          t(180, 235, '相对分子质量　12 × 90 − 11 × 18 = 882', pine, 14)
+        )
+      return (
+        badge(180, 25, i ? '接成开链，两个端基保留' : '用方块简写乳酸中间的片段', 264) +
+        t(180, 63, 'R 表示 —CH(CH₃)—', edge, 15) +
+        (i
+          ? species(29, 130, 'HO', teal, 15) +
+            bond(44, 130, 55, 130) +
+            rep(3, (j) => {
+              const x = 67 + j * 95
+              return (
+                tileAt(x, 130, 'R', 'slate', 24) +
+                bond(x + 12, 130, x + 25, 130) +
+                species(x + 35, 130, 'C', ink, 15) +
+                bond(x + 35, 119, x + 35, 96, 2) +
+                species(x + 35, 86, 'O', ink, 15) +
+                bond(x + 45, 130, x + 59, 130, 1, j === 2 ? ink : teal) +
+                t(x + 63, 135, j === 2 ? 'OH' : 'O', teal, 15, 'start') +
+                (j === 2 ? '' : bond(x + 77, 130, x + 83, 130) + droplet(x + 52, 167, 'water', 1.25))
+              )
+            }) +
+            t(180, 201, '相邻两段之间生成一个酯键，脱一分子水', edge, 14) +
+            t(180, 234, '两端还有一个醇羟基和一个羧基', pine, 14)
+          : t(71, 134, 'HO', teal, 16) +
+            bond(86, 129, 128, 129) +
+            tileAt(145, 129, 'R', 'slate', 34) +
+            bond(162, 129, 205, 129) +
+            species(216, 129, 'C', ink, 16) +
+            bond(216, 118, 216, 92, 2) +
+            species(216, 81, 'O', ink, 16) +
+            bond(227, 129, 268, 129) +
+            t(273, 134, 'OH', brick, 16, 'start') +
+            t(73, 189, '醇羟基', teal, 14) +
+            t(246, 189, '羧基', brick, 14) +
+            t(180, 233, '每个乳酸分子含一个醇羟基和一个羧基', pine, 14))
+      )
+    }
+    fieldFigure(
+      'C20-2',
+      '单个乳酸分子怎样连接成有限长的聚酯链',
+      String.raw`图中 $\ce{R}$ 只代指乳酸分子中间的 $\ce{\bond{-}CH(CH3)\bond{-}}$ 部分。左边的羟基连在饱和碳上，右边的羟基属于羧基。`,
+      acidChain,
+      [
+        ['两种基团'],
+        [
+          '连接三段',
+          '羧基与另一个乳酸分子的醇羟基反应，脱去水形成酯键。三个分子连成一条开链只形成两个酯键，首尾各有一个未参与反应的基团。',
+        ],
+        [
+          '数完整开链',
+          String.raw`设 $k$ 个乳酸分子连成一条无环直链，连接处就有 $k-1$ 个。用单体相对分子质量之和减去 $k-1$ 个水分子的相对分子质量之和，才能计入端基。`,
+        ],
+      ],
+      257
+    )
+    function nylon(i) {
+      if (i === 2)
+        return (
+          badge(180, 26, '水解后按中性结构书写', 226) +
+          rep(2, (j) => {
+            const y = 85 + 81 * j
+            return (
+              tileAt(62, y, j ? '己二酸' : '己二胺', j ? 'ochre' : 'jade', 77) +
+              t(221, y + 5, j ? 'HOOC—(CH₂)₄—COOH' : 'H₂N—(CH₂)₆—NH₂', ink, 16) +
+              t(221, y + 34, j ? '4 ＋ 2 = 6 个碳' : '6 个碳', edge, 14)
+            )
+          }) +
+          t(180, 244, '数二元酸的碳时要包括两个羧基碳', pine, 14)
+        )
+      const groups = ['NH', '(CH₂)₆', 'NH', 'CO', '(CH₂)₄', 'CO'],
+        xs = [46, 99, 151, 204, 257, 310]
+      return (
+        badge(180, 26, i ? '斜线标出酰胺键' : '主链中反复出现的片段', 229) +
+        repeatBrackets(26, 330, 81, 143) +
+        rep(6, (j) => species(xs[j], 111, groups[j], i ? (j < 3 ? teal : brick) : ink, 15)) +
+        rep(7, (j) => {
+          const a = [14, 61, 125, 166, 219, 283, 325][j],
+            b = [31, 73, 136, 189, 231, 295, 346][j]
+          const cut = i && j % 3 === 0,
+            x = j === 0 ? 19 : j === 6 ? 339 : (a + b) / 2
+          return (
+            bond(a, 111, b, 111, 1, cut ? brick : ink) + (cut ? l(x - 4, 121, x + 4, 101, brick, 2.3) : '')
+          )
+        }) +
+        (i ? badge(100, 183, '氮端补 H', 129) + badge(258, 183, '羰基碳端补 OH', 149, brick, warm) : '') +
+        t(180, 224, i ? '左右外伸键与相邻链节相接' : 'n 表示重复次数', edge, 14)
+      )
+    }
+    workFigure(
+      'C20-2_0',
+      '聚酰胺的重复单元与完全水解',
+      nylon,
+      [
+        [
+          '切开羰基碳和氮之间的键',
+          String.raw`找到 $\ce{\bond{-}CO\bond{-}NH\bond{-}}$。链节内部有一个酰胺键，相邻链节之间也以酰胺键相连。左右外伸的键各连接一个相邻链节。完全水解时在氮端补氢，在羰基碳端补羟基。`,
+        ],
+        [
+          '核对碳数',
+          String.raw`二胺中有六个亚甲基。二元酸除四个亚甲基外还有两个羧基碳，共六个碳。两种单体分别是己二胺和己二酸。`,
+        ],
+      ],
+      264
+    )
+    function lactate(i) {
+      const xs = [32, 83, 134, 224, 275, 326],
+        n = [1, 2, 3, 198, 199, 200]
+      return (
+        badge(180, 27, '200 个乳酸分子连成一条无环直链', 281) +
+        rep(5, (j) => {
+          const x = xs[j],
+            u = xs[j + 1]
+          return j === 2
+            ? dash(x + 17, 105, u - 17, 105, gray, 2.1, '3 6')
+            : l(x, 105, u, 105, teal, 3) + (i ? droplet((x + u) / 2, 75, 'water', 1.25) : '')
+        }) +
+        rep(6, (j) => tileAt(xs[j], 105, n[j], j === 0 || j === 5 ? 'ochre' : 'jade', 38)) +
+        t(180, 154, '按连接顺序编号，点线省略中间部分', edge, 14) +
+        (i === 1
+          ? arrow(27, 198, 27, 126, brick, 2) +
+            t(180, 205, '第 1 个单独放置时无需脱水', pine, 14) +
+            t(180, 235, '此后每接入 1 个分子，脱去 1 个水分子', pine, 14)
+          : t(
+              180,
+              212,
+              i ? '200 − 1 = 199，共脱去 199 个水分子' : '只通过酯化反应连接，链的两端不相连',
+              pine,
+              14
+            ))
+      )
+    }
+    workFigure(
+      'C20-2_1',
+      '从首尾两个单元看聚乳酸直链的连接数',
+      lactate,
+      [
+        [
+          '从第二个开始数',
+          '先放一个分子，随后每增加一个分子，只需与原来的链端形成一个酯键，脱去一个水分子。',
+        ],
+        [
+          '扣除一个起点',
+          String.raw`从第 $2$ 个数到第 $200$ 个，共有 $199$ 次连接。两端没有首尾相接，因此共脱水 $199$ 个分子。`,
+        ],
+      ],
+      257
+    )
+    function network(i) {
+      function strand(k) {
+        const y = 64 + 48 * k
+        return rep(9, (j) => {
+          const x = 51 + j * 28
+          return (j < 8 ? l(x, y, x + 28, y, edge, 3) : '') + ball(x, y, 7, k % 2 ? 'azure' : 'jade')
+        })
+      }
+      const joins = [
+        [1, 0],
+        [5, 0],
+        [3, 1],
+        [7, 1],
+        [1, 2],
+        [5, 2],
+      ]
+      return (
+        badge(
+          180,
+          23,
+          ['原材料中的几条独立分子链', '相邻链之间形成许多共价交联', '再看两条链能否自由错开'][i],
+          262
+        ) +
+        (i
+          ? joins
+              .map(([j, k]) => {
+                const x = 51 + j * 28,
+                  y = 64 + k * 48
+                return l(x, y, x, y + 48, brick, 3.2) + panel(x - 6, y + 18, 12, 12, 'ochre')
+              })
+              .join('')
+          : '') +
+        rep(4, strand) +
+        (i === 2
+          ? rep(2, (j) => {
+              const x = j ? 324 : 27
+              return arrow(x - 10 + j * 20, 64 + 48 * j, x + 10 - j * 20, 64 + 48 * j, brick, 2.1)
+            })
+          : '') +
+        t(
+          180,
+          249,
+          i === 2
+            ? '拉动一条链也会牵动邻链，链间滑移受限'
+            : i
+              ? '竖线表示交联，原有主链仍然连续'
+              : '圆点只表示链上的位置，图中省略其余部分',
+          pine,
+          14
+        )
+      )
+    }
+    workFigure(
+      'C20-2_2',
+      '从链之间的连接比较交联前后的受热行为',
+      network,
+      [
+        [
+          '画出交联位置',
+          '原来彼此独立的线型高分子之间形成许多共价键，把分子链联成网状结构。原主链仍然存在。',
+        ],
+        [
+          '比较相对滑移',
+          '若两条链要相互滑过，连接它们的共价键就会限制这种运动。因此大量交联后的材料受热时通常更难熔融流动，继续升温还有可能分解。',
+        ],
+      ],
+      269
+    )
+    function aromatic(y, unit) {
+      const x = unit ? 234 : 180,
+        d = 62
+      function carbonyl(u) {
+        return species(u, y, 'C', ink, 16) + bond(u, y - 11, u, y - 32, 2) + species(u, y - 44, 'O', ink, 16)
+      }
+      return (
+        ring(x, y, 30, [0, 2, 4], ink, ink, 0) +
+        rep(2, (j) => {
+          const s = j ? 1 : -1,
+            u = x + d * s
+          return carbonyl(u) + bond(x + 30 * s, y, u - s * 11, y)
+        }) +
+        (unit
+          ? repeatBrackets(25, 329, y - 68, y + 32) +
+            bond(14, y, 40, y) +
+            species(51, y, 'O', ink, 15) +
+            bond(62, y, 70, y) +
+            species(96, y, 'CH₂CH₂', ink, 15) +
+            bond(122, y, 131, y) +
+            species(142, y, 'O', ink, 15) +
+            bond(152, y, 162, y, 1, teal) +
+            bond(306, y, 346, y)
+          : bond(107, y, 75, y) +
+            t(70, y + 5, 'HO', teal, 16, 'end') +
+            bond(253, y, 285, y) +
+            t(290, y + 5, 'OH', teal, 16, 'start'))
+      )
+    }
+    function terephthalate(i) {
+      if (!i)
+        return (
+          badge(180, 26, '对苯二甲酸　100 个，166', 231) +
+          aromatic(102, false) +
+          badge(180, 161, '乙二醇　100 个，62', 231, blue, ice) +
+          t(180, 203, 'HO—CH₂—CH₂—OH', ink, 16) +
+          t(180, 242, '数值为相对分子质量，水取 18', edge, 14)
+        )
+      if (i === 1)
+        return (
+          badge(180, 26, '只画重复单元，苯环上是对位', 258) +
+          aromatic(126, true) +
+          t(180, 197, '醇的两个氧连接两侧的羰基碳', edge, 14) +
+          t(180, 235, '每个重复单元的相对质量为 192', pine, 14)
+        )
+      if (i === 2)
+        return (
+          badge(180, 25, '100 个二元醇和 100 个二元酸', 258) +
+          t(41, 106, 'HO', teal, 15) +
+          bond(55, 101, 77, 101) +
+          rep(4, (j) => {
+            const x = [96, 145, 214, 263][j]
+            return (
+              tileAt(x, 101, j % 2 ? '酸' : '醇', j % 2 ? 'ochre' : 'jade', 37) +
+              (j === 1
+                ? dash(164, 101, 195, 101, gray, 2, '3 5')
+                : l(x + 19, 101, x + (j === 3 ? 28 : 30), 101, edge, 2.4))
+            )
+          }) +
+          t(295, 106, 'COOH', teal, 15, 'start') +
+          t(180, 151, '两端各保留一个未反应的基团', edge, 14) +
+          t(180, 197, '200 个分子连成一条无环直链', ink, 14) +
+          t(180, 234, '脱水数 = 200 − 1 = 199', pine, 15)
+        )
+      return (
+        badge(180, 26, '精确计算这一条链的相对分子质量', 291) +
+        rep(2, (j) => {
+          const y = 76 + j * 47
+          return (
+            t(23, y, j ? '减去水' : '原料合计', edge, 14, 'start') +
+            t(166, y, j ? '199 × 18' : '100 × (166 ＋ 62)', ink, 14) +
+            t(329, y, j ? '3582' : '22800', ink, 15, 'end')
+          )
+        }) +
+        l(18, 143, 342, 143, ink, 1.7) +
+        consoleFace(110, 159, 140, 43, 'jade') +
+        t(180, 186, '19218', ivory, 17) +
+        t(180, 236, '也可算 100 × 192 ＋ 18，补回两端差额', pine, 14)
+      )
+    }
+    workFigure(
+      'C20-2_3',
+      '对苯二甲酸与乙二醇形成一条直链时的结构和计量',
+      terephthalate,
+      [
+        [
+          '把两个原料片段相接',
+          String.raw`二元酸与二元醇缩合形成酯键，苯环的两个取代基仍为对位。按重复单元计算，每对单体扣除两个水分子，对应的相对质量为 $166+62-2\times18=192$。`,
+        ],
+        [
+          '检查实际端基',
+          String.raw`这条直链由 $200$ 个分子连成，只形成 $199$ 个酯键。首尾没有相接，分别保留醇羟基和羧基。图中虚线省略中间重复的部分。`,
+        ],
+        [
+          '按实际失水数扣除',
+          String.raw`相对分子质量为 $100(166+62)-199\times18=19218$。若先乘重复单元数，就会多扣一个水分子，须另加 $18$。`,
+        ],
+      ],
+      264
+    )
+    function succinate(i) {
+      if (i <= 1)
+        return (
+          badge(180, 25, i ? '在羰基碳和单键氧之间断开' : '线型聚酯的重复单元', 235) +
+          repeatBrackets(24, 328, 61, 156) +
+          bond(13, 125, 37, 125) +
+          species(48, 125, 'O', teal, 16) +
+          bond(59, 125, 75, 125) +
+          species(102, 125, 'CH₂CH₂', ink, 15) +
+          bond(129, 125, 139, 125) +
+          species(150, 125, 'O', teal, 16) +
+          bond(161, 125, 185, 125) +
+          rep(2, (j) => {
+            const x = 196 + j * 105
+            return species(x, 125, 'C', ink, 16) + bond(x, 114, x, 93, 2) + species(x, 81, 'O', ink, 15)
+          }) +
+          bond(207, 125, 222, 125) +
+          species(249, 125, 'CH₂CH₂', ink, 15) +
+          bond(276, 125, 290, 125) +
+          bond(312, 125, 346, 125) +
+          (i ? rep(3, (j) => l([14, 169, 335][j], 135, [22, 177, 343][j], 115, brick, 2.4)) : '') +
+          (i
+            ? t(180, 196, '乙二醇　HOCH₂CH₂OH', ink, 15) + t(180, 234, '丁二酸　HOOCCH₂CH₂COOH', pine, 15)
+            : t(180, 196, '51 个二元醇分子，50 个二元酸分子', ink, 14) +
+              t(180, 233, '只形成一条无环无支链的长链', edge, 14))
+        )
+      if (i === 2)
+        return (
+          badge(180, 25, '先数成链前的官能团', 229) +
+          rep(2, (j) => {
+            const x = j ? 265 : 95
+            return (
+              tileAt(x, 75, j ? '50 个二元酸' : '51 个二元醇', j ? 'ochre' : 'jade', 130) +
+              t(x, 121, j ? '50 × 2 = 100' : '51 × 2 = 102', ink, 15) +
+              t(x, 158, j ? '100 个羧基' : '102 个醇羟基', edge, 14)
+            )
+          }) +
+          t(180, 201, '101 个分子成一条链，连接 100 次', edge, 14) +
+          t(180, 235, '脱水 100 个分子，消耗 100 对基团', pine, 14)
+        )
+      return (
+        badge(180, 25, '两类单体交替连接', 214) +
+        t(32, 120, 'HO', teal, 16) +
+        t(328, 120, 'OH', teal, 16) +
+        rep(5, (j) => {
+          const x = 73 + j * 53.5
+          return (
+            tileAt(x, 115, j % 2 ? '酸' : '醇', j % 2 ? 'ochre' : 'jade', 38) +
+            (j === 0 ? bond(46, 115, 54, 115) : '') +
+            (j === 1 || j === 2
+              ? dash(x + 19, 115, x + 34, 115, gray, 2, '2 3')
+              : bond(x + 19, 115, x + (j === 4 ? 27 : 34), 115))
+          )
+        }) +
+        t(180, 175, '点线处省略交替排列的若干单元', edge, 14) +
+        t(180, 214, '多一个二元醇，醇片段位于两端', ink, 14) +
+        t(180, 244, '两端各保留一个醇羟基', pine, 15)
+      )
+    }
+    workFigure(
+      'C20-2_4',
+      '从线型聚酯的重复单元确定原料和端基',
+      succinate,
+      [
+        [
+          '在酯键处复原单体',
+          String.raw`链节两端的外伸键都属于相邻链节间的酯键。水解后两个羰基碳各补上一个羟基，得到丁二酸 $\ce{HOOCCH2CH2COOH}$。另一段的两个氧各补一个氢，得到乙二醇 $\ce{HOCH2CH2OH}$。`,
+        ],
+        [
+          '逐项核对连接数',
+          String.raw`共 $51+50=101$ 个分子。一条无环直链形成 $100$ 个酯键，脱去 $100$ 个水分子，同时消耗 $100$ 个羧基和 $100$ 个醇羟基。`,
+        ],
+        ['判断两端', '羧基全部消耗，醇羟基剩两个。这条链无支链，反应后剩余的两个羟基分居链的两端。'],
+      ],
+      266
+    )
+  }
+
+  // C21-1. Original salt, newly formed salt and impurity have distinct
+  // blocks even when the first two are indistinguishable by weighing.
+  {
+    function origin(i) {
+      return (
+        badge(180, 25, '按质量追踪氯化钠的来源', 241) +
+        rep(2, (j) => {
+          const y = 79 + 65 * j,
+            w = (j ? 21 : 25) * 10,
+            U = (j ? 19.8 : 22) * 10
+          return (
+            t(14, y - 5, j ? '产品' : '原盐', edge, 14, 'start') +
+            t(14, y + 17, j ? '21 g' : '25 g', ink, 14, 'start') +
+            panel(72, y - 16, w, 32, j ? 'ochre' : 'sand') +
+            panel(72, y - 16, j && !i ? w : U, 32, j && !i ? 'slate' : 'jade') +
+            label(
+              163,
+              y + 6,
+              j ? (i ? '原有部分 19.8 g' : '纯 NaCl 21 g') : i ? '原有 NaCl 22 g' : 'NaCl 占 88%',
+              ink,
+              14
+            )
+          )
+        }) +
+        (i
+          ? arrow(277, 185, 277, 165, brick, 1.8) +
+            t(180, 205, '右端金色段为反应新增的 1.2 g NaCl', brick, 14)
+          : t(180, 199, '原盐中棕色段表示杂质', edge, 14)) +
+        t(
+          180,
+          243,
+          ['称量只能得到产品总质量', '只比较两条绿色部分', '原有 NaCl 回收率 19.8 ÷ 22 = 90%'][i],
+          pine,
+          14
+        )
+      )
+    }
+    fieldFigure(
+      'C21-1',
+      '原盐和产品中的氯化钠是否都来自同一批原料',
+      String.raw`先看原盐。$25\,\mathrm{g}$ 原盐中氯化钠的质量为 $25\times88\%=22\,\mathrm{g}$。右端的棕色部分是杂质，不计入回收率的分母。`,
+      origin,
+      [
+        ['折算原盐'],
+        [
+          '扣除新增',
+          String.raw`已知最终产品中有 $1.2\,\mathrm{g}$ 氯化钠来自除杂反应。原有氯化钠的实际回收量只有 $21-1.2=19.8\,\mathrm{g}$。`,
+        ],
+        [
+          '比较来源',
+          String.raw`回收率为 $\dfrac{19.8}{22}\times100\%=90\%$。只称量产品，不能分清氯化钠的来源。这里能够作差，是因为已知新增并留在产品中的质量。`,
+        ],
+      ],
+      262
+    )
+    const precip = (x, y, w = 78, h = 88) =>
+      vessel(x, y, w, h, 0.72, 'water', sediment(4, h - 4, w - 8, 14, '#fdfef8', '#a4bdbd'), false)
+    function supernatant(i) {
+      if (!i)
+        return (
+          badge(180, 27, '粗盐水含 NaCl 和少量 CaCl₂', 249) +
+          vessel(85, 146, 75, 77, 0.72, 'water', '', false) +
+          t(85, 180, '粗盐水', edge, 14) +
+          vessel(269, 146, 75, 77, 0.72, 'water', '', false) +
+          t(269, 180, 'Na₂CO₃ 溶液', edge, 14) +
+          t(180, 223, '怎样判断处理后是否仍有可检出的 Ca²⁺？', pine, 14)
+        )
+      if (i === 1)
+        return (
+          badge(180, 27, '待沉淀静置后，另取少量上清液', 277) +
+          precip(85, 176, 98, 112) +
+          arrow(137, 112, 225, 112, teal, 2.2) +
+          t(179, 96, '取上层', edge, 14) +
+          l(48, 112, 124, 112, teal, 1.5) +
+          tube(266, 176, 'water', 104, 41, 0.47) +
+          t(85, 205, '已有沉淀', edge, 14) +
+          t(266, 205, '待检液', edge, 14) +
+          t(180, 243, '不带入下层固体，便于辨认新沉淀', pine, 14)
+        )
+      return (
+        badge(180, 25, '另取的上清液中补加 Na₂CO₃', 259) +
+        rep(2, (j) => {
+          const x = 89 + 182 * j
+          return (
+            droplet(x, 56, 'water', 1.22) +
+            tube(
+              x,
+              166,
+              'water',
+              92,
+              44,
+              0.66,
+              j
+                ? ''
+                : rep(67, (k) => {
+                    const u = 15 * Math.sin(2.46 * k),
+                      v = -55 + ((k * 11.1) % 41)
+                    return crisp(r(u - 1, v - 1, 3.6, 3.6, white) + r(u, v + 2, 1.7, 0.9, '#b5c9ca'))
+                  })
+            ) +
+            t(x, 195, j ? '未见新沉淀' : '出现白色浑浊', edge, 14) +
+            t(x, 227, j ? '未检出 Ca²⁺' : '检出 Ca²⁺', j ? pine : brick, 15)
+          )
+        }) +
+        split(180, 49, 181)
+      )
+    }
+    workFigure(
+      'C21-1_0',
+      '粗盐水除钙后怎样判断仍有无可检出的钙离子',
+      supernatant,
+      [
+        [
+          '把原有沉淀分开',
+          '等沉淀沉降后，取少量澄清的上层液体另行检验。若直接观察原来的悬浊液，已有的沉淀会妨碍判断。',
+        ],
+        [
+          '比较是否新生成沉淀',
+          String.raw`向上清液中补加少量碳酸钠溶液。若有可检出的钙离子，会发生 $\ce{Ca^2+ + CO3^2- -> CaCO3 v}$。未见浑浊只表示在本次检验条件下未检出。`,
+        ],
+      ],
+      263
+    )
+    function volume(i) {
+      if (i === 2) {
+        const y = (v) => 190 - 2.6 * v
+        return (
+          badge(180, 27, '将体积从升换成毫升', 204) +
+          r(34, y(50), 24, 130, ice) +
+          r(34, y(40), 24, 104, sea) +
+          rep(
+            6,
+            (j) =>
+              l(58, y(j * 10), 68, y(j * 10), edge, 1.7) + t(77, y(j * 10) + 5, 10 * j, edge, 13, 'start')
+          ) +
+          t(46, 222, 'mL', edge, 14) +
+          dash(25, y(40), 70, y(40), brick, 1.7) +
+          t(222, 98, '0.020 ÷ 0.50', ink, 16) +
+          t(222, 142, '= 0.040 L', ink, 15) +
+          consoleFace(159, 163, 126, 43, 'jade') +
+          t(222, 191, '40 mL', ivory, 17) +
+          t(180, 248, '左侧为体积标尺，1 L = 1000 mL', pine, 14)
+        )
+      }
+      if (i === 1)
+        return (
+          badge(180, 27, '钙离子与碳酸根按 1 ∶ 1 结合', 263) +
+          rep(2, (j) => {
+            const x = 96 + 168 * j
+            return (
+              t(x, 81, j ? 'CO₃²⁻' : 'Ca²⁺', j ? teal : blue, 17) +
+              puck(x, 122, 4, j ? 'jade' : 'azure', 10, 27) +
+              t(x, 176, '0.020 mol', ink, 15)
+            )
+          }) +
+          t(180, 212, '每个小球代表 0.005 mol 相应离子', edge, 13) +
+          t(180, 246, '恰好完全沉淀时，两种离子均无过量', pine, 14)
+        )
+      return (
+        badge(180, 26, '按钙离子完全沉淀计算', 219) +
+        rep(2, (j) => {
+          const x = 93 + 174 * j
+          return (
+            vessel(x, 141, 78, 76, 0.7, 'water', '', false) +
+            t(x, 173, j ? 'Na₂CO₃ 溶液' : '盐水中的 Ca²⁺', edge, 14) +
+            t(x, 205, j ? '0.50 mol/L' : '0.020 mol', ink, 15)
+          )
+        }) +
+        t(180, 246, '求所需碳酸钠溶液的最小体积', pine, 14)
+      )
+    }
+    workFigure(
+      'C21-1_1',
+      '从盐水中钙离子的物质的量求试剂体积',
+      volume,
+      [
+        [
+          '按离子方程式计量',
+          String.raw`$\ce{Ca^2+ + CO3^2- -> CaCO3 v}$。沉淀 $0.020\,\mathrm{mol}$ 钙离子需要等物质的量的碳酸根，也就需要 $0.020\,\mathrm{mol}$ 碳酸钠。`,
+        ],
+        [
+          '用浓度求体积',
+          String.raw`由 $c=n/V$ 得 $V=\dfrac{0.020}{0.50}\,\mathrm{L}=0.040\,\mathrm{L}$。题目要求用毫升表示，应再乘 $1000$。`,
+        ],
+      ],
+      267
+    )
+    function dry(x, y, msg, k = 1) {
+      return g(
+        x,
+        y,
+        g(
+          0,
+          -14 * (1 - k),
+          crisp(
+            f('M-33 -23h10v-6h9v-5h15v-4h8v4h13v6h8v5h4v9h-67Z', '#a4babe') +
+              f('M-28 -22h8v-5h9v-5H4v-3h4v5h11v5h9v5h4v4h-60Z', white)
+          ),
+          0,
+          k
+        ) +
+          crisp(r(-47, -18, 94, 6, ink) + r(-43, -17, 86, 2, light) + r(-22, -12, 44, 13, edge)) +
+          consoleFace(-64, -4, 128, 45, 'slate') +
+          t(0, 24, msg, ivory, 16)
+      )
+    }
+    function purity(i) {
+      if (!i)
+        return (
+          badge(180, 25, '盐样仅含 NaCl 和 CaCl₂', 236) +
+          dry(90, 112, '10.00 g') +
+          dry(270, 112, '1.00 g', 0.52) +
+          t(90, 186, '原干盐样', edge, 14) +
+          t(270, 186, '洗净干燥的沉淀', edge, 14) +
+          t(180, 230, '原盐溶解后加入足量 Na₂CO₃', pine, 14)
+        )
+      if (i === 1)
+        return (
+          badge(180, 25, '用钙元素追踪原有的 CaCl₂', 255) +
+          rep(2, (j) => {
+            const x = 89 + 182 * j
+            return (
+              t(x, 78, j ? 'CaCl₂' : 'CaCO₃', ink, 17) +
+              t(x, 112, j ? '111 g/mol' : '100 g/mol', edge, 14) +
+              t(x, 148, '0.0100 mol', teal, 15) +
+              t(x, 185, j ? '1.11 g' : '1.00 g', ink, 16)
+            )
+          }) +
+          arrow(146, 142, 214, 142, teal, 2) +
+          t(180, 232, '钙的物质的量相同，两种盐的质量不同', pine, 14)
+        )
+      return (
+        badge(180, 25, '回到最初的 10.00 g 干盐样', 253) +
+        panel(30, 76, 266.7, 40, 'jade') +
+        panel(296.7, 76, 33.3, 40, 'ochre') +
+        label(160, 101, 'NaCl  8.89 g', ink, 15) +
+        arrow(257, 159, 313, 122, brick, 2) +
+        t(245, 171, 'CaCl₂  1.11 g', brick, 14, 'end') +
+        t(180, 211, '10.00 − 1.11 = 8.89', edge, 15) +
+        t(180, 242, 'NaCl 质量分数为 88.9%', pine, 15)
+      )
+    }
+    workFigure(
+      'C21-1_2',
+      '由干燥沉淀的质量推算原盐组成',
+      purity,
+      [
+        [
+          '先换算回氯化钙',
+          String.raw`每摩尔碳酸钙和每摩尔氯化钙都含一摩尔钙。$1.00\,\mathrm{g}$ 碳酸钙有 $0.0100\,\mathrm{mol}$，可换算得到原有氯化钙 $1.11\,\mathrm{g}$。`,
+        ],
+        [
+          '按原盐组成求比例',
+          String.raw`原盐中氯化钠的质量是 $10.00-1.11=8.89\,\mathrm{g}$，占原盐的 $88.9\%$。沉淀中的碳酸根来自所加试剂，不能直接从原盐质量中扣掉沉淀质量。`,
+        ],
+      ],
+      262
+    )
+    function addition(i) {
+      if (!i)
+        return (
+          badge(180, 26, '原盐与结晶产品的称量记录', 245) +
+          rep(2, (j) => {
+            const x = 94 + j * 172
+            return t(x, 77, j ? 'CaCl₂' : 'NaCl', ink, 16) + t(x, 111, j ? '1.11 g' : '5.85 g', edge, 15)
+          }) +
+          arrow(180, 104, 180, 128, teal, 2) +
+          dry(180, 173, '6.318 g') +
+          t(180, 246, '除钙、过滤后结晶所得纯 NaCl', pine, 14)
+        )
+      if (i === 1)
+        return (
+          badge(180, 27, '每 1 mol CaCl₂ 对应 2 mol 新增 NaCl', 301) +
+          t(180, 74, 'CaCl₂ ＋ Na₂CO₃ → CaCO₃↓ ＋ 2NaCl', ink, 15) +
+          rep(2, (j) => {
+            const x = j ? 264 : 96
+            return (
+              puck(x, 125, j ? 2 : 1, j ? 'jade' : 'azure', 11, 32) +
+              t(x, 167, j ? '0.020 mol NaCl' : '0.010 mol CaCl₂', edge, 14) +
+              t(x, 204, j ? '1.17 g' : '1.11 g', ink, 16)
+            )
+          }) +
+          arrow(134, 125, 220, 125, teal, 2) +
+          t(180, 244, '每个小球表示相应物质 0.010 mol', pine, 14)
+        )
+      const scale = 36
+      return (
+        badge(180, 26, '按反应完成后的 NaCl 总量结算', 281) +
+        t(26, 70, '理论 7.02 g', edge, 14, 'start') +
+        panel(26, 81, 5.85 * scale, 32, 'jade') +
+        panel(26 + 5.85 * scale, 81, 1.17 * scale, 32, 'ochre') +
+        label(125, 102, '原有 5.85 g', ink, 15) +
+        t(290, 102, '＋1.17 g', brick, 13, 'start') +
+        t(26, 154, '实际结晶 6.318 g', edge, 14, 'start') +
+        panel(26, 165, 6.318 * scale, 28, 'azure') +
+        dash(26 + 7.02 * scale, 114, 26 + 7.02 * scale, 198, gray, 1.8) +
+        t(180, 237, '结晶回收率 6.318 ÷ 7.02 = 90%', pine, 15)
+      )
+    }
+    workFigure(
+      'C21-1_3',
+      '除杂后氯化钠的理论总量与实际结晶量',
+      addition,
+      [
+        [
+          '追踪试剂新增的盐',
+          String.raw`由 $\ce{CaCl2 + Na2CO3 -> CaCO3 v + 2NaCl}$，$1.11\,\mathrm{g}$ 氯化钙对应 $0.020\,\mathrm{mol}$ 新增氯化钠，质量为 $1.17\,\mathrm{g}$。`,
+        ],
+        [
+          '改用结晶前的理论总量',
+          String.raw`把 $6.318\,\mathrm{g}$ 当成原有 $5.85\,\mathrm{g}$ 中回收的部分，才会算出 $108\%$。结晶前理论上有 $5.85+1.17=7.02\,\mathrm{g}$ 氯化钠，结晶回收率为 $90\%$。`,
+        ],
+      ],
+      265
+    )
+    function order(i) {
+      if (i === 2)
+        return (
+          badge(180, 26, '先把难溶固体分开', 194) +
+          precip(75, 156, 79, 83) +
+          arrow(121, 117, 192, 117, teal, 2) +
+          t(156, 98, '过滤', edge, 14) +
+          vessel(255, 156, 88, 79, 0.65, 'water', '', false) +
+          droplet(255, 63, 'water', 1.24) +
+          t(282, 64, '稀盐酸', brick, 14, 'start') +
+          t(75, 192, '含沉淀的混合物', ink, 14) +
+          t(255, 192, '澄清滤液', ink, 14) +
+          t(180, 239, '只向滤液中加适量酸，除去剩余碳酸根', pine, 14)
+        )
+      return (
+        badge(180, 26, i ? '若在过滤前加足量酸' : '两次除杂后，尚未过滤', 228) +
+        (i
+          ? vessel(
+              86,
+              182,
+              102,
+              107,
+              0.71,
+              'water',
+              sediment(5, 103, 92, 9, '#fdfef8') + bubbles(31, 85, 7) + bubbles(64, 75, 6),
+              false
+            ) + droplet(86, 57, 'water', 1.3)
+          : precip(86, 182, 102, 107)) +
+        t(166, 87, i ? '溶液又含有' : '液中有过量', edge, 14, 'start') +
+        t(166, 120, i ? 'Ca²⁺、Ba²⁺' : 'CO₃²⁻', ink, 16, 'start') +
+        t(166, 163, i ? '仍有硫酸钡沉淀' : '下层有三种沉淀', edge, 14, 'start') +
+        t(166, 192, i ? '碳酸盐放出 CO₂' : 'BaSO₄、CaCO₃、BaCO₃', ink, 14, 'start') +
+        t(
+          180,
+          237,
+          i ? '碳酸盐沉淀溶解，已除去的离子重新入液' : '待除的碳酸根与沉淀仍在同一个容器中',
+          pine,
+          14
+        )
+      )
+    }
+    workFigure(
+      'C21-1_4',
+      '过量碳酸钠除杂后，过滤和加酸的先后次序',
+      order,
+      [
+        [
+          '考虑酸与沉淀的反应',
+          String.raw`若过滤前就加酸除尽碳酸根，沉淀中的碳酸盐也会反应。例如 $\ce{CaCO3 + 2H+ -> Ca^2+ + H2O + CO2 ^}$。碳酸钡同理，已除去的钙离子和钡离子会重新进入溶液。`,
+        ],
+        [
+          '隔开固体再除多余试剂',
+          String.raw`先过滤除去硫酸钡、碳酸钙和碳酸钡，再向滤液中加适量稀盐酸。此时只需让剩余碳酸根按 $\ce{CO3^2- + 2H+ -> H2O + CO2 ^}$ 反应。`,
+        ],
+      ],
+      258
+    )
+  }
+
+  // C22-1. Use only integer numbers of uses. The samples on the two
+  // series share a scale, and only the break-even point is common.
+  {
+    function mug(x, y, hue = 'jade', k = 1) {
+      return g(
+        x,
+        y,
+        crisp(
+          f('M-15 -31h30v13h-2v10h-2v8h-22v-8h-2v-10h-2Z', ink) +
+            f('M-12 -28h24v10h-2v9H8v6H-8v-6h-2v-9h-2Z', ivory) +
+            panel(-16, -33, 32, 8, hue) +
+            panel(-12, -20, 24, 11, hue) +
+            r(-9, -17, 6, 3, ivory)
+        ),
+        0,
+        k
+      )
+    }
+    function crossover(i) {
+      if (!i)
+        return (
+          rep(2, (j) => {
+            const x = j ? 266 : 94
+            return (
+              badge(x, 29, j ? '复用杯' : '一次性杯', 137, j ? pine : brick, j ? fog : warm) +
+              mug(x, 123, j ? 'jade' : 'sand', 1.73) +
+              shelf(x - 57, 123, x + 57, 8, 'slate') +
+              t(x, 167, j ? '固定 120 g' : '每次使用一只', ink, 15) +
+              t(x, 202, j ? '每次另排放 3 g' : '每只排放 18 g', edge, 14)
+            )
+          }) +
+          split(180, 20, 196) +
+          t(180, 250, '提供相同一杯饮品，排放均按 CO₂ 当量计', pine, 14)
+        )
+      const X = (n) => 52 + 27 * n,
+        Y = (v) => 202 - 0.74 * v
+      const selected = i === 1 ? 8 : 9
+      return (
+        t(20, 25, '总排放 / g', edge, 13, 'start') +
+        ball(137, 21, 5, 'sand') +
+        t(147, 25, '一次性杯', brick, 13, 'start') +
+        panel(240, 16, 11, 11, 'jade') +
+        t(258, 25, '复用杯', pine, 13, 'start') +
+        rep(4, (j) => {
+          const y = Y(60 * j)
+          return l(52, y, 327, y, line, 1.6) + t(43, y + 5, 60 * j, gray, 13, 'end')
+        }) +
+        l(52, 51, 52, 202, edge, 1.7) +
+        l(52, 202, 328, 202, edge, 1.7) +
+        rep(6, (j) => l(X(2 * j), 202, X(2 * j), 208, edge, 1.4) + t(X(2 * j), 224, 2 * j, edge, 13)) +
+        dash(X(selected), Y(18 * selected) - 12, X(selected), 202, blue, 1.8, '3 4') +
+        rep(10, (k) => {
+          const n = k + 1,
+            x = X(n)
+          return n === 8
+            ? o(x, Y(144), 6, teal, brick, 2.5)
+            : ball(x, Y(18 * n), 5, 'sand') + panel(x - 4.5, Y(120 + 3 * n) - 4.5, 9, 9, 'jade')
+        }) +
+        t(
+          180,
+          250,
+          i === 1 ? '使用 8 次，两者总排放均为 144 g' : '使用 9 次，复用杯 147 g，一次性杯 162 g',
+          pine,
+          14
+        ) +
+        t(180, 277, '横轴表示使用次数，竖虚线标出比较位置', edge, 13)
+      )
+    }
+    fieldFigure(
+      'C22-1',
+      '同样提供一杯饮品，两种包装的总排放随使用次数怎样变化',
+      '一只复用杯的制造等固定排放只计一次，清洗排放按每次使用计。一次性杯每使用一次就要新投入一只。图中排放量均为二氧化碳当量。',
+      crossover,
+      [
+        ['统一服务量'],
+        [
+          '找相等点',
+          String.raw`提供 $n$ 杯饮品时，一次性杯排放为 $18n$ 克，复用杯为 $120+3n$ 克。图中只标整数次。两式在 $n=8$ 时相等，重合点用双色圆表示。`,
+        ],
+        [
+          '检查下一次',
+          String.raw`要严格更低，须有 $120+3n<18n$，即 $n>8$。最少要使用九次，还应核对一只复用杯能否实际用到九次。`,
+        ],
+      ],
+      295
+    )
+    function compost(i) {
+      if (!i)
+        return (
+          badge(180, 25, '餐盒包装上的说明', 186) +
+          g(
+            180,
+            153,
+            crisp(
+              f('M-111 -76h222v18h-5v29h-4v21h-7v8H-95v-8h-7v-21h-4v-29h-5Z', ink) +
+                f('M-107 -72h214v13h-5v29h-4v18h-7v8H-91v-8h-7v-18h-4v-29h-5Z', '#c8ddce') +
+                panel(-117, -84, 234, 17, 'jade') +
+                chip(-93, -54, 186, 33, ivory)
+            ) + t(0, -32, '工业堆肥条件下可降解', ink, 15)
+          ) +
+          shelf(33, 154, 327, 12, 'sand') +
+          t(180, 211, '只凭这条说明，能直接判断到哪一步？', pine, 14)
+        )
+      if (i === 2)
+        return (
+          badge(180, 25, '本地实际处理路径也需核实', 243) +
+          panel(36, 78, 54, 52, 'slate') +
+          panel(31, 69, 64, 14, 'jade') +
+          rep(3, (k) => r(49 + 12 * k, 91, 4, 30, gray)) +
+          arrow(102, 105, 146, 105, teal, 2) +
+          cart(181, 130, 'ochre', '', 1.16) +
+          arrow(221, 105, 257, 105, teal, 2) +
+          panel(263, 89, 71, 41, 'slate') +
+          panel(270, 61, 13, 36, 'slate') +
+          panel(315, 72, 14, 24, 'slate') +
+          r(275, 106, 21, 23, night) +
+          r(300, 99, 27, 10, ice) +
+          r(311, 98, 2, 12, edge) +
+          shelf(15, 130, 345, 8, 'slate') +
+          rep(3, (k) => t([63, 180, 298][k], 166, ['分类收集', '运输', '设施处理'][k], ink, 14)) +
+          t(180, 209, '餐盒是否真的送去工业堆肥？', pine, 15) +
+          t(180, 242, '制造、运输等环节的排放也要另外核算', edge, 14)
+        )
+      return (
+        rep(2, (j) => {
+          const x = 95 + 171 * j
+          return (
+            badge(x, 26, j ? '海水环境' : '工业堆肥', 132, j ? blue : pine, j ? ice : fog) +
+            (j
+              ? g(x - 66, 54, coast(90, 132) + rep(3, (k) => r(20 + 29 * k, 79 + k * 3, 16, 2, white)))
+              : panel(x - 57, 69, 114, 74, 'slate') +
+                panel(x - 62, 60, 124, 14, 'jade') +
+                panel(x - 41, 86, 82, 33, 'ochre') +
+                label(x, 108, '受控环境', ink, 14)) +
+            t(x, 176, j ? '实际海况不同' : '温度、湿度等', edge, 14)
+          )
+        }) +
+        t(180, 213, '标签只给出了工业堆肥条件下的表现', pine, 14) +
+        t(180, 244, '海水中能否降解，需另有证据', edge, 14)
+      )
+    }
+    workFigure(
+      'C22-1_0',
+      '餐盒的材料标识和实际废弃环境',
+      compost,
+      [
+        [
+          '找标签的适用条件',
+          '标签限定了工业堆肥条件。实际海水的温度、含水状况等与这些条件不同，不能据此认定餐盒在海水中也会迅速完全降解。',
+        ],
+        [
+          '核对当地处置方式',
+          '应查明当地能否单独收集这类餐盒，是否送达适宜的处理设施。这项标识没有给出生产或使用过程的排放数据。',
+        ],
+      ],
+      264
+    )
+    function uses(i) {
+      if (i === 2)
+        return (
+          badge(180, 26, '每一次使用分摊的排放', 222) +
+          panel(28, 82, 240, 38, 'slate') +
+          panel(268, 82, 64, 38, 'jade') +
+          label(148, 106, '分摊制造 30 g', ink, 15) +
+          label(300, 106, '8 g', ink, 14) +
+          arrow(289, 153, 300, 125, teal, 1.9) +
+          t(280, 168, '清洗', edge, 14) +
+          t(180, 209, '900 ÷ 30 ＋ 8 = 38', ink, 16) +
+          t(180, 243, '平均每次排放 38 g CO₂ 当量', pine, 14)
+        )
+      return (
+        badge(180, 26, '同一只容器重复使用 30 次', 246) +
+        mug(51, 105, 'slate', 1.24) +
+        t(52, 132, '制造', edge, 14) +
+        rep(30, (j) => {
+          const x = 125 + 36 * (j % 6),
+            y = 53 + 25 * Math.floor(j / 6)
+          return i
+            ? panel(x - 15, y - 10, 30, 21, 'slate') + label(x, y + 5, '30', ink, 13)
+            : droplet(x, y, 'water', 1.2)
+        }) +
+        t(
+          180,
+          193,
+          i ? '每格表示分摊到这一次的制造排放，单位 g' : '一滴水表示一次清洗，每次清洗排放 8 g',
+          edge,
+          14
+        ) +
+        t(180, 226, i ? '制造排放的分摊额 900 ÷ 30 = 30 g' : '制造排放 900 g，均按 CO₂ 当量计', pine, 14)
+      )
+    }
+    workFigure(
+      'C22-1_1',
+      '制造一只容器和清洗三十次的平均排放',
+      uses,
+      [
+        [
+          '分摊制造排放',
+          String.raw`一只容器只制造一次。把制造排放按三十次使用平均分摊，每次应计 $900/30=30\,\mathrm{g}$ 二氧化碳当量。`,
+        ],
+        [
+          '加上本次清洗',
+          String.raw`每次都清洗一次，所以清洗排放每次都计 $8\,\mathrm{g}$。平均每次合计 $30+8=38\,\mathrm{g}$ 二氧化碳当量。`,
+        ],
+      ],
+      263
+    )
+    function blend(i) {
+      const ratio = 0.097
+      if (i === 2)
+        return (
+          badge(180, 26, '扣除额外运输，计算净减排', 257) +
+          rep(2, (j) => {
+            const y = 83 + j * 72
+            return (
+              t(25, y - 12, j ? '混用　2290 kg' : '全用原生料　2800 kg', ink, 14, 'start') +
+              (j
+                ? panel(25, y, 1680 * ratio, 23, 'slate') +
+                  panel(25 + 1680 * ratio, y, 520 * ratio, 23, 'jade') +
+                  panel(25 + 2200 * ratio, y, 90 * ratio, 23, 'ochre')
+                : panel(25, y, 2800 * ratio, 23, 'slate'))
+            )
+          }) +
+          t(180, 211, '末端金色段为额外运输排放 90 kg', edge, 14) +
+          t(180, 245, '净减排 2800 − 2290 = 510 kg', pine, 15)
+        )
+      return (
+        badge(180, 25, '包装材料总质量 1000 kg', 231) +
+        panel(30, 61, 180, 35, 'slate') +
+        panel(210, 61, 120, 35, 'jade') +
+        label(120, 83, i ? '600 kg' : '原生料', ink, 15) +
+        label(270, 83, i ? '400 kg' : '再生料 40%', ink, 14) +
+        rep(2, (j) => {
+          const x = 120 + 150 * j
+          return t(x, 132, j ? '1.3 kg/kg' : '2.8 kg/kg', edge, 14)
+        }) +
+        t(180, 173, i ? '仅比较被替代的 400 kg 材料' : '上方数值为每千克原料的 CO₂ 当量排放', edge, 14) +
+        t(180, 215, i ? '400 × (2.8 − 1.3) = 600 kg' : '混用方案另有运输排放 90 kg', pine, 15)
+      )
+    }
+    workFigure(
+      'C22-1_2',
+      '原生料与再生料的质量比例和运输排放',
+      blend,
+      [
+        [
+          '只看发生替换的部分',
+          String.raw`换成再生料的部分为 $1000\times40\%=400\,\mathrm{kg}$。每千克少排放 $2.8-1.3=1.5\,\mathrm{kg}$ 二氧化碳当量，共少排放 $600\,\mathrm{kg}$。`,
+        ],
+        [
+          '计入新增运输',
+          String.raw`混用方案的原料生产排放为 $600\times2.8+400\times1.3=2200\,\mathrm{kg}$，再计 $90\,\mathrm{kg}$ 额外运输。与全用原生料相比，净减排 $600-90=510\,\mathrm{kg}$。`,
+        ],
+      ],
+      264
+    )
+    function boxes(i) {
+      if (!i)
+        return (
+          badge(180, 26, '比较同样送一份餐的包装排放', 255) +
+          rep(2, (j) => {
+            const x = 93 + 174 * j
+            return (
+              panel(x - 48, 74, 96, 43, j ? 'jade' : 'sand') +
+              panel(x - 54, 66, 108, 12, j ? 'slate' : 'ochre') +
+              panel(x - 8, 76, 16, 10, 'slate') +
+              r(x - 37, 85, 5, 22, ivory) +
+              r(x - 31, 85, 2, 5, white) +
+              t(x, 151, j ? '周转盒' : '一次性盒', ink, 15) +
+              t(x, 184, j ? '固定排放 900 g' : '每次排放 45 g', edge, 14) +
+              (j ? t(x, 214, '清洗回运 15 g/次', pine, 14) : '')
+            )
+          }) +
+          t(180, 250, '所有排放均以 CO₂ 当量计', edge, 13)
+        )
+      if (i === 1)
+        return (
+          badge(180, 25, '每份餐最多能分摊多少固定排放', 285) +
+          t(28, 72, '一次性盒　每份 45 g', ink, 14, 'start') +
+          panel(28, 86, 292.5, 26, 'sand') +
+          t(28, 151, '周转盒每份的排放', ink, 14, 'start') +
+          panel(28, 165, 97.5, 28, 'jade') +
+          r(125.5, 165, 195, 28, ice) +
+          label(77, 184, '15 g', ink, 14) +
+          t(223, 184, '还剩 30 g', edge, 14) +
+          dash(320.5, 83, 320.5, 202, brick, 1.7) +
+          t(180, 238, '要严格更低，固定分摊额须小于 30 g', pine, 14)
+        )
+      if (i === 2)
+        return (
+          badge(180, 25, '先验算相等处，再试下一个整数', 278) +
+          rep(2, (j) => {
+            const x = 93 + 174 * j
+            return (
+              consoleFace(x - 72, 52, 144, 126, j ? 'jade' : 'slate', paper) +
+              t(x, 84, j ? '使用 31 次' : '使用 30 次', ink, 15) +
+              t(x, 117, j ? '900 ÷ 31 ＋ 15' : '900 ÷ 30 ＋ 15', edge, 14) +
+              t(x, 152, j ? '约 44.03 g' : '45 g', ink, 16) +
+              t(x, 213, j ? '严格较低' : '恰好相等', j ? pine : brick, 14)
+            )
+          }) +
+          t(180, 249, '最少使用 31 次', pine, 15)
+        )
+      return (
+        badge(180, 25, '实际只使用 25 次', 217) +
+        t(180, 75, '制造与处置分摊 900 ÷ 25 = 36 g', edge, 14) +
+        panel(28, 99, 234, 34, 'slate') +
+        panel(262, 99, 58.5, 34, 'ochre') +
+        label(145, 121, '36 g', ink, 15) +
+        label(291, 121, '9 g', ink, 14) +
+        arrow(287, 165, 291, 138, brick, 2) +
+        t(180, 193, '金色段表示从 45 g 中扣除 36 g 后的余额', edge, 14) +
+        t(180, 237, '每次清洗和回运合计须低于 9 g', pine, 15)
+      )
+    }
+    workFigure(
+      'C22-1_3',
+      '周转盒的使用次数与清洗回运排放限制',
+      boxes,
+      [
+        [
+          '算出严格的上限',
+          String.raw`每次清洗和回运已经排放 $15\,\mathrm{g}$。要低于一次性盒的 $45\,\mathrm{g}$，固定排放分摊到每次必须少于 $30\,\mathrm{g}$。`,
+        ],
+        [
+          '排除相等的次数',
+          String.raw`解 $900/n<30$ 得 $n>30$。用满三十次时恰好相等，所以至少要使用三十一次。`,
+        ],
+        [
+          '改按实际使用次数',
+          String.raw`只用二十五次时，每次分摊 $36\,\mathrm{g}$。若固定排放不变，每次清洗和回运排放合计就必须小于 $9\,\mathrm{g}$。`,
+        ],
+      ],
+      270
+    )
+    function bottle(x, y, hue) {
+      return g(
+        x,
+        y,
+        crisp(
+          f('M-3 -17h6v5h2V0H-5v-12h2Z', ink) +
+            r(-3, -11, 6, 9, hue) +
+            r(-1, -15, 2, 6, hue) +
+            r(-2, -10, 1.5, 5, white) +
+            r(-3, -18, 6, 2, '#97562a')
+        )
+      )
+    }
+    function exchange(i) {
+      if (i === 2)
+        return (
+          badge(180, 25, '把两项排放分到 100 瓶次', 241) +
+          panel(35, 80, 240, 35, 'slate') +
+          panel(275, 80, 50, 35, 'jade') +
+          label(155, 103, '制造 2400 g', ink, 15) +
+          label(300, 103, '500 g', ink, 13) +
+          arrow(271, 151, 301, 121, teal, 1.9) +
+          t(259, 166, '清洗合计 500 g', teal, 14, 'end') +
+          t(180, 208, '(2400 ＋ 500) ÷ 100 = 29', edge, 15) +
+          t(180, 242, '平均每瓶次排放 29 g CO₂ 当量', pine, 14)
+        )
+      return (
+        badge(180, 25, '稳定运行，按 100 瓶次核算', 255) +
+        rep(100, (j) => bottle(24 + 16.4 * (j % 20), 68 + 24 * Math.floor(j / 20), j < 4 ? honey : mint)) +
+        t(180, 199, i ? '新增制造 4 × 600 = 2400 g' : '金色为 4 只新瓶，每只制造排放 600 g', edge, 14) +
+        t(180, 236, i ? '全部清洗 100 × 5 = 500 g' : '每瓶次都清洗，清洗排放 5 g / 瓶次', pine, 14)
+      )
+    }
+    workFigure(
+      'C22-1_4',
+      '稳定配送时按瓶次核算制造和清洗排放',
+      exchange,
+      [
+        [
+          '分开统计新瓶和瓶次',
+          String.raw`每一百瓶次只新造四只瓶，制造排放为 $4\times600=2400\,\mathrm{g}$。但每瓶次都要清洗，包括补入的新瓶。清洗排放为 $100\times5=500\,\mathrm{g}$。`,
+        ],
+        [
+          '按服务次数平均',
+          String.raw`总排放为 $2900\,\mathrm{g}$ 二氧化碳当量，平均每瓶次为 $29\,\mathrm{g}$。这里的分母是一百瓶次，不能只除以补入的新瓶数。`,
+        ],
+      ],
+      263
+    )
+  }
+
+  // C23-1. The liquid may lose its colour by more than one route.
+  // Comparisons of shade are qualitative. Quantitative answers use
+  // only the concentrations printed beside the measured samples.
+  {
+    const dye = (c) => 'rgb(' + [243 - 1.9 * c, 249 - 1.4 * c, 254 - 0.46 * c].map(Math.round).join(',') + ')'
+    function vial(x, y, c, w = 68, h = 75) {
+      return vessel(x, y, w, h, 0.72, dye(c), '', false)
+    }
+    function material(x, y, count, scale = 1) {
+      return g(
+        x,
+        y,
+        rep(count, (k) => {
+          const u = (k % 5) * 13 - 26,
+            v = -Math.floor(k / 5) * 13
+          return panel(u - 5, v - 5, 11, 11, 'slate')
+        }),
+        0,
+        scale
+      )
+    }
+    function adsorption(i) {
+      if (i === 2)
+        return (
+          badge(180, 26, '同样吸附 8.0 mg 染料', 223) +
+          rep(2, (j) => {
+            const x = 91 + 178 * j
+            return (
+              material(x, 107, j ? 10 : 5, 1.4) +
+              t(x, 157, j ? '0.80 g 材料' : '0.40 g 材料', edge, 15) +
+              t(x, 194, j ? '10 mg/g' : '20 mg/g', ink, 16)
+            )
+          }) +
+          t(180, 235, '材料用量加倍，每克吸附量减半', pine, 14)
+        )
+      return (
+        badge(180, 26, '体积不变　200 mL　只发生吸附', 263) +
+        vial(78, 146, 50) +
+        vial(282, 146, 10) +
+        arrow(127, 94, 233, 94, teal, 2.2) +
+        material(180, 136, 5, 1.2) +
+        t(180, 167, '0.40 g', edge, 14) +
+        rep(2, (j) => {
+          const x = j ? 282 : 78
+          return (
+            t(x, 59, j ? '处理后' : '处理前', ink, 14) +
+            t(x, 185, i ? (j ? '剩余 2 mg' : '原有 10 mg') : j ? '10 mg/L' : '50 mg/L', edge, 14)
+          )
+        }) +
+        t(180, 230, i ? '吸附质量 10 − 2 = 8 mg' : '浓度改变，液相中染料质量怎样变？', pine, 14)
+      )
+    }
+    fieldFigure(
+      'C23-1',
+      '从浓度读数到单位质量吸附量',
+      String.raw`读出两次测得的液相浓度。把 $200\,\mathrm{mL}$ 换算成 $0.200\,\mathrm{L}$，浓度乘溶液体积就是相应的染料质量。图中方块表示吸附材料。`,
+      adsorption,
+      [
+        ['记录浓度'],
+        [
+          '计算转移质量',
+          String.raw`若仅发生吸附，液相中减少的染料都转移到了材料上。转移质量为 $(50-10)\times0.200=8.0\,\mathrm{mg}$。`,
+        ],
+        [
+          '按每克比较',
+          String.raw`本次 $q=8.0/0.40=20\,\mathrm{mg/g}$。设材料质量加倍后终浓度仍相同，则总吸附量不变，每克吸附量只有原来的一半。`,
+        ],
+      ],
+      255
+    )
+    function lightBox(x, y, lit, solid) {
+      return g(
+        x,
+        y,
+        panel(-45, -108, 90, 112, 'slate') +
+          r(-40, -103, 80, 101, lit ? '#fff9dc' : night) +
+          panel(-30, -101, 60, 11, lit ? 'ochre' : 'slate') +
+          r(-26, -95, 52, 4, lit ? sun : gray) +
+          (lit ? rep(4, (k) => l(-19 + k * 13, -85, -19 + k * 13, -75, honey, 2)) : '') +
+          vial(0, -9, 55, 55, 60) +
+          (solid ? material(0, -17, 5, 0.78) : '')
+      )
+    }
+    function control(i) {
+      return (
+        badge(180, 25, i ? '平行对照　只改变一项条件' : '已有一组，其他条件待定', 251) +
+        rep(i + 1, (j) => {
+          const x = 180 + (j - i * 0.5) * 114
+          return (
+            lightBox(x, 170, j !== 1, j !== 2) +
+            t(x, 203, ['材料＋光照', '材料＋避光', '无材料光照'][j], j ? pine : ink, 14)
+          )
+        }) +
+        t(
+          180,
+          246,
+          [
+            '图中表示处理前，深色方块为材料',
+            '比较前两组，辨别无光时的影响',
+            '还要检查染料单独受光时是否减少',
+          ][i],
+          pine,
+          14
+        )
+      )
+    }
+    workFigure(
+      'C23-1_0',
+      '辨别材料吸附和染料自行光解的对照设计',
+      control,
+      [
+        [
+          '只改变光照',
+          '保留材料，增加避光组。若其液相染料浓度也降低，就要考虑暗吸附等影响。图中表示各组的起始状态，避光组需遮光。',
+        ],
+        [
+          '再只改变有无材料',
+          '保留光照，增加无材料组，检验染料自身光解的影响。其余条件如温度、起始浓度、体积、时间等保持一致，才能有意义地比较。',
+        ],
+      ],
+      266
+    )
+    function proportion(i) {
+      if (!i)
+        return (
+          badge(180, 26, '同一份溶液，体积始终为 100 mL', 272) +
+          rep(2, (j) => {
+            const x = 87 + 186 * j
+            return (
+              vial(x, 157, j ? 8 : 50, 83, 94) +
+              t(x, 186, j ? '处理后' : '处理前', edge, 14) +
+              t(x, 218, j ? '8 mg/L' : '50 mg/L', ink, 16)
+            )
+          }) +
+          arrow(146, 115, 214, 115, teal, 2.3)
+        )
+      return (
+        badge(180, 25, '条长表示液相染料浓度', 230) +
+        t(30, 73, '初始 50 mg/L', ink, 14, 'start') +
+        panel(30, 86, 300, 26, 'slate') +
+        panel(30, 141, 48, 32, 'azure') +
+        panel(78, 141, 252, 32, 'jade') +
+        label(54, 162, i === 1 ? '8' : '16%', ink, 14) +
+        label(205, 162, i === 1 ? '减少 42 mg/L' : '减少 84%', ink, 15) +
+        t(56, 200, '残留', blue, 14) +
+        t(204, 200, '去除', teal, 14) +
+        t(180, 240, i === 1 ? '体积不变，按浓度差求去除比例' : '42 ÷ 50 = 84%', pine, 15)
+      )
+    }
+    workFigure(
+      'C23-1_1',
+      '染料处理前后的液相浓度与去除率',
+      proportion,
+      [
+        [
+          '区分减少量和剩余量',
+          String.raw`每升液体中，剩余染料为 $8\,\mathrm{mg}$，减少的染料为 $50-8=42\,\mathrm{mg}$。体积相同，质量比可以用相应的浓度比表示。`,
+        ],
+        [
+          '按初始量计算',
+          String.raw`去除率为 $\dfrac{50-8}{50}\times100\%=84\%$。若用 $8/50$ 得到 $16\%$，算出的是剩余比例。`,
+        ],
+      ],
+      260
+    )
+    function comparison(i) {
+      if (i === 2)
+        return (
+          badge(180, 26, '按每克材料折算本次吸附量', 244) +
+          rep(2, (j) => {
+            const y = 79 + 78 * j
+            return (
+              t(18, y + 6, j ? '乙' : '甲', edge, 15, 'start') +
+              panel(51, y - 13, j ? 130 : 260, 30, j ? 'slate' : 'jade') +
+              label(51 + (j ? 65 : 130), y + 7, j ? '50 mg/g' : '100 mg/g', ink, 15) +
+              t(52, y + 42, j ? '25 mg ÷ 0.50 g' : '20 mg ÷ 0.20 g', edge, 14, 'start')
+            )
+          }) +
+          t(180, 239, '甲与乙的单位质量吸附量之比为 2 ∶ 1', pine, 14)
+        )
+      return (
+        badge(180, 26, '各取 0.50 L，起始浓度 60 mg/L', 267) +
+        rep(2, (j) => {
+          const x = 93 + 174 * j
+          return (
+            vial(x, 127, j ? 10 : 20) +
+            t(x, 157, j ? '乙　10 mg/L' : '甲　20 mg/L', ink, 15) +
+            t(x, 189, j ? '投料 0.50 g' : '投料 0.20 g', edge, 14) +
+            (i ? t(x, 224, j ? '共吸附 25 mg' : '共吸附 20 mg', teal, 15) : '')
+          )
+        }) +
+        (i ? '' : t(180, 232, '只发生吸附，平衡时体积不变', pine, 14))
+      )
+    }
+    workFigure(
+      'C23-1_2',
+      '用不同质量的两种材料处理等量染料溶液',
+      comparison,
+      [
+        [
+          '各算吸附的总量',
+          String.raw`甲对应的总吸附量为 $(60-20)\times0.50=20\,\mathrm{mg}$，乙对应的总吸附量为 $(60-10)\times0.50=25\,\mathrm{mg}$。`,
+        ],
+        [
+          '除以各自投料量',
+          String.raw`甲的单位质量吸附量为 $100\,\mathrm{mg/g}$，乙为 $50\,\mathrm{mg/g}$。本次甲是乙的两倍。乙的用量较大，虽总吸附量更多，却不能由此判断每克吸附得更多。`,
+        ],
+      ],
+      260
+    )
+    function controls(i) {
+      if (i < 2)
+        return (
+          badge(180, 26, '初始 100 mg/L，均处理 1 h', 232) +
+          rep(3, (j) => {
+            const y = 72 + 54 * j,
+              c = [90, 70, 10][j],
+              v = i ? 100 - c : c
+            return (
+              t(13, y + 5, ['无材料光照', '有材料避光', '有材料光照'][j], edge, 14, 'start') +
+              r(97, y - 12, 186, 24, ice) +
+              panel(97, y - 12, v * 1.86, 24, i ? 'jade' : 'slate') +
+              t(293, y + 5, i ? v + '%' : v, ink, 14, 'start')
+            )
+          }) +
+          t(180, 237, i ? '长条表示浓度下降的百分比' : '长条表示一小时后原染料浓度，单位 mg/L', pine, 14)
+        )
+      if (i === 2)
+        return (
+          badge(180, 25, '原染料减少时的可能去向', 260) +
+          rep(3, (j) => {
+            const x = 64 + 116 * j
+            return (
+              (j === 0
+                ? material(x, 118, 10, 1.45)
+                : j === 1
+                  ? vial(x, 132, 0, 56, 68)
+                  : t(x, 91, 'CO₂ 等', ink, 16) + t(x, 123, '无机物', ink, 16)) +
+              t(x, 170, ['被材料吸附', '生成无色有机物', '完全矿化'][j], ink, 14)
+            )
+          }) +
+          t(180, 208, '中间的溶液即使无色，也可能含有机物', edge, 14) +
+          t(180, 243, '仅凭原染料变少，不能判定完全矿化', pine, 14)
+        )
+      return (
+        badge(180, 25, '密闭体系内按碳元素核算', 222) +
+        consoleFace(31, 54, 298, 111, 'slate', paper) +
+        r(40, 111, 280, 44, ice) +
+        t(180, 91, '气相 CO₂ 中碳的净增量', ink, 15) +
+        t(180, 140, '溶液无机碳的净增量', ink, 15) +
+        t(180, 201, '两项分别扣除空白，再合计', edge, 14) +
+        t(180, 237, '除以染料初始碳量，估算矿化比例', pine, 14)
+      )
+    }
+    workFigure(
+      'C23-1_3',
+      '有无光照和材料时原染料浓度的变化',
+      controls,
+      [
+        [
+          '辨认实测结果',
+          String.raw`有材料光照组的原染料浓度下降了 $90\%$。避光时也下降了 $30\%$，说明还要考虑无光时的影响。单独光照组的结果也不能忽略。`,
+        ],
+        [
+          '区分脱色与矿化',
+          '材料可能吸附原染料，染料发生反应也可能先变成无色有机物。浓度降低本身不能说明其中多少碳已经转化为无机碳。',
+        ],
+        [
+          '补充碳收支证据',
+          String.raw`在密闭体系中分别测量气相 $\ce{CO2}$ 和液相无机碳，统一折算为碳的质量，扣除空白干扰。若无其他无机碳去向，可将两项净增量之和与初始染料含碳量相比。`,
+        ],
+      ],
+      264
+    )
+    function endpoint(i) {
+      const X = (t) => 61 + 12.5 * t,
+        Y = (c) => 190 - 1.26 * c
+      if (i === 2)
+        return (
+          badge(180, 26, '比较达到同一终点的平均消耗速率', 279) +
+          rep(2, (j) => {
+            const y = 82 + 74 * j
+            return (
+              t(23, y - 12, j ? '对照材料' : '新材料', edge, 14, 'start') +
+              panel(23, y, j ? 142 : 284, 26, j ? 'slate' : 'jade') +
+              label(j ? 94 : 165, y + 18, j ? '80 ÷ 20 = 4' : '80 ÷ 10 = 8', ink, 15)
+            )
+          }) +
+          t(180, 214, '单位 mg/(L·min)', edge, 14) +
+          t(180, 246, '本段平均速率之比为 2 ∶ 1', pine, 14)
+        )
+      if (i === 3)
+        return (
+          badge(180, 25, '还缺少平衡状态的组成', 222) +
+          rep(2, (j) => {
+            const y = 82 + j * 77
+            return (
+              t(22, y + 5, j ? '对照' : '新材料', edge, 14, 'start') +
+              panel(86, y - 16, 84, 32, j ? 'slate' : 'jade') +
+              label(128, y + 5, j ? '20 min' : '10 min', ink, 14) +
+              arrow(181, y, 239, y, teal, 2.1) +
+              badge(293, y + 5, '待测', 79, brick, warm)
+            )
+          }) +
+          t(180, 211, '继续跟踪组成，必要时从正逆两个方向验证', edge, 14) +
+          t(180, 246, '仅凭到达某浓度的快慢，不能比较平衡转化率', pine, 14)
+        )
+      return (
+        t(18, 27, '浓度 / (mg/L)', edge, 13, 'start') +
+        l(61, 46, 61, 190, edge, 1.7) +
+        l(61, 190, 331, 190, edge, 1.7) +
+        rep(3, (j) => {
+          const y = Y([0, 20, 100][j])
+          return (
+            t(51, y + 5, [0, 20, 100][j], edge, 13, 'end') + (j ? dash(X(0), y, X(20), y, line, 1.5) : '')
+          )
+        }) +
+        ball(X(0), Y(100), 6, 'ochre') +
+        t(77, Y(100) + 5, '共同起点', edge, 14, 'start') +
+        rep(2, (j) => {
+          const x = X(10 + 10 * j),
+            y = Y(20)
+          return (
+            dash(x, y, x, 190, gray, 1.5) +
+            ball(x, y, 7, j ? 'slate' : 'jade') +
+            t(x, 139, j ? '对照' : '新材料', edge, 14) +
+            t(x, 211, 10 + 10 * j, edge, 14)
+          )
+        }) +
+        t(112, 210, '时间 / min', edge, 13) +
+        (i
+          ? arrow(146, Y(100), 146, Y(20) - 8, brick, 1.8) + t(159, 103, '减少 80 mg/L', brick, 14, 'start')
+          : '') +
+        t(180, 247, i ? '两组该时刻的转化率均为 80%' : '只标实测点，点间变化未知', pine, 14)
+      )
+    }
+    workFigure(
+      'C23-1_4',
+      '同一反应在相同温度下达到相同浓度的时间记录',
+      endpoint,
+      [
+        [
+          '先比较转化程度',
+          String.raw`两组的反应物浓度都从 $100$ 降到 $20\,\mathrm{mg/L}$。体积不变且浓度降低只来自该反应，因而各自测量终点的转化率均为 $80\%$。`,
+        ],
+        [
+          '再比较快慢',
+          String.raw`分别用相同的浓度减少量除以对应时间，得 $8$ 和 $4\,\mathrm{mg/(L\cdot min)}$。相差一倍的是达到该终点这段时间内的平均消耗速率。`,
+        ],
+        [
+          '确定还需哪类证据',
+          '相同温度下，单纯改变催化剂不会改变平衡常数。两组都须排除吸附与副反应，跟踪体系组成至平衡，必要时从正逆两方向核实，再比较平衡转化率。',
+        ],
+      ],
+      267
     )
   }
 })()

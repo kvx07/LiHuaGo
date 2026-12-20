@@ -223,6 +223,36 @@
     )
   }
 
+  function ampereWire(x, y, u, v, c = 'sand') {
+    const angle = Math.atan2(v - y, u - x) / degree,
+      w = Math.hypot(u - x, v - y)
+    return g(x, y, panel(0, -6, w, 12, c) + r(5, -3, w - 10, 2, peach), angle)
+  }
+  function rightAngle(x, y, a, w = 11, c = gray) {
+    return g(x, y, p(`M${w} 0V${w}H0`, c, 1.5), a)
+  }
+
+  // IEC coils in series and on a common core. Winding marks are schematic.
+  function winding(x, y, n = 5, w = 14, c = ink, a = 0) {
+    return g(x, y, p('M0 0' + rep(n, () => `a${w / 2} ${w * 0.8} 0 0 1 ${w} 0`), c, 2.2), a)
+  }
+  function coupled(x, y, h, n1 = 5, n2 = 5) {
+    let art = rep(2, (j) => l(x + 6 * j - 3, y - 6, x + 6 * j - 3, y + h + 6, gray, 2.5))
+    for (const [j, n] of [n1, n2].entries()) {
+      const a = h / n,
+        w = Math.min(11, a * 0.8)
+      art += p(
+        `M${x + (j ? 20 : -20)} ${y}` + rep(n, () => `a${w} ${a / 2} 0 0 ${1 - j} 0 ${a}`),
+        j ? teal : rust,
+        2.5
+      )
+    }
+    return art
+  }
+  function ac(x, y) {
+    return o(x, y, 18, ivory, ink, 2.2) + sinSpace(x - 11, y, 22, 5, 22, teal)
+  }
+
   // P09 · Charge, forces and superposition
   {
     function shell(x, y, a) {
@@ -4077,6 +4107,2181 @@
         ],
       ],
       215
+    )
+  }
+
+  // P18 · Magnetic forces on currents and mobile charges
+  {
+    fieldFigure(
+      'P18-1',
+      '分别改变电流方向和磁场方向',
+      tex`水平直导线中电流向右，叉号表示匀强磁场垂直纸面向里。由左手定则得安培力向上。导线长度、电流大小、磁感应强度大小均固定。`,
+      (i) => {
+        const right = i === 0 || i === 3,
+          out = i === 2,
+          parallel = i === 3
+        const up = right !== out
+        let art = parallel
+          ? rep(3, (j) => arrow(34, 54 + j * 49, 323, 54 + j * 49, teal, 2.2))
+          : magnetic(21, 34, 318, 144, out, 9, 4)
+        art +=
+          ampereWire(31, 106, 327, 106) +
+          arrow(right ? 47 : 145, 106, right ? 145 : 47, 106, ivory, 2.4) +
+          label(96, 88, 'I', ink)
+        art += caption(182, 24, parallel ? 'B 向右' : out ? 'B 向外' : 'B 向里', blue)
+        if (!parallel)
+          art +=
+            arrow(208, 106, 208, up ? 44 : 168, brick, 3.1) +
+            label(231, up ? 57 : 165, 'F', brick) +
+            point(208, 106)
+        art += caption(180, 205, parallel ? '平行时 F = 0' : up ? '安培力向上' : '安培力向下', brick)
+        return art
+      },
+      [
+        ['初态'],
+        ['只反转电流', '磁场仍向里，电流改向左。安培力改向下，大小保持不变。'],
+        ['两者都反转', '以初态为基准，把电流和磁场方向都反转。安培力经历两次反向，最终仍然向上。'],
+        [
+          '让两方向平行',
+          tex`将电流改回向右，磁场也向右。安培力大小 $F=BIL\sin\theta$，电流与磁场平行时，$\theta=0$，导线受安培力为零。`,
+        ],
+      ],
+      222
+    )
+    workFigure(
+      'P18-1_0',
+      '水平直导线的电流向右。叉号表示磁场垂直纸面向里。',
+      (i) => {
+        let art =
+          magnetic(19, 24, 322, 148, false, 8, 4) +
+          ampereWire(29, 108, 327, 108) +
+          arrow(53, 108, 144, 108, ivory, 2.5) +
+          label(93, 88, 'I', ink) +
+          label(288, 49, 'B 向里', blue)
+        if (i === 1)
+          art += t(180, 196, '磁场穿入掌心 · 四指向右', teal) + transverse(219, 108, false, teal, 12)
+        if (i === 2)
+          art +=
+            point(210, 108) +
+            arrow(210, 108, 210, 33, brick, 3.1) +
+            label(236, 51, 'F', brick) +
+            rightAngle(210, 108, -90) +
+            caption(180, 196, '左手拇指向上', brick)
+        if (!i) art += caption(180, 196, '电流向右')
+        return art
+      },
+      [
+        [
+          '摆好左手',
+          '让磁场从掌心穿入，四指顺着电流指向右。导线与磁场互相垂直，安培力同时垂直于这两个方向。',
+        ],
+        [
+          '读出拇指方向',
+          '左手的大拇指指向上方，导线受到竖直向上的安培力。若只把导线中电流反向，安培力也会反向。',
+        ],
+      ],
+      211
+    )
+    workFigure(
+      'P18-1_1',
+      '长零点五米的直导线电流四安培，电流与零点三特斯拉的匀强磁场成三十度。',
+      (i) => {
+        const x = 66,
+          y = 155,
+          [u, v] = xy(x, y, 220, -30)
+        let art =
+          rep(3, (j) => arrow(22, 45 + j * 55, 337, 45 + j * 55, light, 2)) +
+          caption(61, 29, 'B = 0.30 T', teal)
+        art +=
+          ampereWire(x, y, u, v) +
+          arrow(...xy(x, y, 48, -30), ...xy(x, y, 144, -30), white, 2.4) +
+          label(144, 94, '4 A') +
+          label(213, 47, '0.50 m') +
+          arrow(x, y, u, y, teal, 2.2) +
+          arc(x, y, 53, -30, 0, ink) +
+          label(145, 141, '30°') +
+          point(x, y)
+        if (i) art += dim(u, v, u, y, brick) + rightAngle(u, y, 180) + label(301, 98, '0.25 m', brick)
+        if (i === 1) art += caption(180, 196, '垂直磁场的投影长度', brick)
+        if (i === 2) art += transverse(82, 97, false, brick, 12) + caption(180, 196, '安培力 0.30 N', brick)
+        return art
+      },
+      [
+        [
+          '投影到垂直方向',
+          tex`把导线沿磁场和垂直磁场的方向分解。垂直分量对应的长度 $L\sin30^\circ=0.25\ \mathrm m$。`,
+        ],
+        [
+          '乘磁感应强度和电流',
+          tex`$F=BI(L\sin30^\circ)=0.30\times4\times0.25\ \mathrm N=0.30\ \mathrm N$。按图中所选方向，安培力垂直纸面向里。`,
+        ],
+      ],
+      213
+    )
+    workFigure(
+      'P18-1_2',
+      '半圆弧半径十厘米，电流五安培，磁感应强度零点四特斯拉，磁场垂直弧面。示意取向里。',
+      (i) => {
+        const x = 180,
+          y = 144,
+          a = 84
+        let art =
+          magnetic(13, 19, 334, 143, false, 9, 4) +
+          arc(x, y, a, 180, 360, ink, 8) +
+          arc(x, y, a, 180, 360, peach, 4)
+        art +=
+          arcArrow(x, y, a, 205, 247, ink, 2.7) +
+          (!i ? arcArrow(x, y, a + 17, 205, 249, brick, 2.4) : '') +
+          label(60, 67, '5 A', brick) +
+          label(277, 37, '0.40 T', blue)
+        art += point(96, y) + point(264, y)
+        if (!i)
+          art +=
+            dim(x, y, ...xy(x, y, a, 305), ink) +
+            label(229, 121, '10 cm') +
+            caption(180, 194, '半圆弧 · 磁场向里', gray)
+        if (i === 1) {
+          for (const angle of [216, 243, 270, 297, 324])
+            art += arrow(...xy(x, y, a, angle), ...xy(x, y, a + 34, angle), teal, 2.4)
+          art += arrow(96, y, 264, y, ink, 2.3) + brace(96, 172, 264, '端点连线 20 cm')
+        }
+        if (i === 2)
+          art +=
+            arrow(96, y, 264, y, ink, 2.5) +
+            arrow(x, y, x, y - 68, brick, 2.8) +
+            label(208, 98, 'F', brick) +
+            caption(180, 194, '合力大小 0.40 N', brick)
+        return art
+      },
+      [
+        [
+          '把小段电流首尾相加',
+          '在匀强磁场中，把各小段的安培力作矢量和，结果等于从电流起点直连终点的直导线受力。半圆弧对应一条直径。',
+        ],
+        [
+          '用直径算合力',
+          tex`端点距离 $L=2r=0.20\ \mathrm m$，且垂直磁场。$F=BIL=0.40\times5\times0.20\ \mathrm N=0.40\ \mathrm N$。箭头仅表示合力方向，未求作用线。`,
+        ],
+      ],
+      213
+    )
+    workFigure(
+      'P18-1_3',
+      '斜面角三十度。侧视导轨，导体棒静止，磁场垂直斜面，安培力沿斜面向上。',
+      (i) => {
+        const x = 170,
+          y = 98,
+          R = 12,
+          a = x + R / 2,
+          b = y + (R * Math.sqrt(3)) / 2
+        const left = xy(a, b, 150, 150)
+        let art =
+          g(a, b, shelf(-150, 0, 152, 8, 'slate'), -30) +
+          l(...left, 223, left[1], gray, 1.7) +
+          arc(...left, 57, -30, 0, gray, 1.5) +
+          label(left[0] + 88, left[1] - 16, '30°') +
+          o(x, y, R, ivory, ink, 2) +
+          transverse(x, y, false, ink, R - 3)
+        art +=
+          (i === 2
+            ? arrow(77, 59, 105, 107.5, teal, 2.5)
+            : arrow(105, 127, ...xy(105, 127, 56, -120), teal, 2.5)) + label(63, 74, 'B', teal)
+        if (i)
+          art +=
+            arrow(x, y, ...xy(x, y, 80, 90), ink, 2.3) +
+            label(194, 176, 'mg') +
+            arrow(x, y, ...xy(x, y, 80 * Math.cos(30 * degree), -120), blue, 2.4) +
+            label(117, 33, 'N', blue)
+        if (i === 1) art += arrow(x, y, ...xy(x, y, 40, 150), gray, 2.5)
+        art +=
+          arrow(x, y, ...xy(x, y, 40, i === 2 ? 150 : -30), brick, 2.9) +
+          label(i === 2 ? 124 : 214, i === 2 ? 115 : 64, 'F', brick)
+        if (i === 2) art += arrow(298, 119, ...xy(298, 119, 80, 150), teal, 2.8) + label(315, 123, 'a', teal)
+        if (!i) art += caption(94, 27, '质量 0.10 kg') + caption(267, 174, '轨距 0.50 m')
+        if (i === 1) art += label(265, 129, 'B = 0.25 T', teal)
+        art += caption(180, 216, i === 2 ? '向下加速 10 m/s²' : '电流向里 · 4 A', i === 2 ? teal : ink)
+        return art
+      },
+      [
+        [
+          '沿斜面列平衡式',
+          tex`图示取初始磁场垂直斜面向外，电流向纸内。灰箭头为重力沿斜面的分力，大小 $mg\sin30^\circ=0.50\ \mathrm N$。平衡时 $BIL=0.50\ \mathrm N$，得 $B=0.25\ \mathrm T$。`,
+        ],
+        [
+          '只反转磁场',
+          tex`安培力大小仍为 $0.50\ \mathrm N$，沿斜面向下，与重力沿斜面的分力同向。$a=(0.50+0.50)/0.10=10\ \mathrm{m/s^2}$，沿斜面向下。`,
+        ],
+      ],
+      232
+    )
+    workFigure(
+      'P18-1_4',
+      '磁铁在秤上，直导线由秤外独立支架固定。通入三安培电流后，秤的读数增加十二克。',
+      (i) => {
+        let art =
+          panel(57, 153, 247, 55, 'slate') +
+          shelf(47, 145, 313, 10, 'slate') +
+          meterFace(181, 181, '+12 g', 97, 38, 'jade')
+        art +=
+          panel(83, 117, 192, 28, 'slate') +
+          panel(83, 51, 39, 78, i === 2 ? 'clay' : 'slate') +
+          panel(236, 51, 39, 78, i === 2 ? 'azure' : 'slate')
+        art += t(33, 89, '磁铁', gray) + caption(180, 26, '导线由外架固定')
+        art += o(178, 81, 11, peach, ink, 2.5)
+        if (i) art += arrow(212, 120, 212, 154, brick, 2.8) + label(265, 141, '0.12 N', brick)
+        if (i === 2) {
+          art +=
+            t(103, 81, 'N', white) +
+            t(256, 81, 'S', white) +
+            dot(178, 81, 4, ink) +
+            arrow(178, 69, 178, 35, teal, 2.7) +
+            label(222, 50, '0.12 N', teal)
+          art += arrow(125, 101, 233, 101, teal, 2.4) + label(176, 119, '0.20 T', teal)
+        } else art += label(173, 109, 'I = 3.0 A') + caption(181, 233, '有效导线长 0.20 m', gray)
+        if (i === 2) art += caption(181, 233, '导线与磁铁受到等大反向的作用力', teal)
+        return art
+      },
+      [
+        [
+          '先研究秤上的磁铁',
+          tex`秤显示的是质量的增加量。多出的支持力为 $\Delta N=0.012\times10=0.12\ \mathrm N$，因此磁铁受到一个向下的附加作用力。导线及支架不在秤上。`,
+        ],
+        [
+          '再看导线',
+          tex`由相互作用，导线受向上的安培力。电流与磁场垂直，$B=F/(IL)=0.12/(3.0\times0.20)=0.20\ \mathrm T$。图示取磁场向右、电流向外这一种可能组合。`,
+        ],
+      ],
+      248
+    )
+  }
+
+  {
+    // Entry is tangent to +x. With positive q and B into the page the orbit
+    // rises, so the SVG central angle decreases from +90 degrees.
+    function orbit(x, y, a, theta, c = teal) {
+      const end = 90 - theta
+      return (
+        arc(x, y - a, a, 90, end, c, 2.9) +
+        arrow(...xy(x, y - a, a, 90 - 0.42 * theta), ...xy(x, y - a, a, 90 - 0.57 * theta), c, 2.8, 9)
+      )
+    }
+    function boundary(i) {
+      const x = 79,
+        y = 178,
+        a = i === 1 ? 100 : 50,
+        w = 60,
+        V = i ? 2 : 1
+      const theta = w < a ? Math.asin(w / a) / degree : 180,
+        [u, v] = xy(x, y - a, a, 90 - theta)
+      let art =
+        magnetic(x, 23, w, 178, false, 2, 6) +
+        l(x, 23, x, 201, teal, 1.8) +
+        l(x + w, 23, x + w, 201, teal, 1.8)
+      art +=
+        orbit(x, y, a, theta) +
+        point(x, y) +
+        point(u, v) +
+        dot(x, y - a, 4, ink) +
+        dash(x, y, x, y - a) +
+        dash(x, y - a, u, v)
+      art += arrow(x - 26 * V, y, x, y, ink, 2.3) + arrow(u, v, ...xy(u, v, V * 26, -theta), brick, 2.5)
+      art += brace(x, 207, x + w, '12 cm') + label(x - 19, y - a + 4, 'O')
+      art += caption(243, 38, ['速率 v，磁场 B', '速率 2v，磁场 B', '速率 2v，磁场 2B'][i])
+      art += t(249, 74, i === 1 ? '半径 20 cm' : '半径 10 cm', teal)
+      art += label(260, 109, i === 1 ? '先碰右边界' : '回到左边界', teal)
+      art += label(251, 151, i === 1 ? '转约 37°' : '转过 180°', brick)
+      if (i === 2) art += caption(251, 189, '用时是初态的一半', brick)
+      return art
+    }
+    fieldFigure(
+      'P18-2',
+      '用边界截出粒子实际走过的圆弧',
+      tex`正粒子向右水平进入向里的匀强磁场。由洛伦兹力方向确定圆心 O 在入口正上方。磁场宽 $12\ \mathrm{cm}$，大于轨道半径，粒子会沿半圆回到左边界。`,
+      boundary,
+      [
+        ['初态'],
+        [
+          '只加倍速率',
+          tex`垂直入射时 $r=mv/(qB)$。速率加倍后半径为 $20\ \mathrm{cm}$，第一次碰到的是右边界。所转角度满足 $\sin\theta=12/20$，约 $37^\circ$。`,
+        ],
+        [
+          '两者都加倍',
+          tex`速率和磁感应强度都加倍，轨道半径不变，走过的弧长相同。速度是最初的两倍，所以在场时间减半。`,
+        ],
+      ],
+      241
+    )
+    workFigure(
+      'P18-2_0',
+      '电子水平向右射入磁场，磁场垂直纸面向里。此后只受磁场力。',
+      (i) => {
+        const x = 110,
+          y = 56,
+          a = 88
+        let art =
+          magnetic(x, 20, 229, 186, false, 6, 5) +
+          label(276, 47, 'B 向里', blue) +
+          arrow(27, y, x - 10, y, ink, 2.5) +
+          t(65, 42, 'v') +
+          charge(x, y, -1, 10) +
+          t(68, 83, '电子', blue)
+        if (i)
+          art +=
+            arrow(x, y + 13, x, y + 64, brick, 2.8) +
+            label(x + 16, 110, 'F', brick) +
+            rightAngle(x, y, 90, 16, brick)
+        if (i === 1) art += label(241, 124, '负电荷', brick) + label(241, 150, '初始受力向下', brick)
+        if (i === 2) {
+          art += arc(x, y + a, a, -83, 0, teal, 2.8) + dot(x, y + a, 4, ink) + dot(x + a, y + a, 4, teal)
+          art +=
+            arrow(x + a, y + a, x + a, y + a + 73, ink, 2.5) +
+            label(x + a + 18, 196, 'v') +
+            arrow(x + a, y + a, x + a - 51, y + a, brick, 2.8) +
+            label(x + a - 25, y + a - 12, 'F', brick) +
+            rightAngle(x + a, y + a, 90)
+          art += label(274, 185, '速率不变', teal)
+        }
+        return art
+      },
+      [
+        [
+          '先看电荷的正负',
+          '按正电荷向右运动判断，会受向上的磁场力。电子带负电，刚进入时的洛伦兹力方向相反，指向下方。',
+        ],
+        [
+          '再看力是否做功',
+          '磁场力始终与瞬时速度垂直，只改变速度方向，不做功。图中取四分之一圆弧，两根速度箭头等长，表示速率不变。',
+        ],
+      ],
+      229
+    )
+    workFigure(
+      'P18-2_1',
+      '粒子垂直磁场射入，已知比荷的大小和入射速率。图示任选正电荷和向里的磁场。',
+      (i) => {
+        const x = 132,
+          y = 170,
+          a = 82
+        let art =
+          magnetic(94, 24, 247, 171, false, 6, 4) +
+          charge(x, y, 1, 9) +
+          arrow(23, y, x - 10, y, ink, 2.3) +
+          label(63, 155, '2 × 10⁶ m/s') +
+          label(255, 55, 'B = 0.20 T', blue)
+        if (!i) art += caption(184, 217, '比荷大小 5 × 10⁷ C/kg')
+        if (i) {
+          art +=
+            orbit(x, y, a, 90) +
+            dash(x, y, x, y - a) +
+            point(x, y - a) +
+            arrow(x, y - 11, x, y - 60, brick, 2.7) +
+            label(x - 17, y - 45, 'F', brick) +
+            dim(x, y - a, x + a, y - a, teal) +
+            label(x + a / 2, y - a - 10, i === 1 ? 'r' : '20 cm', teal)
+          art += caption(182, 217, i === 1 ? '洛伦兹力提供向心力' : '0.20 m = 20 cm', teal)
+        }
+        return art
+      },
+      [
+        [
+          '列向心力方程',
+          tex`取电荷量大小。磁场力提供向心力，$|q|vB=mv^2/r$。两边约去一个 $v$ 就能直接使用比荷。`,
+        ],
+        [
+          '直接代比荷',
+          tex`$r=v/[(|q|/m)B]$。分母为 $10^7\ \mathrm{s^{-1}}$，半径是 $0.20\ \mathrm m=20\ \mathrm{cm}$。`,
+        ],
+      ],
+      231
+    )
+    workFigure(
+      'P18-2_2',
+      '右半平面有垂直纸面向里的匀强磁场，正粒子从原点水平向右射入，轨道半径十二厘米。',
+      (i) => {
+        const x = 108,
+          y = 188,
+          a = 72
+        let art = magnetic(x, 14, 220, 174, false, 6, 5) + axis(x, y, 339, 14, 'x', 'y', 205, 26)
+        art += arrow(35, y, x, y, ink, 2.6) + label(x - 16, y + 20, 'O') + point(x, y)
+        art += label(245, 36, 'B 向里', blue) + t(i ? 40 : 66, 174, '正粒子', brick)
+        if (i) {
+          art +=
+            arrow(x, y, x, y - 46, brick, 2.7) +
+            dot(x, y - a, 4.3, teal) +
+            label(x + 18, y - a + 3, 'C', teal)
+          art += dim(76, y - a, 76, y, teal) + label(42, y - a / 2, '12 cm', teal)
+        } else art += label(248, 152, 'r = 12 cm')
+        if (i === 1) art += label(219, 127, '圆心在 y 轴上', teal)
+        if (i === 2)
+          art +=
+            orbit(x, y, a, 180) +
+            dot(x, y - 2 * a, 4, brick) +
+            arrow(x, y - 2 * a, 37, y - 2 * a, ink, 2.5) +
+            dim(76, y - 2 * a, 76, y - a, teal) +
+            label(42, y - 1.5 * a, '12 cm', teal) +
+            label(226, 126, 'y = 24 cm', teal)
+        return art
+      },
+      [
+        ['把圆心钉在边界上', '入射时磁场力向上，圆心 C 在原点正上方。入口与圆心的距离是半径 12 cm。'],
+        [
+          '找第一次返回',
+          '粒子只能在右半平面画圆弧。第一次返回 y 轴时刚好走过半圆，入口和出口的距离是一条直径，出口纵坐标为 24 cm。',
+        ],
+      ],
+      222
+    )
+    workFigure(
+      'P18-2_3',
+      '沿正 x 方向射入宽零点三米的条形磁场。磁场垂直纸面向里，轨道半径零点五米。',
+      (i) => {
+        const x = 99,
+          y = 174,
+          a = 136,
+          w = 0.6 * a,
+          u = x + w,
+          v = y - 0.2 * a,
+          theta = Math.asin(0.6) / degree
+        let art =
+          magnetic(x, 20, w, 154, false, 3, 5) +
+          l(u, 18, u, y, blue, 1.7) +
+          axis(x, y, 323, 11, 'x', 'y', 180, 26)
+        art += brace(x, 193, u, '0.30 m') + arrow(24, y, x, y, ink, 2.6) + point(x, y) + label(84, 194, 'O')
+        if (!i)
+          art += label(264, 63, 'r = 0.50 m') + label(264, 96, '正粒子') + label(264, 127, '2 × 10⁶ m/s')
+        if (i) {
+          art +=
+            orbit(x, y, a, theta) +
+            point(u, v) +
+            point(x, y - a) +
+            label(x - 32, y - a + 5, 'C') +
+            l(x, y - a, u, v, teal, 1.8) +
+            dash(x, v, u, v) +
+            rightAngle(x, v, -90)
+          art += arc(x, y - a, 40, 90 - theta, 90, brick) + label(x + 19, y - a + 57, 'θ', brick)
+          art += label(58, 96, '0.50 m', gray) + dim(85, y - a, 85, y, gray)
+        }
+        if (i === 1) art += label(266, 73, 'sin θ = 0.60', brick) + label(261, 108, 'θ ≈ 37°', brick)
+        if (i >= 2)
+          art +=
+            dash(u, v, u + 98, v) +
+            arrow(u, v, ...xy(u, v, 104, -theta), brick, 2.6) +
+            rightAngle(u, v, 270 - theta) +
+            arc(u, v, 42, -theta, 0, brick) +
+            label(u + 65, v - 10, '37°', brick) +
+            dim(285, v, 285, y, teal) +
+            label(313, 158, '0.10 m', teal)
+        if (i === 2) art += label(259, 50, '出口速度沿切线', teal)
+        if (i === 3) art += label(260, 54, '约 1.6 × 10⁻⁷ s', teal)
+        return art
+      },
+      [
+        [
+          '判断先碰哪边',
+          tex`圆心 C 在 $y$ 轴正半轴。场宽小于半径，先从右侧离开。$\sin\theta=0.30/0.50=0.60$，所以 $\theta\approx37^\circ$。`,
+        ],
+        [
+          '沿半径找坐标',
+          tex`出口纵坐标 $y=r(1-\cos\theta)=0.10\ \mathrm m$，横坐标为 $0.30\ \mathrm m$。速度垂直半径，方向向右上，与正 $x$ 轴约成 $37^\circ$。`,
+        ],
+        [
+          '只取场内圆弧',
+          tex`速度转角等于半径转角，弧长约为整圆周的 $37/360$。用时 $t=(37/360)(2\pi r/v)$，约 $1.6\times10^{-7}\ \mathrm s$。`,
+        ],
+      ],
+      226
+    )
+    workFigure(
+      'P18-2_4',
+      '粒子从 A 沿圆弧走到 B，速度方向连续转过六十度，A、B 间直线距离十二厘米。',
+      (i) => {
+        const x = 177,
+          y = 24,
+          a = 132,
+          [u, v] = xy(x, y, a, 120),
+          z = u + a
+        let art = arc(x, y, a, 60, 120, teal, 3.1) + point(u, v) + point(z, v)
+        art += arrow(u, v, ...xy(u, v, 64, 30), ink, 2.3) + arrow(z, v, ...xy(z, v, 64, -30), ink, 2.3)
+        art +=
+          label(u - 14, v + 5, 'A') +
+          label(z + 15, v + 5, 'B') +
+          l(u, v, z, v, gray, 1.5) +
+          label(x, v - 6, '12 cm', gray)
+        if (!i) art += t(179, 35, '速度方向转过 60°') + t(179, 72, '速率 2.0 × 10⁶ m/s')
+        if (i) {
+          art +=
+            l(x, y, u, v, teal, 2.1) +
+            l(x, y, z, v, teal, 2.1) +
+            dot(x, y, 4, teal) +
+            arc(x, y, 37, 60, 120, brick) +
+            label(x, y + 60, '60°', brick)
+          art += rightAngle(u, v, -60) + rightAngle(z, v, 240)
+        }
+        if (i === 1)
+          art +=
+            label(114, 74, 'r', teal) +
+            label(244, 74, 'r', teal) +
+            caption(180, 208, '正三角形 · 半径 12 cm', teal)
+        if (i === 2) art += label(92, 67, '弧长 0.1256 m', teal) + caption(180, 208, '在场时间 62.8 ns', teal)
+        return art
+      },
+      [
+        [
+          '弦长还原半径',
+          tex`入口、出口速度都与对应半径垂直，圆心角也是 $60^\circ$。两条半径与弦组成正三角形，$r=12\ \mathrm{cm}$。`,
+        ],
+        [
+          '用弧长除速率',
+          tex`实际路程为六分之一圆周，$s=2\pi r/6=0.1256\ \mathrm m$。取 $\pi=3.14$，时间 $t=s/v=62.8\ \mathrm{ns}$。`,
+        ],
+      ],
+      224
+    )
+  }
+
+  {
+    function selector(x, y, w, h) {
+      return magnetic(x, y, w, h, false, 7, 4) + electrode(x, y - 13, w, 1) + electrode(x, y + h, w, -1)
+    }
+    function forces(x, y, q, ratio = 1, k = 38) {
+      const e = k * q,
+        b = -e * ratio
+      return (
+        arrow(x, y, x, y + e, brick, 2.8) +
+        label(x - 24, y + e + 4, 'F电', brick, 13) +
+        arrow(x, y, x, y + b, blue, 2.8) +
+        label(x + 24, y + b + 4, 'F磁', blue, 13) +
+        charge(x, y, q, 8)
+      )
+    }
+    fieldFigure(
+      'P18-3',
+      '改变入射速率，找出能沿中线通过的粒子',
+      tex`磁场向里，电场向下，粒子从左侧水平射入。只在入口画两种力。取 $v_0=E/B$，此速率下两力等大、反向，粒子保持原来的匀速直线运动。`,
+      (i) => {
+        // In uniform crossed fields, use the exact path from Lorentz's law.
+        // x and y are scaled by the drift speed divided by cyclotron frequency.
+        const q = i === 3 ? -1 : 1,
+          v = [1, 0.7, 1.3, 1][i]
+        const x = 75,
+          y = 114,
+          w = 224,
+          h = 136,
+          k = 154
+        const path = (a) => [x + k * (a + (v - 1) * Math.sin(a)), y - q * k * (v - 1) * (1 - Math.cos(a))]
+        let lo = 0,
+          hi = Math.PI
+        for (let j = 0; j < 36; j++) {
+          const a = (lo + hi) / 2
+          if (path(a)[0] > x + w) hi = a
+          else lo = a
+        }
+        const [u, z] = path(lo)
+        let art = selector(x, y - h / 2, w, h) + dash(x, y, x + w + 32, y) + curve(path, 0, lo, teal, 2.7, 60)
+        art += arrow(x - 44 * v, y, x, y, ink, 2.3) + forces(x, y, q, v, 41) + dot(u, z, 4, teal)
+        art += rep(2, (j) => panel(x + w + 8, y - 70 + j * 81, 12, 59, 'slate'))
+        art +=
+          v === 1
+            ? arrow(u, z, u + 38, z, teal, 2.5)
+            : l(
+                u,
+                z,
+                u + 8,
+                z + (8 * (-q * (v - 1) * Math.sin(lo))) / (1 + (v - 1) * Math.cos(lo)),
+                teal,
+                2.5
+              )
+        art += caption(180, 23, ['正粒子 · v₀', '正粒子 · 0.7 v₀', '正粒子 · 1.3 v₀', '负粒子 · v₀'][i])
+        art += caption(180, 226, ['沿中线通过', '起初向下偏', '起初向上偏', '两力都反向 · 仍走直线'][i], teal)
+        return art
+      },
+      [
+        ['平衡速率'],
+        [
+          '减慢',
+          tex`入射速率小于 $E/B$，入口处磁场力较小，正粒子向下偏。速度改变后，磁场力的方向和大小也会变。只比较刚进入时的两根箭头。`,
+        ],
+        [
+          '加快',
+          tex`入射速率大于 $E/B$，正粒子刚进入时磁场力较大，先向上偏。由于电场还可以做功，这段曲线不能直接当作匀速圆周运动。`,
+        ],
+        [
+          '只改为负电',
+          tex`恢复平衡速率。电荷反号后电场力和磁场力同时反向，仍互相抵消。由 $|q|E=|q|vB$ 可看出，选速条件与电荷量大小、质量无关。`,
+        ],
+      ],
+      243
+    )
+    workFigure(
+      'P18-3_0',
+      '第一种带电粒子水平穿过正交电场和磁场，没有偏转。再换成带相反电荷的粒子，两次速度相同。',
+      (i) => {
+        const q = i === 2 ? -1 : 1
+        let art = selector(42, 47, 273, 118) + t(178, 24, '磁场向里 · 电场向下', gray)
+        art += arrow(15, 106, 101, 106, ink, 2.3) + t(27, 93, 'v')
+        if (!i)
+          art +=
+            l(101, 106, 339, 106, teal, 2.5) +
+            charge(113, 106, 1, 8) +
+            caption(181, 210, '先以正电荷直穿为例')
+        if (i)
+          art +=
+            l(101, 106, 339, 106, teal, 2.4) +
+            forces(155, 106, q, 1, 42) +
+            caption(180, 210, q > 0 ? '正电荷 · 两力平衡' : '负电荷 · 两力仍平衡', teal)
+        return art
+      },
+      [
+        [
+          '先看直穿条件',
+          tex`图中选正电荷作为第一种粒子。磁场力向上，电场力向下，恰好抵消。由 $|q|E=|q|vB$ 得 $E=vB$。`,
+        ],
+        [
+          '再换电性',
+          '电荷反号，两种力同时反向。即使第二个粒子的电荷量大小不同，两种力仍按同一比例改变。它也能以原速度沿直线匀速通过。',
+        ],
+      ],
+      226
+    )
+    workFigure(
+      'P18-3_1',
+      '速度选择器中，电场强度六万伏每米，磁感应强度零点三特斯拉。粒子沿中线穿过。',
+      (i) => {
+        let art = selector(30, 49, 299, 119) + label(184, 27, 'E = 6 × 10⁴ V/m', brick)
+        art += arrow(13, 108, 346, 108, teal, 2.8) + label(266, 85, 'B = 0.30 T', blue)
+        if (i) art += forces(119, 108, 1, 1, 41)
+        if (i === 1) art += caption(180, 213, '|q| E = |q| v B', teal)
+        if (i === 2) art += caption(180, 213, '2 × 10⁵ m/s = 200 km/s', teal)
+        if (!i) art += caption(180, 213, '速度方向保持不变')
+        return art
+      },
+      [
+        [
+          '消去电荷量',
+          tex`以正粒子为例，电场力向下，磁场力向上。粒子匀速直穿，故 $|q|E=|q|vB$，得 $v=E/B$。`,
+        ],
+        [
+          '按题目单位作答',
+          tex`$v=6\times10^4/0.30=2\times10^5\ \mathrm{m/s}$。每千米等于一千米，除以 1000 得 $200\ \mathrm{km/s}$。`,
+        ],
+      ],
+      229
+    )
+    workFigure(
+      'P18-3_2',
+      '两种一价正离子从静止经相同电压加速，在同一匀强磁场中各走半圆。落点离入口分别为二十、三十厘米。',
+      (i) => {
+        const x = 144,
+          y = 183
+        let art =
+          magnetic(x, 16, 188, 180, false, 5, 5) + l(x, 16, x, 196, ink, 2.3) + label(247, 44, 'B 向里', blue)
+        art += rep(2, (j) => {
+          const a = j ? 78 : 52,
+            c = j ? brick : teal,
+            k = j ? 42 : 93
+          let row =
+            arc(x, y - a, a, -90, 90, c, 2.6) +
+            dot(x, y - 2 * a, 4.2, c) +
+            dim(k, y - 2 * a, k, y, c) +
+            dash(k, y - 2 * a, x, y - 2 * a, c) +
+            label(k, y - a, j ? '30 cm' : '20 cm', c)
+          if (i === 1)
+            row += dim(x, y - a, x + a, y - a, c) + label(x + a + 40, y - a + 5, j ? '15 cm' : '10 cm', c)
+          if (i === 2) row += label(x + a + 38, y - a + 4, j ? 'm₂' : 'm₁', c)
+          return row
+        })
+        art += arrow(103, y, x, y, ink, 2.5) + label(174, 192, '入口') + dash(42, y, 99, y)
+        art += caption(
+          180,
+          219,
+          ['同一加速电压 · 同为 +e', '落点距离是直径', '质量比 m₂ / m₁ = 2.25'][i],
+          i ? teal : ink
+        )
+        return art
+      },
+      [
+        [
+          '从直径得到半径',
+          tex`两条轨迹在入口处相切，各自转过 $180^\circ$ 回到边界。半径分别为 10 cm、15 cm，半径比为 $3/2$。`,
+        ],
+        [
+          '辨认同电压加速',
+          tex`从静止加速有 $qU=mv^2/2$，在磁场中 $r=mv/(qB)$。消去速率得到 $m=qB^2r^2/(2U)$，质量比为 $(3/2)^2=2.25$。`,
+        ],
+      ],
+      234
+    )
+    function cyclotron(i) {
+      if (i === 3) {
+        let art =
+          axis(46, 160, 307, 23, 'N', 'r²') + dash(46, 58, 288, 58, brick, 1.8) + label(29, 63, 'R²', brick)
+        for (const [j, k] of [1, 2].entries()) {
+          const c = j ? brick : blue
+          art += rep(8 / k, (n) => dot(46 + 30 * (n + 1), 160 - 12.75 * k * (n + 1), 4, c))
+          art +=
+            l(46, 160, 46 + (30 * 8) / k, 58, c, 1.6, '5 4') + label(j ? 143 : 236, 43, j ? '2U' : 'U', c)
+        }
+        art +=
+          caption(180, 197, 'N 为加速次数 · 每次能量增量固定', gray) +
+          caption(180, 223, '同一半径上限 R', teal)
+        return art
+      }
+      const x = 173,
+        y = 112,
+        R = 88
+      let art = ''
+      for (const side of [-1, 1]) {
+        art += p(
+          `M${x + side * 4} ${y - R}a${R} ${R} 0 0 ${side > 0 ? 1 : 0} 0 ${2 * R}Z`,
+          ink,
+          2.2,
+          '#ddeeea'
+        )
+        for (let a = -2; a <= 2; a++)
+          for (let b = 1; b <= 2; b++) {
+            if (a * a + b * b > 6) continue
+            art += transverse(x + side * b * 29, y + a * 33, false, '#76a9a4', 5)
+          }
+      }
+      art += caption(55, 24, 'B = 0.40 T', blue)
+      if (!i)
+        art +=
+          charge(x, y, 1, 8) +
+          dim(x + 4, y, x + 4 + R, y, teal) +
+          label(230, 102, '0.50 m', teal) +
+          label(258, 206, '狭缝', gray) +
+          l(173, 188, 229, 202, gray, 1.4)
+      if (i === 1) {
+        let yy = y
+        for (let j = 1; j <= 3; j++) {
+          const side = j % 2 ? 1 : -1,
+            a = 30 * Math.sqrt(j),
+            z = yy - side * a,
+            b = side > 0 ? 90 : -90
+          art +=
+            arc(x, z, a, b - 180, b, j % 2 ? brick : teal, 2.6) +
+            arrow(x - side * 17, yy, x + side * 17, yy, j % 2 ? brick : teal, 2.9)
+          yy -= 2 * side * a
+        }
+        art += dot(x, y, 4, ink) + label(91, 216, '每半圈过缝', teal) + label(257, 216, '电场反向', brick)
+      }
+      if (i === 2)
+        art +=
+          arc(x + 4, y, R - 2, -90, 90, brick, 3.2) +
+          arrow(x + 4, y, x + 4 + R - 2, y, brick, 2.5) +
+          label(224, 103, 'R', brick) +
+          label(183, 215, 'v 上限 = 1.0 × 10⁷ m/s', teal)
+      return art
+    }
+    workFigure(
+      'P18-3_3',
+      '回旋加速器用半径零点五米的两只 D 形盒。磁感应强度零点四特斯拉，正离子从中心开始加速。',
+      cyclotron,
+      [
+        [
+          '半周同步',
+          tex`非相对论条件下 $T=2\pi m/(qB)$。每半圈过一次缝，电场也要反向一次。基频 $f=1/T=10^7/\pi\ \mathrm{Hz}$。图示等能量增量的前几段，过缝箭头表示加速方向。`,
+        ],
+        [
+          '用半径定上限',
+          tex`由 $r=mv/(qB)$ 和 $r\le R$ 得 $v_{\max}=qBR/m$。代入比荷、磁场和半径得 $1.0\times10^7\ \mathrm{m/s}$，忽略盒缝宽度。`,
+        ],
+        [
+          '再提高电压',
+          tex`理想化为初动能忽略、每次过缝均增加 $qU$，则 $r^2$ 随过缝次数均匀增加。图示两种电压的示例。电压加倍会减少所需次数，半径和速率上限都不变。`,
+        ],
+      ],
+      239
+    )
+    workFigure(
+      'P18-3_4',
+      '质谱装置先用正交电磁场选速，再让离子进入另一磁场走半圆。入口到探测器距离为十六厘米。',
+      (i) => {
+        const x = 213,
+          y = 158,
+          a = 61
+        let art =
+          selector(24, 122, 154, 72) + magnetic(x, 17, 126, 173, false, 4, 5) + l(x, 17, x, 191, ink, 2.1)
+        art +=
+          arrow(12, y, x, y, ink, 2.5) +
+          arc(x, y - a, a, -90, 90, teal, 2.7) +
+          point(x, y) +
+          panel(x - 5, y - 2 * a - 7, 10, 14, 'ochre')
+        art +=
+          label(274, 184, 'B₂ = 0.50 T', blue) +
+          caption(93, 47, 'E = 4.0 × 10⁴ V/m', brick) +
+          t(94, 77, 'B₁ = 0.20 T', blue)
+        if (!i) art += dim(x - 16, y - 2 * a, x - 16, y, ink) + label(194, y - a, '16 cm')
+        if (i === 1) art += label(101, 147, '2 × 10⁵ m/s', teal)
+        if (i === 2)
+          art +=
+            dot(x, y - a, 4, teal) + dim(x, y - a, x + a, y - a, teal) + label(244, y - a - 10, '8 cm', teal)
+        art += caption(
+          180,
+          231,
+          i === 2 ? '比荷大小 5 × 10⁶ C/kg' : '左侧选速 · 右侧分析',
+          i === 2 ? teal : gray
+        )
+        return art
+      },
+      [
+        [
+          '在第一区定速',
+          tex`选速器中平衡给出 $v=E/B_1$，故 $v=4.0\times10^4/0.20=2.0\times10^5\ \mathrm{m/s}$。图示按正离子画出弯曲方向。`,
+        ],
+        [
+          '在第二区定比荷',
+          tex`16 cm 是直径，半径为 $0.080\ \mathrm m$。由 $|q|/m=v/(B_2r)$ 得 $5.0\times10^6\ \mathrm{C/kg}$，故填 5。`,
+        ],
+      ],
+      247
+    )
+  }
+
+  // P19 · Electromagnetic induction
+  {
+    function ring(x, y, a, fieldOut, turn = 0) {
+      let art = o(x, y, a, '#e3f5ee', ink, 6) + o(x, y, a, 'none', peach, 2.5)
+      art += rep(6, (k) => transverse(...xy(x, y, a * 0.64, k * 60), fieldOut, gray, 5))
+      if (turn) {
+        const rot = turn === 1 ? -1 : 1
+        art +=
+          arcArrow(x, y, a + 9, 15 * rot, 162 * rot, blue, 2.6) +
+          arcArrow(x, y, a + 9, 195 * rot, 342 * rot, blue, 2.6)
+      }
+      return art
+    }
+    fieldFigure(
+      'P19-1',
+      '在同一只线圈上比较磁通量的改变量与变化快慢',
+      tex`每匝磁通量向外为正。线圈 20 匝，总电阻 $4\ \Omega$，忽略自感。向外磁通量减小，感应场也向外，所以电流逆时针。取逆时针为正，净电量为 $+10\ \mathrm{mC}$。`,
+      (i) => {
+        const start = [3, 1, 1, 2][i],
+          end = [1, 3, 3, 2][i],
+          dt = i === 2 ? 25 : 50
+        const X = (t) => 36 + t * 2.44,
+          Y = (a) => 161 - 34 * a,
+          I = (-5 * (end - start)) / dt
+        let art = axis(36, 161, 176, 38, '', '') + t(77, 27, 'Φ / mWb', gray) + t(113, 199, 't / ms', gray)
+        art +=
+          l(X(0), Y(start), X(dt), Y(end), teal, 2.7) +
+          dash(X(dt), Y(end), X(dt), 161) +
+          dash(36, Y(end), X(dt), Y(end)) +
+          dot(X(0), Y(start), 4, ink) +
+          dot(X(dt), Y(end), 4, ink)
+        for (const j of new Set([start, end])) art += t(19, Y(j) + 5, String(j))
+        art += t(34, 179, '0', gray, 13) + t(X(dt), 179, String(dt), gray, 13)
+        art +=
+          ring(263, 104, 51, true, Math.sign(I)) +
+          caption(264, 24, I === 0 ? '无感应电流' : I > 0 ? '逆时针' : '顺时针', blue) +
+          label(263, 109, '原场', gray) +
+          t(263, 189, `I = ${sign(I)} A`, blue)
+        art += caption(180, 231, `净电量 ${sign(-5 * (end - start))} mC`, teal)
+        return art
+      },
+      [
+        ['向外减弱'],
+        [
+          '改为增强',
+          tex`磁通量由 $+1$ 增至 $+3\ \mathrm{mWb}$，变化方向反转。感应场要指向纸内，电流改为顺时针。带符号的净电量为 $-10\ \mathrm{mC}$。`,
+        ],
+        ['增强用时减半', '磁通量的改变量不变，用时减半。电动势和电流的大小都加倍，通过的净电荷量保持不变。'],
+        [
+          '保持不变',
+          '磁通量保持在 2 mWb 时，图线斜率为零。即使磁通量非零，闭合回路中也没有由它产生的感应电流。',
+        ],
+      ],
+      247
+    )
+    workFigure(
+      'P19-1_0',
+      '从纸面正面看闭合圆形线圈，原磁场向里，且正在减弱。',
+      (i) => {
+        let art = ring(177, 110, 69, false, i === 2 ? -1 : 0) + caption(180, 22, '原场向里并减弱', gray)
+        if (!i) art += label(177, 115, '原场', gray)
+        if (i) {
+          art +=
+            transverse(177, 110, false, brick, 16) +
+            label(282, 101, '感应场', brick) +
+            label(283, 126, '向里', brick)
+          art += l(195, 110, 248, 110, brick, 1.6, '3 3')
+        }
+        if (i === 2) art += caption(180, 214, '电流顺时针', blue)
+        return art
+      },
+      [
+        [
+          '先判断感应磁场',
+          '向里的磁通量正在减小。为了阻碍这种减小，感应电流需要产生向里的磁场。中心的大叉号标出感应场。',
+        ],
+        [
+          '再用右手判断电流',
+          '让右手拇指朝向纸内，弯曲的四指沿顺时针方向。因此从纸面正面观察，感应电流沿顺时针方向。',
+        ],
+      ],
+      230
+    )
+    workFigure(
+      'P19-1_1',
+      '五十匝线圈，每匝面积一百平方厘米。垂直穿过线圈的磁场在零点二秒内均匀增强。',
+      (i) => {
+        const phi = i === 2
+        let art =
+          axis(68, 164, 316, 31, '', '') +
+          caption(110, 23, phi ? 'Φ / mWb' : 'B / T', blue) +
+          t(320, 188, 't / s', gray)
+        art +=
+          grid(68, 44, 202, 120, 50.5, 24) +
+          l(68, 140, 270, 44, blue, 2.8) +
+          dot(68, 140, 4, ink) +
+          dot(270, 44, 4, ink) +
+          dash(68, 44, 270, 44) +
+          dash(270, 44, 270, 164)
+        art +=
+          t(39, 145, phi ? '1' : '0.10') +
+          t(39, 49, phi ? '5' : '0.50') +
+          t(68, 185, '0') +
+          t(270, 185, '0.20')
+        if (i === 1) art += p('M68 140H270V44', brick, 2.2) + label(309, 99, '0.40 T', brick)
+        if (i === 2) art += dim(282, 44, 282, 140, brick) + label(318, 98, '4 mWb', brick)
+        art += caption(
+          180,
+          213,
+          ['每匝 100 cm² · 共 50 匝', '每匝 0.010 m²', '感应电动势大小 1 V'][i],
+          i ? teal : ink
+        )
+        return art
+      },
+      [
+        [
+          '读出磁场变化量',
+          tex`磁感应强度的改变量为 $(0.50-0.10)\ \mathrm T=0.40\ \mathrm T$。每匝面积先换成 $0.010\ \mathrm{m^2}$。`,
+        ],
+        [
+          '把纵轴换成单匝磁通量',
+          tex`单匝磁通量增加 $4\ \mathrm{mWb}$。图线斜率为 $\Delta\Phi/\Delta t=0.020\ \mathrm V$，50 匝串联得 $1\ \mathrm V$。`,
+        ],
+      ],
+      230
+    )
+    workFigure(
+      'P19-1_2',
+      '二十匝闭合线圈的正法线从沿磁场方向转到与磁场方向相反，线圈总电阻五欧。',
+      (i) => {
+        let art =
+          rep(2, (j) => {
+            const x = 90 + 180 * j
+            return (
+              caption(x, 25, j ? '翻转后' : '起始') +
+              rep(2, (k) => arrow(x - 61, 49 + 98 * k, x + 61, 49 + 98 * k, light, 1.8)) +
+              panel(x - 5, 36, 10, 124, 'ochre') +
+              arrow(x, 98, x + (j ? -58 : 58), 98, blue, 2.7) +
+              label(x + (j ? -61 : 61), 84, 'n', blue) +
+              point(x, 98) +
+              (i ? label(x, 183, j ? '−10 mWb' : '+10 mWb', j ? brick : teal) : '')
+            )
+          }) + split(180, 18, 154)
+        if (!i) art += caption(180, 185, 'B 向右 · 0.50 T') + caption(180, 214, '每匝面积 0.020 m²', gray)
+        if (i === 1) art += caption(180, 218, '每匝磁通量变化量 −20 mWb', teal)
+        if (i === 2) art += caption(180, 218, '净电量大小 80 mC', teal)
+        return art
+      },
+      [
+        [
+          '固定正法线',
+          tex`取随线圈转动的同一根正法线。初始 $\Phi=BS=0.010\ \mathrm{Wb}$，翻面后 $\Phi=-BS$，两者的代数差为 $-0.020\ \mathrm{Wb}$。`,
+        ],
+        [
+          '用首尾差求净电量',
+          tex`总电阻不变，忽略自感，$|q|=n|\Delta\Phi|/R$。代入得 $20\times0.020/5=0.080\ \mathrm C=80\ \mathrm{mC}$。`,
+        ],
+      ],
+      233
+    )
+    workFigure(
+      'P19-1_3',
+      '一百匝闭合线圈总电阻十欧。单匝磁通量先用零点一秒从零均匀升到四毫韦伯，再用零点二秒均匀回到零。',
+      (i) => {
+        const pos = i === 0 || i === 3,
+          y = pos ? 160 : 119
+        let art =
+          axis(57, y, 323, 22, '', '', 175, 47) +
+          t(96, 23, ['Φ / mWb', 'I / A', 'I / A', 'P / W'][i], gray) +
+          t(332, 179, 't / s', gray, 13)
+        art += t(57, 193, '0') + t(137, 193, '0.10') + t(297, 193, '0.30')
+        if (!i)
+          art +=
+            p('M57 160L137 48L297 160', teal, 2.8) +
+            dash(57, 48, 137, 48) +
+            dash(137, 48, 137, 160) +
+            t(34, 53, '4') +
+            caption(180, 220, '单匝磁通量', teal)
+        if (i === 1 || i === 2) {
+          if (i === 2) art += r(57, 43, 80, 76, '#c8ecde') + r(137, 119, 160, 38, warm)
+          art +=
+            p('M57 43H137', teal, 2.8) +
+            p('M137 157H297', brick, 2.8) +
+            dash(137, 43, 137, 175) +
+            dash(297, 119, 297, 175) +
+            dash(57, 157, 137, 157) +
+            t(31, 48, '0.40', teal) +
+            t(28, 162, '−0.20', brick)
+          if (i === 1) art += caption(180, 220, '取第一段电流方向为正', gray)
+          if (i === 2)
+            art +=
+              label(97, 89, '+40 mC', teal, 13) +
+              label(217, 144, '−40 mC', brick) +
+              caption(180, 220, '净电量为零', teal)
+        }
+        if (i === 3)
+          art +=
+            r(57, 48, 80, 112, '#b5dfce') +
+            r(137, 132, 160, 28, warm) +
+            p('M57 48H137V132H297', ink, 2.5) +
+            dash(57, 132, 137, 132) +
+            t(32, 53, '1.6') +
+            t(32, 137, '0.4') +
+            label(97, 106, '0.16 J') +
+            label(220, 151, '0.08 J') +
+            caption(180, 220, '总热量 0.24 J', teal)
+        return art
+      },
+      [
+        [
+          '按斜率求电流',
+          tex`按第一段电流方向为正。两段 $|I|=n|\Delta\Phi|/(R\Delta t)$，分别为 0.40 A、0.20 A。第二段磁通量变化方向反转，所以电流反向。`,
+        ],
+        [
+          '带符号的面积',
+          tex`两块面积分别为 $0.40\times0.10=0.040\ \mathrm C$ 和 $-0.20\times0.20=-0.040\ \mathrm C$，净电量为零。`,
+        ],
+        [
+          '发热功率都为正',
+          tex`改画 $P=I^2R$。第一段 $1.6\times0.10=0.16\ \mathrm J$，第二段 $0.4\times0.20=0.08\ \mathrm J$，两段相加为 0.24 J。`,
+        ],
+      ],
+      236
+    )
+    workFigure(
+      'P19-1_4',
+      '磁场垂直线圈平面并从未知初值减弱到零。总电阻八欧，电量表记录十五毫库仑。',
+      (i) => {
+        let art = rep(2, (j) => {
+          const x = 92 + 176 * j
+          return (
+            o(x, 89, 55, '#e1f1eb', ink, 5) +
+            o(x, 89, 55, 'none', peach, 2.8) +
+            caption(x, 22, j ? '末态 B = 0' : '初态 B₀') +
+            (j ? '' : rep(6, (z) => transverse(...xy(x, 89, 33, z * 60), false, blue, 6))) +
+            label(x, 94, j ? 'Φ = 0' : i ? 'Φ₀' : '50 cm²', gray)
+          )
+        })
+        art += arrow(153, 89, 207, 89, ink, 2.3)
+        if (!i) art += meterFace(176, 178, '15 mC', 92, 40, 'jade') + t(81, 181, '40 匝') + t(272, 181, '8 Ω')
+        if (i === 1) art += caption(180, 178, '单匝磁通量减小 3 mWb', teal)
+        if (i === 2) art += caption(180, 178, '面积 0.0050 m² · 初始 B₀ = 0.60 T', teal)
+        return art
+      },
+      [
+        [
+          '用电量倒推磁通量',
+          tex`磁场单调减弱，电流不反向，累计电量等于净电量的大小。单匝初始磁通量大小为 $qR/n=0.015\times8/40=0.003\ \mathrm{Wb}$。`,
+        ],
+        [
+          '除以每匝面积',
+          tex`由 $50\ \mathrm{cm^2}=0.0050\ \mathrm{m^2}$，得初始磁感应强度 $B_0=0.003/0.0050=0.60\ \mathrm T$。`,
+        ],
+      ],
+      214
+    )
+  }
+
+  {
+    function track({
+      x = 199,
+      open = false,
+      load = '',
+      force = false,
+      flow = false,
+      polarityOn = false,
+      out = false,
+    }) {
+      const y = 54,
+        h = 108
+      let art =
+        r(50, 30, 266, 155, out ? '#e4f1fb' : '#e0f2ed') +
+        rep(4, (j) => rep(7, (k) => transverse(86 + k * 36, [41, 79, 136, 174][j], out, '#7da6a5', 5))) +
+        trace('M317 54H64V89M64 126V162H317') +
+        ampereWire(x, y - 10, x, y + h + 10, 'ochre')
+      if (open) art += terminal(64, 89) + terminal(64, 126) + l(64, 126, 83, 91, ink, 2.5)
+      else art += trace('M64 89V126') + (load ? res(64, 108, '', 55, ink, true) + label(108, 113, load) : '')
+      if (flow)
+        art +=
+          arrow(x, out ? 78 : 138, x, out ? 138 : 78, ink, 2.6) +
+          arrow(out ? 92 : x - 20, 54, out ? x - 20 : 92, 54, teal, 2.9) +
+          label(x - 16, 96, 'I', teal)
+      if (force) art += arrow(x - 7, 113, x - 70, 113, brick, 2.8) + label(x - 53, 99, 'F', brick)
+      if (polarityOn) art += polarity(x + 23, 72, out ? -1 : 1) + polarity(x + 23, 144, out ? 1 : -1)
+      art += arrow(x + 13, 113, x + 86, 113, teal, 2.7)
+      return art
+    }
+    fieldFigure(
+      'P19-2',
+      '导体棒向右滑，哪些条件决定制动力',
+      tex`俯视光滑水平平行导轨，导体棒向右。磁场垂直纸面向里。开路时，电子向下端聚集，稳定后仍有动生电动势，回路中没有持续电流。`,
+      (i) => {
+        let art =
+          track({
+            x: 221,
+            open: i === 0,
+            load: 'R',
+            force: i !== 0,
+            flow: i !== 0,
+            polarityOn: i === 0,
+            out: i === 2,
+          }) +
+          label(268, 101, 'v', teal) +
+          caption(181, 23, i === 2 ? '磁场向外' : '磁场向里', blue)
+        art += caption(
+          180,
+          211,
+          ['开路 · 上端电势高', '闭合 · 安培力向左', '反转磁场 · 安培力仍向左'][i],
+          i ? brick : teal
+        )
+        return art
+      },
+      [
+        ['先断开'],
+        [
+          '闭合接入负载',
+          tex`电流沿棒向上，安培力阻碍向右运动。设回路总电阻为 $R_{\text{总}}$，忽略自感，制动力大小 $B^2L^2v/R_{\text{总}}$。`,
+        ],
+        [
+          '反转磁场',
+          '运动不变，磁场向外，棒中电流改为向下。安培力仍向左。若想维持匀速，外力做的功要补足回路的焦耳热。',
+        ],
+      ],
+      228
+    )
+    workFigure(
+      'P19-2_0',
+      '俯视水平平行导轨。磁场向下，导体棒垂直导轨，以恒定速率向右滑。左侧开关断开。',
+      (i) => {
+        let art =
+          track({ x: 219, open: true, polarityOn: i > 0 }) +
+          label(271, 102, 'v', teal) +
+          caption(185, 23, '磁场竖直向下', blue)
+        if (i === 1) art += arrow(196, 75, 196, 143, brick, 2.4) + label(154, 109, '电子', brick)
+        if (i === 2) art += o(72, 107, 28, 'none', brick, 2) + label(137, 112, '断开', brick)
+        art += caption(
+          178,
+          212,
+          ['向右匀速滑动', '电子向下端聚集', '有端电压 · 无持续电流'][i],
+          i ? teal : ink
+        )
+        return art
+      },
+      [
+        [
+          '先看棒上的电荷',
+          '随棒运动的电子起初受到向下的磁场力，逐渐在下端聚集。上端相对带正电，两端形成电势差。',
+        ],
+        [
+          '检查通路',
+          '两端电势差建立后，棒中的电场力可以平衡沿棒方向的磁场力。开关断开，没有闭合路径，因而不会有持续的回路电流。',
+        ],
+      ],
+      227
+    )
+    workFigure(
+      'P19-2_1',
+      '相距半米的水平导轨组成闭合回路，导体棒以每秒八米沿轨道运动，磁感应强度零点四特斯拉。示意取向里。',
+      (i) => {
+        let art =
+          track({ x: 227, load: 'R', flow: i > 0, force: i === 2 }) +
+          caption(109, 24, 'B = 0.40 T', blue) +
+          label(280, 103, '8 m/s', teal) +
+          dim(332, 54, 332, 162, ink) +
+          t(277, 24, '轨距 0.50 m')
+        if (i === 1) art += label(129, 143, '2 A', teal)
+        if (i === 2) art += label(162, 145, '0.40 N', brick)
+        art += caption(
+          180,
+          211,
+          ['回路总电阻 0.80 Ω', '电动势 1.6 V · 电流 2 A', '安培力与运动方向相反'][i],
+          i ? teal : gray
+        )
+        return art
+      },
+      [
+        [
+          '先求感应电流',
+          tex`有效长度为导轨间距。$E=BLv=1.6\ \mathrm V$，闭合回路电流 $I=E/R_{\text{总}}=2\ \mathrm A$。`,
+        ],
+        [
+          '再求安培力',
+          tex`棒与磁场垂直，$F=BIL=0.40\times2\times0.50=0.40\ \mathrm N$。不论竖直磁场向上还是向下，安培力都与运动方向相反。`,
+        ],
+      ],
+      227
+    )
+    workFigure(
+      'P19-2_2',
+      '棒电阻一欧，导轨左端接三欧电阻，棒沿导轨以每秒四米匀速运动五秒。轨距一米，磁场两特斯拉。',
+      (i) => {
+        let art =
+          track({ x: 222, load: '3 Ω', flow: i > 0 }) +
+          label(218, 25, '棒 1 Ω') +
+          label(267, 97, '4 m/s', teal) +
+          label(102, 24, 'B = 2 T', blue)
+        if (i === 2)
+          art +=
+            r(57, 197, 186, 14, teal) +
+            r(243, 197, 62, 14, orange) +
+            label(150, 232, '外接 60 J', teal) +
+            label(279, 232, '棒 20 J', brick)
+        else
+          art += caption(178, 212, i === 1 ? '总电阻 4 Ω · 电流 2 A' : '轨距 1 m · 持续 5 s', i ? teal : gray)
+        return art
+      },
+      [
+        [
+          '棒电阻也在回路中',
+          tex`$E=BLv=8\ \mathrm V$。棒和外电阻串联，回路电流为 $8/(3+1)=2\ \mathrm A$。图示取磁场竖直向下。`,
+        ],
+        [
+          '只取外接部分',
+          tex`外接电阻得到 $Q=I^2Rt=2^2\times3\times5=60\ \mathrm J$。另有 20 J 在棒内产生。匀速时外力总功为两者之和。`,
+        ],
+      ],
+      249
+    )
+    function vertical(i) {
+      if (i === 1) {
+        return (
+          axis(55, 169, 323, 27, '', '') +
+          caption(98, 22, '力 / N', gray) +
+          t(315, 196, 'v / (m/s)', gray, 13) +
+          l(55, 169, 302, 32, blue, 2.8) +
+          l(55, 57, 311, 57, brick, 2.6) +
+          dash(55 + (247 * 112) / 137, 57, 55 + (247 * 112) / 137, 169) +
+          dot(55 + (247 * 112) / 137, 57, 4.6, ink) +
+          t(32, 62, '2') +
+          t(55 + (247 * 112) / 137, 190, '2') +
+          label(112, 47, '重力', brick) +
+          label(197, 114, '安培力', blue) +
+          t(45, 191, '0') +
+          caption(179, 222, '两力平衡时达到极限速度', teal)
+        )
+      }
+      if (i === 3) {
+        return (
+          caption(180, 26, '速率 1.8 m/s 时的功率分配') +
+          r(41, 51, 280, 25, ink) +
+          t(185, 69, '重力功率 3.60 W', white) +
+          r(41, 109, 252, 25, teal) +
+          r(293, 109, 28, 25, honey) +
+          label(151, 154, '发热功率 3.24 W', teal) +
+          l(307, 138, 307, 174, brick, 1.5) +
+          label(236, 195, '动能增加率 0.36 W', brick)
+        )
+      }
+      let art =
+        magnetic(32, 21, 189, 176, false, 6, 6) +
+        trace('M62 199V39H188V199') +
+        res(125, 39, '') +
+        ampereWire(47, 116, 203, 116, 'ochre') +
+        brace(62, 207, 188, '0.50 m')
+      art += arrow(225, 112, 225, 171, teal, 2.7) + label(277, 163, '1.8 m/s', teal)
+      if (i === 2) {
+        art +=
+          arrow(125, 116, 125, 181, ink, 2.7) +
+          label(151, 178, '2 N') +
+          arrow(125, 116, 125, 57.5, brick, 2.8) +
+          label(157, 74, '1.8 N', brick) +
+          label(289, 60, '合力 0.2 N', teal) +
+          label(284, 99, '向下 1 m/s²', teal)
+      } else art += t(285, 39, '总电阻 1 Ω') + t(285, 72, 'B = 2 T', blue) + t(285, 105, '0.20 kg')
+      return art
+    }
+    workFigure(
+      'P19-2_3',
+      '水平棒由静止沿光滑竖直导轨下落，回路上端封闭，总电阻一欧。图示取磁场垂直纸面向里。',
+      vertical,
+      [
+        [
+          '找两条力图线的交点',
+          tex`忽略自感，安培力 $F=B^2L^2v/R$。在所给条件下，安培力用 N、速率用 m/s 时两者数值相同。重力为 2 N，极限速度为 $2\ \mathrm{m/s}$。`,
+        ],
+        [
+          '在给定速度处求加速度',
+          tex`棒还没达到极限速度。速率为 $1.8\ \mathrm{m/s}$ 时，安培力为 1.8 N，合力向下，大小 0.20 N，加速度 $0.20/0.20=1.0\ \mathrm{m/s^2}$。`,
+        ],
+        [
+          '核对发热功率',
+          tex`电流 $I=BLv/R=1.8\ \mathrm A$，发热功率 $I^2R=3.24\ \mathrm W$，也等于制动力与速率之积。其余 $mgv-I^2R=0.36\ \mathrm W$ 是动能的增加率。`,
+        ],
+      ],
+      241
+    )
+    workFigure(
+      'P19-2_4',
+      '长零点六米、宽零点二米的单匝矩形框沿长边向右，以每秒四米进入竖直磁场。',
+      (i) => {
+        const x = i ? 94 : 30,
+          y = 78,
+          w = 180,
+          h = 60
+        let art =
+          magnetic(210, 26, 135, 155, false, 4, 4) +
+          l(210, 26, 210, 181, blue, 1.8) +
+          t(274, 20, '0.50 T', blue)
+        art +=
+          trace(`M${x} ${y}h${w}v${h}h-${w}Z`) +
+          arrow(x + w + 8, 108, x + w + 62, 108, ink, 2.6) +
+          label(x + w + 36, 94, '4 m/s')
+        art += brace(x, 151, x + w, '0.60 m') + dim(x - 12, y, x - 12, y + h, gray)
+        if (!i) art += t(91, 43, '宽 0.20 m') + caption(181, 211, '总电阻 0.40 Ω')
+        if (i) art += arrow(x + w, y + h, x + w, y, teal, 3.1) + label(x + w - 30, 115, '1 A', teal)
+        if (i === 1) art += label(137, 44, '切割长度 0.20 m', teal) + caption(180, 210, '电动势 0.40 V')
+        if (i === 2)
+          art +=
+            arrow(x + w - 10, 118, x + w - 84, 118, brick, 2.8) +
+            label(168, 113, '阻力', brick) +
+            caption(180, 211, '进入用时 0.15 s · 外力做功 0.060 J', teal)
+        return art
+      },
+      [
+        [
+          '谁在切割',
+          tex`进入过程中，前边在场内切割，长度为框宽 0.20 m。$E=B\ell v=0.40\ \mathrm V$，$I=E/R=1.0\ \mathrm A$。图示取磁场竖直向下。`,
+        ],
+        [
+          '谁决定时间',
+          tex`后边要再前进一个框长，进入用时 $t=0.60/4=0.15\ \mathrm s$。匀速时外力做功补偿焦耳热，$W=I^2Rt=0.060\ \mathrm J$。`,
+        ],
+      ],
+      228
+    )
+  }
+
+  {
+    fieldFigure(
+      'P19-3',
+      '原线圈电流分段变化，比较自感与互感',
+      tex`原线圈电流先从零均匀增大，再保持不变，最后均匀减小到零。线圈固定，忽略铁芯饱和。两个斜坡的陡峭程度不同。`,
+      (i) => {
+        const left = 44,
+          right = 325,
+          y = 103,
+          v = 170,
+          lines = [
+            'M44 103L134 41H248L293 103H313',
+            'M44 199H134M134 170H248M248 112H293M293 170H313',
+            'M44 184.5H134M134 170H248M248 141H293M293 170H313',
+          ]
+        let art =
+          axis(left, y, right, 23, '', '') +
+          t(27, 27, 'I', gray) +
+          t(335, y + 5, 't', gray) +
+          p(lines[0], teal, 2.8)
+        for (const x of [134, 248, 293]) art += dash(x, 42, x, i === 0 ? 118 : 208, gray)
+        if (!i)
+          return (
+            art +
+            caption(87, 141, '均匀增大', teal) +
+            caption(189, 141, '恒定', gray) +
+            caption(271, 141, '减小', brick) +
+            caption(180, 192, '回落时间为上升时间的一半', ink)
+          )
+        art +=
+          axis(left, v, right, 116, '', '', 211) +
+          label(23, v - 38, i === 1 ? 'E₁' : 'E₂', i === 1 ? brick : blue) +
+          t(335, v + 5, 't', gray) +
+          p(lines[i], i === 1 ? brick : blue, 2.8) +
+          label(85, i === 1 ? 190 : 203, '−', ink, 18) +
+          label(271, 158, '+', ink, 18)
+        art += caption(180, 232, i === 1 ? '原线圈自感电动势' : '副线圈互感电动势', i === 1 ? brick : blue)
+        return art
+      },
+      [
+        ['原电流'],
+        [
+          '本线圈',
+          tex`以原线圈电流正方向为电动势正方向，自感电动势 $E_1=-L\Delta I/\Delta t$。上升段为负，恒定段为零，下降段为正。下降段的大小是上升段的两倍。`,
+        ],
+        [
+          '相邻线圈',
+          tex`规定正向电流产生的磁通在两线圈都取正。副线圈开路，取互感系数为原线圈自感系数的一半。同一纵轴标度下，副线圈感应电动势 $E_2=-M\Delta I/\Delta t$ 的大小为前一图的一半。`,
+        ],
+      ],
+      247
+    )
+    workFigure(
+      'P19-3_0',
+      '同一铁芯上的两只固定线圈。甲接通直流电源，电流已稳定，乙接灵敏电流计。',
+      (i) => {
+        let art =
+          coupled(177, 52, 83, 6, 5) +
+          trace('M157 52H47V135H157M197 52H309V135H197') +
+          dc(99, 135) +
+          gauge(309, 94, 'G') +
+          terminal(82, 52) +
+          terminal(115, 52) +
+          l(82, 52, 115, 52, ink, 2.4) +
+          caption(107, 28, '甲 · 直流', brick) +
+          caption(254, 28, '乙', teal)
+        if (i)
+          art +=
+            arrow(75, 52, 121, 52, brick, 2.6) +
+            label(98, 91, 'I 恒定', brick) +
+            label(249, 98, 'Φ 恒定', blue)
+        art += caption(180, 180, ['已达稳态', '铁芯内磁场保持稳定', '乙中互感电动势为零'][i], i ? teal : gray)
+        if (i === 2) art += label(335, 99, '0', teal, 16)
+        return art
+      },
+      [
+        ['看穿过乙的磁通量', '甲中电流稳定，两线圈和铁芯都固定。铁芯内仍有磁场，穿过乙的磁通量保持不变。'],
+        [
+          '看变化率',
+          tex`乙中感应电动势大小为 $n|\Delta\Phi/\Delta t|$。磁通量不变时互感电动势为零，电流计示数回到零。`,
+        ],
+      ],
+      200
+    )
+    workFigure(
+      'P19-3_1',
+      '自感系数零点四亨的线圈中，电流在二十毫秒内从三安均匀减到一安。',
+      (i) => {
+        let art =
+          axis(53, 159, 319, 22, '', '') +
+          t(90, 22, 'I / A', gray) +
+          t(324, 187, 't / ms', gray) +
+          grid(53, 42, 214, 117, 53.5, 39) +
+          l(53, 42, 267, 120, teal, 2.8) +
+          point(53, 42) +
+          point(267, 120) +
+          dash(53, 120, 267, 120) +
+          dash(267, 120, 267, 159) +
+          t(33, 47, '3') +
+          t(33, 125, '1') +
+          t(53, 183, '0') +
+          t(267, 183, '20')
+        if (i)
+          art +=
+            p('M53 42H267V120', brick, 2.3) + label(159, 32, '20 ms', brick) + label(297, 82, '−2 A', brick)
+        art += caption(
+          180,
+          216,
+          ['L = 0.40 H', '电流变化率 −100 A/s', '自感电动势大小 40 V'][i],
+          i ? teal : ink
+        )
+        return art
+      },
+      [
+        ['带符号求斜率', tex`时间要用秒。图线的斜率 $(1-3)/0.020=-100\ \mathrm{A/s}$，负号表示电流减小。`],
+        [
+          '取大小乘自感系数',
+          tex`$|E|=L|\Delta I/\Delta t|=0.40\times100=40\ \mathrm V$。自感电动势与原电流同向，阻碍电流的减小。`,
+        ],
+      ],
+      233
+    )
+    function vane(x, y, slit, a, state) {
+      let body =
+        panel(-4, 0, 8, 82, 'slate') +
+        panel(-27, 63, 54, 61, 'sand') +
+        crisp(r(-24, 71, 47, 2, peach) + r(-21, 68, 4, 5, white))
+      if (slit) body += rep(4, (k) => r(-17 + 10 * k, 69, 3, 57, ivory))
+      if (state === 1) {
+        if (!slit) body += arcArrow(0, 97, 20, 174, -160, blue, 2.8)
+        else body += rep(3, (k) => ellipse(-10 + k * 10, 97, 2.6, 14, 'none', blue, 1.8))
+      }
+      return g(x, y, body, a) + bulb(x, y, 5, ink) + dot(x, y, 2.5, gray)
+    }
+    workFigure(
+      'P19-3_2',
+      '实心铜摆片与开有多条长缝的铜摆片从相同高度摆入局部磁场。',
+      (i) => {
+        let art = split(180, 19, 185)
+        art += rep(2, (j) => {
+          const x = 93 + j * 176
+          return (
+            caption(x, 24, j ? '开缝片' : '实心片') +
+            magnetic(x - 6, 111, 62, 69, false, 3, 3) +
+            l(x - 6, 111, x - 6, 180, blue, 1.3) +
+            arc(x, 47, 98, 48, 124, gray, 1.2, '4 4') +
+            vane(x, 47, j, i === 0 ? 28 : i === 1 ? 0 : j ? -25 : -10, i)
+          )
+        })
+        if (i === 0) art += dash(45, 184, 315, 184)
+        if (i === 1) art += rep(2, (j) => arrow(72 + 176 * j, 189, 113 + 176 * j, 189, teal, 2.4))
+        art += caption(
+          180,
+          220,
+          ['同高释放 · 磁场向里', '主要涡流路径示意', '另一侧的最大摆角示意'][i],
+          i ? teal : ink
+        )
+        return art
+      },
+      [
+        [
+          '摆入磁场',
+          '摆片的一部分越过磁场边界，穿过内部回路的磁通量改变。实心片允许较大范围的涡流。开长缝后主要通路被切断，局部仍可能有较小涡流。',
+        ],
+        [
+          '比较摆动衰减',
+          '实心片受较强的电磁阻尼，较多机械能转化为焦耳热，再摆起的高度较小。图中摆角只示意大小关系，具体角度需实测。',
+        ],
+      ],
+      235
+    )
+    workFigure(
+      'P19-3_3',
+      '理想六伏直流电源接在两条并联支路上。上支路为有电阻的线圈，另一条支路为六欧电阻。',
+      (i) => {
+        let art =
+          trace('M126 52H48V183H223M250 183H311V52H196M48 116H311') +
+          winding(126, 52, 5, 14) +
+          res(239, 52, '2 Ω', 59) +
+          res(176, 116, '6 Ω', 64) +
+          point(48, 116) +
+          point(311, 116) +
+          dc(135, 183) +
+          label(160, 24, '0.40 H') +
+          label(151, 161, '6 V') +
+          terminal(223, 183) +
+          terminal(250, 183) +
+          l(223, 183, 250, i > 1 ? 158 : 183, ink, 2.5)
+        if (i) {
+          art += arrow(60, 52, 112, 52, teal, 2.9) + label(84, 39, '3 A', teal)
+          art +=
+            arrow(i === 1 ? 60 : 125, 116, i === 1 ? 125 : 60, 116, brick, 2.9) +
+            label(92, 104, i === 1 ? '1 A' : '3 A', brick)
+        }
+        if (i === 3)
+          return (
+            r(52, 46, 256, 24, ink) +
+            t(180, 63, '断开时磁场储能 1.8 J', ivory) +
+            r(52, 112, 192, 25, teal) +
+            r(244, 112, 64, 25, honey) +
+            label(148, 103, '6 Ω', teal) +
+            label(276, 103, '2 Ω', brick) +
+            label(148, 161, '1.35 J', teal) +
+            label(276, 161, '0.45 J', brick) +
+            caption(180, 207, '热量按电阻分配')
+          )
+        art += caption(
+          180,
+          220,
+          ['稳态后仅断开电源', '断开前 · 并联分流', '断开瞬间 · 电阻中电流反向'][i],
+          i ? teal : gray
+        )
+        return art
+      },
+      [
+        [
+          '断开前分别求电流',
+          tex`稳恒电流通过线圈，线圈的自感电动势为零。两条支路各承受 6 V，线圈电流为 3 A，定值电阻电流为 1 A。`,
+        ],
+        [
+          '保留线圈电流',
+          '断开瞬间，线圈中仍有向右的 3 A 电流。电源已被切断，电流只能经过 6 Ω 电阻回流，故电阻中电流变为向左的 3 A。',
+        ],
+        [
+          '追踪储能的去向',
+          tex`断开时磁场储能 $LI^2/2=1.8\ \mathrm J$。随后电流衰减，两电阻始终串联，产生的热量之比为 $6:2$。定值电阻产生 $1.8\times6/(6+2)=1.35\ \mathrm J$ 热量。`,
+        ],
+      ],
+      236
+    )
+    function magnet(x, y) {
+      return (
+        panel(x - 11, y - 26, 22, 27, 'clay') +
+        panel(x - 11, y, 22, 27, 'azure') +
+        t(x, y - 8, 'N', ink) +
+        t(x, y + 19, 'S', ink)
+      )
+    }
+    workFigure(
+      'P19-3_4',
+      '同一磁铁在完整铜管与纵向开缝铜管上方，从同一高度静止释放。',
+      (i) => {
+        if (i === 2)
+          return (
+            caption(180, 25, '完整管内的匀速段') +
+            panel(49, 45, 14, 144, 'sand') +
+            panel(127, 45, 14, 144, 'sand') +
+            magnet(95, 117) +
+            arrow(95, 90, 95, 47, teal, 2.7) +
+            arrow(95, 144, 95, 187, ink, 2.7) +
+            label(188, 67, '阻力', teal) +
+            label(188, 177, '重力') +
+            arrow(278, 72, 278, 159, brick, 2.7) +
+            label(278, 53, '重力势能', brick) +
+            label(278, 186, '焦耳热', brick) +
+            caption(180, 219, '动能保持不变', teal)
+          )
+        let art = split(180, 26, 179)
+        art += rep(2, (j) => {
+          const x = 91 + j * 178
+          let view = caption(x, 24, j ? '纵向开缝' : '完整铜管')
+          if (i === 0) {
+            view +=
+              magnet(x, 61) +
+              panel(x - 40, 113, 80, 76, 'sand') +
+              crisp(r(x - 33, 115, 13, 72, '#c4804f') + r(x - 18, 115, 6, 72, peach)) +
+              ellipse(x, 113, 39, 8, '#85462e', ink, 2.1) +
+              ellipse(x, 113, 31, 4, gray, ink, 1.6)
+            if (j) view += r(x - 3, 118, 6, 75, ivory)
+            return view
+          }
+          const end = j ? 443 : 450,
+            start = j ? 97 : 90
+          view +=
+            arc(x, 109, 49, start, end, ink, 21) +
+            arc(x, 109, 49, start, end, peach, 17) +
+            arc(x, 109, 49, start, end, teal, 3.2) +
+            o(x, 109, 18, ice, ink, 2) +
+            label(x, 114, 'S', blue)
+          if (j) view += r(x - 5, 142, 10, 31, ivory) + arrow(x + 42, 181, x + 8, 163, brick, 2)
+          return view
+        })
+        art += caption(180, 220, i ? '横截面 · 沿管壁绕一周' : '两管尺寸相同', i ? teal : gray)
+        return art
+      },
+      [
+        [
+          '找闭合路径',
+          '磁铁下落，磁通量改变。沿横截面看，完整管有绕管壁一周的闭合通路，涡流较强，磁铁下落较慢。开缝管切断了这条主要通路。',
+        ],
+        [
+          '分清能量转化',
+          '完整管内若出现匀速段，磁铁受到的电磁阻力和重力平衡，动能不变。减少的重力势能主要转化为铜管内的焦耳热。',
+        ],
+      ],
+      235
+    )
+  }
+
+  // P20 · AC generator and power
+  {
+    function rotating(x, y, angle, normal = true) {
+      let art = rep(4, (k) => arrow(x - 64, y - 44 + 28 * k, x + 64, y - 44 + 28 * k, '#8cb8b1', 1.9))
+      art += g(
+        x,
+        y,
+        panel(-5, -49, 10, 98, 'ochre') + panel(-7, -52, 14, 8, 'sand') + panel(-7, 44, 14, 8, 'sand'),
+        angle
+      )
+      if (normal) art += arrow(x, y, ...xy(x, y, 52, angle), blue, 2.7)
+      art += bulb(x, y, 6, ink) + dot(x, y, 2.8, ink)
+      return art
+    }
+    function phase(i) {
+      const x = 181,
+        y = 106,
+        w = 144,
+        h = 49,
+        n = x + (i * w) / 4
+      let art =
+        rotating(80, y, i * 90) + caption(82, 25, '磁场向右') + label(78, 185, '蓝箭头为法线', blue, 13)
+      art += axis(x, y, x + w + 16, 32, '', '', 168) + t(x - 12, 30, '1', gray) + t(x - 14, y + 5, '0', gray)
+      art +=
+        dash(x, y - h, x + w, y - h, gray) +
+        dash(x, y + h, x + w, y + h, gray) +
+        t(x - 15, y + h + 5, '−1', gray)
+      art +=
+        sinSpace(x, y, w, h, w, blue, Math.PI / 2) +
+        sinSpace(x, y, w, h, w, brick) +
+        l(n, y - h - 7, n, y + h + 7, gray, 1.6, '4 3') +
+        dot(n, y - h * Math.cos((i * Math.PI) / 2), 5, blue) +
+        dot(n, y - h * Math.sin((i * Math.PI) / 2), 5, brick)
+      art += t(244, 24, 'Φ / Φm', blue) + t(310, 24, 'e / Em', brick) + t(253, 189, '转过一周', gray)
+      art += caption(
+        180,
+        222,
+        [
+          '磁通量最大 · 电动势为零',
+          '磁通量过零 · 电动势最大',
+          '磁通量最小 · 电动势为零',
+          '磁通量过零 · 电动势最小',
+        ][i],
+        i % 2 ? brick : blue
+      )
+      return art
+    }
+    fieldFigure(
+      'P20-1',
+      '磁通量和感应电动势错开四分之一个周期',
+      tex`沿转轴看线圈。蓝箭头与线圈平面垂直，顺时针匀速转动。磁通量与电动势各除以自己的最大值。起点正法线沿磁场，磁通量达正最大，瞬时变化率为零，感应电动势为零。`,
+      phase,
+      [
+        ['起点'],
+        [
+          '转过 90°',
+          tex`正法线与磁场垂直，磁通量从正向负变化，过零时变化最快。按法拉第电磁感应定律，此时感应电动势为正最大值。`,
+        ],
+        ['转过 180°', '正法线与磁场反向。磁通量取负的最小值，绝对值最大，图线切线水平，电动势再次过零。'],
+        [
+          '转过 270°',
+          tex`磁通量从负向正过零，电动势取负的最小值。若以起点计时，$\Phi=\Phi_m\cos\omega t$，$e=-n\mathrm d\Phi/\mathrm dt=E_m\sin\omega t$。`,
+        ],
+      ],
+      238
+    )
+    workFigure(
+      'P20-1_0',
+      '沿转轴看线圈，磁场向右，线圈平面此时垂直于磁场。',
+      (i) => {
+        let art =
+          rotating(93, 108, 0, !!i) +
+          caption(90, 26, '沿转轴观察') +
+          arcArrow(93, 108, 68, 214, 301, gray, 1.9)
+        if (!i)
+          art +=
+            label(94, 200, '磁场向右', teal) +
+            p('M248 49L284 69V171L248 151ZM266 40V178', ink, 2.2) +
+            rep(2, (j) => arrow(199, 90 + j * 35, 325, 90 + j * 35, teal, 2)) +
+            caption(264, 199, '线圈与转轴', gray)
+        if (i === 1)
+          art +=
+            caption(254, 53, '法线平行磁场', blue) +
+            caption(259, 107, '投影面积最大') +
+            caption(250, 159, '|Φ| 达到最大值', teal)
+        if (i === 2)
+          art +=
+            axis(191, 146, 335, 37, '', '') +
+            t(204, 32, 'Φ', blue) +
+            t(335, 169, 't', gray) +
+            sinSpace(192, 146, 128, 80, 256, blue) +
+            l(209, 66, 304, 66, brick, 2.1) +
+            dot(256, 66, 4, ink) +
+            caption(250, 202, '斜率为零 · e = 0', teal)
+        return art
+      },
+      [
+        [
+          '从法线看投影',
+          tex`取法线沿磁场方向，此刻 $\Phi=BS\cos0^\circ=BS$。不论选哪侧为正，磁通量绝对值均达到最大。`,
+        ],
+        [
+          '从峰顶看变化率',
+          tex`此时磁通量随时间的图线在峰顶，瞬时斜率为零。由 $e=-n\mathrm d\Phi/\mathrm dt$ 得电动势为零。`,
+        ],
+      ],
+      221
+    )
+    workFigure(
+      'P20-1_1',
+      '正弦电压幅值为二百二十根号二伏，角频率为每秒一百π弧度。',
+      (i) => {
+        let art =
+          axis(70, 114, 331, 27, '', '', 189) +
+          caption(101, 25, 'u / V', gray) +
+          sinSpace(70, 114, 228, 62, 228, blue) +
+          dash(70, 52, 127, 52) +
+          t(36, 57, '220√2', blue) +
+          t(50, 119, '0')
+        art +=
+          dot(70, 114, 4, ink) +
+          dot(298, 114, 4, ink) +
+          brace(70, 194, 298, i === 2 ? '0.020 s' : '完整一周', gray)
+        art += t(315, 141, i === 0 ? '100πt' : i === 1 ? '相位' : 't', ink)
+        if (i === 1) art += label(230, 57, '100πT = 2π', teal)
+        if (i === 2) art += label(229, 57, 'f = 50 Hz', teal)
+        return art
+      },
+      [
+        [
+          '同向过零才走完一周',
+          tex`图中两个黑点都由负向正过零。经历一个周期，正弦函数的相位增加 $2\pi$，所以 $100\pi T=2\pi$。`,
+        ],
+        [
+          '求周期的倒数',
+          tex`$T=0.020\ \mathrm s$，$f=1/T=50\ \mathrm{Hz}$。式中的 $220\sqrt2$ 是峰值，$220\ \mathrm V$ 是有效值。`,
+        ],
+      ],
+      231
+    )
+    workFigure(
+      'P20-1_2',
+      '五十匝线圈，每匝面积零点零二平方米，磁感应强度零点四特斯拉，角速度每秒一百弧度。',
+      (i) => {
+        let art =
+          trace('M55 66H265V153H55Z') +
+          ac(55, 109) +
+          res(161, 66, '2 Ω') +
+          res(265, 109, '', 47, ink, true) +
+          t(324, 114, '8 Ω') +
+          caption(
+            165,
+            28,
+            i === 0 ? '线圈 50 匝 · 每匝 0.020 m²' : i === 1 ? '峰值电动势 40 V' : '电流有效值 2√2 A',
+            i ? teal : ink
+          )
+        if (i)
+          art +=
+            o(i === 1 ? 161 : 265, i === 1 ? 66 : 109, 36, 'none', teal, 1.5) +
+            label(144, 116, '总电阻 10 Ω', gray)
+        else art += label(159, 115, '0.40 T', blue)
+        art += caption(
+          180,
+          193,
+          ['角速度 100 rad/s', '峰值电流 4 A', '外接电阻平均功率 64 W'][i],
+          i ? teal : gray
+        )
+        return art
+      },
+      [
+        [
+          '峰值与总电阻',
+          tex`正弦电动势峰值 $E_m=nBS\omega=40\ \mathrm V$。线圈内阻也在回路中，故 $I_m=40/(2+8)=4\ \mathrm A$。`,
+        ],
+        [
+          '换成有效值再求外接功率',
+          tex`正弦电流的有效值为 $4/\sqrt2=2\sqrt2\ \mathrm A$。外接电阻平均功率 $I^2R=8\times8=64\ \mathrm W$，内阻另消耗 16 W。`,
+        ],
+      ],
+      213
+    )
+    workFigure(
+      'P20-1_3',
+      '一个周期零点一秒。前零点零二秒电流为正六安，后零点零八秒电流为负一点五安。',
+      (i) => {
+        const heat = i >= 2,
+          y = heat ? 173 : 125,
+          y1 = 45,
+          y2 = heat ? 165 : 145
+        let art = axis(58, y, 333, 22, '', '', 177) + label(99, 21, heat ? 'P / W' : 'i / A', gray)
+        if (i) art += r(58, y1, 49, y - y1, '#bdebe0') + r(107, Math.min(y2, y), 196, Math.abs(y - y2), warm)
+        art +=
+          l(58, y1, 107, y1, teal, 2.8) +
+          l(107, y2, 303, y2, brick, 2.8) +
+          dash(107, y1, 107, 175) +
+          dash(58, y2, 107, y2) +
+          t(30, y1 + 5, heat ? '144' : '+6', teal) +
+          t(30, y2 + 5, heat ? '9' : '−1.5', brick)
+        art += t(58, 196, '0') + t(107, 196, '0.02') + t(303, 196, '0.10') + t(332, 165, 't / s', gray, 13)
+        if (i === 1) art += label(83, 96, '0.12', teal, 13) + label(208, 141, '−0.12 C', brick)
+        if (i === 2) art += label(82, 113, '2.88', teal, 13) + label(217, 152, '0.72 J', brick)
+        if (i === 3) art += l(58, 141, 303, 141, blue, 2.8, '5 3') + label(213, 130, '平均 36 W', blue)
+        art += caption(
+          180,
+          228,
+          ['电阻 4 Ω', '带符号面积相抵 · 净电量为零', '发热量相加 · 共 3.60 J', '等效直流电流 3 A'][i],
+          i ? teal : gray
+        )
+        return art
+      },
+      [
+        [
+          '电量有正负',
+          tex`图上两块面积的单位为 C。前段为 $6\times0.02=0.12$，后段为 $-1.5\times0.08=-0.12$，净电量为零。`,
+        ],
+        [
+          '改画功率图',
+          tex`两段功率 $i^2R$ 都为正，分别为 144 W、9 W。面积对应热量，相加得 $144\times0.02+9\times0.08=3.60\ \mathrm J$。`,
+        ],
+        [
+          '铺成等高的长方形',
+          tex`同一时间内，产生相同热量的直流功率为 $3.60/0.10=36\ \mathrm W$。由 $I^2R=36\ \mathrm W$ 得有效值 $I=3\ \mathrm A$。`,
+        ],
+      ],
+      244
+    )
+    workFigure(
+      'P20-1_4',
+      '电热丝两端电压在每周期前四分之一为二十四伏，此后为零。',
+      (i) => {
+        const heat = i === 1
+        let art =
+          axis(66, 164, 332, 26, '', '') +
+          label(117, 24, heat ? 'u² / V²' : 'u / V', gray) +
+          t(335, 185, 't', gray)
+        if (i) art += r(66, 44, 59, 120, '#b9e8df')
+        art +=
+          l(66, 44, 125, 44, teal, 2.8) +
+          dash(125, 44, 125, 164) +
+          l(125, 164, 302, 164, teal, 2.8) +
+          t(39, 49, heat ? '576' : '24', teal) +
+          t(66, 186, '0') +
+          t(125, 186, 'T/4') +
+          t(302, 186, 'T')
+        if (heat) art += l(66, 134, 302, 134, brick, 2, '5 3') + label(221, 121, '平均 144 V²', brick)
+        if (i === 2) art += l(66, 104, 302, 104, brick, 2.8) + label(225, 90, '直流 12 V', brick)
+        art += caption(
+          180,
+          220,
+          ['每周期仅通电四分之一', '电压平方先取时间平均', '相同电阻上两者发热相同'][i],
+          i ? teal : gray
+        )
+        return art
+      },
+      [
+        [
+          '先平方再平均',
+          tex`电阻恒定时，功率与电压的平方成正比。电压的平方在前四分之一时间为 $24^2$，其余为零，整周期平均为 $144\ \mathrm{V^2}$。`,
+        ],
+        [
+          '按相同热效应取正根',
+          tex`直流电压为 $\sqrt{144}=12\ \mathrm V$。脉冲电压的算术平均值为 6 V，按它供电只能得到原平均发热功率的四分之一。`,
+        ],
+      ],
+      236
+    )
+  }
+
+  {
+    function station({
+      a = '原线圈',
+      b = '副线圈',
+      u = 'U₁',
+      v = 'U₂',
+      ia = '',
+      ib = '',
+      load = 'R',
+      n = 6,
+      m = 4,
+      open = false,
+    }) {
+      let art = coupled(180, 61, 91, n, m) + trace('M160 61H48V152H160M200 61H303M200 152H303') + ac(48, 107)
+      if (open) art += terminal(303, 61) + terminal(303, 152) + dim(319, 61, 319, 152, teal)
+      else art += trace('M303 61V152') + res(303, 107, '', 48, ink, true) + t(336, 112, load)
+      art +=
+        caption(103, 22, a, brick) +
+        caption(255, 22, b, teal) +
+        label(108, 112, u, brick) +
+        label(252, 112, v, teal)
+      if (ia) art += label(102, 49, ia, blue) + l(76, 61, 128, 61, blue, 3)
+      if (ib) art += label(254, 49, ib, blue) + l(228, 61, 280, 61, blue, 3)
+      return art
+    }
+    fieldFigure(
+      'P20-2',
+      '理想变压器中负载、匝数与输入电流的关系',
+      tex`电源为 24 V 正弦交流，所有读数用有效值。原副线圈分别为 400、100 匝，线圈符号不按实际匝数画。副线圈电压为 6 V。接 $6\ \Omega$ 电阻，输出与输入功率都是 6 W。`,
+      (i) => {
+        const change = i === 2
+        return (
+          station({
+            a: '400 匝',
+            b: change ? '200 匝' : '100 匝',
+            u: '24 V',
+            v: change ? '12 V' : '6 V',
+            ia: ['0.25 A', '0.50 A', '1.0 A'][i],
+            ib: i ? '2.0 A' : '1.0 A',
+            load: i === 1 ? '3 Ω' : '6 Ω',
+            n: 7,
+            m: change ? 6 : 3,
+          }) +
+          caption(180, 186, ['输入与输出均为 6 W', '负载电阻减半 · 12 W', '副线圈匝数加倍 · 24 W'][i], teal)
+        )
+      },
+      [
+        ['初始'],
+        [
+          '只改负载',
+          tex`保持电压和匝数比不变，负载改为 $3\ \Omega$。副线圈电流加倍，两端功率都加倍，原线圈电流也加倍。`,
+        ],
+        [
+          '只改匝数',
+          tex`恢复 $6\ \Omega$ 负载，将副线圈匝数改为 200 匝。输出电压加倍，电阻功率变为初始的四倍，输入电流也变为初始的四倍。`,
+        ],
+      ],
+      204
+    )
+    workFigure(
+      'P20-2_0',
+      '理想变压器原线圈接恒压正弦电源，保持匝数不变，将纯电阻负载的阻值减半。',
+      (i) => {
+        return (
+          station({
+            a: '原线圈',
+            b: '副线圈',
+            ia: i === 2 ? '2I₁' : '',
+            ib: i ? '2I₂' : '',
+            load: i ? 'R/2' : 'R',
+          }) +
+          caption(
+            180,
+            188,
+            ['初始负载 R', '电压不变 · 副线圈电流加倍', '输入功率和原线圈电流都加倍'][i],
+            i ? teal : ink
+          )
+        )
+      },
+      [
+        [
+          '从副线圈看',
+          tex`$U_2/U_1=n_2/n_1$。电源电压与匝数比不变，$U_2$ 不变，负载电阻减半使电流由 $I_2$ 加倍为 $2I_2$。`,
+        ],
+        [
+          '从输入功率看',
+          tex`负载功率和输入功率都变为原来的两倍。在 $U_1$ 恒定、纯电阻负载时，原线圈电流从 $I_1$ 增至 $2I_1$。`,
+        ],
+      ],
+      206
+    )
+    workFigure(
+      'P20-2_1',
+      '理想变压器接十二伏交流电源，原线圈六百匝，要求副线圈输出四伏。线圈符号不表示实际匝数。',
+      (i) => {
+        let art = station({
+          a: '600 匝',
+          b: i === 2 ? '200 匝' : '匝数待定',
+          u: '12 V',
+          v: '4 V',
+          open: true,
+          n: 6,
+          m: i === 2 ? 2 : 6,
+        })
+        art += caption(
+          180,
+          191,
+          ['电压均为有效值', '每匝对应 0.020 V', '副线圈需 200 匝'][i],
+          i ? teal : gray
+        )
+        return art
+      },
+      [
+        [
+          '每一匝分到多少电压',
+          tex`同一铁芯中，每匝磁通量变化相同。理想变压器每匝感应电动势有效值相同，为 $12/600=0.020\ \mathrm V$。`,
+        ],
+        [
+          '按输出要求配匝数',
+          tex`要输出 4 V，就需 $4/0.020=200$ 匝。核对电压比和原副线圈匝数比，都为 $3:1$。`,
+        ],
+      ],
+      206
+    )
+    workFigure(
+      'P20-2_2',
+      '送端功率恒为一百千瓦，电压由两千伏升为十千伏。线路往返总电阻四欧。',
+      (i) => {
+        let art = caption(180, 24, '送端功率恒为 100 kW')
+        if (i === 2) {
+          art += rep(2, (j) => {
+            const y = 78 + 71 * j
+            return (
+              t(48, y + 5, j ? '10 kV' : '2 kV') +
+              r(91, y - 13, j ? 9 : 225, 26, j ? teal : orange) +
+              t(j ? 145 : 254, y + 5, j ? '400 W' : '10 kW', j ? teal : ink)
+            )
+          })
+          return art + caption(180, 202, '线路损耗变为原来的 1/25', teal)
+        }
+        for (const j of [0, 1]) {
+          const y = 76 + j * 77
+          art +=
+            t(38, y + 5, j ? '10 kV' : '2 kV') +
+            trace(`M84 ${y}H317`) +
+            terminal(84, y) +
+            terminal(317, y) +
+            res(226, y, '4 Ω') +
+            (i ? l(104, y, 177, y, teal, 3) + label(139, y - 13, j ? '10 A' : '50 A', teal) : '')
+        }
+        return art + caption(180, 203, i ? '线路电流变为原来的 1/5' : '比较往返线路的等效电阻', gray)
+      },
+      [
+        [
+          '从送端量算电流',
+          tex`在纯电阻模型下 $P=UI$。原来线路电流 $100/2=50\ \mathrm A$，升压后 $100/10=10\ \mathrm A$。`,
+        ],
+        [
+          '对线路电阻算热损耗',
+          tex`$P_{\text{损}}=I^2R$。升压后为 $10^2\times4=400\ \mathrm W$，原来为 $50^2\times4=10000\ \mathrm W$。`,
+        ],
+      ],
+      219
+    )
+    workFigure(
+      'P20-2_3',
+      '电站经理想升压变压器送出二百千瓦，送端一万伏，输电线总电阻十欧。理想降压变压器接二百二十伏用户。',
+      (i) => {
+        let art =
+          trace('M82 68H24V151H82M122 68H219M122 151H219M259 68H328V151H259') +
+          coupled(102, 68, 83, 3, 6) +
+          coupled(239, 68, 83, 7, 3) +
+          ac(24, 110) +
+          res(171, 68, '10 Ω', 54) +
+          res(328, 110, '', 45, ink, true)
+        art +=
+          caption(69, 24, '升压') +
+          caption(278, 24, '降压') +
+          t(139, 181, '10 kV', blue) +
+          t(295, 181, '220 V', teal)
+        art += t(171, 48, i ? '20 A' : '200 kW', ink)
+        if (i === 1) art += label(171, 113, '损耗 4 kW', brick)
+        if (i === 2)
+          art +=
+            label(171, 103, '末端', teal) +
+            label(171, 127, '9800 V', teal) +
+            label(243, 207, '匝数比 490 : 11', blue)
+        if (i === 3) art += label(169, 113, '196 kW', teal) + label(283, 114, '用户', gray)
+        if (i !== 2)
+          art += caption(
+            180,
+            217,
+            ['线路往返总电阻已合并', '线损只计一次', '', '用户可得 196 kW'][i],
+            i ? teal : gray
+          )
+        return art
+      },
+      [
+        [
+          '先求线路损耗',
+          tex`线路电流 $200/10=20\ \mathrm A$，线路损耗 $20^2\times10=4000\ \mathrm W=4\ \mathrm{kW}$。`,
+        ],
+        [
+          '末端电压决定降压比',
+          tex`线路压降为 $IR=200\ \mathrm V$。降压变压器原线圈电压为 $10000-200=9800\ \mathrm V$，匝数比 $9800:220=490:11$。`,
+        ],
+        [
+          '核对功率去向',
+          tex`两台理想变压器都无损耗，用户功率为 $200-4=196\ \mathrm{kW}$，也等于末端电压与线路电流的乘积。`,
+        ],
+      ],
+      236
+    )
+    workFigure(
+      'P20-2_4',
+      '原副线圈匝数比五比一，副线圈接八欧电热器，从原线圈两端看等效负载。',
+      (i) => {
+        if (i === 2)
+          return (
+            trace('M80 55H268V150H80Z') +
+            ac(80, 103) +
+            res(268, 103, '', 55, ink, true) +
+            t(169, 108, 'U') +
+            label(309, 108, '200 Ω', teal) +
+            caption(172, 29, '由电源看到的等效电阻') +
+            caption(180, 187, '保持输入功率不变', teal)
+          )
+        return (
+          station({
+            a: '原线圈 5 份',
+            b: '副线圈 1 份',
+            u: 'U',
+            v: i ? 'U / 5' : '?',
+            load: '8 Ω',
+            n: 7,
+            m: 3,
+          }) + caption(180, 185, i ? '输出功率为 U² / 200' : '以相同输入电压比较', i ? teal : gray)
+        )
+      },
+      [
+        [
+          '把输出功率写成输入电压的函数',
+          tex`设原线圈电压为 $U$，副线圈电压为 $U/5$。纯电阻负载功率 $P=(U/5)^2/8=U^2/200$，电压用伏，功率用瓦。`,
+        ],
+        [
+          '替换变压器和负载',
+          tex`理想变压器输入功率等于输出功率。由 $U^2/R_{\text{等}}=U^2/200$ 得 $R_{\text{等}}=200\ \Omega$。电压比为 5，折算电阻需乘 $5^2$。`,
+        ],
+      ],
+      206
     )
   }
 })()

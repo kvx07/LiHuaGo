@@ -4972,4 +4972,2360 @@
       212
     )
   }
+
+  // C05 · A color change is a record. Identify the reacting species before
+  // inferring a mechanism. These scenes show observations, not apparatus plans.
+  function recordRow(x, y, w, labels, values, focus = -1) {
+    return each(labels, (s, j) => {
+      const at = y + j * 29
+      return (
+        pad(x + w / 2, at, s, w, j === focus ? pine : edge) + t(x + w + 9, at, values[j], edge, 14, 'start')
+      )
+    })
+  }
+  {
+    const fuchsin = '#e14b8a'
+    function changes(k) {
+      const n = k === 0 ? 3 : 2
+      const obs = [
+        ['品红溶液', '褪色', '加热复色'],
+        ['酸性高锰酸钾', '紫色褪去'],
+        ['紫色石蕊溶液', '变红'],
+      ][k]
+      const cols = [
+        [fuchsin, 'water', fuchsin],
+        ['perm', 'water'],
+        ['litmus', '#e76971'],
+      ][k]
+      return (
+        caption(
+          23,
+          ['记录一　同一份品红前后的颜色', '记录二　两种元素的化合价都改变', '记录三　观察酸碱指示剂'][k]
+        ) +
+        rep(n, (j) => {
+          const x = n === 3 ? 61 + 119 * j : 81 + 198 * j
+          return (
+            tube(x, 125, cols[j], 84, 39, 0.69) +
+            t(x, 153, obs[j], edge) +
+            (j < n - 1
+              ? arrow(x + 28, 94, x + (n === 3 ? 87 : 161), 94, teal) +
+                t(x + (n === 3 ? 56 : 94), 76, j ? '加热' : 'SO₂', brick)
+              : '')
+          )
+        }) +
+        (k === 1
+          ? caption(190, 'S 由 +4 升至 +6，Mn 由 +7 降至 +2', pine, 14)
+          : caption(
+              190,
+              k === 0 ? '与某些色素结合，生成不稳定的无色物质' : '水溶液呈酸性，S 仍为 +4 价',
+              pine,
+              14
+            ))
+      )
+    }
+    fieldFigure(
+      'C05-1',
+      '用试剂和产物解释颜色变化',
+      raw`$\ce{SO2}$ 使品红溶液褪色，形成的无色物质不稳定。这份记录中，加热后红色又出现了。`,
+      changes,
+      [
+        ['品红'],
+        [
+          '酸性高锰酸钾',
+          raw`$\ce{MnO4-}$ 被还原，$\ce{SO2}$ 中的硫被氧化为 $+6$ 价。褪色现象在这里体现二氧化硫的还原性。`,
+        ],
+        ['石蕊', raw`$\ce{SO2}$ 的水溶液显酸性，能使紫色石蕊溶液变红。此处显色不需要硫元素变价。`],
+      ],
+      209
+    )
+    workFigure(
+      'C05-1_0',
+      '比较二氧化硫与石蕊、品红、酸性高锰酸钾、氢氧化钠反应的四条记录',
+      (i) => {
+        if (!i)
+          return (
+            caption(24, '同一种气体，四组记录') +
+            recordRow(
+              16,
+              61,
+              134,
+              ['紫色石蕊', '品红', '酸性高锰酸钾', '足量 NaOH'],
+              ['变红', '褪色，加热后复色', '紫色褪去', '生成 Na₂SO₃']
+            )
+          )
+        if (i === 1)
+          return (
+            caption(24, '还原剂在反应中失电子') +
+            pad(61, 84, 'SO₂', 92) +
+            arrow(118, 79, 237, 79, teal) +
+            eGroup(169, 56, 2, 21) +
+            pad(296, 84, 'SO₄²⁻', 93, pine) +
+            t(61, 124, '硫为 +4 价', edge) +
+            t(296, 124, '硫为 +6 价', pine) +
+            caption(169, '查哪一组反应能使硫升价')
+          )
+        return changes(1)
+      },
+      [
+        [
+          '确定所需证据',
+          raw`要体现 $\ce{SO2}$ 的还原性，应有证据支持硫元素被氧化。硫从 $+4$ 价升至 $+6$ 价时，每个硫原子失去两个电子。`,
+        ],
+        [
+          '核对具体试剂',
+          '酸性高锰酸钾褪色源于高锰酸根被还原。品红复色对应可逆漂白，另外两组主要是酸碱作用。',
+        ],
+      ],
+      209
+    )
+    workFigure(
+      'C05-1_1',
+      '0.12 mol 二氧化硫有 80% 被氧化，生成的三氧化硫全部用于制硫酸',
+      (i) => {
+        if (!i)
+          return (
+            caption(24, '按两步记录核算生成的硫酸') +
+            rep(3, (j) => {
+              const x = 62 + 118 * j
+              return (
+                pad(x, 93, ['SO₂', 'SO₃', 'H₂SO₄'][j], 81) +
+                (j === 0 ? t(x, 132, '0.12 mol', edge) : '') +
+                (j < 2 ? arrow(x + 46, 89, x + 72, 89, teal) + t(x + 59, 63, j ? '全部' : '80%', pine) : '')
+              )
+            })
+          )
+        if (i === 1)
+          return (
+            caption(23, '先扣除没有转化的 SO₂') +
+            pixelsBar(
+              28,
+              67,
+              304,
+              [
+                [80, mint, '转化 80%'],
+                [20, line, '20%'],
+              ],
+              34
+            ) +
+            dim(28, 49, 332, 49, edge) +
+            t(180, 43, '0.12 mol', edge) +
+            dim(28, 117, 271.2, 117, pine) +
+            t(149, 145, '转化 0.096 mol', pine) +
+            caption(175, '生成的 SO₃ 会进入下一步')
+          )
+        return (
+          caption(23, '只数转化部分的硫原子') +
+          rep(3, (j) => {
+            const x = 63 + j * 117
+            return (
+              t(x, 60, ['SO₂', 'SO₃', 'H₂SO₄'][j], edge, 15) +
+              atomSymbol(x, 98, 'S', 'ochre') +
+              t(x, 149, '0.096 mol', pine) +
+              (j < 2 ? arrow(x + 25, 99, x + 87, 99, teal) : '')
+            )
+          }) +
+          caption(184, '每个化学式中恰有一个 S')
+        )
+      },
+      [
+        [
+          '先用转化率',
+          raw`参加反应的二氧化硫为 $0.12\times80\%=0.096\ \mathrm{mol}$。未转化的部分不进入这次计算。`,
+        ],
+        [
+          '由硫守恒找对应关系',
+          raw`转化的 $\ce{SO2}$、生成的 $\ce{SO3}$ 与最终制得的 $\ce{H2SO4}$ 按 $1:1:1$ 对应，故得到 $0.096\ \mathrm{mol}$ 硫酸。`,
+        ],
+      ],
+      201
+    )
+    workFigure(
+      'C05-1_2',
+      '烟气中的二氧化硫最终形成 68 kg 无水硫酸钙，求氧化亚硫酸钙时的耗氧量',
+      (i) => {
+        if (!i)
+          return (
+            caption(24, '烟气脱硫记录') +
+            each(['SO₂', 'CaSO₃', 'CaSO₄'], (s, j) => {
+              const x = 57 + 123 * j
+              return (
+                pad(x, 75, s, 85) +
+                (j < 2
+                  ? arrow(x + 46, 71, x + 76, 71, teal) + t(x + 60, 52, j ? '氧化' : '吸收', edge, 13)
+                  : '')
+              )
+            }) +
+            table(42, 109, 276, [
+              ['无水 CaSO₄', '68 kg'],
+              ['M(CaSO₄)', '136 g/mol'],
+              ['M(O₂)', '32 g/mol'],
+            ])
+          )
+        if (i === 1)
+          return (
+            caption(24, '每份 CaSO₃ 多一个氧原子') +
+            t(76, 67, 'CaSO₃', edge) +
+            t(76, 123, 'CaSO₃', edge) +
+            pair(177, 93, 'rose', 13) +
+            arrow(196, 84, 236, 62, teal) +
+            arrow(196, 102, 236, 124, teal) +
+            t(278, 67, 'CaSO₄', pine) +
+            t(278, 127, 'CaSO₄', pine) +
+            t(177, 146, 'O₂', brick) +
+            band(181, '2CaSO₃ + O₂ → 2CaSO₄', true)
+          )
+        return (
+          caption(24, '从产物反推氧气') +
+          t(55, 66, 'CaSO₄', edge) +
+          pixelsBar(101, 47, 225, [[1, ice, '500 mol']], 26) +
+          t(55, 114, 'O₂', edge) +
+          pixelsBar(101, 95, 112.5, [[1, fog, '250 mol']], 26) +
+          band(171, '250 mol × 32 g/mol = 8 000 g = 8 kg', true)
+        )
+      },
+      [
+        [
+          '找氧化一步的系数',
+          raw`从 $\ce{CaSO3}$ 到 $\ce{CaSO4}$，每个化学式单位多一个氧原子。因此每生成两摩尔硫酸钙，需要一摩尔氧气。`,
+        ],
+        [
+          '先按量，再按质量',
+          raw`无水硫酸钙有 $68000/136=500\ \mathrm{mol}$。先按系数折算出 $250\ \mathrm{mol}$ 氧气，再乘氧气的摩尔质量。`,
+        ],
+      ],
+      206
+    )
+    workFigure(
+      'C05-1_3',
+      '亚硫酸钠样品先加过量稀硝酸、再加氯化钡，出现白色沉淀',
+      (i) => {
+        if (!i)
+          return (
+            caption(25, '待判断原样中是否已有硫酸根') +
+            sampleBottle(57, 140, 'water', 0.97) +
+            t(57, 173, '原样', edge) +
+            arrow(110, 98, 240, 98, teal) +
+            t(175, 67, '① 稀硝酸', edge) +
+            t(175, 138, '② BaCl₂', edge) +
+            sedimentTube(291, 140, 'water', true, 43, 88) +
+            t(291, 173, '白色沉淀', edge)
+          )
+        if (i === 1)
+          return (
+            caption(23, '检验过程中可能新生成待检离子') +
+            pad(72, 65, '原有 SO₄²⁻', 113) +
+            pad(72, 155, '原有 SO₃²⁻', 113) +
+            arrow(134, 59, 227, 59, teal) +
+            arrow(134, 150, 227, 71, teal) +
+            t(194, 145, '稀硝酸', brick, 13) +
+            pad(285, 65, 'SO₄²⁻', 100, pine) +
+            t(285, 114, '再加 BaCl₂', edge) +
+            t(285, 153, '白色沉淀', edge) +
+            caption(195, '两条来源都可能得到白色沉淀', brick)
+          )
+        if (i === 2)
+          return (
+            caption(23, '另取样品，改用过量稀盐酸') +
+            tube(68, 144, 'water', 92, 45, 0.71, bubbles(0, -15, 6, sea, 7)) +
+            t(68, 176, 'SO₂ 逸出', edge) +
+            pad(232, 85, 'SO₃²⁻ + 2H⁺ → SO₂↑ + H₂O', 222, pine) +
+            t(232, 130, '不引入新的硫酸根', edge) +
+            t(232, 174, '通风橱内，碱液吸收尾气', edge, 13)
+          )
+        return (
+          caption(23, '放气结束后加 BaCl₂ 溶液') +
+          rep(2, (j) => {
+            const x = 92 + j * 176
+            return (
+              sedimentTube(x, 125, 'water', !j, 43, 80) +
+              t(x, 155, j ? '无白色沉淀' : '白色沉淀', edge) +
+              t(x, 188, j ? '未检出硫酸根' : '检出硫酸根', j ? gray : pine)
+            )
+          })
+        )
+      },
+      [
+        [
+          '找假阳性原因',
+          raw`稀硝酸可能氧化原样中的 $\ce{SO3^2-}$。检验后出现白色沉淀，不能证明 $\ce{SO4^2-}$ 原来就存在。`,
+        ],
+        [
+          '避免氧化干扰',
+          raw`用过量稀盐酸除去亚硫酸根，$\ce{SO3^2- + 2H+ -> SO2 ^ + H2O}$。题设要求在通风橱内操作，尾气用碱液吸收。`,
+        ],
+        [
+          '再检验硫酸根',
+          raw`若出现白色沉淀，可由 $\ce{Ba^2+ + SO4^2- -> BaSO4 v}$ 判断原样含有硫酸根。若无沉淀，只说在该条件下未检出。`,
+        ],
+      ],
+      213
+    )
+    workFigure(
+      'C05-1_4',
+      '烟气中只考虑二氧化硫、二氧化碳和氮气，直接通入澄清石灰水出现浑浊',
+      (i) => {
+        if (!i)
+          return (
+            caption(25, '直接检验的记录') +
+            camera(19, 58, 120, 85, t(79, 91, '烟气', edge) + t(79, 121, 'SO₂、CO₂、N₂', ink, 13)) +
+            arrow(152, 103, 214, 103, teal) +
+            vessel(281, 152, 96, 99, 0.76, '#eff3ef', sediment(6, 95, 84, 27, white, '#acb4ae'), false) +
+            t(281, 182, '石灰水浑浊', edge)
+          )
+        if (i === 1)
+          return (
+            caption(25, '少量酸性气体都能使石灰水浑浊') +
+            rep(2, (j) => {
+              const x = 90 + 180 * j
+              return (
+                t(x, 54, j ? '少量 CO₂' : '少量 SO₂', edge) +
+                sedimentTube(x, 146, 'water', true, 43, 78) +
+                t(x, 180, j ? 'CaCO₃' : 'CaSO₃', ink, 15)
+              )
+            }) +
+            split(180, 39, 143)
+          )
+        return (
+          caption(23, '先排除干扰，再解释石灰水的现象') +
+          rep(i === 2 ? 2 : 3, (j) => {
+            const x = 62 + 118 * j
+            return (
+              t(x, 54, ['除 SO₂', '查残留', '查 CO₂'][j], edge) +
+              sedimentTube(x, 132, ['perm', fuchsin, 'water'][j], j === 2, 34, 67) +
+              (j < 1 || (j === 1 && i === 3) ? arrow(x + 27, 101, x + 85, 101, teal) : '') +
+              t(x, 160, ['酸性 KMnO₄', '品红', '石灰水'][j], edge, 13) +
+              t(x, 188, ['试剂足量', '不褪色', '出现浑浊'][j], pine, 13)
+            )
+          })
+        )
+      },
+      [
+        [
+          '判断现象是否唯一',
+          raw`$\ce{SO2}$ 和 $\ce{CO2}$ 都可能使澄清石灰水出现浑浊。直接通气后的记录不足以证明有 $\ce{CO2}$。`,
+        ],
+        [
+          '先除去再验证',
+          raw`足量酸性高锰酸钾溶液氧化吸收 $\ce{SO2}$。后续品红不褪色，说明没有检出剩余的二氧化硫。图示为各步观察记录。`,
+        ],
+        [
+          '最后查二氧化碳',
+          raw`题设忽略液滴夹带。排除 $\ce{SO2}$ 干扰后，石灰水出现浑浊才能支持气体中含 $\ce{CO2}$ 的判断。`,
+        ],
+      ],
+      207
+    )
+  }
+
+  // Compare a gas where it formed with the same sample after exposure to air.
+  function viewingCell(x, y, col = 'clear', w = 110, h = 80) {
+    const tintColor = col === 'brown' ? '#ad502d' : col === 'clear' ? '#f1fcfb' : col
+    return camera(
+      x - w / 2,
+      y - h / 2,
+      w,
+      h,
+      chip(x - w / 2 + 9, y - h / 2 + 9, w - 18, h - 18, tintColor, 3) +
+        tint(
+          0.52,
+          r(x - w / 2 + 14, y - h / 2 + 14, 4, h * 0.31, white) +
+            r(x - w / 2 + 14, y + h * 0.11, 4, h * 0.14, white)
+        ) +
+        rep(4, (j) => r(x + w / 2 - 18, y - h / 2 + 17 + 12 * j, 8, 1.5, col === 'brown' ? ivory : steel[2])),
+      seaGlass
+    )
+  }
+  {
+    function colorPanel(mode) {
+      return (
+        caption(23, !mode ? '气体由无色变为红棕色' : '2NO + O₂ → 2NO₂') +
+        viewingCell(72, 99) +
+        viewingCell(288, 99, 'brown') +
+        arrow(136, 98, 224, 98, teal) +
+        t(180, 78, '遇 O₂', edge) +
+        t(72, 167, mode ? 'NO' : '无色气体', edge, 16) +
+        t(288, 167, mode ? 'NO₂' : '红棕色气体', brick, 16) +
+        caption(207, '氮元素由 +2 价升至 +4 价')
+      )
+    }
+    fieldFigure(
+      'C05-2',
+      '追踪同一批氮原子',
+      raw`只考虑铜与稀硝酸反应，含氮的还原产物只有 $\ce{NO}$。把耗用的硝酸分成进入气体和留在硝酸盐中的两部分。`,
+      (i) => {
+        if (!i)
+          return (
+            caption(24, '3 mol 铜生成 3 mol 硝酸铜和 2 mol NO') +
+            rep(8, (j) => atomSymbol(59 + 35 * j, 66, 'N', j < 6 ? 'jade' : 'azure', 13)) +
+            dim(45, 91, 247, 91, pine) +
+            dim(254, 91, 319, 91, blue) +
+            t(146, 125, '6 mol N 留在硝酸盐', pine) +
+            t(289, 125, '2 mol N', blue) +
+            t(146, 159, '氮仍是 +5 价', edge) +
+            t(289, 159, '进入 NO', blue) +
+            band(201, '两部分合计消耗 8 mol HNO₃', true)
+          )
+        if (i === 1)
+          return (
+            caption(23, '只比较每个氮原子的电子得失') +
+            rep(2, (j) => {
+              const y = 75 + j * 67
+              return (
+                pad(60, y, 'N　+5', 81) +
+                arrow(116, y - 5, 231, y - 5, teal) +
+                eGroup(174 - (j ? 0 : 23), y - 24, j ? 1 : 3, 23, 8) +
+                pad(291, y, j ? 'NO₂　+4' : 'NO　+2', 105, pine)
+              )
+            }) +
+            caption(200, '生成 NO 得 3 个电子，生成 NO₂ 得 1 个')
+          )
+        return colorPanel(true)
+      },
+      [
+        ['氮的去向'],
+        ['电子数', raw`降价数给出每个变价氮原子所得到的电子数。硝酸盐中氮的化合价没有变，不计入得电子总数。`],
+        [
+          '气体后续变化',
+          raw`$\ce{NO}$ 可被氧气氧化成红棕色 $\ce{NO2}$。若气体已接触空气，仅靠观察到的颜色不能确定原来的还原产物。`,
+        ],
+      ],
+      224
+    )
+    workFigure(
+      'C05-2_0',
+      '无色气体遇氧气后变为红棕色，氮元素由正二价升至正四价',
+      (i) => {
+        if (i === 1)
+          return (
+            caption(25, '先由氮的起始价态筛选') +
+            table(
+              54,
+              52,
+              252,
+              [
+                ['N₂', '0'],
+                ['NH₃', '−3'],
+                ['NO', '+2'],
+                ['NO₂', '+4'],
+              ],
+              2
+            ) +
+            caption(192, '氧化物中氧按 −2 价计')
+          )
+        return colorPanel(i)
+      },
+      [
+        [
+          '算初始价态',
+          raw`原气体中氮为 $+2$ 价。氮气是单质，氮为零价。氨中氮为 $-3$ 价。两种氮氧化物还需结合氧的个数判断。`,
+        ],
+        [
+          '与颜色相互核对',
+          raw`$\ce{NO}$ 为无色气体。$\ce{2NO + O2 -> 2NO2}$，产物呈红棕色，氮的化合价也符合题意。`,
+        ],
+      ],
+      224
+    )
+    workFigure(
+      'C05-2_1',
+      '0.30 mol 铜与稀硝酸反应成为二价铜离子，还原产物仅为一氧化氮',
+      (i) => {
+        if (!i)
+          return (
+            caption(24, '铜的去向与含氮的还原产物') +
+            ingot(64, 117, copper, 0.76) +
+            t(64, 158, 'Cu　0.30 mol', edge) +
+            arrow(121, 95, 178, 95, teal) +
+            t(150, 69, '稀硝酸', edge) +
+            tube(220, 130, 'cu', 84, 42, 0.74) +
+            t(220, 158, 'Cu²⁺', blue) +
+            viewingCell(302, 88, 'clear', 83, 76) +
+            t(302, 158, 'NO', edge)
+          )
+        return (
+          caption(24, '每个球代表 0.10 mol 电子') +
+          rep(3, (j) => {
+            const x = 65 + 82 * j
+            return (
+              t(x + 31, 59, 'Cu → Cu²⁺', edge, 13) +
+              cabinet(x - 6, 71, 73, 33, warm) +
+              eGroup(x + 10, 87, 2, 38, 10)
+            )
+          }) +
+          (i === 1
+            ? band(153, '0.30 mol 铜失去 0.60 mol 电子', true)
+            : rep(2, (j) => {
+                const x = 59 + j * 123
+                return dim(x, 120, x + 114, 120, pine) + t(x + 57, 147, '0.10 mol NO', pine)
+              }) + caption(183, '每个氮降 3 价，0.60 ÷ 3 = 0.20', pine, 14))
+        )
+      },
+      [
+        ['由铜算电子', raw`$\ce{Cu -> Cu^2+ + 2e-}$。每摩尔铜失去两摩尔电子。`],
+        [
+          '把电子分给氮',
+          raw`硝酸中氮从 $+5$ 降到 $+2$ 价，每形成一摩尔 $\ce{NO}$ 需要三摩尔电子。故生成 $0.20\ \mathrm{mol}$ 一氧化氮。`,
+        ],
+      ],
+      202
+    )
+    workFigure(
+      'C05-2_2',
+      '生成的一氧化氮和二氧化氮各 0.10 mol，铜转为硝酸铜，无其他含氮产物',
+      (i) => {
+        if (!i)
+          return (
+            caption(24, '气体之外还生成 Cu(NO₃)₂') +
+            rep(2, (j) => {
+              const x = 89 + 182 * j
+              return (
+                viewingCell(x, 87, j ? 'brown' : 'clear') +
+                t(x, 153, j ? 'NO₂　0.10 mol' : 'NO　0.10 mol', edge)
+              )
+            }) +
+            caption(190, '求反应消耗的硝酸总量')
+          )
+        if (i === 1)
+          return (
+            caption(24, '两种气体中降价的氮分别得电子') +
+            recordRow(
+              17,
+              62,
+              159,
+              ['NO　0.10 mol', 'NO₂　0.10 mol'],
+              ['得 0.30 mol 电子', '得 0.10 mol 电子']
+            ) +
+            eGroup(102, 127, 4, 52, 12) +
+            caption(181, '铜失去的电子共 0.40 mol', pine, 14)
+          )
+        if (i === 2)
+          return (
+            caption(24, '用失电子数确定铜的消耗量') +
+            rep(2, (j) => {
+              const x = 92 + j * 176
+              return (
+                pad(x, 69, 'Cu　0.10 mol', 140) +
+                eGroup(x - 14, 102, 2, 28, 10) +
+                arrow(x, 117, x, 139, teal) +
+                pad(x, 166, '硝酸根 0.20 mol', 145, pine)
+              )
+            }) +
+            caption(202, '0.20 mol Cu²⁺ 对应 0.40 mol NO₃⁻')
+          )
+        return (
+          caption(24, '按氮元素守恒合并两种去向') +
+          pixelsBar(
+            26,
+            65,
+            308,
+            [
+              [0.4, fog, '硝酸盐　0.40'],
+              [0.1, ice, 'NO'],
+              [0.1, warm, 'NO₂'],
+            ],
+            35
+          ) +
+          dim(231.33, 115, 334, 115, blue) +
+          t(282, 141, '气体　0.20', blue) +
+          band(184, 'HNO₃ 消耗量为 (0.40 + 0.20) mol', true)
+        )
+      },
+      [
+        [
+          '先按得失电子守恒',
+          raw`$\ce{NO}$ 和 $\ce{NO2}$ 中氮的降价数依次为 3、1。两种还原产物共得 $(0.10\times3+0.10\times1)\ \mathrm{mol}$ 电子。`,
+        ],
+        [
+          '算留在溶液中的氮',
+          raw`铜每摩尔失去两摩尔电子，因此有 $0.20\ \mathrm{mol}$ 铜反应。每摩尔硝酸铜含两摩尔硝酸根。`,
+        ],
+        [
+          '加回气体中的氮',
+          raw`气体中的氮为 $0.10+0.10=0.20\ \mathrm{mol}$。硝酸盐中的氮也来自硝酸，总计消耗 $0.60\ \mathrm{mol}$ 硝酸。`,
+        ],
+      ],
+      220
+    )
+    workFigure(
+      'C05-2_3',
+      '模拟吸收塔处理 30 L 一氧化氮和 50 L 二氧化氮，补氧并加足量水，氮全部转为硝酸',
+      (i) => {
+        if (!i)
+          return (
+            caption(24, '模拟吸收塔，体积按同温同压折算') +
+            pixelsBar(
+              21,
+              53,
+              137,
+              [
+                [3, ice, 'NO'],
+                [5, warm, 'NO₂'],
+              ],
+              28
+            ) +
+            t(47, 108, '30 L', edge) +
+            t(115, 108, '50 L', edge) +
+            arrow(163, 68, 208, 68, teal) +
+            panel(213, 43, 114, 93, steel) +
+            chip(220, 50, 100, 79, seaGlass) +
+            t(270, 85, '足量水', blue) +
+            t(270, 112, '补充 O₂', blue) +
+            arrow(270, 140, 270, 161, teal) +
+            t(270, 186, 'HNO₃', pine) +
+            caption(214, '不考虑 NO₂ 二聚等其他反应')
+          )
+        if (i === 1)
+          return (
+            caption(24, '每个 N 都升到 +5 价') +
+            each(
+              [
+                ['NO', 2, 3],
+                ['NO₂', 4, 1],
+              ],
+              ([s, n, e], j) => {
+                const y = 76 + 60 * j
+                return (
+                  pad(47, y, s, 65) +
+                  t(114, y, '+' + n, edge) +
+                  arrow(141, y - 4, 199, y - 4, teal) +
+                  t(221, y, '+5', pine) +
+                  eGroup(269, y - 4, e, 27, 9)
+                )
+              }
+            ) +
+            caption(193, '每个 N 分别失去 3 个、1 个电子')
+          )
+        if (i === 2)
+          return (
+            caption(24, '以相同体积的气体为一份') +
+            pixelsBar(
+              20,
+              63,
+              320,
+              [
+                [90, mint, '30 × 3'],
+                [50, peach, '50 × 1'],
+              ],
+              31
+            ) +
+            dim(20, 112, 340, 112, edge) +
+            t(180, 140, '合计转移 140 份电子', edge) +
+            caption(190, '同温同压下体积比等于物质的量之比')
+          )
+        return (
+          caption(24, 'O₂ 的两个氧原子各得 2 个电子') +
+          pair(86, 85, 'rose', 18) +
+          eGroup(55, 131, 4, 21, 8) +
+          arrow(138, 101, 194, 101, teal) +
+          t(267, 80, '140 ÷ 4', edge, 17) +
+          t(267, 124, '35 份氧气', pine, 16) +
+          band(185, '所需氧气体积为 35 L', true)
+        )
+      },
+      [
+        [
+          '确定每个氮的变价',
+          raw`$\ce{NO}$ 中氮由 $+2$ 升到 $+5$，$\ce{NO2}$ 中氮由 $+4$ 升到 $+5$，失电子的系数不同。`,
+        ],
+        [
+          '按同一基准计份数',
+          raw`把相同条件下 $1\ \mathrm L$ 气体对应的物质的量看成一份。氮共失去 $30\times3+50\times1=140$ 份电子。`,
+        ],
+        [
+          '用氧气得电子配平',
+          raw`氧从零价变为 $-2$ 价，每份 $\ce{O2}$ 共得四份电子。所需体积是 $(140/4)\ \mathrm L=35\ \mathrm L$。`,
+        ],
+      ],
+      232
+    )
+    workFigure(
+      'C05-2_4',
+      '90 mL 二氧化氮和 10 mL 氮气先与足量水反应，再补 5 mL 氧气，最终只剩一氧化氮和氮气',
+      (i) => {
+        const row = (name, y, v, w, c) =>
+          t(51, y + 19, name, edge) +
+          r(101, y, v * 2.36, 24, c) +
+          (w ? t(101 + v * 1.18, y + 17, w, ink, 14) : '')
+        if (!i)
+          return (
+            caption(24, '同温同压，体积单位 mL') +
+            pixelsBar(
+              23,
+              58,
+              310,
+              [
+                [90, warm, 'NO₂　90'],
+                [10, ice, '10'],
+              ],
+              32
+            ) +
+            t(301, 118, 'N₂', blue) +
+            p('M301 100H318V93', blue, 1.5) +
+            pad(92, 155, '先加足量水', 138) +
+            arrow(166, 151, 194, 151, teal) +
+            pad(266, 155, '再补 5 mL O₂', 139) +
+            caption(202, '最终只剩 NO 和 N₂')
+          )
+        if (i === 1)
+          return (
+            caption(24, '3NO₂ + H₂O → 2HNO₃ + NO') +
+            row('NO₂', 52, 90, '90 mL', warm) +
+            row('NO', 104, 30, '30 mL', fog) +
+            caption(165, '原来的 10 mL N₂ 未参与反应') +
+            caption(194, '先只计算氮氧化物体积')
+          )
+        if (i === 2)
+          return (
+            caption(24, '2NO + O₂ → 2NO₂') +
+            pixelsBar(
+              29,
+              59,
+              302,
+              [
+                [20, fog, '还剩 20 mL NO'],
+                [10, ice, '消耗 10'],
+              ],
+              31
+            ) +
+            arrow(280, 97, 280, 132, teal) +
+            t(279, 156, '10 mL NO₂', brick) +
+            t(119, 127, '与 5 mL O₂ 反应', edge) +
+            caption(202, '新产生的 NO₂ 还要继续和水反应')
+          )
+        return (
+          caption(24, '10 mL NO₂ 又生成 10/3 mL NO') +
+          pixelsBar(
+            25,
+            72,
+            310,
+            [
+              [20, mint, '余下 NO　20'],
+              [10 / 3, ice, ''],
+              [10, line, 'N₂　10'],
+            ],
+            32
+          ) +
+          p('M226 111V127H202', blue, 1.6) +
+          t(167, 132, '10/3', blue) +
+          caption(165, '三段体积按 mL 计') +
+          band(205, '20 + 10/3 + 10 ≈ 33.3 mL', true)
+        )
+      },
+      [
+        [
+          '水吸收后',
+          raw`反应中二氧化氮与新生成的一氧化氮的比例为 $3:1$。$90\ \mathrm{mL}$ 二氧化氮先得到 $30\ \mathrm{mL}$ 一氧化氮。`,
+        ],
+        [
+          '补氧后',
+          raw`加入的 $5\ \mathrm{mL}$ 氧气耗尽，消耗 $10\ \mathrm{mL}$ 一氧化氮，同时生成 $10\ \mathrm{mL}$ 二氧化氮。`,
+        ],
+        [
+          '再次吸收并合计',
+          raw`水足量，新生成的二氧化氮再次产生 $\dfrac{10}{3}\ \mathrm{mL}$ 一氧化氮。别漏掉全程未反应的氮气，最后再按要求舍入。`,
+        ],
+      ],
+      224
+    )
+  }
+
+  {
+    const redPaper = '#de5060',
+      bluePaper = '#396ece',
+      fountainPink = '#d93e8a'
+    function litmusStrip(x, y, c, wet = true) {
+      return g(
+        x,
+        y,
+        chip(-49, -10, 98, 20, c === redPaper ? '#90434c' : steel[1]) +
+          r(-47, -8, 94, 16, c) +
+          r(-46, -7, 92, 2, ivory) +
+          r(-44, -4, 5, 8, c) +
+          (wet ? inkLab.droplet(30, -2, seaGlass, 1.25) : '')
+      )
+    }
+    function testPaper() {
+      return (
+        caption(24, '湿润的红色石蕊试纸遇 NH₃') +
+        litmusStrip(79, 79, redPaper) +
+        arrow(139, 79, 219, 79, edge) +
+        litmusStrip(280, 79, bluePaper) +
+        t(79, 121, '原来', edge) +
+        t(280, 121, '液膜显碱性', blue) +
+        band(166, '水中一部分 NH₃ 转化成 NH₄⁺ 和 OH⁻', true)
+      )
+    }
+    function dryJar(x, y) {
+      // The inverted collecting vessel stays open at the bottom. The delivery
+      // tube reaches the closed upper end. The displaced air moves down.
+      return g(
+        x,
+        y,
+        p('M-47 41V-58H47V41', edge, 2, '#eaf8f7') +
+          p('M-53 43H-45V-55H45V43H53', steel[2], 2.6) +
+          r(-40, -51, 4, 76, white) +
+          p('M-75 61H-18V-37', edge, 8) +
+          p('M-75 61H-18V-37', ivory, 4) +
+          r(-20, -43, 4, 8, '#eaf8f7') +
+          arrow(-18, 33, -18, -26, teal, 1.6, 4) +
+          arrow(22, 5, 22, 59, blue) +
+          t(14, -18, 'NH₃', pine, 15) +
+          t(58, 68, '空气', blue, 13)
+      )
+    }
+    function fountain(x, y, mixed = false, arrows = false) {
+      const jet = mixed ? 24 : 53
+      const stem = 'M-8 178V71',
+        injector = 'M10 143V90'
+      return g(
+        x,
+        y,
+        vessel(0, 193, 116, 39, 0.72, 'water', '', false) +
+          p('M-18 116V101A47 47 0 1 1 18 101V116Z', steel[0], 2.2, '#eaf9f8') +
+          p('M-38 47Q-30 24-12 23', white, 4) +
+          p('M37 77Q44 52 34 37', '#b2dadd', 2.6) +
+          f('M-27 92H27L17 100V113H-17V100Z', '#f7acd0') +
+          panel(-21, 107, 42, 13, graphite) +
+          p(injector, steel[0], 7) +
+          p(injector, white, 3) +
+          r(8.5, 85, 3, 6, white) +
+          tile(
+            2,
+            134,
+            ['..0000..', '.044330.', '04433330', '04433320', '04333220', '04333220', '.032220.', '..0000..'],
+            copper,
+            2
+          ) +
+          p(stem, steel[0], 10) +
+          p(stem, seaGlass, 6) +
+          r(-11, 68, 6, 9, seaGlass) +
+          r(-11, 174, 6, 11, seaGlass) +
+          r(-11, 72, 2, 102, white) +
+          p(`M-8 72Q-7 ${72 - jet} -4 ${72 - jet}`, fountainPink, 4) +
+          each(
+            [1, -1],
+            (side) =>
+              p(
+                `M-8 70Q${-8 + side * 9} ${70 - jet} ${-8 + side * 27} ${78 - jet * 0.45}`,
+                fountainPink,
+                2.6
+              ) +
+              dot(-8 + side * 28, 84 - jet * 0.45, 2.2, fountainPink) +
+              dot(-8 + side * 24, 87 - jet * 0.28, 1.9, fountainPink)
+          ) +
+          (arrows
+            ? arrow(-30, 133, -30, 162, blue) + arrow(35, 133, 35, 162, blue) + arrow(-8, 162, -8, 122, teal)
+            : '')
+      )
+    }
+    fieldFigure(
+      'C05-3',
+      '氨在气相和水中的变化',
+      raw`铵盐与强碱共热，$\ce{NH4+ + OH- -> NH3 ^ + H2O}$。一个铵根可转化为一个氨分子，氮原子的数目不变。`,
+      (i) => {
+        if (!i)
+          return (
+            caption(24, '铵根把一个质子转移给氢氧根') +
+            pad(76, 67, 'NH₄⁺', 98) +
+            pad(280, 67, 'OH⁻', 98) +
+            arrow(136, 71, 217, 71, brick) +
+            t(176, 56, 'H⁺', brick) +
+            arrow(76, 84, 76, 127, teal) +
+            arrow(280, 84, 280, 127, teal) +
+            pad(76, 155, 'NH₃ ↑', 102, pine) +
+            pad(280, 155, 'H₂O', 102, pine) +
+            caption(192, '条件为铵盐和强碱共热')
+          )
+        if (i === 1) return testPaper()
+        return (
+          caption(24, '用已知过量的酸吸收氨') +
+          pixelsBar(
+            27,
+            70,
+            306,
+            [
+              [13, mint, '吸收氨消耗 13'],
+              [5, ice, '剩余 5'],
+            ],
+            27
+          ) +
+          dim(27, 53, 333, 53, edge) +
+          t(180, 47, '原有 18 mmol H⁺', edge) +
+          caption(140, 'NH₃ + H⁺ → NH₄⁺', edge, 15) +
+          band(185, '吸收氨 (18 − 5) mmol = 13 mmol', true)
+        )
+      },
+      [
+        ['释放氨'],
+        [
+          '检验氨',
+          raw`氨极易溶于水。试纸上的水膜中有 $\ce{OH-}$，红色石蕊试纸变蓝。干试纸缺少这种液相环境。`,
+        ],
+        [
+          '用酸计量',
+          raw`每摩尔氨消耗一摩尔氢离子。扣除剩余强酸，可求吸收的氨的物质的量。吸收易溶气体时还要防倒吸。`,
+        ],
+      ],
+      210
+    )
+    workFigure(
+      'C05-3_0',
+      '铵盐和碱共热，利用试纸或其他现象判断有无氨产生',
+      (i) => {
+        if (!i)
+          return (
+            caption(24, '实验记录中的两种试纸') +
+            litmusStrip(86, 86, redPaper, false) +
+            litmusStrip(274, 86, bluePaper, false) +
+            t(86, 127, '红色石蕊试纸', edge) +
+            t(274, 127, '蓝色石蕊试纸', edge) +
+            caption(180, '还要判断是否需要润湿')
+          )
+        if (i === 1)
+          return (
+            caption(23, '气体先溶入试纸上的水膜') +
+            litmusStrip(180, 72, redPaper) +
+            p('M141 89L110 123M222 89L250 123', steel[2], 1.5) +
+            camera(81, 121, 198, 54, t(127, 154, 'NH₄⁺', edge) + t(227, 154, 'OH⁻', blue), ice) +
+            caption(202, '水膜呈碱性')
+          )
+        return testPaper()
+      },
+      [
+        ['确定显色条件', '氨气先溶于试纸上的水，部分与水反应，液膜显碱性。干燥的试纸不能可靠检验氨。'],
+        ['判断颜色方向', '湿润的红色石蕊试纸变蓝支持有氨生成。蓝色石蕊试纸变红反映的是酸性环境。'],
+      ],
+      220
+    )
+    workFigure(
+      'C05-3_1',
+      '给制取的氨气选择合适的干燥剂和收集方法',
+      (i) => {
+        if (!i)
+          return (
+            caption(24, '从含水蒸气的氨气中取得干燥 NH₃') +
+            viewingCell(74, 97, 'clear', 122, 86) +
+            t(74, 102, 'NH₃、H₂O', edge) +
+            arrow(145, 96, 192, 96, teal) +
+            pad(269, 79, '如何干燥', 123) +
+            pad(269, 125, '如何收集', 123) +
+            caption(175, '两个条件需要同时满足')
+          )
+        if (i === 1)
+          return (
+            caption(24, '干燥剂只应除去水蒸气') +
+            saltsPan(87, 122, pearl[3]) +
+            desk(120, 29, 143) +
+            sampleBottle(269, 121, 'water', 0.85) +
+            t(87, 154, '碱石灰', pine) +
+            t(269, 154, '浓硫酸', brick) +
+            t(87, 185, '可干燥氨', pine) +
+            t(269, 185, '会消耗氨', brick)
+          )
+        return (
+          caption(24, '氨气向上，空气向下排出') +
+          dryJar(105, 106) +
+          t(266, 76, '极易溶于水', edge) +
+          t(266, 104, '密度小于空气', edge) +
+          pad(266, 155, '向下排空气法', 138, pine)
+        )
+      },
+      [
+        ['从性质选干燥剂', '可用碱石灰吸水。浓硫酸虽能吸水，也会把氨转化为铵盐，损失目标气体。'],
+        [
+          '再选收集方法',
+          '氨极易溶于水，不用排水法。氨的密度比空气小，用向下排空气法。方法名称中的方向指被排走的空气。图中只示原理，尾气需妥善处理。',
+        ],
+      ],
+      210
+    )
+    workFigure(
+      'C05-3_2',
+      '13.2 g 含硫酸铵的样品放出的氨完全收集，折算到标准状况为 3.36 L',
+      (i) => {
+        if (!i)
+          return (
+            caption(23, '惰性杂质不含氮') +
+            saltsPan(69, 113, white) +
+            desk(112, 17, 128) +
+            t(69, 154, '样品 13.2 g', edge) +
+            arrow(138, 92, 187, 92, teal) +
+            viewingCell(268, 89, 'clear', 142, 87) +
+            t(268, 93, 'NH₃　3.36 L', edge) +
+            t(268, 154, '折算至标准状况', edge) +
+            caption(194, '题给气体摩尔体积为 22.4 L/mol')
+          )
+        if (i === 1)
+          return (
+            caption(24, '每个化学式单位中有两个铵根') +
+            pad(180, 65, '(NH₄)₂SO₄', 138) +
+            rep(2, (j) => {
+              const x = 92 + j * 176
+              return (
+                arrow(160 + 40 * j, 79, x, 107, teal) +
+                pad(x, 132, 'NH₃', 109, pine) +
+                t(x, 166, '0.075 mol', edge)
+              )
+            }) +
+            caption(202, 'NH₃ 共 3.36 ÷ 22.4 = 0.15 mol')
+          )
+        return (
+          caption(24, '由硫酸铵的量求纯度') +
+          t(180, 57, '0.075 mol × 132 g/mol = 9.9 g', edge) +
+          pixelsBar(
+            29,
+            87,
+            302,
+            [
+              [9.9, mint, '硫酸铵 9.9 g'],
+              [3.3, line, '杂质'],
+            ],
+            32
+          ) +
+          dim(29, 136, 331, 136, edge) +
+          t(180, 158, '样品共 13.2 g', edge) +
+          band(198, '9.9 ÷ 13.2 = 75%', true)
+        )
+      },
+      [
+        [
+          '由氨的量反推盐的量',
+          raw`标准状况下气体体积除以题给摩尔体积，得 $0.15\ \mathrm{mol}$ 氨。每摩尔硫酸铵释放两摩尔氨，故硫酸铵为 $0.075\ \mathrm{mol}$。`,
+        ],
+        [
+          '换回质量分数',
+          raw`硫酸铵质量为 $0.075\times132=9.9\ \mathrm g$。分母取样品总质量 $13.2\ \mathrm g$，得到硫酸铵质量分数为 $75\%$。`,
+        ],
+      ],
+      220
+    )
+    workFigure(
+      'C05-3_3',
+      '盐酸吸收氨后的剩余强酸用氢氧化钠中和，样品中有 24 mmol 铵根',
+      (i) => {
+        if (!i)
+          return (
+            caption(24, '先用过量的酸吸收全部逸出的氨') +
+            table(14, 52, 332, [
+              ['HCl', '50.0 mL　0.50 mol/L'],
+              ['NaOH', '40.0 mL　0.10 mol/L'],
+              ['样品中的 NH₄⁺', '24 mmol'],
+            ]) +
+            caption(170, 'NaOH 恰好中和剩余强酸')
+          )
+        if (i === 1)
+          return (
+            caption(24, '用碱测出没有被氨消耗的酸') +
+            t(43, 69, '原有', edge) +
+            pixelsBar(80, 49, 250, [[25, ice, 'HCl　25 mmol']], 26) +
+            t(43, 113, '剩余', edge) +
+            pixelsBar(80, 93, 40, [[4, peach]], 26) +
+            t(204, 113, 'HCl　4 mmol', edge) +
+            caption(169, 'NaOH 和 HCl 按 1∶1 反应')
+          )
+        if (i === 2)
+          return (
+            caption(24, '氨和氢离子按 1∶1 结合') +
+            pixelsBar(
+              28,
+              67,
+              304,
+              [
+                [21, mint, '吸收 NH₃ 用去 21'],
+                [4, peach, '4'],
+              ],
+              31
+            ) +
+            dim(28, 113, 283.36, 113, pine) +
+            t(155, 141, '实际放出 NH₃　21 mmol', pine) +
+            caption(186, '图中物质的量单位为 mmol')
+          )
+        return (
+          caption(23, '每摩尔铵根理论上可放出一摩尔氨') +
+          pixelsBar(
+            29,
+            80,
+            302,
+            [
+              [21, mint, '实际放出 21'],
+              [3, line, '3'],
+            ],
+            30
+          ) +
+          dim(29, 64, 331, 64, edge) +
+          t(180, 56, '理论上可放出 24 mmol NH₃', edge) +
+          band(166, '实际量占理论量的 21 ÷ 24 = 87.5%', true)
+        )
+      },
+      [
+        [
+          '原有酸与剩余酸',
+          raw`以 $\mathrm{mol/L}$ 为浓度单位、$\mathrm{mL}$ 为体积单位，两者相乘得到 $\mathrm{mmol}$。原有盐酸 $25$ mmol，剩余盐酸与碱等量，都是 $4$ mmol。`,
+        ],
+        [
+          '取差求实际量',
+          raw`$\ce{NH3 + H+ -> NH4+}$。排除其他反应后，原有酸与剩余强酸之差恰好给出实际放出的氨的物质的量。`,
+        ],
+        ['再除以理论量', raw`$24$ mmol 铵根全部转化可放出 $24$ mmol 氨。实际放出的氨占理论量的 $87.5\%$。`],
+      ],
+      206
+    )
+    workFigure(
+      'C05-3_4',
+      '干燥氨气的喷泉记录，长管下端浸在滴有酚酞的水中，挤入少量水后出现红色喷泉',
+      (i) => {
+        if (i === 3)
+          return (
+            caption(22, '相同条件下，比较通常的高度') +
+            rep(2, (j) => {
+              const x = 88 + j * 184
+              return (
+                g(x, 31, fountain(0, 0, !!j), 0, 0.89) +
+                t(x, 230, j ? '混入大量空气' : '原来是干燥 NH₃', edge)
+              )
+            }) +
+            split(180, 47, 165)
+          )
+        return (
+          fountain(91, 19, false, i === 1) +
+          (i === 0
+            ? t(254, 44, '原来充满干燥 NH₃', edge) +
+              t(254, 89, '挤入少量水后', edge) +
+              t(254, 115, '出现红色喷泉', plum) +
+              t(254, 176, '长管浸在水中', edge) +
+              t(254, 201, '水中已加酚酞', edge)
+            : i === 1
+              ? pad(257, 51, 'NH₃ 迅速溶解', 156) +
+                arrow(257, 66, 257, 91, teal) +
+                pad(257, 118, '瓶内压强降低', 156) +
+                t(257, 175, '外界大气压', blue) +
+                t(257, 201, '推动水上升', blue)
+              : pad(257, 58, 'NH₃ 溶于水', 150) +
+                t(257, 108, '形成 NH₄⁺ 和 OH⁻', edge) +
+                t(257, 138, '溶液显碱性', blue) +
+                pad(257, 192, '酚酞变红', 139, brick))
+        )
+      },
+      [
+        [
+          '解释水流方向',
+          '氨气极易溶于水。挤入少量水后，瓶内气相分子数迅速减少，瓶内气压低于外界大气压。压强差推动水沿长管上升。',
+        ],
+        [
+          '另解释颜色',
+          raw`部分氨与水反应，溶液中 $\ce{OH-}$ 浓度增大。碱性溶液使酚酞变红。显色与水上升要分开说明。`,
+        ],
+        [
+          '讨论混入空气',
+          '若混入大量难溶于水的空气，氨溶解后瓶内仍有较多气体，能形成的压强差通常更小，喷泉会变低。图示为定性比较。',
+        ],
+      ],
+      248
+    )
+  }
+
+  {
+    function panelStand(x, y) {
+      return g(
+        x,
+        y,
+        panel(-33, 34, 74, 9, steel) +
+          p('M-21 35L-8 8H13L27 35', steel[2], 7) +
+          p('M31 4V24Q31 37 50 37', graphite[1], 3) +
+          group(
+            panel(-60, -36, 120, 69, steel, 4) +
+              rep(18, (j) => {
+                const a = -55 + (j % 6) * 18.7,
+                  b = -31 + 20 * Math.floor(j / 6)
+                return (
+                  chip(a, b, 16.5, 18, (j + Math.floor(j / 6)) % 2 ? '#215579' : '#2e7189') +
+                  r(a + 1, b + 1, 14, 2, '#3983ae') +
+                  r(a + 5, b + 1, 1, 16, '#9ed6eb') +
+                  r(a + 11, b + 1, 1, 16, '#9ed6eb')
+                )
+              }) +
+              tint(0.24, f('M32 -31H50L-15 27H-34Z', white)),
+            'transform="skewX(-12)"'
+          ) +
+          panel(46, 30, 12, 12, 'ochre')
+      )
+    }
+    function fiber(x, y) {
+      const curve = 'M-58 -21H-17C40 -21 18 41 -22 32C-75 17 -43 -36 8 -3C30 13 44 16 56 12'
+      return g(
+        x,
+        y,
+        p(curve, steel[1], 14) +
+          p(curve, '#4c9fbe', 9) +
+          p(curve, '#c1fbff', 4) +
+          panel(-67, -32, 29, 21, steel) +
+          panel(-73, -28, 9, 13, pearl) +
+          panel(29, 4, 19, 20, steel) +
+          rep(3, (j) => r(33 + j * 4, 6, 1, 15, steel[3])) +
+          panel(48, 7, 14, 11, pearl) +
+          r(59, 11, 7, 3, '#ffd54e') +
+          flare(67, 12, 8)
+      )
+    }
+    function tiles(x, y, k = 1) {
+      return g(
+        x,
+        y,
+        tile(
+          -52,
+          -20,
+          [
+            '..00000000000000000000',
+            '..04455555555553334440',
+            '..04443333333333434430',
+            '..04333333333334333330',
+            '.000000000000000003330',
+            '.045555555555554430330',
+            '.044433333333444430330',
+            '.043333333334443330330',
+            '0000000000000000000030',
+            '0455555555555544333030',
+            '0433333333344433333030',
+            '0433333333444333333030',
+            '0433333334443333333000',
+            '04333333444333333330..',
+            '03444444444444444430..',
+            '00000000000000000000..',
+          ],
+          ['#245363', '#317c9b', '#628ba5', '#92cdca', '#c7ece4', white],
+          4.7
+        ),
+        0,
+        k
+      )
+    }
+    function stopper(x, y, deposit = false) {
+      return g(
+        x,
+        y,
+        f('M-46 63V-63H-30L-24 36H-18L-26-63H-2L-6 36H6L2-63H26L18 36H24L30-63H46V63Z', seaGlass) +
+          p('M-44 61L-31 39V-45H-19L-14 34M44 61L31 39V-45H19L14 34', steel[1], 2.2) +
+          panel(-35, -72, 70, 21, pearl) +
+          p('M-22 -53L-14 33H14L22-53Z', steel[1], 2, '#c4e4e8') +
+          r(-8, -46, 3, 66, white) +
+          each([-1, 1], (s) =>
+            rep(19, (j) => r(s * (20 - 0.27 * j) - 2, -43 + j * 4, 4, 2, deposit ? rust : steel[2]))
+          ) +
+          (deposit ? each([-1, 1], (s) => rep(4, (j) => ball(s * (17.7 - j), -14 + 13 * j, 3, 'ochre'))) : '')
+      )
+    }
+    fieldFigure(
+      'C05-4',
+      '同含硅元素，用途为何不同',
+      raw`晶体硅是半导体材料，晶体中硅原子相互成键。硅基光伏电池用半导体把光能转化为电能。`,
+      (i) => {
+        if (i === 2)
+          return (
+            caption(23, '用氧化物表示 Mg₂SiO₄ 的组成') +
+            rep(3, (j) => {
+              const x = 61 + j * 118
+              return (
+                pad(x, 66, j === 2 ? 'SiO₂' : 'MgO', 83) +
+                atomSymbol(x, 104, j === 2 ? 'Si' : 'Mg', j === 2 ? 'azure' : 'slate', 17) +
+                rep(j === 2 ? 2 : 1, (n) =>
+                  atomSymbol(x + (j === 2 ? -17 + 34 * n : 0), 143, 'O', 'rose', 14)
+                )
+              )
+            }) +
+            band(194, '2MgO·SiO₂　氧原子数为 1 + 1 + 2 = 4', true)
+          )
+        return (
+          caption(24, i ? '高纯二氧化硅　SiO₂' : '高纯晶体硅　Si') +
+          (i ? fiber(87, 101) : panelStand(87, 102)) +
+          t(87, 178, i ? '石英光纤' : '硅基光伏组件', edge) +
+          camera(
+            174,
+            58,
+            168,
+            90,
+            t(258, 94, i ? '透光性好' : '半导体', edge) +
+              t(258, 127, i ? '传输光信号' : '把光能转化为电能', pine)
+          ) +
+          t(258, 179, i ? '化合物' : '单质', blue)
+        )
+      },
+      [
+        ['看单质'],
+        [
+          '看氧化物',
+          raw`石英光纤主要用高纯 $\ce{SiO2}$。硅和二氧化硅所含的元素种类、原子间的连接方式都不同。`,
+        ],
+        [
+          '看硅酸盐',
+          raw`写成 $\ce{2MgO.SiO2}$ 是为了表达组成比例。图中粒子只用来计数，不表示硅酸盐的实际结构。`,
+        ],
+      ],
+      214
+    )
+    workFigure(
+      'C05-4_0',
+      '常见光伏电池的半导体和石英光纤的主要材料待定',
+      (i) => {
+        return (
+          caption(
+            24,
+            i === 0 ? '按用途辨认两种材料' : i === 1 ? '先识别两种器件的功能' : '同含硅元素，物质组成不同'
+          ) +
+          panelStand(84, 95) +
+          fiber(264, 95) +
+          t(84, 163, '光伏电池', edge) +
+          t(264, 163, '石英光纤', edge) +
+          split(170, 47, 120) +
+          (i
+            ? t(84, 195, i === 1 ? '半导体' : '高纯 Si', pine, 15) +
+              t(264, 195, i === 1 ? '传输光信号' : '高纯 SiO₂', pine, 15)
+            : '')
+        )
+      },
+      [
+        ['从用途找性质', '题问的是光伏电池中起半导体作用的材料，以及石英光纤中用来导光的主要材料。'],
+        [
+          '对应到具体物质',
+          raw`前者为高纯硅，后者主要是高纯二氧化硅。不能因为石英中也含硅元素就把它当作单质硅。`,
+        ],
+      ],
+      213
+    )
+    workFigure(
+      'C05-4_1',
+      '氢氧化钠溶液长期装在玻璃瓶中，考察磨口玻璃塞',
+      (i) => {
+        if (!i)
+          return (
+            caption(23, '玻璃瓶与磨口玻璃塞') +
+            sampleBottle(82, 151, 'water', 1.08, false, false) +
+            p('M71 49L74 75H90L93 49Z', steel[1], 1.5, seaGlass) +
+            r(77, 54, 2, 17, white) +
+            panel(64, 38, 36, 13, pearl) +
+            desk(151, 25, 141) +
+            arrow(105, 58, 191, 58, teal) +
+            stopper(258, 110) +
+            t(82, 193, 'NaOH 溶液', edge) +
+            t(258, 193, '接触处放大', edge)
+          )
+        if (i === 1)
+          return (
+            caption(23, '玻璃中的 SiO₂ 可与强碱反应') +
+            pad(62, 67, 'SiO₂', 85) +
+            t(127, 67, '+', edge, 16) +
+            pad(207, 67, '2NaOH', 116) +
+            arrow(147, 83, 147, 118, teal) +
+            pad(68, 145, 'Na₂SiO₃', 107, pine) +
+            t(145, 145, '+', edge, 16) +
+            pad(222, 145, 'H₂O', 100) +
+            caption(192, '硅在反应前后都为 +4 价')
+          )
+        return (
+          caption(23, '磨口接触处的黏结风险') +
+          stopper(84, 109, true) +
+          p('M110 116H161V93H191', brick, 1.8) +
+          t(265, 88, '硅酸钠有黏性', brick) +
+          t(262, 126, '瓶塞可能黏住', edge) +
+          caption(195, '橙色只标出接触位置，不表示物质颜色')
+        )
+      },
+      [
+        ['看玻璃和强碱的反应', raw`$\ce{SiO2 + 2NaOH -> Na2SiO3 + H2O}$。没有生成气体，也没有元素改变价态。`],
+        ['回到器材选择', '生成的硅酸钠容易使玻璃塞与瓶口黏结，因此盛放氢氧化钠溶液一般不用磨口玻璃塞。'],
+      ],
+      215
+    )
+    workFigure(
+      'C05-4_2',
+      '把 Ca₂Al₂SiO₇ 的组成写成氧化物形式，求 CaO、Al₂O₃、SiO₂ 的比',
+      (i) => {
+        if (!i)
+          return (
+            caption(24, '按氧化物组成表示') +
+            camera(66, 48, 228, 68, t(180, 92, 'Ca₂Al₂SiO₇', ink, 24)) +
+            t(180, 166, 'CaO、Al₂O₃、SiO₂ 的比为多少？', edge, 15)
+          )
+        if (i === 1)
+          return (
+            caption(23, '先把金属元素和硅逐种对齐') +
+            each(
+              [
+                ['Ca', 2, 'CaO', 2],
+                ['Al', 2, 'Al₂O₃', 1],
+                ['Si', 1, 'SiO₂', 1],
+              ],
+              ([el, n, name, amount], j) => {
+                const y = 64 + 50 * j
+                return (
+                  rep(n, (k) => atomSymbol(41 + 46 * k, y, el, ['ochre', 'slate', 'azure'][j], 17)) +
+                  arrow(118, y, 161, y, teal) +
+                  rep(amount, (k) => pad(211 + 82 * k, y + 5, name, 76, pine))
+                )
+              }
+            )
+          )
+        return (
+          caption(23, '再看各项提供的氧原子数') +
+          each(
+            [
+              ['2CaO', 2],
+              ['Al₂O₃', 3],
+              ['SiO₂', 2],
+            ],
+            ([s, n], j) => {
+              const x = 66 + 114 * j
+              return (
+                t(x, 65, s, edge, 15) +
+                rep(n, (k) => atomSymbol(x + (k - (n - 1) / 2) * 31, 109, 'O', 'rose', 13))
+              )
+            }
+          ) +
+          caption(153, '氧原子共 2 + 3 + 2 = 7 个') +
+          band(189, '2CaO·Al₂O₃·SiO₂　物质的量比 2∶1∶1', true)
+        )
+      },
+      [
+        [
+          '分配非氧元素',
+          raw`每个 $\ce{CaO}$ 只计一个钙，两个钙对应两份 $\ce{CaO}$。两个铝刚好对应一份 $\ce{Al2O3}$，一个硅对应一份 $\ce{SiO2}$。`,
+        ],
+        [
+          '用氧原子复核',
+          '氧原子总数与原式一致，比例成立。这种写法不表示原来的硅酸盐是三种氧化物简单混合而成的。',
+        ],
+      ],
+      209
+    )
+    workFigure(
+      'C05-4_3',
+      '100 kg 石英砂含二氧化硅 90%，还原时保留硅的 80%，提纯又损失粗硅中硅的 10%',
+      (i) => {
+        if (!i)
+          return (
+            caption(24, '两步各自的基准为本步进料中的硅') +
+            saltsPan(68, 99, pearl[3]) +
+            desk(99, 17, 118) +
+            t(68, 149, '100 kg', edge) +
+            table(136, 49, 209, [
+              ['SiO₂ 含量', '90%'],
+              ['还原时转入', '80%'],
+              ['提纯时损失', '10%'],
+            ]) +
+            caption(192, 'M(Si) 与 M(SiO₂) 分别为 28、60 g/mol')
+          )
+        if (i === 1)
+          return (
+            caption(24, '每 60 g SiO₂ 中含 28 g Si') +
+            pixelsBar(
+              21,
+              52,
+              318,
+              [
+                [90, ice, '含 90 kg SiO₂'],
+                [10, line],
+              ],
+              29
+            ) +
+            arrow(88, 85, 88, 122, teal) +
+            pixelsBar(
+              21,
+              129,
+              286.2,
+              [
+                [28, mint, 'Si　42 kg'],
+                [32, peach, '氧　48 kg'],
+              ],
+              28
+            ) +
+            caption(191, '按硅元素质量进入下一步')
+          )
+        return (
+          caption(23, '图中各条只表示硅元素的质量') +
+          rep(3, (j) => {
+            const y = 51 + 43 * j,
+              m = [42, 33.6, 30.24][j]
+            return (
+              t(54, y + 19, ['石英砂', '粗硅', '纯硅'][j], edge) +
+              pixelsBar(106, y, m * 5.5, [[1, j === 2 ? mint : ice, m + ' kg']], 26)
+            )
+          }) +
+          caption(200, '42 × 80% × (1 − 10%) = 30.24', pine, 14)
+        )
+      },
+      [
+        [
+          '算出原料中的硅',
+          raw`石英砂含 $\ce{SiO2}$ 的质量为 $100\times90\%=90$ kg。其中硅的质量为 $90\times28/60=42$ kg。`,
+        ],
+        [
+          '逐步扣损失',
+          raw`还原后粗硅中有 $33.6$ kg 硅。提纯又损失这部分的 $10\%$，保留 $90\%$，得到 $30.24$ kg 纯硅。`,
+        ],
+      ],
+      216
+    )
+    workFigure(
+      'C05-4_4',
+      '以碳酸钠、碳酸钙和二氧化硅制 239 kg 玻璃，配方按 Na₂O·CaO·6SiO₂ 表示，碳全部以二氧化碳逸出',
+      (i) => {
+        if (!i)
+          return (
+            caption(24, 'Na₂CO₃、CaCO₃、SiO₂ 为原料') +
+            tiles(76, 85, 0.93) +
+            t(79, 169, '玻璃 239 kg', edge) +
+            table(148, 53, 195, [
+              ['配方', 'Na₂O·CaO·6SiO₂'],
+              ['碳的去向', 'CO₂'],
+            ]) +
+            t(242, 151, '其他元素无损失', edge)
+          )
+        if (i === 1)
+          return (
+            caption(25, '按配方比取 1 mol、1 mol、6 mol') +
+            pixelsBar(
+              18,
+              56,
+              324,
+              [
+                [62, ice, '62'],
+                [56, line, '56'],
+                [360, mint, '6 × 60 = 360'],
+              ],
+              33
+            ) +
+            t(114, 128, 'Na₂O', edge) +
+            p('M39 94V123H86', edge, 1.5) +
+            t(196, 128, 'CaO', edge) +
+            p('M79 94V104H168V123', edge, 1.5) +
+            t(264, 128, 'SiO₂', edge) +
+            p('M264 94V110', edge, 1.5) +
+            band(176, '每组配方对应玻璃 478 g', true)
+          )
+        if (i === 2)
+          return (
+            caption(24, '只有两种碳酸盐提供碳') +
+            rep(2, (j) => {
+              const x = 92 + 176 * j
+              return (
+                pad(x, 64, j ? 'CaCO₃' : 'Na₂CO₃', 116) +
+                arrow(x, 78, x, 107, teal) +
+                dioxide(x, 126, 11) +
+                t(x, 164, 'CO₂　44 g', edge)
+              )
+            }) +
+            caption(201, '每组配方共放出 88 g CO₂', pine, 14)
+          )
+        return (
+          caption(24, '质量关系不随批量改变') +
+          table(
+            35,
+            53,
+            290,
+            [
+              ['玻璃 478 g', 'CO₂　88 g'],
+              ['玻璃 478 kg', 'CO₂　88 kg'],
+              ['玻璃 239 kg', 'CO₂　44 kg'],
+            ],
+            2
+          ) +
+          caption(179, '同一行中的两项使用相同的质量单位')
+        )
+      },
+      [
+        [
+          '统一配方基准',
+          raw`取一摩尔氧化钠、一摩尔氧化钙和六摩尔二氧化硅对应的组成。玻璃质量为 $(62+56+6\times60)\ \mathrm g=478\ \mathrm g$。`,
+        ],
+        [
+          '按碳元素守恒',
+          raw`每组配方对应一摩尔碳酸钠和一摩尔碳酸钙。碳元素全部进入二氧化碳，共 $2\times44=88\ \mathrm g$。`,
+        ],
+        [
+          '按比例折算',
+          raw`质量比为 $88:478$。制得 $239\ \mathrm{kg}$ 玻璃，对应释放 $239\times88/478=44\ \mathrm{kg}$ 二氧化碳。`,
+        ],
+      ],
+      217
+    )
+  }
+
+  // C06 · Use the atomization path for bond accounting. Its upper line
+  // is a bookkeeping state, not an activation barrier.
+  function stickPair(x, y, a, b, n = 1, k = 1, accent = edge) {
+    const tone = (s) => ({ H: pearl, N: 'azure', O: 'rose', Cl: 'jade', Br: 'clay', C: graphite })[s]
+    return g(
+      x,
+      y,
+      inkBonds.bond(-12, 0, 12, 0, n, accent, 4, 2) +
+        atomSymbol(-24, 0, a, tone(a), a === 'H' ? 12 : 16) +
+        atomSymbol(24, 0, b, tone(b), b === 'H' ? 12 : 16),
+      0,
+      k
+    )
+  }
+  function ammoniaSticks(x, y, k = 1) {
+    return g(
+      x,
+      y,
+      each(
+        [
+          [-34, 8],
+          [0, -32],
+          [34, 8],
+        ],
+        ([u, v]) => l(0, 0, u, v, edge, 2.6) + atomSymbol(u, v, 'H', pearl, 12)
+      ) + atomSymbol(0, 0, 'N', 'azure'),
+      0,
+      k
+    )
+  }
+  function labCal(x, y, reading, { open = false, arrows = false, k = 1, level = 56 } = {}) {
+    return g(
+      x,
+      y,
+      p('M-54-101V-10L-44 0H44L54-10V-101', steel[0], 2.2, '#f6edc5') +
+        rep(10, (j) => r(-52, -95 + 8 * j, 5, 3, '#cca96d') + r(47, -95 + 8 * j, 5, 3, '#cca96d')) +
+        p('M-44-100V-11H44V-100', steel[2], 2.1, '#fcfffb') +
+        r(-42, -12 - level, 84, level, seaGlass) +
+        r(-40, -13 - level, 80, 1.5, '#78bebe') +
+        r(-33, -9 - level, 3, level - 6, white) +
+        (open ? '' : panel(-58, -111, 116, 13, graphite) + r(1, -111, 7, 13, '#fcfffb')) +
+        // Probe and stirrer end within the liquid, not on the base.
+        panel(-22, -143, 7, 112, steel) +
+        ball(-18.5, -29, 5, steel) +
+        p('M25 -132V-40Q25-35 33-35V-27H11V-35Q25-35 25-40', steel[1], 3) +
+        panel(16, -140, 18, 10, 'slate') +
+        panel(-59, -157, 74, 34, steel) +
+        chip(-53, -151, 62, 22, ink) +
+        t(-22, -135, reading, mint, 14) +
+        (arrows ? rep(2, (j) => arrow(33 * (j ? 1 : -1), -73, 58 * (j ? 1 : -1), -116, brick, 1.9, 6)) : ''),
+      0,
+      k
+    )
+  }
+  {
+    function levels(y, a, b, c) {
+      const k = 124 / Math.max(a, b),
+        start = y + a * k,
+        end = y + b * k
+      return (
+        l(38, start, 124, start, teal, 3) +
+        t(79, start + 20, '反应物', pine) +
+        l(89, y, 271, y, edge, 2.4) +
+        t(180, y - 9, '分散的气态原子', edge) +
+        arrow(105, start - 4, 105, y + 4, brick) +
+        t(62, (start + y) / 2 + 4, '+' + a, brick, 15) +
+        (c
+          ? l(235, end, 321, end, teal, 3) +
+            t(278, end + 20, '生成物', pine) +
+            arrow(254, y + 3, 254, end - 3, blue) +
+            t(297, (end + y) / 2 + 4, '−' + b, blue, 15)
+          : '') +
+        (c === 2
+          ? dash(125, start, 214, start, teal) +
+            dash(217, end, 234, end, teal) +
+            arrow(217, start, 217, end, brick, 2, 6)
+          : '')
+      )
+    }
+    fieldFigure(
+      'C06-1',
+      '沿假想路径计算反应热',
+      raw`某气相反应按题给反应量断键需 $720\ \mathrm{kJ}$。把反应物拆成分散的气态原子，能量上升。图中的原子态只用于计算。`,
+      (i) => {
+        return (
+          levels(42, 720, 830, i) +
+          caption(
+            218,
+            ['断键吸收　720 kJ', '成键释放　830 kJ', '能量变化　720 − 830 = −110 kJ'][i],
+            i === 2 ? pine : edge,
+            14
+          )
+        )
+      },
+      [
+        ['断开旧键'],
+        ['形成新键', raw`从同一批分散的原子形成生成物，释放 $830\ \mathrm{kJ}$。向下的箭头比向上的更长。`],
+        [
+          '比较净变化',
+          raw`断键吸收减成键释放，能量净变化约为 $-110\ \mathrm{kJ}$。按题给反应量，放出热量约为 $110\ \mathrm{kJ}$。`,
+        ],
+      ],
+      235
+    )
+    workFigure(
+      'C06-1_0',
+      '需要点燃，产物总能量低于反应物总能量',
+      (i) => {
+        return (
+          caption(22, i ? '反应过程示意，纵轴表示能量' : '题给的起点和终点') +
+          arrow(39, 174, 39, 38, edge) +
+          arrow(39, 174, 338, 174, edge) +
+          t(21, 53, '高', edge, 13) +
+          l(59, 105, 120, 105, teal, 3) +
+          l(251, 150, 316, 150, teal, 3) +
+          t(91, 129, '反应物', edge) +
+          t(286, 139, '生成物', edge) +
+          (!i
+            ? caption(203, '另一个条件　需要点燃')
+            : p('M120 105C145 105 148 54 181 54S218 150 251 150', edge, 2.4) +
+              (i === 1
+                ? arrow(118, 101, 118, 54, brick) +
+                  dash(120, 54, 181, 54, brick) +
+                  t(82, 57, '启动', brick) +
+                  caption(203, '启动条件与始末能量差要分开看')
+                : dash(122, 105, 328, 105, teal) +
+                  arrow(328, 105, 328, 150, brick) +
+                  caption(203, '产物能量较低，反应总体放热', pine, 14)))
+        )
+      },
+      [
+        [
+          '找启动条件',
+          '横轴表示反应进程，峰代表反应需要克服的能量障碍。点燃能帮助启动反应，不能单凭这一点判断吸热还是放热。',
+        ],
+        ['再看起点和终点', '生成物总能量低于反应物总能量，多出的能量可以释放给环境。'],
+      ],
+      221
+    )
+    workFigure(
+      'C06-1_1',
+      '气态氮气与氢气合成氨，净生成 2 mol 氨，三类键能依次为 945、436、391 kJ/mol',
+      (i) => {
+        if (!i)
+          return (
+            caption(24, 'N₂ + 3H₂ ⇌ 2NH₃　均为气态') +
+            table(30, 55, 300, [
+              ['N≡N', '945 kJ/mol'],
+              ['H—H', '436 kJ/mol'],
+              ['N—H', '391 kJ/mol'],
+            ]) +
+            caption(185, '求净生成 2 mol NH₃ 时放出的热量')
+          )
+        if (i === 1)
+          return (
+            caption(24, '断开 N₂ 和 H₂ 中的键') +
+            stickPair(57, 88, 'N', 'N', 3, 1.1) +
+            rep(3, (j) => stickPair(144 + 78 * j, 88, 'H', 'H')) +
+            t(57, 139, '1 mol N≡N', edge) +
+            t(227, 139, '3 mol H—H', edge) +
+            band(187, '吸收 (945 + 3 × 436) kJ = 2 253 kJ', true)
+          )
+        if (i === 2)
+          return (
+            caption(24, '每个 NH₃ 分子都有三个 N—H 键') +
+            ammoniaSticks(91, 98) +
+            ammoniaSticks(269, 98) +
+            t(180, 149, '示意键的连接，不表示空间构型', edge, 13) +
+            band(188, '成键释放 6 × 391 kJ = 2 346 kJ', true)
+          )
+        // Expand only the difference. Do not draw near-equal totals on an
+        // unlabelled broken scale.
+        return (
+          caption(24, '净放热为成键释放量与断键吸收量之差') +
+          t(62, 73, '断键吸收', edge) +
+          pixelsBar(113, 53, 225.3, [[1, ice, '2 253 kJ']], 27) +
+          t(62, 121, '成键释放', edge) +
+          pixelsBar(
+            113,
+            101,
+            234.6,
+            [
+              [2253, fog, '2 346 kJ'],
+              [93, peach],
+            ],
+            27
+          ) +
+          band(181, '2 346 kJ − 2 253 kJ = 93 kJ', true)
+        )
+      },
+      [
+        [
+          '先算吸收',
+          raw`按方程式净生成两摩尔氨，对应一摩尔氮氮三键和三摩尔氢氢键。$945\ \mathrm{kJ/mol}$ 已经是整条三键的键能。`,
+        ],
+        ['再算释放', raw`两摩尔氨中共有六摩尔氮氢键，成键释放 $2346\ \mathrm{kJ}$。`],
+        ['取放热量', '成键放出的热量较多，反应总体放热。题目要求放热量的大小，填正值。'],
+      ],
+      210
+    )
+    workFigure(
+      'C06-1_2',
+      '0.050 mol 酸与足量碱反应，150 g 混合液温升 4.5 ℃，忽略热损失和其他热效应',
+      (i) => {
+        if (!i)
+          return (
+            labCal(76, 188, '+4.5 ℃') +
+            table(146, 37, 202, [
+              ['酸', '0.050 mol'],
+              ['碱', '足量'],
+              ['混合液', '150 g'],
+              ['比热容', '4.2 J/(g·℃)'],
+            ]) +
+            t(247, 178, '仪表显示温升', edge, 13)
+          )
+        if (i === 1)
+          return (
+            caption(25, '按混合后溶液的总质量算吸热量') +
+            rowOfHeat(68, '150 g', '4.2 J/(g·℃)', '630 J/℃') +
+            rowOfHeat(133, '630 J/℃', '4.5 ℃', '2 835 J') +
+            band(189, '酸碱反应放热 2.835 kJ', true)
+          )
+        return (
+          caption(24, '把反应量放大到 1 mol 酸') +
+          rep(20, (j) =>
+            panel(42 + (j % 10) * 28, 56 + 27 * Math.floor(j / 10), 24, 22, j ? 'slate' : 'ochre')
+          ) +
+          caption(139, '每格代表 0.050 mol 酸，共 20 格') +
+          band(183, '每摩尔酸放热 2.835 × 20 = 56.7 kJ', true)
+        )
+        function rowOfHeat(y, a, b, c) {
+          return (
+            pad(57, y, a, 91) +
+            t(110, y, '×', edge) +
+            pad(178, y, b, 111) +
+            t(241, y, '=', edge) +
+            pad(300, y, c, 91, pine)
+          )
+        }
+      },
+      [
+        [
+          '从温升到热量',
+          raw`忽略装置吸热等影响，反应放出的热量等于溶液吸收的热量。$150\times4.2\times4.5=2835\ \mathrm J$，还要换成千焦。`,
+        ],
+        ['换算到每摩尔酸', raw`$0.050$ mol 酸的反应已经完全。每摩尔酸放出的热量为 $2.835/0.050=56.7$ kJ。`],
+      ],
+      210
+    )
+    workFigure(
+      'C06-1_3',
+      '两组同量酸碱完全反应，甲温升 6.5 ℃，乙敞口且迟测，测得温升 5.8 ℃',
+      (i) => {
+        if (!i)
+          return (
+            caption(24, '两组初温相同，仪表显示温升') +
+            rep(2, (j) => {
+              const x = 90 + j * 180
+              return (
+                labCal(x, 191, j ? '+5.8 ℃' : '+6.5 ℃', { open: !!j, k: 0.9 }) +
+                t(x, 222, j ? '乙　敞口迟测' : '甲', edge)
+              )
+            })
+          )
+        if (i === 1)
+          return (
+            caption(24, '两次实验的反应物相同') +
+            rep(2, (j) => {
+              const y = 55 + j * 61
+              return (
+                t(40, y + 19, j ? '乙' : '甲', edge) +
+                pixelsBar(
+                  70,
+                  y,
+                  263,
+                  [
+                    [1, ice, 'H⁺　0.050 mol'],
+                    [1, fog, 'OH⁻　0.050 mol'],
+                  ],
+                  26
+                )
+              )
+            }) +
+            caption(189, '各有 0.050 mol H⁺ 被中和', pine, 14)
+          )
+        if (i === 2)
+          return (
+            caption(22, '可能的散热和迟测偏差') +
+            labCal(76, 189, '+5.8 ℃', { open: true, arrows: true, k: 0.85 }) +
+            arrow(172, 165, 172, 55, edge) +
+            arrow(172, 165, 332, 165, edge) +
+            p('M177 156Q194 80 218 80Q249 81 313 132', teal, 2.6) +
+            dot(218, 80, 4, teal) +
+            dot(300, 122, 4, brick) +
+            t(218, 64, '最高温', pine) +
+            t(294, 104, '迟测', brick) +
+            t(179, 46, '温度', edge, 13) +
+            t(302, 186, '时间', edge, 13) +
+            caption(222, '示意图仅表示温度变化趋势')
+          )
+        return (
+          caption(24, '减少热损失，及时记录最高温') +
+          labCal(85, 199, 'ΔT') +
+          p('M142 96H174V79H192', edge, 1.6) +
+          t(261, 82, '加盖并保温', pine) +
+          p('M109 159H162V140H179', edge, 1.6) +
+          t(261, 143, '及时搅拌', edge) +
+          t(261, 175, '连续测温', edge)
+        )
+      },
+      [
+        [
+          '核对反应量',
+          raw`每次酸和碱都是 $0.050$ mol 且恰好反应。化学反应相同，初态和反应量相同，反应本身的放热量应近似相同。`,
+        ],
+        [
+          '解释温升偏小',
+          '敞口使热损失增大。测温太迟还可能错过最高温。乙测得的温升较小，不能据此认定反应本身放热更少。',
+        ],
+        ['改进测量', '加盖并加强保温可以减少向外传热。及时搅拌使温度均匀，连续记录有助于找到最高温度。'],
+      ],
+      242
+    )
+    workFigure(
+      'C06-1_4',
+      '气态氢气与气态溴各反应 1 mol 生成气态溴化氢，共放热 103 kJ',
+      (i) => {
+        if (!i)
+          return (
+            caption(23, '均为气态，反应净放热 103 kJ') +
+            stickPair(84, 82, 'H', 'H', 1, 1.25) +
+            t(179, 87, '+', ink, 19) +
+            stickPair(272, 82, 'Br', 'Br', 1, 1.25) +
+            t(84, 130, 'H₂　1 mol', edge) +
+            t(272, 130, 'Br₂　1 mol', edge) +
+            caption(177, '题给键能　H—H 为 436，Br—Br 为 193 kJ/mol')
+          )
+        if (i === 1)
+          return (
+            caption(24, '净放热说明成键释放多于断键吸收') +
+            t(66, 73, '断键吸收', edge) +
+            pixelsBar(121, 51, 188.7, [[1, ice, '629 kJ']], 28) +
+            t(66, 122, '成键释放', edge) +
+            pixelsBar(
+              121,
+              100,
+              219.6,
+              [
+                [629, mint, '629 kJ'],
+                [103, peach],
+              ],
+              28
+            ) +
+            p('M325 132V149H286', brick, 1.6) +
+            t(241, 154, '多 103 kJ', brick) +
+            caption(195, '成键共释放 732 kJ', pine, 14)
+          )
+        return (
+          caption(24, '生成两摩尔 HBr，形成两摩尔 H—Br 键') +
+          rep(2, (j) => stickPair(92 + j * 175, 83, 'H', 'Br', 1, 1.16, brick)) +
+          dim(48, 125, 311, 125, edge) +
+          t(179, 150, '共释放 732 kJ', edge) +
+          band(192, '键能约为 732 ÷ 2 = 366 kJ/mol', true)
+        )
+      },
+      [
+        [
+          '由净热效应反推',
+          raw`断键吸收 $(436+193)\ \mathrm{kJ}=629\ \mathrm{kJ}$。要多释放 $103$ kJ，成键释放量必须是 $629+103=732$ kJ。`,
+        ],
+        [
+          '核对生成的键数',
+          raw`$\ce{H2(g) + Br2(g) -> 2HBr(g)}$。题给放热量对应两摩尔溴化氢，所以还要除以二。`,
+        ],
+      ],
+      213
+    )
+  }
+
+  // C06 · Connecting two readings gives an average. Curves are reserved
+  // for qualitative models, and use matched axes and true equal endpoints.
+  {
+    const axes = (what, x = 37, y = 161, end = 338) =>
+      arrow(x, y, x, 34, edge, 1.9, 7) +
+      arrow(x, y, end, y, edge, 1.9, 7) +
+      t(x - 11, 21, what, edge, 14, 'start') +
+      t(end - 23, y + 20, '时间', edge, 13)
+    const swatch = (x, y, legend, c, d = 'none') =>
+      l(x, y - 5, x + 29, y - 5, c, 2.5, d) + t(x + 36, y, legend, edge, 13, 'start')
+    const point = (x, y, c = teal) => o(x, y, 4.5, sun, c, 2)
+    const gen = (u, k) => 1 - Math.exp(-u * k)
+    const reversible = (x, y, s = 'A', b = 'B') =>
+      g(
+        x,
+        y,
+        atomSymbol(-115, 0, s, 'azure', 17) +
+          atomSymbol(115, 0, b, 'ochre', 17) +
+          arrow(-82, -11, 82, -11, pine) +
+          arrow(82, 11, -82, 11, brick)
+      )
+    function slope(i) {
+      const ordinate = (u, k) => 162 - 109 * gen(u, k)
+      const fast = 0.046,
+        slow = 0.019
+      const y = ordinate(86, slow),
+        u = (86 * slow) / fast
+      return (
+        axes('产物 B 的浓度', 37, 162) +
+        swatch(150, 22, '原条件', blue) +
+        (i ? swatch(240, 22, '加催化剂', brick, '6 4') : '') +
+        curve((v) => [37 + v, ordinate(v, slow)], 0, 281, blue, 2.7) +
+        (i ? curve((v) => [37 + v, ordinate(v, fast)], 0, 281, brick, 2.7, 70, '6 4') : '') +
+        (!i
+          ? dash(37, 162, 123, y, teal, 2.4) +
+            dim(131, 162, 131, y, teal) +
+            point(37, 162) +
+            point(123, y) +
+            t(156, 122, 'Δc', pine, 15) +
+            dim(38, 174, 123, 174, teal) +
+            t(81, 196, 'Δt', pine, 15) +
+            caption(226, '平均速率取浓度增量与所用时间的比值', pine)
+          : i === 1
+            ? dash(37, y, 123, y) +
+              dash(37 + u, y, 37 + u, 162, brick) +
+              dash(123, y, 123, 162, blue) +
+              point(37 + u, y, brick) +
+              point(123, y, blue) +
+              t(37 + u, 183, '短', brick) +
+              t(123, 183, '长', blue) +
+              caption(222, '同一目标浓度，比较所用时间', pine, 14)
+            : dim(327, 53, 327, 162, teal) +
+              t(235, 115, '平台等高', pine, 15) +
+              p('M236 95V82L269 57', teal, 1.4) +
+              caption(222, '相同温度、体积和初始投料，平衡组成相同', pine))
+      )
+    }
+    fieldFigure(
+      'C06-3',
+      '把快慢和限度分开读',
+      raw`恒温恒容下，起始只加入 $\ce{A}$，发生 $\ce{A <=> B}$。图中虚线连起两个读数点，其斜率表示这段时间内以 $\ce{B}$ 表示的平均速率。`,
+      (i) => {
+        if (i < 3) return slope(i)
+        return (
+          caption(24, '恒温恒容达到平衡后，观察相同时间') +
+          reversible(180, 106) +
+          t(180, 76, '正向生成 B', pine) +
+          t(180, 154, '逆向消耗 B', brick) +
+          caption(192, '两边的箭头表示反应方向') +
+          band(225, 'B 的生成速率和消耗速率相等', true)
+        )
+      },
+      [
+        ['读时间段'],
+        ['看快慢', '取同一目标浓度，向下找到时间轴上的两个位置。催化剂使达到这一浓度所用的时间缩短。'],
+        ['看平台', '同温同容、初始投料相同，催化剂能缩短达到平衡所需的时间，却不改变平衡组成。'],
+        ['看微观', '平台处同一物质的生成和消耗速率相等。两个方向仍有反应发生，宏观浓度保持不变。'],
+      ],
+      244
+    )
+    workFigure(
+      'C06-3_0',
+      '恒温恒容，可逆反应达到平衡',
+      (i) => {
+        if (!i)
+          return (
+            caption(24, '以 A ⇌ B 为例，隔绝物质交换') +
+            camera(23, 48, 314, 73, t(180, 92, '恒温　　恒容　　已达平衡', edge, 16)) +
+            pad(96, 163, '正逆反应速率？', 156) +
+            pad(264, 163, '各物质浓度？', 151)
+          )
+        if (i === 1)
+          return (
+            axes('浓度', 38, 150) +
+            swatch(175, 22, 'A', blue) +
+            swatch(251, 22, 'B', brick, '6 4') +
+            curve((v) => [38 + v, 46 + 37 * gen(v, 0.026)], 0, 280, blue, 2.7) +
+            curve((v) => [38 + v, 150 - 37 * gen(v, 0.026)], 0, 280, brick, 2.6, 70, '6 4') +
+            caption(200, '示例中的两种浓度各自稳定，数值不同', pine)
+          )
+        return (
+          caption(24, '比较平衡时单位时间内 B 的两种变化') +
+          reversible(180, 103) +
+          t(180, 72, '生成', pine) +
+          t(180, 151, '消耗', brick) +
+          band(193, '等速且都在继续，B 的净变化量为零', true)
+        )
+      },
+      [
+        [
+          '辨认“保持不变”',
+          '可以有不同高度的平台。平衡要求各物质自身的浓度随时间保持不变，各物质之间的浓度可以不同。',
+        ],
+        ['解释动态平衡', '平衡时，正逆反应仍在进行。同一物质的生成速率等于消耗速率，宏观量才能保持稳定。'],
+      ],
+      218
+    )
+    workFigure(
+      'C06-3_1',
+      '恒容合成氨，前 20 s 内氢气浓度由 1.20 降到 0.60 mol/L',
+      (i) => {
+        if (i < 2) {
+          const x = 57,
+            y = 161,
+            z = 256,
+            low = 111,
+            high = 61
+          return (
+            t(29, 22, '氢气浓度 / (mol/L)', edge, 14, 'start') +
+            t(279, 22, '恒容', edge, 14) +
+            arrow(x, y, x, 33, edge) +
+            arrow(x, y, 326, y, edge) +
+            t(26, high + 5, '1.20', edge) +
+            t(26, low + 5, '0.60', edge) +
+            t(x, 183, '0', edge) +
+            t(z, 183, '20', edge) +
+            t(317, 183, 't / s', edge) +
+            dash(x, low, z, low, gray) +
+            dash(z, low, z, y, gray) +
+            (!i
+              ? ''
+              : dash(x, high, z, high, teal) +
+                dim(z + 10, high, z + 10, low, teal) +
+                t(304, 90, '0.60', pine, 15) +
+                dim(x, 194, z, 194, teal)) +
+            point(x, high) +
+            point(z, low) +
+            caption(
+              218,
+              i ? '只算两次读数的差，不推断中间的变化趋势' : 'N₂ + 3H₂ ⇌ 2NH₃',
+              i ? pine : edge,
+              14
+            )
+          )
+        }
+        if (i === 2)
+          return (
+            caption(24, '按 N₂ + 3H₂ ⇌ 2NH₃ 的系数换算') +
+            each(
+              [
+                ['H₂', '减小', 3],
+                ['NH₃', '增大', 2],
+              ],
+              ([s, z, n], j) => {
+                const y = 62 + 66 * j
+                return (
+                  t(60, y + 18, s + ' ' + z, edge) +
+                  rep(n, (a) => cell(145 + 70 * a, y + 18, 66, '0.20', j ? pine : blue, j ? fog : ice)) +
+                  dim(112, y + 35, 108 + 70 * n, y + 35, j ? pine : blue)
+                )
+              }
+            ) +
+            caption(208, '每格对应浓度变化量 0.20 mol/L')
+          )
+        return (
+          caption(25, '氨的浓度增加量除以反应时间') +
+          pad(180, 75, '0.40 mol/L', 181, pine) +
+          l(71, 96, 289, 96, edge, 2) +
+          pad(180, 128, '20 s', 111) +
+          band(198, '平均速率为 0.020 mol/(L·s)', true)
+        )
+      },
+      [
+        ['求氢气浓度变化量', raw`取下降量的大小，$1.20-0.60=0.60\ \mathrm{mol/L}$。`],
+        [
+          '按计量数换算',
+          raw`体积相同，氢气浓度每减少三份，氨的浓度就增加两份。氨的浓度增加 $0.60\times\dfrac{2}{3}=0.40\ \mathrm{mol/L}$。`,
+        ],
+        ['对准所求物质', raw`题目要求以氨的浓度变化表示速率，用 $0.40$ 除以 $20$。`],
+      ],
+      238
+    )
+
+    function chalk(cx, y, powder, lit) {
+      const size = 14,
+        gap = powder ? 10 : 0,
+        stride = size + gap
+      return (
+        rep(16, (j) => {
+          const x = cx + ((j % 4) - 1.5) * stride - size / 2,
+            b = y + (Math.floor(j / 4) - 1.5) * stride - size / 2
+          return (
+            r(x, b, size, size, '#f8f6df') +
+            r(x + 3, b + 4, 3, 2, '#d6d4b9') +
+            r(x + 9, b + 7, 2, 4, '#d8dbd7') +
+            r(x + 1, b + 1, 11, 2, white) +
+            (powder ? p(`M${x} ${b}h14v14h-14Z`, lit ? brick : gray, lit ? 2 : 1.5) : '')
+          )
+        }) + (powder ? '' : p(`M${cx - 28} ${y - 28}h56v56h-56Z`, lit ? brick : gray, lit ? 2 : 1.5))
+      )
+    }
+    workFigure(
+      'C06-3_2',
+      '等质量等纯度碳酸钙，块状与粉末状，分别同等量足量盐酸反应',
+      (i) => {
+        if (i < 2)
+          return (
+            caption(23, i ? '红边示意可与盐酸接触的表面' : '同质量、同纯度的 CaCO₃，形状示意') +
+            rep(2, (j) => {
+              const x = 89 + 182 * j
+              return (
+                camera(x - 74, 42, 148, 107, chalk(x, 96, j, i), i ? seaGlass : '#f1f2e7') +
+                t(x, 174, j ? '粉末状' : '块状', edge)
+              )
+            }) +
+            caption(
+              207,
+              i ? '分散后暴露出更多表面，开始时产气较快' : '两组盐酸浓度与体积相同，均足量',
+              i ? pine : edge
+            )
+          )
+        // A sphere shrinking at constant normal speed gives a finite-time
+        // plateau. Use it as a qualitative sketch, not as experimental data.
+        const vol = (v, d) => 161 - 101 * (1 - Math.pow(Math.max(1 - v / d, 0), 3))
+        return (
+          axes('CO₂ 体积') +
+          swatch(145, 22, '块状', blue) +
+          swatch(237, 22, '粉末状', brick, '6 4') +
+          curve((u) => [37 + u, vol(u, 247)], 0, 283, blue, 2.7) +
+          curve((u) => [37 + u, vol(u, 114)], 0, 283, brick, 2.7, 100, '6 4') +
+          t(253, 98, '同一平台', pine, 14) +
+          arrow(260, 80, 282, 63, teal) +
+          caption(211, '同温同压收集，曲线表示变化趋势')
+        )
+      },
+      [
+        [
+          '由表面看起始快慢',
+          '碳酸钙总质量和纯度相同。分成粉末后，与盐酸的接触面积增大，起始阶段单位时间内放出更多二氧化碳。',
+        ],
+        [
+          '由投料看最终总量',
+          raw`盐酸足量，最终产生多少 $\ce{CO2}$ 由 $\ce{CaCO3}$ 决定。粉末组起始更陡，两组的最终体积相同。`,
+        ],
+      ],
+      230
+    )
+    workFigure(
+      'C06-3_3',
+      '2.0 L 恒温恒容合成氨，起始 1.0 mol 氮气和 3.0 mol 氢气，5 min 时总量为 3.2 mol，此后不变',
+      (i) => {
+        if (i < 2)
+          return (
+            caption(24, '2.0 L 恒温恒容，物质的量按 mol 计') +
+            t(54, 74, '起始', edge) +
+            pixelsBar(
+              101,
+              53,
+              240,
+              [
+                [1, ice, 'N₂ 1.0'],
+                [3, fog, 'H₂ 3.0'],
+              ],
+              30
+            ) +
+            t(54, 139, '5 min', edge) +
+            pixelsBar(101, 118, 192, [[3.2, mint, '总量 3.2']], 30) +
+            (i
+              ? dash(341, 84, 341, 152) +
+                dim(293, 157, 341, 157, brick) +
+                t(317, 183, '0.8', brick) +
+                caption(218, '总量减少 0.8 mol，还需求氢气消耗量', pine)
+              : caption(215, 'N₂ + 3H₂ ⇌ 2NH₃，5 min 后总量不变'))
+          )
+        if (i === 2)
+          return (
+            caption(24, '把一次正向变化按化学计量数分成份') +
+            t(51, 72, '消耗', edge) +
+            each(['N₂', 'H₂', 'H₂', 'H₂'], (s, j) => cell(127 + 60 * j, 72, 56, s, edge, j ? ice : fog)) +
+            t(51, 133, '生成', edge) +
+            rep(2, (j) => cell(127 + 60 * j, 133, 56, 'NH₃', pine, fog)) +
+            dim(217, 120, 333, 120, brick) +
+            t(276, 146, '总量少 2 份', brick) +
+            band(204, '每减少 2 份气体，对应消耗 3 份氢气', true)
+          )
+        return (
+          caption(24, '由气体总量的变化推算氢气的平均速率') +
+          each(
+            [
+              ['总量减少', '0.8 mol'],
+              ['消耗 H₂', '1.2 mol'],
+              ['H₂ 浓度下降', '0.60 mol/L'],
+            ],
+            ([k, z], j) => {
+              const y = 59 + 50 * j
+              return (
+                t(68, y, k, edge) +
+                pad(189, y, z, 119, j ? pine : ink) +
+                (j === 2
+                  ? ''
+                  : arrow(188, y + 9, 188, y + 30, teal) + t(291, y + 25, j ? '÷ 2.0 L' : '× 3/2', edge))
+              )
+            }
+          ) +
+          band(212, '0.60 ÷ 5 = 0.12，单位 mol/(L·min)', true)
+        )
+      },
+      [
+        [
+          '找总量差',
+          raw`起始总量为 $(1.0+3.0)\ \mathrm{mol}$。五分钟内总量减少 $4.0-3.2=0.8\ \mathrm{mol}$。`,
+        ],
+        [
+          '扣除生成量',
+          raw`按 $\ce{N2 + 3H2 <=> 2NH3}$，每消耗三份氢气，还消耗一份氮气，又生成两份氨，所以气体总量只减少两份。`,
+        ],
+        [
+          '换算氢气速率',
+          raw`氢气消耗 $0.8\times\dfrac32=1.2\ \mathrm{mol}$。先除以体积得到浓度下降量，再除以所用时间。`,
+        ],
+      ],
+      238
+    )
+    workFigure(
+      'C06-3_4',
+      '恒温恒容密闭体系，二氧化氮与四氧化二氮共存，只有二氧化氮显色',
+      (i) => {
+        if (!i)
+          return (
+            caption(24, '密闭气室　2NO₂(g) ⇌ N₂O₄(g)') +
+            viewingCell(89, 105, 'brown', 131, 103) +
+            t(88, 186, '恒温、恒容', edge) +
+            table(169, 58, 177, [
+              ['NO₂', '显色'],
+              ['N₂O₄', '无色'],
+              ['两者', '均有'],
+            ]) +
+            caption(218, '哪项观测结果能单独作为平衡判据？')
+          )
+        if (i === 1)
+          return (
+            caption(22, '只有气体，质量不变，体积也不变') +
+            rep(2, (j) => {
+              const x = 94 + j * 172
+              return (
+                balance(x, 134, '质量不变', viewingCell(0, -42, j ? '#cd8263' : 'brown', 102, 77)) +
+                t(x, 198, j ? '稍后' : '开始', edge)
+              )
+            }) +
+            caption(228, '即使颜色还在改变，气体密度也不变', pine)
+          )
+        if (i === 2)
+          return (
+            caption(25, '若净反应向右，计量关系始终成立') +
+            each([1, 2], (n, j) => {
+              const y = 70 + 75 * j
+              return (
+                rep(2 * n, (a) => cell(34 + 43 * a + (2 - n) * 43, y, 40, 'NO₂', brick, warm, 13)) +
+                arrow(194, y - 5, 229, y - 5, teal) +
+                rep(n, (a) => cell(259 + 58 * a + (2 - n) * 29, y, 55, 'N₂O₄', edge, ice, 13))
+              )
+            }) +
+            caption(213, '净消耗量与净生成量的比值与进度无关', pine)
+          )
+        return (
+          caption(22, '同一气室、相同光照和光程，充分混合') +
+          each(['#a34728', '#bc6142', '#d48660', '#d48660', '#d48660'], (c, j) =>
+            viewingCell(46 + 67 * j, 88, c, 60, 83)
+          ) +
+          arrow(20, 146, 341, 146, edge) +
+          t(53, 174, '时间', edge, 13) +
+          dim(151, 164, 342, 164, teal) +
+          t(247, 188, '颜色持续稳定', pine) +
+          caption(222, '示例中只有 NO₂ 显色，颜色深浅反映其浓度')
+        )
+      },
+      [
+        ['排除始终不变的量', '只有气体且不逸出，气体总质量始终不变。体积也固定，密度在未平衡时同样不变。'],
+        [
+          '排除固定的比例',
+          raw`若净反应向右，$\ce{NO2}$ 的净消耗量与 $\ce{N2O4}$ 的净生成量之比总是 $2:1$。达到平衡后两者的净变化量都为零。`,
+        ],
+        [
+          '找能改变的量',
+          raw`充分混合后，只有 $\ce{NO2}$ 显色。相同观测条件下颜色深浅持续不变，说明其浓度稳定，正逆反应速率相等。图中的颜色变化只示意一种可能的方向。`,
+        ],
+      ],
+      244
+    )
+  }
 })()

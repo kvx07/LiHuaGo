@@ -113,6 +113,81 @@
     return { X, Y, axes, trace, fill, point }
   }
 
+  // Orbital diagrams use centre-to-centre distances. The spacecraft
+  // sprites, their antennas and any atmospheric glow are not to scale.
+  const { sky, globe, orbiter } = inkSky
+  const star = (x, y, msg, c = ivory, size = 14, anchor = 'middle') =>
+    label(x, y, msg, c, size, anchor, '#122e3e')
+  const worldPixels = new Map()
+  function world(x, y, R, seed = 1) {
+    const n = 21
+    const ocean = ['#154867', '#1b6c86', '#2a91ab', '#4bb7c7', '#72d6d0']
+    const land = ['#205758', '#35775d', '#60a86d', '#95c468', '#d5d46d']
+    if (!worldPixels.has(seed))
+      worldPixels.set(
+        seed,
+        pixels((q) => {
+          for (let j = -n; j < n; j++) {
+            let start = 0,
+              last = null
+            for (let i = -n; i < n; i++) {
+              const X = (i + 0.5) / n,
+                Y = (j + 0.5) / n
+              const depth = 1 - X * X - Y * Y
+              if (depth < 0) continue
+              const z = Math.sqrt(depth),
+                lat = Math.asin(Y),
+                lon = Math.atan2(X, z) + seed * 0.7
+              const field =
+                Math.cos(4 * lat + 1.7 * lon) +
+                0.8 * Math.cos(10 * lat - 6 * lon) +
+                0.5 * Math.sin(14 * lon + 3.1 * lat) +
+                0.3 * Math.cos(23 * lat + 17 * lon)
+              const shade = Math.max(0, Math.min(4, Math.floor(2 + 2 * z - 1.75 * X - 1.2 * Y)))
+              const icecap = Math.abs(Y) > 0.91 + 0.04 * Math.cos(13 * lon)
+              const bands = Math.cos(20 * lat + 2.1 * Math.sin(2 * lon)) + 0.25 * Math.cos(31 * lon)
+              const color = icecap
+                ? ['#688fa2', '#94b8bf', '#a6d7df', '#d3f7ed', '#fffdef'][shade]
+                : bands > 1.06 && shade >= 3
+                  ? '#c0ece7'
+                  : (field > 0.69 ? land : ocean)[shade]
+              if (last !== color) {
+                q(last, start, j, i - start)
+                last = color
+                start = i
+              }
+              if (i === n - 1 || (i + 1.5) ** 2 / n ** 2 + Y * Y > 1) q(color, start, j, i - start + 1)
+            }
+          }
+        })
+      )
+    return o(x, y, R, '#315968', 'none', 0) + g(x, y, worldPixels.get(seed), 0, R / n)
+  }
+  function transit(x, y, k = 1, angle = 0) {
+    return g(
+      x,
+      y,
+      crisp(
+        r(-23, -1, 46, 3, light) +
+          rep(2, (j) => {
+            const a = j ? 10 : -24
+            return panel(a, -7, 14, 15, 'azure') + r(a + 6, -6, 1.7, 13, ice) + r(a + 2, -1, 10, 1.5, ice)
+          }) +
+          r(-2, -14, 4, 9, light) +
+          r(-1, -16, 2, 4, sun) +
+          r(-6, -14, 12, 3, ivory) +
+          r(-4, -11, 8, 2, gray) +
+          panel(-8, -7, 16, 16, 'ochre') +
+          r(-5, -4, 10, 9, ink) +
+          r(-3, -2, 6, 5, ice) +
+          r(-4, 9, 8, 3, light) +
+          r(-2, 12, 4, 2, honey)
+      ),
+      angle,
+      k
+    )
+  }
+
   // Contact, deformation and restoring force.
   {
     const hanging = (x, a, b, c = teal, n = 8) => g(x, a, spring(0, 0, b - a, 7, n, c), 90)
@@ -3696,6 +3771,759 @@
         ],
       ],
       241
+    )
+  }
+
+  {
+    // The gridded cube is a ratio model for powers of a length. It does
+    // not replace the spherical volume in any calculation.
+    function pieces(x, y, n, k, c) {
+      const [edge1, base, mid, glow, light1] = pal(c)
+      const P = (i, j, z) => [x + k * (i - z) * 0.86, y + k * ((i + z) * 0.48 - j)]
+      const side = (a, b, c1, d, color) =>
+        p('M' + [a, b, c1, d].map((q) => P(...q).join(' ')).join('L') + 'Z', edge1, 1.1, color)
+      return rep(n, (i) =>
+        rep(
+          n,
+          (j) =>
+            side([i, n, j], [i + 1, n, j], [i + 1, n, j + 1], [i, n, j + 1], light1) +
+            side([n, i, j], [n, i + 1, j], [n, i + 1, j + 1], [n, i, j + 1], mid) +
+            side([j, i, n], [j, i + 1, n], [j + 1, i + 1, n], [j + 1, i, n], glow)
+        )
+      )
+    }
+    fieldFigure(
+      'P07-1',
+      '同一颗卫星，怎样量出行星的质量和密度',
+      String.raw`把行星看作球体，忽略自转。行星半径 $R=3200\,\mathrm{km}$。卫星的圆轨道离地 $3200\,\mathrm{km}$，周期 $T=3200\pi\,\mathrm s$。先从星球中心向外量。`,
+      (i) => {
+        const x = 114,
+          y = 119,
+          R = 47,
+          B = x + 2 * R
+        const column = (h, msg, c = ice) => star(286, h, msg, c, 15)
+        return (
+          sky(360, 252) +
+          o(x, y, 2 * R, 'none', '#7bb2bf', 1.8) +
+          world(x, y, R, 3) +
+          transit(B, y, 0.72, -90) +
+          dot(x, y, 3, white) +
+          (i < 2
+            ? dim(x, y, x + R, y, ice) +
+              dim(x + R, y, B, y, peach) +
+              star(x + R / 2, y + 22, 'R', ice, 16) +
+              star(x + 1.5 * R, y + 22, 'h', peach, 16)
+            : dim(x, y, B, y, white) + star(x + R, y + 22, 'r', white, 15)) +
+          (i === 0
+            ? column(51, '行星半径') +
+              column(77, '3200 km') +
+              column(114, '轨道高度', peach) +
+              column(139, '3200 km', peach) +
+              column(188, 'r = R + h', sun)
+            : i === 1
+              ? arcArrow(x, y, 2 * R, -42, -305, mint, 2.7) +
+                arrow(B, y - 17, B, y - 69, mint, 2.9) +
+                column(55, '绕行一周') +
+                column(81, '2πr', mint) +
+                column(118, '周期') +
+                column(143, '3200π s', peach) +
+                column(185, '4 km/s', sun)
+              : i === 2
+                ? arrow(B, y, B - 33, y, sun, 2.7) +
+                  star(B - 20, y - 14, '引力', sun, 14) +
+                  column(57, '轨道加速度') +
+                  column(83, '2.5 m/s²', sun) +
+                  column(124, '乘 r²') +
+                  column(148, '得 GM', peach) +
+                  column(188, '再除以 G')
+                : dim(x - R, y, x, y, peach) +
+                  star(x - R / 2, y + 22, 'R', peach, 15) +
+                  pieces(281, 82, 2, 21, 'ochre') +
+                  column(157, '半径比 2 ∶ 1', peach) +
+                  column(187, '体积比 8 ∶ 1', sun)) +
+          star(
+            180,
+            239,
+            [
+              '两段合起来才是轨道半径',
+              '圆周长除以周期，得到卫星速率',
+              '引力加速度由圆周运动测出',
+              '用行星本身的体积算平均密度',
+            ][i],
+            ivory,
+            14
+          )
+        )
+      },
+      [
+        ['量半径'],
+        ['算速率', String.raw`$r=6400\,\mathrm{km}$。沿圆周匀速走一圈，速率 $v=2\pi r/T=4\,\mathrm{km/s}$。`],
+        [
+          '称行星',
+          String.raw`只受引力，$a=v^2/r=GM/r^2$。把速度和距离都换成国际单位，算得 $a=2.5\,\mathrm{m/s^2}$，所以 $GM=ar^2=1.024\times10^{14}\,\mathrm{m^3/s^2}$。`,
+        ],
+        [
+          '求密度',
+          String.raw`质量除以行星体积 $4\pi R^3/3$，得 $\rho=\dfrac{3\pi}{GT^2}(r/R)^3$。图中小方块提示长度比要取三次方。这里 $r/R=2$，该因子等于 $8$。`,
+        ],
+      ],
+      252
+    )
+    workFigure(
+      'P07-1_0',
+      '质量不同的两颗卫星在同一圆轨道，忽略相互作用',
+      (i) => {
+        const x = 114,
+          y = 111,
+          R = 83
+        return (
+          sky(360, 237) +
+          o(x, y, R, 'none', '#80b3be', 1.8) +
+          world(x, y, 31, 1) +
+          rep(2, (j) => {
+            const m = j ? 3 : 1,
+              v = j ? -1 : 1,
+              u = x + v * R,
+              c = j ? peach : mint
+            return (
+              transit(u, y, j ? 0.9 : 0.58, j ? 90 : -90) +
+              star(u + (j ? 4 : 0), y - 28, j ? '3m' : 'm', c, 15) +
+              (i
+                ? arrow(u, y, u - v * 16 * (i === 1 ? m : 2.3), y, c, 2.6) +
+                  star(u + v * -11, y + 34, i === 1 ? 'F' : 'a', c, 15)
+                : '')
+            )
+          }) +
+          star(280, 47, '同一轨道', ivory, 15) +
+          star(280, 75, '质量举例', light, 14) +
+          star(280, 101, 'm 和 3m', peach, 15) +
+          star(280, 144, ['比较三项', '引力随质量', '加速度相等'][i], mint, 15) +
+          star(280, 171, ['F、a、动能', '成正比', '速率也相等'][i], ice, 15) +
+          star(
+            180,
+            221,
+            ['位置相隔半圈，中心距相同', '箭头表示各自受到的万有引力', '同样的速率，质量越大动能越大'][i],
+            ivory,
+            14
+          )
+        )
+      },
+      [
+        [
+          '比较引力',
+          String.raw`用 $m$ 和 $3m$ 举例。两颗卫星的中心距都为 $r$，由 $F=GMm/r^2$ 知引力大小随卫星质量成正比。`,
+        ],
+        [
+          '比较加速度',
+          String.raw`除以各自质量，得到同样的 $a=GM/r^2$。方向各自指向星球中心。圆周速率均为 $\sqrt{GM/r}$，故动能随质量增大。`,
+        ],
+      ],
+      237
+    )
+    workFigure(
+      'P07-1_1',
+      '球形行星表面的重力加速度为每二次方秒十二米，观测点离地一个行星半径',
+      (i) => {
+        const x = 90,
+          y = 106,
+          R = 67
+        return (
+          sky(360, 227) +
+          world(x, y, R, 2) +
+          dot(x, y, 3, white) +
+          rep(2, (j) => {
+            const u = x + R * (j + 1),
+              c = j ? peach : mint
+            return (
+              dot(u, y, 4, c) +
+              dim(u - R, y + 29, u, y + 29, c) +
+              star(u - R / 2, y + 49, j ? 'h = R' : 'R', c, 15) +
+              (i === 2 || !j
+                ? arrow(u, y, u - 60 / (1 + j) ** 2, y, ink, 5, 11) +
+                  arrow(u, y, u - 60 / (1 + j) ** 2, y, c, 2.7, 9)
+                : '') +
+              star(u, y - 18, j ? '高处' : '地表', c, 14)
+            )
+          }) +
+          (i ? dim(x, y + 63, x + 2 * R, y + 63, ice) + star(x + R, y + 83, '2R', ice, 15) : '') +
+          star(290, 60, '地表', mint, 15) +
+          star(290, 86, '12 m/s²', mint, 15) +
+          star(290, 134, i === 1 ? '中心距加倍' : '高处', peach, 15) +
+          star(290, 160, ['?', '平方反比', '3 m/s²'][i], peach, 15) +
+          star(
+            180,
+            214,
+            ['向左指向行星中心', '引力公式里的距离从中心算起', '高处的加速度为地表的四分之一'][i],
+            ice,
+            14
+          )
+        )
+      },
+      [
+        [
+          '找中心距',
+          String.raw`$h=R$，高处与中心的距离为 $r=R+h=2R$。两处引力加速度分别为 $GM/R^2$ 和 $GM/(2R)^2$。`,
+        ],
+        [
+          '取平方反比',
+          String.raw`$a=12(R/2R)^2\,\mathrm{m/s^2}=3\,\mathrm{m/s^2}$。图中两箭头按 $4:1$ 作图。`,
+        ],
+      ],
+      227
+    )
+    workFigure(
+      'P07-1_2',
+      '两颗行星分别有近表圆轨道卫星，周期为二小时和三小时',
+      (i) => {
+        return (
+          sky(360, 233) +
+          rep(2, (j) => {
+            const x = 90 + j * 180,
+              y = 106,
+              k = 55,
+              angle = 360 / (2 + j),
+              c = j ? peach : mint
+            return (
+              star(x, 24, j ? '乙 · 3 h' : '甲 · 2 h', c, 15) +
+              world(x, y, 52, 1 + j) +
+              o(x, y, k, 'none', ice, 1.65) +
+              (i === 2
+                ? arcArrow(x, y, k, -90, -90 - angle, c, 3) +
+                  dot(x, y - k, 3, white) +
+                  transit(...xy(x, y, k, -90 - angle), 0.54, -angle)
+                : transit(x, y - k, 0.57) +
+                  (i ? dim(x, y, x + k, y, ivory) + star(x + 22, y + 21, 'r ≈ R', ivory, 14) : '')) +
+              star(
+                x,
+                191,
+                i === 2 ? (j ? '1 h 转 120°' : '1 h 转 180°') : i === 1 ? '半径因子相消' : '近表圆轨道',
+                c,
+                14
+              )
+            )
+          }) +
+          star(
+            180,
+            220,
+            ['两图分别按各自行星半径缩放', '密度与周期平方成反比', '密度之比  9 ∶ 4'][i],
+            ivory,
+            14
+          )
+        )
+      },
+      [
+        [
+          '化去半径',
+          String.raw`贴近表面时 $r\approx R$，由 $M=4\pi^2r^3/(GT^2)$ 和 $V=4\pi R^3/3$ 得 $\rho\approx3\pi/(GT^2)$。`,
+        ],
+        [
+          '周期平方',
+          String.raw`相同的观测时间内，甲星卫星转角更大。$\rho_\text{甲}/\rho_\text{乙}=(3/2)^2=2.25$。无须假设行星半径相同。`,
+        ],
+      ],
+      233
+    )
+    workFigure(
+      'P07-1_3',
+      '卫星绕行周期为 T，轨道离行星表面一个行星半径',
+      (i) => {
+        const x = 109,
+          y = 117,
+          R = 44
+        return (
+          sky(360, 248) +
+          o(x, y, 2 * R, 'none', '#a6c9d5', 1.7) +
+          world(x, y, R, 2) +
+          transit(x, y - 2 * R, 0.81) +
+          dot(x, y, 3, white) +
+          dim(x, y, x, y - R, mint) +
+          dim(x, y - R, x, y - 2 * R, peach) +
+          star(x + 16, y - 17, 'R', mint, 15) +
+          star(x + 31, y - 61, 'h = R', peach, 14) +
+          (i ? dim(x - 11, y - 2 * R, x - 11, y, ice) + star(x - 28, y - R, '2R', ice, 15) : '') +
+          (i === 2
+            ? pieces(244, 86, 1, 16, 'azure') +
+              pieces(304, 86, 2, 16, 'ochre') +
+              star(244, 139, 'R', ice, 15) +
+              star(305, 139, '2R', sun, 15) +
+              star(274, 173, '三次方  1 ∶ 8', peach, 14)
+            : star(278, 69, '周期 T', ice, 16) +
+              star(278, 109, i ? '质量 ∝ r³' : '求平均密度', mint, 15) +
+              star(278, 150, i ? '体积 ∝ R³' : '再检查误差', peach, 15)) +
+          star(
+            180,
+            233,
+            ['星球半径和离地高度相同', '计算质量与体积用到的半径不同', '误取中心距，会把质量算小'][i],
+            ivory,
+            14
+          )
+        )
+      },
+      [
+        [
+          '两种半径',
+          String.raw`由 $r=2R$ 和 $GM/r^2=4\pi^2r/T^2$ 得 $M=4\pi^2(2R)^3/(GT^2)$。除以 $4\pi R^3/3$，得 $\rho=24\pi/(GT^2)$。`,
+        ],
+        [
+          '错量一半',
+          String.raw`若把高度当成轨道半径，半径就从 $2R$ 误取为 $R$。质量估计只剩真值的 $(1/2)^3=1/8$，行星体积不变，密度也只剩真值的 $1/8$。方块展示立方关系。`,
+        ],
+      ],
+      248
+    )
+    workFigure(
+      'P07-1_4',
+      '甲乙两星平均密度相同，甲的半径为乙的三倍，各自圆轨道高度等于行星半径',
+      (i) => {
+        const y = 110
+        return (
+          sky(360, 240) +
+          rep(2, (j) => {
+            const x = j ? 280 : 108,
+              R = j ? 15 : 45,
+              c = j ? peach : mint
+            return (
+              o(x, y, 2 * R, 'none', c, 1.6) +
+              world(x, y, R, j + 1) +
+              dot(x, y, 2.3, white) +
+              transit(x + 2 * R, y, 0.53, -90) +
+              (!i
+                ? dim(x, y, x + R, y, c) + dim(x + R, y, x + 2 * R, y, ice)
+                : i === 1
+                  ? dim(x, y, x + 2 * R, y, ice)
+                  : arrow(x + 2 * R, y - 13, x + 2 * R, y - 13 - 1.4 * R, c, 2.6)) +
+              star(x, y + 23, j ? '乙' : '甲', ivory, 14) +
+              star(
+                x,
+                i === 1 ? y + 45 : 190,
+                i === 2 ? (j ? 'v' : '3v') : i === 1 ? (j ? '质量 M' : '质量 27M') : j ? '半径 R' : '半径 3R',
+                c,
+                15
+              )
+            )
+          }) +
+          star(
+            180,
+            227,
+            [
+              '按同一比例画出中心距与行星半径',
+              '中心距之比 3 ∶ 1，质量之比 27 ∶ 1',
+              '同样的周期，周长越大速率越大',
+            ][i],
+            ivory,
+            14
+          )
+        )
+      },
+      [
+        [
+          '比较质量',
+          String.raw`密度相同，由 $M=\rho\cdot4\pi R^3/3$ 得质量比为 $27:1$。两个轨道半径各是对应行星半径的两倍，故轨道半径比为 $3:1$。`,
+        ],
+        [
+          '比较周期和速率',
+          String.raw`$T^2=4\pi^2r^3/(GM)$。半径的三次方与质量同比变化，周期比为 $1:1$。再由 $v=2\pi r/T$ 得速率比为 $3:1$。`,
+        ],
+      ],
+      240
+    )
+  }
+
+  {
+    function coastArc(x, y, near, far, col, half = 0) {
+      const a = (far + near) / 2,
+        b = Math.sqrt(near * far),
+        mid = x + near - a
+      return curve(
+        (z) => [mid + a * Math.cos(z), y - b * Math.sin(z)],
+        half * Math.PI,
+        (half + 1) * Math.PI,
+        col,
+        half ? 1.55 : 2.5,
+        96,
+        half ? '4 4' : 'none'
+      )
+    }
+    fieldFigure(
+      'P07-2',
+      '轨道升高，两次短点火和中间的滑行各改变什么',
+      String.raw`卫星沿半径为 $r$ 的内圆飞行，目标圆轨道半径为 $3r$。两圈都从星球中心量起。右侧的速率条以初始速率为一个单位。`,
+      (i) => {
+        const x = 124,
+          y = 119,
+          R = 32,
+          A = x + R,
+          B = x - 3 * R
+        const speed = [1, Math.sqrt(1.5), Math.sqrt(1.5) / 3, 1 / Math.sqrt(3)]
+        const bars = (z, value, name, c) =>
+          star(284, z, name, c, 14) + r(235, z + 11, 99, 8, '#1a4656') + r(235, z + 11, value * 80, 8, c)
+        const u = i < 2 ? A : B,
+          k = i < 2 ? -1 : 1
+        return (
+          sky(360, 256) +
+          o(x, y, R, 'none', '#71a6b5', 1.7) +
+          o(x, y, 3 * R, 'none', '#71a6b5', 1.7) +
+          world(x, y, 17, 1) +
+          dot(x, y, 2, white) +
+          (i
+            ? coastArc(x, y, R, 3 * R, peach) +
+              (i !== 3 ? coastArc(x, y, R, 3 * R, peach, 1) : arc(x, y, 3 * R, 0, 360, mint, 2.7))
+            : '') +
+          dot(A, y, 3, peach) +
+          dot(B, y, 3, mint) +
+          star(A + 17, y + 7, 'A', peach, 15) +
+          star(B + 18, y + 6, 'B', mint, 15) +
+          transit(u, y, 0.57, k * 90) +
+          arrow(u, y + k * 15, u, y + k * (15 + 46 * speed[i]), sun, 2.9) +
+          bars(42, 1, '内圆速率', ice) +
+          bars(93, speed[i], ['从 A 出发', 'A 点火后', '刚到 B', 'B 点火后'][i], sun) +
+          bars(144, speed[3], '外圆速率', mint) +
+          star(284, 199, '速率比较', light, 14) +
+          star(
+            180,
+            241,
+            ['从内圆向外圆转移', '沿切线加速，进入转移椭圆', '向外飞行，引力做负功', '在 B 再加速，进入外圆'][
+              i
+            ],
+            ivory,
+            15
+          )
+        )
+      },
+      [
+        [
+          '原圆',
+          String.raw`$v_0=\sqrt{GM/r}$，目标圆轨道需要 $v_0/\sqrt3$。两条圆轨道没有交点，不能直接从一条跳到另一条。`,
+        ],
+        [
+          '第一次点火',
+          String.raw`在 A 点向前加速，低于逃逸速度。位置几乎不动，引力来不及改变，卫星开始偏离原圆，进入以 A 为近心点的椭圆。`,
+        ],
+        [
+          '关机滑行',
+          String.raw`沿橙色实线飞向 B，速度逐渐减小。到达 B 时速率还低于外圆所需速率。若不点火，卫星会顺着橙色虚线回到低处。`,
+        ],
+        [
+          '第二次点火',
+          String.raw`在 B 再次沿运动方向补速，达到当地圆周速率。两次点火都使速率增加，但中间的下降量更大，所以最后的速率比出发时小。`,
+        ],
+      ],
+      256
+    )
+    workFigure(
+      'P07-2_0',
+      '一颗卫星要始终保持在同一地面点的正上方',
+      (i) => {
+        const x = 114,
+          y = 112,
+          R = 46
+        const ground = (deg, c) => o(...xy(x, y, R, deg), 4, c, ink, 1.3)
+        const link = (deg) =>
+          l(x, y, ...xy(x, y, 91, deg), sun, 2) +
+          ground(deg, sun) +
+          transit(...xy(x, y, 91, deg), 0.69, deg - 90)
+        return (
+          sky(360, 241) +
+          (i === 1
+            ? world(x, y, R, 2) +
+              l(x, y - 77, x, y + 77, ice, 1.6) +
+              arrow(x, y - 61, x, y - 84, ice, 1.9) +
+              star(x + 20, y - 72, '北', ivory, 14) +
+              l(17, y, 211, y, peach, 2.1) +
+              l(...xy(x, y, 92, 145), ...xy(x, y, 92, -35), mint, 2.3) +
+              ground(0, peach) +
+              transit(...xy(x, y, 92, -35), 0.69, -125) +
+              star(282, 63, '赤道平面', peach, 15) +
+              star(282, 96, '倾斜轨道', mint, 15) +
+              star(282, 128, '会离开赤道', ivory, 14) +
+              star(282, 157, '侧面观察', ice, 14)
+            : (i === 2 ? o(x, y, 91, 'none', '#6195a2', 1.6) : '') +
+              world(x, y, R, 2) +
+              link(i === 2 ? -90 : 0) +
+              (i === 2
+                ? dash(x, y, x + 91, y, light) +
+                  ground(0, light) +
+                  dot(x + 91, y, 3.5, light) +
+                  arcArrow(x, y, 91, -4, -78, mint, 2.7) +
+                  arcArrow(x, y, R, -8, -81, peach, 2.7) +
+                  star(282, 58, '从北极上空看', ivory, 14) +
+                  star(282, 96, '卫星转 90°', mint, 14) +
+                  star(282, 131, '地面转 90°', peach, 14) +
+                  star(282, 167, '同向同步', sun, 15)
+                : p('M211 92L231 65H250', ice, 1.6) +
+                  p('M160 105L184 55H203', sun, 1.6) +
+                  p('M114 117L159 155H209', ivory, 1.6) +
+                  star(281, 70, '卫星', ice, 15) +
+                  star(229, 60, '地面站', sun, 15) +
+                  star(236, 160, '地心', ivory, 15)) +
+              dot(x, y, 3.3, white)) +
+          star(
+            180,
+            226,
+            ['要求三点始终在同一条射线上', '侧视示意，轨道平面须通过地心', '赤道上空，同向同角速度的圆轨道'][
+              i
+            ],
+            ivory,
+            14
+          )
+        )
+      },
+      [
+        [
+          '检查轨道面',
+          String.raw`在地心引力作用下，轨道平面通过地心。若卫星绕行时纬度改变，它就会偏离地面站的正上方。能始终保持固定纬度的圆轨道在赤道平面内。`,
+        ],
+        [
+          '检查转角',
+          String.raw`还要与地球自转同向，时时具有相同的角速度。赤道平面内的同向同步圆轨道满足条件。轨道若倾斜，即使周期相同，星下点的纬度也会变化。`,
+        ],
+      ],
+      241
+    )
+    workFigure(
+      'P07-2_1',
+      '同一星球外两条圆轨道的半径之比为四比一',
+      (i) => {
+        const x = 114,
+          y = 113,
+          R = 23
+        const coefficient = (j) => (j ? 4 : 1)
+        return (
+          sky(360, 241) +
+          world(x, y, 11, 3) +
+          rep(2, (j) => {
+            const k = coefficient(j),
+              u = x + k * R,
+              c = j ? peach : mint
+            return (
+              o(x, y, k * R, 'none', '#7fb0bd', 1.7) +
+              (i === 2
+                ? arc(x, y, k * R, 0, j ? -45 : -360, c, 3) +
+                  dot(u, y, 3.6, c) +
+                  transit(...xy(x, y, k * R, j ? -45 : 0), 0.55, j ? -135 : -90)
+                : transit(u, y, 0.55, -90) +
+                  (i
+                    ? arrow(u, y - 15, u, y - 15 - 40 / Math.sqrt(k), c, 2.7)
+                    : dim(x, y + 16 + 24 * j, u, y + 16 + 24 * j, c) +
+                      star((x + u) / 2, y + 34 + 24 * j, j ? '4r' : 'r', c, 15)))
+            )
+          }) +
+          star(282, 60, '内圆', mint, 15) +
+          star(282, 87, ['半径 r', '速率 v', '已走一圈'][i], mint, 15) +
+          star(282, 130, '外圆', peach, 15) +
+          star(282, 157, ['半径 4r', '速率 v / 2', '只转 45°'][i], peach, 15) +
+          star(
+            179,
+            227,
+            ['都在同一中心天体的引力场中', '外圆周长增至四倍，速率减半', '外圆周期为内圆的八倍'][i],
+            ivory,
+            14
+          )
+        )
+      },
+      [
+        ['比较速率', String.raw`由 $v=\sqrt{GM/r}$ 知，轨道半径变为 $4$ 倍，速率变为原来的一半。`],
+        [
+          '比较周期',
+          String.raw`外圆要多走路程，周长为内圆的 $4$ 倍。用 $T=2\pi r/v$，周期比为 $4/(1/2)=8$。也可由 $T^2\propto r^3$ 求出。`,
+        ],
+      ],
+      241
+    )
+    workFigure(
+      'P07-2_2',
+      '在 A 点沿圆轨道的切线瞬时加速，关机后进入以 A 为近地点的椭圆',
+      (i) => {
+        const y = 110,
+          R = 78
+        if (!i)
+          return (
+            sky(360, 232) +
+            world(152, y, 31, 3) +
+            o(152, y, R, 'none', ice, 1.8) +
+            coastArc(152, y, R, 1.65 * R, peach) +
+            coastArc(152, y, R, 1.65 * R, peach, 1) +
+            transit(152 + R, y, 0.77, -90) +
+            arrow(152 + R, y - 18, 152 + R, y - 70, sun, 2.7) +
+            star(253, y + 6, 'A', sun, 16) +
+            star(301, 78, '原圆', ice, 15) +
+            star(301, 111, '转移椭圆', peach, 15) +
+            star(301, 146, '切向点火', sun, 15) +
+            star(180, 218, '只比较 A 附近点火前后两瞬间', ivory, 14)
+          )
+        return (
+          sky(360, 232) +
+          rep(2, (j) => {
+            const x = 75 + 177 * j,
+              R = 51,
+              u = x + R
+            return (
+              world(x, y, 21, 3) +
+              o(x, y, R, 'none', '#82bac5', 1.65) +
+              (j ? coastArc(x, y, R, 1.65 * R, peach) : '') +
+              transit(u, y, 0.56, -90) +
+              star(u + 18, y + 5, 'A', sun, 15) +
+              dim(x, y + 22, u, y + 22, white) +
+              star(x + 24, y + 42, 'r', ivory, 15) +
+              (i === 1
+                ? arrow(u, y, u - 31, y, sun, 2.8)
+                : arrow(u, y, u - 31, y, sun, 2.8) +
+                  arrow(u, y - 15, u, y - 15 - 35 * (j ? Math.sqrt(3.3 / 2.65) : 1), mint, 2.7)) +
+              star(x + 10, 29, j ? '刚关机' : '点火前', ivory, 15) +
+              star(
+                x + 10,
+                188,
+                i === 1 ? '引力加速度' : j ? '速率增大' : '原圆速率',
+                i === 1 ? sun : mint,
+                14
+              )
+            )
+          }) +
+          star(180, 218, i === 1 ? '位置几乎不变，黄色箭头等长' : '按切向点火，绿色速度箭头变长', ivory, 14)
+        )
+      },
+      [
+        [
+          '同一点看引力',
+          String.raw`两瞬间中心距 $r$ 相同。卫星在这两瞬间都只受万有引力，故引力加速度 $GM/r^2$ 大小相同、方向相同。`,
+        ],
+        [
+          '再看速度',
+          String.raw`沿速度方向点火对卫星做正功，速率增大。所比较的是 A 点前后两个瞬间，不能套用两个不同半径的圆轨道速率公式。`,
+        ],
+      ],
+      232
+    )
+    workFigure(
+      'P07-2_3',
+      '原圆半径为 r、周期两小时，点火后近心距 r、远心距 7r',
+      (i) => {
+        const x = 236,
+          y = 113,
+          R = 28,
+          A = x + R,
+          B = x - 7 * R,
+          a = 4 * R,
+          mid = x - 3 * R
+        const half = (flag) =>
+          f(`M${B} ${y}a${a} ${R * Math.sqrt(7)} 0 0 ${flag} ${2 * a} 0Z`, flag ? '#70432b' : '#194a56')
+        return (
+          sky(360, 236) +
+          (i === 2 ? half(0) + half(1) : '') +
+          o(x, y, R, 'none', '#8fbecd', 1.65) +
+          coastArc(x, y, R, 7 * R, peach) +
+          coastArc(x, y, R, 7 * R, peach, 1) +
+          world(x, y, 14, 1) +
+          dot(B, y, 3, white) +
+          transit(A, y, 0.63, -90) +
+          star(A + 38, y + 4, '近心点', ice, 14) +
+          star(B + 1, y - 13, '远心点', ice, 14) +
+          (i < 2
+            ? dim(B, y, x, y, peach) +
+              dim(x, y, A, y, mint) +
+              star((B + x) / 2, y + 22, '7r', peach, 15) +
+              star((x + A) / 2 + 1, y + 19, 'r', mint, 16) +
+              (i
+                ? dot(mid, y, 4, sun) +
+                  dim(mid, y - 18, A, y - 18, sun) +
+                  star((mid + A) / 2, y - 32, 'a = 4r', sun, 15)
+                : '')
+            : l(B, y, A, y, ice, 1.7) +
+              star(mid, y - 34, '8 h', peach, 16) +
+              star(mid, y + 41, '8 h', mint, 16)) +
+          star(302, 56, '原圆 2 h', mint, 15) +
+          star(
+            180,
+            222,
+            ['上方实线为飞行路径', '长轴为 8r，周期公式使用半长轴', '两半面积相等，各用半个周期'][i],
+            ivory,
+            14
+          )
+        )
+      },
+      [
+        [
+          '取半长轴',
+          String.raw`椭圆长轴的两端是近心点和远心点。焦点到这两点的距离之和为 $r+7r=8r$，半长轴 $a=4r$。`,
+        ],
+        [
+          '完整周期折半',
+          String.raw`开普勒第三定律给出 $T_{\text{椭}}=2\times4^{3/2}\,\mathrm h=16\,\mathrm h$。两半椭圆面积相同，按开普勒第二定律，飞行时间相同。首次到远心点用 $8\,\mathrm h$。`,
+        ],
+      ],
+      236
+    )
+    workFigure(
+      'P07-2_4',
+      '同平面同向绕地球的两颗卫星，周期四小时和六小时，起始从地心看同向',
+      (i) => {
+        const x = 118,
+          y = 112,
+          R = 71
+        return (
+          sky(360, 239) +
+          world(x, y, 35, 2) +
+          dot(x, y, 3, white) +
+          rep(2, (j) => {
+            const k = R * (j ? 1.5 ** (2 / 3) : 1),
+              c = j ? peach : mint
+            const deg = i === 1 ? (j ? -60 : -90) : 0
+            return (
+              o(x, y, k, 'none', '#83aebd', 1.6) +
+              (!i || i === 2
+                ? l(x, y, x + k, y, c, 1.7) + arcArrow(x, y, k, -14, i === 2 ? -335 : -42, c, 2.6)
+                : arcArrow(x, y, k, -1, deg + 10, c, 2.6) + l(x, y, ...xy(x, y, k, deg), c, 1.8)) +
+              (i === 2
+                ? rep(j ? 2 : 3, (a) => o(257 + 25 * a + (j ? 12.5 : 0), 101 + 77 * j, 7, 'none', c, 2.2))
+                : '') +
+              star(282, 55 + 77 * j, j ? '外圈 6 h' : '内圈 4 h', c, 15) +
+              star(
+                282,
+                81 + 77 * j,
+                i === 0
+                  ? '初始对齐'
+                  : i === 1
+                    ? j
+                      ? '转过 60°'
+                      : '转过 90°'
+                    : j
+                      ? '走完 2 圈'
+                      : '走完 3 圈',
+                c,
+                14
+              )
+            )
+          }) +
+          rep(2, (j) => {
+            const k = R * (j ? 1.5 ** (2 / 3) : 1),
+              deg = i === 1 ? (j ? -60 : -90) : 0
+            return transit(...xy(x, y, k, deg), 0.49, deg - 90)
+          }) +
+          (i === 1 ? arc(x, y, 48, -90, -60, sun, 2.7) + star(158, 68, '30°', sun, 14) : '') +
+          star(
+            180,
+            226,
+            [
+              '从地心向外看，两星在同一条射线上',
+              '经过一小时，内圈多转三十度',
+              '内圈多追一整圈，两星再次同向',
+            ][i],
+            ivory,
+            14
+          )
+        )
+      },
+      [
+        [
+          '一小时后',
+          String.raw`内圈每小时转过 $360^\circ/4=90^\circ$，外圈每小时转过 $60^\circ$。从地心看，两星的夹角先以每小时 $30^\circ$ 增大。`,
+        ],
+        [
+          '相差一整圈',
+          String.raw`首次再次同向，内星需多转一整圈。$\Delta t=360^\circ/(30^\circ/\mathrm h)=12\,\mathrm h$。只多转半圈时，地球位于两星之间。`,
+        ],
+      ],
+      239
     )
   }
 })()

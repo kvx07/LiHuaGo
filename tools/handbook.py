@@ -251,11 +251,24 @@ def run(browser, url):
     print('PASS 14 layouts and independent, assisted, missed and early recalls through day 85',flush=True)
     pg.set_viewport_size({'width':1120,'height':800})
     js("""()=>{
-      $('app').innerHTML=guideLeaves.map(l=>'<div class="guide-sketch">'+guideIllustration(l)+'</div>').join('')
       const test=document.createElement('style')
       test.textContent='.guide-sketch .island-fig{width:700px;max-width:none}'
       document.head.append(test)
-      for(const svg of document.querySelectorAll('.guide-sketch .island-fig svg'))pairQA.fig(svg)
+      // Glyph metrics can change at zoom. Include the explanation-only layer,
+      // which never appears on an unsubmitted reading or worksheet.
+      for(let i=0;i<guideLeaves.length;i+=32){
+        const stack=guideLeaves.slice(i,i+32).flatMap(l=>{
+          const views=[[l.id,guideIllustration(l)]]
+          if(guideSolutions[l.id])views.push([l.id+' answer',pixelFigures.transform(guideSolutions[l.id]())])
+          return views
+        })
+        $('app').innerHTML=stack.map(([id,html])=>'<div class="guide-sketch">'+html+'</div>').join('')
+        const frames=document.querySelectorAll('.guide-sketch .island-fig svg[role=img]')
+        if(frames.length!==stack.length)throw Error('Missing figure near '+stack[0][0])
+        frames.forEach((svg,j)=>{
+          try{pairQA.fig(svg)}catch(err){throw Error(stack[j][0]+' '+err.message)}
+        })
+      }
       test.remove()
     }""")
     for sub in ['P','C']:

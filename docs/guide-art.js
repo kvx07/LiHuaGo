@@ -26,31 +26,6 @@ function guideFrame(l) {
   return raw ? `<div class="guide-sketch">${figureFrame(raw, '放大题图并标注')}</div>` : ''
 }
 ;(() => {
-  const {
-    pic,
-    lab,
-    t,
-    l,
-    b,
-    p,
-    g,
-    rep,
-    o,
-    cup,
-    compare,
-    arrow,
-    ink,
-    teal,
-    rust,
-    sky,
-    pale,
-    gray,
-    blue,
-    white,
-    warm,
-    grid,
-    dim,
-  } = plateKit
   guideSteps(
     'PB113b',
     '速度随时间从 −2 m/s 均匀增至 2 m/s',
@@ -102,26 +77,6 @@ function guideFrame(l) {
       )
     },
     170
-  )
-  guideDrawing(
-    'PS112c',
-    '同质量球，左球以每秒 4 米接近静止的右球，寻求可行分离速度',
-    () =>
-      rep(2, (i) => l(22, 57 + i * 65, 338, 57 + i * 65, gray, 1)) +
-      rep(
-        4,
-        (i) =>
-          o(i % 2 ? 225 : 131, i < 2 ? 40 : 105, 16, i % 2 ? warm : pale, i % 2 ? rust : teal) +
-          t(i % 2 ? 225 : 131, i < 2 ? 45 : 110, 'm', ink, 14)
-      ) +
-      t(46, 45, '碰前') +
-      t(46, 110, '碰后') +
-      arrow(150, 40, 198, 40) +
-      t(175, 28, '4 m/s', teal, 13) +
-      t(279, 45, '静止', rust) +
-      t(96, 110, 'v₁？', teal) +
-      t(267, 110, 'v₂？', rust),
-    138
   )
 })()
 // A shared drawing vocabulary keeps line widths and label sizes consistent

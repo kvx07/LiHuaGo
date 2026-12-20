@@ -3436,6 +3436,7 @@
     F: 'jade',
     Cl: 'jade',
     S: 'ochre',
+    Si: 'iris',
   }
   function bead(x, y, type, rad = type === 'H' ? 11 : 15) {
     return group(
@@ -4816,6 +4817,1633 @@
         ],
       ],
       256
+    )
+  }
+
+  // Common projection, so a vertex, edge centre or face centre remains
+  // individually selectable in the drawing pad, including the blind view.
+  const fcc = ['azure', null, 'azure'],
+    bcc = ['azure', null, null, 'azure']
+  const rockSalt = ['azure', 'ochre', 'azure', 'ochre']
+  function unitCell(cx, cy, side, types = [], features = {}) {
+    const { axis = '', under, over, scale = 0.075, filter = false } = features
+    const x = cx - side * 0.705,
+      y = cy + side * 0.635
+    const view = inkCrystal.layout(x, y, side)
+    const cell =
+      view.rack +
+      (under?.(view) || '') +
+      view.atoms(types, { radius: side * scale, hide: filter }) +
+      (over?.(view) || '')
+    return (
+      group(cell, 'data-crystal="cell" data-side="' + side + '"') +
+      (axis ? dim(x, y + 16, x + side, y + 16, gray) + txt(x + side / 2, y + 37, axis, ink, 15) : '')
+    )
+  }
+  const speciesKey = (x, y, name, c) => inkCrystal.key(x, y, name, c, 15)
+  const crystalMark = (x, y, sym, c, rad = 16) =>
+    ball(x, y, rad, c) + label(x, y + 5, sym, ink, sym.length > 3 ? 14 : 15)
+  function vacancy(x, y, rad = 12) {
+    const w = rad * 0.45
+    return (
+      o(x, y, rad, ivory, gray, 1.8) +
+      l(x - w, y - w, x + w, y + w, gray, 1.9) +
+      l(x - w, y + w, x + w, y - w, gray, 1.9)
+    )
+  }
+
+  {
+    function molecule(x, y, angle, highlight = false) {
+      const pair = [xy(x, y, 21, angle), xy(x, y, 21, angle + 180)]
+      return group(
+        rep(2, (j) => strand([x, y], pair[j], 2, highlight ? 'all' : '')) +
+          ball(x, y, 7, 'slate') +
+          rep(2, (j) => ball(...pair[j], 7, 'clay')),
+        'data-molecule="CO2"'
+      )
+    }
+    function sublimation(i) {
+      const vapor = [
+        [226, 64, 25],
+        [316, 78, 115],
+        [222, 164, 80],
+        [312, 165, -22],
+      ]
+      return (
+        txt(80, 25, '干冰') +
+        txt(272, 25, '升华后的气体') +
+        lightTable(7, 43, 143, 144) +
+        rep(4, (k) => molecule(54 + (k % 2) * 48, 93 + (k >> 1) * 45, k % 2 ? -42 : 42, i === 1)) +
+        arrow(156, 116, 196, 116, pine, 2.5, 9) +
+        (i ? rep(4, (j) => molecule(...vapor[j], i === 1)) : txt(269, 119, '？', edge, 24)) +
+        speciesKey(55, 216, '碳', 'slate') +
+        speciesKey(121, 216, '氧', 'clay') +
+        txt(
+          255,
+          216,
+          i === 2 ? '分子之间相互远离' : i === 1 ? 'C=O 键仍在' : '干冰升华',
+          i ? brick : edge,
+          14
+        ) +
+        txt(180, 246, i === 2 ? '主要克服 CO₂ 分子间的作用' : '局部示意，球的颜色只区分原子种类', pine, 14)
+      )
+    }
+    workFigure(
+      'C15-1_0',
+      '干冰升华。考察相变时主要克服的作用。',
+      sublimation,
+      [
+        [
+          '认出粒子',
+          tex`干冰由一个个 $\ce{CO2}$ 分子组成。升华后气体中仍是 $\ce{CO2}$，每个分子内的 $\ce{C=O}$ 共价键保留。`,
+        ],
+        ['看相变', '固态时分子规则排列，气态时分子之间的平均距离增大。发生这一变化主要克服分子间作用力。'],
+      ],
+      260
+    )
+
+    function saltDrift(i) {
+      if (!i)
+        return (
+          txt(180, 24, '待检物质与导电条件') +
+          rep(4, (j) => badge(54 + j * 84, 80, ['NaCl', 'Cu', 'SiO₂', '蔗糖'][j], '', 'slate', 75, 55)) +
+          strip(
+            19,
+            128,
+            322,
+            [
+              ['固态', '熔融态'],
+              ['几乎不导电', '靠离子移动导电'],
+            ],
+            [132, 190],
+            () => false,
+            33
+          ) +
+          txt(180, 226, '两项条件须同时满足', edge)
+        )
+      if (i === 1)
+        return (
+          txt(180, 25, '先排除不符合条件的物质') +
+          strip(
+            15,
+            46,
+            330,
+            [
+              ['物质', '依据'],
+              ['Cu', '固态已能靠电子导电'],
+              ['SiO₂', '共价网络晶体'],
+              ['蔗糖', '分子晶体，加热易分解'],
+              ['NaCl', '再考察离子的运动'],
+            ],
+            [91, 239],
+            (r) => r === 4,
+            30
+          ) +
+          txt(180, 228, '要同时检查微粒种类和能否长距离移动', edge, 14)
+        )
+      return (
+        rep(2, (j) => {
+          const x = 90 + j * 180
+          return (
+            txt(x, 25, j ? '熔融 NaCl' : '固态 NaCl') +
+            lightTable(x - 81, 41, 162, 139) +
+            rep(6, (k) => {
+              const plus = j ? [1, 2, 3].includes(k) : k % 2 === 0
+              const u = x - 45 + (k % 3) * 45 + (j ? [0, -6, 3, 6, -1, 3][k] : 0)
+              const v = 76 + Math.floor(k / 3) * 54 + (j ? [0, -4, 5, -3, 6, 1][k] : 0)
+              return (
+                crystalMark(u, v, plus ? '＋' : '−', plus ? 'ochre' : 'azure', 14) +
+                (j
+                  ? arrow(
+                      u + (plus ? -14 : 14),
+                      v + 21,
+                      u + (plus ? 14 : -14),
+                      v + 21,
+                      plus ? brick : blue,
+                      2.3,
+                      8
+                    )
+                  : '')
+              )
+            }) +
+            txt(x, 205, j ? '两种离子都能迁移' : '离子在格点附近', pine, 14)
+          )
+        }) + txt(180, 235, '＋ 表示 Na⁺，− 表示 Cl⁻，设电场向右', edge, 14)
+      )
+    }
+    workFigure(
+      'C15-1_1',
+      '从氯化钠、铜、二氧化硅和蔗糖中，选出符合两种物态下导电特征的纯净物。',
+      saltDrift,
+      [
+        [
+          '排除三种',
+          '固态铜中已有可移动的电子。二氧化硅是共价网络晶体，蔗糖是分子晶体，都不符合题中的典型熔融盐导电模型。',
+        ],
+        [
+          '比较物态',
+          tex`固态氯化钠中的离子在固定位置附近振动，难以长距离移动。熔融后 $\ce{Na+}$、$\ce{Cl-}$ 可在电场中向相反方向漂移，都能传导电流。`,
+        ],
+      ],
+      250
+    )
+
+    workFigure(
+      'C15-1_2',
+      '氧化镁与氯化钠均为岩盐型晶体，氧化镁中相邻异号离子间距较小。',
+      (i) => {
+        return (
+          rep(2, (j) => {
+            const x = 89 + 182 * j,
+              d = j ? 55 : 42
+            return (
+              txt(x, 23, j ? 'NaCl' : 'MgO') +
+              group(
+                rep(6, (k) => {
+                  const plus = k % 2 === 0
+                  const sym = i ? (j ? (plus ? 'Na⁺' : 'Cl⁻') : plus ? 'Mg²⁺' : 'O²⁻') : plus ? '＋' : '−'
+                  const u = x + ((k % 3) - 1) * d,
+                    v = 91 + (k < 3 ? -0.5 : 0.5) * d
+                  return crystalMark(u, v, sym, plus ? 'ochre' : 'azure', i ? 18 : 15)
+                }),
+                'data-separation="' + d + '"'
+              ) +
+              dim(x - d, 155, x, 155, gray, 4) +
+              txt(x - d / 2, 178, j ? '较远' : '较近', edge, 14) +
+              txt(x, 208, i ? '电荷乘积绝对值 ' + (j ? '1' : '4') : '同型晶格', pine, 14)
+            )
+          }) +
+          split(180, 12, 203) +
+          txt(
+            180,
+            241,
+            i === 2
+              ? 'MgO 静电结合更强，晶格能绝对值更大'
+              : i === 1
+                ? '两种距离只画出大小关系'
+                : '示意晶体中的一层，只比较间距大小',
+            i === 2 ? brick : edge,
+            14
+          )
+        )
+      },
+      [
+        [
+          '比较电荷',
+          tex`$\ce{Mg^2+}$、$\ce{O^2-}$ 的电荷数乘积绝对值为 4，$\ce{Na+}$、$\ce{Cl-}$ 的是 1。两种晶体的结构类型相同，构成离子的电荷并不相同。`,
+        ],
+        [
+          '结合间距',
+          tex`$\ce{MgO}$ 中离子所带电荷数更多，间距又更小，两点都使静电结合更强。因此 $\ce{MgO}$ 的晶格能绝对值更大。`,
+        ],
+      ],
+      256
+    )
+
+    function quartzView(i) {
+      if (i === 2)
+        return (
+          txt(180, 26, '按两端分别统计同一批 Si—O 键') +
+          strip(
+            15,
+            46,
+            330,
+            [
+              ['从哪一端数', '每原子键数', '键数合计'],
+              ['硅', '4', '4 n(Si)'],
+              ['氧', '2', '2 n(O)'],
+            ],
+            [117, 110, 103],
+            (r, c) => r && c === 2,
+            31
+          ) +
+          txt(180, 174, '4 n(Si) ＝ 2 n(O)', pine, 17) +
+          txt(180, 209, 'n(Si) ∶ n(O) ＝ 1 ∶ 2，即 SiO₂', brick)
+        )
+      if (i === 3)
+        return (
+          txt(90, 25, '石英') +
+          txt(270, 25, '干冰') +
+          molecularModel(90, 115, 69, 'Si', ['O', 'O', 'O', 'O']) +
+          molecule(273, 76, 21) +
+          molecule(238, 141, -32) +
+          molecule(310, 146, 66) +
+          split(180, 15, 184) +
+          txt(90, 194, '熔化涉及共价网络', edge, 14) +
+          txt(270, 194, '升华克服分子间作用', edge, 14) +
+          txt(180, 229, '使干冰升华容易得多', pine)
+        )
+      const atoms = [
+        [215, 118, 'Si'],
+        [269, 100, 'O'],
+        [323, 118, 'Si'],
+      ]
+      return (
+        txt(90, 25, '每个 Si 的周围') +
+        txt(270, 25, '每个 O 的周围') +
+        molecularModel(90, 117, 68, 'Si', ['O', 'O', 'O', 'O']) +
+        linked(atoms, [
+          [0, 1],
+          [1, 2],
+        ]) +
+        split(180, 15, 187) +
+        txt(90, 195, i ? '数到 4 个键端' : '连 4 个 O', pine) +
+        txt(270, 195, i ? '数到 2 个键端' : '桥连 2 个 Si', pine) +
+        txt(
+          180,
+          229,
+          i ? '每根键都有一个 Si 端和一个 O 端' : '两图各取一个中心原子，只画其直接邻居',
+          edge,
+          14
+        )
+      )
+    }
+    workFigure(
+      'C15-1_3',
+      '石英中每个硅连接四个氧，每个氧桥连两个硅。求最简式，并与干冰比较相变。',
+      quartzView,
+      [
+        [
+          '数两端',
+          '石英中每一根硅氧键都有一个硅端、一个氧端。任选同一大块晶体，忽略表面，从硅和氧两侧数应得到同一批键。',
+        ],
+        [
+          '约原子比',
+          tex`$4n(\ce{Si})=2n(\ce{O})$，可得 $n(\ce{Si}):n(\ce{O})=1:2$。$\ce{SiO2}$ 在这里表示原子最简比，石英中没有独立的二氧化硅分子。`,
+        ],
+        [
+          '看相变',
+          '石英熔化要破坏部分连续共价网络，干冰升华主要克服分子间作用，因而容易得多。图中只截取石英的局部结构。',
+        ],
+      ],
+      245
+    )
+
+    // Build the honeycomb from regular hexagons, then remove duplicate
+    // shared edges. The circled central vertex must have three neighbours.
+    function carbonLayer(x, y, moving) {
+      const radius = 22,
+        dx = Math.sqrt(3) * radius
+      const centers = [
+        [-1, 0],
+        [0, 0],
+        [1, 0],
+        [-0.5, -1],
+        [0.5, -1],
+      ]
+      const vertices = [],
+        edges = []
+      function assign([x, y]) {
+        const i = vertices.findIndex(([u, v]) => Math.hypot(x - u, y - v) < 0.01)
+        return i < 0 ? vertices.push([x, y]) - 1 : i
+      }
+      for (const [col, row] of centers) {
+        const hex = inkBonds.polygon(x + dx * col, y + 1.5 * radius * row, radius).map(assign)
+        hex.forEach((i, k) => {
+          const j = hex[(k + 1) % 6]
+          if (!edges.some(([a, b]) => a === j && b === i)) edges.push([i, j])
+        })
+      }
+      const center = assign([x, y - radius])
+      const neighbours = edges.filter((pair) => pair.includes(center))
+      const glow = moving
+        ? rep(3, (j) => {
+            const u = x - 36 + j * 36
+            return arrow(u - 12, y - 73, u + 11, y - 73, blue, 2.2, 8)
+          })
+        : ''
+      return group(
+        glow +
+          edges
+            .map((pair) =>
+              l(
+                ...vertices[pair[0]],
+                ...vertices[pair[1]],
+                pair.includes(center) ? brick : edge,
+                pair.includes(center) ? 3.8 : 2.3
+              )
+            )
+            .join('') +
+          vertices.map((a) => ball(...a, 5.9, 'slate')).join('') +
+          o(...vertices[center], 8.7, 'none', brick, 1.7),
+        'data-neighbours="' + neighbours.length + '"'
+      )
+    }
+    workFigure(
+      'C15-1_4',
+      '同为碳单质，石墨沿层面导电性好，金刚石几乎不导电。说明结构原因。',
+      (i) => {
+        if (!i)
+          return (
+            txt(180, 25, '同一种元素　两种晶体') +
+            badge(180, 76, 'C', '碳单质', 'slate', 95, 65) +
+            strip(
+              14,
+              130,
+              332,
+              [
+                ['样品', '测量条件', '导电性'],
+                ['石墨', '沿层面', '好'],
+                ['金刚石', '通常条件', '极弱'],
+              ],
+              [105, 124, 103],
+              () => false,
+              31
+            ) +
+            txt(180, 250, '结构如何影响电子的移动？', edge, 14)
+          )
+        return (
+          txt(91, 22, '金刚石') +
+          txt(270, 22, '石墨 · 单层') +
+          molecularModel(90, 125, 68, 'C', ['C', 'C', 'C', 'C']) +
+          carbonLayer(270, 129, i === 2) +
+          split(180, 21, 203) +
+          txt(90, 196, i === 1 ? '每个 C 有 4 个近邻' : '电子主要参与定域键', pine, 14) +
+          txt(270, 196, i === 1 ? '圈内 C 有 3 个近邻' : '有可移动的离域电子', pine, 14) +
+          txt(180, 237, i === 1 ? '只画晶体局部，外围还继续相连' : '蓝箭头示意离域电子沿层面移动', edge, 14)
+        )
+      },
+      [
+        [
+          '比较连接',
+          tex`金刚石中每个碳以四个 $\sigma$ 键构成三维网络。石墨层内每个碳只与三个相邻碳形成 $\sigma$ 键。`,
+        ],
+        [
+          '找载流粒子',
+          tex`石墨中余下的 $p$ 电子参与层内离域，可沿层面移动。金刚石通常缺少可移动电子。石墨层间易滑动和石墨能导电需要分别解释。`,
+        ],
+      ],
+      266
+    )
+  }
+
+  {
+    // For unspecified interior coordinates only a statistical occupancy
+    // bar is shown. A filled segment does not locate a particular atom.
+    function occupiedBar(x, y, width, share, n = 8) {
+      const step = (width - 12) / n
+      return group(
+        panel(x, y, width, 28, 'slate', 4) +
+          crisp(
+            chip(x + 5, y + 5, width - 10, 18, ink) +
+              rep(n, (j) => {
+                const start = x + 6 + j * step
+                const filled = j < n * share
+                return (
+                  r(start, y + 7, step - 1.5, 14, filled ? sun : '#496974') +
+                  r(start, y + 8, step - 2.5, 2, filled ? '#fff5cb' : '#79959a')
+                )
+              })
+          ),
+        'data-occupancy="' + share + '"'
+      )
+    }
+    function doseIcon(cx, cy, part) {
+      const count = part === 8 ? 1 : 3
+      return rep(count, (k) => {
+        const x = cx + 40 * (k - (count - 1) / 2)
+        return (
+          o(x, cy, 16, fog, teal, 1.8) +
+          rep(part, (j) => l(x, cy, ...xy(x, cy, 16, -90 + (360 * j) / part), teal, 1.3))
+        )
+      })
+    }
+    workFigure(
+      'C15-2_0',
+      '立方晶胞的八个顶点和六个面心均由同种原子占满。求每胞平均原子数。',
+      (i) => {
+        return (
+          unitCell(94, 100, 105, fcc, { filter: i === 1 ? 0 : false }) +
+          (i === 0
+            ? speciesKey(199, 49, '同一种原子', 'azure') +
+              txt(264, 89, '8 个顶点', edge) +
+              txt(264, 122, '6 个面心', edge) +
+              txt(264, 157, '均被占满', pine)
+            : doseIcon(265, 50, 8) +
+              txt(265, 91, '8 × 1/8 ＝ 1', pine) +
+              (i === 2
+                ? doseIcon(265, 128, 2) + txt(265, 172, '6 × 1/2 ＝ 3', pine)
+                : txt(265, 151, '面心另计', edge))) +
+          txt(
+            180,
+            209,
+            ['每个晶胞平均含几个原子？', '每个顶点与另外七个晶胞共用', '顶点和面心合计 1 ＋ 3 ＝ 4 个'][i],
+            i === 2 ? brick : edge
+          ) +
+          txt(180, 238, i ? '圆盘分格用来表示分摊的份额' : '小球只标球心位置，未按原子半径绘制', edge, 14)
+        )
+      },
+      [
+        [
+          '合计顶点',
+          tex`每个顶点只给本胞 $\dfrac18$ 个原子。八个顶点合计一个。右侧用八个小扇区拼成一个圆表示这一步。`,
+        ],
+        [
+          '添上面心',
+          tex`每个面心由两个晶胞共用，六个面心共贡献 $6\times\dfrac12=3$ 个原子。每胞平均有 $1+3=4$ 个。`,
+        ],
+      ],
+      253
+    )
+
+    workFigure(
+      'C15-2_1',
+      'A 占据全部顶点，B 在体心，O 占据六个面心。求晶体的最简式。',
+      (i) => {
+        if (i === 2)
+          return (
+            txt(180, 24, '按元素分栏核对') +
+            strip(
+              12,
+              43,
+              336,
+              [
+                ['元素', '位置', '计算', '每胞个数'],
+                ['A', '顶点', '8 × 1/8', '1'],
+                ['B', '体心', '1 × 1', '1'],
+                ['O', '面心', '6 × 1/2', '3'],
+              ],
+              [67, 74, 95, 100],
+              (row, col) => row && col === 3,
+              31
+            ) +
+            txt(180, 199, 'A ∶ B ∶ O ＝ 1 ∶ 1 ∶ 3', pine, 16) +
+            txt(180, 228, '最简式　ABO₃', brick, 17)
+          )
+        return (
+          unitCell(96, 110, 111, ['jade', null, 'clay', 'iris']) +
+          speciesKey(200, 50, i ? 'A　8 × 1/8' : 'A　8 个顶点', 'jade') +
+          speciesKey(200, 95, i ? 'B　1 × 1' : 'B　1 个体心', 'iris') +
+          speciesKey(200, 140, i ? 'O　6 × 1/2' : 'O　6 个面心', 'clay') +
+          txt(180, 220, i ? '每一类位置的共享数不同' : '三种粒子均占满指定的位置', edge)
+        )
+      },
+      [
+        [
+          '分清位置',
+          '一个顶点由八个晶胞共有，一个面心由两个晶胞共有。体心完全在晶胞内部。先给 A、B、O 分别写出计算式。',
+        ],
+        ['按比写式', tex`A、B、O 每胞个数分别为 1、1、3，已是最简整数比，所以写作 $\ce{ABO3}$。`],
+      ],
+      243
+    )
+
+    function xyzCells(i) {
+      if (i === 1)
+        return (
+          rep(2, (j) => {
+            const x = 90 + 180 * j
+            return (
+              txt(x, 23, j ? 'Y　棱心和体心' : 'X　顶点和面心', ink, 15) +
+              unitCell(x, 115, 99, j ? [null, 'ochre', null, 'ochre'] : fcc) +
+              txt(x, 214, j ? '12 ÷ 4 ＋ 1 ＝ 4' : '8 ÷ 8 ＋ 6 ÷ 2 ＝ 4', pine, 14)
+            )
+          }) +
+          split(180, 11, 215) +
+          txt(180, 249, '两幅投影表示同一个晶胞', edge, 14)
+        )
+      if (i === 2)
+        return (
+          txt(180, 23, 'Z　8 个内部位点，平均占有率 25%') +
+          rep(8, (k) => {
+            const cx = 65 + (k % 4) * 77,
+              cy = k < 4 ? 74 : 143
+            return (
+              o(cx, cy, 23, lilac, plum, 1.8) +
+              f('M' + cx + ' ' + cy + 'v-23a23 23 0 0 1 23 23Z', plum) +
+              l(cx - 23, cy, cx + 23, cy, plum, 1.2) +
+              l(cx, cy - 23, cx, cy + 23, plum, 1.2)
+            )
+          }) +
+          txt(180, 204, '8 × 25% ＝ 2', brick, 17) +
+          txt(180, 241, '阴影只表示平均份额，不表示实际空间位置', edge, 14)
+        )
+      if (i === 3)
+        return (
+          txt(180, 24, '由晶胞实际平均数约成最简比') +
+          strip(
+            14,
+            45,
+            332,
+            [
+              ['粒子', 'X', 'Y', 'Z'],
+              ['每胞个数', '4', '4', '2'],
+              ['同除以 2', '2', '2', '1'],
+            ],
+            [119, 71, 71, 71],
+            (row, col) => row === 2 && col,
+            34
+          ) +
+          txt(180, 191, 'X ∶ Y ∶ Z ＝ 2 ∶ 2 ∶ 1', brick, 17) +
+          txt(180, 231, '若算质量，仍应使用 4、4、2', edge)
+        )
+      return (
+        unitCell(96, 109, 112, rockSalt) +
+        speciesKey(200, 55, 'X　顶点、面心', 'azure') +
+        speciesKey(200, 98, 'Y　棱心、体心', 'ochre') +
+        txt(268, 139, 'X、Y 均占满', edge) +
+        txt(180, 216, '另有 8 个 Z 位点，全在内部，未标位置', pine, 14) +
+        txt(180, 244, 'Z 的平均占有率为 25%', edge)
+      )
+    }
+    workFigure(
+      'C15-2_2',
+      'X 置于顶点、面心，Y 置于棱心、体心。内部另有八个占有率为 25% 的 Z 位点。',
+      xyzCells,
+      [
+        [
+          '分看两组',
+          tex`八个顶点合一份，六个面心合三份，共四个 X。十二个棱心合三份，再加一个体心，共四个 Y。`,
+        ],
+        [
+          '计入占有率',
+          tex`八个 Z 位点都在晶胞内部，边界分摊系数都是 1。每个位点贡献的平均数为 $1\times25\%=0.25$，合计两个 Z。`,
+        ],
+        ['约成最简比', tex`先得到 $4:4:2$，再把三项同时除以 2，得到 $2:2:1$。`],
+      ],
+      264
+    )
+
+    function mixedM(i) {
+      if (i < 2)
+        return (
+          unitCell(94, 100, 103, fcc) +
+          speciesKey(194, 32, 'O²⁻　顶点、面心', 'azure') +
+          txt(264, 71, i ? '8 ÷ 8 ＋ 6 ÷ 2 ＝ 4' : '均占满', pine, 14) +
+          txt(264, 114, '8 个内部 M 位', edge) +
+          occupiedBar(196, 129, 138, 3 / 8) +
+          txt(265, 181, i ? '8 × 3/8 ＝ 3' : '占有率 3/8', pine, 15) +
+          txt(180, 217, i ? '平均每胞有 3 个 M 和 4 个 O' : 'M 只有 ＋2 和 ＋3 两种价态', ink) +
+          txt(180, 245, '亮格仅表示占比，内部位点位置未给出', edge, 14)
+        )
+      return (
+        txt(180, 23, 'M₃O₄　按一个晶胞的平均组成计') +
+        rep(4, (j) => crystalMark(75 + j * 70, 69, 'O²⁻', 'azure', 19)) +
+        txt(180, 107, '合计 8 个单位负电荷', blue) +
+        rep(3, (j) =>
+          crystalMark(105 + j * 75, 154, i === 3 && j ? 'M³⁺' : 'M²⁺', i === 3 && j ? 'clay' : 'jade', 19)
+        ) +
+        txt(180, 199, i === 2 ? '若都是 M²⁺，正电荷还少 2 份' : '正电荷数为 2 ＋ 3 ＋ 3 ＝ 8', pine, 15) +
+        txt(180, 240, i === 2 ? '每升高一价可补一份正电荷' : 'M²⁺ ∶ M³⁺ ＝ 1 ∶ 2', brick, 16)
+      )
+    }
+    workFigure(
+      'C15-2_3',
+      '氧离子占满顶点和面心，八个内部金属位的平均占有率是 3/8。金属仅有两种价态。',
+      mixedM,
+      [
+        [
+          '先计数',
+          tex`氧离子每胞四个，金属位没有边界共享，八个位置乘平均占有率得三个金属离子。最简式是 $\ce{M3O4}$。`,
+        ],
+        [
+          '先按低价计',
+          tex`四个 $\ce{O^2-}$ 共带八份负电荷。三个金属离子若全是 $\ce{M^2+}$，只能提供六份正电荷。`,
+        ],
+        [
+          '补足电荷',
+          tex`把两个二价金属离子改为三价，正电荷就能补足。$\ce{M^2+}$ 与 $\ce{M^3+}$ 的个数比为 $1:2$。`,
+        ],
+      ],
+      260
+    )
+
+    workFigure(
+      'C15-2_4',
+      'A 占满顶点，B 占四个面心。内部另有八个等价 C 位点。最简式为 AB₂C₃。',
+      (i) => {
+        if (i === 2)
+          return (
+            txt(180, 24, '一个晶胞对应一份 AB₂C₃') +
+            strip(
+              15,
+              43,
+              330,
+              [
+                ['元素', 'A', 'B', 'C'],
+                ['每胞个数', '1', '2', '3'],
+              ],
+              [120, 70, 70, 70],
+              (r, c) => r && c === 3,
+              32
+            ) +
+            txt(180, 141, '8 个等价内部位点，平均占据 3 个', pine) +
+            occupiedBar(52, 157, 256, 3 / 8) +
+            txt(180, 221, '占有率 ＝ 3 ÷ 8 ＝ 37.5%', brick, 17)
+          )
+        return (
+          unitCell(95, 104, 107, (kind, pos) =>
+            kind === 0 ? 'azure' : kind === 2 && pos[1] === 0.5 ? 'clay' : null
+          ) +
+          speciesKey(201, 43, i ? 'A　8 ÷ 8 ＝ 1' : 'A　8 个顶点', 'azure') +
+          speciesKey(201, 91, i ? 'B　4 ÷ 2 ＝ 2' : 'B　4 个面心', 'clay') +
+          txt(267, 138, '最简式 AB₂C₃', pine) +
+          txt(180, 207, i ? 'A 的个数已是 1，最简式无需放大' : 'B 的四个面心位置仅作示例', edge, 14) +
+          txt(180, 234, '另有 8 个 C 位点，全在胞内，未画出', edge, 14)
+        )
+      },
+      [
+        [
+          '定单元数',
+          tex`A 的八个顶点合计一个。只计 B 实际占据的四个面心，均摊后为两个。与 $\ce{AB2C3}$ 对照，每个晶胞含一个最简式单元。`,
+        ],
+        ['反求占有率', '平均每胞需三个 C。它们分布在八个等价的内部位点上，平均占有率为 3 ÷ 8 ＝ 37.5%。'],
+      ],
+      248
+    )
+  }
+
+  {
+    workFigure(
+      'C15-3_0',
+      '立方晶胞的棱长为 400 pm。求体积，以立方厘米表示。',
+      (i) => {
+        return (
+          unitCell(94, 96, 103, [], { axis: i ? '4.0 × 10⁻⁸ cm' : '400 pm' }) +
+          txt(267, 37, '三个方向等长', edge) +
+          rep(3, (j) => {
+            const y = 75 + j * 35
+            return (
+              crisp(chip(198, y - 16, 140, 24, '#e1f1ec')) +
+              txt(268, y, i ? '4.0 × 10⁻⁸ cm' : '400 pm', i ? pine : ink)
+            )
+          }) +
+          txt(267, 186, i === 2 ? '相乘得到体积' : 'V ＝ ？ cm³', edge, 14) +
+          txt(
+            180,
+            232,
+            ['只给定几何尺寸，省略晶胞内粒子', '1 pm ＝ 10⁻¹⁰ cm', 'V ＝ 64 × 10⁻²⁴ ＝ 6.4 × 10⁻²³ cm³'][i],
+            i === 2 ? brick : edge,
+            15
+          )
+        )
+      },
+      [
+        [
+          '换算边长',
+          tex`$1\ \mathrm{pm}=10^{-12}\ \mathrm m=10^{-10}\ \mathrm{cm}$，所以 $400\ \mathrm{pm}=4.0\times10^{-8}\ \mathrm{cm}$。`,
+        ],
+        [
+          '三次方',
+          tex`$V=a^3=(4.0\times10^{-8})^3\ \mathrm{cm^3}=6.4\times10^{-23}\ \mathrm{cm^3}$。三个长度因子都包含 $10^{-8}$。`,
+        ],
+      ],
+      247
+    )
+
+    function massChip(x, y, n) {
+      return group(
+        panel(x - 85, y - 24, 170, 48, 'slate', 4) +
+          crisp(chip(x - 79, y - 18, 158, 36, '#153644')) +
+          rep(4, (k) =>
+            k < n ? ball(x - 56 + k * 37, y, 13, 'jade') : o(x - 56 + k * 37, y, 11, 'none', '#58737c', 1.7)
+          ),
+        'data-units="' + n + '"'
+      )
+    }
+    workFigure(
+      'C15-3_1',
+      '某单质每个晶胞含四个原子。摩尔质量为 60 g/mol，按每摩尔 6.0 × 10²³ 个原子计算。',
+      (i) => {
+        return (
+          txt(180, 25, '1 mol 原子的质量是 60 g') +
+          massChip(102, 80, i === 1 ? 1 : 4) +
+          txt(273, 86, i === 1 ? '一个原子' : '每胞四个原子') +
+          txt(180, 129, '只记个数，未给出原子在晶胞中的位置', edge, 14) +
+          txt(180, 167, i ? '每个原子　60 ÷ (6.0 × 10²³) g' : '1 mol 含 6.0 × 10²³ 个原子', edge) +
+          txt(
+            180,
+            207,
+            i === 0
+              ? '一个晶胞的质量为 ？ × 10⁻²² g'
+              : i === 1
+                ? '每个原子质量为 1.0 × 10⁻²² g'
+                : '每胞质量为 4.0 × 10⁻²² g',
+            i === 2 ? brick : pine,
+            16
+          )
+        )
+      },
+      [
+        [
+          '先算一个',
+          tex`分摊一摩尔原子的质量，单个原子的质量为 $\dfrac{60}{6.0\times10^{23}}\ \mathrm g=1.0\times10^{-22}\ \mathrm g$。`,
+        ],
+        ['按每胞计', tex`每胞包含四个原子，质量为 $4.0\times10^{-22}\ \mathrm g$，题中只需填系数 4。`],
+      ],
+      224
+    )
+
+    workFigure(
+      'C15-3_2',
+      '某立方晶胞边长 0.50 nm，含四个化学式单元。摩尔质量为 75 g/mol。',
+      (i) => {
+        const V = i > 1
+        return (
+          unitCell(90, 90, 99, [], { axis: V ? '5.0 × 10⁻⁸ cm' : '0.50 nm' }) +
+          txt(267, 37, '每胞 4 个单元') +
+          txt(267, 69, 'M ＝ 75 g/mol') +
+          txt(267, 107, i ? 'm ＝ 5 × 10⁻²² g' : 'm ＝ ？ g', i ? pine : edge, 14) +
+          l(190, 125, 343, 125, gray, 1.4) +
+          txt(267, 154, V ? 'V ＝ 1.25 × 10⁻²² cm³' : 'V ＝ ？ cm³', V ? pine : edge, 14) +
+          txt(
+            180,
+            216,
+            i === 3 ? 'ρ ＝ 5 ÷ 1.25 ＝ 4 g/cm³' : '每摩尔含 6.0 × 10²³ 个化学式单元',
+            i === 3 ? brick : pine,
+            15
+          ) +
+          txt(180, 244, '图中只画晶胞边界，未给出具体占位', edge, 14)
+        )
+      },
+      [
+        [
+          '算质量',
+          tex`$m=\dfrac{4\times75}{6.0\times10^{23}}\ \mathrm g=5.0\times10^{-22}\ \mathrm g$。4 是每个晶胞里的化学式单元数。`,
+        ],
+        [
+          '算体积',
+          tex`$0.50\ \mathrm{nm}=5.0\times10^{-8}\ \mathrm{cm}$。将系数与十次幂一起立方，得 $V=1.25\times10^{-22}\ \mathrm{cm^3}$。`,
+        ],
+        [
+          '取比值',
+          tex`质量与体积都对应同一个晶胞，$\rho=\dfrac{m}{V}=\dfrac{5.0}{1.25}\ \mathrm{g/cm^3}=4.0\ \mathrm{g/cm^3}$。`,
+        ],
+      ],
+      259
+    )
+
+    // A count board for equivalent sites, independent of actual positions.
+    // A cross is vacant; every visible coloured ball is one metal ion.
+    function vacancyCount(x, y, n, oxidised, missing) {
+      const dx = 31
+      return rep(n, (k) => {
+        const u = x + dx * (k % 10),
+          v = y + 41 * Math.floor(k / 10)
+        const open = k >= n - missing,
+          high = k < oxidised
+        return group(
+          open ? vacancy(u, v, 12) : crystalMark(u, v, high ? '3+' : '2+', high ? 'clay' : 'jade', 13),
+          'data-metal-valence="' + (open ? 0 : high ? 3 : 2) + '"'
+        )
+      })
+    }
+    function loss(i) {
+      if (i < 2)
+        return (
+          txt(180, 24, i ? 'MO　以 1 mol 氧原子为基准' : 'MO　理想晶体和样品的比较') +
+          strip(
+            14,
+            47,
+            332,
+            [
+              ['晶体', '相对密度', '质量 / g'],
+              ['理想', '100%', i ? '64 ＋ 16 ＝ 80' : '？'],
+              ['实测', '96%', i ? '80 × 0.96 ＝ 76.8' : '？'],
+            ],
+            [77, 92, 163],
+            (row, col) => i && row === 2 && col === 2,
+            33
+          ) +
+          txt(180, 183, '只有金属位出现空缺，晶胞体积不变', edge, 14) +
+          txt(
+            180,
+            221,
+            i ? '少了 3.2 g 的 M，对应 0.05 mol 空位' : 'M、O 的摩尔质量分别为 64、16 g/mol',
+            i ? brick : pine,
+            14
+          )
+        )
+      return (
+        txt(180, 24, '按 20 个氧离子与 20 个金属位统计') +
+        txt(180, 57, '20 个 O²⁻　合计 40 个单位负电荷', blue) +
+        vacancyCount(40, 97, 20, i === 3 ? 2 : 0, 1) +
+        txt(
+          180,
+          180,
+          i === 2 ? '1 个空位，19 个 M 若都为 ＋2 价，还差 2 份' : '1 个空位，17 个 M²⁺、2 个 M³⁺',
+          pine,
+          14
+        ) +
+        txt(180, 212, i === 2 ? '空位率 ＝ 1 ÷ 20 ＝ 5%' : 'M³⁺ 占比 ＝ 2 ÷ 19 ≈ 10.53%', brick, 16) +
+        txt(180, 243, '叉号为空位，圆球只表示计数，不表示位置', edge, 14)
+      )
+    }
+    workFigure(
+      'C15-3_3',
+      '理想 MO 中金属只有二价。实际晶体缺少部分金属，密度为理想值的 96%，体积不变。',
+      loss,
+      [
+        [
+          '求质量差',
+          tex`按 $1\ \mathrm{mol}$ 氧计算，质量从 80 g 降到 76.8 g。损失的是金属，$3.2/64=0.05$，所以缺少 $0.05\ \mathrm{mol}$ 的 M。`,
+        ],
+        [
+          '换成整数组',
+          tex`相对于原来的 $1\ \mathrm{mol}$ 金属位，空位率是 $5\%$。等效地，每 20 个金属位有一个空位。若其余全为二价，总正电荷只有 38 份。`,
+        ],
+        [
+          '恢复电中性',
+          tex`两个二价金属离子升为三价，补足两份正电荷。三价离子所占比例按实际存在的 19 个金属离子计算，$\dfrac{2}{19}\approx10.53\%$。`,
+        ],
+      ],
+      258
+    )
+
+    workFigure(
+      'C15-3_4',
+      '同一金属，甲为体心立方，乙为面心立方。两种晶型的晶胞边长比为 4∶5。',
+      (i) => {
+        if (i < 2)
+          return (
+            rep(2, (j) => {
+              const x = 90 + 180 * j
+              return (
+                txt(x, 25, j ? '乙　面心立方' : '甲　体心立方') +
+                unitCell(x, 111, j ? 100 : 80, j ? fcc : bcc, { axis: j ? '5 份' : '4 份' }) +
+                txt(x, 244, j ? '每胞 4 个原子' : '每胞 2 个原子', edge)
+              )
+            }) +
+            split(180, 16, 230) +
+            txt(
+              180,
+              278,
+              i ? '原子相同，每胞质量比 乙 ∶ 甲 ＝ 2 ∶ 1' : '两幅投影的边长按同一比例绘制',
+              pine,
+              14
+            )
+          )
+        return (
+          txt(180, 28, '统一按乙与甲之比记录') +
+          strip(
+            14,
+            46,
+            332,
+            [
+              ['量', '乙', '甲', '乙 ∶ 甲'],
+              ['质量', '4 份', '2 份', '2 ∶ 1'],
+              ['边长', '5 份', '4 份', '5 ∶ 4'],
+              ['体积', '5³ 份', '4³ 份', '125 ∶ 64'],
+            ],
+            [76, 73, 73, 110],
+            (r, c) => r === 3 && c === 3,
+            32
+          ) +
+          txt(180, 208, '密度比 ＝ 质量比 ÷ 体积比', pine) +
+          txt(180, 248, '2 × 64 ÷ 125 ＝ 1.024', brick, 17)
+        )
+      },
+      [
+        [
+          '先比质量',
+          '金属原子相同，单个原子的质量相同。乙每胞四个原子，甲每胞两个原子，因此乙的晶胞质量是甲的两倍。',
+        ],
+        [
+          '体积取倒数',
+          tex`按乙与甲之比，体积比为 $5^3/4^3$。密度比为 $\dfrac{4}{2}\times\dfrac{4^3}{5^3}=\dfrac{128}{125}=1.024$。`,
+        ],
+      ],
+      293
+    )
+  }
+
+  {
+    // The 3-D projections mark only the centres. The planar cuts below
+    // are drawn to scale, including tangency between unequal spheres.
+    const centerDot = (x, y) => o(x, y, 3.3, ink, ivory, 1.5)
+    const hardBall = (x, y, radius, color) =>
+      group(
+        ball(x, y, radius, color) + o(x, y, radius, 'none', ink, 1.35),
+        `data-radius="${radius}" data-center="${x} ${y}"`
+      )
+    const ring = (x, y, color = brick, radius = 13) => o(x, y, radius, 'none', color, 2)
+    workFigure(
+      'C15-4_0',
+      '体心立方金属。圈出的是体心原子。求它的最近邻原子数。',
+      (i) => {
+        const map = unitCell(103, 103, 117, bcc, {
+          over: () => ring(103, 103),
+          under: ({ at }) =>
+            i
+              ? inkCrystal.corners
+                  .map((point) =>
+                    group(
+                      l(103, 103, ...at(point), point[2] ? teal : brick, 2.1, point[2] ? '4 2' : 'none'),
+                      'data-neighbour="' + point.join(' ') + '"'
+                    )
+                  )
+                  .join('')
+              : '',
+        })
+        return (
+          map +
+          txt(270, 43, '体心立方', ink, 17) +
+          txt(270, 83, '边长 a', edge) +
+          txt(270, 122, i ? '体心到顶点' : '以体心为中心', pine) +
+          txt(270, 156, i ? '√3 a ÷ 2' : '最近邻有几个？', i ? brick : edge, 16) +
+          (i === 2
+            ? rep(2, (j) => {
+                const y = 204 + j * 32,
+                  len = j ? 154 : (154 * Math.sqrt(3)) / 2
+                return (
+                  txt(77, y + 5, j ? '最近的另一体心' : '所在胞的顶点', edge, 14) +
+                  dim(146, y, 146 + len, y, j ? gray : brick) +
+                  txt(326, y + 5, j ? 'a' : '≈0.87a', j ? gray : brick, 14)
+                )
+              }) + txt(180, 274, '八个顶点一样近，最近邻数为 8', brick, 16)
+            : txt(
+                180,
+                218,
+                i ? '四条体对角线交于体心，各分成两段' : '圆球只标球心，图中没有画相邻晶胞',
+                edge,
+                14
+              ) + txt(180, 255, i ? '体对角线长 √3 a，取它的一半' : '圈内外原子属于同一种金属', pine))
+        )
+      },
+      [
+        [
+          '量球心距',
+          tex`从体心到顶点的线段是体对角线的一半。三个方向的长度分别为 $a/2$，由勾股定理得 $\sqrt{3}a/2$。`,
+        ],
+        [
+          '比较距离',
+          tex`到八个顶点的距离都约为 $0.87a$，到相邻晶胞体心至少为 $a$。更远的顶点至少有一个坐标差大于 $a$，故恰好八个最近邻。`,
+        ],
+      ],
+      290
+    )
+
+    workFigure(
+      'C15-4_1',
+      '面心立方金属。正方形表示晶胞的一个面，球沿面对角线相切。',
+      (i) => {
+        const a = 104,
+          x = 103,
+          y = 110,
+          h = a / 2,
+          radius = (Math.SQRT2 * a) / 4
+        const points = [
+          [x - h, y + h],
+          [x, y],
+          [x + h, y - h],
+          [x - h, y - h],
+          [x + h, y + h],
+        ]
+        return (
+          points.map(([u, v], j) => hardBall(u, v, radius, j === 1 ? 'jade' : 'azure')).join('') +
+          p(`M${x - h} ${y + h}v-${a}h${a}v${a}Z`, ink, 1.7) +
+          l(x - h, y + h, x + h, y - h, ivory, 5.2) +
+          l(x - h, y + h, x + h, y - h, brick, 2.5) +
+          points.map((pt) => centerDot(...pt)).join('') +
+          (i ? rep(2, (j) => ring(x - h / 2 + h * j, y + h / 2 - h * j, ink, 4.8)) : '') +
+          dim(x - h, 213, x + h, 213) +
+          txt(x, 234, 'a') +
+          txt(274, 40, '正视一个面', edge) +
+          txt(274, 82, i ? '面对角线' : '等径球', pine) +
+          txt(274, 118, i ? '√2 a' : '沿对角线相切', pine, 16) +
+          txt(274, 158, i ? 'r ＋ 2r ＋ r' : '半径为 r', i ? brick : edge) +
+          txt(274, 199, i === 2 ? '4r ＝ √2 a' : '求 r 与 a 的关系', edge, 14) +
+          txt(
+            180,
+            270,
+            ['双色仅为区分面心球和顶点球', '圆点是球心，空心圈标出相切点', 'r ＝ √2 a ÷ 4'][i],
+            i === 2 ? brick : pine,
+            i === 2 ? 17 : 14
+          )
+        )
+      },
+      [
+        [
+          '沿着直线数',
+          tex`正方形的面对角线长 $\sqrt{2}a$。从一个顶点的球心到另一个顶点的球心，两端各走一个半径，中间穿过一个直径。`,
+        ],
+        [
+          '解出半径',
+          tex`两端的两个半径与中间的直径合计 $4r$。所以 $4r=\sqrt{2}a$，即 $r=\dfrac{\sqrt{2}a}{4}$。`,
+        ],
+      ],
+      286
+    )
+
+    function salt(i) {
+      if (i === 2) {
+        const x = 112,
+          y = 111
+        const rays = [
+          [79, 0],
+          [0, -79],
+          [47, -36],
+          [-79, 0],
+          [0, 79],
+          [-47, 36],
+        ]
+        return (
+          rays
+            .map(([dx, dy], j) =>
+              group(
+                l(x, y, x + dx, y + dy, j < 3 ? teal : brick, 2.5, j < 3 ? 'none' : '5 3') +
+                  ball(x + dx, y + dy, 12, 'ochre'),
+                'data-step="' + (j < 3 ? 1 : -1) + '"'
+              )
+            )
+            .join('') +
+          ball(x, y, 13, 'azure') +
+          speciesKey(218, 44, '顶点 Cl⁻', 'azure') +
+          speciesKey(218, 84, '棱心 Na⁺', 'ochre') +
+          l(209, 121, 234, 121, teal, 2.5) +
+          txt(291, 126, '本胞中 3 个', edge, 14) +
+          l(209, 159, 234, 159, brick, 2.5, '5 3') +
+          txt(291, 164, '另补 3 个', edge, 14) +
+          txt(180, 227, '向相反方向延长三条棱，合计 6 个 Na⁺', pine, 15) +
+          txt(180, 262, '球心距 ＝ 564 ÷ 2 ＝ 282 pm', brick, 16)
+        )
+      }
+      return (
+        unitCell(103, 103, 117, rockSalt, {
+          scale: 0.07,
+          axis: '564 pm',
+          under: ({ at }) =>
+            i
+              ? rep(3, (k) =>
+                  l(...at([0, 0, 0]), ...at([0, 1, 2].map((j) => (j === k ? 0.5 : 0))), teal, 4.6)
+                )
+              : '',
+          over: ({ at }) => ring(...at([0, 0, 0])),
+        }) +
+        speciesKey(211, 46, 'Cl⁻', 'azure') +
+        txt(270, 75, '顶点和面心', edge) +
+        speciesKey(211, 118, 'Na⁺', 'ochre') +
+        txt(270, 147, '棱心和体心', edge) +
+        txt(180, 239, i ? '沿三条棱走到中点，各见到 1 个 Na⁺' : '以圈出的顶点 Cl⁻ 为观察中心', pine) +
+        txt(180, 267, i ? '每段都长半个棱长，邻胞中还有吗？' : '球只标离子中心，未按离子半径绘制', edge, 14)
+      )
+    }
+    workFigure(
+      'C15-4_2',
+      '岩盐型氯化钠晶胞边长 564 pm。标出顶点氯离子的最近邻钠离子并求距离。',
+      salt,
+      [
+        [
+          '看本晶胞',
+          tex`从圈出的顶点出发，沿三条棱分别走半个棱长，可到三个 $\ce{Na+}$。顶点到体心的距离大于半个棱长。`,
+        ],
+        [
+          '跨越边界',
+          tex`将三条棱反向延长，各得到一个同样近的 $\ce{Na+}$。最近邻是六个钠离子，距离都为 $a/2=282\ \mathrm{pm}$。`,
+        ],
+      ],
+      283
+    )
+
+    // Contact diameters on the body diagonal. The rods join centres, so
+    // for equal radii the measured row is precisely 4r, not 6r.
+    function contactRow(y, outer, inside, unequal = false) {
+      const d = outer + inside,
+        x = [180 - d, 180, 180 + d]
+      return (
+        x
+          .map((u, j) => hardBall(u, y, j === 1 ? inside : outer, j === 1 && unequal ? 'ochre' : 'azure'))
+          .join('') +
+        l(x[0], y, x[2], y, ivory, 5) +
+        l(x[0], y, x[2], y, brick, 2.2) +
+        x.map((u) => centerDot(u, y)).join('') +
+        rep(2, (j) => ring(180 + (2 * j - 1) * inside, y, ink, 4.5)) +
+        rep(2, (j) => {
+          const side = 2 * j - 1
+          return (
+            dim(180 + side * inside, y + outer + 11, x[2 * j], y + outer + 11) +
+            txt(180 + side * (inside + 0.5 * outer), y + outer + 32, unequal ? 'r(A)' : 'r', edge)
+          )
+        }) +
+        dim(180 - inside, y + outer + 11, 180 + inside, y + outer + 11) +
+        txt(180, y + outer + 32, unequal ? '2r(B)' : '2r', edge)
+      )
+    }
+    workFigure(
+      'C15-4_3',
+      '体心立方金属的等径硬球模型。边长为 a，求半径与空间利用率。',
+      (i) => {
+        if (!i)
+          return (
+            unitCell(102, 107, 116, bcc, { axis: 'a' }) +
+            txt(270, 37, '体心立方', ink, 16) +
+            txt(270, 85, '等径硬球', edge) +
+            txt(270, 129, '原子半径 r', edge) +
+            txt(270, 173, '求空间利用率', pine) +
+            txt(180, 248, '圆球只示意原子中心位置，未按半径绘制', edge, 14)
+          )
+        if (i === 1)
+          return (
+            txt(180, 24, '沿体对角线展开，体心球居中') +
+            contactRow(96, 48, 48) +
+            txt(180, 215, '体对角线长 √3 a，等于 4r', pine, 15) +
+            txt(180, 250, 'r ＝ √3 a ÷ 4', brick, 17)
+          )
+        if (i === 2)
+          return (
+            unitCell(101, 106, 114, bcc, { under: ({ diag }) => diag() }) +
+            txt(266, 46, '顶点合计', edge) +
+            txt(266, 83, '8 × 1/8 ＝ 1', pine) +
+            txt(266, 128, '体心独占', edge) +
+            txt(266, 165, '1 × 1 ＝ 1', pine) +
+            txt(180, 217, '每胞平均 1 ＋ 1 ＝ 2 个球', brick, 16) +
+            txt(180, 250, '沿线看到三个球，计算仍要按晶胞分摊', edge, 14)
+          )
+        return (
+          txt(180, 25, '按同一个晶胞计体积') +
+          strip(
+            15,
+            44,
+            330,
+            [
+              ['对象', '体积'],
+              ['一个球', '4πr³ ÷ 3'],
+              ['每胞内的球', '2 × 4πr³ ÷ 3'],
+              ['一个晶胞', 'a³'],
+            ],
+            [153, 177],
+            (row, c) => row === 2 && c === 1,
+            30
+          ) +
+          txt(180, 202, '体积比 ＝ (8π ÷ 3) × (√3 ÷ 4)³', pine) +
+          txt(180, 245, '空间利用率 ＝ π√3 ÷ 8 ≈ 68%', brick, 16)
+        )
+      },
+      [
+        [
+          '找接触方向',
+          tex`体心到顶点是最近邻距离。整条体对角线连接两个相对的顶点球心，穿过体心球，故 $\sqrt3 a=4r$。`,
+        ],
+        [
+          '分摊边界球',
+          tex`直线上画了三个球，求体积时却要看整个晶胞。顶点球由八个晶胞共用，八个顶点合计一球，体心另有一球。`,
+        ],
+        [
+          '用体积相比',
+          tex`$\eta=\dfrac{2\times\frac43\pi r^3}{a^3}=\dfrac{8\pi}{3}\left(\dfrac{\sqrt3}{4}\right)^3=\dfrac{\pi\sqrt3}{8}\approx68\%$。`,
+        ],
+      ],
+      267
+    )
+
+    workFigure(
+      'C15-4_4',
+      '顶点的 A 球沿棱相切。体心的 B 球与八个顶点球恰好相切，求半径比。',
+      (i) => {
+        if (!i)
+          return (
+            unitCell(98, 101, 110, ['azure', null, null, 'ochre'], { axis: 'a' }) +
+            speciesKey(198, 44, 'A　顶点', 'azure') +
+            speciesKey(198, 85, 'B　体心', 'ochre') +
+            txt(264, 128, 'A 沿棱相切', edge) +
+            txt(264, 168, 'B 与 A 相切', edge) +
+            txt(180, 231, '两种球的大小未知，只标出球心位置', pine, 14) +
+            txt(180, 262, '求 r(B) 与 r(A) 之比', edge)
+          )
+        if (i === 1)
+          return (
+            txt(180, 25, '先沿棱量两个 A 的球心距') +
+            hardBall(128, 95, 52, 'azure') +
+            hardBall(232, 95, 52, 'azure') +
+            l(128, 95, 232, 95, ivory, 5) +
+            l(128, 95, 232, 95, brick, 2.3) +
+            centerDot(128, 95) +
+            centerDot(232, 95) +
+            ring(180, 95, ink, 4.5) +
+            rep(2, (j) => dim(128 + j * 52, 161, 180 + j * 52, 161) + txt(154 + j * 52, 184, 'r(A)', edge)) +
+            txt(180, 220, 'a ＝ 2r(A)', brick, 17) +
+            txt(180, 258, '再沿体对角线量 A 到 B 的球心距', pine)
+          )
+        return (
+          txt(180, 25, '同一条体对角线穿过两个 A 和一个 B') +
+          contactRow(100, 54, (Math.sqrt(3) - 1) * 54, true) +
+          txt(180, 225, '取一半　r(A) ＋ r(B) ＝ √3 a ÷ 2', pine) +
+          txt(180, 261, 'r(B) ÷ r(A) ＝ √3 − 1', brick, 17)
+        )
+      },
+      [
+        [
+          '先定棱长',
+          tex`相邻顶点的 A 球相切，所以晶胞边长 $a=2r(\mathrm A)$。B 在体心，体心与顶点的连线占体对角线的一半。`,
+        ],
+        [
+          '比较两段',
+          tex`两种球相切时，$r(\mathrm A)+r(\mathrm B)=\dfrac{\sqrt3 a}{2}=\sqrt3 r(\mathrm A)$。两边除以 $r(\mathrm A)$，解得 $\dfrac{r(\mathrm B)}{r(\mathrm A)}=\sqrt3-1$。`,
+        ],
+      ],
+      279
+    )
+  }
+
+  {
+    // Orthographic view of the six sites of a regular octahedron.
+    // Pairing of sites k and k+3 is exact, so cis/trans follows from
+    // the data, independent of the foreshortening in the projection.
+    function octa(x, y, len, center, arms, bridge = false) {
+      const ca = Math.sqrt(0.84),
+        sa = 0.4,
+        b = Math.SQRT1_2
+      const dirs = [
+        [0, -ca, sa],
+        [b, -b * sa, -b * ca],
+        [b, b * sa, b * ca],
+      ]
+      dirs.push(...dirs.map((row) => row.map((v) => -v)))
+      const points = dirs.map(([u, v]) => [x + len * u, y + len * v])
+      const bars = points
+        .map(([u, v], k) => {
+          const far = dirs[k][2] < 0
+          return !arms[k]
+            ? dash(x, y, u, v, gray, 1.8)
+            : l(x, y, u, v, edge, far ? 4.1 : 6.8) +
+                l(x, y, u, v, far ? '#bfd6d1' : '#edb35f', far ? 1.9 : 3.8)
+        })
+        .join('')
+      const cuffs = !bridge
+        ? ''
+        : rep(2, (j) => {
+            const u = x + (j ? 1 : -1) * len * b,
+              v = y - len * b * sa
+            const c = u + (j ? 1 : -1) * 32,
+              d = y + len * b * sa
+            return group(
+              p(`M${u} ${v}C${c} ${v} ${c} ${d} ${u} ${d}`, plum, 3.5) +
+                dot(u + (j ? 1 : -1) * 24, y, 4.3, plum),
+              'data-chelate="' + j + '"'
+            )
+          })
+      const sites = points
+        .map(([u, v], k) => {
+          const sym = arms[k]
+          if (!sym) return o(u, v, 12, ivory, gray, 1.7) + txt(u, v + 5, '？', edge, 14)
+          return group(
+            bead(u, v, sym, dirs[k][2] < 0 ? 13 : 15),
+            `data-direction="${dirs[k].join(' ')}" data-donor="${sym}"`
+          )
+        })
+        .join('')
+      return group(
+        bars + cuffs + sites + crystalMark(x, y, center, 'ochre', 17),
+        'data-octahedral="' + center + '"'
+      )
+    }
+    const braces = (x, y, w, h, color = teal) =>
+      p(`M${x + 9} ${y}h-9v${h}h9M${x + w - 9} ${y}h9v${h}h-9`, color, 2.3)
+    function oneAmmonia(x, y) {
+      // Formula showing connectivity only. The H atoms are not coplanar.
+      return (
+        rep(3, (j) => {
+          const to = xy(x, y, 52, [109, 180, 251][j])
+          return l(x, y, ...to, edge, 2.6) + bead(...to, 'H', 12)
+        }) + bead(x, y, 'N', 15)
+      )
+    }
+    workFigure(
+      'C15-5_0',
+      '四氨合铜离子中一根铜氮配位键的共用电子对由谁提供？',
+      (i) => {
+        return (
+          txt(180, 26, '[Cu(NH₃)₄]²⁺　只看一个 NH₃ 与 Cu²⁺', ink, 16) +
+          oneAmmonia(105, 111) +
+          crystalMark(266, 111, 'Cu²⁺', 'ochre', 26) +
+          (i ? electronPair(137, 111, 90) : txt(185, 117, '？', edge, 22)) +
+          (i === 2 ? arrow(155, 111, 233, 111, plum, 3.1, 10) : '') +
+          txt(91, 195, i ? 'N 有一对孤电子' : '氨分子', i ? plum : edge) +
+          txt(266, 195, i ? '能提供空轨道' : '中心离子', edge) +
+          txt(
+            180,
+            232,
+            i === 2 ? 'N 提供电子对，箭头指向接受方' : '只表示原子连接，不表示空间构型',
+            i === 2 ? brick : pine,
+            15
+          )
+        )
+      },
+      [
+        [
+          '看氮原子',
+          tex`氮有五个价电子，在 $\ce{NH3}$ 中与三个氢分别成键，还保有一对孤电子。铜离子有可接受电子对的空轨道。`,
+        ],
+        [
+          '连到中心',
+          tex`形成 $\ce{Cu-N}$ 配位键时，共用的两个电子最初都来自氨分子的 N。箭头从提供电子对的一方指向接受方。`,
+        ],
+      ],
+      249
+    )
+
+    workFigure(
+      'C15-5_1',
+      '配合物 [Co(NH₃)₅Cl]Cl₂ 中钴的化合价是多少？',
+      (i) => {
+        if (i === 2)
+          return (
+            txt(180, 25, '配离子的总电荷数为 ＋2') +
+            strip(
+              13,
+              46,
+              334,
+              [
+                ['内界', '个数', '单个电荷数', '合计'],
+                ['Co', '1', 'x', 'x'],
+                ['NH₃', '5', '0', '0'],
+                ['Cl⁻', '1', '−1', '−1'],
+              ],
+              [73, 72, 112, 77],
+              (row, col) => row > 0 && col === 3,
+              30
+            ) +
+            txt(180, 203, 'x ＋ 5 × 0 − 1 ＝ ＋2', pine, 16) +
+            txt(180, 239, 'Co 为 ＋3 价', brick, 17)
+          )
+        return (
+          txt(180, 24, '[Co(NH₃)₅Cl]Cl₂', ink, 18) +
+          braces(20, 42, 198, 163) +
+          octa(119, 123, 67, 'Co', ['Cl', 'N', 'N', 'N', 'N', 'N']) +
+          (i
+            ? txt(240, 54, '2＋', brick, 17) +
+              ion(286, 87, 'Cl⁻', 62, 'jade') +
+              ion(286, 160, 'Cl⁻', 62, 'jade')
+            : txt(285, 128, 'Cl × 2', edge, 18)) +
+          txt(180, 239, i ? '外界合计 −2，内界合计 ＋2' : '方括号内的 N 表示氨的配位原子', i ? brick : edge)
+        )
+      },
+      [
+        [
+          '分内外界',
+          tex`外界两个 $\ce{Cl-}$ 合计带两个单位负电荷。整个盐呈电中性，因此方括号内的配离子带两个单位正电荷。`,
+        ],
+        [
+          '列电荷式',
+          tex`五个 $\ce{NH3}$ 均呈电中性，内界还有一个 $\ce{Cl-}$。设 Co 的化合价为 $x$，则 $x+5\times0-1=+2$，解得 $x=+3$。`,
+        ],
+      ],
+      256
+    )
+
+    workFigure(
+      'C15-5_2',
+      '[Co(en)₂Cl₂]Cl 中每个 en 以两个氮原子配位。求配位数和立即电离的氯离子量。',
+      (i) => {
+        if (!i)
+          return (
+            txt(180, 26, '[Co(en)₂Cl₂]Cl', ink, 18) +
+            txt(180, 63, '中性配体 en 的连接方式', edge) +
+            linked(
+              [
+                [77, 125, 'N', 17],
+                [280, 125, 'N', 17],
+              ],
+              []
+            ) +
+            l(94, 125, 116, 125, edge, 2.6) +
+            l(161, 125, 197, 125, edge, 2.6) +
+            l(241, 125, 263, 125, edge, 2.6) +
+            txt(137, 131, 'CH₂', ink, 18) +
+            txt(219, 131, 'CH₂', ink, 18) +
+            txt(49, 131, 'H₂', ink, 17) +
+            txt(310, 131, 'H₂', ink, 17) +
+            txt(180, 190, '每个 en 的两个 N 与同一中心离子相连', pine, 15) +
+            txt(180, 235, '每摩尔盐能立即电离出多少摩尔 Cl⁻？', edge, 14)
+          )
+        return (
+          braces(11, 17, 195, 186) +
+          octa(108, 110, 76, 'Co', ['Cl', 'N', 'N', 'Cl', 'N', 'N'], true) +
+          txt(220, 30, '＋', brick, 17) +
+          txt(280, 61, i === 1 ? '配位原子' : '外界', pine, 15) +
+          (i === 1
+            ? txt(280, 105, '4 N ＋ 2 Cl') + txt(280, 155, '配位数 6', brick, 16)
+            : ion(280, 108, 'Cl⁻', 76) + txt(280, 158, '1 mol', brick, 17)) +
+          txt(
+            180,
+            230,
+            i === 1 ? '紫弧标记同一个 en 的两个 N，图示一种构型' : '每摩尔盐立即电离出 1 mol 外界 Cl⁻',
+            edge,
+            14
+          )
+        )
+      },
+      [
+        [
+          '按原子计数',
+          tex`两个 en 共有四个 N 与钴直接相连，内界的两个 Cl 也各占一个位置。配体有四个，配位数为 $2\times2+2=6$。`,
+        ],
+        [
+          '看括号外',
+          tex`忽略配体交换，内界氯保持配位。每个化学式单元只有一个外界氯离子，所以每摩尔盐立即电离出 $1\ \mathrm{mol}$ 的 $\ce{Cl-}$。`,
+        ],
+      ],
+      256
+    )
+
+    function cobalt(i) {
+      if (!i)
+        return (
+          txt(180, 25, '样品　CoCl₃·4NH₃　1.00 mmol', ink, 17) +
+          txt(180, 64, 'Co 的六个配位位置，四个已被氨占据', edge, 15) +
+          panel(19, 82, 322, 53, 'slate', 6) +
+          crisp(chip(24, 87, 312, 43, ink)) +
+          rep(6, (k) => {
+            const x = 50 + 52 * k
+            return k < 4
+              ? bead(x, 108, 'N', 15)
+              : o(x, 108, 14, 'none', ivory, 1.7) + txt(x, 113, '？', ivory)
+          }) +
+          txt(180, 164, '格子只计数，不表示相对位置', edge, 14) +
+          rep(3, (k) => bead(49 + 38 * k, 210, 'Cl', 15)) +
+          txt(248, 214, '共 3 个 Cl⁻', pine) +
+          txt(180, 249, '其中只有外界的 Cl⁻ 能立即沉淀', edge)
+        )
+      if (i === 1)
+        return (
+          txt(180, 25, '[Co(NH₃)₄Cl₂]Cl', ink, 17) +
+          braces(15, 39, 173, 172) +
+          octa(102, 125, 70, 'Co', ['Cl', 'N', 'N', 'Cl', 'N', 'N']) +
+          txt(268, 77, '余下 1 个 Cl⁻', edge) +
+          ion(269, 119, 'Cl⁻', 65) +
+          txt(268, 170, '在外界', pine, 14) +
+          txt(180, 243, '六个位置中四个给氨，两个给氯，图示一种构型', edge, 14)
+        )
+      if (i === 2)
+        return (
+          txt(180, 25, '外界 Cl⁻ 与 Ag⁺ 等物质的量反应') +
+          ion(74, 69, 'Cl⁻', 74) +
+          txt(77, 116, '1.00 mmol', edge) +
+          arrow(123, 79, 219, 79, teal, 2.4) +
+          txt(171, 61, '过量 Ag⁺', pine, 14) +
+          beaker(236, 44, 98, 92, 0.72, 'water', '', false) +
+          sediment(240, 132, 89, 18, '#f6fbf8', '#a3b5ae') +
+          rep(17, (k) => dot(248 + ((k * 11) % 78), 97 + ((k * 17) % 22), 1.6, white)) +
+          txt(282, 166, 'AgCl', ink, 16) +
+          txt(180, 208, '每 1 mmol AgCl 的质量是 143.5 mg', edge) +
+          txt(180, 244, '沉淀质量 143.5 mg', brick, 17)
+        )
+      return (
+        rep(2, (j) => {
+          const x = 90 + j * 180
+          return (
+            txt(x, 24, j ? '反式　相对' : '顺式　相邻') +
+            octa(x, 118, 69, 'Co', j ? ['Cl', 'N', 'N', 'Cl', 'N', 'N'] : ['Cl', 'Cl', 'N', 'N', 'N', 'N']) +
+            txt(x, 224, j ? '180°' : '90°', brick, 17)
+          )
+        }) +
+        split(180, 15, 214) +
+        txt(180, 252, '角度指空间中的 Cl—Co—Cl 键角', edge, 14)
+      )
+    }
+    workFigure(
+      'C15-5_3',
+      'CoCl₃·4NH₃ 的中心钴为六配位。四个氨都配位，外界氯可立即生成氯化银。',
+      cobalt,
+      [
+        [
+          '分配氯离子',
+          tex`中心钴的六个配位位置只剩两个。内界有两个氯离子，余下一个在外界，结构式写作 $\ce{[Co(NH3)4Cl2]Cl}$。`,
+        ],
+        [
+          '换算沉淀量',
+          tex`每毫摩尔样品有 $1\ \mathrm{mmol}$ 外界 $\ce{Cl-}$，可立即沉淀 $1\ \mathrm{mmol}$ 的 $\ce{AgCl}$。质量为 $0.00100\times143.5\ \mathrm g=143.5\ \mathrm{mg}$。`,
+        ],
+        [
+          '看相对位置',
+          tex`八面体上两条金属—氯键在空间中可以互相垂直，成为顺式，或方向相反，成为反式。投影图上量出的角度不等于实际空间角。`,
+        ],
+      ],
+      271
+    )
+
+    function oxalate(i) {
+      if (!i)
+        return (
+          txt(180, 26, 'K[M(C₂O₄)ₓ(H₂O)ᵧ]　M 为 ＋3 价', ink, 16) +
+          txt(92, 66, 'C₂O₄²⁻', edge, 17) +
+          linked(
+            [
+              [61, 130, 'C'],
+              [124, 130, 'C'],
+              [35, 93, 'O'],
+              [150, 93, 'O'],
+              [61, 179, 'O'],
+              [124, 179, 'O'],
+            ],
+            [
+              [0, 1],
+              [0, 2, 2],
+              [1, 3, 2],
+              [0, 4],
+              [1, 5],
+            ]
+          ) +
+          txt(80, 172, '−', brick, 17) +
+          txt(143, 172, '−', brick, 17) +
+          split(189, 52, 210) +
+          txt(270, 66, 'H₂O', edge, 17) +
+          linked(
+            [
+              [270, 133, 'O'],
+              [232, 103, 'H'],
+              [308, 103, 'H'],
+            ],
+            [
+              [0, 1],
+              [0, 2],
+            ]
+          ) +
+          txt(92, 220, '每个提供两个 O', pine) +
+          txt(269, 220, '每个提供一个 O', pine) +
+          txt(180, 254, '配体的连接示意，M 周围呈八面体', edge, 14)
+        )
+      if (i === 1)
+        return (
+          txt(180, 24, '先由外界确定配离子电荷') +
+          ion(53, 73, 'K⁺', 61, 'ochre') +
+          ion(221, 73, '[M(C₂O₄)ₓ(H₂O)ᵧ]⁻', 234, 'iris') +
+          txt(53, 118, '＋1', pine, 16) +
+          txt(221, 118, '−1', plum, 16) +
+          txt(180, 168, '水不带电，每个草酸根带两个单位负电荷', edge, 14) +
+          txt(180, 209, '3 − 2x ＝ −1', pine, 17) +
+          txt(180, 247, 'x ＝ 2', brick, 18)
+        )
+      if (i === 2)
+        return (
+          octa(105, 111, 78, 'M', Array(6).fill('O'), true) +
+          txt(266, 49, '草酸根', edge) +
+          txt(266, 88, '2 × 2 ＝ 4', pine, 16) +
+          txt(266, 134, '水', edge) +
+          txt(266, 172, 'y ＝ 6 − 4 ＝ 2', brick, 16) +
+          txt(180, 218, '紫弧连起同一个草酸根的两个配位氧', edge, 14) +
+          txt(180, 249, '图示一种构型，另两个 O 来自水', edge, 14)
+        )
+      return (
+        txt(180, 27, '1 mol K[M(C₂O₄)₂(H₂O)₂]', ink, 17) +
+        arrow(180, 42, 180, 81, teal, 2.6) +
+        ion(56, 111, 'K⁺', 70, 'ochre') +
+        ion(224, 111, '[M(C₂O₄)₂(H₂O)₂]⁻', 227, 'iris') +
+        txt(56, 158, '1 mol', pine, 16) +
+        txt(224, 158, '1 mol', plum, 16) +
+        txt(180, 206, '保持内界完整，配阴离子作为一个整体', edge, 14) +
+        txt(180, 247, '离子总量 2 mol', brick, 17)
+      )
+    }
+    workFigure(
+      'C15-5_4',
+      '钾盐中含有八面体配阴离子。草酸根是双齿配体，水是单齿配体。求配体和离子的数量。',
+      oxalate,
+      [
+        [
+          '列电荷式',
+          tex`外界有一个 $\ce{K+}$，配离子的电荷数为 $-1$。草酸根按整个离子计一次电荷，$3-2x=-1$，得 $x=2$。`,
+        ],
+        [
+          '数配位氧',
+          tex`八面体有六个配位位置。两个草酸根以四个氧原子配位，余下两个位置需要两个水分子，所以 $2x+y=6$，得 $y=2$。`,
+        ],
+        [
+          '看电离产物',
+          tex`忽略配离子解离和水解，$1\ \mathrm{mol}$ 盐生成 $1\ \mathrm{mol}$ 的 $\ce{K+}$ 和 $1\ \mathrm{mol}$ 配阴离子，共 $2\ \mathrm{mol}$ 离子。`,
+        ],
+      ],
+      271
     )
   }
 })()

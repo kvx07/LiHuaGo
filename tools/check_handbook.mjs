@@ -184,7 +184,7 @@ for (const g of refs) {
     assert(geometry.length > 100 && !visible.has(geometry), id + ' repeated illustration')
     visible.add(geometry)
     const solved = guideSolutions[id]?.()
-    if (l.code === 'PB') assert(solved, id + ' needs an explanation figure')
+    if (l.sub === 'P') assert(solved, id + ' needs an explanation figure')
     if (solved) {
       assert(
         solved.includes('role="img" aria-label="') &&
