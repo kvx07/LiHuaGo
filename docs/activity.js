@@ -197,6 +197,14 @@ function activeStudy() {
     const n = run.deferred ? paperOverview(run).answered : Object.keys(run.results).length
     const mark = freezeRun(run)
     const done = !mark && !run.deferred && n === run.keys.length
+    const key = run.keys[run.index]
+    const draft = !run.results[key] && String(run.draft?.[key] ?? '').trim()
+    const position = '第 ' + (run.index + 1) + ' 题'
+    const prompt = draft
+      ? position + '有未提交的答案'
+      : run.results[key]
+        ? '回看' + position
+        : '从' + position + '继续'
     offer(
       'pencil',
       modeNames[run.mode] || '训练',
@@ -205,7 +213,9 @@ function activeStudy() {
         ? '已交卷，纸笔题还需要逐项自评。'
         : done
           ? '本组已答完，查看结果后完成本次训练。'
-          : progress(n, run.keys.length) + '，已保留答案和草稿。',
+          : !n && !draft && !run.index
+            ? '从第 1 题开始，共 ' + run.keys.length + ' 题。'
+            : (n ? progress(n, run.keys.length) : '共 ' + run.keys.length + ' 题') + '，' + prompt + '。',
       'resume',
       run.touched || run.start,
       mark ? '继续自评' : done ? '回到答题页' : '继续训练',

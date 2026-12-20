@@ -367,7 +367,7 @@ const islandOverlook = (() => {
         y,
         i,
         span,
-        stop: x + to * (span - 7),
+        stop: x + to * (span - 10),
         device: islandChart.stops[keys[i]].device,
         on: flags[i],
       }
@@ -375,7 +375,7 @@ const islandOverlook = (() => {
     // The avatar's ground contact follows the same piecewise ramp as the
     // pixel tread. It can change direction in the middle of a crossing.
     const path = [[-6, berths[0].y + 11]]
-    for (const { x, y, span } of berths) path.push([x - span + 7, y + 4], [x + span - 7, y + 4])
+    for (const { x, y, span } of berths) path.push([x - span + 7, y + 1], [x + span - 7, y + 1])
     path.push([w + 6, berths[n - 1].y + 11])
     function height(u) {
       const i = max(
@@ -496,16 +496,13 @@ const islandOverlook = (() => {
         bush(hedge, corner + side * u, level, 3 + floor(rand() * 9), rand, pal)
       }
     }
-    const sprites = [0, 1, 2, 3].map((i) => dockArt.player(look, i))
-    const blink = dockArt.player(look, 0, true)
+    const traveler = dockArt.walker(look, path)
     const target = () => berths[max(0, keys.indexOf(getTarget()))]
-    let position = target().stop,
-      from = position,
-      goal = position,
-      begin = -20,
-      duration = 1
-    function scene(b, t) {
-      const current = target()
+    // Keep the water, birds and machinery on the ambient clock, even
+    // while several walking frames are drawn between two sea frames.
+    const backdrop = paint(sheet(w, h))
+    let painted
+    function scenery(b, t) {
       b.layer(ground.cv)
       sky.shimmer(b, t)
       gulls(b, t, sky.sun - (small ? 35 : 61), sky.cy - 12, 0.73, theme === 'moon' ? pal.cloud[3] : shadow)
@@ -514,21 +511,18 @@ const islandOverlook = (() => {
       b.layer(quay.cv)
       for (const { x, y, i, on, device } of berths)
         if (on) portMachines.machine(b, x, y, device, on, t, seed + i)
-      if (goal !== current.stop) {
-        from = position
-        goal = current.stop
-        begin = t
-        duration = max(4, min(11, ceil(abs(goal - position) / 15)))
+    }
+    function scene(b, t, now) {
+      const current = target()
+      if (painted !== t) {
+        scenery(backdrop, t)
+        painted = t
       }
-      const dt = t - begin
-      const f = islandMotion.enabled() ? min(1, max(0, dt / duration)) : 1
-      position = round(from + (goal - from) * f)
-      const v = height(position)
-      const facing = position === goal ? Math.sign(current.x - position) : Math.sign(goal - position)
-      const avatar = f === 1 ? (t % 66 === 43 ? blink : sprites[0]) : sprites[(dt + 1) % 4]
-      b.oval(position, v - 1, 10, 2, dark)
-      b.layer(avatar, position - facing * 14, v - 40, facing)
+      b.layer(backdrop.cv)
+      traveler.advance(current.stop, Math.sign(current.x - current.stop), now)
+      const moving = traveler.draw(b, t)
       b.layer(hedge.cv)
+      return moving
     }
     return { scene, piers }
   }

@@ -918,7 +918,7 @@ function mountPort(options = {}) {
     painter = dockArt.paint(cv)
     panorama = (options.region ? islandOverlook : islandPanorama).build(cv.width, cv.height, options)
     islandMotion.drop(cv)
-    islandMotion.register(cv, (t) => panorama.scene(painter, t))
+    islandMotion.register(cv, (t, now) => panorama.scene(painter, t, now))
     options.resize?.(panorama.piers, cv.width, cv.height)
   }
   mount()
@@ -2431,7 +2431,7 @@ const islandOverlook = (() => {
         y,
         i,
         span,
-        stop: x + to * (span - 7),
+        stop: x + to * (span - 10),
         device: islandChart.stops[keys[i]].device,
         on: flags[i],
       }
@@ -2439,7 +2439,7 @@ const islandOverlook = (() => {
     // The avatar's ground contact follows the same piecewise ramp as the
     // pixel tread. It can change direction in the middle of a crossing.
     const path = [[-6, berths[0].y + 11]]
-    for (const { x, y, span } of berths) path.push([x - span + 7, y + 4], [x + span - 7, y + 4])
+    for (const { x, y, span } of berths) path.push([x - span + 7, y + 1], [x + span - 7, y + 1])
     path.push([w + 6, berths[n - 1].y + 11])
     function height(u) {
       const i = max(
@@ -2560,16 +2560,13 @@ const islandOverlook = (() => {
         bush(hedge, corner + side * u, level, 3 + floor(rand() * 9), rand, pal)
       }
     }
-    const sprites = [0, 1, 2, 3].map((i) => dockArt.player(look, i))
-    const blink = dockArt.player(look, 0, true)
+    const traveler = dockArt.walker(look, path)
     const target = () => berths[max(0, keys.indexOf(getTarget()))]
-    let position = target().stop,
-      from = position,
-      goal = position,
-      begin = -20,
-      duration = 1
-    function scene(b, t) {
-      const current = target()
+    // Keep the water, birds and machinery on the ambient clock, even
+    // while several walking frames are drawn between two sea frames.
+    const backdrop = paint(sheet(w, h))
+    let painted
+    function scenery(b, t) {
       b.layer(ground.cv)
       sky.shimmer(b, t)
       gulls(b, t, sky.sun - (small ? 35 : 61), sky.cy - 12, 0.73, theme === 'moon' ? pal.cloud[3] : shadow)
@@ -2578,21 +2575,18 @@ const islandOverlook = (() => {
       b.layer(quay.cv)
       for (const { x, y, i, on, device } of berths)
         if (on) portMachines.machine(b, x, y, device, on, t, seed + i)
-      if (goal !== current.stop) {
-        from = position
-        goal = current.stop
-        begin = t
-        duration = max(4, min(11, ceil(abs(goal - position) / 15)))
+    }
+    function scene(b, t, now) {
+      const current = target()
+      if (painted !== t) {
+        scenery(backdrop, t)
+        painted = t
       }
-      const dt = t - begin
-      const f = islandMotion.enabled() ? min(1, max(0, dt / duration)) : 1
-      position = round(from + (goal - from) * f)
-      const v = height(position)
-      const facing = position === goal ? Math.sign(current.x - position) : Math.sign(goal - position)
-      const avatar = f === 1 ? (t % 66 === 43 ? blink : sprites[0]) : sprites[(dt + 1) % 4]
-      b.oval(position, v - 1, 10, 2, dark)
-      b.layer(avatar, position - facing * 14, v - 40, facing)
+      b.layer(backdrop.cv)
+      traveler.advance(current.stop, Math.sign(current.x - current.stop), now)
+      const moving = traveler.draw(b, t)
       b.layer(hedge.cv)
+      return moving
     }
     return { scene, piers }
   }
@@ -4295,7 +4289,7 @@ pages.world = (sub, requested, freeSite) => {
       harborSound.play('tap')
       args = harbor ? [ss(), 'port', id] : [ss(), id]
       history.replaceState(null, '', '#/world/' + args.join('/'))
-      if (!islandMotion.enabled()) islandMotion.redraw($('dockView'))
+      islandMotion.redraw($('dockView'))
     }
   }
   function resize(piers, w, h) {
@@ -5885,8 +5879,10 @@ const stationWalk = (() => {
       r(x - 2, Y - 5, 4, 1, steel)
       pt(x - 1, Y - 3, ivory)
     }
-    const human = [0, 1, 2, 3].map((i) => dockArt.player(look, i))
-    human.push(dockArt.player(look, 0, true))
+    const human = dockArt.walker(look, [
+      [0, Y],
+      [W, Y],
+    ])
     const guide = [dockArt.player(npc), dockArt.player(npc, 0, true), dockArt.player(npc, 0, false, 1)]
     const pointer = board(18, 14)
     pointer.sprite(
@@ -5904,14 +5900,15 @@ const stationWalk = (() => {
       ],
       { N: night, Y: gold, W: ivory }
     )
-    function draw(b, t, x, n, pose = 0, dir = 1) {
+    function draw(b, t, n, now) {
+      const x = human.advance(visitor(n), 1, now)
       const pan = round(max(0, min(W - b.w, x + 13 - b.w / 2)))
       const center = (W - b.w) * 0.5
       scenery(b, t, round(center + (pan - center) * 0.29))
       b.layer(area.cv, -pan)
       const guideX = place(5) - pan
       const gx = guideX + 14
-      const poseGuide = n === 5 && !pose ? 2 : t % 56 === 1 ? 1 : 0
+      const poseGuide = n === 5 && x === visitor(n) ? 2 : t % 56 === 1 ? 1 : 0
       b.layer(guide[poseGuide], gx, Y - 40, -1)
       if (cleared.includes(7)) {
         for (let j = 0; j < 6; j++) {
@@ -5920,17 +5917,16 @@ const stationWalk = (() => {
         }
       }
       const cx = round(x - pan)
-      b.oval(cx, Y, 12, 2, ink)
-      b.layer(human[pose || (t % 77 === 2 ? 4 : 0)], cx - 14 * dir, Y - 40, dir)
+      const moving = human.draw(b, t, pan)
       const target = u(n) - pan,
         lampY = Y + 19
       if (!cleared.includes(n)) b.r(target - 2, lampY - 2, 5, 5, gold)
       b.glow(target, lampY, 15, cleared.includes(n) ? '#a4facd' : '#ffbe5d', 0.28)
       b.r(target - 25, Y + 6, 50, 1, cleared.includes(n) ? surf : gold)
       b.layer(pointer.cv, cx - 8, Y - 53 + round(sin(0.23 * t)))
-      return pan
+      return { pan, moving }
     }
-    return { draw, visitor }
+    return { draw }
   }
   return { build }
 })()
@@ -6141,27 +6137,11 @@ function questRoom(s, mission, selected) {
     panel = $('roomMessage')
   const tabs = [...document.querySelectorAll('[data-landing]')]
   const scene = stationWalk.build(s, { cleared })
-  let target = scene.visitor(n),
-    x = target,
-    ctx,
-    last = -1,
-    move = 0,
-    dir = 1
-  function draw(t) {
-    const still = !islandMotion.enabled()
-    if (still) {
-      x = target
-      dir = 1
-    }
-    const dx = target - x
-    if (dx && t !== last) {
-      dir = dx < 0 ? -1 : 1
-      x += dir * min(abs(dx), max(13, ceil(abs(dx) * 0.235)))
-      move++
-      if (target === x) dir = 1
-    }
-    last = t
-    pan = scene.draw(ctx, t, x, n, target === x ? 0 : move % 4, dir)
+  let ctx
+  function draw(t, now) {
+    const view = scene.draw(ctx, t, n, now)
+    pan = view.pan
+    return view.moving
   }
   function resize() {
     const w = cv.getBoundingClientRect().width
@@ -6180,13 +6160,11 @@ function questRoom(s, mission, selected) {
     const j = Math.max(1, Math.min(7, k))
     if (j !== n) {
       n = j
-      target = scene.visitor(n)
-      move = 0
       for (const [i, tab] of tabs.entries()) {
         tab.setAttribute('aria-selected', String(i === n - 1))
         tab.tabIndex = i === n - 1 ? 0 : -1
       }
-      if (!islandMotion.enabled()) draw(last)
+      islandMotion.redraw(cv)
       panel.setAttribute('aria-labelledby', 'room' + n)
       panel.innerHTML = roomText(s, n, mission, issues)
       history.replaceState(null, '', '#/' + tripRoute(s) + '/room/' + n)
@@ -7941,8 +7919,16 @@ function flowPadButton() {
 // The same per-item estimate powers the range preview, the desk and the
 // proposed short set. Use recent unassisted work, with a cold-start estimate.
 const studyBudgets = [0, 5, 10, 15, 20, 30, 60]
-function studyBudget() {
-  return studyBudgets.includes(db.traveler.minutes) ? db.traveler.minutes : 0
+function studyBudget(sub = ss()) {
+  const plan = db.direction[sub]?.plan
+  if (plan)
+    return plan.day === today() && plan.scope === currentScope(sub) && studyBudgets.includes(plan.minutes)
+      ? plan.minutes
+      : 0
+  // Pre-plan backups only carried the time setting on the traveller.
+  if (!Object.keys(db.direction).length && studyBudgets.includes(db.traveler.minutes))
+    return db.traveler.minutes
+  return 0
 }
 function questionMinutes(q) {
   const base = q.type === 'written' ? 5 : q.type === 'number' || q.level > 1 ? 2 : 1
@@ -25433,12 +25419,12 @@ handlers.modelFilter = (id) => {
 // Stages shape the order of work. The syllabus boundary is a separate, hard
 // filter. A prerequisite outside that boundary is only a voluntary reference.
 const studyPhases = {
-  school: ['同步学习', '先跟课堂进度，再用本章变式检验。'],
-  preview: ['提前预习', '从现象和基本概念入手，先判条件再计算。'],
-  term: ['阶段考试', '围绕考试范围，先补错因和常考的基础分。'],
-  round1: ['一轮复习', '按前置关系梳理主干，逐步补齐基础与变式。'],
-  round2: ['二轮专题', '串联已学方法，优先检验模型辨析和跨章迁移。'],
-  final: ['考前冲刺', '先做易忘、易错的短题，减少连续长计算。'],
+  school: ['同步学习', '跟着课堂进度练，换个条件再试一道。'],
+  preview: ['提前预习', '先观察现象，弄懂概念再计算。'],
+  term: ['阶段考试', '先做范围内的错题和常考基础题。'],
+  round1: ['一轮复习', '先补齐基础，再练同一考点的不同问法。'],
+  round2: ['二轮专题', '从题目条件选方法，练习跨章综合运用。'],
+  final: ['考前冲刺', '优先做容易忘、容易错的短题。'],
 }
 function goalPhase(sub = ss()) {
   const goal = db.direction[sub]?.phase
@@ -25509,7 +25495,7 @@ function personalizePlan(tip, context) {
     const piece = '「' + partName(target) + '」'
     if (repeated && tip.tier <= 1) {
       tip.detail =
-        (state.error ? '你把错因记为「' + state.error + '」' : piece + '已经错过 ' + state.miss + ' 次') +
+        (state.error ? '你把错因记为「' + state.error + '」' : piece + '已答错 ' + state.miss + ' 次') +
         '，先用约 ' +
         cost +
         ' 分钟' +
@@ -25517,7 +25503,7 @@ function personalizePlan(tip, context) {
         '。'
       if (state.miss >= 2 && !state.best && !handsComplete(s) && handsModule(s)) {
         tip.rebuild = true
-        tip.detail = piece + '已经错过 ' + state.miss + ' 次，先动手验证这一步再重做。'
+        tip.detail = piece + '已答错 ' + state.miss + ' 次，先动手验证再重做。'
       }
     }
     if (tip.tier === 2) tip.detail = '上次练' + piece + '时用过提示，这次试着自己写出第一步。'
@@ -25567,32 +25553,26 @@ function validDirection(value) {
     )
   )
 }
-const timeChoices = [5, 15, 30, 60, 0]
-function phaseSelect(sub) {
-  return `<label class="study-budget">${icon('flag', 16)}学习阶段
-    <select id="studyPhase">${Object.entries(studyPhases)
-      .map(
-        ([key, [name]]) =>
-          `<option value="${key}" ${goalPhase(sub) === key ? 'selected' : ''}>${name}</option>`
-      )
-      .join('')}</select>
-    </label><p id="phaseInfo" class="muted"></p>`
-}
-function timeChooser() {
-  const time = studyBudget()
-  const visible = timeChoices.includes(time) ? timeChoices : [5, time, ...timeChoices.slice(1)]
-  return `<div class="time-chooser">
-    ${btn(studyPhases[goalPhase()][0] + icon('down', 14), 'range', 'text time-goal', 'aria-label="调整阶段和范围"')}
-    <div role="group" aria-label="本次能学多久">${visible.map((n) => btn(n ? n + ' 分' : '自由', 'setMinutes:' + n, '', `aria-label="${n ? n + ' 分钟' : '自由学习'}" aria-pressed="${n === time}"`)).join('')}</div>
-  </div>`
-}
-handlers.setMinutes = (n) => {
-  if (!studyBudgets.includes(+n)) return
-  db.traveler.minutes = +n
-  assignStudyPlan()
-  save()
-  render(false)
-  if (+n) handlers.dayPlan()
+// Picking a route never requires declaring an exam stage or a time limit.
+function studyOptions(sub) {
+  const minutes = studyBudget(sub)
+  return `<details class="study-options">
+    <summary>${icon('time', 17)}阶段与时长<span id="studySummary"></span>${icon('down', 16)}</summary>
+    <div class="study-fields">
+      <label class="field">学习阶段
+        <select id="studyPhase" aria-describedby="phaseInfo">${Object.entries(studyPhases)
+          .map(
+            ([key, [name]]) =>
+              `<option value="${key}" ${goalPhase(sub) === key ? 'selected' : ''}>${name}</option>`
+          )
+          .join('')}</select>
+      </label>
+      <label class="field">今天学多久
+        <select id="studyMinutes">${studyBudgets.map((m) => `<option value="${m}" ${m === minutes ? 'selected' : ''}>${m ? m + ' 分钟' : '不限时'}</option>`).join('')}</select>
+      </label>
+    </div>
+    <p id="phaseInfo" class="muted"></p>
+  </details>`
 }
 const scheduleParts = [
   'decide',
@@ -25817,9 +25797,31 @@ function sessionPart(step, scope = currentScope()) {
     }
   }
 }
-function assignStudyPlan(phase = goalPhase()) {
-  const dir = (db.direction[ss()] = { phase })
-  if (studyBudget()) dir.plan = newSession(lessonPlan())
+function unchangedPlan(scope, phase, minutes) {
+  return scope === currentScope() && phase === goalPhase() && minutes === studyBudget() && dayPlan()
+}
+function assignStudyPlan(phase = goalPhase(), minutes = studyBudget()) {
+  const sub = ss()
+  const dir = (db.direction[sub] = { phase })
+  // Old profiles shared a permanent time limit across both subjects.
+  // New choices live on today's plan, which already stores its date and subject.
+  delete db.traveler.minutes
+  if (minutes) dir.plan = newSession(lessonPlan(sub, currentScope(sub), { phase, minutes }), minutes)
+}
+function sessionAction({ kind, act }) {
+  if (act.startsWith('questionSteps:')) return '拆解诊断题'
+  return {
+    decide: '先判第一步',
+    practice: '独立做题',
+    guide: '跟做例题',
+    model: '动手验证',
+    source: '挑战真题',
+    observe: '观察现场',
+    derive: '推导原理',
+    check: '辨清条件',
+    operate: '动手验证',
+    peer: '判断对错',
+  }[kind]
 }
 function dayPlan() {
   const plan = db.direction[ss()]?.plan
@@ -25872,7 +25874,7 @@ handlers.dayPlan = () => {
     ${rows.map((row, i) => btn(`<i>${row.done ? icon('check', 17) : i + 1}</i><span><b>${esc(row.title)}</b><small>${esc(row.tag)}</small></span><small>${row.done ? '已完成' : row.cost + ' 分钟'}</small>${icon('right', 14)}`, row.act, 'part-line' + (row === next ? ' current' : '') + (row.done ? ' done' : ''))).join('')}
     ${optional.length ? '<details><summary>两题已验证，可跳过 ' + optional.length + ' 项</summary>' + optional.map((row) => btn(esc(row.title) + ' · ' + esc(row.s.name), row.act, 'text')).join('') + '</details>' : ''}
     <p class="muted">可以按自己的节奏挑着做。完成情况随作答更新，未完成的草稿保留在学习记录里。</p>
-    <div class="actions">${next ? action('继续学习', next.act) : btn('回到学习台', 'go:home', 'btn primary')}${btn('调整范围与阶段', 'range', 'text')}</div>
+    <div class="actions">${next ? action('继续学习', next.act) : btn('回到学习台', 'go:home', 'btn primary')}${btn('调整学习路线', 'range', 'text')}</div>
     </div>`
   )
 }

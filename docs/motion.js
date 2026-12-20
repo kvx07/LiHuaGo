@@ -21,7 +21,16 @@ const islandMotion = (() => {
       request = timer = null
       return
     }
-    if (request !== null || timer !== null) return
+    if (request !== null) return
+    // Only the moving traveller needs intermediate frames. Never advance
+    // the sea, lights or other canvases at the character's frame rate.
+    if (Array.from(scenes.values()).some((s) => s.visible && s.walking)) {
+      if (timer !== null) clearTimeout(timer)
+      timer = null
+      request = requestAnimationFrame(tick)
+      return
+    }
+    if (timer !== null) return
     // Skip the idle frames between actual draws, without changing simulation clocks.
     const lapse = 1000 / (db.lite ? 6 : 12)
     const delay = lapse - (performance.now() - last)
@@ -32,15 +41,24 @@ const islandMotion = (() => {
       }, delay - 10)
     else request = requestAnimationFrame(tick)
   }
+  function paint(scene, now = performance.now()) {
+    scene.walking = scene.draw(frame, now) === true
+    scene.painted = now
+  }
   function tick(now) {
     request = null
-    if (now - last >= 1000 / (db.lite ? 6 : 12) - 1) {
+    const ambient = now - last >= 1000 / (db.lite ? 6 : 12) - 1
+    if (ambient) {
       last = now
       frame += db.lite ? 2 : 1
-      for (const [el, scene] of scenes) {
-        if (!el.isConnected) drop(el)
-        else if (scene.visible) scene.draw(frame)
-      }
+    }
+    for (const [el, scene] of scenes) {
+      if (!el.isConnected) drop(el)
+      else if (
+        scene.visible &&
+        (ambient || (scene.walking && now - scene.painted >= 1000 / (db.lite ? 18 : 60) - 1))
+      )
+        paint(scene, now)
     }
     update()
   }
@@ -63,8 +81,9 @@ const islandMotion = (() => {
     update()
   }
   function register(el, draw) {
-    draw(frame)
-    scenes.set(el, { draw, visible: !observer })
+    const scene = { draw, visible: !observer }
+    paint(scene)
+    scenes.set(el, scene)
     observer?.observe(el)
     update()
   }
@@ -82,7 +101,7 @@ const islandMotion = (() => {
     document.querySelectorAll('.motion-switch').forEach((b) => (b.outerHTML = control()))
     document.body.classList.toggle('lite', !!db.lite)
     document.body.classList.toggle('still', !enabled() || !!db.lite)
-    for (const scene of scenes.values()) scene.draw(frame)
+    for (const scene of scenes.values()) paint(scene)
     update()
   }
   function toggle() {
@@ -101,7 +120,9 @@ const islandMotion = (() => {
   else reduce.addListener?.(preferenceChanged)
   refresh()
   function redraw(el) {
-    scenes.get(el)?.draw(frame)
+    const scene = scenes.get(el)
+    if (scene) paint(scene)
+    update()
   }
   return { reset, register, control, toggle, drop, enabled, redraw, refresh }
 })()

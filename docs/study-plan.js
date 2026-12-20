@@ -2,12 +2,12 @@
 // Stages shape the order of work. The syllabus boundary is a separate, hard
 // filter. A prerequisite outside that boundary is only a voluntary reference.
 const studyPhases = {
-  school: ['同步学习', '先跟课堂进度，再用本章变式检验。'],
-  preview: ['提前预习', '从现象和基本概念入手，先判条件再计算。'],
-  term: ['阶段考试', '围绕考试范围，先补错因和常考的基础分。'],
-  round1: ['一轮复习', '按前置关系梳理主干，逐步补齐基础与变式。'],
-  round2: ['二轮专题', '串联已学方法，优先检验模型辨析和跨章迁移。'],
-  final: ['考前冲刺', '先做易忘、易错的短题，减少连续长计算。'],
+  school: ['同步学习', '跟着课堂进度练，换个条件再试一道。'],
+  preview: ['提前预习', '先观察现象，弄懂概念再计算。'],
+  term: ['阶段考试', '先做范围内的错题和常考基础题。'],
+  round1: ['一轮复习', '先补齐基础，再练同一考点的不同问法。'],
+  round2: ['二轮专题', '从题目条件选方法，练习跨章综合运用。'],
+  final: ['考前冲刺', '优先做容易忘、容易错的短题。'],
 }
 function goalPhase(sub = ss()) {
   const goal = db.direction[sub]?.phase
@@ -78,7 +78,7 @@ function personalizePlan(tip, context) {
     const piece = '「' + partName(target) + '」'
     if (repeated && tip.tier <= 1) {
       tip.detail =
-        (state.error ? '你把错因记为「' + state.error + '」' : piece + '已经错过 ' + state.miss + ' 次') +
+        (state.error ? '你把错因记为「' + state.error + '」' : piece + '已答错 ' + state.miss + ' 次') +
         '，先用约 ' +
         cost +
         ' 分钟' +
@@ -86,7 +86,7 @@ function personalizePlan(tip, context) {
         '。'
       if (state.miss >= 2 && !state.best && !handsComplete(s) && handsModule(s)) {
         tip.rebuild = true
-        tip.detail = piece + '已经错过 ' + state.miss + ' 次，先动手验证这一步再重做。'
+        tip.detail = piece + '已答错 ' + state.miss + ' 次，先动手验证再重做。'
       }
     }
     if (tip.tier === 2) tip.detail = '上次练' + piece + '时用过提示，这次试着自己写出第一步。'
@@ -136,32 +136,26 @@ function validDirection(value) {
     )
   )
 }
-const timeChoices = [5, 15, 30, 60, 0]
-function phaseSelect(sub) {
-  return `<label class="study-budget">${icon('flag', 16)}学习阶段
-    <select id="studyPhase">${Object.entries(studyPhases)
-      .map(
-        ([key, [name]]) =>
-          `<option value="${key}" ${goalPhase(sub) === key ? 'selected' : ''}>${name}</option>`
-      )
-      .join('')}</select>
-    </label><p id="phaseInfo" class="muted"></p>`
-}
-function timeChooser() {
-  const time = studyBudget()
-  const visible = timeChoices.includes(time) ? timeChoices : [5, time, ...timeChoices.slice(1)]
-  return `<div class="time-chooser">
-    ${btn(studyPhases[goalPhase()][0] + icon('down', 14), 'range', 'text time-goal', 'aria-label="调整阶段和范围"')}
-    <div role="group" aria-label="本次能学多久">${visible.map((n) => btn(n ? n + ' 分' : '自由', 'setMinutes:' + n, '', `aria-label="${n ? n + ' 分钟' : '自由学习'}" aria-pressed="${n === time}"`)).join('')}</div>
-  </div>`
-}
-handlers.setMinutes = (n) => {
-  if (!studyBudgets.includes(+n)) return
-  db.traveler.minutes = +n
-  assignStudyPlan()
-  save()
-  render(false)
-  if (+n) handlers.dayPlan()
+// Picking a route never requires declaring an exam stage or a time limit.
+function studyOptions(sub) {
+  const minutes = studyBudget(sub)
+  return `<details class="study-options">
+    <summary>${icon('time', 17)}阶段与时长<span id="studySummary"></span>${icon('down', 16)}</summary>
+    <div class="study-fields">
+      <label class="field">学习阶段
+        <select id="studyPhase" aria-describedby="phaseInfo">${Object.entries(studyPhases)
+          .map(
+            ([key, [name]]) =>
+              `<option value="${key}" ${goalPhase(sub) === key ? 'selected' : ''}>${name}</option>`
+          )
+          .join('')}</select>
+      </label>
+      <label class="field">今天学多久
+        <select id="studyMinutes">${studyBudgets.map((m) => `<option value="${m}" ${m === minutes ? 'selected' : ''}>${m ? m + ' 分钟' : '不限时'}</option>`).join('')}</select>
+      </label>
+    </div>
+    <p id="phaseInfo" class="muted"></p>
+  </details>`
 }
 const scheduleParts = [
   'decide',
@@ -386,9 +380,31 @@ function sessionPart(step, scope = currentScope()) {
     }
   }
 }
-function assignStudyPlan(phase = goalPhase()) {
-  const dir = (db.direction[ss()] = { phase })
-  if (studyBudget()) dir.plan = newSession(lessonPlan())
+function unchangedPlan(scope, phase, minutes) {
+  return scope === currentScope() && phase === goalPhase() && minutes === studyBudget() && dayPlan()
+}
+function assignStudyPlan(phase = goalPhase(), minutes = studyBudget()) {
+  const sub = ss()
+  const dir = (db.direction[sub] = { phase })
+  // Old profiles shared a permanent time limit across both subjects.
+  // New choices live on today's plan, which already stores its date and subject.
+  delete db.traveler.minutes
+  if (minutes) dir.plan = newSession(lessonPlan(sub, currentScope(sub), { phase, minutes }), minutes)
+}
+function sessionAction({ kind, act }) {
+  if (act.startsWith('questionSteps:')) return '拆解诊断题'
+  return {
+    decide: '先判第一步',
+    practice: '独立做题',
+    guide: '跟做例题',
+    model: '动手验证',
+    source: '挑战真题',
+    observe: '观察现场',
+    derive: '推导原理',
+    check: '辨清条件',
+    operate: '动手验证',
+    peer: '判断对错',
+  }[kind]
 }
 function dayPlan() {
   const plan = db.direction[ss()]?.plan
@@ -441,7 +457,7 @@ handlers.dayPlan = () => {
     ${rows.map((row, i) => btn(`<i>${row.done ? icon('check', 17) : i + 1}</i><span><b>${esc(row.title)}</b><small>${esc(row.tag)}</small></span><small>${row.done ? '已完成' : row.cost + ' 分钟'}</small>${icon('right', 14)}`, row.act, 'part-line' + (row === next ? ' current' : '') + (row.done ? ' done' : ''))).join('')}
     ${optional.length ? '<details><summary>两题已验证，可跳过 ' + optional.length + ' 项</summary>' + optional.map((row) => btn(esc(row.title) + ' · ' + esc(row.s.name), row.act, 'text')).join('') + '</details>' : ''}
     <p class="muted">可以按自己的节奏挑着做。完成情况随作答更新，未完成的草稿保留在学习记录里。</p>
-    <div class="actions">${next ? action('继续学习', next.act) : btn('回到学习台', 'go:home', 'btn primary')}${btn('调整范围与阶段', 'range', 'text')}</div>
+    <div class="actions">${next ? action('继续学习', next.act) : btn('回到学习台', 'go:home', 'btn primary')}${btn('调整学习路线', 'range', 'text')}</div>
     </div>`
   )
 }

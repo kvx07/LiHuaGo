@@ -10,66 +10,49 @@ function hero(s, tip, tasks) {
       a.within &&
       !(plan && a.voyage && !a.draft && plan.rows.some((step) => step.s.id === a.voyage && step.done))
   )
-  const first = !db.traveler.arrived && !hasStudied() && !run
-  if (plan && !run && !scheduled) {
+  if (run) {
+    const heading = run.name.length > 18 ? run.name.slice(0, 17) + '…' : run.name
     return heroPanel(
-      sub,
-      studyPhases[goalPhase()][0] + ' · ' + plan.done + ' / ' + plan.rows.length + ' 项',
-      '本次安排已完成',
-      '可以收工了。下次先合上笔记，试着说出「' + plan.rows.at(-1).s.name + '」的解题依据。',
-      action('查看复习', 'go:review') + planLink()
+      heading,
+      run.desc,
+      action(run.button, run.act) +
+        (plan ? planLink() : btn(icon('list') + '全部记录', 'go:log/' + sub, 'text'))
     )
   }
-  const chosen = scheduled && !run
-  const finished = !run && !chosen && tip.tier >= 20
-  const step = chosen ? { label: '开始这一步', act: scheduled.act, time: scheduled.cost } : nextStudy(tip)
-  const fresh = first && !db.scope[sub] && !chosen
-  const heading = run
-    ? run.name.length > 18
-      ? run.name.slice(0, 17) + '…'
-      : run.name
-    : finished
-      ? '这一程已通过'
-      : chosen
-        ? scheduled.s.name
-        : s.name
-  const overline = run
-    ? '接着上次 · ' + run.kind
-    : finished
-      ? '进度达成'
-      : (fresh ? '初次入岛' : chosen ? studyPhases[goalPhase()][0] : tip.badge) +
-        ' · 约 ' +
-        step.time +
-        ' 分钟'
-  const desc = run
-    ? run.desc
-    : finished
-      ? '当前范围的分阶练习已全部独立完成。可以回顾旧题，或扩大范围。'
-      : fresh
-        ? s.lead
-        : chosen
-          ? sessionReason(scheduled)
-          : tip.detail
-  const buttons = run
-    ? action(run.button, run.act) + btn(icon('list') + '全部记录', 'go:log/' + sub, 'text')
-    : finished
-      ? action('查看复习', 'go:review') + btn(icon('settings') + '调整范围', 'range', 'text')
-      : action(fresh ? '开始学习' : step.label, step.act) +
-        (chosen
-          ? planLink()
-          : fresh
-            ? btn(icon('target') + '入岛诊断', 'diag', 'text')
-            : btn(icon('book') + '看讲解', 'go:lesson/' + s.id, 'text'))
-  return heroPanel(sub, overline, heading, desc, buttons + (chosen ? '' : planLink()))
+  if (scheduled)
+    return heroPanel(
+      scheduled.s.name,
+      sessionReason(scheduled),
+      action(sessionAction(scheduled), scheduled.act) + planLink()
+    )
+  if (plan)
+    return heroPanel(
+      '本次安排已完成',
+      '下次合上笔记，试着说出「' + plan.rows.at(-1).s.name + '」的解题依据。',
+      action('查看复习', 'go:review') + planLink()
+    )
+  if (tip.tier >= 20)
+    return heroPanel(
+      '这一程已通过',
+      '当前范围的分阶练习已全部独立完成。可以回顾旧题，或扩大范围。',
+      action('查看复习', 'go:review') + btn(icon('settings') + '调整范围', 'range', 'text')
+    )
+  const fresh = !db.traveler.arrived && !hasStudied() && !db.scope[sub]
+  const step = nextStudy(tip)
+  return heroPanel(
+    s.name,
+    fresh ? s.lead : tip.detail,
+    action(fresh ? '开始学习' : step.label, step.act) +
+      (studyBudget()
+        ? planLink()
+        : fresh
+          ? btn(icon('target') + '入岛诊断', 'diag', 'text')
+          : btn(icon('book') + '看讲解', 'go:lesson/' + s.id, 'text'))
+  )
 }
-function heroPanel(sub, overline, heading, desc, buttons) {
+function heroPanel(heading, desc, buttons) {
   return (
     '<section class="hero"><canvas id="coast" aria-hidden="true"></canvas><div class="story">' +
-    '<div class="eyebrow"><span class="signal"></span>' +
-    subjects[sub] +
-    '<span class="slash">/</span>' +
-    esc(overline) +
-    '</div>' +
     '<h1 class="' +
     (heading.length > 9 ? 'long' : '') +
     '">' +
@@ -117,7 +100,7 @@ function activityWeek(rows) {
         worked = row.total + row.voice > 0
       const name = j === 6 ? '今' : '日一二三四五六'[new Date(row.day * 86400000).getUTCDay()]
       return btn(
-        `<span>${name}</span><b aria-hidden="true">${worked ? waymark('stamp', 24) : j === 6 ? waymark('pennant', 21) : ''}</b>`,
+        `<span>${name}</span><b aria-hidden="true">${worked ? waymark('stamp', 20) : j === 6 ? waymark('pennant', 21) : ''}</b>`,
         'go:log/' + ss() + '/' + row.day,
         (worked ? 'has-work ' : '') + (j === 6 ? 'this-day' : ''),
         `title="${esc(title)}" aria-label="${esc(title)}${worked ? '，已打卡' : ''}"` +
@@ -169,7 +152,7 @@ function homeLog(tasks) {
       hasStudied()
         ? ['pencil', '今日短练', '按进度选题', logAct + '/daily']
         : ['pencil', '真题起手式', '练习第一步', 'sprint:exam'],
-      hasStudied()
+      hasStudied() || db.traveler.arrived || studyBudget() || tasks.length
         ? ['compass', db.focus[sub] ? '重新诊断' : '入岛诊断', '6 道题', 'diag']
         : ['compass', '使用指南', '第一次使用', 'tour'],
     ]
@@ -260,7 +243,6 @@ pages.home = () => {
     s = lessons[0],
     sub = ss()
   $('app').innerHTML =
-    timeChooser() +
     hero(
       s,
       plan.find((t) => t.s === s),
@@ -271,10 +253,10 @@ pages.home = () => {
     '<div class="split"><section>' +
     '<div class="rowhead"><h2>学习路线</h2>' +
     btn(
-      '<span>' + esc(rangeName(sub, currentScope())) + '</span>' + icon('down', 15),
+      icon('settings', 16) + '<span>' + esc(rangeName(sub, currentScope())) + '</span>' + icon('down', 15),
       'range',
       'text muted choose-range',
-      `aria-label="调整推荐范围，当前为${esc(rangeName(sub, currentScope()))}"`
+      `title="调整学习范围、阶段和时长" aria-haspopup="dialog" aria-label="调整学习范围、阶段和时长，当前为${esc(rangeName(sub, currentScope()))}"`
     ) +
     btn('全部关卡' + icon('right', 15), 'go:course/all', 'text') +
     '</div>' +

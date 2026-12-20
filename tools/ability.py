@@ -12,13 +12,12 @@ TIMES=r"""sub=>{
     db.scope[sub]=scope
     const pool=scopeTopics()
     for(const phase of Object.keys(studyPhases)){
-      for(const time of [5,15,30,60]){
-        db.traveler.minutes=time
-        assignStudyPlan(phase)
+      for(const time of studyBudgets.filter(Boolean)){
+        assignStudyPlan(phase,time)
         const now=dayPlan()
         if(!validDirection(db.direction)||!now?.rows.length||now.total>time||!now.next)throw Error(scope+' '+phase+' '+time+' '+JSON.stringify(db.direction))
         for(const row of now.rows){
-          if(!row.title||!row.act||row.title.includes('undefined')||!pool.has(row.s.id))throw Error(scope+' '+phase+' wrong inclusion')
+          if(!sessionAction(row)||!row.title||!row.act||row.title.includes('undefined')||!pool.has(row.s.id))throw Error(scope+' '+phase+' wrong inclusion')
           const reason=sessionReason(row)
           if(!reason||/NaN|undefined|\[object/.test(reason)||reason.length>75)throw Error(row.s.id+' '+reason)
           if(!Object.hasOwn(handlers,row.act.split(':')[0]))throw Error(row.act)
@@ -92,7 +91,7 @@ def verify(browser):
     js=p.evaluate
     for sub in ('P','C'):
         n=js(TIMES,sub)
-        print('PASS',sub,n,'plans, all chapter boundaries, six phases and four durations',flush=True)
+        print('PASS',sub,n,'plans, all chapter boundaries, six phases and all six durations',flush=True)
     js('db=initial();save();jump("home")')
     for i in range(0,161,8):
         p.set_viewport_size({'width':[320,390,768,1210][(i//8)%4],'height':850})
@@ -126,14 +125,31 @@ def verify(browser):
     }""")
     print('PASS verified shortcuts, real gaps and reasons after independent corrections',flush=True)
     js('db=initial();save();jump("home")')
-    p.click('[data-act="setMinutes:15"]')
-    assert js("dayPlan().total<=15 && validDirection(db.direction)")
+    p.click('.choose-range')
+    p.click('.study-options summary')
+    p.select_option('#studyMinutes','15')
+    p.click('[data-act="saveScope"]')
+    assert js("dayPlan().total<=15 && validDirection(db.direction) && studyBudget('P')===15 && studyBudget('C')===0")
+    saved=js("JSON.stringify(db.direction.P)")
+    p.click('.choose-range')
+    assert not p.locator('#studyMinutes').is_visible()
+    assert p.inner_text('#studySummary')=='15 分钟'
+    p.click('.study-options summary')
+    p.select_option('#studyMinutes','5')
+    p.click('#modal [aria-label="关闭"]')
+    assert js("JSON.stringify(db.direction.P)") == saved
+    p.click('.hero .open-today')
     p.click('#modal .primary')
     assert js("route==='exams'&&args[1]==='first'")
     p.click('[data-forecast="0"]')
     p.click('.session-cue button')
     assert js("dayPlan().done===1 && db.history.length===0")
     p.reload()
+    assert js("dayPlan().done===1")
+    js("jump('home')")
+    p.click('.choose-range')
+    p.click('[data-act="saveScope"]')
+    assert js("JSON.stringify(db.direction.P)") == saved
     assert js("dayPlan().done===1")
     js("jump('lesson/C06-2/worked')")
     p.click('.attempt-steps summary')
@@ -144,7 +160,7 @@ def verify(browser):
     p.click('#modal [data-act="retry:C06-2_1"]')
     assert js("flowFromURL(...args).spot===1 && !flowRow().help")
     p.clock.set_fixed_time(day+timedelta(days=1))
-    assert js("dayPlan()===null")
+    assert js("dayPlan()===null && studyBudget()===0")
     assert not js("validDirection({P:{phase:'unknown'}})||validScratch({'P01-1':{working:42}})||validHands({'P01-1':{data:{x:'<a>'}}})")
     assert not errors,errors[:4]
     print('PASS timed handoff, draft, reload and passive profile navigation')

@@ -108,7 +108,7 @@ function topicEvidence(list, sub = ss(), scope) {
 function lessonPlan(
   sub = ss(),
   scope = currentScope(sub),
-  { phase = goalPhase(sub), minutes = studyBudget() } = {}
+  { phase = goalPhase(sub), minutes = studyBudget(sub) } = {}
 ) {
   const list = rangeSkills(sub, scope)
   const ids = new Set(list.map((s) => s.id))

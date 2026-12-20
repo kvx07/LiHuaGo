@@ -203,30 +203,45 @@ const dockArt = (() => {
       a: '#492e31',
     }
   }
-  function player(value, step = 0, blink = false, pose = 0) {
+  // The same boots are used at rest and on the path. Bend the knee of the
+  // lifted leg while keeping the other boot planted in world coordinates.
+  function leg(b, p, x, floor, far, bend = 0, stance = 3) {
+    const hip = 12 + (far ? stance : -stance)
+    const knee = round((hip + x) / 2 + bend)
+    const y = floor - 4
+    const joint = round((31 + y) / 2)
+    for (let i = 0; i < 2; i++) {
+      const color = i ? (far ? p.n : p.t) : p.x
+      b.line(hip + i, 31, knee + i, joint, color, 4 - 2 * i)
+      b.line(knee + i, joint, x + i, y, color, 4 - 2 * i)
+    }
+    b.sprite(
+      x,
+      y,
+      far ? ['xxxxx.', 'xjnnxx', 'xnnnnx', 'xxxxxx'] : ['xxxxx.', 'xjqqxx', 'xjjttx', 'xxxxxx'],
+      p
+    )
+  }
+  function player(value, gait = null, blink = false, pose = 0) {
     const look = looks(value),
       { style, gear } = look
     const cv = sheet(28, 40),
       b = paint(cv),
-      { sprite, r, pt } = b,
+      { sprite, r } = b,
       p = palette(look)
-    const bob = step === 1 || step === 3 ? 1 : 0
-    const body = (x, y, rows) => sprite(x, y - bob, rows, p)
-    const left = step === 1 ? -3 : step === 3 ? 3 : 0
-    const right = -left
-    const boot = (x, k, shade) => {
-      const { line } = b
-      line(x, 31 - bob, x + k, 36, p.x, 5 - 1)
-      line(x + 1, 31 - bob, x + k + 1, 36, shade ? p.n : p.t, 2)
-      sprite(
-        x + k,
-        36,
-        shade ? ['xxxxx.', 'xjnnxx', 'xnnnnx', 'xxxxxx'] : ['xxxxx.', 'xjqqxx', 'xjjttx', 'xxxxxx'],
-        p
-      )
+    const body = (x, y, rows) => sprite(x, y, rows, p)
+    const arm = (x, y, rows, direction = 1) => {
+      if (!gait) return body(x, y, rows)
+      const swing = gait.swing * direction
+      rows.forEach((row, i) => {
+        const f = i / (rows.length - 1)
+        body(x + round(f * swing), y + i - round((f * Math.abs(swing)) / 4), [row])
+      })
     }
-    boot(15, right, true)
-    boot(9, left, false)
+    if (!gait) {
+      leg(b, p, 15, 40, true)
+      leg(b, p, 9, 40, false)
+    }
     if (style === 1)
       body(4, 10, [
         '...KKKKKKKKKKKKKK..',
@@ -279,17 +294,12 @@ const dockArt = (() => {
         'xdxx......',
       ])
     else
-      body(16, 22, [
-        '.xxxx..',
-        '.xffex.',
-        '.xefex.',
-        '..xfgex',
-        '..xdedx',
-        '..xxxxx',
-        '...xMSx',
-        '...xSMx',
-        '....xx.',
-      ])
+      arm(
+        16,
+        22,
+        ['.xxxx..', '.xffex.', '.xefex.', '..xfgex', '..xdedx', '..xxxxx', '...xMSx', '...xSMx', '....xx.'],
+        -1
+      )
     body(3, 19, [
       '..xxx.xxxxxxxxx....',
       '.xqnnxdefggiiigx...',
@@ -307,7 +317,7 @@ const dockArt = (() => {
       '....xxxxnnnnnxxx...',
       '........xxxxxx.....',
     ])
-    body(6 - Math.round(right * 0.45), 21, [
+    arm(6, 21, [
       '..xxxx..',
       '.xgggex.',
       'xfffefx.',
@@ -349,8 +359,8 @@ const dockArt = (() => {
     ])
     if (blink) {
       for (const x of [13, 18]) {
-        r(x, 11 - bob, 2, 2, p.S)
-        r(x, 13 - bob, 2, 1, p.x)
+        r(x, 11, 2, 2, p.S)
+        r(x, 13, 2, 1, p.x)
       }
     }
     const tops = [
@@ -449,6 +459,116 @@ const dockArt = (() => {
       ])
     return cv
   }
+  // Measure along the deck, allowing extra time and shorter strides on
+  // steep stairs. Both maps and rooms use the same world-space footfalls.
+  function walker(look, path) {
+    const p = palette(look)
+    const rest = [player(look), player(look, 0, true)]
+    const arms = Array.from({ length: 9 }, (_, i) => player(look, { swing: i - 4 }))
+    const cel = paint(sheet(28, 46))
+    const track = []
+    let length = 0
+    for (const [x, y] of path) {
+      const prev = track.at(-1)
+      if (prev) length += Math.hypot(x - prev.x, (y - prev.y) * 1.55)
+      track.push({ x, y, length })
+    }
+    function at(value, field = 'length') {
+      let i = 1
+      while (i < track.length - 1 && value > track[i][field]) i++
+      const a = track[i - 1],
+        b = track[i]
+      const f = (value - a[field]) / (b[field] - a[field])
+      return { x: range(a.x, b.x, f), y: range(a.y, b.y, f), length: range(a.length, b.length, f) }
+    }
+    let pos, to, from, dir, started, duration, steps, progress, turning
+    function advance(x, facing, now = performance.now()) {
+      const goal = at(x, 'x')
+      if (!pos || !islandMotion.enabled()) {
+        pos = to = goal
+        progress = 1
+        dir = facing
+        turning = false
+      } else if (to.x !== goal.x) {
+        from = pos
+        to = goal
+        const distance = Math.abs(goal.length - from.length)
+        dir = Math.sign(goal.x - from.x) || facing
+        started = now
+        // Walk to adjacent stops, pick up the pace for a longer crossing.
+        steps = Math.max(2, round((distance + 4) / 14.5))
+        duration = (1000 * distance) / Math.min(138, 64 + distance * 0.16) + 90
+        progress = distance < 4 ? 1 : 0
+      }
+      if (progress < 1) {
+        // Short acceleration and braking, constant speed in the middle.
+        const u = Math.max(0, Math.min(1, (now - started) / duration))
+        const ramp = Math.min(0.25, 90 / duration)
+        const edge = Math.min(u, 1 - u)
+        const d = (edge < ramp ? (edge * edge) / (2 * ramp) : edge - ramp / 2) / (1 - ramp)
+        progress = u < 0.5 ? d : 1 - d
+        pos = at(range(from.length, to.length, progress))
+      }
+      if (progress === 1) {
+        pos = to
+        // Finish the step before turning to face the machine.
+        turning = dir !== facing && now < started + duration + 100
+        if (!turning) dir = facing
+      }
+      return round(pos.x)
+    }
+    function stride() {
+      const distance = Math.abs(to.length - from.length)
+      const phase = progress * steps
+      const n = Math.floor(phase),
+        f = phase - n
+      const lift = Math.sin(f * Math.PI)
+      const bob = round(lift)
+      // Keep the first and last footholds at the width of the resting stance.
+      function foothold(i) {
+        if (i < 0) return -3
+        if (i === 0) return 3
+        if (i === steps - 1) return distance - 3
+        if (i === steps) return distance + 3
+        return ((i + 0.5) * distance) / steps
+      }
+      const planted = at(from.length + dir * foothold(n))
+      const swing = at(from.length + dir * range(foothold(n - 1), foothold(n + 1), f * f * (3 - 2 * f)))
+      cel.c.clearRect(0, 0, cel.w, cel.h)
+      for (let i = 0; i < 2; i++) {
+        const raised = n % 2 !== i
+        const boot = raised ? swing : planted
+        const offset = (round(boot.x) - round(pos.x)) * dir
+        leg(
+          cel,
+          p,
+          12 + offset,
+          40 + bob + round(boot.y) - round(pos.y) - (raised ? round(lift * 3) : 0),
+          i === 0,
+          raised ? lift * 2 : 0,
+          1
+        )
+      }
+      const amplitude = Math.min(1, progress * steps, (1 - progress) * steps)
+      cel.layer(arms[4 + round(4 * amplitude * Math.cos(phase * Math.PI))])
+      return { image: cel.cv, bob }
+    }
+    function draw(b, t, pan = 0) {
+      const x = round(pos.x) - pan,
+        y = round(pos.y)
+      const moving = progress < 1
+      const frame = moving ? stride() : { image: rest[t % 66 === 43 ? 1 : 0], bob: 0 }
+      b.alpha(0.54, () => {
+        if (moving) {
+          for (let i = -7; i <= 7; i++)
+            b.r(x + i, at(x + pan + i, 'x').y - 1, 1, Math.abs(i) > 5 ? 1 : 2, colors.night)
+        } else b.oval(x, y - 1, 8, 1, colors.night)
+      })
+      b.layer(frame.image, x - 14 * dir, y - 40 - frame.bob, dir)
+      return moving || turning
+    }
+    return { advance, draw }
+  }
   const cache = new Map()
   function face(value, size = 58, dir = false, pose = false) {
     const look = looks(value)
@@ -475,6 +595,7 @@ const dockArt = (() => {
     range,
     named,
     player,
+    walker,
     face,
     defaultLook,
     wardrobe,

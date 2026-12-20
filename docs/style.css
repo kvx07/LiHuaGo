@@ -350,20 +350,9 @@ nav a[aria-current]:after {
   gap: 10px;
   letter-spacing: 0.03em;
 }
-.signal {
-  width: 8px;
-  height: 8px;
-  display: inline-block;
-  border-radius: 1px;
-  background: var(--orange);
-}
-.slash {
-  color: #668f83;
-  font-size: 12px;
-}
 .story h1 {
   font: 700 clamp(30px, 3.45vw, 46px) / 1.4 var(--serif);
-  margin: 12px 0 6px;
+  margin: 0 0 9px;
   color: #103b39;
   letter-spacing: 0.045em;
 }
@@ -661,8 +650,8 @@ details[open] > summary > svg:last-child {
 #foot .wrap {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 6px;
+  justify-content: center;
+  gap: 6px 22px;
   flex-wrap: wrap;
   border-top: 1px solid var(--line);
   padding: 19px 0;
@@ -1364,10 +1353,7 @@ dialog .actions {
   .story h1,
   .story h1.long {
     font-size: 27px;
-    margin: 8px 0;
-  }
-  .story .eyebrow {
-    font-size: 13px;
+    margin: 0 0 8px;
   }
   .story p {
     font-size: 14px;
@@ -1541,7 +1527,6 @@ dialog .actions {
   }
   #foot .wrap {
     padding: 14px 0;
-    justify-content: center;
     flex-direction: column;
   }
 }

@@ -73,20 +73,6 @@
     font-size: 13px;
   }
 }
-.study-budget {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  color: var(--muted);
-  margin: 16px 0;
-  font-weight: 500;
-  font-size: 14px;
-}
-.study-budget select {
-  margin-left: auto;
-  width: auto;
-  min-width: 105px;
-}
 #rangePreview .range-reason {
   margin: 4px 0 8px;
   font-size: 14px;
@@ -315,12 +301,8 @@
   border-color: #ffe5ac;
   color: #20333d;
 }
-[data-season='night'] .story p,
-[data-season='night'] .story .slash {
+[data-season='night'] .story p {
   color: #d8e8ee;
-}
-[data-season='night'] .story .eyebrow {
-  color: #acdace;
 }
 @media (max-width: 500px) {
   .hero .story {

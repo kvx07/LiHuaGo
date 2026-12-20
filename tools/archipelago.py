@@ -115,9 +115,98 @@ SETUP = r"""() => {
  return codes
 }"""
 
+# Drive the exact map painter on a fixed timeline. This catches choppy
+# walking even on CI hosts whose real animation frame rate is unstable.
+WALK = r"""width=>{
+ const {need,state}=chartAudit
+ const oldMotion=db.motion, oldState=state()
+ db.motion='play'
+ try{
+   const h=width===316?234:222
+   const b=dockArt.paint(dockArt.sheet(width,h))
+   const region='C01', keys=islandChart.regions[region].keys
+   let selected=keys[1], now=0, pose
+   const map=islandOverlook.build(width,h,{region, flags:[1,0,2,0], getTarget:()=>selected,look:dockArt.defaultLook})
+   const layer=b.layer
+   b.layer=(image,x,y,dir=1,scale=1)=>{
+     if(image.width===28 && image.height>=40) pose={x:x+14*dir,y:y+40,dir,image}
+     layer(image,x,y,dir,scale)
+   }
+   function draw(ms){
+     pose=null
+     now+=ms
+     const walking=map.scene(b,Math.floor(now/83),now)
+     need(pose && pose.dir!==0 && pose.x>12 && pose.x<width-12,'avatar clipped')
+     return {...pose,walking}
+   }
+   const start=draw(0)
+   need(!start.walking,'arrival should be at rest')
+   let frames=0
+   function travel(i){
+     let prev=draw(0), moving=0, signs=0, last
+     const dir=Math.sign(map.piers[i][0]-prev.x)
+     selected=keys[i]
+     let step=draw(0)
+     need(step.walking && step.x===prev.x,'jumped on press')
+     for(let n=0;n<250 && step.walking;n++){
+       prev=step
+       step=draw(1000/60)
+       const dx=step.x-prev.x
+       need(dir*dx>=0 && Math.abs(dx)<=3 && Math.abs(step.y-prev.y)<=3,'skipped a tread '+[prev.x,prev.y,step.x,step.y])
+       if(dx){
+         need(step.dir===dir,'walking backwards')
+         moving++
+       }
+       if(step.image.height>40){
+         // The lit boot moves from behind the hip to in front of it, not
+         // just apart from and back to the shaded boot.
+         const c=step.image.getContext('2d')
+         const pixels=c.getImageData(0,34,28,12).data
+         let sum=0,count=0
+         for(let j=0;j<pixels.length;j+=4)
+           if(pixels[j]===0x74 && pixels[j+1]===0x89 && pixels[j+2]===0x9a){
+             sum+=(j/4)%28
+             count++
+           }
+         if(count){
+           const side=Math.sign(sum/count-14)
+           if(side && last && side!==last)signs++
+           if(side)last=side
+         }
+       }
+       frames++
+     }
+     const [x,y]=map.piers[i]
+     need(moving>14 && signs>=2 && !step.walking,'incomplete gait '+[width,i,moving,signs])
+     need(Math.abs(step.y-y)<=2 && Math.sign(x-step.x)===step.dir,'landing '+i)
+     return step
+   }
+   const left=travel(0)
+   const back=travel(1)
+   need(back.x===start.x && back.y===start.y,'did not return to the same spot')
+   selected=keys.at(-1)
+   draw(0)
+   const mid=draw(250)
+   selected=keys[0]
+   const turn=draw(0)
+   need(mid.walking && turn.x===mid.x && turn.dir===-1 && draw(110).x<turn.x,'retarget in flight')
+   db.motion='pause'
+   const stopped=draw(0)
+   need(!stopped.walking && stopped.x===left.x,'pause did not settle')
+   selected=keys[1]
+   need(draw(0).x===start.x,'instant selection during pause')
+   need(state()===oldState,'walking wrote learning progress')
+   return frames
+ }finally{
+   if(oldMotion===undefined)delete db.motion
+   else db.motion=oldMotion
+ }
+}"""
+
 def test(page, widths):
     js=page.evaluate
     codes=js(SETUP)
+    print('PASS',sum(js(WALK,w) for w in [316,560]),'walking frames, stairs in both directions, reversal and pause',flush=True)
     for i,w in enumerate(widths):
         page.set_viewport_size({'width':w,'height':1200})
         for j in range(0,len(codes),12):

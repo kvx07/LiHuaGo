@@ -227,9 +227,7 @@ function render(scroll = true) {
         '</div>'
   lightEmblem(route === 'home')
   $('foot').innerHTML =
-    '<div class="wrap"><span>理化岛　 /　' +
-    subjects[db.subject] +
-    '　·　原创高考题型训练</span>' +
+    '<div class="wrap">' +
     safetyCopies.remind() +
     btn('', 'offlineInfo', 'text', 'id="networkHint" hidden') +
     btn(storageOK ? '进度保存在本机' : '未能保存，点此导出', 'settings', 'text', 'id="storageLink"') +

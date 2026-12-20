@@ -218,8 +218,16 @@ function flowPadButton() {
 // The same per-item estimate powers the range preview, the desk and the
 // proposed short set. Use recent unassisted work, with a cold-start estimate.
 const studyBudgets = [0, 5, 10, 15, 20, 30, 60]
-function studyBudget() {
-  return studyBudgets.includes(db.traveler.minutes) ? db.traveler.minutes : 0
+function studyBudget(sub = ss()) {
+  const plan = db.direction[sub]?.plan
+  if (plan)
+    return plan.day === today() && plan.scope === currentScope(sub) && studyBudgets.includes(plan.minutes)
+      ? plan.minutes
+      : 0
+  // Pre-plan backups only carried the time setting on the traveller.
+  if (!Object.keys(db.direction).length && studyBudgets.includes(db.traveler.minutes))
+    return db.traveler.minutes
+  return 0
 }
 function questionMinutes(q) {
   const base = q.type === 'written' ? 5 : q.type === 'number' || q.level > 1 ? 2 : 1

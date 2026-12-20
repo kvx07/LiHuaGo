@@ -1,44 +1,65 @@
-.time-chooser,
-.time-chooser [role='group'] {
+.study-options {
+  border-block: 1px solid var(--line);
+  margin: 0 0 16px;
+}
+.study-options summary {
   display: flex;
+  gap: 8px;
   align-items: center;
-  gap: 4px;
-}
-.time-chooser {
-  justify-content: space-between;
-  margin: -10px 0 13px;
-  flex-wrap: wrap;
-}
-.time-chooser .time-goal {
-  gap: 5px;
-  font-size: 0.91rem;
+  min-height: 46px;
+  line-height: 1.5;
   color: var(--ink);
+  cursor: pointer;
+  font-size: 15px;
+  font-weight: 550;
 }
-.time-chooser [role='group']::before {
-  content: '这次学多久';
+.study-options summary svg {
+  flex: none;
+  color: var(--accent);
+}
+.study-options[open] summary svg:last-child {
+  transform: rotate(180deg);
+}
+#studySummary {
+  margin-left: auto;
+  text-align: right;
+  font-size: 13px;
   color: var(--muted);
-  font-size: 14px;
-  margin-right: 9px;
+  font-weight: 400;
 }
-.time-chooser [role='group'] button {
-  font: inherit;
-  font-size: 0.89rem;
-  min-height: 37px;
-  min-width: 59px;
-  border: 0;
-  background: none;
-  border-radius: 8px;
-  font-variant-numeric: tabular-nums;
-  color: var(--muted);
+.study-options[open] #studySummary {
+  visibility: hidden;
 }
-.time-chooser [role='group'] button[aria-pressed='true'],
+.study-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.study-fields .field {
+  margin: 0 0 12px;
+}
+.study-fields select {
+  padding-inline: 10px 18px;
+}
+@media (max-width: 355px) {
+  .study-fields {
+    gap: 6px;
+  }
+  .study-fields select {
+    padding-inline: 5px 13px;
+  }
+  .study-options summary {
+    gap: 5px;
+    font-size: 14px;
+  }
+  #studySummary {
+    font-size: 12px;
+  }
+}
 .part-line.current {
   background: var(--soft, #e5efea);
   color: var(--accent);
   font-weight: 600;
-}
-.time-chooser button:hover {
-  color: var(--accent);
 }
 .session-list h3 {
   font-size: 1.25rem;
@@ -102,25 +123,6 @@
   font-size: 14px;
 }
 @media (max-width: 720px) {
-  .time-chooser [role='group']::before {
-    display: none;
-  }
-  .time-chooser {
-    margin: -6px 0 9px;
-    gap: 2px;
-  }
-  .time-chooser .time-goal {
-    font-size: 13px;
-    gap: 2px;
-  }
-  .time-chooser [role='group'] {
-    gap: 0;
-  }
-  .time-chooser [role='group'] button {
-    font-size: 13px;
-    min-width: 45px;
-    padding: 6px;
-  }
   .session-list .part-line {
     gap: 5px;
     font-size: 14px;
@@ -130,14 +132,6 @@
     gap: 4px;
   }
 }
-@media (max-width: 370px) {
-  .time-chooser [role='group'] button {
-    min-width: 39px;
-    padding: 5px 4px;
-    font-size: 12px;
-  }
-}
-
 .session-cue {
   border-top: 1px solid var(--line);
   margin-top: 12px;

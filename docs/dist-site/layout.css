@@ -351,20 +351,9 @@ nav a[aria-current]:after {
   gap: 10px;
   letter-spacing: 0.03em;
 }
-.signal {
-  width: 8px;
-  height: 8px;
-  display: inline-block;
-  border-radius: 1px;
-  background: var(--orange);
-}
-.slash {
-  color: #668f83;
-  font-size: 12px;
-}
 .story h1 {
   font: 700 clamp(30px, 3.45vw, 46px) / 1.4 var(--serif);
-  margin: 12px 0 6px;
+  margin: 0 0 9px;
   color: #103b39;
   letter-spacing: 0.045em;
 }
@@ -662,8 +651,8 @@ details[open] > summary > svg:last-child {
 #foot .wrap {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 6px;
+  justify-content: center;
+  gap: 6px 22px;
   flex-wrap: wrap;
   border-top: 1px solid var(--line);
   padding: 19px 0;
@@ -1365,10 +1354,7 @@ dialog .actions {
   .story h1,
   .story h1.long {
     font-size: 27px;
-    margin: 8px 0;
-  }
-  .story .eyebrow {
-    font-size: 13px;
+    margin: 0 0 8px;
   }
   .story p {
     font-size: 14px;
@@ -1542,7 +1528,6 @@ dialog .actions {
   }
   #foot .wrap {
     padding: 14px 0;
-    justify-content: center;
     flex-direction: column;
   }
 }
@@ -2576,7 +2561,7 @@ dialog .actions {
 }
 .choose-range {
   max-width: min(270px, 54%);
-  margin-left: -1px;
+  min-height: 44px;
   line-height: 1.35;
 }
 .journey {
@@ -2902,9 +2887,6 @@ body.still .dock-sprite {
   .home .rowhead .text {
     font-size: 13px;
   }
-  .choose-range {
-    max-width: 42%;
-  }
 }
 @media (max-width: 375px) {
   .dock-label {
@@ -2913,9 +2895,6 @@ body.still .dock-sprite {
   }
   .home .rowhead {
     gap: 6px;
-  }
-  .choose-range {
-    max-width: 35%;
   }
   .destination p {
     font-size: 14px;
@@ -3141,27 +3120,20 @@ body.still .dock-sprite {
   outline-offset: 2px;
 }
 .scope-start {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  padding: 12px 15px;
-  margin: 5px 0 14px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  margin: 6px 0 10px;
+  background: var(--light);
   border-radius: 9px;
-  background: #f4f7f5;
-  gap: 5px;
-}
-.scope-start b {
   font-size: 15px;
-  grid-column: 1 / -1;
 }
-.scope-start small,
-.scope-start span {
+.scope-start small {
+  display: block;
   font-size: 13px;
-  color: var(--muted);
-}
-.scope-start span {
-  grid-column: 2;
-  grid-row: 1;
-  color: var(--accent);
+  margin-top: 2px;
+  color: var(--deep);
 }
 @media (max-width: 415px) {
   .diag .actions {
@@ -3183,26 +3155,19 @@ body.still .dock-sprite {
 }
 @media (max-width: 560px) {
   .home .split > section > .rowhead:has(.choose-range) {
-    flex-wrap: wrap;
-    gap: 4px 10px;
-    margin-bottom: 10px;
+    flex-wrap: nowrap;
+    gap: 8px;
+    margin-bottom: 8px;
   }
   .home .choose-range {
-    order: 3;
-    width: 100%;
     max-width: none;
-    justify-content: flex-start;
-    min-height: 31px;
-    text-align: left;
+    min-width: 0;
+    gap: 5px;
+    text-wrap: balance;
   }
-  .home .split > section > .rowhead .text:last-child {
-    margin-left: auto;
-  }
-  .home .split > section > .rowhead:has(.choose-range) h2 {
-    margin-right: auto;
-  }
-  .home .choose-range span {
-    font-size: 14px;
+  .home .choose-range svg,
+  .home .split > section > .rowhead :is(h2, .text:last-child) {
+    flex: none;
   }
 }
 .range-matching small {
@@ -3270,9 +3235,6 @@ dialog.diag {
   margin: 0 0 14px;
 }
 @media (max-width: 520px), (max-height: 720px) {
-  .scope-config .diagintro {
-    display: none;
-  }
   .diag .scope-actions {
     gap: 6px 12px;
     margin-top: 10px;
@@ -3286,21 +3248,17 @@ dialog.diag {
 }
 
 @media (max-width: 520px), (max-height: 720px) {
-  .scope-config .study-budget {
-    margin: 8px 0;
-    min-height: 42px;
+  dialog.scope-config {
+    max-height: calc(100dvh - 28px);
   }
-  .scope-config #phaseInfo {
-    margin: -2px 0 8px;
-  }
-  .scope-config .diagpath {
-    padding-bottom: 5px;
+  .scope-config .study-options {
+    margin-bottom: 8px;
   }
   .scope-config .scope-style {
     margin-bottom: 10px;
   }
   .scope-config #rangePreview {
-    margin-top: 12px;
+    margin-top: 10px;
   }
   .scope-config .modalbar {
     padding-top: 12px;
@@ -20000,20 +19958,6 @@ dialog.district-dialog {
     font-size: 13px;
   }
 }
-.study-budget {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  color: var(--muted);
-  margin: 16px 0;
-  font-weight: 500;
-  font-size: 14px;
-}
-.study-budget select {
-  margin-left: auto;
-  width: auto;
-  min-width: 105px;
-}
 #rangePreview .range-reason {
   margin: 4px 0 8px;
   font-size: 14px;
@@ -20242,12 +20186,8 @@ dialog.district-dialog {
   border-color: #ffe5ac;
   color: #20333d;
 }
-[data-season='night'] .story p,
-[data-season='night'] .story .slash {
+[data-season='night'] .story p {
   color: #d8e8ee;
-}
-[data-season='night'] .story .eyebrow {
-  color: #acdace;
 }
 @media (max-width: 500px) {
   .hero .story {
@@ -22595,47 +22535,68 @@ button.ability-row:hover span,
   text-overflow: ellipsis;
 }
 /* study-plan.css */
-.time-chooser,
-.time-chooser [role='group'] {
+.study-options {
+  border-block: 1px solid var(--line);
+  margin: 0 0 16px;
+}
+.study-options summary {
   display: flex;
+  gap: 8px;
   align-items: center;
-  gap: 4px;
-}
-.time-chooser {
-  justify-content: space-between;
-  margin: -10px 0 13px;
-  flex-wrap: wrap;
-}
-.time-chooser .time-goal {
-  gap: 5px;
-  font-size: 0.91rem;
+  min-height: 46px;
+  line-height: 1.5;
   color: var(--ink);
+  cursor: pointer;
+  font-size: 15px;
+  font-weight: 550;
 }
-.time-chooser [role='group']::before {
-  content: '这次学多久';
+.study-options summary svg {
+  flex: none;
+  color: var(--accent);
+}
+.study-options[open] summary svg:last-child {
+  transform: rotate(180deg);
+}
+#studySummary {
+  margin-left: auto;
+  text-align: right;
+  font-size: 13px;
   color: var(--muted);
-  font-size: 14px;
-  margin-right: 9px;
+  font-weight: 400;
 }
-.time-chooser [role='group'] button {
-  font: inherit;
-  font-size: 0.89rem;
-  min-height: 37px;
-  min-width: 59px;
-  border: 0;
-  background: none;
-  border-radius: 8px;
-  font-variant-numeric: tabular-nums;
-  color: var(--muted);
+.study-options[open] #studySummary {
+  visibility: hidden;
 }
-.time-chooser [role='group'] button[aria-pressed='true'],
+.study-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.study-fields .field {
+  margin: 0 0 12px;
+}
+.study-fields select {
+  padding-inline: 10px 18px;
+}
+@media (max-width: 355px) {
+  .study-fields {
+    gap: 6px;
+  }
+  .study-fields select {
+    padding-inline: 5px 13px;
+  }
+  .study-options summary {
+    gap: 5px;
+    font-size: 14px;
+  }
+  #studySummary {
+    font-size: 12px;
+  }
+}
 .part-line.current {
   background: var(--soft, #e5efea);
   color: var(--accent);
   font-weight: 600;
-}
-.time-chooser button:hover {
-  color: var(--accent);
 }
 .session-list h3 {
   font-size: 1.25rem;
@@ -22699,25 +22660,6 @@ button.ability-row:hover span,
   font-size: 14px;
 }
 @media (max-width: 720px) {
-  .time-chooser [role='group']::before {
-    display: none;
-  }
-  .time-chooser {
-    margin: -6px 0 9px;
-    gap: 2px;
-  }
-  .time-chooser .time-goal {
-    font-size: 13px;
-    gap: 2px;
-  }
-  .time-chooser [role='group'] {
-    gap: 0;
-  }
-  .time-chooser [role='group'] button {
-    font-size: 13px;
-    min-width: 45px;
-    padding: 6px;
-  }
   .session-list .part-line {
     gap: 5px;
     font-size: 14px;
@@ -22727,14 +22669,6 @@ button.ability-row:hover span,
     gap: 4px;
   }
 }
-@media (max-width: 370px) {
-  .time-chooser [role='group'] button {
-    min-width: 39px;
-    padding: 5px 4px;
-    font-size: 12px;
-  }
-}
-
 .session-cue {
   border-top: 1px solid var(--line);
   margin-top: 12px;

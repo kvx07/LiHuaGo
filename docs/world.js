@@ -228,7 +228,7 @@ pages.world = (sub, requested, freeSite) => {
       harborSound.play('tap')
       args = harbor ? [ss(), 'port', id] : [ss(), id]
       history.replaceState(null, '', '#/world/' + args.join('/'))
-      if (!islandMotion.enabled()) islandMotion.redraw($('dockView'))
+      islandMotion.redraw($('dockView'))
     }
   }
   function resize(piers, w, h) {

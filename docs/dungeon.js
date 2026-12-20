@@ -203,27 +203,11 @@ function questRoom(s, mission, selected) {
     panel = $('roomMessage')
   const tabs = [...document.querySelectorAll('[data-landing]')]
   const scene = stationWalk.build(s, { cleared })
-  let target = scene.visitor(n),
-    x = target,
-    ctx,
-    last = -1,
-    move = 0,
-    dir = 1
-  function draw(t) {
-    const still = !islandMotion.enabled()
-    if (still) {
-      x = target
-      dir = 1
-    }
-    const dx = target - x
-    if (dx && t !== last) {
-      dir = dx < 0 ? -1 : 1
-      x += dir * min(abs(dx), max(13, ceil(abs(dx) * 0.235)))
-      move++
-      if (target === x) dir = 1
-    }
-    last = t
-    pan = scene.draw(ctx, t, x, n, target === x ? 0 : move % 4, dir)
+  let ctx
+  function draw(t, now) {
+    const view = scene.draw(ctx, t, n, now)
+    pan = view.pan
+    return view.moving
   }
   function resize() {
     const w = cv.getBoundingClientRect().width
@@ -242,13 +226,11 @@ function questRoom(s, mission, selected) {
     const j = Math.max(1, Math.min(7, k))
     if (j !== n) {
       n = j
-      target = scene.visitor(n)
-      move = 0
       for (const [i, tab] of tabs.entries()) {
         tab.setAttribute('aria-selected', String(i === n - 1))
         tab.tabIndex = i === n - 1 ? 0 : -1
       }
-      if (!islandMotion.enabled()) draw(last)
+      islandMotion.redraw(cv)
       panel.setAttribute('aria-labelledby', 'room' + n)
       panel.innerHTML = roomText(s, n, mission, issues)
       history.replaceState(null, '', '#/' + tripRoute(s) + '/room/' + n)

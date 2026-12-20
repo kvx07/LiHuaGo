@@ -152,25 +152,24 @@ function scopeDialog(isTest, sub, draft = {}) {
   const scope = draft[sub] || currentScope(sub)
   const last = db.reports.find((r) => r.mode === 'diagnostic' && r.sub === sub)
   pop(
-    isTest ? '入岛诊断' : '调整学习范围',
-    `<div class="diagintro">${pixelArt(isTest ? 'compass' : 'map', 51)}
-        <div><b>${isTest ? '用 6 道短题找准第一关' : '选择学习范围和时间'}</b>
-        <p>${isTest ? '不限时，不熟悉可以跳过。做完会告诉你先补哪一步。' : '同步更新路线与短练，保留原有进度。'}</p></div>
+    isTest ? '入岛诊断' : '调整' + subjects[sub] + '学习路线',
+    `${
+      isTest
+        ? `<div class="diagintro">${pixelArt('compass', 51)}
+        <div><b>用 6 道短题找准第一关</b>
+        <p>不限时，不熟悉可以跳过。做完会告诉你先补哪一步。</p></div>
        </div>
-       ${isTest ? `<div class="diag-sub">${['P', 'C'].map((k) => btn(pixelArt(k === 'P' ? 'P26' : 'flask', 27) + subjects[k], 'diagSub:' + k, '', `aria-pressed="${sub === k}"`)).join('')}</div>` : ''}
+       <div class="diag-sub">${['P', 'C'].map((k) => btn(pixelArt(k === 'P' ? 'P26' : 'flask', 27) + subjects[k], 'diagSub:' + k, '', `aria-pressed="${sub === k}"`)).join('')}</div>`
+        : ''
+    }
        ${scopeSelect(sub, scope)}
-       ${
-         isTest
-           ? ''
-           : `${phaseSelect(sub)}<label class="study-budget">${icon('time', 16)}本次时间上限
-         <select id="studyMinutes">${studyBudgets.map((m) => `<option value="${m}" ${m === studyBudget() ? 'selected' : ''}>${m ? m + ' 分钟' : '不限'}</option>`).join('')}</select></label>`
-       }
+       ${isTest ? '' : studyOptions(sub)}
        <div id="rangePreview" aria-live="polite"></div>
        ${last && sub === ss() ? `<div class="lastdiag">${btn('上次诊断 · 独立完成 ' + last.keys.filter((k) => last.results[k].ok).length + ' / ' + last.keys.length + icon('right', 15), 'go:result/' + last.date, 'text')}</div>` : ''}
        <div class="actions scope-actions">${
          isTest
            ? action('开始诊断', 'diagnose') + btn('直接选关', 'skipDiag', 'text')
-           : action('保存范围', 'saveScope') + btn('按此范围诊断', 'openDiag', 'text')
+           : action('保存路线', 'saveScope') + btn('按此范围诊断', 'openDiag', 'text')
        }
        </div>`
   )
@@ -189,38 +188,44 @@ function scopeDialog(isTest, sub, draft = {}) {
       : exact
         ? '优先练本章，也会复习前面的内容'
         : '从第一章到「' + end.title + '」'
-    const qs = isTest ? diagnosticQuestions(sub, chosen) : []
-    const pick = qs.filter((q) => q.type === 'pick').length
-    const label = isTest
-      ? [pick ? `${pick} 道选择` : '', qs.length > pick ? `${qs.length - pick} 道填空` : '']
-          .filter(Boolean)
-          .join('，')
-      : `共 ${list.length} 关，已通过 ${n} 关`
-    let intro = ''
-    if (!isTest) {
-      const phase = $('studyPhase').value
-      const minutes = Number($('studyMinutes').value)
-      $('phaseInfo').textContent = studyPhases[phase][1]
-      const plan = lessonPlan(sub, chosen, { phase, minutes })
-      const session = minutes && sessionProgress(newSession(plan, minutes, chosen))
-      const next = session?.next
-      const target = next ? plan.find((t) => t.s === next.s) : plan[0]
-      if (target && target.tier < 20) {
-        const guide = next
-          ? '先做「' + next.title + '」，约 ' + next.cost + ' 分钟。'
-          : studyOffer(target, minutes) + '。'
-        const detail = next ? sessionReason(next) : target.detail
-        const total = session
-          ? '本次 ' + session.rows.length + ' 项 · 约 ' + session.total + ' 分钟'
-          : '第一关建议'
-        intro = `<div class="scope-start"><small>${total}</small><b>${esc(target.s.name)}</b><span>${esc(next ? studyPhases[phase][0] : target.badge)}</span></div>
-          <p class="range-reason">${esc(guide)}${esc(detail)}</p>`
-      }
+    if (isTest) {
+      const qs = diagnosticQuestions(sub, chosen)
+      const pick = qs.filter((q) => q.type === 'pick').length
+      const label = [pick ? `${pick} 道选择` : '', qs.length > pick ? `${qs.length - pick} 道填空` : '']
+        .filter(Boolean)
+        .join('，')
+      $('rangePreview').innerHTML = `<div class="diagpath">${pixelArt(end.code, 40)}
+        <div><b>${esc(exact ? end.title : subjects[sub] + ' · ' + rangeName(sub, chosen))}</b>
+        <small>${esc(info)}</small></div></div>
+        <div class="diag-count">${icon('sheet', 16)}${label} · 覆盖 ${new Set(qs.map((q) => q.s.id)).size} 个考点</div>`
+      return
     }
-    $('rangePreview').innerHTML = `<div class="diagpath">${pixelArt(end.code, 40)}
-         <div><b>${esc(exact ? end.title : subjects[sub] + ' · ' + rangeName(sub, chosen))}</b>
-         <small>${esc(info)}</small></div></div>
-         ${intro}<div class="diag-count">${icon(isTest ? 'sheet' : 'flag', 16)}${label}${isTest ? ' · 覆盖 ' + new Set(qs.map((q) => q.s.id)).size + ' 个考点' : ''}</div>`
+    const phase = $('studyPhase').value
+    const minutes = Number($('studyMinutes').value)
+    $('studySummary').textContent = [
+      phase === 'school' ? '' : studyPhases[phase][0],
+      minutes ? minutes + ' 分钟' : '',
+    ]
+      .filter(Boolean)
+      .join(' · ')
+    $('phaseInfo').textContent = studyPhases[phase][1]
+    const plan = lessonPlan(sub, chosen, { phase, minutes })
+    const session =
+      minutes && (unchangedPlan(chosen, phase, minutes) || sessionProgress(newSession(plan, minutes, chosen)))
+    const next = session?.next
+    const target = next ? plan.find((t) => t.s === next.s) : plan[0]
+    const count = `共 ${list.length} 关，已通过 ${n} 关`
+    const summary = session ? `本次 ${session.rows.length} 项 · 约 ${session.total} 分钟` : count
+    let intro = ''
+    if (session && !next) intro = '<p>本次安排已完成。</p>'
+    else if (next || target?.tier < 20) {
+      const guide = next ? next.title + '，约 ' + next.cost + ' 分钟' : studyOffer(target, minutes)
+      const detail = next ? sessionReason(next) : target.detail
+      intro = `<div class="scope-start">${pixelArt(target.s.code, 36)}
+        <div><b>${esc(target.s.name)}</b><small>${esc(guide)}</small></div></div>
+        <p class="range-reason">${esc(detail)}</p>`
+    }
+    $('rangePreview').innerHTML = intro + `<div class="diag-count">${icon('flag', 16)}${summary}</div>`
   }
   $('diagScope').onchange = update
   $('scopeStyle').onchange = update
@@ -234,14 +239,17 @@ handlers.diagSub = (sub) => {
 handlers.openDiag = () => scopeDialog(true, ss(), { [ss()]: chosenScope() })
 handlers.range = () => scopeDialog(false, ss())
 handlers.saveScope = () => {
-  db.scope[ss()] = chosenScope()
-  db.traveler.minutes = Number($('studyMinutes').value)
-  assignStudyPlan($('studyPhase').value)
+  const scope = chosenScope()
+  const phase = $('studyPhase').value
+  const minutes = Number($('studyMinutes').value)
+  const keep = unchangedPlan(scope, phase, minutes)
+  db.scope[ss()] = scope
+  if (!keep) assignStudyPlan(phase, minutes)
   courseState.sub = null
   save()
   if (route === 'world') jump('world/' + ss(), true)
-  else render(false)
-  toast('已按所选范围更新推荐')
+  else render(route === 'home')
+  toast('学习路线已保存')
 }
 handlers.skipDiag = () => {
   db.subject = $('diagScope').dataset.sub

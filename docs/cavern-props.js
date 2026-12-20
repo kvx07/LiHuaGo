@@ -311,8 +311,10 @@ const stationWalk = (() => {
       r(x - 2, Y - 5, 4, 1, steel)
       pt(x - 1, Y - 3, ivory)
     }
-    const human = [0, 1, 2, 3].map((i) => dockArt.player(look, i))
-    human.push(dockArt.player(look, 0, true))
+    const human = dockArt.walker(look, [
+      [0, Y],
+      [W, Y],
+    ])
     const guide = [dockArt.player(npc), dockArt.player(npc, 0, true), dockArt.player(npc, 0, false, 1)]
     const pointer = board(18, 14)
     pointer.sprite(
@@ -330,14 +332,15 @@ const stationWalk = (() => {
       ],
       { N: night, Y: gold, W: ivory }
     )
-    function draw(b, t, x, n, pose = 0, dir = 1) {
+    function draw(b, t, n, now) {
+      const x = human.advance(visitor(n), 1, now)
       const pan = round(max(0, min(W - b.w, x + 13 - b.w / 2)))
       const center = (W - b.w) * 0.5
       scenery(b, t, round(center + (pan - center) * 0.29))
       b.layer(area.cv, -pan)
       const guideX = place(5) - pan
       const gx = guideX + 14
-      const poseGuide = n === 5 && !pose ? 2 : t % 56 === 1 ? 1 : 0
+      const poseGuide = n === 5 && x === visitor(n) ? 2 : t % 56 === 1 ? 1 : 0
       b.layer(guide[poseGuide], gx, Y - 40, -1)
       if (cleared.includes(7)) {
         for (let j = 0; j < 6; j++) {
@@ -346,17 +349,16 @@ const stationWalk = (() => {
         }
       }
       const cx = round(x - pan)
-      b.oval(cx, Y, 12, 2, ink)
-      b.layer(human[pose || (t % 77 === 2 ? 4 : 0)], cx - 14 * dir, Y - 40, dir)
+      const moving = human.draw(b, t, pan)
       const target = u(n) - pan,
         lampY = Y + 19
       if (!cleared.includes(n)) b.r(target - 2, lampY - 2, 5, 5, gold)
       b.glow(target, lampY, 15, cleared.includes(n) ? '#a4facd' : '#ffbe5d', 0.28)
       b.r(target - 25, Y + 6, 50, 1, cleared.includes(n) ? surf : gold)
       b.layer(pointer.cv, cx - 8, Y - 53 + round(sin(0.23 * t)))
-      return pan
+      return { pan, moving }
     }
-    return { draw, visitor }
+    return { draw }
   }
   return { build }
 })()

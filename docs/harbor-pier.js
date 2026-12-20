@@ -30,7 +30,7 @@ function mountPort(options = {}) {
     painter = dockArt.paint(cv)
     panorama = (options.region ? islandOverlook : islandPanorama).build(cv.width, cv.height, options)
     islandMotion.drop(cv)
-    islandMotion.register(cv, (t) => panorama.scene(painter, t))
+    islandMotion.register(cv, (t, now) => panorama.scene(painter, t, now))
     options.resize?.(panorama.piers, cv.width, cv.height)
   }
   mount()
