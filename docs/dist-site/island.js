@@ -494,6 +494,7 @@ const progressStore = (() => {
   function protectedEntry(name, key) {
     return (
       (name === 'voyages' && route === 'quest' && args[0] === key) ||
+      (name === 'drills' && route === 'exams' && args[1] === 'first' && drillKey(args[2] || ss()) === key) ||
       (name === 'traveler' && ['tailor', 'arrival'].includes(route)) ||
       (name === 'examWork' && route === 'item' && readingOriginal?.key === key) ||
       (name === 'sheets' && route === 'sheet' && liveSheet?.id === key) ||
@@ -2014,6 +2015,7 @@ const chartRoutes = (() => {
 // have a dated log, so they are read directly and never mirrored here.
 const activityTypes = {
   exercise: ['分阶与组卷', '独立答对', 'pencil'],
+  decision: ['思路与判断', '答对', 'idea'],
   mission: ['探索任务', '独立完成', 'compass'],
   sheet: ['原卷选择题', '完全答对', 'pencil'],
   guide: ['手册自测', '答对', 'book'],
@@ -2137,6 +2139,23 @@ function activeStudy() {
     })
   }
   const progress = (n, m) => '已作答 ' + n + ' / ' + m + ' 题'
+  const sprint = db.drills[drillKey(sub)]
+  if (sprint && sprint.pos < sprint.ids.length && (sprint.pos || sprint.pick != null)) {
+    offer(
+      'idea',
+      '解题第一步',
+      bySkill[sprint.ids[sprint.pos]].name,
+      '已判断 ' +
+        (sprint.pos + Number(sprint.pick != null)) +
+        ' / ' +
+        sprint.ids.length +
+        ' 个情境，接着辨认解法。',
+      'go:exams/' + sub + '/first',
+      sprint.when,
+      '继续专项',
+      sprint.ids.every((id) => topics.has(id))
+    )
+  }
   if (run) {
     const n = run.deferred ? paperOverview(run).answered : Object.keys(run.results).length
     const mark = freezeRun(run)
@@ -2167,11 +2186,12 @@ function activeStudy() {
     const pending = flowResume(s)
     if (!pending && (cleared.length === 7 || (complete(s) && voyage.passedPaper))) continue
     // An accidental look at a map should not replace an existing study plan.
-    if (!pending && !cleared.length && !voyage.controls && !record?.tries) continue
+    const check = placementStatus(s)
+    if (!pending && !cleared.length && !voyage.controls && !record?.tries && !check) continue
     const n = pending?.stage || tripNext(s)
     offer(
       s.code,
-      n === 6 ? '独立训练' : n === 7 ? '真题挑战' : '海岛探索',
+      n === 6 ? (check && !check.passed ? '两题验证' : '独立训练') : n === 7 ? '真题挑战' : '海岛探索',
       s.name,
       pending
         ? (pending.stage === 7
@@ -2179,13 +2199,21 @@ function activeStudy() {
               ? '变式迁移'
               : '关键一步'
             : tripSteps[n] + ' · 第 ' + (pending.spot + 1) + ' 题') + '，已保留作答进度。'
-        : mission.title + ' · ' + tripSteps[n] + '，已完成 ' + cleared.length + ' / 7 步。',
+        : n === 6 && check && !check.passed
+          ? '已独立答对 ' +
+            check.flags.filter((f) => f === 1).length +
+            ' / 2 题，接着做' +
+            (check.target ? '模型变式。' : '基础判断。')
+          : n === 7 && check?.passed && !voyage.passedPaper
+            ? '两题独立通过，换道真题检验思路。'
+            : mission.title + ' · ' + tripSteps[n] + '，已完成 ' + cleared.length + ' / 7 步。',
       'go:' + (pending ? flowTaskPath(pending) : tripRoute(s, n)),
       voyage.visited,
       pending ? '回到本题' : '继续学习',
       topics.has(id)
     )
     tasks.at(-1).voyage = id
+    tasks.at(-1).draft = !!pending
   }
   if (r)
     offer(
@@ -2283,7 +2311,7 @@ function activeStudy() {
       scopeContains(code)
     )
   }
-  return tasks.sort((a, b) => b.when - a.when)
+  return tasks.sort((a, b) => b.when - a.when || Number(!!b.draft) - Number(!!a.draft))
 }
 function studyRows(list) {
   return list
@@ -7390,7 +7418,7 @@ function questionCard(item, topic = '') {
    <p>${esc(method)}</p>${!figure ? companionArt(item) : ''}${sourceCredit(item)}
    <div class="studyvote"><small>这道题的切入点能独立想出吗？</small>${selfRate('exam', key, seen)}</div>
    <div class="related">${ids.map((id) => btn(icon('book', 15) + esc(bySkill[id].name), 'go:lesson/' + id, 'text')).join('')}</div></details>
-   <div class="sourcebar">${examSource(item)}${workLink(item)}${originalDoor(item)}${chemistrySource(item)?.choice && !answerLetters(item) && !p.extra ? '<small>仅研读</small>' : ''}${btn('练同类题' + icon('arrow', 15), 'learn:' + owner.id, 'text')}</div>
+   <div class="sourcebar">${examSource(item)}${workLink(item)}${originalDoor(item)}${sourceChoice(item) && !answerLetters(item) && !p.extra ? '<small>仅研读</small>' : ''}${btn('练同类题' + icon('arrow', 15), 'learn:' + owner.id, 'text')}</div>
   </article>`
 }
 function selfRate(kind, key, seen) {
@@ -7559,6 +7587,7 @@ handlers.examPaper = (id) => {
   handlers.paperTop()
 }
 pages.exams = (sub, id, which) => {
+  if (id === 'first') return firstSteps(which)
   if (examView.sub !== ss() || id) examView = blankExamView(ss())
   const v = examView
   if (id === 'paper') {
@@ -7598,6 +7627,7 @@ pages.exams = (sub, id, which) => {
   $('app').innerHTML = `
    ${title(subjects[ss()] + '练习与真题', group, '<div class="actions">' + btn(icon('pen', 16) + '今日短练', 'go:log/' + ss() + '/daily', 'btn') + btn('按考点练', 'go:course/current', 'text') + btn(icon('chart', 16) + '统计口径', 'examMethod', 'text') + '</div>')}
    <div class="exam-doors">
+    ${gateway('compass', '解题第一步', '只判思路 · 再做一题', 'go:exams/' + ss() + '/first')}
     ${gateway('pencil', '原卷实战', '按卷作答 · 核对选项', sheetAct(''))}
     ${comparisonList().length ? gateway('book', '真题对读', '比较条件 · 迁移应用', 'go:pairs/' + ss()) : ''}
     ${gateway('idea', '真题速练', '五题一组 · 回想第一步', 'sprint:exam')}
@@ -7792,7 +7822,15 @@ function sheetLabel(id) {
 }
 // Preserve work that used to have a mark scheme. Once a paper is limited
 // to discussion, it cannot enter new tests or affect new scores.
-const pastChoices = new Set(['C2023-江苏-3', 'C2026-福建-5'])
+const pastChoices = new Set([
+  'P2022-河北-3',
+  'C2023-江苏-3',
+  'C2026-福建-5',
+  'C2023-山东-4',
+  'C2024-湖南-3',
+  'C2025-浙江（1月）-5',
+  'C2026-海南-2',
+])
 const knownChoice = (k) => answerLetters(pastItems[k]) || pastChoices.has(k)
 const stillScored = (k) => !!answerLetters(pastItems[k])
 function useCurrentKeys(r) {
@@ -9810,7 +9848,7 @@ function drawItemPage(item) {
   const companion = studyCompanion(item)
   const state = db.examWork[key] || { day: today(), draft: '', prior: '' }
   const art = paperDiagram(item)
-  const unscored = !!chemistrySource(item)?.choice && !answerLetters(item)
+  const unscored = !!sourceChoice(item) && !answerLetters(item)
   const sideLink = (v, label, go) =>
     v ? btn((go ? '' : icon('back', 15)) + label + (go ? icon('arrow', 15) : ''), itemAct(v), 'text') : ''
   readingOriginal = { key, item }

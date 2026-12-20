@@ -64,8 +64,11 @@ ACTIONS = r"""
     const right = assisted || intent==='correct'
     if (assisted) {
       click('help')
-      check(src(one('.help')).includes(q.hint), 'missing first hint')
+      const [first,second] = learningHints(q)
+      check(first && src(one('.help')).includes(first), 'missing first hint')
+      check(!second || !src(one('.help')).includes(second), 'second hint revealed early')
       click('help')
+      check(!modelCoaches[q.s.id] || (second && src(one('.help')).includes(second)), 'missing second hint')
       check(src(one('.help .concept')).includes(q.s.rule), 'missing principle')
     }
     if (skipped) {

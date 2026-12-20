@@ -26,7 +26,7 @@ CHECK = r"""()=>{
       JSON.stringify(a)===JSON.stringify(b)?textsOk++:problems.push(name+' labels changed '+a.length+'->'+b.length)
       if(strip(out)===strip(raw)||strip(out).includes(strip(raw)))wrapperOk++;else problems.push(name+' wrapper changed')
       if(aria(raw)!==aria(out))problems.push(name+' aria-label changed')
-      if(/NaN|Infinity|undefined/.test(out.replace(/NaNO/g,'')))problems.push(name+' invalid number')
+      if(/NaN|Infinity|undefined/.test(out.replace(/NaN(?=O|H[₂2])/g,'')))problems.push(name+' invalid number')
       const bad=(out.match(/(?:fill|stroke)="(?!none|currentColor|#[0-9a-fA-F]{3,8}\b|rgba?\(|transparent)[^"]*"/g)||[]).filter(x=>x.includes('url(')||x.includes('var('))
       if(bad.length)problems.push(name+' non-colour paint '+bad[0])
       // Only vector primitives derived from the source: no baked image, foreignObject, or extra chrome.

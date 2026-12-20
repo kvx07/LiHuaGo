@@ -53,6 +53,8 @@ function tripRepaired(s) {
 }
 function tripNext(s, mode = tripMode()) {
   const v = tripSaved(s)
+  const verify = placementStatus(s)
+  if (verify && !v?.passedPaper && !flowResume(s)) return verify.passed ? 7 : 6
   if (mode === 'sprint') return (s.transfer && due(s.transfer)) || !complete(s) ? 6 : 7
   const pending = flowResume(s)
   if (pending) return pending.stage

@@ -147,6 +147,8 @@ const dockArt = (() => {
   ]
   const defaultLook = Object.freeze({ style: 0, hair: 0, skin: 0, coat: 0, gear: 0 })
   const named = {
+    classmate: { style: 3, hair: 1, skin: 0, coat: 4, gear: 1 },
+    archivist: { style: 0, hair: 2, skin: 2, coat: 3, gear: 2 },
     pilot: { style: 1, hair: 1, skin: 1, coat: 5, gear: 3 },
     belt: { style: 0, hair: 0, skin: 2, coat: 2, gear: 1 },
     flight: { style: 2, hair: 2, skin: 0, coat: 3, gear: 4 },

@@ -26,6 +26,9 @@ function fixedSource(item) {
 const proofBase =
   'https://github.com/qingshuo/China-Gaokao-Papers-Collection/blob/b33ea3dd5427afa963a944808d3a6c0183fc454e/papers/'
 const paperProofs = {
+  'P2022-河北-3': [
+    '公开归档文本和学生卷第 1 页均写有 1∶n 的升速箱，但参考答案所指的 C 项漏写因子 n。本题保留原貌供研读，不计入自动评分。',
+  ],
   'P2023-天津-8': ['归档题型栏误标单选。题干问“正确的有”，题目答案和逐项解析均支持 A、D。按多选核对。'],
   'P2023-湖北-7': [
     '归档解析的横坐标差漏写了 20 cm。按题干 b 的横坐标 120 cm 计算，120＋40/3＝400/3，确为 4/3 个波长。',
@@ -97,13 +100,16 @@ function chemistrySource(item) {
     enabled: !!enabled && !p.extra,
   }
 }
+function sourceChoice(item) {
+  return item.p.sub === 'P' ? physicsChoices[item.p.id]?.[item.num - 1] : chemistrySource(item)?.choice
+}
 function answerLetters(item) {
   if (!item || item.p.extra) return ''
   if (item.p.sub === 'C') {
     const link = chemistrySource(item)
     return link?.enabled ? link.choice : ''
   }
-  return physicsChoices[item.p.id]?.[item.num - 1] || ''
+  return item.key === 'P2022-河北-3' ? '' : sourceChoice(item) || ''
 }
 // A range comes from a section boundary, never from how many letters an item
 // happens to have. For instance, Shandong chemistry permits one OR two.

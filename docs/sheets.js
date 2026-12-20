@@ -24,7 +24,15 @@ function sheetLabel(id) {
 }
 // Preserve work that used to have a mark scheme. Once a paper is limited
 // to discussion, it cannot enter new tests or affect new scores.
-const pastChoices = new Set(['C2023-江苏-3', 'C2026-福建-5'])
+const pastChoices = new Set([
+  'P2022-河北-3',
+  'C2023-江苏-3',
+  'C2026-福建-5',
+  'C2023-山东-4',
+  'C2024-湖南-3',
+  'C2025-浙江（1月）-5',
+  'C2026-海南-2',
+])
 const knownChoice = (k) => answerLetters(pastItems[k]) || pastChoices.has(k)
 const stillScored = (k) => !!answerLetters(pastItems[k])
 function useCurrentKeys(r) {

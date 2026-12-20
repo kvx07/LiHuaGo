@@ -7,6 +7,7 @@ import { gzipSync } from 'node:zlib'
 import vm from 'node:vm'
 import assert from 'node:assert/strict'
 import { islandIcon } from './lighthouse.mjs'
+import { atlasInspector } from './atlas.mjs'
 const siteRoot = fileURLToPath(new URL('../docs/', import.meta.url))
 const source = (file) => readFileSync(path.join(siteRoot, file), 'utf8')
 const check = process.argv.includes('--check')
@@ -56,13 +57,17 @@ const vendorScripts = [...template.matchAll(/<script src="([^"]+)"><\/script>/g)
 // a saved copy of the question bank, handbook, lessons or island missions.
 const charts = []
 const ids = new Set()
+const checkAtlas=atlasInspector(scripts,source)
+let atlasFrames=0
 const eager = scripts.filter((file) => {
-  if (!/^paper-(fields|mechanics|modern|organic|reactions|structure|power)\.js$/.test(file)) return true
+  const atlas=/^paper-atlas-[a-z]+\.js$/.test(file)
+  if (!atlas && !/^paper-(fields|mechanics|modern|organic|reactions|structure|power)\.js$/.test(file)) return true
   const text = source(file)
   const name = file.slice(0, -3)
   const keys = Array.from(text.matchAll(/["']([PC]20\d\d-[^"'<> \n-]+-\d+)["']/g), (m) => m[1])
+  if(atlas) atlasFrames+=checkAtlas(file,text,keys)
   assert(
-    keys.length && keys.length === text.match(/\bexamFigure\s*\(/g)?.length,
+    keys.length && (atlas || keys.length === text.match(/\bexamFigure\s*\(/g)?.length),
     'Check diagram registrations in ' + file
   )
   for (const key of keys) {
@@ -187,5 +192,5 @@ for (const [file, data] of outputs) {
   writeFileSync(location, data)
 }
 console.log(
-  `${check ? 'Checked' : 'Built'} ${version}: ${scripts.length} scripts, ${styles.length} styles → ${files.length + 1 + charts.length} bundles, ${bytes} bytes, ${zip} gzip.`
+  `${check ? 'Checked' : 'Built'} ${version}: ${scripts.length} scripts, ${styles.length} styles → ${files.length + 1 + charts.length} bundles, ${ids.size} paper diagrams (${atlasFrames} new frames), ${bytes} bytes, ${zip} gzip.`
 )

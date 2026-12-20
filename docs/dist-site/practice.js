@@ -9358,12 +9358,20 @@ function readyToSubmit(run, q, blind) {
   return (
     (help
       ? '<aside class="help"><b>第一步</b>　' +
-        esc(q.hint) +
-        (help === 2 ? hintLesson(q.s) + principle(q.s) : '') +
+        esc(learningHints(q)[0]) +
+        (help === 2
+          ? (learningHints(q)[1] && modelCoaches[q.s.id]
+              ? '<p><b>接着想</b>　' + esc(learningHints(q)[1]) + '</p>'
+              : '') +
+            hintLesson(q.s) +
+            principle(q.s)
+          : '') +
         '</aside>'
       : '') +
     '<div class="answerbar"><div class="actions">' +
-    (available && help < 2 ? btn(icon('bulb') + (help ? '看图解与原理' : '给个提示'), 'help', 'text') : '') +
+    (available && help < 2
+      ? btn(icon('bulb') + (help ? '再给一步与图解' : '给个提示'), 'help', 'text')
+      : '') +
     (!view ? btn('暂时不会', 'skip', 'text muted') : '') +
     '</div>' +
     action(q.type === 'written' ? (view ? '确认自评' : '核对步骤') : '提交答案', 'submit') +

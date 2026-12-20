@@ -191,10 +191,12 @@ function questSession(s, n, block, i) {
       </div>${q && reviewing() ? answerGuide(q, row) : ''}`
   }
   function footer() {
+    const verified = checkFooter(s, n, i, row)
+    if (verified && final()) return verified + (q && !won(q) ? correction(q) : '')
     const back = cmd('retry', icon('repeat', 15) + '独立重做', 'text')
     const reveal = cmd('show', '看解法', 'text muted')
     if (row.result === 'wrong')
-      return `<div class="quest-response">${cmd('adjust', '再试一次' + icon('undo', 16), 'btn primary')}${hintButton()}${reveal}</div>`
+      return `<div class="quest-response">${cmd('adjust', '再试一次' + icon('undo', 16), 'btn primary')}${hintButton()}${reveal}</div>${verified}`
     if (row.result === 'grading')
       return `<div class="quest-response">${cmd('assess', '确认自评' + icon('check', 17), 'btn primary')}${cmd('show', '未作答，看解法', 'text muted')}</div>`
     if (!final())
@@ -268,7 +270,7 @@ function questSession(s, n, block, i) {
   function draw(focus) {
     const art = drawing()
     node.innerHTML = `
-        ${tripStop(s, n, block)}${missionOrigin(s, block)}
+        ${checkBanner(s, n, i) || tripStop(s, n, block)}${missionOrigin(s, block)}
         ${tripIndex(s, n, block, i)}
         <div class="quest-columns${art ? '' : ' text-only'}">
          ${art ? `<div class="quest-illustration">${art}${missionTip(s, n, i)}</div>` : ''}

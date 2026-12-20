@@ -69,7 +69,7 @@ LAYOUT = r"""async ([width,ids])=>{
     const bb=svg.getBBox()
     let loss=Math.max(-bb.x,-bb.y,bb.x+bb.width-vb.width,bb.y+bb.height-vb.height)
     if(loss>0.7)fail('out of frame',+loss.toFixed(2))
-    if(/NaN|Infinity|undefined/.test(svg.outerHTML.replaceAll('NaNO','sodium')))fail('invalid value')
+    if(/NaN|Infinity|undefined/.test(svg.outerHTML.replace(/NaN(?=O|H[₂2])/g,'sodium N')))fail('invalid value')
     for(const el of svg.querySelectorAll('[fill],[stroke]'))for(const n of ['fill','stroke']){
      const value=el.getAttribute(n)
      if(value&&value!=='none'&&!CSS.supports('color',value))fail('non-colour paint',n,value)

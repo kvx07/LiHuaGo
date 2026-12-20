@@ -154,7 +154,13 @@ function savedNotices() {
   return list.sort((a, b) => b.day - a.day)
 }
 function pendingChecks() {
-  const list = [...pendingComparisons(), ...pendingCaseChecks(), ...pendingLeaves(), ...tripCases()]
+  const list = [
+    ...pendingComparisons(),
+    ...pendingCaseChecks(),
+    ...pendingLeaves(),
+    ...tripCases(),
+    ...decisionErrors(),
+  ]
   for (const s of subSkills()) {
     const past = db.probes[s.id],
       m = changes[s.id]
@@ -405,6 +411,9 @@ function viewNotebookPage(item) {
         logStudy('check', choice === item.task.key)
         log.test = labAnswer(log, item.task, choice)
         save()
+      } else if (item.method) {
+        markDecision(item.s, item.method, choice)
+        item.task = decisionTask(item.s, item.method, choice)
       } else probeRecord(changes[item.s.id], item.i, choice)
       const win = choice === item.task.key
       const reveal = box.querySelector('.forecast-reveal')

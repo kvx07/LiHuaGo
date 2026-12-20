@@ -201,8 +201,10 @@ function lessonMethod(s) {
       ${
         model
           ? `<section class="first-move"><h3>${icon('pen', 17)}考场第一步</h3><p>${esc(model.first)}</p>
-        <details><summary>换个条件，还能用吗？${icon('down', 16)}</summary><p>${esc(model.boundary)}</p>
-        ${btn('动手验证' + icon('right', 15), 'go:' + tripRoute(s, 2), 'text')}</details></section>`
+        <div class="method-actions">${btn(icon('target', 16) + '练第一步', 'go:exams/' + s.sub + '/first/' + s.id, 'text')}
+        ${!complete(s) && !flowOrigin() ? checkEntrance(s) : ''}</div>
+        <details class="peer-question"><summary>同伴快判 · 换个条件，还能用吗？${icon('down', 16)}</summary>
+        ${peerCard(s)}</details></section>`
           : ''
       }`
 }
@@ -221,8 +223,7 @@ function answerGuide(q, row) {
 }
 function coachAction(s, n, i, row) {
   if (n === 1 && !i && !row.result && !row.hints && row.value == null && !complete(s)) {
-    const task = s.qs.find((q) => q.level >= 2 && !won(q)) || s.qs.find((q) => !won(q))
-    return `<div class="challenge-shortcut">${btn('有基础，直接验证' + icon('right', 15), 'go:' + tripRoute(s, 6, task.level), 'text muted')}</div>`
+    return `<div class="challenge-shortcut">${checkEntrance(s)}</div>`
   }
   if (n !== 6 && n !== 7) return ''
   if (!row.result && !row.help && !row.hints) return ''

@@ -96,7 +96,10 @@ function walk(value, where, depth = 0) {
   for (const [key, item] of Object.entries(value)) walk(item, `${where}.${key}`, depth + 1)
 }
 
-for (const name of ['skills', 'handbook', 'grounds', 'repairs', 'changes', 'caseFiles', 'notes', 'papers']) {
+for (const file of ['coaching.js', 'model-coaches.js', 'model-decisions.js']) {
+  new vm.Script(read(file), { filename: file }).runInContext(context)
+}
+for (const name of ['modelDecisions', 'modelCoaches', 'skills', 'handbook', 'grounds', 'repairs', 'changes', 'caseFiles', 'notes', 'papers']) {
   walk(vm.runInContext(name, context), name)
 }
 

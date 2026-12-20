@@ -99,6 +99,8 @@ function initial() {
     subject: 'P',
     traveler: {},
     voyages: {},
+    insights: {},
+    drills: {},
     scope: {},
     focus: {},
     answers: {},

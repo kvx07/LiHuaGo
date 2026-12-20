@@ -2,7 +2,7 @@
 // __PRECACHE__ contains only same-origin static assets. Progress and file imports
 // never enter Cache Storage. Install succeeds after the whole release verifies.
 const source = {
-  "version": "4a813a4c12091bbf",
+  "version": "d6ca69040512adc1",
   "files": {
     "dist-site/paper-organic.js?v=093d8b86a1bd6b": "sha256-CT2LhqG9a3RWURrVavvRonXS9znnnQFJTf/jtsSZTU8=",
     "dist-site/paper-reactions.js?v=93561b8c9f7d12": "sha256-k1YbjJ99ElJn26zE46Aw8TUTe4gIq+zKJG2Tefr/nZc=",
@@ -11,21 +11,27 @@ const source = {
     "dist-site/paper-structure.js?v=05c47aab38a3e7": "sha256-BcR6qzij59Yz9+9K4f9tOfjNpbDzK15RfWHe09jKY9Y=",
     "dist-site/paper-modern.js?v=d9f0b68445ed47": "sha256-2fC2hEXtRx0tZb4VEL+CWKTvKVJCiBF8Oi6Hzyep+TQ=",
     "dist-site/paper-fields.js?v=15aaca943004e1": "sha256-FarKlDAE4eKDn9Xg7N7fZjmPpt/o4pC39Iy8ru+ZBy4=",
-    "dist-site/curriculum.js?v=c390e0db1eb362": "sha256-w5Dg2x6zYpO5AJGk2oiEPSl7yqxQf3I3ENo1tlk7Hck=",
-    "dist-site/sources.js?v=c918e649adf8da": "sha256-yRjmSa342tz5kRdKkY2wVps4kw3octL+zFwFPwkEfmM=",
+    "dist-site/paper-atlas-chemistry.js?v=a107c0426d9177": "sha256-oQfAQm2Rd2qLQmmDhZVAfgD9WBazd8/QzMh4EVBus+Y=",
+    "dist-site/paper-atlas-crystals.js?v=01448b0b8f487b": "sha256-AUSLC49IeyVA+0rt2QZI3glfeCP/9VKZCBh7nkk9oN8=",
+    "dist-site/paper-atlas-induction.js?v=b0bcac4f6afcd6": "sha256-sLysT2r81udMs7URwgj6gG0XW9M6tVQiTm4/MC6ohkM=",
+    "dist-site/paper-atlas-machines.js?v=485d632c087fb0": "sha256-SF1jLAh/sBhrJfVE9g+Zc9o1aIm2kgb5ihVBXd/X+Fc=",
+    "dist-site/paper-atlas-optics.js?v=a8caf27b131d06": "sha256-qMryexMdBjuKPo5+HVz1Ob8vjjdistJyxi1//PtVWZE=",
+    "dist-site/paper-atlas-solutions.js?v=e4ec291061e3a5": "sha256-5OwpEGHjpfy3ymTMFdKC+WNNiOekcRnjk/vnRtimdBU=",
+    "dist-site/curriculum.js?v=f81d64a8051808": "sha256-+B1kqAUYCIBmlJVtnIjia9GaD7W2YXbptkLYEW4iizA=",
+    "dist-site/sources.js?v=c84d4d5e57b986": "sha256-yE1NXle5hsSegr8RU34ysoDDzvlqmIBZP+7PwB+Mka0=",
     "dist-site/challenges.js?v=d4bb5a694a7e5f": "sha256-1LtaaUp+X5YXUm1cTR7C/xsDV3XXPFwf4b2tPc4o4Pk=",
-    "dist-site/instruments.js?v=ea35639575ed9b": "sha256-6jVjlXXtmxSuHXcZaEwKmMI80+ilBmvO3EADZbwBmjA=",
-    "dist-site/island.js?v=6b07d2176ad93a": "sha256-awfSF2rZOmx8kEsXH+jrDnyvgQ3p9g/890aK4w7eFIw=",
+    "dist-site/instruments.js?v=dc3a01a93cee99": "sha256-3DoBqTzumS73I7m9JjgLQeN9DE0BIWrF5SrQLaG2taw=",
+    "dist-site/island.js?v=4b0ca0012dbc21": "sha256-SwygAS28IXUtwPC2myI2EXZOq0CTrTMCrmJckmrjv0g=",
     "dist-site/laboratory.js?v=db2d70598c6650": "sha256-2y1wWYxmUCxJ3G0VsGXqKBEn/SKczM/TYURTt6dwhEI=",
     "dist-site/challenge-art.js?v=a71ed1d8d05b8a": "sha256-px7R2NBbimiOs16XoOY0BIy4alQIINSdpOa9/O7nOGE=",
     "dist-site/exercise-art.js?v=7acfa024563270": "sha256-es+gJFYycAYY7XsDh59buWGtTFWm2MKY4uGfo1Ar4sg=",
     "dist-site/lessons.js?v=812c58fc923044": "sha256-gSxY/JIwRGxydVK+E/0YkhQGByi9ICLmd3LPd6gxvy4=",
-    "dist-site/practice.js?v=581656bdd15ddd": "sha256-WBZWvdFd3UWFxzrk9gTxOS70d0b49UEAy+O1jK3o5y0=",
+    "dist-site/practice.js?v=f11af52644788f": "sha256-8Rr1JkR4j9eG+EQeNgxyHFHtBPGDyOQwMph28Em8CvU=",
     "dist-site/handbook.js?v=7f326aeb73adf5": "sha256-fzJq63Ot9WnfBMoG8WXBviQAHyWDhQcYhxFotJfcATw=",
-    "dist-site/learning.js?v=0a8c691523ce6d": "sha256-CoxpFSPObcVliPEzsMSTsF9NK1Z0eRavTMewRyULQSc=",
-    "dist-site/harbor.js?v=3f352b159668bc": "sha256-PzUrFZZovIk0GytNypr6RBLm1lMgVII6hy13kHkQ9F0=",
+    "dist-site/learning.js?v=3f9b56df1eba79": "sha256-P5tW3x66echQhRs0HyoeMhACNld3r5nZgzT81wz5kGY=",
+    "dist-site/harbor.js?v=9e93a94ae459b5": "sha256-npOpSuRZtf00p9i5uDOx6KM6AUmou97WWdp7nrdAhQQ=",
     "dist-site/workshops.js?v=ebe8a9f6508080": "sha256-6+ip9lCAgOYAZYSNPkOBVQ5ZivhoYzjcDGOUm+1U4S0=",
-    "dist-site/layout.css?v=47d5988ef78a5d": "sha256-R9WYjveKXbQXpYve5cfcFo+q5ljUx7Y0C6fF9GMjRnw=",
+    "dist-site/layout.css?v=c0864f27e54db5": "sha256-wIZPJ+VNtbkMjh0qcV8sRQ0+JazdqT+UVWDcFiORCa4=",
     "dist-site/lighthouse-192.png": "sha256-V90lsXUT2ob37zb8E1GxieljETRLPxWtEInzXEzPWhQ=",
     "dist-site/lighthouse-512.png": "sha256-MUZHRQLliyeP+8XOhRTfWIL5CRy2LqpMRxM7EwVPnXM=",
     "mark.svg": "sha256-P5jZO/R1bahsFJmhD9BvkfsxhAvnQsEVfnLWVNx1PhA=",
@@ -76,7 +82,7 @@ const source = {
     "vendor/katex/katex.min.css": "sha256-AlDsZJcd6Vi4jgzjLxwq7fjpvCbIjRalWV6cuAw7b7E=",
     "vendor/katex/katex.min.js": "sha256-+hQEmLjPyDAsvl58sb28H5Urw4s/oljt4J5z7b+adLw=",
     "vendor/katex/mhchem.min.js": "sha256-qvIBRcC47NRQzPbrDOvs4vd9jmoCww0pHyjBFntXst8=",
-    "./": "sha256-jWr2GFvEvFgLc7747NmPqU0uFyg+hMk2+kq29XfusEo="
+    "./": "sha256-3AIMSAKsTdAr6fsebvWfLrXrX2+5Kn2ZTX5ZTJ6igSA="
   }
 }
 const root = self.registration.scope

@@ -191,6 +191,8 @@ handlers.restore = () =>
         'last',
         'runs',
         ...[
+          'insights',
+          'drills',
           'benches',
           'practicalDone',
           'examStudy',
@@ -266,6 +268,8 @@ handlers.restore = () =>
     const modes = (r) => Object.hasOwn(modeNames, r.mode) && ['P', 'C'].includes(r.sub ?? x.subject)
     if (
       !validVoyages(x) ||
+      !validInsights(x.insights) ||
+      !validDrills(x.drills) ||
       !validJournal(x, ids) ||
       !validRecall(x.memory) ||
       !validTreks(x.treks) ||

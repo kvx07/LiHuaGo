@@ -198,6 +198,10 @@ function tripResume(s, n, block, pref) {
   if (at < list.length && flowHasDraft(tripTask(s, n, at, block.key))) return at
   const draft = list.findIndex((_, j) => flowHasDraft(tripTask(s, n, j, block.key)))
   if (draft >= 0) return draft
+  if (n === 6) {
+    const target = placementStatus(s)?.target
+    if (Number.isInteger(target)) return target
+  }
   if (n === 6 && complete(s) && list.length === 5 && due(s.transfer)) return 4
   if (at < list.length && underWay(at)) return at
   if (n === 6 && tripMode() === 'sprint') {
@@ -212,6 +216,22 @@ function tripResume(s, n, block, pref) {
 }
 function tripIndex(s, n, block, i) {
   if (block.steps.length <= 1) return ''
+  const verifying = n === 6 && checkLevels.includes(i) && placementStatus(s)
+  if (verifying)
+    return (
+      '<div class="quest-index" role="group" aria-label="两题验证">' +
+      checkLevels
+        .map((j, k) =>
+          btn(
+            (verifying.flags[k] === 1 ? icon('check', 14) : '') + (j ? '02　模型变式' : '01　基础判断'),
+            tripWhere(s, 6, j),
+            verifying.flags[k] === 1 ? 'clear' : verifying.flags[k] === -1 ? 'retry' : '',
+            'aria-pressed="' + (i === j) + '"'
+          )
+        )
+        .join('') +
+      '</div>'
+    )
   return `<div class="quest-index" role="group" aria-label="本步小题">${block.steps
     .map((a, j) => {
       const tally = tripTally(s, n, block, j),

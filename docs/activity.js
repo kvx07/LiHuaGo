@@ -3,6 +3,7 @@
 // have a dated log, so they are read directly and never mirrored here.
 const activityTypes = {
   exercise: ['分阶与组卷', '独立答对', 'pencil'],
+  decision: ['思路与判断', '答对', 'idea'],
   mission: ['探索任务', '独立完成', 'compass'],
   sheet: ['原卷选择题', '完全答对', 'pencil'],
   guide: ['手册自测', '答对', 'book'],
@@ -126,6 +127,23 @@ function activeStudy() {
     })
   }
   const progress = (n, m) => '已作答 ' + n + ' / ' + m + ' 题'
+  const sprint = db.drills[drillKey(sub)]
+  if (sprint && sprint.pos < sprint.ids.length && (sprint.pos || sprint.pick != null)) {
+    offer(
+      'idea',
+      '解题第一步',
+      bySkill[sprint.ids[sprint.pos]].name,
+      '已判断 ' +
+        (sprint.pos + Number(sprint.pick != null)) +
+        ' / ' +
+        sprint.ids.length +
+        ' 个情境，接着辨认解法。',
+      'go:exams/' + sub + '/first',
+      sprint.when,
+      '继续专项',
+      sprint.ids.every((id) => topics.has(id))
+    )
+  }
   if (run) {
     const n = run.deferred ? paperOverview(run).answered : Object.keys(run.results).length
     const mark = freezeRun(run)
@@ -156,11 +174,12 @@ function activeStudy() {
     const pending = flowResume(s)
     if (!pending && (cleared.length === 7 || (complete(s) && voyage.passedPaper))) continue
     // An accidental look at a map should not replace an existing study plan.
-    if (!pending && !cleared.length && !voyage.controls && !record?.tries) continue
+    const check = placementStatus(s)
+    if (!pending && !cleared.length && !voyage.controls && !record?.tries && !check) continue
     const n = pending?.stage || tripNext(s)
     offer(
       s.code,
-      n === 6 ? '独立训练' : n === 7 ? '真题挑战' : '海岛探索',
+      n === 6 ? (check && !check.passed ? '两题验证' : '独立训练') : n === 7 ? '真题挑战' : '海岛探索',
       s.name,
       pending
         ? (pending.stage === 7
@@ -168,13 +187,21 @@ function activeStudy() {
               ? '变式迁移'
               : '关键一步'
             : tripSteps[n] + ' · 第 ' + (pending.spot + 1) + ' 题') + '，已保留作答进度。'
-        : mission.title + ' · ' + tripSteps[n] + '，已完成 ' + cleared.length + ' / 7 步。',
+        : n === 6 && check && !check.passed
+          ? '已独立答对 ' +
+            check.flags.filter((f) => f === 1).length +
+            ' / 2 题，接着做' +
+            (check.target ? '模型变式。' : '基础判断。')
+          : n === 7 && check?.passed && !voyage.passedPaper
+            ? '两题独立通过，换道真题检验思路。'
+            : mission.title + ' · ' + tripSteps[n] + '，已完成 ' + cleared.length + ' / 7 步。',
       'go:' + (pending ? flowTaskPath(pending) : tripRoute(s, n)),
       voyage.visited,
       pending ? '回到本题' : '继续学习',
       topics.has(id)
     )
     tasks.at(-1).voyage = id
+    tasks.at(-1).draft = !!pending
   }
   if (r)
     offer(
@@ -272,7 +299,7 @@ function activeStudy() {
       scopeContains(code)
     )
   }
-  return tasks.sort((a, b) => b.when - a.when)
+  return tasks.sort((a, b) => b.when - a.when || Number(!!b.draft) - Number(!!a.draft))
 }
 function studyRows(list) {
   return list

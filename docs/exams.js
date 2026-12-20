@@ -97,7 +97,7 @@ function questionCard(item, topic = '') {
    <p>${esc(method)}</p>${!figure ? companionArt(item) : ''}${sourceCredit(item)}
    <div class="studyvote"><small>这道题的切入点能独立想出吗？</small>${selfRate('exam', key, seen)}</div>
    <div class="related">${ids.map((id) => btn(icon('book', 15) + esc(bySkill[id].name), 'go:lesson/' + id, 'text')).join('')}</div></details>
-   <div class="sourcebar">${examSource(item)}${workLink(item)}${originalDoor(item)}${chemistrySource(item)?.choice && !answerLetters(item) && !p.extra ? '<small>仅研读</small>' : ''}${btn('练同类题' + icon('arrow', 15), 'learn:' + owner.id, 'text')}</div>
+   <div class="sourcebar">${examSource(item)}${workLink(item)}${originalDoor(item)}${sourceChoice(item) && !answerLetters(item) && !p.extra ? '<small>仅研读</small>' : ''}${btn('练同类题' + icon('arrow', 15), 'learn:' + owner.id, 'text')}</div>
   </article>`
 }
 function selfRate(kind, key, seen) {
@@ -266,6 +266,7 @@ handlers.examPaper = (id) => {
   handlers.paperTop()
 }
 pages.exams = (sub, id, which) => {
+  if (id === 'first') return firstSteps(which)
   if (examView.sub !== ss() || id) examView = blankExamView(ss())
   const v = examView
   if (id === 'paper') {
@@ -305,6 +306,7 @@ pages.exams = (sub, id, which) => {
   $('app').innerHTML = `
    ${title(subjects[ss()] + '练习与真题', group, '<div class="actions">' + btn(icon('pen', 16) + '今日短练', 'go:log/' + ss() + '/daily', 'btn') + btn('按考点练', 'go:course/current', 'text') + btn(icon('chart', 16) + '统计口径', 'examMethod', 'text') + '</div>')}
    <div class="exam-doors">
+    ${gateway('compass', '解题第一步', '只判思路 · 再做一题', 'go:exams/' + ss() + '/first')}
     ${gateway('pencil', '原卷实战', '按卷作答 · 核对选项', sheetAct(''))}
     ${comparisonList().length ? gateway('book', '真题对读', '比较条件 · 迁移应用', 'go:pairs/' + ss()) : ''}
     ${gateway('idea', '真题速练', '五题一组 · 回想第一步', 'sprint:exam')}

@@ -115,7 +115,7 @@ function drawItemPage(item) {
   const companion = studyCompanion(item)
   const state = db.examWork[key] || { day: today(), draft: '', prior: '' }
   const art = paperDiagram(item)
-  const unscored = !!chemistrySource(item)?.choice && !answerLetters(item)
+  const unscored = !!sourceChoice(item) && !answerLetters(item)
   const sideLink = (v, label, go) =>
     v ? btn((go ? '' : icon('back', 15)) + label + (go ? icon('arrow', 15) : ''), itemAct(v), 'text') : ''
   readingOriginal = { key, item }

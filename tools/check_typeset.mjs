@@ -141,7 +141,7 @@ if (errors.length) {
   process.exit(1)
 }
 assert.equal(count, items.length)
-assert.equal(graded, 1007)
+assert.equal(graded, 1006) // P2022-河北-3 lacks the gear ratio in option C.
 assert.equal(illustrated, 1254)
 assert.equal(illustrations, 1985)
 assert.equal(tables, 42)

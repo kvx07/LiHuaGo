@@ -25,7 +25,7 @@ COLLECT = r"""()=>{
       const svg=template.content.querySelector('svg[role="img"]')||template.content.querySelector('svg')
       if(!svg)continue
       if(!svg.hasAttribute('aria-label')||!svg.viewBox.baseVal.width || !svg.viewBox.baseVal.height ||
-        /NaN|undefined|Infinity/.test(svg.outerHTML.replaceAll('NaNO','sodium')) ||
+        /NaN|undefined|Infinity/.test(svg.outerHTML.replace(/NaN(?=O|H[₂2])/g,'sodium N')) ||
         svg.querySelector('image,script,foreignObject')||
         !svg.querySelector('line,circle,rect,text,ellipse,path,polygon,polyline'))
         failures.push([kind,id,'invalid svg',n])
