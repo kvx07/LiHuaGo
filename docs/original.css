@@ -395,3 +395,15 @@
     border-top-color: transparent;
   }
 }
+
+/* A two-line piecewise expression needs a row of its own on narrow sheets.
+   Its MathML counterpart remains available to screen readers. */
+.source-paper .math-inline:has(.mtable) {
+  display: block;
+  width: fit-content;
+  max-width: 100%;
+  overflow: auto;
+  margin: 0.38em auto;
+  padding-block: 0.14em;
+  font-size: clamp(0.83em, 5.45cqi, 1em);
+}
