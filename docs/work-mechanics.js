@@ -462,7 +462,6 @@
     )
   }
 
-  const cyclePosition = (s, L) => ((s % L) + L) % L
   // A source marker at x0 after each translation traces a *pattern*.
   // At a fixed probe, time dependence can have the opposite sign.
   function frameWave(
@@ -527,6 +526,61 @@
   }
   function gridKey(x, y, k = 10) {
     return rep(loudness.length, (i) => r(x + i * k, y, k, 10, loudness[i]))
+  }
+
+  // Coordinates are surface extrema. The crate is a point at its white marker.
+  function slipway(x, y, L, blocks = 5) {
+    return crisp(
+      panel(x, y, L, 21, 'azure') +
+        r(x + 2, y, L - 4, 4, '#1e454d') +
+        r(x + 2, y + 1, L - 4, 2, '#f4bb7c') +
+        rep(
+          blocks,
+          (j) =>
+            r(x + 2 + ((j + 0.5) * (L - 4)) / blocks - 2, y + 7, 4, 3, '#daeff1') +
+            r(x + 2 + ((j + 0.5) * (L - 4)) / blocks - 2, y + 10, 4, 2, edge)
+        ) +
+        rep(
+          2,
+          (j) =>
+            panel(x + 2 + j * (L - 11), y + 5, 7, 14, 'slate') + r(x + 4 + j * (L - 11), y + 8, 3, 5, sun)
+        )
+    )
+  }
+  function dockChest(x, y, z = 1) {
+    return g(
+      x,
+      y,
+      crisp(
+        panel(-15, -24, 30, 23, 'ochre') +
+          r(-15, -16, 30, 4, edge) +
+          rep(2, (j) => panel(-12 + j * 18, -24, 6, 23, 'sand')) +
+          panel(-3, -14, 6, 6, 'slate') +
+          r(-9, -3, 18, 3, ink) +
+          f('M-4 -5H4L0 0Z', white)
+      ),
+      0,
+      z
+    )
+  }
+
+  // Left-hand semicircle. The centreline is the point mass trajectory.
+  function sling(x, b, k) {
+    const y = b - k
+    const ring = (d, c, w) => arc(x, y, k + d, 90, 270, c, w)
+    return (
+      ring(6, '#132e3e', 10) +
+      ring(7, '#558395', 6) +
+      ring(3.7, '#ace0cb', 2.6) +
+      rep(9, (j) =>
+        g(x, y, crisp(panel(-4, k + 3, 8, 8, 'slate') + r(-2, k + 5, 4, 3, j % 2 ? sun : white)), 22.5 * j)
+      ) +
+      dot(x, y, 2.5, ink) +
+      dash(x, y, x - k, y, edge, 1.3)
+    )
+  }
+  function airArc(x, y, k, v, T, c = teal, d = 'none', w = 2.6) {
+    return curve((t) => [x + k * v * t, y + 5 * k * t * t], 0, T, c, w, 68, d)
   }
 
   // Contact, deformation and restoring force.
@@ -8795,6 +8849,1504 @@
         ],
       ],
       228
+    )
+  }
+
+  {
+    const joined = (x, y, scale = 1) =>
+      g(
+        x,
+        y,
+        crate(-18, 0, 36, 29, 'azure') + crate(19, 0, 38, 33, 'ochre') + panel(-5, -17, 10, 13, 'jade'),
+        0,
+        scale
+      )
+    const piston = (x, y, k = 9) =>
+      panel(332, y - 65, 19, 65, 'slate') +
+      panel(x, y - 42, 6, 42, 'slate') +
+      spring(x + 6, y - 17, 332, 8, k)
+    function energyRows(y, k, rows) {
+      return rows
+        .map(([name, n, c], j) => {
+          const top = y + 26 * j
+          return (
+            t(87, top + 11, name, ink, 14, 'end') +
+            r(100, top, k * n, 12, c) +
+            t(109 + k * n, top + 11, fmt(n) + ' J', c, 14, 'start')
+          )
+        })
+        .join('')
+    }
+    fieldFigure(
+      'P31-1',
+      '从两块的碰撞到压缩固定弹簧，按时间分段',
+      String.raw`光滑水平轨道上，甲块 $1\,\mathrm{kg}$，以 $6\,\mathrm{m/s}$ 向右碰上静止的乙块，乙块质量 $2\,\mathrm{kg}$。短暂碰撞中两块粘住，随后一起压缩右墙上的轻弹簧，$k=75\,\mathrm{N/m}$。`,
+      (i) => {
+        const top = 103
+        const p = i === 2 ? 266 : 216
+        return (
+          coast(top) +
+          rail(0, top, 360, 10) +
+          piston(p, top) +
+          (i
+            ? joined(p - 38, top) +
+              (i === 1
+                ? arrow(167, 50, 201, 50, blue, 2.9) + label(182, 34, '2 m/s', blue, 15)
+                : dash(216, 54, 216, 113, teal) +
+                  dim(216, 37, 266, 37, teal) +
+                  label(241, 22, '0.4 m', teal, 15))
+            : crate(45, top, 36, 29, 'azure', '甲') +
+              crate(169, top, 38, 33, 'ochre', '乙') +
+              arrow(45, 53, 147, 53, blue, 2.9) +
+              label(94, 33, '6 m/s', blue, 15) +
+              label(172, 53, '静止', ink, 14)) +
+          (i === 1 ? pOutline(131, 58, 83, 55) : '') +
+          label(293, 54, '固定端', ink, 14) +
+          energyRows(135, 10, [
+            [i ? '碰前动能' : '甲动能', 18, teal],
+            i === 2 ? ['弹性势能', 6, blue] : [i ? '碰后动能' : '乙动能', i ? 6 : 0, blue],
+            ...(i ? [['碰撞损失', 12, brick]] : []),
+          ]) +
+          t(
+            180,
+            226,
+            [
+              '只看碰撞前，记录初动量和初动能',
+              '把刚碰后的速度留给下一段',
+              '弹簧压缩到极限，动能转为弹性势能',
+            ][i],
+            ink,
+            14
+          )
+        )
+      },
+      [
+        ['碰前'],
+        [
+          '刚粘住',
+          String.raw`碰撞中水平外力冲量可忽略，$1\times6=(1+2)u$，得 $u=2\,\mathrm{m/s}$。碰后动能为 $6\,\mathrm J$，比碰前少 $12\,\mathrm J$。`,
+        ],
+        [
+          '第一次停下',
+          String.raw`压缩中弹簧对两块施加外力。由 $\tfrac12kx^2=6\,\mathrm J$ 得 $x=0.40\,\mathrm m$。已损失在碰撞中的能量无法再存入弹簧。`,
+        ],
+      ],
+      241
+    )
+    function pOutline(x, y, w, h) {
+      return p(`M${x} ${y}h${w}v${h}h-${w}Z`, teal, 1.8, 'none', '5 4')
+    }
+    workFigure(
+      'P31-1_0',
+      '小块撞上静止小块，两者粘连后沿光滑曲面上升',
+      (i) => {
+        const path = (z) => [144 + 183 * z, 157 - 116 * z * z]
+        return (
+          coast(157) +
+          rail(0, 157, 144, 8) +
+          curve(path, 0, 1, ink, 6) +
+          curve(path, 0, 1, '#76abaa', 2.3) +
+          (i
+            ? joined(95, 157, 0.86) +
+              arrow(75, 99, 145, 99, blue, 2.5) +
+              label(109, 82, '共同速度 u', blue, 14)
+            : crate(36, 157, 31, 27, 'azure') +
+              crate(109, 157, 33, 30, 'ochre') +
+              arrow(36, 101, 77, 101, blue, 2.8) +
+              label(125, 108, '静止', ink, 14)) +
+          (i === 1 ? pOutline(57, 118, 76, 46) : '') +
+          (i === 2
+            ? tint(0.88, g(286.74, 86.43, joined(0, -3, 0.54), -44.7)) +
+              dim(306, 86.43, 306, 157, teal) +
+              label(326, 123, 'h', teal, 16) +
+              label(238, 42, '速度为零', ink, 14)
+            : label(258, 65, '光滑曲面', ink, 14)) +
+          t(
+            180,
+            199,
+            ['接触很短，粘住后再上升', '碰撞阶段，水平外力冲量可忽略', '上升阶段，动能全部转成重力势能'][i],
+            ink,
+            14
+          )
+        )
+      },
+      [
+        ['分出碰撞', '水平方向总动量守恒。粘住意味着机械能有损失，应先由水平动量求共同速度 $u$。'],
+        [
+          '再看上升',
+          String.raw`固定光滑曲面上的支持力不做功。两块一起上升，由 $\tfrac12Mu^2=Mgh$ 得 $h=u^2/(2g)$。这里 $M$ 为总质量。`,
+        ],
+      ],
+      215
+    )
+    workFigure(
+      'P31-1_1',
+      '光滑水平面上质量一千克的物块以每秒八米撞上静止的三千克物块，两者粘住',
+      (i) => {
+        return (
+          coast(80) +
+          rail(0, 80, 360, 8) +
+          crate(49, 80, 36, 29, 'azure') +
+          crate(258, 80, 57, 38, 'ochre') +
+          arrow(65, 35, 209, 35, blue, 2.9) +
+          label(135, 23, '8 m/s', blue, 15) +
+          label(284, 30, '静止', ink, 14) +
+          label(47, 113, '1 kg', blue, 14) +
+          label(258, 113, '3 kg', rust, 14) +
+          (i === 2
+            ? energyRows(130, 6, [
+                ['碰前动能', 32, teal],
+                ['碰后动能', 8, blue],
+                ['损失', 24, brick],
+              ])
+            : rail(0, 183, 360, 9) +
+              joined(158, 183) +
+              (i
+                ? arrow(168, 134, 204, 134, blue, 2.9) + label(241, 136, '2 m/s', blue, 15)
+                : label(259, 156, '共速 ?', ink, 15))) +
+          t(
+            180,
+            225,
+            ['短暂碰撞，忽略水平外力冲量', '动量不变，共同速度比初速小', '动量相等，动能仍能减少'][i],
+            ink,
+            14
+          )
+        )
+      },
+      [
+        [
+          '接在一起',
+          String.raw`总质量变成 $4\,\mathrm{kg}$，总动量仍为 $8\,\mathrm{kg\cdot m/s}$，共同速度为 $2\,\mathrm{m/s}$。`,
+        ],
+        [
+          '动能作差',
+          String.raw`$E_\text{损}=\tfrac12\times1\times8^2-\tfrac12\times4\times2^2=24\,\mathrm J$。`,
+        ],
+      ],
+      239
+    )
+    workFigure(
+      'P31-1_2',
+      '小球水平射入静止沙盒，两根等长轻绳平行悬挂，沙盒上摆时保持水平',
+      (i) => {
+        const box = (x, y, inside) =>
+          l(115, 28, x - 25, y - 33, edge, 2) +
+          l(165, 28, x + 25, y - 33, edge, 2) +
+          panel(x - 32, y - 33, 64, 33, 'sand') +
+          r(x - 26, y - 30, 52, 15, '#ffda89') +
+          rep(9, (j) => r(x - 24 + j * 5, y - 28 + (j % 5) * 2, 4, 3, j % 2 ? '#da9c49' : '#eab862')) +
+          (inside ? ball(x - 11, y - 17, 6, 'clay') : '')
+        const y = 187,
+          h = 34,
+          u = 140 + Math.sqrt(126 ** 2 - (126 - h) ** 2)
+        return (
+          coast(186) +
+          rail(76, 18, 131 + 78, 11) +
+          (i === 2
+            ? tint(0.35, box(140, y, true)) +
+              box(u, y - h, true) +
+              arc(140, 61, 126, 90 - (Math.acos((126 - h) / 126) * 180) / Math.PI, 90, edge, 1.8, '4 4') +
+              dim(299, y - h, 299, y, teal) +
+              label(300, 137, '20 cm', teal, 15) +
+              dash(173, y, 305, y, edge) +
+              dash(u + 33, y - h, 307, y - h, edge) +
+              label(u, 101, '速度为零', ink, 14)
+            : box(140, y, !!i) +
+              label(246, 171, '0.90 kg', ink, 14) +
+              (i
+                ? arrow(156, 131, 195, 131, blue, 2.8) + label(243, 136, '2 m/s', blue, 15)
+                : ball(34, 170, 7, 'clay') +
+                  arrow(45, 170, 94, 170, blue, 2.7) +
+                  label(57, 146, '20 m/s', blue, 15) +
+                  label(54, 112, '0.10 kg', ink, 14))) +
+          t(
+            180,
+            222,
+            ['小球留在沙盒中', '最低点绳竖直，碰撞极短', '盒底升高量也是盒内小球的升高量'][i],
+            ink,
+            14
+          )
+        )
+      },
+      [
+        ['先求共速', String.raw`碰撞时水平动量守恒，$0.10\times20=(0.10+0.90)u$，得 $u=2\,\mathrm{m/s}$。`],
+        ['再算高度', String.raw`摆动时两绳拉力均与速度垂直。$h=u^2/(2g)=0.20\,\mathrm m=20\,\mathrm{cm}$。`],
+      ],
+      237
+    )
+    workFigure(
+      'P31-1_3',
+      '两块在粗糙段起点碰撞并粘住，经过粗糙段后压缩固定在墙上的轻弹簧',
+      (i) => {
+        const wall = i === 2 ? 273 : 249
+        return (
+          coast(125) +
+          rail(0, 125, 360, 11) +
+          panel(95, 125, 120, 11, 'sand') +
+          rep(12, (j) => r(98 + j * 10, 125, 4, 4, brick)) +
+          piston(wall, 125, 6) +
+          (i === 2
+            ? joined(wall - 19, 125, 0.5) +
+              tint(0.7, joined(95 - 19, 125, 0.5)) +
+              dash(249, 50, 249, 124, edge) +
+              dim(249, 53, 273, 53, teal) +
+              label(263, 36, '0.20 m', teal, 15) +
+              arrow(221, 78, 64, 78, brick, 2.9) +
+              label(127, 61, '返回再耗 1.2 J', brick, 14) +
+              label(51, 106, '1 m/s', brick, 14)
+            : i
+              ? joined(76, 125, 0.5) +
+                arrow(95, 83, 171, 83, blue, 2.7) +
+                label(128, 66, '3 m/s', blue, 15) +
+                label(278, 60, '余 1.5 J', teal, 14)
+              : crate(27, 125, 21, 18, 'azure') +
+                crate(82, 125, 26, 21, 'ochre') +
+                arrow(28, 86, 68, 86, blue, 2.7) +
+                label(50, 70, '9 m/s', blue, 15) +
+                label(60, 33, '甲 0.20 kg', ink, 14) +
+                label(173, 33, '乙 0.40 kg', ink, 14) +
+                label(286, 70, '75 N/m', ink, 14)) +
+          dim(95, 155, 215, 155, edge) +
+          label(155, 160, '1.0 m', edge, 14) +
+          t(155, 189, 'μ = 0.20', brick, 14) +
+          t(
+            180,
+            224,
+            ['碰后立即进入粗糙段', '粘住后剩 2.7 J，去程摩擦耗能 1.2 J', '穿出后还剩 0.30 J 动能'][i],
+            ink,
+            14
+          )
+        )
+      },
+      [
+        [
+          '去程',
+          String.raw`水平动量守恒得 $u=3\,\mathrm{m/s}$，动能由 $8.1$ 降为 $2.7\,\mathrm J$，损失 $5.4\,\mathrm J$。过粗糙段消耗 $\mu MgL=1.2\,\mathrm J$，还剩 $1.5\,\mathrm J$。`,
+        ],
+        [
+          '压缩与返程',
+          String.raw`由 $\tfrac12kx^2=1.5\,\mathrm J$ 得 $x=0.20\,\mathrm m$。原路返回再耗 $1.2\,\mathrm J$，仍能穿出。余下 $0.30\,\mathrm J$ 对应速率 $1\,\mathrm{m/s}$。`,
+        ],
+      ],
+      240
+    )
+    workFigure(
+      'P31-1_4',
+      '弹丸水平穿过木块后继续向前，木块随后压缩墙上固定的弹簧',
+      (i) => {
+        return (
+          coast(85) +
+          rail(0, 85, 360, 9) +
+          crate(152, 85, 39, 34, 'sand') +
+          ball(212, 69, 6, 'clay') +
+          arrow(221, 69, 266, 69, blue, 2.7) +
+          label(296, 51, '3 m/s', blue, 15) +
+          label(140, 30, '0.90 kg', ink, 14) +
+          tint(0.64, ball(28, 69, 6, 'clay')) +
+          dash(40, 69, 133, 69, brick) +
+          label(52, 47, '0.10 kg', ink, 14) +
+          (i === 2 ? label(76, 85, '21 m/s', brick, 15) : '') +
+          rail(0, 188, 360, 8) +
+          piston(239, 188) +
+          crate(219.5, 188, 39, 34, 'sand') +
+          dash(201, 118, 201, 188, edge) +
+          dim(201, 120, 239, 120, edge) +
+          label(220, 111, '0.20 m', ink, 14) +
+          (i
+            ? tint(0.65, crate(72, 188, 39, 34, 'sand')) +
+              arrow(94, 170, 124, 170, blue, 2.7) +
+              label(99, 142, '2 m/s', blue, 14) +
+              label(285, 141, '1.8 J', teal, 14)
+            : label(75, 154, '木块单独压缩', ink, 14) + label(279, 141, '90 N/m', teal, 14)) +
+          t(
+            180,
+            228,
+            ['穿出和压缩是两个阶段', '最大压缩量只对应木块的动能', '动量式中还要加上弹丸的末动量'][i],
+            ink,
+            14
+          )
+        )
+      },
+      [
+        [
+          '由压缩量倒推',
+          String.raw`弹簧储能 $\tfrac12kx^2=1.8\,\mathrm J$，等于木块刚被穿出时的动能，故木块速度为 $2.0\,\mathrm{m/s}$。`,
+        ],
+        [
+          '回到穿透阶段',
+          String.raw`取向前为正，$0.10v=0.10\times3+0.90\times2$，得入射速率 $21\,\mathrm{m/s}$。损失 $22.05-0.45-1.8=19.8\,\mathrm J$。`,
+        ],
+      ],
+      244
+    )
+  }
+
+  {
+    function board(x, y, L) {
+      return crisp(
+        panel(x, y, L, 20, 'sand') +
+          r(x + 3, y + 3, L - 6, 4, '#efc588') +
+          r(x + 3, y + 13, L - 6, 2, '#946345') +
+          rep(
+            Math.floor((L - 10) / 23),
+            (j) =>
+              r(x + 8 + j * 23, y + 5 + (j % 4), 17, 1, '#c6915b') +
+              r(x + 10 + j * 23, y + 11 + (j % 3), 10, 1, '#f7d699')
+          ) +
+          rep(
+            2,
+            (j) => r(x + 3 + j * (L - 9), y + 3, 3, 14, edge) + r(x + 4 + j * (L - 9), y + 6, 1, 3, white)
+          )
+      )
+    }
+    function block(x, y) {
+      return (
+        panel(x - 15, y - 26, 30, 26, 'azure') +
+        panel(x - 10, y - 22, 20, 12, 'slate') +
+        r(x - 6, y - 18, 12, 4, sun) +
+        f(`M${x - 5} ${y - 6}h10l-5 6Z`, white)
+      )
+    }
+    function boardShot(X, y, L, a, b, u, v, scale = 12) {
+      return (
+        board(X(b), y, X(L) - X(0)) +
+        block(X(a), y) +
+        (u
+          ? arrow(X(a), y - 39, X(a) + u * scale, y - 39, teal, 2.6, Math.min(8, (Math.abs(u) * scale) / 2))
+          : '') +
+        (v
+          ? arrow(
+              X(b) + 38,
+              y + 10,
+              X(b) + 38 + v * scale,
+              y + 10,
+              blue,
+              2.6,
+              Math.min(8, (Math.abs(v) * scale) / 2)
+            )
+          : '')
+      )
+    }
+    fieldFigure(
+      'P31-2',
+      '以地面为参考，分开追踪小块和木板左端的位置',
+      String.raw`光滑地面上，$1\,\mathrm{kg}$ 块以 $+7\,\mathrm{m/s}$ 滑上 $2\,\mathrm{kg}$、长 $10\,\mathrm m$ 板的左端，板速度 $-2\,\mathrm{m/s}$。滑动摩擦力大小 $3\,\mathrm N$。白尖标记小块位置，红色表示在板上滑过的部分。`,
+      (i) => {
+        const X = (x) => 72 + 20.5 * x,
+          time = Math.min(i, 2)
+        const u = 7 - 3 * time,
+          v = -2 + 1.5 * time
+        const a = 7 * time - 1.5 * time ** 2,
+          b = -2 * time + 0.75 * time ** 2
+        const q = graph({
+          x1: 2,
+          y1: 7,
+          y0: -2,
+          xt: [0, 1, 2],
+          yt: [-2, 1, 4, 7],
+          left: 51,
+          right: 292,
+          top: 155,
+          bottom: 216,
+          header: 135,
+        })
+        return (
+          coast(82) +
+          boardShot(X, 61, 10, a, b, u, v, 11) +
+          r(X(b), 61, X(a) - X(b), 4, brick) +
+          label(48, 26, time + ' s', ink, 14) +
+          dash(X(0), 49, X(0), 89, ink) +
+          rule(X, 88, -2, 12, 1, [-2, 0, 2, 4, 6, 8, 10, 12]) +
+          t(349, 111, 'm', ink, 14) +
+          (i === 3
+            ? q.fill(
+                [
+                  [0, 7],
+                  [2, 1],
+                  [0, -2],
+                ],
+                warm
+              ) +
+              q.axes +
+              q.trace(
+                [
+                  [0, 7],
+                  [2, 1],
+                ],
+                teal
+              ) +
+              q.trace(
+                [
+                  [0, -2],
+                  [2, 1],
+                ],
+                blue
+              ) +
+              q.point(2, 1) +
+              label(120, 185, '9 m', brick, 14) +
+              t(164, 135, '块对地', teal, 14) +
+              t(236, 135, '板对地', blue, 14)
+            : t(66, 148, '对地记录', ink, 14) +
+              t(173, 148, '位置 / m', ink, 14) +
+              t(285, 148, '速度 / (m/s)', ink, 14) +
+              rep(2, (j) => {
+                const c = j ? blue : teal,
+                  y = 176 + j * 34
+                return (
+                  t(66, y, j ? '板左端' : '小块', c, 15) +
+                  t(173, y, sign(j ? b : a), c, 15) +
+                  t(285, y, sign(j ? v : u), c, 15)
+                )
+              })) +
+          t(
+            180,
+            259,
+            [
+              '从左端开始，初始相对速度 9 m/s',
+              '板还在向左，块相对板滑过 6.75 m',
+              '板已向右，共速时小块距右端 1 m',
+              '两条速度线之间的面积给出相对位移',
+            ][i],
+            ink,
+            14
+          )
+        )
+      },
+      [
+        ['刚滑上'],
+        [
+          '第 1 秒末',
+          String.raw`小块受力向左，$a_1=-3\,\mathrm{m/s^2}$。板受力向右，$a_2=1.5\,\mathrm{m/s^2}$。此时小块位置 $5.5\,\mathrm m$，板左端位置 $-1.25\,\mathrm m$。`,
+        ],
+        [
+          '第 2 秒末',
+          String.raw`共速时都向右运动，速度为 $1\,\mathrm{m/s}$。板左端虽已折返，仍在原点左侧 $1\,\mathrm m$。相对位移为 $8-(-1)=9\,\mathrm m$。`,
+        ],
+        [
+          '换到速度图',
+          String.raw`两条速度线相交前，小块始终相对板向右。相对路程等于三角形面积 $\tfrac12\times9\times2=9\,\mathrm m$。于是发热 $3\times9=27\,\mathrm J$。`,
+        ],
+      ],
+      274
+    )
+    workFigure(
+      'P31-2_0',
+      '光滑地面上块和板都向右滑动，小块的速度更大',
+      (i) => {
+        return (
+          coast(144) +
+          rail(0, 144, 360, 10) +
+          board(41, 124, 264) +
+          block(153, 124) +
+          arrow(159, 40, 265, 40, teal, 2.8) +
+          label(209, 26, '块速度', teal, 14) +
+          arrow(212, 135, 264, 135, blue, 2.8) +
+          label(265, 119, '板速度', blue, 14) +
+          (i
+            ? arrow(144, 117, 89, 117, brick, 2.8) +
+              label(82, 96, '块受力', brick, 14) +
+              arrow(154, 128, 209, 128, brick, 2.8) +
+              label(182, 173, '板受力', brick, 14)
+            : '') +
+          (i === 2
+            ? p('M27 53H322V146H27Z', teal, 1.8, 'none', '5 4') + label(207, 79, '系统边界', teal, 14)
+            : '') +
+          t(
+            180,
+            209,
+            ['小块相对木板有滑动', '一对滑动摩擦力，方向相反', '两者间摩擦力都在虚线框内'][i],
+            ink,
+            14
+          )
+        )
+      },
+      [
+        ['对谁受力', '小块相对板向右滑，小块所受的摩擦力向左，板受摩擦力向右，因此小块减速，板加速。'],
+        [
+          '圈住整体',
+          '地面光滑，系统水平合外力为零，水平总动量不变。摩擦力的作用点位移不同，两个功之和为负，有热量产生。',
+        ],
+      ],
+      224
+    )
+    workFigure(
+      'P31-2_1',
+      '二千克小块以每秒六米滑上静止的四千克长板，地面光滑',
+      (i) => {
+        return (
+          coast(97) +
+          boardShot((v) => 50 + 23 * v, 64, 11, 0, 0, 6, 0) +
+          label(171, 30, '6 m/s', teal, 15) +
+          label(48, 111, '2 kg', teal, 14) +
+          label(239, 105, '板 4 kg，静止', ink, 14) +
+          (i === 2
+            ? r(36, 138, 36 * 8, 14, brick) +
+              r(36, 138, 12 * 8, 14, teal) +
+              t(79, 179, '余 12 J', teal, 15) +
+              t(232, 179, '生热 24 J', brick, 15)
+            : boardShot((v) => 96 + 23 * v, 181, 11, 6, 0, i ? 2 : 0, i ? 2 : 0) +
+              label(156, 145, i ? '2 m/s' : '共速 ?', blue, 15)) +
+          t(
+            180,
+            226,
+            ['光滑地面，板足够长', '共速时系统动量为 12 kg·m/s', '只在块板接触面发热，初动能 36 J'][i],
+            ink,
+            14
+          )
+        )
+      },
+      [
+        ['找共同速度', String.raw`水平动量守恒，$2\times6=(2+4)u$，得 $u=2\,\mathrm{m/s}$。`],
+        [
+          '检查能量',
+          String.raw`初动能为 $\tfrac12\times2\times6^2=36\,\mathrm J$。共速后两者动能之和为 $\tfrac12\times6\times2^2=12\,\mathrm J$，其差 $24\,\mathrm J$ 为热量。`,
+        ],
+      ],
+      240
+    )
+    workFigure(
+      'P31-2_2',
+      '三千克木板向右每秒二米，一千克小块从左端以每秒六米向右滑上',
+      (i) => {
+        const q = graph({
+          x1: 1,
+          y1: 6,
+          xt: [0, 1],
+          yt: [2, 4, 6],
+          left: 42,
+          right: 286,
+          top: 120,
+          bottom: 211,
+          header: 99,
+        })
+        return (
+          coast(74) +
+          boardShot((v) => 61 + 46 * v, 51, 5.5, 0, 0, 6, 2, 16) +
+          label(214, 23, '6 m/s', teal, 14) +
+          label(196, 66, '2 m/s', blue, 14) +
+          (i
+            ? (i === 2
+                ? q.fill(
+                    [
+                      [0, 2],
+                      [0, 6],
+                      [1, 3],
+                    ],
+                    warm
+                  )
+                : '') +
+              q.axes +
+              q.trace(
+                [
+                  [0, 6],
+                  [1, 3],
+                ],
+                teal
+              ) +
+              q.trace(
+                [
+                  [0, 2],
+                  [1, 3],
+                ],
+                blue
+              ) +
+              q.point(1, 3) +
+              t(304, q.Y(3) + 5, '3', brick, 14) +
+              t(141, 99, '小块', teal, 14) +
+              t(225, 99, '木板', blue, 14) +
+              (i === 2 ? label(122, 166, '2 m', brick, 15) : '')
+            : t(173, 127, '小块 1 kg，长板 3 kg', ink, 15) + t(172, 165, 'μ = 0.30', ink, 15)) +
+          t(
+            180,
+            254,
+            ['最短板长由相对滑动距离决定', '共速时，两者的速度都为 3 m/s', '两条速度线之间的面积是 2 m'][i],
+            ink,
+            14
+          )
+        )
+      },
+      [
+        [
+          '相对减速',
+          String.raw`块、板分别有加速度 $-3$、$+1\,\mathrm{m/s^2}$，初始速度差为 $4\,\mathrm{m/s}$，$1\,\mathrm s$ 后共速。`,
+        ],
+        [
+          '找临界板长',
+          String.raw`共速前块始终比板快，最多相对滑过 $\tfrac12\times4\times1=2\,\mathrm m$。恰在右端共速，所以最短板长为 $2\,\mathrm m$。`,
+        ],
+      ],
+      268
+    )
+    workFigure(
+      'P31-2_3',
+      '三千克木板长六米，一千克小块以每秒八米滑上静止木板',
+      (i) => {
+        const q = graph({
+          x1: 2,
+          y1: 8,
+          xt: [0, 1, 2],
+          yt: [2, 4, 6, 8],
+          left: 47,
+          right: 291,
+          top: 123,
+          bottom: 208,
+          header: 105,
+          yname: '相对位移 (m)',
+        })
+        const X = (n) => 53 + 37 * n
+        return (
+          coast(86) +
+          boardShot(X, 63, 6, 0, 0, 8, 0, 18) +
+          label(119, 46, '8 m/s', teal, 14) +
+          label(264, 36, '板静止', blue, 14) +
+          (i
+            ? q.axes +
+              q.trace(
+                [
+                  [0, 6],
+                  [2, 6],
+                ],
+                brick
+              ) +
+              curve(
+                (s) => [q.X(s), q.Y(8 * s - 2 * s * s)],
+                0,
+                i === 2 ? 1 : 2,
+                teal,
+                2.7,
+                44,
+                i === 1 ? '5 3' : 'none'
+              ) +
+              (i === 1
+                ? label(217, 184, '若板足够长', ink, 14) + q.point(2, 8, teal)
+                : dash(q.X(1), q.Y(6), q.X(1), q.Y(0), edge) +
+                  q.point(1, 6, teal) +
+                  label(234, 191, '滑出', teal, 15))
+            : dim(X(0), 111, X(6), 111, edge) +
+              label((X(0) + X(6)) / 2, 116, '6 m', edge, 14) +
+              t(180, 164, '小块 1 kg，板 3 kg', ink, 15) +
+              t(180, 196, 'μ = 0.30', ink, 15)) +
+          t(
+            180,
+            255,
+            ['先比较板长和同速所需的距离', '水平红线为右端，虚线为长板预测', '在首次到达右端处截断曲线'][i],
+            ink,
+            14
+          )
+        )
+      },
+      [
+        [
+          '比较临界距离',
+          String.raw`滑动时块、板加速度为 $-3$ 与 $+1\,\mathrm{m/s^2}$。若板足够长，$2\,\mathrm s$ 才共速，需相对滑过 $8\,\mathrm m$。实际板短，小块会滑出。`,
+        ],
+        [
+          '取第一次到达',
+          String.raw`$8t-2t^2=6$，取较小根 $1\,\mathrm s$。此时块速 $5\,\mathrm{m/s}$、板速 $1\,\mathrm{m/s}$，都向右。相对滑行 $6\,\mathrm m$，故 $Q=3\times6=18\,\mathrm J$。`,
+        ],
+      ],
+      270
+    )
+    workFigure(
+      'P31-2_4',
+      '两千克的块从左端向右滑上向左运动的两千克木板，板长四米',
+      (i) => {
+        const X = (n) => 104 + n * 53
+        return (
+          coast(78) +
+          boardShot(X, 56, 4, 0, 0, 4, -2, 19) +
+          label(226, 22, '块 +4 m/s', teal, 14) +
+          label(55, 65, '板 −2 m/s', blue, 14) +
+          (i === 2
+            ? boardShot(X, 162, 4, 3, -0.6, 1, 1, 19) +
+              dash(X(0), 77, X(0), 202, ink) +
+              r(X(-0.6), 162, 3.6 * 53, 4, brick) +
+              dim(X(3), 114, X(3.4), 114, teal) +
+              label(X(3.2), 98, '0.40 m', teal, 14) +
+              label(175, 144, '共速 +1 m/s', blue, 14) +
+              dim(X(-0.6), 198, X(3), 198, brick) +
+              label((X(-0.6) + X(3)) / 2, 203, '3.6 m', brick, 14)
+            : dim(X(0), 101, X(4), 101, edge) +
+              label(X(2), 106, '4 m', ink, 14) +
+              (i
+                ? arrow(142, 136, 214, 136, teal, 2.6) +
+                  arrow(142, 179, 106, 179, blue, 2.6) +
+                  label(261, 142, '块 +4', teal, 14) +
+                  label(209, 183, '板 −2', blue, 14) +
+                  dim(106, 205, 214, 205, brick) +
+                  label(160, 210, '相差 6 m/s', brick, 14)
+                : t(180, 161, '两者质量均为 2 kg', ink, 15) + t(180, 196, 'μ = 0.25', ink, 14))) +
+          t(180, 239, ['取向右为正，板初速为负', '相对速度每秒减小 5 m/s', '小块共速时仍在板上'][i], ink, 14)
+        )
+      },
+      [
+        [
+          '先看相对滑动',
+          String.raw`初始相对速度为 $4-(-2)=6\,\mathrm{m/s}$，相对加速度为 $-5\,\mathrm{m/s^2}$。共速需 $1.2\,\mathrm s$，滑过 $3.6\,\mathrm m$，小于板长。`,
+        ],
+        [
+          '再定位',
+          String.raw`共速为 $(4-2)/2=1\,\mathrm{m/s}$，方向向右。小块距右端 $4-3.6=0.40\,\mathrm m$。板中途改变对地运动方向，相对速度却始终没反向。`,
+        ],
+      ],
+      254
+    )
+  }
+
+  {
+    function receive(x, y, n, open = false) {
+      return (
+        panel(x, y, n, 15, open ? 'jade' : 'ochre') +
+        rep(Math.floor((n - 2) / 9), (j) => r(x + 4 + 9 * j, y + 4, 5, 7, open ? mint : '#723b20'))
+      )
+    }
+    function centre(x, b, d) {
+      return sling(x, b, d) + label(x + 10, b - d + 5, 'O', ink, 14)
+    }
+    fieldFigure(
+      'P31-3',
+      '从底端进轨，到最高点结束约束，再水平飞出',
+      String.raw`半径 $0.625\,\mathrm m$ 的光滑半圆轨道在最高点结束。$0.50\,\mathrm{kg}$ 小球从底端以 $5\sqrt2\,\mathrm{m/s}$ 沿内侧向左入轨。球视为质点，忽略空气阻力，$g=10\,\mathrm{m/s^2}$。`,
+      (i) => {
+        const x = 116,
+          b = 153,
+          y = 53,
+          v = 5,
+          T = 0.5
+        return (
+          coast(b) +
+          pier(0, b + 7, 360, 12) +
+          centre(x, b, 50) +
+          (i === 0
+            ? ball(x, b, 7, 'ochre') +
+              arrow(x, b, x - 69, b, blue, 2.8) +
+              label(44, 134, 'u', blue, 16) +
+              arrow(x - 7, b - 6, x - 7, b - 96, teal, 3) +
+              label(145, 82, '45 N', teal, 15) +
+              arrow(x + 7, b, x + 7, b + 10, brick, 2.6, 6) +
+              label(158, 162, '5 N', brick, 14)
+            : i === 1
+              ? ball(x, y, 6, 'ochre') +
+                dim(33, y, 33, b, edge) +
+                label(31, 102, '1.25 m', edge, 14) +
+                arrow(x, y, x + 49, y, blue, 2.8) +
+                label(154, 35, '5 m/s', blue, 14)
+              : i === 2
+                ? ball(x, y, 6, 'ochre') +
+                  arrow(x - 7, y + 7, x - 7, y + 31, brick, 2.8) +
+                  label(86, 86, '5 N', brick, 14) +
+                  arrow(x + 7, y + 7, x + 7, y + 79, teal, 2.8) +
+                  label(154, 106, '15 N', teal, 14)
+                : airArc(x, y, 80, v, T) +
+                  ball(x, y, 6, 'ochre') +
+                  ball(x + 200, b, 6, 'clay') +
+                  rep(4, (j) => dot(x + 40 * (j + 1), y + 4 * (j + 1) ** 2, 3, brick, ivory, 1)) +
+                  arrow(x, y, x + 49, y, blue, 2.8) +
+                  label(155, 33, '5 m/s', blue, 14) +
+                  dim(x, 195, x + 200, 195, teal) +
+                  label(216, 200, '2.50 m', teal, 15)) +
+          (i < 3
+            ? label(257, 72, ['底部向心力', '重力做负功', '顶部向心力'][i], ink, 15) +
+              label(257, 109, ['向上 40 N', '动能减 6.25 J', '向下 20 N'][i], ink, 15)
+            : '') +
+          t(
+            180,
+            236,
+            [
+              '支持力扣除重力后，提供向心力',
+              '按高度差先估算顶速',
+              '重力和支持力合在一起指向圆心',
+              '离轨后只受重力，红点相隔 0.10 s',
+            ][i],
+            ink,
+            14
+          )
+        )
+      },
+      [
+        ['底端'],
+        [
+          '上滑',
+          String.raw`上滑克服重力做功 $mg\cdot2R=6.25\,\mathrm J$。若能到达顶部，剩余动能为 $6.25\,\mathrm J$，顶速为 $5\,\mathrm{m/s}$。`,
+        ],
+        [
+          '查接触',
+          String.raw`顶端 $mg+N=mv^2/R=20\,\mathrm N$，故 $N=15\,\mathrm N>0$。上升时所需支持力逐渐减小，最高点还能接触，前面也能贴轨。`,
+        ],
+        [
+          '离轨后',
+          String.raw`平抛高度为 $2R$，下落时间 $\sqrt{4R/g}=0.50\,\mathrm s$，水平射程为 $5\times0.50=2.50\,\mathrm m$。`,
+        ],
+      ],
+      251
+    )
+    workFigure(
+      'P31-3_0',
+      '竖直光滑半圆轨道内侧仅有单面支持，小球向上运动至最高点',
+      (i) => {
+        return (
+          coast(166) +
+          centre(120, 166, 62) +
+          (i
+            ? ball(120, 42, 7, 'ochre') +
+              arrow(120, 42, 183, 42, blue, 2.8) +
+              label(154, 26, 'v', blue, 15) +
+              arrow(115, 49, 115, 102, brick, 2.8) +
+              label(95, 81, 'mg', brick, 14) +
+              (i === 1 ? dash(128, 49, 128, 101, teal, 2.8) + label(154, 82, 'N ?', teal, 15) : '') +
+              label(253, 81, i === 1 ? '向心力向下' : '临界接触', ink, 15) +
+              label(254, 119, i === 1 ? 'N 只能向下' : 'N = 0', teal, 16)
+            : ball(120, 166, 7, 'ochre') +
+              arrow(206, 166, 129, 166, blue, 2.8) +
+              arcArrow(120, 104, 45, 123, 215, teal, 2.4) +
+              label(244, 71, '轨道内侧', ink, 15) +
+              label(244, 108, '单面支持', ink, 15)) +
+          t(
+            180,
+            207,
+            ['要求全程贴着轨道运动', '重力与可能的支持力都指向圆心', '仍要靠水平速度维持向心加速度'][i],
+            ink,
+            14
+          )
+        )
+      },
+      [
+        ['画径向力', String.raw`在最高点圆心向下，$mg+N=mv^2/R$。单面轨道只能推球，故 $N\ge0$。`],
+        [
+          '找临界',
+          String.raw`恰能保持接触时 $N=0$，重力独自提供向心力，$v=\sqrt{gR}$。若顶速再小，球会提前离轨。`,
+        ],
+      ],
+      222
+    )
+    workFigure(
+      'P31-3_1',
+      '竖直单面光滑半圆轨道半径零点八米，求底端入轨的最低速率',
+      (i) => {
+        return (
+          coast(173) +
+          centre(129, 173, 66) +
+          ball(129, 173, 6, 'ochre') +
+          arrow(222, 173, 137, 173, blue, 2.6) +
+          label(190, 155, 'u', blue, 15) +
+          (i
+            ? ball(129, 41, 6, 'ochre') +
+              arrow(129, 41, 167, 41, blue, 2.6) +
+              arrow(129, 48, 129, 98, brick, 2.7) +
+              label(106, 77, 'mg', brick, 14) +
+              label(218, 49, 'v² = 8 m²/s²', blue, 14)
+            : label(223, 48, '恰到最高点', ink, 15)) +
+          (i === 2
+            ? dim(308, 41, 308, 173, teal) + label(300, 107, '1.60 m', teal, 14)
+            : dim(280, 107, 280, 173, edge) + label(262, 97, 'R = 0.80 m', edge, 14)) +
+          t(
+            180,
+            214,
+            ['能量条件和贴轨条件都要满足', '顶端临界时，支持力刚好为零', '底端速率平方至少为 40 m²/s²'][i],
+            ink,
+            14
+          )
+        )
+      },
+      [
+        ['从顶端开始', String.raw`临界时 $mg=mv^2/R$，所以 $v^2=gR=8\,\mathrm{m^2/s^2}$。`],
+        [
+          '退回底端',
+          String.raw`升高 $2R$，由机械能守恒得 $u^2=v^2+4gR=40\,\mathrm{m^2/s^2}$，故初速至少为 $6.32\,\mathrm{m/s}$，已按题意保留两位小数。`,
+        ],
+      ],
+      229
+    )
+    workFigure(
+      'P31-3_2',
+      '底速每秒六米，半径零点五米，离轨后落回与最低点等高处',
+      (i) => {
+        const x = 108,
+          b = 148,
+          y = 42,
+          k = 106,
+          T = Math.sqrt(0.2)
+        return (
+          coast(b) +
+          pier(0, b + 7, 360, 13) +
+          centre(x, b, k / 2) +
+          ball(x, b, 6, 'ochre') +
+          arrow(x + 72, b, x + 7, b, blue, 2.8) +
+          label(x + 50, b - 17, '6 m/s', blue, 14) +
+          (i
+            ? arrow(x, y, x + 43, y, blue, 2.7) +
+              label(x + 39, y - 17, '4 m/s', blue, 15) +
+              ball(x, y, 6, 'ochre')
+            : '') +
+          (i === 2
+            ? airArc(x, y, k, 4, T) +
+              ball(x + k * 4 * T, b, 6, 'clay') +
+              dim(x, 194, x + k * 4 * T, 194, teal) +
+              label(x + 2 * k * T, 199, '1.79 m', teal, 15)
+            : i === 1
+              ? label(252, 74, 'v² > gR', teal, 16) + label(253, 108, '保持接触', teal, 15)
+              : label(210, 88, 'R = 0.50 m', ink, 14)) +
+          dim(322, y, 322, b, edge) +
+          label(318, 90, i ? '1.0 m' : '2R', edge, 14) +
+          t(180, 228, ['轨道在最高点结束', '用能量得顶速，再检查接触', '射程取顶速乘下落时间'][i], ink, 14)
+        )
+      },
+      [
+        [
+          '能否到顶',
+          String.raw`$v^2=6^2-4gR=16\,\mathrm{m^2/s^2}$，超过 $gR=5\,\mathrm{m^2/s^2}$，球能贴轨到顶。`,
+        ],
+        [
+          '算射程',
+          String.raw`顶速 $4\,\mathrm{m/s}$，下落高度为 $1\,\mathrm m$。$x=4\sqrt{2/10}\,\mathrm m\approx1.79\,\mathrm m$。`,
+        ],
+      ],
+      241
+    )
+    workFigure(
+      'P31-3_3',
+      '半径零点九米，接收区比顶端低一点八米，水平范围一点二至二点四米',
+      (i) => {
+        const x = 116,
+          b = 167,
+          y = 41,
+          k = 70,
+          X = (z) => x + k * z
+        return (
+          coast(b) +
+          pier(0, b + 8, 360, 11) +
+          centre(x, b, 0.9 * k) +
+          (i
+            ? ball(x, y, 6, 'ochre') +
+              airArc(x, y, k, 4, 0.6, teal) +
+              (i === 1
+                ? airArc(x, y, k, 2, 0.6, brick, '5 4') + label(249, 26, '射程对应 2 至 4 m/s', ink, 14)
+                : airArc(x, y, k, 3, 0.6, teal) + label(245, 26, '可取 3 至 4 m/s', teal, 14))
+            : ball(x, b, 6, 'ochre') +
+              label(207, 49, '质量 0.20 kg', ink, 14) +
+              label(208, 80, 'R = 0.90 m', ink, 14)) +
+          receive(X(1.2), b, X(2.4) - X(1.2)) +
+          (i === 2
+            ? receive(X(1.8), b, X(2.4) - X(1.8), true) +
+              ball(X(1.8), b, 5, 'jade') +
+              ball(X(2.4), b, 5, 'jade')
+            : '') +
+          t(x, 207, '0', ink, 14) +
+          t(X(1.2), 207, '1.2', ink, 14) +
+          t(X(2.4), 207, '2.4', ink, 14) +
+          t(333, 207, 'm', ink, 14) +
+          dim(332, y, 332, b, edge) +
+          label(330, 100, '1.8 m', edge, 14) +
+          t(
+            180,
+            238,
+            ['接收区两端都可以落入', '虚线只按落点倒推，还未检查贴轨', '绿色部分才是实际能接到球的区域'][i],
+            ink,
+            14
+          )
+        )
+      },
+      [
+        [
+          '由接收区倒推',
+          String.raw`下落时间为 $0.60\,\mathrm s$，按射程得顶速应在 $2$ 至 $4\,\mathrm{m/s}$。单面轨道同时要求 $v\ge\sqrt{gR}=3\,\mathrm{m/s}$。`,
+        ],
+        [
+          '取交集再换算',
+          String.raw`实际顶速为 $3$ 至 $4\,\mathrm{m/s}$，落点从 $1.80\,\mathrm m$ 起。由 $u^2=v^2+4gR$ 得初速为 $\sqrt{45}$ 至 $\sqrt{52}\,\mathrm{m/s}$。底部支持力最大为 $mg+mu_\text{最大}^2/R=122/9\,\mathrm N$。`,
+        ],
+      ],
+      252
+    )
+    workFigure(
+      'P31-3_4',
+      '架高的半圆轨道最低点离地零点八米，射程一点八米，反推底速',
+      (i) => {
+        const x = 106,
+          b = 127,
+          y = 47,
+          k = 80,
+          floor = 191
+        return (
+          coast(floor) +
+          rail(0, floor, 360, 11) +
+          panel(x - 8, b + 7, 16, floor - b - 7, 'slate') +
+          centre(x, b, k / 2) +
+          ball(x + 1.8 * k, floor, 6, 'clay') +
+          dim(37, y, 37, b, edge) +
+          label(36, 88, '1.0 m', edge, 14) +
+          dim(37, b, 37, floor, edge) +
+          label(36, 162, '0.8 m', edge, 14) +
+          (i
+            ? airArc(x, y, k, 3, 0.6) +
+              ball(x, y, 6, 'ochre') +
+              arrow(x, y, x + 48, y, blue, 2.7) +
+              label(157, 30, '3 m/s', blue, 15)
+            : label(211, 48, 'R = 0.50 m', ink, 14)) +
+          (i === 2
+            ? arrow(x - 5, y + 6, x - 5, y + 36, brick, 2.6) +
+              arrow(x + 6, y + 6, x + 6, y + 30, teal, 2.5) +
+              label(268, 89, 'N = 0.8 mg', teal, 15) +
+              ball(x, b, 6, 'ochre') +
+              arrow(193, b, x + 7, b, blue, 2.7) +
+              label(158, 155, '√29 m/s', blue, 15)
+            : dim(312, y, 312, floor, teal) + label(299, 106, i ? '1.8 m' : '落差 ?', teal, 14)) +
+          dim(x, 218, x + 1.8 * k, 218, edge) +
+          label(x + 0.9 * k, 223, '水平 1.80 m', edge, 14) +
+          t(
+            180,
+            250,
+            ['先求真实落差', '飞行 0.60 s，水平速度不变', '检查顶端接触，再用轨道内高度差'][i],
+            ink,
+            14
+          )
+        )
+      },
+      [
+        [
+          '由落点反推',
+          String.raw`下落高度 $h=2R+0.80=1.80\,\mathrm m$，飞行时间 $0.60\,\mathrm s$。顶速为 $1.80/0.60=3\,\mathrm{m/s}$。`,
+        ],
+        [
+          '查接触与底速',
+          String.raw`$N/(mg)=v^2/(gR)-1=0.80>0$，能始终贴轨。轨道内的高度变化为 $2R$，故底速为 $\sqrt{v^2+4gR}=\sqrt{29}\,\mathrm{m/s}$。`,
+        ],
+      ],
+      264
+    )
+  }
+
+  {
+    function opticalCart(x, y, c = 'jade') {
+      return (
+        cart(x, y, c, '', 0.84) +
+        panel(x - 7, y - 43, 14, 20, 'slate') +
+        r(x - 5, y - 40, 10, 14, ink) +
+        r(x - 4, y - 39, 1, 12, ice)
+      )
+    }
+    function fork(x, y) {
+      return (
+        panel(x - 5, y - 43, 10, 43, 'slate') +
+        panel(x - 7, y - 45, 14, 18, 'azure') +
+        r(x - 4, y - 39, 8, 8, ink) +
+        r(x - 2, y - 37, 4, 4, orange)
+      )
+    }
+    function triangle(q, x0, y0, x1, y1, c = brick) {
+      return dash(q.X(x0), q.Y(y0), q.X(x1), q.Y(y0), c) + dash(q.X(x1), q.Y(y0), q.X(x1), q.Y(y1), c)
+    }
+    fieldFigure(
+      'P33-1',
+      '把制动小车的挡光记录变成速度图线',
+      String.raw`小车向右匀减速。四处光电门测同一条宽 $12\,\mathrm{mm}$ 的窄遮光条通过时间，忽略条宽引起的近似误差。坐标原点设在第一道门。`,
+      (i) => {
+        const X = (x) => 57 + x * 69
+        const data = [
+          [0, 3],
+          [1.75, 4],
+          [3, 6],
+          [3.75, 12],
+        ]
+        const sq = i >= 2
+        const q = graph({
+          x1: 4,
+          y1: sq ? 16 : 4,
+          xt: [0, 1, 2, 3, 4],
+          yt: sq ? [4, 8, 12, 16] : [1, 2, 3, 4],
+          left: 45,
+          right: 286,
+          top: 120,
+          bottom: 208,
+          header: 102,
+          xname: 'x (m)',
+          yname: sq ? 'v² (m²/s²)' : 'v (m/s)',
+        })
+        return (
+          coast(62) +
+          rail(0, 62, 360, 11) +
+          data.map(([x]) => fork(X(x), 62)).join('') +
+          opticalCart(X(0), 62) +
+          r(X(0) - 4, 22, 8, 7, ink) +
+          r(X(0) - 2, 24, 4, 4, orange) +
+          arrow(94, 36, 146, 36, teal, 2.9) +
+          (i === 3 ? tint(0.63, opticalCart(X(4), 62, 'ochre')) : '') +
+          (i
+            ? q.axes +
+              (sq
+                ? q.trace(
+                    [
+                      [0, 16],
+                      [i === 2 ? 3.75 : 4, i === 2 ? 1 : 0],
+                    ],
+                    teal
+                  )
+                : curve((x) => [q.X(x), q.Y(Math.sqrt(16 - 4 * x))], 0, 3.75, teal, 2.8)) +
+              data.map(([x, dt]) => q.point(x, (12 / dt) ** (sq ? 2 : 1))).join('') +
+              (i === 2
+                ? triangle(q, 0, 16, 3, 4) + label(172, 140, '斜率 −4 m/s²', brick, 14)
+                : i === 3
+                  ? q.point(4, 0, teal) + label(225, 125, '停止位置 4 m', teal, 14)
+                  : '')
+            : rep(3, (j) => t(60 + 112 * j, 108, ['x (m)', 'Δt (ms)', 'v (m/s)'][j], ink, 15)) +
+              data
+                .map(
+                  ([x, dt], j) =>
+                    t(60, 134 + 27 * j, fmt(x), edge, 15) +
+                    t(172, 134 + 27 * j, fmt(dt), brick, 15) +
+                    t(284, 134 + 27 * j, fmt(12 / dt), teal, 15)
+                )
+                .join('')) +
+          t(
+            180,
+            257,
+            [
+              '速度由遮光条宽度除以挡光时间得到',
+              '以位移为横轴，速率不随位移均匀减小',
+              '速率平方随位移均匀减小',
+              '向前外推到车刚好停下为止',
+            ][i],
+            ink,
+            14
+          )
+        )
+      },
+      [
+        ['实验记录'],
+        [
+          '速率对位移',
+          String.raw`每过相同时间，速度减少相同的量。小车越来越慢，走过相等位移要花更长时间，$v$ 与 $x$ 的图线向下弯曲。`,
+        ],
+        [
+          '平方后作图',
+          String.raw`由 $v^2=v_0^2+2ax$ 得斜率为 $2a$，此处为 $-4\,\mathrm{m/s^2}$，故 $a=-2\,\mathrm{m/s^2}$。纵截距为 $16\,\mathrm{m^2/s^2}$。`,
+        ],
+        [
+          '看适用范围',
+          String.raw`$v^2=16-4x$，各量用国际单位。横截距 $4\,\mathrm m$ 对应刚停止的位置。再延长会出现负的速度平方，已超出匀减速过程。`,
+        ],
+      ],
+      272
+    )
+    workFigure(
+      'P33-1_0',
+      '同一小车总从同一处以相同的非零初速出发，沿直线匀加速',
+      (i) => {
+        const q = graph({
+          x1: 1,
+          y1: 5,
+          xt: [0],
+          yt: [],
+          left: 53,
+          right: 289,
+          top: 133,
+          bottom: 218,
+          header: 113,
+          xname: 'x',
+          yname: i === 1 ? 'v' : 'v²',
+        })
+        return (
+          coast(79) +
+          rail(0, 79, 360, 9) +
+          opticalCart(52, 79) +
+          arrow(65, 24, 100, 24, teal, 2.7) +
+          label(51, 21, 'v₀', teal, 15) +
+          rep(3, (k) => fork(146 + 85 * k, 79)) +
+          (i
+            ? q.axes +
+              (i === 1
+                ? curve((x) => [q.X(x), q.Y(Math.sqrt(4 + 21 * x))], 0, 1, blue, 2.7)
+                : q.trace(
+                    [
+                      [0, 0.8],
+                      [1, 5],
+                    ],
+                    teal
+                  ) +
+                  triangle(q, 0.15, 1.43, 0.82, 4.244) +
+                  label(183, 190, '斜率 2a', teal, 14)) +
+              t(32, q.Y(i === 1 ? 2 : 0.8) + 5, i === 1 ? 'v₀' : 'v₀²', ink, 14)
+            : dim(52, 116, 316, 116, edge) +
+              label(184, 121, '位移 x', edge, 15) +
+              t(181, 165, '各光电门记录不同位置的速率', ink, 15) +
+              t(181, 203, '选择横轴和纵轴', ink, 15)) +
+          t(180, 264, ['位置从起点量起', '直接作图，斜率并不恒定', '纵轴取平方，初速度进入截距'][i], ink, 14)
+        )
+      },
+      [
+        ['看原关系', String.raw`消去时间，$v=\sqrt{v_0^2+2ax}$。速率随位移变化的曲线斜率随位置改变。`],
+        [
+          '化为直线',
+          String.raw`$v^2=2ax+v_0^2$。横轴取位移，纵轴取速率平方。直线斜率除以 $2$ 得加速度，纵截距给出初速平方。`,
+        ],
+      ],
+      278
+    )
+    workFigure(
+      'P33-1_1',
+      '速率平方与位移的拟合直线，经过两组给定坐标',
+      (i) => {
+        const q = graph({
+          x1: 1.2,
+          y1: 6,
+          xt: [0, 0.2, 0.6, 1, 1.2],
+          yt: [1.8, 3, 5, 6],
+          left: 50,
+          right: 283,
+          top: 49,
+          bottom: 168,
+          header: 21,
+          yname: 'v² (m²/s²)',
+          xname: 'x (m)',
+        })
+        return (
+          q.axes +
+          q.trace(
+            [
+              [0, 1],
+              [1.2, 5.8],
+            ],
+            teal
+          ) +
+          q.point(0.2, 1.8) +
+          q.point(1, 5) +
+          label(104, 120, 'A', brick, 15) +
+          label(255, 57, 'B', brick, 15) +
+          (i
+            ? triangle(q, 0.2, 1.8, 1, 5) +
+              label(154, 151, '0.80 m', brick, 14) +
+              label(284, 102, '3.2 m²/s²', brick, 14)
+            : dash(q.X(0.2), q.Y(1.8), q.X(0.2), q.Y(0), edge) + dash(q.X(1), q.Y(5), q.X(1), q.Y(0), edge)) +
+          (i === 2 ? label(165, 33, '斜率 4 m/s²', teal, 15) : '') +
+          t(
+            180,
+            227,
+            ['用拟合线上的两点读取变化量', '纵坐标本身就是速率的平方', '加速度是图线斜率的一半'][i],
+            ink,
+            14
+          )
+        )
+      },
+      [
+        [
+          '取两点差',
+          String.raw`$\Delta(v^2)=5.0-1.8=3.2\,\mathrm{m^2/s^2}$，$\Delta x=1.00-0.20=0.80\,\mathrm m$。`,
+        ],
+        [
+          '还原斜率',
+          String.raw`$2a=3.2/0.80=4.0\,\mathrm{m/s^2}$，故 $a=2.0\,\mathrm{m/s^2}$。有截距时只用一点的 $v^2/x$ 会算错。`,
+        ],
+      ],
+      241
+    )
+    workFigure(
+      'P33-1_2',
+      '遮光条宽度一律取成实际的 1.10 倍，位移和挡光时间均无误',
+      (i) => {
+        const width = 100
+        const row = (y, c, title, w) => t(94, y + 13, title, c, 14, 'end') + r(108, y, w, 14, c)
+        return (
+          coast(77) +
+          rail(0, 77, 125, 9) +
+          fork(59, 77) +
+          opticalCart(59, 77) +
+          panel(168, 33, width, 29, 'slate') +
+          r(172, 37, 92, 20, ink) +
+          dim(168, 23, 268, 23, teal) +
+          label(218, 27, 'd', teal, 15) +
+          dim(163, 81, 273, 81, brick) +
+          label(218, 86, '1.10d', brick, 15) +
+          (i
+            ? row(112, teal, '真值', 150) +
+              row(147, brick, i === 1 ? '计算速率' : '计算 v²', 150 * (i === 1 ? 1.1 : 1.21)) +
+              t(180, 195, i === 1 ? '速率变成 1.10 倍' : '各点纵坐标变成 1.21 倍', ink, 15)
+            : t(180, 136, '同一段挡光时间 Δt', ink, 15) + t(180, 180, '只把记录的宽度写大了', ink, 15)) +
+          t(
+            180,
+            230,
+            ['上方是遮光条放大示意', '比值尺以真实速率为基准', '横坐标不变，斜率也放大到 1.21 倍'][i],
+            ink,
+            14
+          )
+        )
+      },
+      [
+        [
+          '看一次测速',
+          String.raw`$v=d/\Delta t$，挡光时间不变，若宽度一律取 $1.10d$，全部速率也乘以 $1.10$。`,
+        ],
+        [
+          '看整条直线',
+          String.raw`纵坐标 $v^2$ 都乘以 $1.10^2=1.21$，故斜率 $2a$ 和正加速度也成为原来的 $1.21$ 倍，即偏大 $21\%$。`,
+        ],
+      ],
+      245
+    )
+    workFigure(
+      'P33-1_3',
+      '水平抛射实验的竖直标尺零点低于发射口，托盘读数为 h，水平距离为 x',
+      (i) => {
+        const q = graph({
+          x1: 0.8,
+          y1: 3.2,
+          xt: [0, 0.2, 0.4, 0.7],
+          yt: [0.32, 0.96, 1.6, 2.56],
+          left: 57,
+          right: 281,
+          top: 49,
+          bottom: 170,
+          header: 21,
+          yname: 'x² (m²)',
+          xname: 'h (m)',
+        })
+        if (i === 2)
+          return (
+            q.axes +
+            q.trace(
+              [
+                [0, 0.32],
+                [0.8, 2.88],
+              ],
+              teal
+            ) +
+            q.point(0.2, 0.96, teal) +
+            q.point(0.7, 2.56, teal) +
+            dash(q.X(0.4), q.Y(1.6), q.X(0.4), q.Y(0), brick) +
+            dash(q.X(0), q.Y(1.6), q.X(0.4), q.Y(1.6), brick) +
+            q.point(0.4, 1.6) +
+            q.point(0, 0.32, brick) +
+            label(235, 119, 'x ≈ 1.26 m', brick, 14) +
+            t(180, 225, '在 h 为 0.40 m 处读出纵坐标，再开方', ink, 14)
+          )
+        const x = 111,
+          y = 44,
+          z = 80,
+          b = 171
+        return (
+          coast(168) +
+          panel(22, y - 11, 83, 22, 'azure') +
+          r(89, y - 8, 16, 16, ink) +
+          ball(x, y, 6, 'ochre') +
+          arrow(123, y, 169, y, blue, 2.8) +
+          label(151, 29, 'v₀', blue, 14) +
+          panel(74, z, 13, b - z + 3, 'sand') +
+          rep(12, (j) => r(74, z + j * 8, j % 2 ? 6 : 10, 2, ink)) +
+          panel(170, b, 164, 13, 'slate') +
+          panel(244, b + 12, 18, 20, 'slate') +
+          curve((t) => [x + 164 * t, y + (b - y) * t * t], 0, 1, teal, 2.5, 44, '5 4') +
+          ball(x + 164, b, 5, 'clay') +
+          dash(x, y + 7, x, b + 26, edge) +
+          dash(55, z, 121, z, brick) +
+          label(55, z + 5, '0', brick, 15) +
+          dim(118, y, 118, z, brick) +
+          label(133, 72, 'd', brick, 15) +
+          dim(118, z, 118, b, blue) +
+          label(135, 130, 'h', blue, 15) +
+          dim(x, b + 25, x + 164, b + 25, edge) +
+          label(190, b + 30, 'x', ink, 15) +
+          (i
+            ? dim(314, y, 314, b, teal) + label(310, 112, 'h + d', teal, 15)
+            : label(267, 39, '零点在下方', ink, 14)) +
+          t(180, 235, i ? '下落时间由实际落差决定' : '在托盘处读取 h', ink, 14)
+        )
+      },
+      [
+        [
+          '合并两段高度',
+          String.raw`实际落差为 $h+d$。由 $x=v_0t$ 得 $x^2=(2v_0^2/g)(h+d)$。斜率 $(2.56-0.96)/(0.70-0.20)=3.20\,\mathrm m$，所以 $v_0=4.0\,\mathrm{m/s}$。`,
+        ],
+        [
+          '截距与预测',
+          String.raw`截距为 $0.32\,\mathrm{m^2}$，除以斜率得 $d=0.10\,\mathrm m$。读数为 $0.40\,\mathrm m$ 时 $x=\sqrt{1.60}\,\mathrm m\approx1.26\,\mathrm m$。若用偏小的 $h$ 计算下落时间，会高估初速。`,
+        ],
+      ],
+      250
+    )
+    workFigure(
+      'P33-1_4',
+      '同一小车在不同恒力作用下通过相同位移，记录末速度的平方',
+      (i) => {
+        const q = graph({
+          x1: 2.1,
+          y1: 7.2,
+          y0: -1.2,
+          xt: [0, 1, 2],
+          yt: i ? [-0.8, 2.4, 5.6] : [2.4, 5.6],
+          left: 55,
+          right: 285,
+          top: 56,
+          bottom: 176,
+          header: 25,
+          yname: 'v² (m²/s²)',
+          xname: 'F (N)',
+        })
+        return (
+          q.axes +
+          q.trace(
+            [
+              [1, 2.4],
+              [2, 5.6],
+            ],
+            teal
+          ) +
+          q.point(1, 2.4) +
+          q.point(2, 5.6) +
+          (i
+            ? q.trace(
+                [
+                  [0.25, 0],
+                  [1, 2.4],
+                ],
+                teal
+              ) +
+              q.trace(
+                [
+                  [0, -0.8],
+                  [0.25, 0],
+                ],
+                edge,
+                2,
+                '4 3'
+              ) +
+              q.point(0, -0.8, blue)
+            : label(195, 51, '位移 0.80 m', ink, 14)) +
+          (i === 1
+            ? triangle(q, 1, 2.4, 2, 5.6) +
+              label(221, 147, 'ΔF = 1 N', brick, 14) +
+              label(168, 47, '斜率 3.2 m/kg', teal, 14)
+            : i === 2
+              ? q.trace(
+                  [
+                    [0.25, 1.28],
+                    [2, 6.88],
+                  ],
+                  brick,
+                  2.4,
+                  '5 3'
+                ) +
+                arrow(q.X(1.45), q.Y(3.84), q.X(1.45), q.Y(5.12), brick, 2.4, 6) +
+                label(147, 51, '同一初速使整线平移', brick, 14)
+              : '') +
+          t(
+            180,
+            227,
+            ['先标出两组测量值', '虚线是延长线，用来读截距', '初速影响截距，保持斜率不变'][i],
+            ink,
+            14
+          )
+        )
+      },
+      [
+        [
+          '斜率和截距',
+          String.raw`静止出发时 $v^2=(2s/m)(F-f)$。斜率 $3.2\,\mathrm{m/kg}$ 给出 $m=2s/3.2=0.50\,\mathrm{kg}$。延长线的纵截距为 $-0.8\,\mathrm{m^2/s^2}$，得 $f=0.25\,\mathrm N$。`,
+        ],
+        [
+          '改用相同非零初速',
+          String.raw`纵坐标多了常量 $v_0^2$，图中虚线示意上移。若仍用原关系，斜率法测得质量不变，推算阻力为 $f-mv_0^2/(2s)$，结果偏小。`,
+        ],
+      ],
+      242
     )
   }
 })()

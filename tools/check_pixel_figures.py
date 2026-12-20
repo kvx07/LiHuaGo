@@ -2,9 +2,10 @@
 import os
 import sys
 from playwright.sync_api import sync_playwright
+from exercise_all import BASE, local
 
-URL = sys.argv[1] if len(sys.argv) > 1 else os.getenv('LIHUAGO_TEST_URL', 'http://127.0.0.1:3123/dev.html')
-CHROMIUM = os.getenv('CHROMIUM')
+URL = sys.argv[1] if len(sys.argv) > 1 else os.getenv('LIHUAGO_TEST_URL', BASE)
+CHROMIUM = os.getenv('CHROMIUM', '/usr/bin/chromium')
 
 CHECK = r"""()=>{
   const problems=[]
@@ -25,7 +26,7 @@ CHECK = r"""()=>{
       JSON.stringify(a)===JSON.stringify(b)?textsOk++:problems.push(name+' labels changed '+a.length+'->'+b.length)
       if(strip(out)===strip(raw)||strip(out).includes(strip(raw)))wrapperOk++;else problems.push(name+' wrapper changed')
       if(aria(raw)!==aria(out))problems.push(name+' aria-label changed')
-      if(/NaN|Infinity|undefined/.test(out.replace(/NaNO₃/g,'')))problems.push(name+' invalid number')
+      if(/NaN|Infinity|undefined/.test(out.replace(/NaNO/g,'')))problems.push(name+' invalid number')
       const bad=(out.match(/(?:fill|stroke)="(?!none|currentColor|#[0-9a-fA-F]{3,8}\b|rgba?\(|transparent)[^"]*"/g)||[]).filter(x=>x.includes('url(')||x.includes('var('))
       if(bad.length)problems.push(name+' non-colour paint '+bad[0])
       // Only vector primitives derived from the source: no baked image, foreignObject, or extra chrome.
@@ -40,10 +41,10 @@ CHECK = r"""()=>{
   for(const l of Object.values(handbook)){const raw=guidePlates[l.id]();const out=guideIllustration(l);ht.push([raw,out])}
   check('handbook',ht)
   let tt=[]
-  for(const s of skills){const raw=s.custom?'':s.sub==='P'?conceptPhysics(s):conceptChemistry(s);tt.push([raw,teachingVisual(s)])}
+  for(const s of skills){const raw=s.custom?'':fieldLesson(s);tt.push([raw,teachingVisual(s)])}
   check('teaching',tt)
   let qt=[]
-  for(const q of Object.values(questions)){const raw=q.s.sub==='P'?(physicsFig(q)||drawPhysics(q)||physicsSupplement(q)):(chemistryFig(q)||drawChemistry(q)||chemistrySupplement(q));qt.push([raw,diagram(q)])}
+  for(const q of Object.values(questions)){const raw=workedScenes[q.key].plate();qt.push([raw,diagram(q)])}
   check('question',qt)
   let pt=[]
   for(const p of Object.values(comparisons))for(const i of [0,1])pt.push([comparisonArt[p.id](i),pairedFigure(p,i)])
@@ -59,6 +60,7 @@ CHECK = r"""()=>{
 with sync_playwright() as pw:
     browser = pw.chromium.launch(executable_path=CHROMIUM, headless=True) if CHROMIUM else pw.chromium.launch(headless=True)
     page = browser.new_page(viewport={'width': 1280, 'height': 900})
+    if URL==BASE: page.route(BASE+'**',local)
     errors = []
     page.on('pageerror', lambda e: errors.append(str(e)))
     ready = False
@@ -75,13 +77,28 @@ with sync_playwright() as pw:
         raise RuntimeError('dev page did not finish loading scripts: ' + str(errors[:4]))
     page.wait_for_timeout(900)
     res = page.evaluate(CHECK)
-    assert res['total'] == 2039, res
-    assert res['pxf'] == 2039 and res['textsOk'] == 2039 and res['wrapperOk'] == 2039, res
+    exams = page.evaluate("Object.keys(examScenes).length")
+    expected = 501 + 161 + 805 + 322 + 40 * 5 + exams
+    assert exams >= 123 and res['total'] == expected, res
+    assert res['pxf'] == res['textsOk'] == res['wrapperOk'] == expected, res
     assert res['special'] == 0, res
     assert not res['problems'] and not errors, (res['problems'], errors[:3])
-    regular = page.evaluate("Object.values(handbook).find(l => l.id[0] === 'C').id")
-    page.evaluate("(id) => jump('handbook/C/' + id)", regular); page.wait_for_timeout(500)
-    font = page.evaluate("document.fonts.check('12px \"Fusion Pixel\"') && Array.from(document.querySelectorAll('svg[data-pxf=\"1\"]')).some(s=>s.querySelector('text'))")
+    regular = page.evaluate("Object.keys(guidePlates).find(id => id[0] === 'C' && /<text /.test(guidePlates[id]()))")
+    page.evaluate("(id) => jump('handbook/C/' + id)", regular)
+    # Custom scientific diagrams use clear system labels. Short legacy
+    # labels still use the bundled pixel font, loaded on demand.
+    font = page.evaluate("""async ()=>{
+        const graphic=document.querySelector('svg[data-ink][data-pxf="1"] text')
+        if(!graphic || !graphic.getComputedTextLength())return false
+        const sample=document.createElement('div')
+        sample.innerHTML=pixelFigures.transform('<svg viewBox="0 0 100 30"><text x="0" y="15">读数</text></svg>')
+        document.body.append(sample)
+        const style=getComputedStyle(sample.querySelector('text'))
+        const loaded=await document.fonts.load('12px "Fusion Pixel"', '读数')
+        const ok=style.fontFamily.includes('Fusion Pixel') && loaded.length && loaded[0].status==='loaded'
+        sample.remove()
+        return ok
+    }""")
     assert font, 'Fusion Pixel font not loaded on figure'
     browser.close()
 print(f"PASS pixel figures: {res['total']} outputs, {res['pxf']} marked, {res['textsOk']} labels preserved, {res['wrapperOk']} wrappers unchanged, 0 bespoke overrides, font loaded")

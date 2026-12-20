@@ -166,10 +166,7 @@ function answerText(q) {
   return esc(q.ans) + (q.unit ? ' ' + esc(q.unit) : '')
 }
 function diagram(q) {
-  const raw =
-    q.s.sub === 'P'
-      ? physicsFig(q) || drawPhysics(q) || physicsSupplement(q)
-      : chemistryFig(q) || drawChemistry(q) || chemistrySupplement(q)
+  const raw = q.s.custom ? '' : workedScenes[q.key]?.plate() || ''
   return raw && typeof pixelFigures !== 'undefined' ? pixelFigures.transform(raw) : raw
 }
 function label(q) {

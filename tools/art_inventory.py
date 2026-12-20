@@ -106,6 +106,10 @@ def main():
     buf = io.StringIO()
     writer = csv.writer(buf,lineterminator='\n')
     writer.writerow(['栏目','编号','对应考点','本站插图进度','默认与对照图数','新版对照或解答图数','原卷入口','页面路径'])
+    required = {'知识讲解':161,'练习题':805,'知识手册':501,'实验':39}
+    for kind, count in required.items():
+        fully_drawn = {r[1] for r in rows if r[0] == kind and r[3] == '整图重绘'}
+        assert len(fully_drawn) == count, (kind, len(fully_drawn), count)
     counts = Counter()
     for kind in dict.fromkeys(row[0] for row in rows):
         group = sorted((r for r in rows if r[0]==kind),key=lambda r:r[1])

@@ -2,18 +2,19 @@
 import os
 import sys
 from playwright.sync_api import sync_playwright
+from exercise_all import BASE, local
 
-URL = sys.argv[1] if len(sys.argv) > 1 else os.getenv('LIHUAGO_TEST_URL', 'http://127.0.0.1:3123/dev.html')
-CHROMIUM = os.getenv('CHROMIUM')
+URL = sys.argv[1] if len(sys.argv) > 1 else os.getenv('LIHUAGO_TEST_URL', BASE)
+CHROMIUM = os.getenv('CHROMIUM', '/usr/bin/chromium')
 CHECK = r"""()=>{
   const measure=(html,width)=>{const host=document.createElement('div');host.style='position:absolute;left:-99999px;top:0;width:'+width+'px';document.body.appendChild(host);host.innerHTML=html;const svg=host.querySelector('svg');if(!svg){host.remove();return null}const r=svg.getBoundingClientRect();const vb=svg.viewBox.baseVal;host.remove();return {w:r.width,h:r.height,vbw:vb.width,vbh:vb.height}}
   const pairs=[]
   const hb=Object.values(handbook)
   for(let i=0;i<hb.length;i+=15){const l=hb[i];pairs.push(['handbook:'+l.id,guidePlates[l.id](),guideIllustration(l)])}
   const sk=skills
-  for(let i=0;i<sk.length;i+=6){const s=sk[i];const raw=s.custom?'':s.sub==='P'?conceptPhysics(s):conceptChemistry(s);pairs.push(['teaching:'+s.id,raw,teachingVisual(s)])}
+  for(let i=0;i<sk.length;i+=6){const s=sk[i];const raw=s.custom?'':fieldLesson(s);pairs.push(['teaching:'+s.id,raw,teachingVisual(s)])}
   const qs=Object.values(questions)
-  for(let i=0;i<qs.length;i+=25){const q=qs[i];const raw=q.s.sub==='P'?(physicsFig(q)||drawPhysics(q)||physicsSupplement(q)):(chemistryFig(q)||drawChemistry(q)||chemistrySupplement(q));pairs.push(['question:'+q.key,raw,diagram(q)])}
+  for(let i=0;i<qs.length;i+=25){const q=qs[i];const raw=workedScenes[q.key].plate();pairs.push(['question:'+q.key,raw,diagram(q)])}
   const ps=Object.values(comparisons)
   for(let i=0;i<ps.length;i+=8)for(const j of [0,1])pairs.push(['pair:'+ps[i].id+':'+j,comparisonArt[ps[i].id](j),pairedFigure(ps[i],j)])
   const cs=Object.values(caseFiles)
@@ -40,6 +41,7 @@ CHECK = r"""()=>{
 with sync_playwright() as pw:
     browser = pw.chromium.launch(executable_path=CHROMIUM, headless=True) if CHROMIUM else pw.chromium.launch(headless=True)
     page = browser.new_page(viewport={'width': 1280, 'height': 900})
+    if URL==BASE: page.route(BASE+'**',local)
     errors = []
     page.on('pageerror', lambda e: errors.append(str(e)))
     ready = False

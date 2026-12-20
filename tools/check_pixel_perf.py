@@ -2,9 +2,10 @@
 import os
 import sys
 from playwright.sync_api import sync_playwright
+from exercise_all import BASE, local
 
-URL = sys.argv[1] if len(sys.argv) > 1 else os.getenv('LIHUAGO_TEST_URL', 'http://127.0.0.1:3123/dev.html')
-CHROMIUM = os.getenv('CHROMIUM')
+URL = sys.argv[1] if len(sys.argv) > 1 else os.getenv('LIHUAGO_TEST_URL', BASE)
+CHROMIUM = os.getenv('CHROMIUM', '/usr/bin/chromium')
 MEASURE = r"""()=>{
   const stat=a=>{a=[...a].sort((x,y)=>x-y);return {n:a.length,avg:+(a.reduce((s,x)=>s+x,0)/a.length).toFixed(2),p95:+a[Math.floor(a.length*.95)].toFixed(2),max:+a[a.length-1].toFixed(2)}}
   const t0=performance.now()
@@ -16,7 +17,7 @@ MEASURE = r"""()=>{
   }
   for(const k of Object.keys(questions).slice(0,40)){
     const q=questions[k]
-    const raw=q.s.sub==='P'?(physicsFig(q)||drawPhysics(q)||physicsSupplement(q)):(chemistryFig(q)||drawChemistry(q)||chemistrySupplement(q))
+    const raw=workedScenes[q.key].plate()
     if(raw&&!raw.includes('data-pxf'))raws.push(raw)
   }
   const staticTimes=[]
@@ -48,6 +49,7 @@ MEASURE = r"""()=>{
 with sync_playwright() as pw:
     browser = pw.chromium.launch(executable_path=CHROMIUM, headless=True) if CHROMIUM else pw.chromium.launch(headless=True)
     page = browser.new_page(viewport={'width': 1100, 'height': 900})
+    if URL==BASE: page.route(BASE+'**',local)
     errors = []
     page.on('pageerror', lambda e: errors.append(str(e)))
     ready = False

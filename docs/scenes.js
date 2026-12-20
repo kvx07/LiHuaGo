@@ -2,25 +2,58 @@
 // Scientific situations shown alongside the same numerical curve in a lesson.
 // x is always the control value in the stated units. u is an optional playback fraction.
 const modelArt = (() => {
-  const { ink, teal, gold, rust, gray, pale, warm, blue, sky, white, t, p, l, b, o, rep, g, arrow, pic } =
-    plateKit
+  const { p, l, o, rep, g, arrow } = plateKit
+  const {
+    ink,
+    teal,
+    honey: gold,
+    rust,
+    gray,
+    fog: pale,
+    warm,
+    blue,
+    ice: sky,
+    white,
+    t,
+    r,
+    dot,
+    crisp,
+    chip,
+  } = islandInk
   const fmt = changeFmt,
     rad = (deg) => (Math.PI * deg) / 180
-  const bg = '#f5f8f6',
-    ground = '#c9dcd5',
-    dim = '#58726d'
-  const values = (s1, s2, y = 178) =>
-    b(10, y - 16, 165, 32, pale, 'none', 7) +
-    b(185, y - 16, 165, 32, warm, 'none', 7) +
-    t(92.5, y + 5, s1, teal, 13) +
-    t(267.5, y + 5, s2, rust, 13)
+  const bg = '#f5faf7',
+    ground = '#bddad3',
+    dim = '#365d63'
+  // These are live SVGs. Write the material details at source so playback
+  // never parses and rasterizes a temporary DOM before painting the frame.
+  function readout(x, y, str, warmTone) {
+    const rim = warmTone ? '#f7c59b' : '#addfcf',
+      fill = warmTone ? '#fff0dd' : '#e1f6eb',
+      accent = warmTone ? rust : teal
+    return (
+      crisp(
+        chip(x, y - 14, 165, 30, rim, 3) +
+          chip(x, y - 15, 165, 28, fill, 3) +
+          r(x + 2, y - 9, 3, 16, rim) +
+          r(x + 2, y - 9, 3, 6, accent) +
+          r(x + 157, y + 8, 5, 2, rim)
+      ) + t(x + 82.5, y + 4, str, accent, 13, 'middle', 650)
+    )
+  }
+  const values = (a, b, y = 178) => readout(10, y, a, false) + readout(185, y, b, true)
   const title = (name, extra = '') =>
-    t(13, 21, name, dim, 13, 'start') + (extra ? t(347, 21, extra, dim, 13, 'end') : '')
+    t(13, 21, name, dim, 13, 'start', 650) + (extra ? t(347, 21, extra, dim, 13, 'end') : '')
   function floor(x, y, w) {
     return (
-      b(x, y, w, 6, bg, 'none', 1) +
-      rep(Math.floor(w / 10), (i) => l(x + 10 * i + 2, y + 5, x + 10 * i + 7, y, ground, 1.4)) +
-      l(x, y, x + w, y, ink, 1.6)
+      crisp(
+        r(x, y + 1, w, 5, '#cadbd6') +
+          r(x, y + 5, w, 1, '#9fbcb6') +
+          rep(
+            Math.floor(w / 12),
+            (i) => r(x + 12 * i + 3, y + 2, 7, 1, white) + r(x + 12 * i + 1, y + 2, 1, 4, '#91aea9')
+          )
+      ) + l(x, y, x + w, y, ink, 1.6)
     )
   }
   function segment(x, y, u, v, c = teal, w = 2.4) {
@@ -34,21 +67,42 @@ const modelArt = (() => {
   function north(x, y, s, c = teal) {
     return segment(x, y, x, y - s, c)
   }
-  function ball(x, y, col = teal, r = 7) {
+  function ball(x, y, col = teal, radius = 7) {
+    const q = Math.max(1, radius * 0.22)
     return (
-      o(x, y, r, col, ink, 1.2) + o(x - r * 0.33, y - r * 0.37, Math.max(1, r * 0.25), '#ffffff9c', 'none')
+      o(x, y, radius, col, ink, 1.2) +
+      crisp(
+        r(x - q * 2, y - q * 2, q * 2, q, '#ffffffcc') +
+          r(x - q * 2, y - q, q, q, '#ffffffb0') +
+          r(x - q, y + q, q * 3, q, '#081d3728')
+      )
     )
   }
-  const wheel = (x, y, r = 5) => o(x, y, r, ink, ink) + o(x, y, r * 0.42, '#b8d2d1', 'none')
+  const wheel = (x, y, radius = 5) =>
+    dot(x, y, radius, ink) +
+    dot(x, y, radius * 0.65, '#8ba8ae') +
+    dot(x, y, radius * 0.33, ink) +
+    r(x - 1, y - 1, 1.5, 1.5, white)
   function cart(x, y, label, alt = false, w = 40) {
-    const c = alt ? rust : teal
+    const c = alt ? rust : teal,
+      left = -w / 2,
+      trim = alt ? '#f3b571' : '#83cbb7'
     return g(
       x,
       y,
-      b(-w / 2, -31, w, 25, alt ? warm : pale, c, 4) +
+      crisp(
+        chip(left, -32, w, 25, ink, 3) +
+          chip(left + 1.5, -30.5, w - 3, 21, trim, 2) +
+          r(left + 3, -29, w - 6, 17, alt ? warm : pale) +
+          r(left + 3, -29, w - 6, 2, white) +
+          r(left - 1, -10, w + 2, 3, ink) +
+          r(left, -10, w, 1, c) +
+          r(left + 1, -9, 2, 2, trim) +
+          r(-left - 3, -9, 2, 2, trim)
+      ) +
         wheel(-w * 0.31, -5, 4.6) +
         wheel(w * 0.31, -5, 4.6) +
-        t(0, -13, label, c, 14)
+        t(0, -14.2, label, c, 14, 'middle', 650)
     )
   }
   function spring(x, y, u, n = 10) {
@@ -56,7 +110,14 @@ const modelArt = (() => {
     return p('M' + x + ' ' + y + 'h8' + rep(n, () => `l${d} -7l${d * 2} 14l${d} -7`) + 'h8', teal, 1.7)
   }
   function bar(x, y, w, f, c) {
-    return b(x, y, w, 9, '#e9efec', 'none', 4) + b(x, y, Math.max(0, Math.min(w, w * f)), 9, c, 'none', 4)
+    const n = w * Math.max(0, Math.min(1, f))
+    return (
+      r(x, y, w, 9, '#deebe6') +
+      r(x, y + 8, w, 1, '#c9dcd5') +
+      r(x, y, n, 9, c) +
+      r(x, y + 1, n, 2, '#ffffff55') +
+      r(x, y + 7, n, 2, '#04182e25')
+    )
   }
   function row(y, label, f, v, c = teal, w = 98) {
     return (
@@ -90,7 +151,7 @@ const modelArt = (() => {
       duration,
       draw: (x, u = 1) => {
         const v = m.fn(x)
-        return pic(
+        return fieldPlate(
           name +
             '。' +
             m.x +
@@ -101,13 +162,25 @@ const modelArt = (() => {
             '。' +
             (typeof note === 'function' ? note(x, u) : note),
           fn(x, v, u),
-          205
+          205,
+          bg
         )
       },
     }
   }
   return {
     ...plateKit,
+    ink,
+    teal,
+    gold,
+    rust,
+    gray,
+    pale,
+    warm,
+    blue,
+    sky,
+    white,
+    t,
     scene,
     fmt,
     rad,
