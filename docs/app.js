@@ -178,7 +178,7 @@ function render(scroll = true) {
             : '训练结果'
     ) + ' · 理化岛'
   $('mast').innerHTML =
-    '<div class="wrap top"><a href="#/home" class="logo"><img src="mark.svg" width="36" height="36" alt="">理化岛</a>' +
+    '<div class="wrap top"><a href="#/home" class="logo"><span class="port-light" aria-hidden="true"><img src="mark.svg" width="36" height="36" alt=""><i></i></span>理化岛</a>' +
     (playing
       ? '<span class="subtle"> /　' +
         esc(subjects[db.subject]) +
@@ -212,6 +212,7 @@ function render(scroll = true) {
         '</div>' +
         btn(icon('settings', 22), 'settings', 'ico', 'aria-label="学习设置" title="学习设置"')) +
     '</div>'
+  lightEmblem(route === 'home')
   $('foot').innerHTML =
     '<div class="wrap"><span>理化岛　 /　' +
     subjects[db.subject] +

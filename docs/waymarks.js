@@ -310,3 +310,29 @@ function calendarCove() {
   )
   return `<svg aria-hidden="true" class="week-cove" viewBox="0 0 446 55" preserveAspectRatio="none">${crisp(sky + r(0, 38, 446, 17, '#c2e9e3') + waves + edge(0, 1) + edge(446, -1) + birds + boat)}</svg>`
 }
+// The beam turns once on arrival. Repainting the current page must not
+// keep the light moving while a student reads or answers a question.
+const lightEmblem = (() => {
+  let onShore = false
+  return (home) => {
+    const mark = document.querySelector('#mast .logo')
+    if (!mark) return
+    const start = () => {
+      if (islandMotion.enabled() && !matchMedia('(prefers-reduced-motion: reduce)').matches)
+        mark.classList.add('lighting')
+    }
+    function finish(e) {
+      if (e.animationName === 'port-turn') mark.classList.remove('lighting')
+    }
+    mark.addEventListener('animationend', finish)
+    mark.addEventListener('animationcancel', finish)
+    mark.addEventListener('pointerenter', (e) => {
+      if (e.pointerType === 'mouse' && !e.buttons) start()
+    })
+    mark.addEventListener('focus', () => {
+      if (mark.matches(':focus-visible')) start()
+    })
+    if (home && !onShore) start()
+    onShore = home
+  }
+})()

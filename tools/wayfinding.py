@@ -94,7 +94,31 @@ def run(browser,url):
         p.wait_for_timeout(340)
         assert before==a.locator('svg').bounding_box(), "movement"
         assert a.evaluate("a=>[...a.querySelectorAll('.way-detail')].length===3&&[...a.querySelectorAll('.way-detail')].every(e=>getComputedStyle(e).opacity==='1')")
+    mark=p.locator('#mast .logo')
+    still=mark.bounding_box()
+    mark.hover()
+    phases=p.evaluate("""()=>{
+      const mark=document.querySelector('#mast .logo')
+      const turns=mark.getAnimations({subtree:true})
+      if(turns.length!==3)return []
+      return [0.28,0.54,0.77].map(t=>{
+        for(const a of turns){
+          a.pause()
+          a.currentTime=a.effect.getTiming().duration*t
+        }
+        const lens=mark.querySelector('.port-light')
+        return [new DOMMatrix(getComputedStyle(lens,'::before').transform).a,+getComputedStyle(lens,'::after').opacity]
+      })
+    }""")
+    assert len(phases)==3 and phases[0][0]<-.9 and abs(phases[1][0])<.01 and phases[2][0]>.9,phases
+    assert phases[1][1]>max(phases[0][1],phases[2][1]) and still==mark.bounding_box()
+    p.emulate_media(reduced_motion='reduce')
+    assert not mark.evaluate("m=>m.getAnimations({subtree:true}).length")
+    p.emulate_media(reduced_motion='no-preference')
     p.evaluate("document.body.classList.add('still')")
+    p.mouse.move(20,200)
+    mark.hover()
+    assert not mark.evaluate("m=>m.getAnimations({subtree:true}).length")
     assert p.locator("nav a:last-child .way-detail").first.evaluate("(el)=>getComputedStyle(el).opacity==='0'")
     print('PASS',len(widths),'widths, six navigation links, reduced motion, check-ins, empty and mixed weeks, year boundary.')
     p.close()

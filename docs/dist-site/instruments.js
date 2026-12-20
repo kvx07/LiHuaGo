@@ -2227,6 +2227,32 @@ function calendarCove() {
   )
   return `<svg aria-hidden="true" class="week-cove" viewBox="0 0 446 55" preserveAspectRatio="none">${crisp(sky + r(0, 38, 446, 17, '#c2e9e3') + waves + edge(0, 1) + edge(446, -1) + birds + boat)}</svg>`
 }
+// The beam turns once on arrival. Repainting the current page must not
+// keep the light moving while a student reads or answers a question.
+const lightEmblem = (() => {
+  let onShore = false
+  return (home) => {
+    const mark = document.querySelector('#mast .logo')
+    if (!mark) return
+    const start = () => {
+      if (islandMotion.enabled() && !matchMedia('(prefers-reduced-motion: reduce)').matches)
+        mark.classList.add('lighting')
+    }
+    function finish(e) {
+      if (e.animationName === 'port-turn') mark.classList.remove('lighting')
+    }
+    mark.addEventListener('animationend', finish)
+    mark.addEventListener('animationcancel', finish)
+    mark.addEventListener('pointerenter', (e) => {
+      if (e.pointerType === 'mouse' && !e.buttons) start()
+    })
+    mark.addEventListener('focus', () => {
+      if (mark.matches(':focus-visible')) start()
+    })
+    if (home && !onShore) start()
+    onShore = home
+  }
+})()
 ;
 // apparatus.js
 'use strict'
@@ -3030,6 +3056,10 @@ function drawCoast(canvas, chemistry = false) {
   ]
   ctx = target
   ctx.imageSmoothingEnabled = false
+  const lampGlass = ctx.createRadialGradient(456, 27, 1, 456, 27, 21)
+  lampGlass.addColorStop(0, '#fffdd5da')
+  lampGlass.addColorStop(0.34, '#ffe88082')
+  lampGlass.addColorStop(1, '#fff0b700')
   function frame(t) {
     const wave = (a, period, phase = 0) => Math.round(a * Math.sin(phase + (t * Math.PI * 2) / period))
     ctx.drawImage(sky, 0, 0)
@@ -3063,21 +3093,27 @@ function drawCoast(canvas, chemistry = false) {
         rect(x + 3, y + flap, 1, 1, navy)
       }
     })
-    // The beacon sweeps behind the tower. The research station has an unlit roof.
+    // Project a turning lantern into the picture plane. The far pass is
+    // dimmer, the near pass lights the lens, and neither moves the tower.
+    const angle = (t * Math.PI * 2) / 196 - 1.55
+    const facing = Math.cos(angle)
+    const size = Math.round(102 * Math.sin(angle))
     if (!chemistry) {
-      const size = wave(100, 196)
+      ctx.globalAlpha = 0.64 + 0.36 * facing
       const glow = ctx.createLinearGradient(456, 28, 456 + (size || 1), 28)
-      glow.addColorStop(0, '#fff7bb94')
+      glow.addColorStop(0, '#fff9b9e0')
+      glow.addColorStop(0.45, '#fff7bb96')
       glow.addColorStop(1, '#fff8c500')
       poly(
         [
           [456, 25],
-          [456 + size, 13],
-          [456 + size, 46],
+          [456 + size, 13 - Math.round(4 * facing)],
+          [456 + size, 42 + Math.round(4 * facing)],
           [456, 31],
         ],
         glow
       )
+      ctx.globalAlpha = 1
     }
     for (let i = 0; i < 5; i++) {
       const d = (t + i * 12) % 60
@@ -3095,7 +3131,11 @@ function drawCoast(canvas, chemistry = false) {
         rect(457 + j, y, 1, 4, j < 4 ? red : '#c24432')
         rect(457 + j, y, 1, 1, orange)
       }
-      rect(451 + wave(1, 196), 24, 2, 5, t % 98 < 14 ? paper : sun)
+      ctx.globalAlpha = 0.23 + 0.77 * Math.max(0, facing) ** 12
+      rect(435, 6, 42, 42, lampGlass)
+      ctx.globalAlpha = 1
+      const lit = 455 + Math.round(5 * Math.sin(angle))
+      rect(lit, 24, 2, 5, facing > 0.94 ? '#fffef5' : sun)
     } else {
       for (let i = 0; i < 5; i++) {
         const d = (t + 14 * i) % 90
