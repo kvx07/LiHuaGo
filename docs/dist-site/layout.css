@@ -14118,42 +14118,24 @@ svg [data-material] {
     font-size: 12px;
   }
 }
-@media (prefers-reduced-motion: no-preference) {
-  body:not(.still) #mast nav a:is(:hover, :focus-visible) .waymark,
-  body:not(.still) button:hover .way-stamp {
-    animation: mark-hop 380ms steps(6, end) 1;
+.way-detail {
+  opacity: 0;
+}
+@media (prefers-reduced-motion: no-preference) and (hover: hover) and (pointer: fine) {
+  body:not(.still) #mast nav a:is(:hover, :focus-visible) .way-detail {
+    opacity: 1;
+    transition: opacity 125ms var(--beat) steps(3, end);
   }
-  body:not(.still) #mast nav a:is(:hover, :focus-visible) :is(.way-course, .way-review, .way-exams) {
-    animation-name: mark-tilt;
+  body:not(.still) #mast nav a:is(:hover, :focus-visible) .way-review .way-detail {
+    transition: opacity 0s var(--beat) step-end;
+  }
+  body:not(.still) #mast nav a .waymark {
+    transition:
+      filter 160ms,
+      opacity 160ms;
   }
 }
-@keyframes mark-hop {
-  0%,
-  100% {
-    transform: translateY(0);
-  }
-  30% {
-    transform: translateY(-3px);
-  }
-  64% {
-    transform: translateY(0);
-  }
-  81% {
-    transform: translateY(-1px);
-  }
-}
-@keyframes mark-tilt {
-  0%,
-  100% {
-    transform: rotate(0);
-  }
-  32% {
-    transform: rotate(-11deg);
-  }
-  72% {
-    transform: rotate(7deg);
-  }
-}
+
 .route-why {
   font-size: 13px;
   gap: 6px;

@@ -2112,6 +2112,47 @@ const waymark = (() => {
     d: '#11615d',
   }
   const cache = new Map()
+  // A three-frame detail drawn on the original grid. No translation,
+  // rotation or subpixel interpolation of the icon or its border.
+  const marks = {
+    home: [
+      ['#ffdc82', 'M6 12h2v1H6z'],
+      ['#f7ac4d', 'M6 13h2v1H6zM12 12h2v1h-2z'],
+      ['#fff6b8', 'M6 12h2v1H6zM12 12h2v1h-2z'],
+    ],
+    course: [
+      ['#df732e', 'M4 13h1v1H4zM6 12h1v1H6z'],
+      ['#df732e', 'M8 11h1v1H8zM10 10h1v1h-1z'],
+      ['#ffde68', 'M11 4h2v1h-2zM11 9h1v1h-1z'],
+    ],
+    exams: [
+      ['#e58842', 'M6 9h4v1H6z'],
+      ['#e58842', 'M10 9h3v1h-3z'],
+      ['#e58842', 'M13 9h2v1h-2z'],
+    ],
+    lab: [
+      ['#c0ebc9', 'M10 14h1v1h-1z'],
+      ['#d2f8df', 'M10 12h1v1h-1zM12 13h1v1h-1z'],
+      ['#3aa58e', 'M9 9h1v1H9zM10 7h1v1h-1z'],
+    ],
+    review: [
+      ['#f3a046', 'M9 9h1v1H9z'],
+      ['#fffbed', 'M9 7h1v3H9z'],
+      ['#194249', 'M10 9h1v1h-1zM11 7h1v2h-1z'],
+    ],
+    errors: [
+      ['#f3b354', 'M7 14h2v1H7zM8 13h2v1H8z'],
+      ['#ffdc82', 'M9 12h2v1H9z'],
+      ['#fffceb', 'M11 11h1v1h-1zM12 10h2v1h-2z'],
+    ],
+  }
+  const detail = (k) =>
+    (marks[k] || [])
+      .map(
+        ([fill, d], i) =>
+          `<path class="way-detail" style="--beat:${k === 'review' && i ? 80 : i * 56}ms" fill="${fill}" d="${d}"/>`
+      )
+      .join('')
   function render(rows) {
     const paths = {}
     rows.forEach((row, y) => {
@@ -2129,7 +2170,7 @@ const waymark = (() => {
   }
   return (k, n = 20) => {
     if (!Object.hasOwn(art, k)) return ''
-    if (!cache.has(k)) cache.set(k, render(art[k]))
+    if (!cache.has(k)) cache.set(k, render(art[k]) + detail(k))
     return `<svg class="waymark way-${k}" width="${n}" height="${n}" viewBox="0 0 20 20" shape-rendering="crispEdges" aria-hidden="true">${cache.get(k)}</svg>`
   }
 })()

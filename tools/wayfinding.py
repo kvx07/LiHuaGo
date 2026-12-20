@@ -86,6 +86,16 @@ def run(browser,url):
         assert not errors,errors
     p.locator('nav a').last.hover()
     assert p.evaluate("getComputedStyle(document.querySelector('nav a:last-child svg')).animationName==='none'")
+    assert p.locator("nav a:last-child .way-detail").first.evaluate("(el)=>getComputedStyle(el).opacity==='0'")
+    p.emulate_media(reduced_motion='no-preference')
+    for a in p.locator('nav a').all():
+        before=a.locator('svg').bounding_box()
+        a.hover()
+        p.wait_for_timeout(340)
+        assert before==a.locator('svg').bounding_box(), "movement"
+        assert a.evaluate("a=>[...a.querySelectorAll('.way-detail')].length===3&&[...a.querySelectorAll('.way-detail')].every(e=>getComputedStyle(e).opacity==='1')")
+    p.evaluate("document.body.classList.add('still')")
+    assert p.locator("nav a:last-child .way-detail").first.evaluate("(el)=>getComputedStyle(el).opacity==='0'")
     print('PASS',len(widths),'widths, six navigation links, reduced motion, check-ins, empty and mixed weeks, year boundary.')
     p.close()
 
