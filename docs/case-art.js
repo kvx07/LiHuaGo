@@ -1,617 +1,307 @@
 'use strict'
-// The situation stays fixed; each step can draw attention to a different given.
+// 一张材料图供四问复用。每问各有条件、模型和推导，切换时只生成当前一张。
 const caseArt = []
-function caseImage(file, step = -1) {
-  const raw = caseArt[file.i](file.art, file.alt, step)
-  return raw && typeof pixelFigures !== 'undefined' ? pixelFigures.transform(raw) : raw
+const casePlates = Object.create(null)
+function caseSeries(code, plan) {
+  const index = caseFiles[code + 'a'].i
+  if (caseArt[index]) throw Error('综合题画稿重复 ' + code)
+  for (const suffix of ['a', 'b']) {
+    const file = caseFiles[code + suffix]
+    const plate = plan(file.art, file.alt)
+    if (
+      !plate.name ||
+      plate.parts.length !== file.tasks.length ||
+      plate.parts.some((row) => row.length !== 3 || row.some((value) => !value)) ||
+      typeof plate.draw !== 'function'
+    )
+      throw Error('综合题图解缺失 ' + file.id)
+    casePlates[file.id] = plate
+  }
+  caseArt[index] = (_data, alt, step = -1, stage = step < 0 ? 0 : 1) => {
+    const plate = casePlates[code + (alt ? 'b' : 'a')]
+    const j = stage ? step : -1
+    const note = stage ? plate.parts[j][stage - 1] : plate.name
+    return studyPlate(plate.name, note, plate.draw(j, stage), stage, plate.h)
+  }
 }
-;(() => {
-  const {
-    pic,
-    g,
-    t,
-    b,
-    p,
-    l,
-    o,
-    rep,
-    dim,
-    lab,
-    arrow,
-    ellipse,
-    ink,
-    teal,
-    rust,
-    gray,
-    pale,
-    warm,
-    blue,
-    sky,
-    white,
-  } = plateKit
-  const ground = (x, y, w) =>
-    l(x, y, x + w, y) + rep(Math.floor(w / 11), (i) => l(x + 11 * i, y + 7, x + 11 * i + 6, y, gray, 1))
-  const cart = (x, y, w, label, hot) =>
-    g(
-      x,
-      y,
-      b(0, 0, w, 35, hot ? warm : pale, hot ? rust : teal, 3) +
-        t(w / 2, 23, label, hot ? rust : ink, 14) +
-        rep(2, (k) => o(k ? w - 11 : 11, 40, 5, white, ink, 2))
-    )
-  function field(x, y, w, h, dots) {
-    const nx = Math.floor(w / 30),
-      ny = h === 138 ? 5 : 2
-    return (
-      b(x, y, w, h, sky, 'none', 0) +
-      rep(nx * ny, (i) =>
-        h === 86 && [1, 2, 6].includes(i % nx)
-          ? ''
-          : g(
-              x + (w * ((i % nx) + 0.5)) / nx,
-              y + (h * (Math.floor(i / nx) + 0.5)) / ny,
-              dots ? o(0, 0, 2.4, blue, 'none') : p('M-4 -4L4 4M-4 4L4 -4', blue, 1.4)
-            )
-      )
-    )
-  }
-  caseArt[0] = ({ v, u, L }, alt, j) =>
-    pic(
-      `传送带向右，速度 ${u} m/s，两端相距 ${L} m，物块初速度 ${v} m/s。`,
-      b(22, 82, 316, 42, '#f2f6f5', ink, 21) +
-        rep(2, (i) =>
-          g(
-            43 + 274 * i,
-            103,
-            o(0, 0, 16, pale, teal) +
-              o(0, 0, 3, teal, 'none') +
-              rep(5, (k) => g(0, 0, l(4, 0, 11, 0, teal), k * 72))
-          )
+// 练习标题只交代情境，不替学生预判离开位置、偏差方向或分子极性。
+const caseReadingTitles = {
+  P01b: '滑块比传送带快时',
+  P03b: '改变释放高度后的轨道运动',
+  P05b: '十二厘米宽的磁场与粒子轨迹',
+  P07a: '电流表内阻与探头测温',
+  C04b: '用强酸滴定弱碱',
+  C06b: '两种二氧化物的构型与极性',
+  C09a: '聚乳酸直链的两个端基',
+  C09b: '直链与环形聚酯的比较',
+  C10b: '干燥剂失效对两种测法的影响',
+}
+function caseReadingTitle(file) {
+  return caseReadingTitles[file.id] || file.title
+}
+function caseImage(file, step = -1, stage = step < 0 ? 0 : 1) {
+  const raw = caseArt[file.i](file.art, file.alt, step, stage)
+  return typeof pixelFigures !== 'undefined' ? pixelFigures.transform(raw) : raw
+}
+// 跳问时仍可直接作答。后问推导需要前问的结果，须等相关作答全部确认再呈现。
+function caseStudyOpen(r, pos = r.pos) {
+  const through = (1 << (pos + 1)) - 1
+  return (r.checked & through) === through
+}
+// 首次从共用情境读起。标记、展开材料或返回上一问时保留正在看的图层。
+const caseViews = new WeakMap()
+function caseView(r) {
+  const open = caseStudyOpen(r)
+  const cached = caseViews.get(r)?.[r.pos]
+  if (cached && cached.open === open) return cached.stage
+  return open ? 2 : r.pos === 0 ? 0 : 1
+}
+function rememberCaseView(r, stage) {
+  if (!caseViews.has(r)) caseViews.set(r, [])
+  caseViews.get(r)[r.pos] = { open: caseStudyOpen(r), stage }
+}
+function caseLayers(file, r, stage) {
+  const j = r.pos,
+    plate = casePlates[file.id],
+    open = caseStudyOpen(r)
+  const current = stage ?? caseView(r)
+  const name = '第 ' + (j + 1) + ' 问'
+  const note = current ? plate.parts[j][current - 1] : plate.name
+  return studyNavigator(
+    current,
+    open,
+    name + '图解',
+    figureFrame(caseImage(file, j, current), '放大并标注' + name + studyViews[current] + '图'),
+    note
+  )
+}
+function caseStudyPanel(file, r) {
+  const waiting = r.checked & (1 << r.pos) && !caseStudyOpen(r)
+  return (
+    '<div class="study-plate" data-part="' +
+    esc(file.tasks[r.pos].key) +
+    '">' +
+    caseLayers(file, r) +
+    '</div>' +
+    (waiting ? '<small class="case-waiting">此处推导用到了前问的结果，确认前面的答案后可查看。</small>' : '')
+  )
+}
+
+// 四问作答完成后，先顺着同一题的数据建模，再切到推导核对。
+const caseModelPrompts = {
+  P01a: '从摩擦方向判断物块的速度图线怎样倾斜，再在共速时刻分段。算到达带端的时间和摩擦热时，后一段各有什么贡献？',
+  P01b: '比较假设共速时的滑行距离与实际带长。若物块先离开传送带，求离开速率和摩擦热时，速度图上的时间和面积应算到哪一刻？',
+  P02a: '小车 A 的刹车末速怎样用于碰撞计算？知道碰后共同速度后，求 B 所受冲量与求两车滑行距离时，各要选谁作研究对象？',
+  P02b: '给两车的碰前速度标上正负号。为什么计算共同速度和冲量要保留方向，核算碰撞损失时却要分别平方？',
+  P03a: '由能量算出顶点速率后，为什么还不能立即套用平抛公式？把较低的释放点代入，假设全程贴轨会算出怎样的支持力？',
+  P03b: '从刚好贴轨的受力图倒推释放高度。若支持力恰为零，能否仍把顶点的切线速度用作平抛初速度？依据是什么？',
+  P04a: '把两次点火前后的轨道标在图上。低轨给出的引力参数怎样传到高轨？若只求两次总功，是否必须知道中间每一点的速度？',
+  P04b: '低轨与高轨的周期可以隔着转移轨道直接比较。要判断第二次点火方向，为什么反而要比较远点处的两种速率？',
+  P05a: '由加速电压得到入射速率，再求弯转半径。以场宽为一条直角边，另一条直角边与粒子的竖直位移有什么区别？',
+  P05b: '由加速电压和磁场强度求得半径后，在圆弧上找出最靠右的点。若它还没到右边界，粒子首次出界时沿竖直方向跨过了多长？',
+  P06a: '回路电流随两棒的速度差改变。怎样由共同速度算出甲棒所受冲量，再反推通过的总电荷量？两棒各分得多少热量又取决于什么？',
+  P06b: '取向右为正，分别写出两棒的初速度之差和总动量。甲棒初速度的负号在两式中怎样使用？求通过甲棒的总电荷量时还要用它吗？',
+  P07a: '沿电压表引线找出漏测的压降。它怎样影响图线斜率和电源内阻的换算？若测温时又漏掉这项，怎样用标定线读出温度偏差？',
+  P07b: '电源测量图和探头标定图都向下倾斜。两条斜率分别表示什么？若探头电阻算大了，沿哪条图线判断温度偏差？',
+  P08a: '由 O 点此刻的振动方向判断哪一侧的波形将传来。两帧之间还可能多走几个完整波长？波速范围怎样帮助确定最后一问的周期？',
+  P08b: '若把整条波形沿错误方向平移，O 点下一瞬会向哪边动？确定传播方向和波速后，怎样把空间间距换成振动时间？',
+  P09a: '由受力平衡确定的压强能沿用到哪一刻？在活塞触顶处标出温度，再解释为什么继续加热仍会吸热却不再推动活塞。',
+  P09b: '在压强与体积图上沿冷却方向走一遍。哪一段体积在减小？把这段功和内能变化合并之前，怎样统一正负号？',
+  P10a: '把选定光子的能量分成逸出功与电子最大初动能，再逐条检查其余谱线。判断能否打出电子与求遏止全部电子的电压，分别看什么？',
+  P10b: '要证明每条谱线都能打出电子，应先检查最大的还是最小的能级差？若要拦住所有光电子，检查顺序又该怎样变？',
+  C01a: '结合铁离子的沉淀反应写出溶度积表达式，再用铜离子开始沉淀的条件限制 pH 上限。选定 pH 后，如何验证剩余铁离子达标？',
+  C01b: '把除铁限值和保留镍的要求标在同一条酸度轴上。若继续提高 pH，哪一种离子可能随滤渣损失？洗液应与哪部分合并？',
+  C02a: '由锰的价态变化求出每摩尔高锰酸根对应的亚铁离子量。若部分亚铁离子提前氧化，又多计了半滴标准液，为什么不能断定误差相消？',
+  C02b: '一个重铬酸根里有几个参与变价的铬？从分取液折回总量时，移液管残水和滴定管尖嘴中的气泡分别影响哪个体积或浓度？',
+  C03a: '怎样由实际产氨量同时求出反应焓变和反应物余量？在平衡时恒温压缩到一半体积，反应商和平衡常数中哪一个会立即改变？',
+  C03b: '用同一个反应进度，怎样同时算出反应焓变和三种气体的平衡浓度？恒温压缩瞬间，反应商的分子与分母为什么按不同倍数变化？',
+  C04a: '在滴定曲线上标出半滴定点和等当点。算钠离子浓度时，分母该用哪个体积？判断这两点的酸碱性时，分别要考虑哪些微粒？',
+  C04b: '从等当体积返回半滴定点。哪种离子可以直接按加入量除以总体积计算？由弱碱电离常数先得到的是 pH 还是 pOH？',
+  C05a: '画出总电量在阴极的两条反应路径。计算穿膜量时，为什么要把两条路径都算上？从迁入量求左室氢离子净增量时还要扣除什么？',
+  C05b: '已知总电量和析铜效率，求穿膜量和两极产气量时，为什么不能都用析铜的那部分电量？左室氢离子的净变化又由哪两项决定？',
+  C06a: '从价电子排布算出形成三个单键后还剩几个电子。这些电子怎样影响三个键的空间方向？判断键偶极能否抵消，只看键数够吗？',
+  C06b: '中心原子的价电子怎样分给成键和孤电子对？若把一个双键算成两个方向，会怎样影响二氧化物构型与极性的判断？',
+  C07a: '怎样用前两问的均摊结果求理想晶胞的质量和密度？改以一百个氧离子为基准后，每缺少一个二价铁离子，需要多少个铁离子变价？',
+  C07b: '从一个晶胞扩展到一百个，哪些粒子的数量随氧空位发生变化？由少掉的负电荷怎样确定钛的变价方向和数目？',
+  C08a: '用燃烧数据和摩尔质量还原分子式后，怎样把三组氢谱积分对应到结构上？沿着含氧官能团的变化，能否把两步氧化和酯化连起来？',
+  C08b: '燃烧数据给出碳和氢的数目，红外光谱给出官能团。为何还要看氢谱上的峰数？选定的结构能否连续完成加氢和消去？',
+  C09a: '把每次缩合的失重乘以直链上的连接次数。用甲醇封端后，新增的酯键和减少的端羧基分别怎样影响摩尔质量与耗碱量？',
+  C09b: '从直链首尾各圈出一个端基。闭环时要从第三问的摩尔质量中再减去什么？比较耗碱量时，如何避免把同一位置算两次？',
+  C10a: '从量气端和称量管分别倒推到尿素。两条路线的计量系数为何不同？若有二氧化碳漏过吸收管，两次测量各会多算还是少算？',
+  C10b: '先用氮的来源确定量气法的换算关系，再追踪没有被干燥剂除去的水。它最终停在哪个装置，哪种测量还能独立核对尿素量？',
+}
+// 每条线索说明前问的量怎样进入后问。整题完成后才呈现这段串讲。
+const caseThreads = {
+  P01: ['接触受力', '同速时刻', '临界带长', '离开与生热'],
+  P02: ['过程划分', '碰前速率', '碰撞冲量', '能量去向'],
+  P03: ['顶点受力', '顶点速率', '轨道支持力', '落点与临界'],
+  P04: ['第一次点火', '引力参数', '周期之比', '变轨做功'],
+  P05: ['做功与偏转', '入射速率', '回旋半径', '首次出界'],
+  P06: ['感应方向', '初始电流', '共同速度', '电荷与热量'],
+  P07: ['电表接法', '图线斜率', '电源内阻', '探头读温'],
+  P08: ['传播方向', '最短平移', '波速筛选', '质点振动'],
+  P09: ['活塞受力', '碰到限位', '末态压强', '功与热量'],
+  P10: ['光子通量', '单光子能量', '遏止电压', '全部谱线'],
+  C01: ['沉淀反应', '除铁下限', '饱和界限', '分离方案'],
+  C02: ['电子转移', '分取液', '原样含量', '误差方向'],
+  C03: ['反应焓', '实际焓变', '平衡常数', '改变条件'],
+  C04: ['电荷守恒', '等当体积', '混合浓度', '两处酸碱性'],
+  C05: ['电荷通路', '阴极析铜', '膜中迁移', '气体与酸度'],
+  C06: ['辨认元素', '价层排布', '孤电子对', '构型与极性'],
+  C07: ['阳离子分摊', '氧离子分摊', '理想密度', '空位与价态'],
+  C08: ['氢谱信息', '碳原子数', '氢原子数', '结构与转化'],
+  C09: ['成键与脱去', '直链酯键数', '摩尔质量', '端基与碱解'],
+  C10: ['氮原子来源', '干气物质的量', '吸收管增重', '交叉核对'],
+}
+// 两个变式只共用小问标题，衔接各自的数据、限制条件和求解路径。
+const caseTrails = {
+  P01a: '向右的摩擦力让物块在 2 s 内加速到带速，此时只走了 4 m。余下 4 m 随带匀速前进。总时间要算上这段，生热只看前段的相对滑动距离。',
+  P01b: '物块比带面快，摩擦力向左。若要同速，物块需滑行 10 m，但带长只有 6 m。物块在 1 s 后离开，用这段时间内物块和带面的路程差来算热量。',
+  P02a: '把刹车末速 8 m/s 带入碰撞过程。B 从静止到与 A 同速，动量增量就是所受冲量。黏合时损失一部分动能，余下的动能决定两车还能滑多远。',
+  P02b: '以向右为正，把 A 刹车后的 6 m/s 和 B 的 −2 m/s 代入动量守恒式。求 B 所受冲量要保留初速度的负号。碰后动能既用来算碰撞损失，也用来求滑行距离。',
+  P03a: '由能量守恒求顶点速率，代回径向方程得支持力为正，故球可从 C 点平抛。若从高出 B 点 2.4 m 处释放，达不到 2.5 m 的贴轨下限，球会提前离轨。',
+  P03b: '先把 6 m/s 代入顶点受力方程，确认能贴轨，再用离地高度算飞行时间。把释放高度降到 4 m 后，顶点支持力恰为零，球仍能沿切线飞出。',
+  P04a: '第一次点火时位置不变，引力也不变。由低轨求出的 GM 在高轨仍适用。半径增至 4 倍，周期增至 8 倍，圆轨道速率减半。两圆轨道的能量差给出总功。',
+  P04b: '先由低轨速率和半径求 GM。高轨半径为 9r，周期是低轨的 27 倍。判断第二次点火方向，要在远点比较椭圆轨道与高圆轨道的速率，前者更小，须加速。',
+  P05a: '电场做功决定入射速率。据正电荷的入射方向和磁场方向，把圆心标在 O 上方。半径 10 cm 大于场宽 8 cm，先遇右边界。用半径减去直角三角形的竖直边长，得竖直位移。',
+  P05b: '用加速电压求速率，再算出半径 10 cm。粒子向下偏转，最深只能进入 10 cm，够不到 12 cm 外的右边界。转过半圆后，竖直位移大小等于直径。',
+  P06a: '乙棒远离静止的甲棒，回路面积增大。用初始速度差求电流，用总动量求共同速度。甲棒从静止到 2 m/s 的动量变化给出电荷量，损失的动能由两根等阻棒平分。',
+  P06b: '两棒反向运动，初始速度差为 8 m/s。求共同速度时，甲棒动量取负。由甲棒从 −2 m/s 到 2 m/s 的动量变化求电荷量，再用两棒总动能的减少量求热。',
+  P07a: '电压表只跨接负载。斜率绝对值 1.5 Ω 扣除表头内阻后才是电源内阻。若测温时漏扣 0.50 Ω，探头电阻算大了。标定线向上，温度随之偏高 5 ℃。',
+  P07b: '从电流增加时的电压降读出斜率绝对值 2 Ω，其中含电流表的 0.50 Ω。测温时漏扣这一项会高估探头电阻。沿下降的标定线反查，温度反而偏低 5 ℃。',
+  P08a: '结合波形斜率和 O 向下振动，判定波向右传。最短平移 1 m，每多移一个波长就再加 4 m。按限速筛出波速，再看 O 经过四分之一周期到达波谷。',
+  P08b: '结合实线在 O 处的斜率与向上的振动方向，判断波向左传。平移量从 1.5 m 起，每次再加 6 m。按限速筛出波速并求周期，0.1 s 后 O 恰到波峰。',
+  P09a: '活塞平衡给出等压段的压强，体积增至 3.0 L 时温度为 450 K。此后定容升压，气体不再做功。把前段对外做的 120 J 加到内能增量上，得到吸热量。',
+  P09b: '由活塞平衡确定压强。气体等压收缩到 225 K，再定容降压。第一段气体对外做功为 −70 J，第二段为零。与内能变化 −168 J 相加，负号表示气体放热。',
+  P10a: '光子通量改变，单个光子能量不变。先用 4→2 的能级差减去逸出功，再把同一判据用到六条谱线。四条能打出电子，其中 4→1 决定所需的反向电压。',
+  P10b: '先分清光子数与光子能量。三条谱线中，3→2 的能级差最小，仍超过 1.59 eV，故三条都能打出电子。要拦住最快的电子，须按 3→1 的能量计算。',
+  C01a: '一个铁离子结合三个氢氧根，溶度积中氢氧根浓度取三次方。除铁要求 pH 至少为 3，氢氧化铜在 pH 为 5 时饱和。取 4 回算残铁，过滤后保留含铜滤液。',
+  C01b: '由铁离子残留限值反推 pH 至少为 4。氢氧化镍在 pH 为 8 时恰好饱和，调到 9 会损失镍。选 7 后回代核对除铁程度，再合并洗液和含镍滤液。',
+  C02a: '一个高锰酸根接受五个电子，对应五个亚铁离子。将分取液中的铁量放大十倍求总量。亚铁离子预先氧化会减少用液量，过滴却使读数偏大，总偏差取决于两者大小。',
+  C02b: '每个重铬酸根共接受六个电子。由此求分取液含铁量，再折算到整份样品。移液管残水使取出的铁量减少，填满滴定管尖嘴却多计了体积，总偏差方向未定。',
+  C03a: '生成 1 mol 氨，按方程式的计量关系求出焓变和各平衡浓度。体积减半，反应商降至平衡常数的四分之一。升温时看放热方向，催化剂只影响平衡建立的快慢。',
+  C03b: '以 1 mol 三氧化硫反推二氧化硫和氧气的消耗量，同时确定焓变与平衡组成。浓度加倍时，反应商的分子变为 4 倍，分母变为 8 倍，故反应向右进行。',
+  C04a: '先列出带电粒子。加碱 10 mL 时正好滴定一半，钠离子分布在 30 mL 混合液中。此时弱酸与共轭碱浓度近似相等，可估算 pH。等当点再看共轭碱水解。',
+  C04b: '由弱碱的量定出等当体积 20 mL。滴入一半时，用总体积 35 mL 算氯离子浓度。弱碱电离给出的是 pOH 约为 5，要换算成 pH。等当点再看共轭酸水解。',
+  C05a: '把 19300 C 换成电子的量。阴极 80% 的电量用于析铜，其余用于析氢。膜中氢离子的迁移量按总电量算，扣除析氢消耗的部分，再除以左室体积。',
+  C05b: '由 38600 C 算得 0.40 mol 氢离子迁入左室。析铜占总电量的 90%，剩余部分用于析氢，消耗 0.040 mol 氢离子。两者相减，再按体积折算。',
+  C06a: '由第三周期、五个价电子锁定磷，核对 3p 中的三个电子。形成三个磷氯单键后，磷上还留一对孤电子。对照三角锥形与平面三角形，判断三个键偶极能否抵消。',
+  C06b: '先从第三周期、六个价电子认出硫。双键只算一个成键电子域，硫上还有一对孤电子。二氧化硫的两个键偶极成角度，二氧化碳的两个键偶极则反向抵消。',
+  C07a: '均摊后理想晶胞含四个铁离子和四个氧离子，用这一组成算密度。每百个氧离子对应五个铁空位，少了十个单位正电荷，要靠十个铁离子各升一价补足。',
+  C07b: '先分摊顶点和面心，再加体心的钛，用理想晶胞组成算密度。百个晶胞共有三百个氧离子，失去五个就少了十个单位负电荷，需让十个钛离子各降一价。',
+  C08a: '用燃烧数据数出两个碳、六个氢，再按摩尔质量补一个氧。三组氢谱峰排除二甲醚。沿乙醇的羟基追踪到醛基、羧基，最后让生成的乙酸与乙醇酯化。',
+  C08b: '燃烧数据和摩尔质量给出三个碳、六个氢、一个氧。红外光谱提示羰基，氢谱仅一组峰，要求两端甲基等效。将丙酮的羰基加氢成醇，再消去一分子水。',
+  C09a: '100 个残基连成直链只形成 99 个酯键，按此扣除失水质量。用甲醇封端后多一个酯键、少一个游离羧基，耗碱量不变，摩尔质量净增 14 g/mol。',
+  C09b: '50 个残基以 49 个酯键连成直链。首尾相接再脱一分子水，摩尔质量减少 18 g/mol。新酯键水解所耗的碱，正好抵消原来中和端羧基的用量。',
+  C10a: '氮原子有一半来自尿素。16 mmol 氮气和吸收管增重 0.352 g 都对应 8 mmol 尿素。若二氧化碳未被吸尽，称量少算的气体会在量气端被多算。',
+  C10b: '由氮原子来源将 20 mmol 氮气折半，再用吸收管增重 0.440 g 交叉核对。干燥剂失效后，水被称量管全部截留，增重偏大，末端干氮气的体积仍可信。',
+}
+function caseTrail(file) {
+  return caseTrails[file.id]
+}
+function traceReading(file, stage) {
+  if (stage === 1) return casePlates[file.id].name
+  return stage === 2 ? caseModelPrompts[file.id] : caseTrail(file)
+}
+const traceLabels = ['', '共用条件', '建模追问', '串起四问']
+function traceCards(file, stage) {
+  const labels = caseThreads[file.code]
+  return file.tasks
+    .map(
+      (_, i) =>
+        '<section data-trace-part="' +
+        i +
+        '"><div class="case-row"><h3><b>' +
+        (i + 1) +
+        '</b>' +
+        labels[i] +
+        '</h3>' +
+        btn(
+          '回看本问' + icon('right', 14),
+          'traceRead:' + i,
+          'text',
+          'aria-label="回看第 ' + (i + 1) + ' 问，' + studyViews[stage] + '图"'
         ) +
-        rep(18, (k) => l(62 + k * 14, 90, 69 + k * 14, 90, gray, 1)) +
-        b(22, 46, 44, 35, warm, rust, 2) +
-        t(44, 68, '2 kg', rust, 13) +
-        (alt ? arrow(43, 36, 108, 36, rust) + t(78, 22, `${v} m/s`, rust) : t(51, 31, '静止释放', rust)) +
-        t(179, 113, 'μ＝0.20', ink, 15) +
-        arrow(228, 66, 314, 66, teal, 2.4) +
-        t(270, 50, '带速 ' + u + ' m/s', teal, 15) +
-        dim(44, 141, 316, 'L＝' + L + ' m', j > 1 ? rust : gray),
-      174
+        '</div>' +
+        figureFrame(caseImage(file, i, stage), '放大并标注第 ' + (i + 1) + ' 问' + studyViews[stage] + '图') +
+        '<p class="study-reading">' +
+        esc(casePlates[file.id].parts[i][stage - 1]) +
+        '</p></section>'
     )
-  caseArt[1] = ({ m, M, d, u }, alt, j) =>
-    pic(
-      `向右刹车的 A 质量 ${m} kg，前方 B 质量 ${M} kg。A 到碰撞点行驶 ${d} m。`,
-      ground(13, 98, 335) +
-        cart(22, 53, 78, 'A  ' + m + ' kg', j === 1) +
-        cart(245, 53, 78, 'B  ' + M + ' kg', j === 2) +
-        arrow(32, 41, 114, 41, teal, 2) +
-        t(73, 25, '10 m/s', teal) +
-        (alt ? arrow(285, 41, 222, 41, blue, 2) + t(255, 25, '2 m/s', blue) : t(281, 36, '初始静止', blue)) +
-        l(alt ? 192 : 245, 55, alt ? 192 : 245, 129, rust, 1.4, '4 3') +
-        t(alt ? 167 : 217, 71, '碰撞', rust, 13) +
-        dim(100, 126, alt ? 192 : 245, 'A 走 ' + d + ' m') +
-        t(288, 143, '黏合后滑行', gray, 13),
-      158
-    )
-  caseArt[2] = ({ r, h, x }, alt, j) =>
-    pic(
-      '滑道向下到 B，沿右半圆上升，到 C 时向左飞出。图示不按比例。',
-      p('M57 15C104 20 101 122 232 122A49 49 0 0 0 232 24', ink, 3) +
-        o(58, 9, 6, warm, rust) +
-        o(232, 73, 3, ink) +
-        o(232, 122, 3, ink) +
-        o(232, 24, 4, warm, rust) +
-        t(37, 16, 'A') +
-        t(232, 143, 'B') +
-        t(230, 15, 'C') +
-        l(232, 24, 232, 122, gray, 1.2, '4 4') +
-        l(232, 73, 281, 73, teal) +
-        t(258, 62, 'R', teal, 15) +
-        arrow(216, 25, 174, 25, rust) +
-        t(227, 98, 'R＝' + r + ' m', teal, 13, 'end') +
-        p('M27 15V122H112M287 24H322V' + (alt ? 122 : 163), gray, 1.2, 'none', '3 4') +
-        b(1, 59, 52, 24, white, 'none') +
-        t(27, 76, h + ' m', j === 1 ? rust : ink, 14) +
-        b(296, alt ? 55 : 82, 53, 24, white, 'none') +
-        t(322, alt ? 72 : 99, x + ' m', j === 3 ? rust : ink, 14) +
-        ground(13, alt ? 122 : 163, 331),
-      180
-    )
-  caseArt[3] = ({ k }, alt, j) =>
-    pic(
-      `椭圆近点在内圆上，远点在外圆上，半径比为 1∶${k}。图示不按比例。`,
-      o(103, 95, 81, 'none', blue, 1.65) +
-        o(103, 95, 33, 'none', teal, 1.6) +
-        ellipse(79, 95, 57, Math.sqrt(81 * 33), 'none', rust) +
-        o(103, 95, 8, warm, rust) +
-        o(136, 95, 4, teal, 'none') +
-        o(22, 95, 4, blue, 'none') +
-        l(103, 95, 136, 95, teal, 1.2) +
-        l(22, 95, 94, 95, blue, 1.2) +
-        t(61, 88, k + 'r', blue, 14) +
-        t(125, 85, 'r', teal, 14) +
-        lab(263, 40, '近点 · 第一次', 143, false, 14) +
-        p('M138 90L157 40H188', teal, 1.2, 'none', '3 3') +
-        l(208, 93, 231, 93, rust) +
-        t(242, 98, '转移轨道', rust, 14, 'start') +
-        l(208, 137, 231, 137, blue) +
-        t(242, 142, '高圆轨道', blue, 14, 'start') +
-        t(253, 174, '示意，未按比例', gray, 12),
-      189
-    )
-  caseArt[4] = ({ U, B, d }, alt, j) =>
-    pic(
-      `正粒子从加速区水平入射，垂直纸面向${alt ? '外' : '里'}的磁场宽 ${d} cm，两侧边界竖直。`,
-      field(160, 10, alt ? 169 : 127, 138, alt) +
-        l(160, 8, 160, 149, blue, 1.8) +
-        l(alt ? 329 : 287, 8, alt ? 329 : 287, 149, blue, 1.8) +
-        l(23, 46, 23, 114, ink, 3.4) +
-        p('M99 46V72M99 88V114', ink, 3.4) +
-        o(43, 80, 10, warm, rust) +
-        t(43, 85, '＋', rust) +
-        arrow(56, 80, 154, 80, teal, 2.5) +
-        t(146, 101, 'O', ink, 15) +
-        t(63, 28, '加速区', ink) +
-        t(64, 139, U + ' V', j === 1 ? rust : ink) +
-        lab(alt ? 245 : 224, 79, `B＝${B} T`, alt ? 108 : 114, false, 14) +
-        dim(160, 161, alt ? 329 : 287, 'd＝' + d + ' cm'),
-      191
-    )
-  caseArt[5] = ({ m, u }, alt, j) =>
-    pic(
-      `俯视。甲在左，乙在右。磁场向里，导轨相距一米。甲速度 ${u} m/s，乙速度 6 m/s。`,
-      field(47, 55, 297, 86, false) +
-        l(40, 55, 348, 55, ink, 3) +
-        l(40, 141, 348, 141, ink, 3) +
-        rep(2, (k) => b(99 + 160 * k, 47, 11, 102, k ? warm : pale, k ? rust : teal, 2)) +
-        t(105, 166, `甲 · ${m} kg`, teal) +
-        t(265, 166, '乙 · 1 kg', rust) +
-        (alt ? arrow(105, 33, 44, 33, teal, 2.2) + t(75, 21, '2 m/s', teal) : t(105, 30, '初始静止', teal)) +
-        arrow(265, 33, 332, 33, rust, 2.2) +
-        t(298, 21, '6 m/s', rust) +
-        p('M32 55H22V141H32', gray, 1.2) +
-        b(3, 83, 38, 30, white, 'none') +
-        t(22, 103, '1 m', gray) +
-        lab(183, 98, 'B＝1 T', 84, false),
-      181
-    )
-})()
-;(() => {
-  const {
-    pic,
-    g,
-    t,
-    b,
-    p,
-    l,
-    o,
-    rep,
-    dim,
-    lab,
-    arrow,
-    ellipse,
-    ink,
-    teal,
-    rust,
-    gray,
-    pale,
-    warm,
-    blue,
-    sky,
-    white,
-    grid,
-  } = plateKit
-  caseArt[6] = ({ E, k }, alt, j) => {
-    const data = [0.2, 0.4, 0.6].map((x) => [x.toFixed(2), (E - k * x).toFixed(2)])
-    return pic(
-      '电流表串联，电压表仅并联在可变电阻两端。测量数据 I/A、U/V 分别为 ' +
-        data.map((d) => d.join('、')).join('；') +
-        '。',
-      p('M31 102V32H76M85 32H180V102H31M76 15V49M85 23V41M73 102V153H164V102', ink, 1.8) +
-        t(130, 24, 'E，r') +
-        t(56, 22, '＋', rust) +
-        o(48, 102, 15, pale, teal) +
-        t(48, 107, 'A', teal, 15) +
-        b(89, 93, 59, 18, white, ink, 1) +
-        arrow(104, 123, 136, 81, teal) +
-        t(127, 75, 'R', teal) +
-        o(119, 153, 15, sky, blue) +
-        t(119, 158, 'V', blue, 15) +
-        o(73, 102, 3, ink) +
-        o(164, 102, 3, ink) +
-        rep(4, (i) =>
-          g(
-            197,
-            21 + i * 36,
-            b(0, 0, 155, 34, i === 0 ? pale : i % 2 ? '#f4f7f7' : white, 'none', 2) +
-              t(38, 22, i ? data[i - 1][0] : 'I / A', i ? ink : teal, 14) +
-              t(116, 22, i ? data[i - 1][1] : 'U / V', i ? ink : teal, 14)
-          )
-        ),
-      183
-    )
-  }
-  caseArt[7] = ({ L, t: dt, dir }, alt, j) => {
-    const path = (offset) =>
-      'M' + rep(273, (x) => `${48 + x} ${(96 - 46 * Math.sin((x / 136 + offset) * Math.PI * 2)).toFixed(2)} `)
-    return pic(
-      `横轴 x，纵轴 y。实线从原点向右上方经过波峰，波长 ${L} m；虚线在原点处为${alt ? '波峰' : '波谷'}，经过相同位置的两个相邻波峰横坐标相差 ${L} m。`,
-      l(33, 16, 61, 16, teal, 2.2) +
-        t(68, 21, 't＝0', teal, 13, 'start') +
-        l(171, 16, 211, 16, rust, 2, '6 4') +
-        t(218, 21, `t＝${dt} s`, rust, 13, 'start') +
-        grid(48, 50, 272, 92, 34, 23) +
-        arrow(48, 155, 48, 33, ink, 1.5) +
-        arrow(35, 96, 345, 96, ink, 1.5) +
-        t(22, 39, 'y/cm', ink, 12) +
-        t(30, 56, '2', gray, 12) +
-        t(26, 146, '−2', gray, 12) +
-        t(32, 111, 'O', ink, 13) +
-        t(340, 115, 'x/m', ink, 12) +
-        rep(
-          4,
-          (k) =>
-            t(116 + k * 68, 166, (L * (k + 1)) / 2, ink, 13) +
-            l(116 + k * 68, 146, 116 + k * 68, 150, gray, 1)
-        ) +
-        p(path(0), teal, 2.3) +
-        p(path(alt ? 0.25 : -0.25), rust, 2.2, 'none', '6 4'),
-      178
-    )
-  }
-  caseArt[8] = ({ m, V, t: temp }, alt, j) => {
-    const y = alt ? 119 : 37
-    return pic(
-      `活塞从 2.0 L 位置${alt ? '下降' : '上升'}到 ${V} L 处的限位，缸底固定。`,
-      b(28, 87, 104, 70, sky, 'none', 1) +
-        p('M26 21V159H134V21', ink, 2.8) +
-        b(28, 74, 104, 13, pale, teal, 2) +
-        b(55, 51, 50, 22, warm, rust, 2) +
-        t(80, 67, m + ' kg', rust, 12) +
-        rep(2, (k) => b(27 + k * 91, y - (alt ? 0 : 10), 15, 10, ink, ink, 1)) +
-        l(44, y, 191, y, gray, 1.2, '4 4') +
-        t(201, y + 5, `限位  ${V.toFixed(1)} L`, ink, 14, 'start') +
-        l(137, 81, 190, 81, teal, 1.4, '3 3') +
-        t(201, 86, '初态  2.0 L', teal, 14, 'start') +
-        arrow(159, alt ? 90 : 72, 159, alt ? 111 : 45, rust) +
-        t(81, 144, '气体', blue) +
-        t(255, alt ? 37 : 126, alt ? '缓慢冷却' : '缓慢加热', rust) +
-        t(255, 159, `300 K → ${temp} K`, ink, 15),
-      180
-    )
-  }
-  caseArt[9] = ({ n, f }, alt, j) => {
-    const energy = ['−13.60', '−3.40', '−1.51', '−0.85'],
-      level = [166, 117, 79, 47]
-    return pic(
-      `能级图未按比例。${energy
-        .slice(0, n)
-        .map((e, i) => 'n＝' + (i + 1) + ' 能量 ' + e + ' eV')
-        .join('，')}。选用 n＝${n} 到 2 的跃迁。`,
-      t(75, 21, '能级 / eV', teal) +
-        t(257, 21, '阴极', rust) +
-        rep(
-          n,
-          (k) =>
-            l(72, level[k], 151, level[k], ink, 1.65) +
-            t(63, level[k] + 4, energy[k], ink, 13, 'end') +
-            t(162, level[k] + 4, 'n＝' + (k + 1), gray, 13, 'start')
-        ) +
-        arrow(112, level[n - 1] + 4, 112, 113, rust, 2.4) +
-        b(239, 45, 12, 87, pale, teal, 2) +
-        b(331, 45, 6, 87, sky, blue, 1) +
-        arrow(221, 38, 238, 64, rust, 1.8) +
-        rep(3, (k) => o(266 + 22 * k, 74 + (k % 2) * 21, 4, blue, blue)) +
-        arrow(270, 111, 315, 111, gray, 1.3) +
-        t(278, 159, 'W₀＝' + f.toFixed(2) + ' eV', rust, 14),
-      186
-    )
-  }
-})()
-;(() => {
-  const {
-    pic,
-    g,
-    t,
-    b,
-    p,
-    l,
-    o,
-    rep,
-    dim,
-    lab,
-    arrow,
-    compare,
-    cup,
-    drop,
-    ink,
-    teal,
-    rust,
-    gray,
-    pale,
-    warm,
-    blue,
-    sky,
-    white,
-  } = plateKit
-  caseArt[10] = ({ ion, c }, alt, j) =>
-    pic(
-      `原溶液中有铁离子和 ${ion}。加氢氧化钠调 pH，问两种离子的去向。`,
-      cup(16, 45, 92, 92, 0.8, alt ? '#d4e8cb' : sky) +
-        t(64, 85, 'Fe³⁺', rust, 15) +
-        t(64, 117, ion, teal, 15) +
-        t(63, 162, '酸性溶液', gray) +
-        arrow(113, 89, 212, 89, teal, 2) +
-        t(160, 32, 'NaOH', ink, 15) +
-        drop(162, 48) +
-        t(162, 72, '调 pH', teal) +
-        cup(230, 31, 105, 106, 0.74) +
-        p('M232 123L246 115L258 120L271 114L291 122L318 114L333 123V135H232Z', rust, 1.1, warm) +
-        t(283, 92, '溶液 ？', blue, 14) +
-        t(283, 161, '沉淀 ？', rust, 14),
-      178
-    )
-  caseArt[11] = ({ ion, V }, alt, j) =>
-    pic(
-      `样品 2.800 g 定容至 250.0 mL，取 25.00 mL。滴定剂 ${ion} 消耗 ${V} mL。`,
-      t(61, 22, '2.800 g', ink) +
-        p('M50 34V78Q49 88 32 104Q9 142 60 142Q111 142 88 104Q71 88 70 78V34', ink, 1.8) +
-        p('M52 65V78Q50 90 34 105Q11 140 60 140Q109 140 86 105Q70 90 68 78V65Z', 'none', 0, pale) +
-        l(43, 65, 79, 65, rust, 1.7) +
-        t(59, 166, '250.0 mL', teal) +
-        arrow(109, 87, 188, 87, teal, 2) +
-        t(146, 70, '分取', gray) +
-        t(143, 112, '25.00 mL', teal) +
-        b(218, 8, 12, 54, alt ? '#f8c982' : '#aa87c6', ink, 1) +
-        p('M217 62H232M224 62V75', ink) +
-        drop(224, 87, alt ? rust : blue) +
-        t(281, 25, ion, ink, 15) +
-        t(292, 54, V + ' mL', rust, 14) +
-        p('M214 97V111L194 140H255L234 111V97', ink, 1.7) +
-        p('M210 121H238L250 138H198Z', teal, 1, pale) +
-        t(224, 166, 'Fe²⁺', teal),
-      181
-    )
-  caseArt[12] = ({ eq, h }, alt, j) =>
-    compare(
-      alt
-        ? '给定标准摩尔生成焓，单位 kJ/mol。SO₂ 为 −297，O₂ 为 0，SO₃ 为 −396。'
-        : '给定标准摩尔生成焓，单位 kJ/mol。N₂ 和 H₂ 为 0，NH₃ 为 −46。',
-      ['物质', '初始 / mol', '生成焓'],
-      alt
-        ? [
-            ['SO₂', '2.00', '−297'],
-            ['O₂', '1.00', '0'],
-            ['SO₃', '0', '−396'],
-          ]
-        : [
-            ['N₂', '1.00', '0'],
-            ['H₂', '3.00', '0'],
-            ['NH₃', '0', '−46'],
-          ]
-    )
-  // Solve charge balance continuously, including pH near equivalence. Use pOH for a weak base.
-  caseArt[13] = ({ V, c }, alt) => {
-    const yAt = (x) => {
-      const added = (x - 37) / 9.2,
-        total = +V + added
-      let lo = 0,
-        hi = 14
-      for (let z = 0; z < 43; z++) {
-        const mid = (lo + hi) / 2,
-          H = 10 ** -mid,
-          charge = (H - 1e-14 / H) * total + 0.1 * added - (V * c * 1e-5) / (H + 1e-5)
-        if (charge > 0) lo = mid
-        else hi = mid
-      }
-      return 144 - (alt ? 14 - lo : lo) * 8.5
-    }
-    return pic(
-      `滴定曲线。纵轴表示 pH，横轴表示加入滴定剂的体积。${alt ? '加入酸，pH 下降' : '加入碱，pH 上升'}，在等当点附近变化最陡。`,
-      arrow(37, 144, 344, 144, ink, 1.4) +
-        arrow(37, 144, 37, 15, ink, 1.4) +
-        t(16, 22, 'pH', ink, 13) +
-        t(328, 166, 'V/mL', ink, 13) +
-        p('M' + rep(294, (k) => 37 + k + ' ' + yAt(37 + k).toFixed(2) + ' '), teal, 2.2) +
-        rep(2, (k) => {
-          const x = 129 + k * 92,
-            y = yAt(x)
-          return (
-            l(x, y, x, 144, gray, 1, '3 3') +
-            o(x, y, 4, k ? warm : sky, k ? rust : blue, 2) +
-            t(x, 166, k ? '等当点' : '半滴定点', k ? rust : blue, 13)
-          )
-        }) +
-        t(123, 21, '滴定曲线', gray, 12),
-      179
-    )
-  }
-  caseArt[14] = ({ eff, Q }, alt, j) =>
-    pic(
-      '直流电源负极接左室，正极接右室。隔膜仅允许氢离子通过。',
-      b(122, 7, 116, 27, pale, ink, 3) +
-        t(179, 26, '直流电源', ink, 14) +
-        p('M122 20H65V56M238 20H295V56', ink, 2) +
-        t(90, 39, '−', teal, 17) +
-        t(265, 39, '＋', rust, 16) +
-        cup(28, 61, 304, 84, 0.78) +
-        b(29, 80, 145, 63, '#d2eefa', 'none', 1) +
-        b(175, 56, 10, 88, warm, rust, 2) +
-        rep(7, (k) => l(177, 61 + 12 * k, 183, 65 + 12 * k, rust, 1.1)) +
-        b(58, 54, 13, 76, gray, ink, 2) +
-        b(288, 54, 13, 76, gray, ink, 2) +
-        t(180, 52, 'H⁺ 交换膜', rust, 13) +
-        t(121, 103, 'Cu²⁺', blue, 16) +
-        t(121, 128, 'H⁺', blue, 16) +
-        t(237, 114, '稀硫酸', ink, 14) +
-        t(96, 168, '析铜效率 ' + eff + '%', teal) +
-        t(260, 168, Q + ' C', gray),
-      184
-    )
-  caseArt[15] = ({ k, d }, alt, j) =>
-    pic(
-      `未知元素 X 的原子有三个电子层，最外层有 ${k} 个电子，目标是分析 ${alt ? 'XO₂' : 'XCl₃'} 的结构。`,
-      rep(3, (i) => o(93, 85, 24 + 22 * i, 'none', i === 2 ? teal : gray, 1.4)) +
-        t(93, 90, 'X', ink, 17) +
-        rep(3, (i) => {
-          const num = [2, 8, k][i]
-          return rep(num, (n) =>
-            g(93, 85, o(0, -24 - i * 22, i === 2 ? 4.5 : 3.6, i === 2 ? teal : blue, 'none'), (360 * n) / num)
-          )
-        }) +
-        t(253, 38, '第 3 周期', gray) +
-        lab(253, 80, alt ? 'XO₂' : 'XCl₃', 127, false, 18) +
-        t(252, 132, '分子构型 ？', rust, 14) +
-        t(252, 156, '极性 ？', rust, 14),
-      175
-    )
-  caseArt[16] = (art, alt, j) => {
-    const cube = (cx, title, loc, edge, face, center) => {
-      const a = [
-        [24, 0],
-        [99, 0],
-        [99, 75],
-        [24, 75],
-        [0, 24],
-        [75, 24],
-        [75, 99],
-        [0, 99],
-      ]
-      const points = (list, col, fill) => list.map(([x, y]) => o(x, y, 5, fill, col, 1.7)).join('')
-      const edges = rep(4, (k) => l(...a[k], ...a[k + 4], gray, 1.3, k === 3 ? '3 3' : 'none'))
-      return g(
-        cx - 50,
-        22,
-        p('M24 0H99V75H75M0 24H75V99H0Z', gray, 1.4) +
-          p('M24 0V75H75', gray, 1.3, 'none', '3 3') +
-          edges +
-          (loc ? points(a, teal, pale) : '') +
-          (face
-            ? points(
-                [
-                  [12, 61.5],
-                  [87, 37.5],
-                  [61.5, 37.5],
-                  [37.5, 61.5],
-                  [49.5, 12],
-                  [49.5, 87],
-                ],
-                blue,
-                sky
-              )
-            : '') +
-          (edge
-            ? points(
-                [
-                  [61.5, 0],
-                  [99, 37.5],
-                  [61.5, 75],
-                  [24, 37.5],
-                  [37.5, 24],
-                  [75, 61.5],
-                  [37.5, 99],
-                  [0, 61.5],
-                  [12, 12],
-                  [87, 12],
-                  [87, 87],
-                  [12, 87],
-                ],
-                rust,
-                warm
-              )
-            : '') +
-          (center ? o(49.5, 49.5, 5, warm, rust, 2) : '') +
-          t(50, 133, title, ink, 14)
-      )
-    }
-    return pic(
-      alt ? '顶点为钙离子，体心为钛离子，各面心为氧离子。' : '顶点和面心为氧离子，棱心和体心为铁离子。',
-      cube(89, alt ? 'Ca²⁺ 与 Ti⁴⁺' : 'O²⁻ 的位置', true, false, !alt, alt) +
-        l(180, 19, 180, 159, gray, 1, '4 5') +
-        cube(270, alt ? 'O²⁻ 的位置' : 'Fe²⁺ 的位置', false, !alt, alt, !alt),
-      173
-    )
-  }
-  caseArt[17] = ({ m }, alt, j) => {
-    const peaks = alt
-      ? [[185, 44, '1 组']]
-      : [
-          [95, 105, '1'],
-          [179, 75, '2'],
-          [275, 36, '3'],
-        ]
-    return pic(
-      alt ? '氢谱只有一组峰。' : '氢谱含三组峰，积分面积比为 1∶2∶3。',
-      t(22, 23, '¹H NMR', teal, 15, 'start') +
-        t(334, 23, '峰面积比示意', gray, 12, 'end') +
-        p(
-          'M21 132' +
-            peaks
-              .map(
-                ([x, y]) =>
-                  `H${x - 7}Q${x - 3} 132 ${x - 2} ${y + 14}L${x} ${y}L${x + 2} ${y + 14}Q${x + 3} 132 ${x + 7} 132`
-              )
-              .join('') +
-            'H334',
-          teal,
-          2
-        ) +
-        peaks.map(([x, y, v]) => t(x, 155, v, rust, 15)).join('') +
-        t(177, 180, '仅表示峰组与积分，不标化学位移', gray, 12),
-      192
-    )
-  }
-  caseArt[18] = ({ n, acid }, alt, j) =>
-    pic(
-      `单体 ${acid}，含一个醇羟基和一个羧基。${n} 个单体缩聚成一条无支链聚酯。`,
-      lab(57, 76, 'HO', 57, false, 17) +
-        l(87, 76, 117, 76, ink) +
-        t(141, 82, alt ? 'CH₂' : 'CH', ink, 18) +
-        (alt ? '' : l(141, 60, 141, 40) + t(141, 32, 'CH₃', ink, 17)) +
-        l(165, 76, 205, 76) +
-        t(220, 82, 'C', ink, 18) +
-        p('M216 58V35M224 58V35', ink) +
-        t(220, 26, 'O', rust, 17) +
-        l(233, 76, 269, 76) +
-        lab(299, 76, 'OH', 57, true, 17) +
-        arrow(180, 94, 180, 136, gray) +
-        t(160, 120, '缩聚', teal, 13, 'end') +
-        t(199, 120, `${n} 个单体`, ink, 14, 'start') +
-        b(56, 146, 248, 23, pale, 'none', 4) +
-        rep(
-          7,
-          (k) =>
-            o(72 + k * 36, 157, 6, white, teal, 1.7) +
-            (k < 6 ? l(78 + k * 36, 157, 102 + k * 36, 157, teal) : '')
-        ) +
-        t(180, 190, '仅示意连接方式', gray, 12),
-      202
-    )
-  caseArt[19] = ({ v, w }, alt, j) =>
-    pic(
-      '样品反应后的气体依次经过干燥管、二氧化碳吸收管和量气端。',
-      rep(2, (k) =>
-        g(
-          18 + 126 * k,
-          56,
-          p('M0 15V60Q0 91 34 91Q68 91 68 60V15', ink, 20) +
-            p('M0 15V60Q0 91 34 91Q68 91 68 60V15', white, 17) +
-            p('M0 36V60Q0 91 34 91Q68 91 68 60V36', k ? rust : teal, 14) +
-            rep(5, (i) => o(i * 17, 65 + 24 * Math.sin((i * Math.PI) / 4), 3, white, 'none')) +
-            t(34, 119, k ? '吸收 CO₂' : '除水', k ? rust : teal, 14)
-        )
-      ) +
-        p('M18 71V46H4M86 71V46H144V71M212 71V46H301V76', ink, 2.5) +
-        arrow(99, 46, 131, 46, teal, 2) +
-        arrow(229, 46, 268, 46, teal, 2) +
-        t(46, 27, '混合气', ink, 13) +
-        t(175, 27, `增重 ${w} g`, rust, 14) +
-        b(276, 77, 50, 76, sky, ink, 3) +
-        b(279, 126, 44, 10, gray, ink, 1) +
-        l(301, 136, 301, 156, ink, 4) +
-        rep(5, (k) => l(279, 84 + 8 * k, 286 + (k % 2) * 4, 84 + 8 * k, gray, 1)) +
-        t(300, 114, '干气', blue, 13) +
-        t(301, 176, v + ' mL', blue, 14),
-      193
-    )
-})()
+    .join('')
+}
+handlers.caseTrace = () => {
+  if (!liveCase || liveCase.r.status !== 'done') return
+  const { file } = liveCase,
+    stage = 2
+  const tabs = studyViews
+    .slice(1)
+    .map((v, i) => btn(v, 'traceLayer:' + (i + 1), '', i === stage - 1 ? 'aria-current="step"' : ''))
+    .join('')
+  pop(
+    '四问连看 · ' + subjects[file.sub] + ' ' + file.id.slice(1).toUpperCase(),
+    '<div class="study-plate case-trace" data-file="' +
+      file.id +
+      '">' +
+      '<div class="study-steps" role="group" aria-label="四问图解">' +
+      tabs +
+      '</div>' +
+      studyLens('trace-reading', traceLabels[stage], traceReading(file, stage)) +
+      '<div class="trace-grid" data-stage="' +
+      stage +
+      '" aria-live="polite">' +
+      traceCards(file, stage) +
+      '</div>' +
+      '</div>' +
+      '<div class="actions">' +
+      btn('返回复盘', 'close', 'btn primary') +
+      '</div>'
+  )
+  $('modal').classList.add('compare-dialog', 'trace-dialog')
+  keepStudyMeasures($('modal'))
+}
+handlers.traceLayer = (s, el) => {
+  const grid = $('modal').querySelector('.trace-grid'),
+    stage = Number(s)
+  if (
+    !grid ||
+    !liveCase ||
+    liveCase.r.status !== 'done' ||
+    grid.parentNode.dataset.file !== liveCase.file.id ||
+    ![1, 2, 3].includes(stage) ||
+    +grid.dataset.stage === stage
+  )
+    return
+  const { file } = liveCase
+  const copy = document.createElement('template')
+  copy.innerHTML = traceCards(file, stage)
+  for (const [i, card] of Array.from(grid.children).entries()) carrySites(card, copy.content.children[i])
+  keepStudyMeasures(copy.content)
+  grid.replaceChildren(copy.content)
+  grid.dataset.stage = String(stage)
+  const lens = grid.parentNode.querySelector('.trace-reading')
+  lens.querySelector('b').textContent = traceLabels[stage]
+  const reading = lens.querySelector('span')
+  reading.textContent = traceReading(file, stage)
+  keepStudyMeasures(reading)
+  el.parentNode.querySelector('[aria-current]')?.removeAttribute('aria-current')
+  el.setAttribute('aria-current', 'step')
+}
+handlers.traceRead = (raw) => {
+  const grid = $('modal').querySelector('.trace-grid'),
+    i = Number(raw)
+  if (
+    !grid ||
+    !liveCase ||
+    liveCase.r.status !== 'done' ||
+    grid.parentNode.dataset.file !== liveCase.file.id ||
+    ![0, 1, 2, 3].includes(i)
+  )
+    return
+  const stage = Number(grid.dataset.stage)
+  closePop()
+  caseMove(i, false, stage)
+  const target = $('caseRef').querySelector('.study-plate')
+  target.scrollIntoView({ block: 'center' })
+  target.querySelector('[aria-current="step"]').focus({ preventScroll: true })
+}

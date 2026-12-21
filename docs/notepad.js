@@ -45,8 +45,67 @@ handlers.scratch = () =>
   showDrawing(document.querySelector('.prompt-side .artboard svg, .quest-illustration .artboard svg'), 'grid')
 handlers.inspect = (el) => showDrawing(el.closest('.artboard').querySelector('svg'), 'figure')
 const penColours = ['#c44921', '#1b64b1', '#142f39']
+// 演算纸在同一小问内共享。题图坐标随视图变化，各层分别保存，避免笔迹错贴。
+const comparisonInk = new Map()
+function studyDrawing(original) {
+  const stage = original?.dataset.studyView
+  const side = original?.closest('[data-side][data-duet]')
+  if (stage !== undefined && side && route === 'pairs') {
+    const { duet, side: index } = side.dataset
+    if (!comparisonInk.has(duet))
+      comparisonInk.set(duet, [
+        { grid: [], views: [] },
+        { grid: [], views: [] },
+      ])
+    const page = comparisonInk.get(duet)[index]
+    return { grid: page.grid, figure: (page.views[stage] ??= []), temporary: true }
+  }
+  const card = original?.closest('.trace-grid [data-trace-part]')
+  const page = card && route === 'cases' ? caseDrawing(Number(card.dataset.tracePart)) : workingDrawing()
+  if (!page || route !== 'cases' || stage === undefined || stage === '1') return page
+  page.views ??= {}
+  return { grid: page.grid, figure: (page.views[stage] ??= []) }
+}
 function showDrawing(original, initial) {
-  const record = workingDrawing()
+  const record = studyDrawing(original)
+  const study = original?.dataset.studyView
+  const slide = original?.closest('[data-side][data-duet]')
+  const trace = original?.closest('.trace-grid [data-trace-part]')
+  const backLabel = trace
+    ? '返回四问'
+    : original?.closest('.case-peek-ref')
+      ? '返回材料'
+      : original?.closest('.study-compare')
+        ? '返回对照'
+        : ''
+  // 从合看进入标注时，暂存原窗口节点。返回时保留读图层、位点选择、滚动位置和键盘焦点。
+  const parent = $('modal')
+  const prior =
+    backLabel && parent.open
+      ? {
+          nodes: Array.from(parent.childNodes),
+          className: parent.className,
+          top: parent.scrollTop,
+          focus:
+            parent.contains(document.activeElement) && document.activeElement !== parent
+              ? document.activeElement
+              : original?.closest('.artboard')?.querySelector('.enlarge'),
+        }
+      : null
+  const heading =
+    study !== undefined && record && ((route === 'pairs' && slide) || (route === 'cases' && liveCase))
+      ? (slide
+          ? slide.dataset.side === '0'
+            ? '甲题'
+            : '乙题'
+          : '第 ' + (Number(trace?.dataset.tracePart ?? liveCase.r.pos) + 1) + ' 问') +
+        ' · ' +
+        studyViews[study] +
+        '图'
+      : ''
+  const paperName = heading || (record ? '题图与草稿' : '查看图示')
+  const caption = heading && original.closest('.artboard')?.nextElementSibling
+  const reading = caption?.matches?.('.study-reading') ? caption.textContent : ''
   let mode = initial,
     zoom = 1,
     pen = initial === 'grid' ? 0 : -1
@@ -78,7 +137,7 @@ function showDrawing(original, initial) {
     )
     .join('')
   pop(
-    record ? '题图与草稿' : '查看图示',
+    paperName,
     (record && original
       ? '<div class="sheet-toggle">' + tool('figure', '题图标注') + tool('grid', '空白演算') + '</div>'
       : '') +
@@ -95,8 +154,9 @@ function showDrawing(original, initial) {
       tool('clear', '清空') +
       '</div>' +
       '<div id="paperScroll"><div id="paperViewport"><div id="paperSheet"></div></div></div>' +
+      (reading ? '<p class="study-zoom-reading">' + esc(reading) + '</p>' : '') +
       '<div class="sheet-tip"><small id="paperHint" role="status"></small>' +
-      btn(record ? '完成' : '关闭', 'close', 'btn primary') +
+      btn(prior ? backLabel : record ? '完成' : '关闭', 'close', 'btn primary') +
       '</div>'
   )
   const modal = $('modal'),
@@ -104,6 +164,7 @@ function showDrawing(original, initial) {
     scroll = $('paperScroll'),
     viewport = $('paperViewport')
   modal.classList.add('paper-dialog')
+  if (heading) modal.classList.add('study-paper')
   const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg')
   const view = original?.viewBox?.baseVal
   const ratio = () => (mode === 'figure' && view?.height ? view.width / view.height : 1.27)
@@ -149,15 +210,24 @@ function showDrawing(original, initial) {
       }
     }
     $('paperHint').textContent =
-      (pen < 0 ? '点 + 放大，拖动查看。选彩笔后可在图上标注。' : '用手指、手写笔或鼠标书写。') +
-      (record
-        ? ['cases', 'quest'].includes(route) || (route === 'review' && args[1] === 'story')
-          ? '草稿保留至本题重做。'
-          : '本组交卷前保留草稿。'
-        : '关闭后清除标注。')
+      (pen < 0
+        ? heading
+          ? '双击或双指缩放，拖动查看。选笔可标注。'
+          : '点 + 放大，拖动查看。选彩笔后可在图上标注。'
+        : '用手指、手写笔或鼠标书写。') +
+      (record?.temporary
+        ? '本页内分图保留，刷新或重做后清除。'
+        : heading
+          ? (mode === 'grid' ? '本问共用演算纸。' : '标注只保留在本层。') + '重做本题时清除。'
+          : record
+            ? ['cases', 'quest'].includes(route) || (route === 'review' && args[1] === 'story')
+              ? '草稿保留至本题重做。'
+              : '本组交卷前保留草稿。'
+            : '关闭后清除标注。')
   }
   function display() {
     zoom = 1
+    if (reading) modal.querySelector('.study-zoom-reading').hidden = mode !== 'figure'
     paper.replaceChildren()
     paper.classList.toggle('grid-sheet', mode === 'grid')
     if (mode === 'figure' && original) {
@@ -176,7 +246,7 @@ function showDrawing(original, initial) {
     scroll.scrollLeft = scroll.scrollTop = 0
   }
   function savePad() {
-    if (!record) return
+    if (!record || record.temporary) return
     save()
     const toggle = document.querySelector('.pad-open')
     if (toggle && route === 'quest') toggle.outerHTML = flowPadButton()
@@ -216,6 +286,66 @@ function showDrawing(original, initial) {
       }
       toolState()
     }
+  // 读图时按两指中点缩放。画笔模式下不接管第二个触点，避免误画或意外缩放。
+  let zoomKey
+  if (heading) {
+    const fingers = new Map()
+    let gesture = null
+    const distance = (a, b) => Math.max(1, Math.hypot(a.x - b.x, a.y - b.y))
+    const locate = (x, y) => {
+      const box = paper.getBoundingClientRect()
+      return { u: (x - box.left) / box.width, v: (y - box.top) / box.height }
+    }
+    const magnify = (scale, x, y, { u, v }) => {
+      zoom = Math.min(4, Math.max(1, scale))
+      layout()
+      const box = paper.getBoundingClientRect()
+      scroll.scrollLeft += box.left + box.width * u - x
+      scroll.scrollTop += box.top + box.height * v - y
+    }
+    paper.addEventListener('dblclick', (e) => {
+      if (pen >= 0 || pointer !== null) return
+      e.preventDefault()
+      magnify(zoom === 1 ? 2 : 1, e.clientX, e.clientY, locate(e.clientX, e.clientY))
+    })
+    paper.addEventListener('pointerdown', (e) => {
+      if (e.pointerType !== 'touch' || pen >= 0 || fingers.size >= 2) return
+      fingers.set(e.pointerId, { x: e.clientX, y: e.clientY })
+      if (fingers.size === 2) {
+        paper.setPointerCapture(e.pointerId)
+        const [a, b] = fingers.values()
+        gesture = { ...locate((a.x + b.x) / 2, (a.y + b.y) / 2), base: zoom / distance(a, b) }
+        pointer = origin = null
+        e.stopImmediatePropagation()
+      }
+    })
+    paper.addEventListener('pointermove', (e) => {
+      if (!fingers.has(e.pointerId)) return
+      fingers.set(e.pointerId, { x: e.clientX, y: e.clientY })
+      if (!gesture) return
+      const [a, b] = fingers.values()
+      magnify(gesture.base * distance(a, b), (a.x + b.x) / 2, (a.y + b.y) / 2, gesture)
+      e.stopImmediatePropagation()
+    })
+    const dropFinger = (e) => {
+      if (!fingers.delete(e.pointerId) || !gesture) return
+      gesture = null
+      if (fingers.size === 1) {
+        const [id, a] = fingers.entries().next().value
+        pointer = id
+        origin = [a.x + scroll.scrollLeft, a.y + scroll.scrollTop]
+      }
+    }
+    for (const type of ['pointerup', 'pointercancel', 'lostpointercapture'])
+      paper.addEventListener(type, dropFinger)
+    zoomKey = (e) => {
+      if (e.ctrlKey || e.metaKey || e.altKey || e.isComposing || !paper.isConnected) return
+      if (!['+', '=', '-', '0'].includes(e.key)) return
+      e.preventDefault()
+      changeZoom(e.key === '0' ? 1 : zoom + (e.key === '-' ? -0.5 : 0.5))
+    }
+    modal.addEventListener('keydown', zoomKey)
+  }
   const toPoint = (e) => {
     const box = paper.getBoundingClientRect()
     return [
@@ -262,26 +392,71 @@ function showDrawing(original, initial) {
   }
   paper.onpointerup = paper.onpointercancel = paper.onlostpointercapture = finish
   display()
+  // 从材料或甲乙合看切进来时，同一个对话框已打开，浏览器不会自动把焦点移回新图纸。
+  if (heading) {
+    scroll.tabIndex = 0
+    scroll.setAttribute('aria-label', heading + '，按加减键缩放，按 0 复位')
+    scroll.setAttribute('aria-keyshortcuts', '+ - 0')
+    scroll.focus({ preventScroll: true })
+  }
   const resize = () => {
     if (paper.isConnected && modal.open) layout()
   }
   window.addEventListener('resize', resize)
-  modal.addEventListener('close', () => window.removeEventListener('resize', resize), { once: true })
+  const stopLayout = () => {
+    window.removeEventListener('resize', resize)
+    if (zoomKey) modal.removeEventListener('keydown', zoomKey)
+    modal.removeEventListener('cancel', restoreStudy)
+    modal.removeEventListener('close', stopLayout)
+  }
+  function restoreStudy(event) {
+    if (!prior || !paper.isConnected) return
+    event.preventDefault()
+    event.stopPropagation()
+    stopLayout()
+    modal.className = prior.className
+    modal.replaceChildren(...prior.nodes)
+    modal.scrollTop = prior.top
+    prior.focus?.focus({ preventScroll: true })
+  }
+  modal.addEventListener('close', stopLayout, { once: true })
+  if (prior) {
+    modal.addEventListener('cancel', restoreStudy)
+    modal.querySelector('.modalbar .ico').setAttribute('aria-label', backLabel)
+    for (const el of modal.querySelectorAll('[data-act="close"]'))
+      el.addEventListener('click', restoreStudy, { once: true })
+  }
 }
 // The figure retains its scale while non-selected positions are subdued.
 // Never expose a count, occupancy or answer through the layer controls.
 function crystalControls(raw) {
   if (!raw.includes('data-crystal="cell"')) return ''
   const active = inkCrystal.positions.map((s, i) => (raw.includes(`data-site="${i}"`) ? s : ''))
+  if (active[2] && raw.includes('data-face-sites="interior"')) active[2] = '面内'
   if (active.filter(Boolean).length < 2) return ''
   const choose = (s, k) => btn(s, 'sites:' + k, '', `aria-pressed="${k === 'all'}"`)
   return `<div class="site-tools field-switch" role="group" aria-label="突出晶胞位点">${choose('全部', 'all')}${active.map((s, k) => (s ? choose(s, k) : '')).join('')}</div>`
 }
-handlers.sites = (type, el) => {
+function highlightSites(type, el) {
   const box = el.closest('.artboard')
   if (!box) return
   for (const b of box.querySelectorAll('.site-tools button')) b.setAttribute('aria-pressed', String(el === b))
   for (const atom of box.querySelectorAll('[data-site]')) {
     atom.setAttribute('opacity', type === 'all' || type === atom.dataset.site ? '1' : '.11')
   }
+}
+
+handlers.sites = (type, el) => {
+  highlightSites(type, el)
+  // 合看和材料窗口复用正文的选择。甲乙彼此独立，关闭窗口后也能接着数。
+  const pair = el.closest('.compare-plates [data-side]')
+  const other = pair
+    ? document.querySelector('.pair-side [data-side="' + pair.dataset.side + '"]')
+    : el.closest('.case-peek-ref')
+      ? $('caseRef')
+      : null
+  const button =
+    other &&
+    Array.from(other.querySelectorAll('.site-tools button')).find((b) => b.dataset.act === 'sites:' + type)
+  if (button) highlightSites(type, button)
 }

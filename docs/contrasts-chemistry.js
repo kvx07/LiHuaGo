@@ -1,2525 +1,2221 @@
 'use strict'
-// 题面小图都保留待判断的条件，答案与变化后的结果留到对照时展示。
-const twinChem = (() => {
+// 器皿按原美术系统构造。球棍模型上的字母与颜色同时标示元素，图例和箭头仅表示题中所问的过程。
+const duetChem = (() => {
   const {
     ink,
-    teal,
-    gold,
-    rust,
-    gray,
-    pale,
-    warm,
-    blue,
-    sky,
+    edge,
     white,
-    t,
+    ivory,
+    teal,
+    ice,
+    sun,
+    brick,
+    orange,
     p,
-    l,
-    b,
-    o,
-    ellipse,
-    rep,
+    r,
+    t,
     g,
+    f,
+    label,
+    rep,
+    bead,
+    crisp,
+    pixels,
+    panel,
+    strip,
+    ray,
     arrow,
-    lab,
-    pic,
-    grid,
-    cup,
-    drop,
-  } = plateKit
-  const powder = (x, y, color = gold) =>
-    g(
+    bond,
+    droplet,
+    tube,
+    chip,
+    pal,
+  } = duetInk
+  const whiteSalt = ['#4c686f', '#91b0b8', '#bad0d2', '#dde8e3', '#f3faf6', '#ffffff']
+  // 只压暗有白色字样的面板，保留原图元的边框、高光和阴影。
+  const darkSlate = pal('slate').map((color, i) => (i === 2 ? '#426572' : color))
+  function pipette(x, y, c = 'water', k = 1, turn = 0) {
+    return g(
       x,
       y,
-      p('M-23 0 Q-12 -6 -4 -10 Q0 -14 6 -9 L22 0 Z', rust, 1.2, color) +
-        rep(4, (j) => o(j * 9 - 15, -1 - (j % 2) * 3, 1.5, warm, rust, 0.6))
-    )
-  const pipet = (x, y, liquid = teal) =>
-    g(
-      x,
-      y,
-      p('M-4 -34v19l3 6h2l3 -6v-19Z', ink, 1.3, sky) +
-        p('M-3 -23v7l3 5 3 -5v-7Z', liquid, 1, liquid) +
-        b(-6, -47, 12, 14, ink, ink, 5) +
-        o(0, -3, 2, liquid, liquid)
-    )
-  const add = (name, liquid, target, prompt, solid = false, color = sky) => {
-    return pic(
-      name,
-      cup(66, 47, 80, 62, solid ? 0.32 : 0.65, color) +
-        (solid ? powder(106, 107, liquid === '稀 HNO₃' ? '#fce499' : white) : '') +
-        pipet(106, 50) +
-        l(123, 23, 162, 23, gray, 1.1, '3 3') +
-        t(174, 28, liquid, teal, 16, 'start') +
-        l(131, 85, 163, 85, gray, 1.1, '3 3') +
-        t(174, 90, target, ink, 16, 'start') +
-        t(174, 57, prompt, rust, 14, 'start'),
-      121
+      panel(-7, -52, 14, 21, 'clay') +
+        panel(-5, -33, 10, 19, 'slate') +
+        r(-3, -30, 6, 15, '#e5f6fa') +
+        r(-2.8, -24, 5.6, 10, inkLab.wash(c)) +
+        p('M-4 -14L-1.6 -8H1.6L4 -14', edge, 1.7, ice) +
+        droplet(0, 2, c, 0.82),
+      turn,
+      k
     )
   }
-  const quantity = (name, known, how, unknown, unit = '', hint = '') =>
-    pic(
-      name,
-      b(14, 19, 118, 76, pale, 'none', 10) +
-        t(73, 47, known, teal, 17) +
-        t(73, 78, how, ink) +
-        arrow(143, 57, 217, 57, gray) +
-        t(180, 38, hint, gray, 13) +
-        b(228, 19, 118, 76, warm, 'none', 10) +
-        t(287, 47, unknown, rust, 16) +
-        t(287, 78, unit, ink),
-      115
+  function powder(x, y, w = 44, c = whiteSalt) {
+    const a = pal(c)
+    return g(
+      x,
+      y,
+      pixels((q) => {
+        for (let i = 0; i < w; i += 2) {
+          const h = Math.max(2, 2 * Math.round(7 - 12 * Math.abs(i / w - 0.5) + ((i * 17) % 7) / 3))
+          q(a[1], i - w / 2, -h, 2, h)
+          q(a[3 + (i % 3)], i - w / 2, -h + 2, 2, Math.max(1, h - 3))
+        }
+      })
     )
-  const atom = (x, y, letter, r = 14, c = ink, f = white) =>
-    o(x, y, r, f, c, 1.65) + t(x, y + 5, letter, c, Math.min(r + 1, 15))
-  const flask = (x, y, label = '', color = sky, level = 30) =>
+  }
+  function heat(x, y, k = 1) {
+    return g(
+      x,
+      y,
+      crisp(
+        f('M-12 0v-6h2v-7h3v-7h3v-5h2v-7h4v7h3v6h3v7h3v5h2v7Z', orange) +
+          f('M-8 0v-6h3v-6h3v-7h3v4h3v5h2v5h2v5Z', sun) +
+          r(-3, -6, 5, 6, ice)
+      ) + panel(-15, 0, 30, 7, 'slate'),
+      0,
+      k
+    )
+  }
+  function weigh(x, y, text, content = '', k = 1) {
+    return g(
+      x,
+      y,
+      strip(-41, -29, 82, 9) +
+        panel(-51, -20, 102, 28, 'slate') +
+        r(-44, -15, 70, 18, '#173d44') +
+        t(-9, -1, text, '#c7ffe4', 14) +
+        bead(38, -6, 6, 'jade') +
+        content,
+      0,
+      k
+    )
+  }
+  const port = (d) => p(d, '#305865', 7.2) + p(d, '#adced0', 4.6) + p(d, '#f5faf5', 2)
+  const atom = (x, y, el, z = 13, c) =>
+    bead(
+      x,
+      y,
+      z,
+      c ||
+        {
+          O: 'clay',
+          N: 'azure',
+          C: 'slate',
+          S: 'ochre',
+          H: whiteSalt,
+          Cl: 'jade',
+          Br: 'sand',
+          I: 'iris',
+          F: 'jade',
+          P: 'rose',
+        }[el] ||
+        'slate'
+    ) + (el ? label(x, y + Math.min(5, z * 0.37), el, ink, Math.max(12.5, Math.min(16, z + 1))) : '')
+  // 节点由元素、位置与显示半径定义，键仅在显式给出的原子对之间绘制。
+  function balls(nodes, edges, show = true) {
+    return (
+      edges
+        .map(([a, b, n, c]) => bond(nodes[a][0], nodes[a][1], nodes[b][0], nodes[b][1], n, c || edge, 5, 2.6))
+        .join('') +
+      nodes
+        .map(([x, y, e, z, c]) => (show ? atom(x, y, e, z, c) : bead(x, y, z || 12, c || 'slate')))
+        .join('')
+    )
+  }
+  const bottle = (x, y, name, c = 'water', k = 1) =>
     g(
       x,
       y,
-      p('M-9 0v41q-4 12 -16 31q-13 24 0 33h50q13 -9 0 -33q-12 -19 -16 -31v-41Z', ink, 1.8, white) +
-        p(
-          'M-7 ' + level + ' V41 Q-11 53 -23 72 Q-35 94 -24 103 H24 Q35 94 23 72 Q11 53 7 41 V' + level + 'Z',
-          'none',
-          1,
-          color
-        ) +
-        l(-10, 30, 10, 30, rust, 1.8) +
-        l(-13, 0, 13, 0, ink, 2) +
-        t(0, 90, label, ink, 12)
+      panel(-12, -78, 24, 13, 'slate') +
+        p('M-9 -65V-57L-24 -48V-4L-20 0H20L24 -4V-48L9 -57V-65Z', edge, 2, '#eefafa') +
+        r(-22, -42, 44, 38, inkLab.wash(c)) +
+        r(-20, -45, 3, 34, white) +
+        r(17, -41, 3, 35, '#bcd6d5') +
+        chip(-25, -36, 50, 25, ivory) +
+        label(0, -19, name, edge, 13),
+      0,
+      k
     )
-  const ring = (x, y, r = 25, aromatic = true, c = ink, rotate = 0) =>
-    g(
-      x,
-      y,
-      p(
-        'M' + rep(6, (k) => `${r * Math.cos((k * Math.PI) / 3)} ${r * Math.sin((k * Math.PI) / 3)} `) + 'Z',
-        c,
-        2
-      ) + (aromatic ? o(0, 0, r * 0.61, 'none', c, 1.6) : ''),
-      rotate
+  function cloudy(x, y, w, h, c = white) {
+    return rep(Math.ceil((w * h) / 51), (i) =>
+      r(x + ((17 * i + 3 * i * i) % (w - 3)), y + ((29 * i + 7 * i * i) % (h - 3)), i % 2 ? 2 : 3, 2, c)
     )
-  const axes = (yl, xl, body) =>
-    grid(57, 20, 238, 84, 34, 21) +
-    arrow(57, 104, 315, 104, gray, 1.5) +
-    arrow(57, 104, 57, 7, gray, 1.5) +
-    t(48, 116, 'O', gray, 12) +
-    t(47, 17, yl, ink, 13, 'end') +
-    t(321, 109, xl, ink, 13, 'start') +
-    body
-  const tube = (x, y, liquid = sky, fill = 31) =>
-    g(
-      x,
-      y,
-      p('M0 0v67a12 12 0 0 0 24 0V0', ink, 1.8) +
-        p('M2 ' + fill + 'V67a10 10 0 0 0 20 0V' + fill + 'Z', 'none', 1, liquid) +
-        l(-3, 0, 27, 0, ink, 1.7) +
-        (liquid === white ? '' : l(1, fill, 23, fill, gray, 1.3))
-    )
-  const oxid = (title, from, to, tag, a, z, question) =>
-    pic(
-      title,
-      lab(75, 41, from, 106, false, 17) +
-        arrow(145, 41, 215, 41, gray) +
-        t(180, 27, tag, gray, 13) +
-        lab(285, 41, to, 106, true, 17) +
-        l(75, 63, 75, 76, teal, 1.4, '2 3') +
-        l(285, 63, 285, 76, rust, 1.4, '2 3') +
-        t(75, 95, a, teal, 15) +
-        t(180, 95, question, ink, 14) +
-        t(285, 95, z, rust, 15),
-      116
-    )
-  return { powder, pipet, add, quantity, atom, flask, ring, axes, tube, oxid }
-})()
-;(() => {
-  const {
-    ink,
-    teal,
-    gold,
-    rust,
-    gray,
-    pale,
-    warm,
-    blue,
-    sky,
-    white,
-    t,
-    p,
-    l,
-    b,
-    o,
-    ellipse,
-    rep,
-    g,
-    arrow,
-    dim,
-    lab,
-    graph,
-    pic,
-    grid,
-    wave,
-    cup,
-    drop,
-    split,
-    particle,
-    compare,
-    flow,
-  } = plateKit
-  const A = comparisonArt
-  const { add, atom, oxid, pipet, tube, flask, powder } = twinChem
-  A['C01-1'] = (i) =>
-    i
-      ? pic(
-          '隔绝空气，竹片受热后产生气体和焦油。',
-          g(
-            36,
-            36,
-            rep(4, (k) =>
-              g(13 * k, 0, b(0, 0, 10, 55, pale, teal, 3) + l(0, 14 + k * 4, 10, 14 + k * 4, teal, 2), -6)
-            )
-          ) +
-            arrow(110, 61, 220, 61, ink) +
-            t(164, 42, '隔绝空气', gray) +
-            t(164, 86, '加热', rust) +
-            b(236, 13, 104, 94, sky, blue, 7) +
-            rep(8, (k) => o(250 + ((k * 33) % 78), 27 + ((k * 14) % 34), 3, white, blue)) +
-            b(237, 79, 102, 27, ink, ink, 4) +
-            t(288, 72, '气体', blue, 13) +
-            t(288, 98, '焦油', white, 13),
-          121
-        )
-      : pic(
-          '横向光束穿过水雾，部分光线向侧面传播。',
-          b(82, 12, 202, 92, sky, 'none', 14) +
-            rep(21, (k) =>
-              o(
-                99 + 26 * (k % 7) + 7 * Math.cos(k * 4),
-                23 + 28 * Math.floor(k / 7) + 8 * Math.sin(k * 1.35),
-                2.4,
-                white,
-                blue,
-                1
-              )
-            ) +
-            b(17, 49, 42, 18, pale, ink, 3) +
-            l(59, 58, 306, 58, gold, 4) +
-            arrow(155, 58, 186, 17, rust, 1.6) +
-            arrow(204, 58, 246, 93, rust, 1.6) +
-            t(119, 101, '小水滴', blue) +
-            t(43, 36, '光源') +
-            t(319, 42, '光束', rust),
-          121
-        )
-  A['C01-2'] = (i) =>
-    i
-      ? add('向碳酸银沉淀中加稀硝酸。', '稀 HNO₃', 'Ag₂CO₃ 固体', '观察到气泡', true)
-      : add('用乙酸溶液溶解碳酸钙水垢。', 'CH₃COOH 溶液', 'CaCO₃ 固体', '观察到气泡', true)
-  A['C01-3'] = (i) =>
-    i
-      ? add('含三价铁离子的溶液中加入碘化钾。', 'KI 溶液', 'Fe³⁺ 溶液', 'Fe³⁺ 和 I⁻ 能共存吗？', false, warm)
-      : add('氯化钠溶液中加入溴水。', '溴水', 'NaCl 溶液', 'Br₂ 能氧化 Cl⁻ 吗？')
-  A['C01-4'] = (i) =>
-    i
-      ? oxid(
-          '硫从二氧化硫进入硫酸根，高锰酸根变为二价锰。',
-          'SO₂',
-          'SO₄²⁻',
-          '酸性条件',
-          'MnO₄⁻',
-          'Mn²⁺',
-          'e⁻ 如何转移？'
-        )
-      : oxid('二氧化硫变为硫单质，一氧化碳变为二氧化碳。', 'SO₂', 'S', '脱硫', 'CO', 'CO₂', 'e⁻ 如何转移？')
-  A['C02-1'] = (i) =>
-    pic(
-      i ? '将无水碳酸钠和碳酸氢钠两种固体分别加热。' : '在碳酸钠和碳酸氢钠溶液中分别加入足量氢氧化钡。',
-      rep(2, (j) =>
-        g(
-          98 + j * 164,
-          0,
-          (i
-            ? b(-48, 44, 96, 31, sky, ink, 6) +
-              powder(0, 73, white) +
-              rep(3, (k) => p('M' + (-12 + k * 13) + ' 92q-7 -4 0 -11', rust, 2))
-            : cup(-42, 47, 84, 46) + pipet(0, 50)) + t(0, 114, j ? 'NaHCO₃' : 'Na₂CO₃', ink, 16)
-        )
-      ) + lab(180, 23, i ? '加热' : 'Ba(OH)₂', 106, true),
-      125
-    )
-  A['C02-2'] = (i) =>
-    i
-      ? pic(
-          '漂白粉中的次氯酸钙遇到水和二氧化碳。',
-          cup(32, 35, 86, 68, 0.44) +
-            rep(6, (j) => o(49 + j * 11, 97 - (j % 2) * 4, 4, warm, rust)) +
-            drop(52, 43) +
-            p('M88 20v58', ink, 2) +
-            o(87, 81, 3, white, blue) +
-            o(98, 69, 4, white, blue) +
-            t(47, 22, 'H₂O', blue) +
-            t(110, 22, 'CO₂', teal) +
-            arrow(143, 64, 207, 64, gray) +
-            t(281, 46, 'CaCO₃ ↓', teal, 17) +
-            lab(281, 85, '含氯产物 ？', 118, true),
-          121
-        )
-      : pic(
-          '次氯酸根与水之间可以转移质子。',
-          atom(74, 70, 'Cl', 21, teal, pale) +
-            l(96, 70, 114, 70, teal, 2) +
-            atom(132, 70, 'O', 18) +
-            t(157, 54, '−', teal, 18) +
-            l(158, 70, 207, 70, rust, 1.7, '3 4') +
-            atom(223, 70, 'H', 13, rust, warm) +
-            l(235, 63, 253, 52) +
-            atom(267, 46, 'O', 18) +
-            l(280, 58, 295, 72) +
-            atom(305, 82, 'H', 13, rust, warm) +
-            t(103, 26, 'ClO⁻', teal, 16) +
-            t(315, 31, 'H₂O', blue, 16) +
-            t(188, 101, '质子转移？', rust, 13),
-          121
-        )
-  A['C02-3'] = (i) =>
-    i
-      ? pic(
-          '甲烷中心为碳，周围有四个氢。给出两种元素的质子数。',
-          p('M65 27L97 59L129 27') +
-            p('M97 59L68 95L62 88Z', ink, 1.5, ink) +
-            rep(5, (k) => g(110 + k * 3, 72 + k * 3, l(-k * 0.8, k * 0.8, k * 0.8, -k * 0.8, ink, 1.7))) +
-            atom(97, 59, 'C', 15) +
-            rep(4, (k) => atom(97 + (k % 2 ? 32 : -32), 59 + (k < 2 ? 32 : -32), 'H', 12, rust, warm)) +
-            lab(249, 23, '2.24 L  CH₄', 142) +
-            t(249, 66, '碳核　6 个质子', ink, 15) +
-            t(249, 96, '氢核　1 个质子', rust, 15),
-          121
-        )
-      : pic(
-          '相同最简式的两种含氮物质，总质量十三点五克。',
-          rep(2, (k) =>
-            g(
-              86 + k * 188,
-              39,
-              b(-66, -27, 132, 56, k ? warm : pale, 'none', 8) +
-                rep(3, (j) => atom(-36 + 36 * j, 0, 'CHN'[j], 13, [ink, rust, blue][j]))
-            )
-          ) +
-            p('M22 75v7h316v-7m-158 7v7', gray, 1.4) +
-            t(180, 111, '最简式相同　共 13.5 g', teal, 16),
-          121
-        )
-  A['C02-4'] = (i) =>
-    pic(
-      i
-        ? '左侧二氧化氮，右侧四氧化二氮，两种气体的分子总数给定。'
-        : '左侧一氧化氮，右侧一氧化二氮，两种气体的分子总数给定。',
-      (i
-        ? g(
-            94,
-            43,
-            p('M-34 24L0 0L34 24') +
-              atom(0, 0, 'N', 14, blue, sky) +
-              rep(2, (k) => atom(-34 + k * 68, 24, 'O', 13, rust, warm))
-          ) +
-          g(
-            262,
-            53,
-            l(-21, 0, 21, 0) +
-              rep(2, (k) =>
-                g(
-                  k ? 21 : -21,
-                  0,
-                  p(k ? 'M29 -29L0 0L29 29' : 'M-29 -29L0 0L-29 29') +
-                    atom(0, 0, 'N', 14, blue, sky) +
-                    rep(2, (j) => atom(k ? 29 : -29, -29 + j * 58, 'O', 13, rust, warm))
-                )
-              )
-          )
-        : rep(2, (k) =>
-            g(
-              94 + k * 172,
-              52,
-              l(k ? -41 : -20, 0, k ? 41 : 20, 0) +
-                rep(k + 1, (j) => atom((j - k / 2) * 41 - 20, 0, 'N', 15, blue, sky)) +
-                atom(k ? 41 : 20, 0, 'O', 15, rust, warm)
-            )
-          )) +
-        t(94, 114, i ? 'NO₂' : 'NO', teal, 15) +
-        t(262, 114, i ? 'N₂O₄' : 'N₂O', teal, 15) +
-        l(178, 24, 178, 93, gray, 1, '4 3'),
-      126
-    )
-  A['C02-5'] = (i) =>
-    i
-      ? pic(
-          '容量瓶中原有少量蒸馏水，定容后液面与刻度相切。',
-          flask(83, 6, '', white) +
-            drop(74, 96) +
-            drop(95, 88) +
-            arrow(135, 67, 221, 67, gray) +
-            t(178, 45, '定容', teal, 15) +
-            flask(274, 6) +
-            l(290, 36, 337, 36, rust, 1, '3 3') +
-            t(318, 24, '刻度', rust, 13),
-          121
-        )
-      : pic(
-          '无水碳酸钠的质量和目标浓度已知，待选容量瓶。',
-          flask(273, 6, '？') +
-            t(101, 33, '无水 Na₂CO₃', ink, 16) +
-            lab(101, 66, '1.0600 g', 123) +
-            t(101, 107, '0.0500 mol/L', rust, 16) +
-            arrow(181, 66, 220, 66, gray),
-          121
-        )
-})()
-;(() => {
-  const {
-    ink,
-    teal,
-    gold,
-    rust,
-    gray,
-    pale,
-    warm,
-    blue,
-    sky,
-    white,
-    t,
-    p,
-    l,
-    b,
-    o,
-    ellipse,
-    rep,
-    g,
-    arrow,
-    dim,
-    lab,
-    graph,
-    pic,
-    grid,
-    wave,
-    cup,
-    drop,
-    split,
-    particle,
-    compare,
-    flow,
-  } = plateKit
-  const A = comparisonArt
-  const { tube, add, atom, oxid } = twinChem
-  A['C03-1'] = (i) =>
-    i
-      ? pic(
-          '用硫氰酸钾分别检验硫酸铁和铁氰化钾溶液。',
-          rep(2, (k) => g(88 + 184 * k, 7, tube(-12, 17, k ? '#f9eaac' : warm) + drop(0, 6))) +
-            lab(180, 45, 'KSCN', 85) +
-            t(88, 119, 'Fe₂(SO₄)₃') +
-            t(272, 119, 'K₃[Fe(CN)₆]'),
-          130
-        )
-      : add('在含有溴化钠的样液中直接检验二价铁离子。', '待选试剂', 'NaBr 溶液', '能直接检出 Fe²⁺ 吗？')
-  A['C03-2'] = (i) =>
-    i
-      ? pic(
-          '冰刀受到侧向力，刀刃与冰面接触。',
-          b(22, 93, 316, 19, sky, 'none', 4) +
-            t(305, 107, '冰面', blue, 12) +
-            g(
-              39,
-              15,
-              p('M47 26H171Q198 24 211 7L238 11Q214 49 188 50H34Z', ink, 1.5, pale) +
-                b(65, 49, 20, 23, gray, ink, 1) +
-                b(171, 49, 20, 23, gray, ink, 1) +
-                p('M17 66H198q22 0 32 -14q4 23 -34 24H17Z', ink, 2, white) +
-                t(87, 16, '合金钢', teal)
-            ) +
-            arrow(272, 67, 312, 67, rust),
-          121
-        )
-      : pic(
-          '示意钢中铁、铬和镍原子占据的部分位置，不表示含量。',
-          rep(24, (k) =>
-            o(
-              53 + (k % 6) * 25,
-              23 + Math.floor(k / 6) * 24,
-              10,
-              k === 3 || k === 14 ? warm : k === 22 ? sky : pale,
-              k === 3 || k === 14 ? rust : k === 22 ? blue : teal
-            )
-          ) +
-            rep(
-              3,
-              (k) =>
-                o(224, 25 + k * 32, 10, [pale, warm, sky][k], [teal, rust, blue][k]) +
-                t(267, 30 + k * 32, ['铁 Fe', '铬 Cr', '镍 Ni'][k], ink)
-            ),
-          121
-        )
-  A['C04-1'] = (i) =>
-    pic(
-      i ? '质量数为 18 的氧原子得到两个电子。' : '氘和氚的质子数相同，质量数分别为二和三。',
-      rep(2, (k) =>
-        g(
-          82 + 196 * k,
-          0,
-          t(0, 67, i ? 'O' : 'H', ink, 38) +
-            t(-19, 44, i ? '18' : 2 + k, teal, 19, 'end') +
-            t(-19, 70, i ? '8' : '1', rust, 19, 'end') +
-            (k && i ? t(18, 46, '2−', blue, 19, 'start') : '') +
-            t(0, 105, i ? (k ? '离子' : '原子') : k ? '氚原子' : '氘原子')
-        )
-      ) + (i ? arrow(131, 56, 221, 56, gray) + t(176, 38, '＋2e⁻', teal, 16) : t(180, 56, '比较', gray)),
-      121
-    )
-  A['C04-2'] = (i) =>
-    compare(
-      i ? '钠离子与铝离子同为十电子微粒。' : '碳和氧的原子序数是 6 和 8。',
-      ['微粒', '质子数', '核外电子数'],
-      i
-        ? [
-            ['Na⁺', '11', '10'],
-            ['Al³⁺', '13', '10'],
-          ]
-        : [
-            ['C', '6', '6'],
-            ['O', '8', '8'],
-          ]
-    )
-  A['C04-3'] = (i) =>
-    pic(
-      i ? '固定的含氧骨架中氢离子可自由穿行。' : '固态氟化钠中离子仅在平衡位置附近振动。',
-      (i
-        ? rep(
-            8,
-            (k) =>
-              o(43 + 43 * (k % 4), 29 + 57 * Math.floor(k / 4), 14, sky, blue) +
-              t(43 + 43 * (k % 4), 34 + 57 * Math.floor(k / 4), '−', blue, 16)
-          ) +
-          rep(
-            3,
-            (k) => particle(47 + k * 45, 58, '+', 8) + arrow(58 + k * 45, 58, 76 + k * 45, 58, rust, 1.4)
-          )
-        : rep(12, (k) =>
-            particle(
-              43 + 39 * (k % 4),
-              25 + 33 * Math.floor(k / 4),
-              (k + Math.floor(k / 4)) % 2 ? '-' : '+',
-              12
-            )
-          )) +
-        lab(270, 34, i ? '含氧骨架固定' : 'Na⁺ 和 F⁻', 136) +
-        t(270, 82, i ? 'H⁺ 可在其中穿行' : '只在原位附近振动', ink, 14),
-      121
-    )
-  const pink = '#ce3267'
-  A['C05-1'] = (i) =>
-    i
-      ? pic(
-          '酸性高锰酸钾溶液由紫色褪为近乎无色，并生成二价锰离子。',
-          cup(48, 20, 76, 65, 0.73, '#9854bb') +
-            t(86, 109, 'MnO₄⁻', ink, 16) +
-            arrow(153, 55, 210, 55, gray) +
-            t(181, 36, 'SO₂', teal, 16) +
-            cup(238, 20, 76, 65, 0.73, sky) +
-            t(276, 109, 'Mn²⁺', ink, 16),
-          122
-        )
-      : pic(
-          '品红遇二氧化硫褪色，加热后红色恢复。',
-          rep(3, (k) =>
-            g(57 + 123 * k, 0, tube(-12, 10, k === 1 ? sky : pink) + t(0, 111, ['品红', '褪色', '复色'][k]))
-          ) +
-            arrow(85, 47, 152, 47, gray) +
-            arrow(208, 47, 275, 47, gray) +
-            t(119, 30, 'SO₂', teal) +
-            t(241, 30, '加热', rust),
-          122
-        )
-  A['C05-2'] = (i) =>
-    i
-      ? pic(
-          '见光后浓硝酸分解，有红棕色气体与氧气产生。',
-          b(46, 14, 28, 17, ink, ink, 3) +
-            p('M47 31V43L29 55V102H91V55L73 43V31Z', ink, 2, warm) +
-            b(31, 69, 58, 31, '#efd08c', 'none', 1) +
-            t(60, 90, 'HNO₃') +
-            g(135, 35, o(0, 0, 9, warm, rust) + rep(8, (k) => g(0, 0, l(12, 0, 17, 0, rust), k * 45))) +
-            arrow(112, 78, 206, 78, gray) +
-            t(268, 44, 'O₂ ＋ H₂O', teal, 16) +
-            lab(268, 82, '红棕色气体', 129, true),
-          121
-        )
-      : pic(
-          '铜接触稀硝酸，先产生无色气体，接触空气后变红棕色。',
-          cup(25, 16, 76, 68) +
-            p('M44 69l32 -6 4 9 -32 6Z', rust, 1, warm) +
-            rep(3, (k) => o(54 + 9 * (k % 2), 53 - k * 15, 3, white, blue)) +
-            t(63, 109, 'Cu ＋ 稀硝酸') +
-            t(168, 64, '无色气体', teal) +
-            arrow(209, 59, 260, 59, gray) +
-            t(234, 42, '空气', gray) +
-            lab(306, 59, '红棕色', 78, true),
-          121
-        )
-  A['C05-3'] = (i) =>
-    i
-      ? pic(
-          '潮湿氨气经过干燥管，要求出口为干燥的氨气。',
-          p('M49 51H113L127 34H233L247 51H311M49 69H113L127 86H233L247 69H311', ink, 2) +
-            rep(2, (k) => p('M' + (128 + k * 104) + ' 36v47', gray, 4, 'none', '2 4')) +
-            lab(180, 60, '干燥剂 ？', 93, true) +
-            arrow(19, 60, 85, 60, teal) +
-            arrow(275, 60, 338, 60, teal) +
-            t(63, 32, 'NH₃、H₂O') +
-            t(307, 32, 'NH₃', teal, 16),
-          121
-        )
-      : pic(
-          '两个待选的装置，试管口分别朝上与朝下。',
-          g(80, 22, tube(-12, 0, white) + p('M-44 -11H0V58', teal, 3) + arrow(-56, -11, -24, -11)) +
-            t(119, 63, '口朝上', ink, 14, 'start') +
-            g(
-              222,
-              89,
-              g(12, 0, tube(0, 0, white), 180) + p('M-39 12H0V-58', teal, 3) + arrow(-53, 12, -25, 12)
-            ) +
-            t(262, 63, '口朝下', ink, 14, 'start'),
-          121
-        )
-  A['C05-4'] = (i) =>
-    i
-      ? pic(
-          '光在石英光纤的芯部传播，芯和包层具有不同的折射率。',
-          b(31, 28, 298, 68, sky, blue, 2) +
-            b(31, 43, 298, 38, white, teal, 1) +
-            p('M31 48L87 80L150 44L213 80L276 44L329 74', rust, 2.3) +
-            t(181, 19, '石英纤芯', teal) +
-            t(181, 115, '包层', blue),
-          124
-        )
-      : pic(
-          'LED 的发光层与单晶硅衬底属于不同材料。',
-          b(29, 63, 171, 35, pale, teal, 2) +
-            b(29, 45, 171, 14, warm, rust, 2) +
-            rep(3, (k) => arrow(68 + k * 46, 37, 53 + k * 61, 7, gold, 2.2)) +
-            l(200, 52, 230, 52, rust, 1.3) +
-            t(242, 57, '发光层', rust, 15, 'start') +
-            l(200, 80, 230, 80, teal, 1.3) +
-            t(242, 85, '单晶硅衬底', teal, 15, 'start'),
-          121
-        )
-})()
-;(() => {
-  const {
-    ink,
-    teal,
-    gold,
-    rust,
-    gray,
-    pale,
-    warm,
-    blue,
-    sky,
-    white,
-    t,
-    p,
-    l,
-    b,
-    o,
-    ellipse,
-    rep,
-    g,
-    arrow,
-    dim,
-    lab,
-    graph,
-    pic,
-    grid,
-    wave,
-    cup,
-    drop,
-    split,
-    particle,
-    compare,
-    flow,
-  } = plateKit
-  const A = comparisonArt
-  A['C06-1'] = (i) =>
-    i
-      ? pic(
-          '断开旧键吸热一千三百五十千焦，形成新键放热一千八百七十千焦。',
-          arrow(30, 112, 30, 9, gray) +
-            l(40, 79, 116, 79, teal, 2.4) +
-            l(140, 25, 216, 25, ink, 2.4) +
-            l(240, 100, 324, 100, rust, 2.4) +
-            arrow(108, 76, 140, 29, teal) +
-            arrow(218, 29, 249, 97, rust) +
-            t(179, 17, '气态原子', gray, 13) +
-            t(79, 101, '反应物') +
-            t(285, 120, '生成物') +
-            t(79, 46, '＋1350', teal) +
-            t(288, 50, '−1870', rust) +
-            t(54, 18, 'kJ', gray),
-          132
-        )
-      : compare(
-          '相对能量以同一状态为参照。',
-          ['HOO', 'HO', 'O', '单位'],
-          [
-            ['10', '39', '249', 'kJ/mol'],
-            ['HOO', '→', 'HO＋O', 'ΔH？'],
-          ]
-        )
-  A['C06-2'] = (i) =>
-    pic(
-      i ? '电极一处理尿素，电极二还原六价铬，两极由导线相连。' : '锌筒变薄，外电路连接锌与正极集流体。',
-      p('M74 47V18H286V47', ink, 1.8) +
-        lab(180, 18, 'e⁻ 去向 ？', 112, true) +
-        rep(2, (k) =>
-          g(
-            74 + 212 * k,
-            0,
-            cup(-49, 47, 98, 54, 0.72, k ? warm : sky) +
-              b(-7, 39, 14, 44, k ? ink : gray, ink, 1) +
-              t(0, 122, (i ? ['1　尿素 → N₂', '2　Cr(Ⅵ) → Cr(Ⅲ)'] : ['锌筒变薄', '正极集流体'])[k], ink, 14)
-          )
-        ) +
-        b(123, 74, 114, 16, pale, teal, 1) +
-        t(180, 63, '离子通道', teal, 13),
-      134
-    )
-  A['C06-3'] = (i) =>
-    pic(
-      i ? '左侧为二氧化碳和环氧化物，右侧为环状碳酸酯。比较正反应与逆反应。' : '两种速率均取自正反应。',
-      lab(80, 54, i ? 'CO₂ ＋ 环氧化物' : '2A', 133) +
-        lab(281, 54, i ? '环状碳酸酯' : 'B', 133, true) +
-        arrow(154, 45, 206, 45, teal, 2.5) +
-        arrow(206, 63, 154, 63, i ? rust : gray, i ? 2.5 : 1.2) +
-        t(180, 24, i ? '正向　消耗 CO₂' : '正向　消耗 A，也生成 B', teal) +
-        t(180, 98, i ? '逆向　消耗酯' : '逆向速率未知', i ? rust : gray),
-      120
-    )
-  A['C07-1'] = (i) =>
-    i
-      ? pic(
-          '先是丙烷，脱去氢气后成为含碳碳双键的丙烯。',
-          t(180, 29, 'CH₃ — CH₂ — CH₃', ink, 18) +
-            arrow(176, 40, 176, 75, gray) +
-            t(210, 64, '−H₂', rust, 16) +
-            t(180, 102, 'CH₃ — CH ＝ CH₂', teal, 18),
-          123
-        )
-      : pic(
-          '十个碳的直链断成八个碳和两个碳的片段，图中只表示碳的数量。',
-          t(180, 22, 'C₁₀H₂₂', ink, 16) +
-            rep(10, (k) => o(36 + k * 32, 47, 9, k < 8 ? pale : warm, k < 8 ? teal : rust)) +
-            p('M26 69v6h244v-6m11 0v6h52v-6', gray, 1.5) +
-            t(148, 104, 'C₈H₁₈', teal, 16) +
-            t(309, 104, '？', rust, 17),
-          122
-        )
-  A['C07-2'] = (i) =>
-    i
-      ? pic(
-          '乙酸乙酯、乙酸和乙醇蒸气流向盛碳酸钠溶液的接收器。导管末端位置待选。',
-          cup(208, 38, 106, 77, 0.57) +
-            p('M42 23H257V36M42 31H249V36', ink, 1.9) +
-            arrow(57, 27, 137, 27, teal, 2) +
-            l(253, 39, 253, 102, rust, 2, '3 4') +
-            o(253, 51, 3, rust, rust) +
-            o(253, 96, 3, rust, rust) +
-            t(280, 53, '甲', rust) +
-            t(280, 101, '乙', rust) +
-            t(95, 69, '酯、乙醇、乙酸') +
-            t(91, 106, '饱和 Na₂CO₃ 溶液', teal, 13) +
-            l(164, 102, 206, 95, teal, 1.3),
-          127
-        )
-      : pic(
-          '一个羧基变为甲酯，醇的结构待判断。',
-          t(68, 69, 'R—C', ink, 17) +
-            p('M79 51V26M84 51V26') +
-            t(81, 21, 'O', ink, 16) +
-            t(111, 69, '—OH', teal, 17) +
-            arrow(148, 63, 201, 63, gray) +
-            t(174, 43, '＋醇', gray) +
-            t(174, 95, '−H₂O', gray) +
-            t(237, 69, 'R—C', ink, 17) +
-            p('M247 51V26M252 51V26') +
-            t(250, 21, 'O', ink, 16) +
-            t(292, 69, '—OCH₃', rust, 17),
-          121
-        )
-  A['C07-3'] = (i) =>
-    i
-      ? pic(
-          '一根蚕丝纤维上有油污，两者都会接触热的碱性溶液。',
-          b(18, 16, 324, 91, sky, 'none', 12) +
-            rep(4, (k) => wave(47, 65 + k * 7, 260, 176, 5, teal, 0)) +
-            p('M110 57q3 -17 18 -11q13 -19 29 1q21 -3 23 14q-28 11 -70 -4Z', rust, 1.6, warm) +
-            t(145, 33, '油污', rust, 13) +
-            t(272, 39, '热苏打溶液', blue, 14) +
-            t(85, 39, '蚕丝', teal) +
-            l(85, 43, 73, 59, teal, 1.2),
-          122
-        )
-      : pic(
-          '油脂中有三条酯键，产物为甘油与高级脂肪酸钠。',
-          rep(
-            3,
-            (k) =>
-              t(72, 28 + 35 * k, 'R' + ['₁', '₂', '₃'][k] + '—COO—', teal, 15) +
-              t(112, 28 + 35 * k, k === 1 ? 'CH' : 'CH₂', ink, 15, 'start')
-          ) +
-            p('M117 34v10m0 24v11') +
-            arrow(151, 58, 211, 58, gray) +
-            t(180, 42, '？', rust, 18) +
-            lab(282, 35, '甘油', 118, false) +
-            lab(282, 81, '高级脂肪酸钠', 118, true),
-          121
-        )
-})()
-;(() => {
-  const {
-    ink,
-    teal,
-    gold,
-    rust,
-    gray,
-    pale,
-    warm,
-    blue,
-    sky,
-    white,
-    t,
-    p,
-    l,
-    b,
-    o,
-    ellipse,
-    rep,
-    g,
-    arrow,
-    dim,
-    lab,
-    graph,
-    pic,
-    grid,
-    wave,
-    cup,
-    drop,
-    split,
-    particle,
-    compare,
-    flow,
-  } = plateKit
-  const A = comparisonArt
-  const { powder } = twinChem
-  A['C08-1'] = (i) =>
-    i
-      ? pic(
-          '硫酸根和镁已被除去。水中还含钙和过量的钡。',
-          cup(43, 19, 153, 88, 0.88) +
-            lab(86, 53, 'Ca²⁺', 57, false, 15) +
-            lab(153, 53, 'Ba²⁺', 57, true, 15) +
-            rep(15, (k) => o(53 + k * 9, 101 - (k % 3) * 2, 3, white, gray, 1)) +
-            t(268, 45, '钡盐过量', rust, 15) +
-            t(268, 91, '怎样一起除去？', ink, 14),
-          123
-        )
-      : pic(
-          '含泥沙的粗盐溶于水后过滤，分别得到滤渣与滤液。',
-          p('M52 9H156L108 63V95L100 86V63Z', ink, 1.8, white) +
-            p('M68 19H140L104 56Z', teal, 1, sky) +
-            powder(104, 37) +
-            l(128, 34, 182, 34, gray, 1.2, '3 4') +
-            t(213, 39, '滤渣') +
-            drop(104, 108) +
-            l(117, 106, 179, 93, gray, 1.2, '3 4') +
-            t(213, 94, '滤液') +
-            t(292, 68, '盐在哪？', rust),
-          128
-        )
-  A['C08-2'] = (i) =>
-    i
-      ? flow(
-          '硫元素经过两道工序的保留量。',
-          ['原料硫', 'SO₂', 'H₂SO₄'],
-          ['投入', '第一段', '第二段'],
-          ['100%', '先损失 2%', '再转化 97%']
-        )
-      : compare(
-          '按氧化铝折算的原料和残渣成分。',
-          ['阶段', '总质量', 'Al₂O₃ 占比'],
-          [
-            ['原料', '5.0 g', '30%'],
-            ['残渣', '3.0 g', '8%'],
-          ]
-        )
-  A['C08-3'] = (i) =>
-    i
-      ? pic(
-          '干燥剂吸水效果和意外接触水后的危险要分别判断。',
-          b(60, 16, 95, 90, white, ink, 2) +
-            rep(2, (k) => rep(13, (j) => l(65 + j * 7, 17 + k * 79, 65 + j * 7, 25 + k * 79, gray, 1))) +
-            t(107, 68, 'P₂O₅', rust, 20) +
-            drop(199, 49) +
-            drop(210, 69) +
-            t(267, 47, '能吸水', teal) +
-            t(267, 91, '接触风险？', rust),
-          121
-        )
-      : compare(
-          '防腐剂的使用范围和限量都要按食品类别查对。',
-          ['食品', '允许范围', '限量'],
-          [
-            ['甲类', '已知', '有上限'],
-            ['乙类', '？', '？'],
-          ]
-        )
-})()
-;(() => {
-  const {
-    ink,
-    teal,
-    gold,
-    rust,
-    gray,
-    pale,
-    warm,
-    blue,
-    sky,
-    white,
-    t,
-    p,
-    l,
-    b,
-    o,
-    ellipse,
-    rep,
-    g,
-    arrow,
-    dim,
-    lab,
-    graph,
-    pic,
-    grid,
-    wave,
-    cup,
-    drop,
-    split,
-    particle,
-    compare,
-    flow,
-  } = plateKit
-  const A = comparisonArt
-  A['C09-1'] = (i) =>
-    pic(
-      i
-        ? '以中间体的能量负一点一电子伏特为起点，峰顶一点五九。'
-        : '从同一过渡态向两端分别落差四十二点四和一百三十九点九，单位千焦每摩尔。',
-      arrow(27, 111, 27, 6, gray) +
-        t(36, 17, i ? 'eV' : 'kJ/mol', gray, 13, 'start') +
-        (i
-          ? p('M39 16C73 16 67 99 112 99S169 19 211 19S245 82 312 82', teal, 2.2) +
-            l(29, 66, 328, 66, gray, 1.3, '3 4') +
-            t(17, 71, '0', gray, 12) +
-            t(113, 119, '−1.10', rust, 15) +
-            t(266, 21, '＋1.59', rust, 15) +
-            arrow(211, 98, 211, 24, rust) +
-            l(122, 99, 213, 99, rust, 1, '3 4')
-          : p('M46 48H105C131 48 136 19 177 19S222 111 263 111H325', teal, 2.2) +
-            l(111, 19, 269, 19, gray, 1.3, '4 3') +
-            arrow(108, 46, 108, 20, rust) +
-            arrow(266, 109, 266, 21, rust) +
-            t(79, 38, '42.4', rust) +
-            t(298, 64, '139.9', rust) +
-            t(74, 73, '初态') +
-            t(297, 101, '终态')),
-      129
-    )
-  A['C09-2'] = (i) =>
-    i
-      ? compare(
-          '将三式相加得到四摩尔液态肼的燃烧反应。',
-          ['方程式', '①', '②', '③'],
-          [
-            ['焓变', 'a', 'b', 'c'],
-            ['倍数', '1', '−3', '1'],
-          ]
-        )
-      : pic(
-          '一摩尔甲烷和氧气经两条路径都生成气态二氧化碳和液态水。',
-          lab(71, 65, 'CH₄ ＋ 2O₂', 116) +
-            p('M128 65Q154 5 218 59M128 65Q154 125 218 71', gray, 1.6) +
-            arrow(211, 53, 221, 62, gray) +
-            arrow(211, 77, 221, 68, gray) +
-            t(173, 20, '直接燃烧', teal) +
-            t(173, 119, '燃料电池', rust) +
-            b(224, 32, 125, 66, warm, 'none', 8) +
-            t(286, 58, 'CO₂(g)') +
-            t(286, 85, '＋2H₂O(l)'),
-          130
-        )
-  A['C09-3'] = (i) =>
-    i
-      ? flow(
-          '碳酸钠从固体溶解到与酸反应，共包含两个能量过程。',
-          ['Na₂CO₃(s)', 'Na₂CO₃(aq)', '与酸反应'],
-          ['投入', '溶解', '反应'],
-          ['同一初温', '放热', '放热']
-        )
-      : pic(
-          '中和量热杯侧壁、底部与环境发生热交换。',
-          cup(116, 37, 128, 61) +
-            b(110, 31, 140, 7, gray, ink, 1) +
-            b(160, 5, 9, 75, white, ink, 3) +
-            l(164.5, 51, 164.5, 77, rust, 3) +
-            o(164.5, 79, 6, rust, ink) +
-            t(190, 21, 'ΔT', ink, 14) +
-            arrow(106, 67, 51, 67, rust) +
-            arrow(254, 67, 309, 67, rust) +
-            arrow(180, 104, 180, 125, rust) +
-            t(61, 44, '环境', gray) +
-            t(299, 44, '环境', gray),
-          134
-        )
-  A['C10-1'] = (i) =>
-    i
-      ? compare(
-          '三个等体积水样在相同温度下处理。',
-          ['组别', 'pH', '纳米铁'],
-          [
-            ['甲', '5', '2 mg'],
-            ['乙', '5', '8 mg'],
-            ['丙', '7', '2 mg'],
-          ]
-        )
-      : pic(
-          '相同表面积的锌粒分别放入浓度不同的盐酸中。',
-          rep(2, (k) =>
-            g(
-              99 + k * 162,
-              0,
-              cup(-54, 11, 108, 76, 0.86) +
-                rep(4, (m) => b(-43 + m * 22, 74, 18, 10, gray, ink, 3)) +
-                rep(
-                  k ? 4 : 8,
-                  (j) =>
-                    o(-38 + (j % 4) * 25, 35 + Math.floor(j / 4) * 23, 7, white, teal, 1.3) +
-                    t(-38 + (j % 4) * 25, 39 + Math.floor(j / 4) * 23, '+', teal, 12)
-                ) +
-                t(0, 111, k ? '0.50 mol/L' : '1.0 mol/L', ink, 15)
-            )
-          ),
-          124
-        )
-  A['C10-2'] = (i) =>
-    pic(
-      i ? '丙烷减少和硫化氢增加的两条线交于一点。' : '氢气减少和碘化氢增加的两条线交于一点。',
-      arrow(42, 108, 309, 108, gray) +
-        arrow(42, 108, 42, 7, gray) +
-        t(33, 20, 'n', gray, 15) +
-        t(290, 129, '反应进度', gray, 13) +
-        (i
-          ? l(42, 20, 282, 108, teal, 2.3) +
-            l(42, 108, 282, 108 - 88 / 3, rust, 2.3) +
-            t(101, 25, 'C₃H₈', teal, 16) +
-            t(285, 69, 'H₂S', rust, 16) +
-            o(222, 86, 4, ink)
-          : l(42, 18, 298, 108, teal, 2.3) +
-            l(42, 108, 177, 13.08, rust, 2.3) +
-            t(78, 18, 'H₂', teal, 16) +
-            t(201, 24, 'HI', rust, 16) +
-            o(42 + 256 / 3, 48, 4, ink)) +
-        t(i ? 218 : 162, i ? 61 : 49, '交点', ink, 13),
-      139
-    )
-  A['C10-3'] = (i) =>
-    pic(
-      i ? '恒温恒容下，原气体粒子数不变，加入氩气。' : '恒温条件下活塞移动，反应器缩小为原体积的一半。',
-      rep(2, (k) =>
-        g(
-          74 + k * 212,
-          0,
-          b(-54, 17, 108, 76, white, ink, 2) +
-            b(-53, 18, 106, 5, gray, ink, 1) +
-            (k && !i ? b(-53, 18, 106, 37, pale, gray, 1) + l(-53, 55, 53, 55, ink, 3) : '') +
-            rep(6, (j) =>
-              o(
-                -30 + (j % 3) * 30,
-                k && !i ? 65 + 17 * Math.floor(j / 3) : 43 + 28 * Math.floor(j / 3),
-                6,
-                j % 2 ? warm : sky,
-                j % 2 ? rust : blue
-              )
-            ) +
-            (k && i ? rep(4, (j) => o(-17 + (j % 2) * 32, 34 + 27 * Math.floor(j / 2), 5, pale, teal)) : '')
-        )
-      ) +
-        arrow(141, 58, 219, 58, gray) +
-        t(180, 41, i ? '加 Ar' : '压缩', i ? teal : rust) +
-        t(75, 117, 'V', teal, 16) +
-        t(288, 117, i ? 'V' : 'V/2', rust, 16),
-      130
-    )
-  A['C10-4'] = (i) =>
-    pic(
-      i ? '四氧化二氮解离吸热，增加温度。' : '合成氨放热，增加温度。',
-      b(25, 29, 310, 75, sky, blue, 6) +
-        t(180, 56, i ? 'N₂O₄(g)  ⇌  2NO₂(g)' : 'N₂(g) ＋ 3H₂(g)  ⇌  2NH₃(g)', ink, 16) +
-        lab(117, 83, i ? '正向吸热' : '正向放热', 108, true) +
-        t(238, 88, i ? '定容升温' : '恒压升温', teal) +
-        rep(4, (j) => arrow(107 + j * 49, 6, 107 + j * 49, 22, rust, 1.5)),
-      124
-    )
-})()
-;(() => {
-  const {
-    ink,
-    teal,
-    gold,
-    rust,
-    gray,
-    pale,
-    warm,
-    blue,
-    sky,
-    white,
-    t,
-    p,
-    l,
-    b,
-    o,
-    ellipse,
-    rep,
-    g,
-    arrow,
-    dim,
-    lab,
-    graph,
-    pic,
-    grid,
-    wave,
-    cup,
-    drop,
-    split,
-    particle,
-    compare,
-    flow,
-  } = plateKit
-  const A = comparisonArt
-  const { pipet, add, atom, tube } = twinChem
-  A['C11-1'] = (i) =>
-    i
-      ? add('强酸将二元弱酸溶液的 pH 调到三。', '加入盐酸', 'H₂A 溶液', 'pH 调至 3')
-      : pic(
-          '将乙酸溶液用水稀释至原体积的十倍。',
-          cup(37, 33, 76, 59, 0.3) +
-            cup(234, 9, 94, 83, 0.83) +
-            arrow(129, 59, 218, 59, gray) +
-            t(173, 36, '只加水', teal) +
-            t(75, 115, 'V　乙酸', teal) +
-            t(281, 115, '10V', rust, 16),
-          129
-        )
-  A['C11-2'] = (i) =>
-    pic(
-      i ? '醋酸钠溶于水，钠离子和乙酸根分散在溶液中。' : '氯化铵溶于水，铵根和氯离子分散在溶液中。',
-      cup(56, 14, 248, 90, 0.8) +
-        lab(116, 63, i ? 'Na⁺' : 'NH₄⁺', 74, true, 16) +
-        t(181, 68, 'H₂O', blue, 14) +
-        lab(251, 63, i ? 'CH₃COO⁻' : 'Cl⁻', 91, false, 16),
-      121
-    )
-  A['C11-3'] = (i) =>
-    i
-      ? pic(
-          '把钠离子和氢离子的正电荷相加，负电荷一边列出了氯离子和次氯酸根，还少一项。',
-          rep(2, (k) => lab(74, 39 + 50 * k, ['Na⁺', 'H⁺'][k], 92, true, 16)) +
-            rep(3, (k) => lab(285, 26 + 38 * k, ['Cl⁻', 'ClO⁻', '？'][k], 92, false, 16)) +
-            p('M138 26h6v76h-6m81 0h-6V26h6', gray, 1.6) +
-            t(179, 70, '＝', ink, 21),
-          132
-        )
-      : pic(
-          '含磷微粒的四种形式，逐次失去质子。',
-          rep(4, (k) =>
-            g(
-              48 + k * 88,
-              0,
-              b(-37, 12, 74, 94, k % 2 ? warm : pale, 'none', 7) +
-                t(0, 44, ['H₃PO₄', 'H₂PO₄⁻', 'HPO₄²⁻', 'PO₄³⁻'][k], ink, 15) +
-                atom(0, 78, 'P', 15, teal)
-            )
-          ),
-          121
-        )
-  A['C11-4'] = (i) =>
-    i
-      ? pic(
-          '在 pH 为六时，弱碱占百分之八十八，共轭酸占百分之十二。',
-          b(32, 48, 296, 35, warm, 'none', 2) +
-            b(32, 48, 260.48, 35, pale, teal, 2) +
-            t(141, 72, 'B　88%', teal, 17) +
-            t(280, 27, 'BH⁺　12%', rust) +
-            l(310, 34, 310, 48, rust, 1.6) +
-            t(180, 111, 'pH＝6', ink, 15),
-          123
-        )
-      : pic(
-          'NaOH 已滴入理论中和体积的一半，此时溶液仍呈酸性。',
-          b(43, 48, 274, 18, sky, blue, 2) +
-            b(43, 48, 137, 18, pale, teal, 1) +
-            rep(3, (k) => l(43 + k * 137, 43, 43 + k * 137, 71, k === 1 ? rust : gray, k === 1 ? 2 : 1)) +
-            t(180, 28, 'pH＜7', rust, 16) +
-            t(43, 94, '开始') +
-            t(180, 94, '一半', rust) +
-            t(317, 94, '当量点'),
-          119
-        )
-  A['C11-5'] = (i) =>
-    i
-      ? pic(
-          'pH 轴上标出铁除净与铜开始沉淀的两个界点。',
-          arrow(25, 68, 332, 68, ink) +
-            t(338, 56, 'pH', ink) +
-            rep(
-              2,
-              (k) =>
-                l(103 + k * 143, 35, 103 + k * 143, 80, k ? rust : teal, 2, '4 3') +
-                t(103 + k * 143, 101, k ? '4.2' : '3.2', k ? rust : teal, 16) +
-                t(103 + k * 143, 24, k ? '铜开始沉淀' : '铁已除净', k ? rust : teal)
-            ),
-          121
-        )
-      : pic(
-          '氟化物开始沉淀时，二价金属离子和氟离子按一比二结合。',
-          atom(51, 57, 'M²⁺', 24, rust, warm) +
-            t(92, 64, '＋', ink, 18) +
-            rep(2, (k) => atom(135, 33 + k * 49, 'F⁻', 18, blue, sky)) +
-            arrow(172, 58, 230, 58, gray) +
-            t(201, 40, '临界值', gray, 13) +
-            lab(288, 57, 'MF₂ ↓', 92, false, 17),
-          118
-        )
-})()
-;(() => {
-  const {
-    ink,
-    teal,
-    gold,
-    rust,
-    gray,
-    pale,
-    warm,
-    blue,
-    sky,
-    white,
-    t,
-    p,
-    l,
-    b,
-    o,
-    ellipse,
-    rep,
-    g,
-    arrow,
-    dim,
-    lab,
-    graph,
-    pic,
-    grid,
-    wave,
-    cup,
-    drop,
-    split,
-    particle,
-    compare,
-    flow,
-  } = plateKit
-  const A = comparisonArt
-  const { atom, oxid, quantity } = twinChem
-  A['C12-1'] = (i) =>
-    i
-      ? pic(
-          '银电极表面的氯化银不断积累，氯离子从溶液进入固体。',
-          cup(34, 20, 176, 82, 0.78) +
-            b(67, 7, 23, 84, gray, ink, 1) +
-            b(91, 43, 14, 48, white, ink, 2) +
-            t(79, 30, 'Ag', white, 13) +
-            rep(
-              2,
-              (k) =>
-                atom(171, 54 + k * 30, 'Cl⁻', 13, blue, white) +
-                arrow(151, 54 + k * 30, 110, 54 + k * 30, teal)
-            ) +
-            p('M99 78v32h131', gray, 1.3) +
-            t(242, 114, 'AgCl 层', ink, 14, 'start') +
-            t(278, 51, '质量变化？', rust),
-          129
-        )
-      : pic(
-          '正极含锰物质由二氧化锰变成三氧化二锰。比较同样多的锰原子。',
-          lab(77, 29, '2MnO₂', 105) +
-            arrow(145, 59, 217, 59, gray) +
-            lab(285, 29, 'Mn₂O₃', 105, true) +
-            rep(2, (k) => rep(2, (j) => atom(52 + j * 49 + k * 208, 72, 'Mn', 16, k ? rust : teal))) +
-            t(180, 112, '以相同数量的 Mn 为基准', gray, 13),
-          122
-        )
-  A['C12-2'] = (i) =>
-    i
-      ? pic(
-          '全铁电池两侧在放电时都生成亚铁离子。现在反向充电。',
-          lab(78, 22, '左侧　Fe', 115) +
-            lab(282, 22, '右侧　Fe³⁺', 115, true) +
-            rep(
-              2,
-              (k) => arrow(78 + 204 * k, 42, 78 + 204 * k, 81, teal) + t(78 + 204 * k, 107, 'Fe²⁺', ink, 17)
-            ) +
-            t(180, 58, '图示放电', teal) +
-            t(180, 86, '反向充电 ？', rust),
-          122
-        )
-      : pic(
-          '充电时，磷酸铁锂脱出锂离子，形成磷酸铁。',
-          lab(67, 53, 'LiFePO₄', 112, false, 16) +
-            arrow(132, 53, 222, 53, gray) +
-            t(176, 35, '充电', teal) +
-            lab(286, 53, 'FePO₄', 112, true, 16) +
-            arrow(137, 65, 166, 87, blue) +
-            atom(191, 96, 'Li⁺', 17, blue, sky) +
-            t(276, 99, '电源哪一极？', rust),
-          123
-        )
-  A['C12-3'] = (i) =>
-    i
-      ? compare(
-          '还原二氧化碳时两种产物对应的电子份额。',
-          ['产物', '电流效率', '每摩尔耗 e⁻'],
-          [
-            ['C₂H₄', '24%', '12 mol'],
-            ['HCOO⁻', '8%', '2 mol'],
-          ]
-        )
-      : oxid(
-          '硝酸根被还原成氨，电子总量零点八摩尔。',
-          'NO₃⁻',
-          'NH₃',
-          '阴极',
-          '＋5 价',
-          '−3 价',
-          '0.80 mol e⁻'
-        )
-  A['C12-4'] = (i) =>
-    pic(
-      i ? '钢桩和铜片在海水中连接。' : '钢壳和锌块在海水中连接。',
-      b(20, 50, 320, 61, sky, 'none', 4) +
-        wave(20, 50, 320, 32, 3, blue) +
-        p('M95 35V18H265V35', ink) +
-        lab(180, 19, 'e⁻ 方向 ？', 105, true) +
-        b(68, 31, 54, 70, gray, ink, 1) +
-        b(238, 31, 54, 70, i ? '#b45536' : pale, ink, 1) +
-        t(95, 73, i ? '钢桩' : '钢壳', white, 15) +
-        t(265, 73, i ? 'Cu' : 'Zn', i ? white : ink, 16) +
-        t(180, 91, '海水', blue),
-      125
-    )
-})()
-;(() => {
-  const {
-    ink,
-    teal,
-    gold,
-    rust,
-    gray,
-    pale,
-    warm,
-    blue,
-    sky,
-    white,
-    t,
-    p,
-    l,
-    b,
-    o,
-    ellipse,
-    rep,
-    g,
-    arrow,
-    dim,
-    lab,
-    graph,
-    pic,
-    grid,
-    wave,
-    cup,
-    drop,
-    split,
-    particle,
-    compare,
-    flow,
-  } = plateKit
-  const A = comparisonArt
-  const { atom, ring } = twinChem
-  const orbit = (x, y, number, count = -1, step = 24) =>
-    rep(number, (k) =>
-      g(
-        x + step * k,
-        y,
-        b(0, 0, step - 1, 26, white, gray, 1) +
-          (count >= 0 && k < count ? arrow(7, 21, 7, 5, teal, 1.4) : '') +
-          (count >= 0 && number + k < count ? arrow(step - 8, 5, step - 8, 21, rust, 1.4) : '') +
-          (count < 0 ? t((step - 1) / 2, 18, '?', gray) : '')
+  }
+  const ion = (x, y, text, c = teal, z = 16) => label(x, y + 5, text, c, z)
+  const react = (x, y, u, msg = '', c = teal) =>
+    ray(x, y, u, y, c) + (msg ? label((x + u) / 2, y - 10, msg, c, 14) : '')
+  const equilibrium = (x, y, u, c = teal) =>
+    arrow(x, y - 3, u, y - 3, c, 1.9, 7) + arrow(u, y + 3, x, y + 3, c, 1.9, 7)
+  function gridSalt(x, y, n, m, a = 22, c = 'iris', d = 'jade', size = 8) {
+    return rep(n * m, (i) =>
+      bead(
+        x + (i % n) * a,
+        y + Math.floor(i / n) * a,
+        ((i % n) + Math.floor(i / n)) % 2 ? size : size * 0.77,
+        ((i % n) + Math.floor(i / n)) % 2 ? c : d
       )
     )
-  A['C13-1'] = (i) =>
-    pic(
-      i
-        ? '电子排布图中五个三 d 轨道有六个电子，四 s 轨道有两个电子，失去两个电子后的排布待求。'
-        : '氩内层十八个电子，外面还有八个电子待分配。',
-      t(51, 69, '[Ar]', ink, 17) +
-        orbit(88, 48, 5, i ? 6 : -1, 31) +
-        orbit(277, 48, 1, i ? 2 : -1, 31) +
-        t(166, 35, '3d', teal, 16) +
-        t(292, 35, '4s', rust, 16) +
-        t(180, 107, i ? 'Fe　→　Fe²⁺ ＋ 2e⁻' : 'Fe　核外共 26 个电子', ink, 15),
-      123
-    )
-  A['C13-2'] = (i) =>
-    pic(
-      i ? '镁和铝具有相同的满三 s 亚层，铝多一个三 p 电子。' : '氧和氟的二 p 轨道分别有四、五个电子。',
-      t(119, 23, i ? '3s' : '2s', gray, 15) +
-        t(231, 23, i ? '3p' : '2p', gray, 15) +
-        rep(
-          2,
-          (k) =>
-            t(57, 54 + k * 44, (i ? ['Mg', 'Al'] : ['O', 'F'])[k], ink, 16) +
-            orbit(104, 35 + k * 44, 1, 2, 31) +
-            orbit(186, 35 + k * 44, 3, i ? k : 4 + k, 31)
-        ),
-      119
-    )
-  A['C14-1'] = (i) =>
-    pic(
-      i ? '水分子中一个氧与两个氢成键，氧上还有两对孤电子。' : '二氧化硫中硫有两个成键方向和一对孤电子。',
-      g(
-        180,
-        52,
-        p(i ? 'M-55 42L0 0L55 42' : 'M-65 38L0 0L65 38', teal, 2.6) +
-          atom(0, 0, i ? 'O' : 'S', 19, rust, warm) +
-          rep(2, (k) => atom((i ? 55 : 65) * (k ? 1 : -1), i ? 42 : 38, i ? 'H' : 'O', 16, teal, pale)) +
-          rep(i ? 2 : 1, (k) =>
-            g(
-              i ? -24 + 48 * k : 0,
-              i ? -27 : -31,
-              o(-4, 0, 2.4, blue, blue) + o(4, 0, 2.4, blue, blue),
-              i ? (k ? 40 : -40) : 0
-            )
-          )
-      ) +
-        t(65, 28, '孤电子对', blue, 13) +
-        l(101, 24, i ? 141 : 164, 22, blue, 1, '3 3') +
-        t(300, 28, '成键方向', teal, 13) +
-        l(277, 37, 227, 71, teal, 1, '3 3'),
-      125
-    )
-  A['C14-2'] = (i) =>
-    i
-      ? pic(
-          '氮原子连接两个相同的乙基，展示其中亚甲基和甲基。',
-          ring(62, 59, 30) +
-            l(92, 59, 120, 59) +
-            t(132, 65, 'N', ink, 18) +
-            rep(
-              2,
-              (k) =>
-                l(142, 56 + k * 7, 183, 28 + 64 * k) +
-                t(208, 33 + 64 * k, 'CH₂', teal, 17) +
-                l(229, 28 + 64 * k, 259, 28 + 64 * k) +
-                t(284, 33 + 64 * k, 'CH₃', rust, 17)
-            ),
-          120
-        )
-      : pic(
-          '苯丙氨酸甲酯的连接示意，橙色碳原子与四个基团相连，不表示立体构型。',
-          ring(57, 61, 29) +
-            l(86, 61, 100, 61) +
-            t(123, 67, 'CH₂', teal, 17) +
-            l(144, 61, 169, 61) +
-            atom(184, 61, 'C', 15, rust, warm) +
-            p('M184 24v22m0 30v19M199 61h25') +
-            t(184, 19, 'NH₂', ink, 16) +
-            t(184, 113, 'H', ink, 16) +
-            t(277, 67, 'COOCH₃', teal, 17),
-          124
-        )
-  A['C14-3'] = (i) =>
-    i
-      ? pic(
-          '氯化氢与碘化氢分子，示意碘原子的电子云范围较大。',
-          rep(2, (k) =>
-            g(
-              75 + k * 161,
-              54,
-              ellipse(20, 0, k ? 74 : 52, k ? 42 : 32, k ? warm : pale, k ? rust : teal) +
-                l(-15, 0, 40, 0, ink, 2.2) +
-                atom(-15, 0, 'H', 11) +
-                atom(k ? 47 : 37, 0, k ? 'I' : 'Cl', k ? 27 : 18, k ? rust : teal) +
-                t(20, 61, k ? 'HI' : 'HCl', ink, 15)
-            )
-          ),
-          127
-        )
-      : pic(
-          '左边两个水分子，右边两个硫化氢分子。比较分子间的相互作用。',
-          rep(2, (k) =>
-            g(
-              k * 174 + 61,
-              58,
-              rep(2, (j) =>
-                g(
-                  j * 74,
-                  0,
-                  p(k ? 'M-1 27L0 0L27 0' : 'M-7 26L0 0L27 0', ink, 2) +
-                    atom(0, 0, k ? 'S' : 'O', 14, k ? rust : blue, k ? warm : sky) +
-                    atom(k ? -1 : -7, k ? 27 : 26, 'H', 10) +
-                    atom(27, 0, 'H', 10)
-                )
-              ) +
-                l(39, 0, 57, 0, gray, 1.5, '2 4') +
-                t(48, -16, '？', rust) +
-                t(40, 54, k ? 'H₂S' : 'H₂O', ink, 15)
-            )
-          ) + l(188, 13, 188, 112, gray, 1, '3 4'),
-          125
-        )
-  A['C15-1'] = (i) =>
-    i
-      ? pic(
-          '石墨的两片六元环网络，层间作用较弱。',
-          rep(2, (k) =>
-            g(
-              29 + k * 12,
-              18 + 52 * k,
-              rep(5, (j) => ring(31 + j * 27, 8 + (j % 2) * 15.59, 18, false, k ? teal : ink)) +
-                t(243, 24, k ? '下层碳网' : '上层碳网', k ? teal : ink)
-            )
-          ) + arrow(225, 59, 304, 59, rust),
-          127
-        )
-      : pic(
-          '金刚石局部，中心碳向四个相邻碳成键。',
-          g(
-            120,
-            63,
-            p('M-43 -24L0 0L45 -16M0 0L-52 33') +
-              p('M0 0L34 26L25 34Z', teal, 1.4, teal) +
-              rep(4, (k) => atom([-43, 45, -52, 32][k], [-24, -16, 33, 34][k], 'C', 13)) +
-              atom(0, 0, 'C', 14, teal, pale)
-          ) +
-            t(258, 55, '四个邻碳', ink, 16) +
-            t(258, 88, '三维网络', teal),
-          125
-        )
+  }
+  const dropTest = (x, y, liquid = 'water', drop = 'water', inside = '', w = 42, h = 69) =>
+    tube(x, y, liquid, h, w, 0.62, inside) + pipette(x, y - h - 12, drop, 0.82)
+  const focusBox = (x, y, w, h, c = brick) => p(`M${x} ${y}h${w}v${h}h${-w}Z`, c, 1.8, 'none', '5 3')
+  const stem = (x, y, name, c = ink) => label(x, y, name, c, 16)
+  return {
+    ...duetInk,
+    darkSlate,
+    pipette,
+    powder,
+    heat,
+    weigh,
+    port,
+    atom,
+    balls,
+    bottle,
+    cloudy,
+    ion,
+    react,
+    gridSalt,
+    dropTest,
+    equilibrium,
+    focusBox,
+    stem,
+    whiteSalt,
+  }
 })()
 ;(() => {
   const {
     ink,
-    teal,
-    gold,
-    rust,
+    edge,
     gray,
-    pale,
-    warm,
-    blue,
-    sky,
+    light,
+    ivory,
     white,
-    t,
+    teal,
+    mint,
+    ice,
+    blue,
+    sea,
+    brick,
+    orange,
+    sun,
+    plum,
+    pal,
+    rep,
     p,
     l,
-    b,
-    o,
-    ellipse,
-    rep,
     g,
+    f,
+    crisp,
+    tint,
+    r,
+    dot,
+    t,
+    label,
+    chip,
+    dash,
     arrow,
-    dim,
-    lab,
-    graph,
-    pic,
-    grid,
-    wave,
-    cup,
-    drop,
+    curve,
+    xy,
+    panel,
+    shelf,
     split,
-    particle,
-    compare,
-    flow,
-  } = plateKit
-  const A = comparisonArt
-  const { atom } = twinChem
-  function cell(extra, vertices = false, r = 5) {
-    const xy = ([x, y, z]) => [47 + 84 * x + 23 * y, 122 - 23 * y - 84 * z]
-    const vertices3D = Array.from({ length: 8 }, (_, k) => [k % 2, (k >> 1) % 2, k >> 2])
-    const pt = (coords, f = sky, c = blue, radius = r) => o(...xy(coords), radius, f, c, 1.6)
-    const edge = (v, w, c = gray, s = 1.35, dash = 'none') => l(...xy(v), ...xy(w), c, s, dash)
-    return (
-      vertices3D
-        .map((v) =>
-          rep(3, (d) => {
-            let w = v.slice()
-            w[d] = 1
-            const back = (v[1] || d === 1) && !v[2] && !v[0]
-            return v[d] ? '' : edge(v, w, gray, 1.4, back ? '3 3' : 'none')
-          })
-        )
-        .join('') +
-      extra(pt, edge) +
-      (vertices ? vertices3D.map((v) => pt(v)).join('') : '')
+    link,
+    galv,
+    lamp,
+    vessel,
+    tube,
+    conical,
+    volumetric,
+    bubbles,
+    sediment,
+    droplet,
+    bench,
+    strip,
+    polygon,
+    skeleton,
+    bond,
+    shells,
+    scene,
+    duet,
+    bead,
+    mark,
+    span,
+    rise,
+    start,
+    end,
+    ray,
+    ringAt,
+    point,
+    cross,
+    pipette,
+    powder,
+    heat,
+    weigh,
+    port,
+    atom,
+    balls,
+    bottle,
+    cloudy,
+    ion,
+    react,
+    gridSalt,
+    dropTest,
+    equilibrium,
+    focusBox,
+    whiteSalt,
+  } = duetChem
+
+  duet(
+    'C01-1',
+    '雾中的光和受热的竹材',
+    '把观察到的现象和检测出的物质分开记录。两次观察分别提供了什么证据？',
+    scene(
+      '从光束侧面观察由小水滴组成的雾，雾中出现一条亮路。',
+      '观察者的视线与光束方向不同。注意能使眼睛看到这条亮路的光。',
+      '沿途的小水滴使一部分光偏离原方向。到达眼睛的光来自不同水滴。',
+      '亮路能证明光发生了散射。仅凭光路不能说明有新物质生成。',
+      (s) =>
+        r(0, 0, 360, 174, '#163949') +
+        tint(0.22, f('M46 65L348 47V104L46 82Z', '#baf9de')) +
+        rep(58, (i) => {
+          const x = 55 + ((i * 107) % 290),
+            y = 16 + ((i * 47) % 105)
+          // 给最后一层的散射光标记留出净空，切换时保持雾滴不动。
+          if (x > 236 && x < 298 && y > 103) return ''
+          return dot(x, y, (i % 3) + 1, i % 4 ? '#548795' : '#80c3bc')
+        }) +
+        panel(8, 58, 38, 29, 'slate') +
+        panel(39, 54, 12, 37, 'ochre') +
+        r(50, 66, 291, 13, '#f8da74') +
+        r(49, 70, 292, 4, '#fffbd8') +
+        rep(3, (i) => bead(113 + 67 * i, 72, 5, 'azure')) +
+        p('M156 146Q180 123 204 146Q180 169 156 146Z', ice, 2, ivory) +
+        dot(180, 145, 8, blue) +
+        dot(180, 144, 4, ink) +
+        dot(177, 141, 2, white) +
+        (s
+          ? arrow(69, 40, 138, 40, sun, 2, 8) + t(105, 29, '入射方向', sun) + t(245, 151, '侧面观察', ice)
+          : '') +
+        (s > 1 ? rep(3, (i) => ray(113 + 67 * i, 80, 178 + i * 2, 133, mint)) : '') +
+        (s === 3 ? t(267, 123, '散射光', mint, 16) + arrow(235, 117, 219, 101, mint, 1.6, 6) : '')
+    ),
+    scene(
+      '隔绝空气加热竹材，检测产物里有小分子气体和焦油。',
+      '分别记录原料成分和产物成分。仅对比颜色或尺寸够用吗？',
+      '把气体和焦油与加热前的原料比对，两者在原料中都没有检出。',
+      '出现原来不存在的物质，是判定化学变化的证据。',
+      (s) =>
+        rep(3, (i) =>
+          g(
+            39 + i * 16,
+            96 - (i % 2) * 9,
+            panel(-6, -43, 12, 47, 'jade') + rep(3, (j) => r(-7, -37 + j * 16, 14, 3, '#609354')),
+            i * 4 - 10
+          )
+        ) +
+        label(55, 126, '竹材', teal) +
+        react(86, 78, 157, '隔绝空气') +
+        heat(124, 117, 0.82) +
+        conical(205, 125, '#79523c', 1.05) +
+        panel(192, 41, 26, 13, 'sand') +
+        vessel(306, 123, 58, 63, 0.43, 'water', bubbles(37, 51, 6), false) +
+        port('M206 56V27H295V112') +
+        bench(126, 206, 147) +
+        label(207, 155, '焦油', brick) +
+        label(303, 155, '气体', blue) +
+        (s ? focusBox(20, 31, 70, 76, teal) + label(51, 23, '加热前', edge) : '') +
+        (s > 1
+          ? p('M256 54L218 96M267 54L299 84', brick, 1.6, 'none', '4 3') + label(263, 50, '原料中无', brick)
+          : '') +
+        (s === 3 ? mark(204, 109, 19) + mark(306, 89, 22) : '')
     )
-  }
-  const mid = [0.5, 0.5, 0.5]
-  A['C15-2'] = (i) =>
-    pic(
-      i ? '硅原子在顶点与体心，钒原子只在面上，每面两个。' : '顶点与体心的镁离子，图中略去其他粒子。',
-      cell(
-        (dot) =>
-          (i
-            ? rep(3, (k) =>
-                rep(2, (a) =>
-                  rep(2, (m) => {
-                    const v = mid.slice()
-                    v[k] = a
-                    v[(k + 1) % 3] = 0.25 + 0.5 * m
-                    return dot(v, warm, rust, 4)
-                  })
-                )
+  )
+  duet(
+    'C01-2',
+    '两种酸与碳酸盐固体',
+    '圈出两幅图里未溶的固体。滴入的两种酸在水中主要以什么形式存在？',
+    scene(
+      '把食醋滴到含碳酸钙的水垢上。',
+      '沿着水垢与液体接触的表面看，分别确认碳酸钙的状态和酸的种类。',
+      '难溶固体与弱电解质都保留化学式。每个碳酸根需要两个质子。',
+      '反应物写 CaCO₃ + 2CH₃COOH。产物中的可溶乙酸钙要写成离子。',
+      (s) =>
+        vessel(
+          78,
+          133,
+          111,
+          72,
+          0.56,
+          'water',
+          sediment(4, 69, 103, 17, '#f7f5e9') + bubbles(43, 51, 5) + bubbles(64, 56, 5)
+        ) +
+        bench(133, 136, 10) +
+        pipette(78, 48, 'acid', 0.78) +
+        label(185, 28, '食醋', teal, 15) +
+        dash(95, 37, 160, 25) +
+        label(79, 164, '水垢', edge) +
+        (s
+          ? start(165, 67, s > 1 ? '弱酸保留分子' : 'CH₃COOH 溶液', teal) +
+            start(165, 111, s > 1 ? '固体保留化学式' : 'CaCO₃ 固体', edge) +
+            dash(118, 120, 159, 107) +
+            dash(89, 52, 159, 63)
+          : '') +
+        (s > 1 ? focusBox(155, 48, 115, 26, teal) + focusBox(155, 92, 132, 26, edge) : '') +
+        (s === 3
+          ? p('M276 61H313V127M293 105H313', brick, 1.6) +
+            ray(313, 115, 313, 134, brick) +
+            label(248, 153, 'CaCO₃ + 2CH₃COOH', brick, 16)
+          : '')
+    ),
+    scene(
+      '向含有碳酸银沉淀的试管中加入足量稀硝酸。',
+      '管底是难溶的碳酸银。滴入的硝酸在水中主要以哪种形式存在？',
+      '硝酸完全电离，硝酸根在两侧相同。碳酸银沉淀保留化学式。',
+      '反应物写 Ag₂CO₃ + 2H⁺，生成 2Ag⁺、CO₂ 和 H₂O。两侧总电荷都是 +2。',
+      (s) =>
+        dropTest(
+          65,
+          150,
+          'water',
+          'acid',
+          sediment(-14, -6, 28, 13, '#f5db95', '#bc9746') + bubbles(2, -26, 4),
+          53,
+          81
+        ) +
+        start(103, 35, '稀 HNO₃', teal, 16) +
+        dash(83, 47, 100, 34) +
+        start(101, 145, 'Ag₂CO₃', edge, 15) +
+        (s === 1
+          ? dash(89, 96, 184, 71, teal) +
+            start(192, 76, '酸在水中的形态？', teal, 15) +
+            focusBox(98, 124, 70, 31, gray)
+          : '') +
+        (s > 1
+          ? ion(174, 75, 'H⁺', brick, 17) +
+            ion(279, 75, 'NO₃⁻', blue, 17) +
+            dash(86, 95, 156, 79) +
+            dash(194, 75, 245, 75)
+          : '') +
+        (s > 1 ? focusBox(247, 60, 64, 31, gray) + label(277, 111, '两侧相同', gray) : '') +
+        (s === 3 ? ray(174, 95, 174, 136, brick) + label(262, 148, 'Ag₂CO₃ + 2H⁺', brick, 16) : '')
+    )
+  )
+
+  duet(
+    'C01-3',
+    '卤离子进入两种不同的溶液',
+    '在每组反应物里找出可能交换电子的两种微粒。它们得失电子的能力如何比较？',
+    scene(
+      '常温下，向氯化钠溶液滴入少量溴水。',
+      '比较溴单质与氯离子。若发生置换，产物须包含氯单质。',
+      '同族向下，卤素单质的氧化性减弱。氯气在溴的上方。',
+      '自发置换的方向是 Cl₂ 氧化 Br⁻。Br₂ 不能把 Cl⁻ 大量氧化成 Cl₂。',
+      (s) =>
+        pipette(63, 53, '#e89846', 0.87) +
+        vessel(64, 133, 82, 64, 0.64, 'water') +
+        bench(134, 102, 13) +
+        start(91, 34, '溴水', brick, 15) +
+        label(65, 161, 'NaCl 溶液', teal) +
+        (s
+          ? balls(
+              [
+                [184, 38, 'Br', 15],
+                [224, 38, 'Br', 15],
+              ],
+              [[0, 1]]
+            ) +
+            ion(206, 112, 'Cl⁻', teal, 18) +
+            dash(105, 108, 188, 111)
+          : '') +
+        (s > 1
+          ? ray(267, 122, 267, 31, edge) +
+            label(304, 51, 'Cl₂', teal, 17) +
+            label(304, 111, 'Br₂', brick, 17) +
+            label(300, 22, '氧化性', edge)
+          : '') +
+        (s === 3 ? cross(206, 77, 8) + label(217, 153, '不能大量置换', brick) : '')
+    ),
+    scene(
+      '向含三价铁离子的溶液中加入碘化钾溶液。',
+      '先写出混合前两份溶液中的离子。哪些元素的化合价可能改变？',
+      '一个碘离子可交出一个电子。两个碘离子生成一个碘分子，两份 Fe³⁺ 各得一个电子。',
+      '2Fe³⁺ + 2I⁻ → 2Fe²⁺ + I₂。没有出现沉淀也可能发生氧化还原。',
+      (s) =>
+        s < 2
+          ? dropTest(87, 146, 'ferric', 'water', '', 52, 78) +
+            start(128, 40, 'KI 溶液', edge) +
+            start(128, 126, '含 Fe³⁺', brick) +
+            (s
+              ? ion(265, 43, 'K⁺', gray, 16) +
+                ion(307, 43, 'I⁻', plum, 18) +
+                ion(285, 126, 'Fe³⁺', brick, 18) +
+                focusBox(242, 23, 90, 40, plum) +
+                focusBox(254, 105, 62, 40, brick)
+              : '')
+          : rep(2, (i) => {
+              const y = 45 + 75 * i
+              return (
+                ion(38, y, 'I⁻', plum, 18) +
+                ray(63, y, 129, y, plum) +
+                bead(94, y, 5, 'azure') +
+                label(94, y - 14, 'e⁻', blue, 15) +
+                ion(159, y, 'Fe³⁺', brick, 17) +
+                (s === 3 ? ion(316, y, 'Fe²⁺', teal, 17) : '')
               )
-            : '') + dot(mid),
-        true
-      ) +
-        o(195, 40, 5, sky, blue) +
-        t(252, 45, i ? 'Si　顶点、体心' : 'Mg²⁺', blue) +
-        (i ? o(195, 86, 5, warm, rust) + t(254, 91, 'V　各面 2 个', rust) : t(257, 89, '只标出镁离子', gray)),
-      138
+            }) +
+            (s === 3
+              ? react(190, 81, 222) +
+                balls(
+                  [
+                    [253, 62, 'I', 15],
+                    [253, 100, 'I', 15],
+                  ],
+                  [[0, 1]]
+                ) +
+                label(253, 142, 'I₂', plum, 17)
+              : label(262, 86, '各得 1 e⁻', teal, 16))
     )
-  A['C15-3'] = (i) =>
-    i
-      ? pic(
-          '菱形底面的两条边相等，夹角一百二十度，高与底面垂直。',
-          p('M30 53H132L182 15H80ZM30 53V117H132V53M132 117L182 79V15L132 53Z', ink, 1.6, sky) +
-            p('M30 117L80 79H182M80 79V15', gray, 1, 'none', '3 4') +
-            p('M113 53Q112 37 143 44', rust, 1.6) +
-            t(115, 33, '120°', rust, 13) +
-            t(79, 134, 'a', teal, 16) +
-            t(167, 117, 'a', teal, 16) +
-            t(17, 90, 'c', ink, 16) +
-            t(274, 52, '底面为菱形', teal, 15) +
-            t(274, 86, '体积 ？', rust, 16),
-          144
-        )
-      : pic(
-          '一个晶胞内有八个钠和四个氦，按元素分类计数。',
-          rep(2, (k) =>
-            g(
-              0,
-              40 + k * 52,
-              t(55, 5, k ? 'He' : 'Na', k ? rust : teal, 16) +
-                rep(k ? 4 : 8, (j) => o(96 + 31 * j, 0, 10, k ? warm : pale, k ? rust : teal))
-            )
-          ) + t(275, 98, '每个晶胞', gray),
-          130
-        )
-  A['C15-4'] = (i) =>
-    pic(
-      i ? '由立方体中心连到上侧后方顶点，边长为零点三倍 a。' : '由立方体左下角连到同一面中心，边长为 a。',
-      cell((dot, line) => {
-        const start = i ? mid : [0, 0, 0],
-          end = i ? [1, 1, 1] : [0.5, 0, 0.5],
-          k = [end[0], start[1], start[2]],
-          m = [end[0], end[1], start[2]]
-        return (
-          line(start, k, teal, 2.1, '4 3') +
-          (i ? line(k, m, teal, 2.1, '4 3') : '') +
-          line(m, end, teal, 2.1, '4 3') +
-          line(start, end, rust, 3) +
-          dot(start, warm, rust) +
-          dot(end, warm, rust)
-        )
-      }) +
-        t(89, 141, i ? '0.30a' : 'a', ink, 16) +
-        lab(261, 41, i ? '中心到顶点' : '顶点到面心', 133) +
-        t(261, 89, '连线长度 ？', rust, 15),
-      151
+  )
+  const sulfur = (x, y) =>
+    balls(
+      [
+        [x, y, 'S', 15],
+        [x - 32, y + 19, 'O', 13],
+        [x + 32, y + 19, 'O', 13],
+      ],
+      [
+        [0, 1, 2],
+        [0, 2, 2],
+      ]
     )
-  A['C15-5'] = (i) =>
-    pic(
-      i
-        ? '硝普钠中的配离子含一个亚硝酰正离子和五个氰根作为配体。'
-        : '中心铂与一分子二胺、一个草酸根和两个羟基配位。',
-      (i ? '' : g(121, 72, p('M-43 -26Q-80 0 -43 26', teal, 3) + p('M43 -26Q80 0 43 26', rust, 3))) +
-        rep(6, (k) => g(121, 72, g(0, 0, l(0, 0, 49, 0, gray, 1.5), 60 * k + (i ? 0 : 30)))) +
-        rep(6, (k) => {
-          const label = i ? (k === 5 ? 'NO⁺' : 'CN⁻') : ['O', 'OH', 'N', 'N', 'OH', 'O'][k]
-          return g(
-            121 + 51 * Math.cos((Math.PI * (k + (i ? 0 : 0.5))) / 3),
-            72 + 51 * Math.sin((Math.PI * (k + (i ? 0 : 0.5))) / 3),
-            i
-              ? lab(0, 0, label, 46, k === 5, 13)
-              : atom(0, 0, label, 14, k >= 4 ? teal : rust, k >= 4 ? pale : warm)
+  duet(
+    'C01-4',
+    '同一份二氧化硫遇到不同反应物',
+    '沿两条反应路线追踪同一个硫原子。反应前后它分别与哪些元素结合？',
+    scene(
+      '一氧化碳和二氧化硫反应，得到二氧化碳和单质硫。',
+      '以 1 mol SO₂ 为基准。对照反应前后硫和碳各自的化合价。',
+      '一个硫从 +4 降到 0，要得到四个电子。一个碳从 +2 升到 +4，给出两个电子。',
+      '把两个 CO 的电子合起来才够，一摩尔 SO₂ 要消耗两摩尔 CO。',
+      (s) =>
+        sulfur(66, 37) +
+        balls(
+          [
+            [50, 119, 'C', 14],
+            [85, 119, 'O', 13],
+          ],
+          [[0, 1, 3]]
+        ) +
+        react(125, 50, 217) +
+        react(125, 119, 217) +
+        atom(271, 49, 'S', 15) +
+        balls(
+          [
+            [232, 119, 'O', 13],
+            [271, 119, 'C', 14],
+            [310, 119, 'O', 13],
+          ],
+          [
+            [0, 1, 2],
+            [1, 2, 2],
+          ]
+        ) +
+        (s
+          ? ringAt(66, 37, 18, teal) +
+            ringAt(271, 49, 18, teal) +
+            ringAt(50, 119, 17, brick) +
+            ringAt(271, 119, 17, brick) +
+            label(67, 86, '1 mol SO₂', edge) +
+            label(67, 155, 'CO', edge) +
+            label(271, 86, '单质硫', edge) +
+            label(271, 155, 'CO₂', edge)
+          : '') +
+        (s > 1
+          ? label(169, 36, '+4 → 0', teal, 16) +
+            label(169, 105, '+2 → +4', brick, 16) +
+            rep(4, (i) => bead(146 + i * 15, 65, 5, 'azure')) +
+            rep(2, (i) => bead(161 + i * 15, 134, 5, 'azure')) +
+            label(125, 69, 'e⁻', blue, 13) +
+            label(125, 138, 'e⁻', blue, 13)
+          : '') +
+        (s === 3
+          ? bead(146, 134, 5, 'azure') + bead(191, 134, 5, 'azure') + label(169, 160, 'CO × 2', brick, 15)
+          : '')
+    ),
+    scene(
+      '酸性高锰酸钾吸收二氧化硫，产物有硫酸根与二价锰离子。',
+      '分别圈出硫和锰的初、末状态。题目按 1 mol SO₂ 计。',
+      '硫从 +4 升到 +6，锰从 +7 降到 +2。蓝点表示一个硫原子失去或一个锰原子得到的电子。',
+      '每摩尔 SO₂ 失去 2 mol 电子。要让得失相等，SO₂ 与 MnO₄⁻ 的反应量之比为 5∶2。',
+      (s) =>
+        conical(62, 140, s === 3 ? '#faedf1' : 'perm', 1.06, bubbles(-6, -9, 4)) +
+        port('M12 38H60V122') +
+        label(42, 23, 'SO₂', edge, 16) +
+        label(66, 162, '酸性溶液', plum) +
+        ion(151, 45, 'SO₂', edge, 17) +
+        ion(299, 45, 'SO₄²⁻', blue, 17) +
+        react(178, 45, 259) +
+        ion(151, 117, 'MnO₄⁻', plum, 16) +
+        ion(299, 117, 'Mn²⁺', plum, 16) +
+        react(190, 117, 262, '', plum) +
+        (s ? focusBox(124, 25, 53, 40, teal) + focusBox(264, 25, 70, 40, teal) : '') +
+        (s > 1
+          ? label(220, 29, '+4 → +6', brick) +
+            label(222, 102, '+7 → +2', teal) +
+            rep(2, (i) => bead(211 + 16 * i, 55, 4.3, 'azure')) +
+            rep(5, (i) => bead(199 + 13 * i, 128, 4.3, 'azure'))
+          : '') +
+        (s === 3 ? label(216, 77, '失去 2 e⁻', brick, 15) + label(225, 153, '5 × 2 = 2 × 5', edge) : '')
+    )
+  )
+  duet(
+    'C02-1',
+    '两种钠盐的溶液和无水固体',
+    '按试管逐一核对原料。加入碱溶液和直接加热固体，分别要观察什么现象？',
+    scene(
+      '分别取碳酸钠与碳酸氢钠溶液，准备加入同一种碱。',
+      '加入足量氢氧化钡，两管都能得到 Ba²⁺ 和 OH⁻。',
+      '右管的 HCO₃⁻ 先与 OH⁻ 反应生成 CO₃²⁻。此时两管都含有碳酸根。',
+      'Ba²⁺ 与 CO₃²⁻ 结合，两个试管都出现白色 BaCO₃ 沉淀。',
+      (s) =>
+        rep(2, (i) => {
+          const x = 60 + 240 * i
+          return (
+            (s ? pipette(x, 53, 'water', 0.82) : '') +
+            tube(
+              x,
+              139,
+              'water',
+              74,
+              45,
+              0.62,
+              s === 3 ? sediment(-15, -6, 30, 16, '#f9faf2', '#aac0bf') + cloudy(-16, -39, 32, 23) : ''
+            ) +
+            label(x, 161, i ? 'NaHCO₃' : 'Na₂CO₃', edge, 15)
           )
         }) +
-        atom(121, 72, i ? 'Fe' : 'Pt', 17) +
-        t(268, 49, i ? '5 CN⁻ ＋ NO⁺' : '二胺　1 个', teal, 14) +
-        t(268, 80, i ? '配离子总电荷' : '草酸根　1 个', ink) +
-        t(268, 111, i ? '−2' : '羟基　2 个', rust, 15),
-      142
+        label(180, 28, 'Ba(OH)₂', teal, 17) +
+        (s ? rep(2, (i) => dash(80 + i * 199, 44, 137 + i * 86, 24)) : label(180, 94, '两份溶液', edge, 16)) +
+        (s ? label(180, 62, 'Ba²⁺ 和 OH⁻', blue, 16) : '') +
+        (s > 1
+          ? ray(275, 95, 242, 95, teal) +
+            label(180, 91, 'HCO₃⁻ + OH⁻', teal) +
+            label(180, 118, '→ CO₃²⁻ + H₂O', teal)
+          : '') +
+        (s === 3 ? label(180, 147, '均有 BaCO₃ ↓', brick, 15) : '')
+    ),
+    scene(
+      '无水碳酸钠和碳酸氢钠分别受热，比较固体的热稳定性。',
+      '两份固体在相同条件下加热，检验产生的气体能否使澄清石灰水变浑浊。',
+      '在这里的加热条件下，碳酸氢钠分解。碳酸钠保持稳定。',
+      '2NaHCO₃ 分解成 Na₂CO₃、CO₂ 和 H₂O。右侧产生的 CO₂ 能使石灰水变浑浊。',
+      (s) =>
+        rep(2, (i) => {
+          const x = 80 + i * 195
+          return (
+            p(`M${x - 41} 87q7 22 41 22t41 -22Z`, edge, 2.2, '#d6e5e4') +
+            powder(x, 88, 50) +
+            (s ? heat(x, 144, 0.89) : '') +
+            label(x, 165, i ? 'NaHCO₃' : 'Na₂CO₃', edge, 15) +
+            (s ? label(x, 23, '相同温度', brick) : '')
+          )
+        }) +
+        split(177, 15, 140) +
+        (s > 1
+          ? label(81, 60, '稳定', teal) + rep(2, (i) => ray(260 + i * 28, 68, 260 + i * 28, 34, blue))
+          : '') +
+        (s === 3
+          ? vessel(201, 119, 37, 53, 0.66, '#c8dadb', cloudy(5, 21, 28, 28)) +
+            p('M250 35H201V60', blue, 1.6, 'none', '4 3') +
+            label(232, 51, 'CO₂', blue) +
+            label(318, 51, 'H₂O', brick) +
+            label(318, 126, 'Na₂CO₃', edge, 13) +
+            dash(288, 114, 282, 107, gray)
+          : '')
     )
-})()
-;(() => {
-  const {
-    ink,
-    teal,
-    gold,
-    rust,
-    gray,
-    pale,
-    warm,
-    blue,
-    sky,
-    white,
-    t,
-    p,
-    l,
-    b,
-    o,
-    ellipse,
-    rep,
-    g,
-    arrow,
-    dim,
-    lab,
-    graph,
-    pic,
-    grid,
-    wave,
-    cup,
-    drop,
-    split,
-    particle,
-    compare,
-    flow,
-  } = plateKit
-  const A = comparisonArt
-  const { flask, powder, ring } = twinChem
-  A['C16-1'] = (i) =>
-    i
-      ? pic(
-          '两个候选，环氧丙烷和丙酮。比较原子连接方式。',
-          t(78, 21, 'O', rust, 16) +
-            p('M72 27L48 54M85 27l20 27M60 66h29M123 66h16') +
-            t(42, 72, 'CH₂', ink, 16) +
-            t(106, 72, 'CH', ink, 16) +
-            t(160, 72, 'CH₃', ink, 16) +
-            t(282, 21, 'O', rust, 16) +
-            p('M279 27v26M285 27v26M251 66h20M293 66h20') +
-            t(282, 72, 'C', ink, 16) +
-            t(229, 72, 'CH₃', ink, 16) +
-            t(334, 72, 'CH₃', ink, 16) +
-            t(93, 110, '环氧丙烷', teal) +
-            t(282, 110, '丙酮', teal) +
-            l(193, 9, 193, 115, gray, 1.2, '3 4'),
-          125
-        )
-      : pic(
-          '待测烃完全燃烧，两种产物各有零点二摩尔。',
-          lab(75, 60, '纯烃 ＋ O₂', 122) +
-            p('M143 60L184 26M143 60L184 94', gray, 1.4) +
-            arrow(184, 26, 211, 26) +
-            arrow(184, 94, 211, 94) +
-            lab(283, 26, '0.20 mol CO₂', 129, true) +
-            lab(283, 94, '0.20 mol H₂O', 129, false),
-          122
-        )
-  A['C16-2'] = (i) =>
-    pic(
-      i
-        ? '氢谱三组信号，从左到右积分为三比二比一，已排除重叠和交换。'
-        : '质谱中分子离子对应的峰在质荷比四十六的位置。',
-      p('M25 13V95H327', gray, 1.4) +
-        (i
-          ? rep(3, (k) =>
-              g(
-                79 + 92 * k,
-                95,
-                p(`M-19 0Q-4 0 -2 -${(3 - k) * 7}L0 -${(3 - k) * 17}L2 -${(3 - k) * 7}Q4 0 19 0`, teal, 1.7) +
-                  lab(0, -74, '积分 ' + (3 - k), 76, false, 13)
-              )
-            ) + t(166, 117, '化学位移 δ　高场 →', gray, 13)
-          : rep(7, (k) =>
-              l(
-                35 + 5 * [15, 26, 27, 29, 31, 45, 46][k],
-                95,
-                35 + 5 * [15, 26, 27, 29, 31, 45, 46][k],
-                [77, 71, 42, 64, 18, 68, 46][k],
-                k === 6 ? rust : teal,
-                2.6
-              )
-            ) +
-            t(265, 114, '46', rust) +
-            t(321, 115, 'm/z', gray, 13) +
-            t(268, 27, '分子离子', rust) +
-            arrow(267, 31, 266, 42, rust, 1.3)),
-      127
-    )
-  A['C16-3'] = (i) =>
-    i
-      ? pic(
-          '水相在上，较重的溴苯相在下，打开活塞时下层先流出。',
-          p('M86 9H114V18Q161 31 100 91Q39 31 86 18Z', ink, 2, white) +
-            p('M76 32H124Q132 41 128 55H72Q68 41 76 32Z', blue, 1, sky) +
-            p('M73 55H127L100 89Z', rust, 1, warm) +
-            p('M100 90V117M87 101H113', ink, 3) +
-            l(128, 42, 163, 42, blue, 1.3) +
-            l(117, 67, 163, 84, rust, 1.3) +
-            t(171, 47, '1.05 g/cm³', blue, 15, 'start') +
-            t(171, 89, '1.49 g/cm³', rust, 15, 'start'),
-          125
-        )
-      : pic(
-          '黄花蒿浸取后过滤，滤渣为植物碎片，滤液流入烧杯。',
-          p('M39 9H160L104 52V67L94 59V52Z', ink, 1.5, white) +
-            p('M69 24H130L99 49Z', teal, 1.4, pale) +
-            rep(5, (k) => ellipse(80 + 10 * k, 19 + (k % 2) * 5, 9, 4, pale, teal)) +
-            drop(99, 76) +
-            cup(57, 77, 84, 38, 0.43, pale) +
-            t(237, 33, '黄花蒿残渣', ink) +
-            t(237, 95, '石油醚提取液', teal) +
-            l(130, 22, 182, 28, gray, 1.2, '3 3') +
-            l(135, 103, 182, 92, gray, 1.2, '3 3'),
-          123
-        )
-  const tree = (a, b) =>
-    b.map(([m, n]) => l(...a[m], ...a[n])).join('') + a.map((v, i) => o(...v, 9, pale, teal, 1.8)).join('')
-  A['C17-1'] = (i) =>
-    i
-      ? pic(
-          '五个碳球，四个连续的碳上带一个甲基支链。',
-          tree(
-            [
-              [82, 91],
-              [148, 49],
-              [214, 91],
-              [280, 49],
-              [148, 14],
-            ],
-            [
-              [0, 1],
-              [1, 2],
-              [2, 3],
-              [1, 4],
-            ]
-          ) + t(180, 120, '每个球代表一个碳', gray, 13),
-          130
-        )
-      : pic(
-          '图中有八个碳，两条支路上分别有一个和两个碳，找最长连续链。',
-          tree(
-            [
-              [56, 57],
-              [118, 57],
-              [180, 57],
-              [242, 57],
-              [304, 57],
-              [118, 16],
-              [242, 99],
-              [304, 99],
-            ],
-            [
-              [0, 1],
-              [1, 2],
-              [2, 3],
-              [3, 4],
-              [1, 5],
-              [3, 6],
-              [6, 7],
-            ]
-          ) + t(116, 107, '每个球代表一个碳', gray, 13),
-          125
-        )
-  A['C17-2'] = (i) =>
-    pic(
-      i ? '内部双键两端的碳链 R 和 R′ 在同一侧。' : '乙烯基右端碳原子连接两个氢。',
-      p('M148 57H212M148 64H212', teal, 2.6) +
-        p('M125 53L84 30M125 68L84 94M235 53L276 30M235 68L276 94') +
-        t(137, 67, 'C', teal, 18) +
-        t(223, 67, 'C', teal, 18) +
-        t(69, 29, 'R', rust, 17) +
-        t(291, 29, i ? 'R′' : 'H', i ? rust : ink, 17) +
-        t(69, 104, 'H', ink, 17) +
-        t(291, 104, 'H', ink, 17),
-      121
-    )
-  A['C17-3'] = (i) =>
-    i
-      ? pic(
-          '苯与液溴在溴化铁催化下取代，另一产物待定。',
-          ring(54, 60, 33) +
-            t(119, 66, '＋ Br₂', rust, 16) +
-            arrow(156, 60, 205, 60, gray) +
-            t(181, 45, 'FeBr₃', teal) +
-            ring(248, 60, 30) +
-            l(278, 60, 299, 60) +
-            t(315, 65, 'Br', rust, 16) +
-            t(280, 113, '＋ ？', ink, 16),
-          124
-        )
-      : pic(
-          '苯与甲苯分别萃取溴水中的溴，上层有色。',
-          rep(2, (k) =>
-            g(
-              89 + k * 181,
-              8,
-              p('M0 0V77a13 13 0 0 0 26 0V0', ink, 2) +
-                p('M2 54V77a11 11 0 0 0 22 0V54Z', 'none', 1, sky) +
-                b(2, 27, 22, 27, '#eb9543', 'none', 0) +
-                ring(-38, 42, 17) +
-                (k ? l(-55, 42, -71, 42) + t(-91, 48, 'CH₃') : '') +
-                t(11, 110, k ? '甲苯' : '苯', teal)
-            )
-          ),
-          128
-        )
-})()
-;(() => {
-  const {
-    ink,
-    teal,
-    gold,
-    rust,
-    gray,
-    pale,
-    warm,
-    blue,
-    sky,
-    white,
-    t,
-    p,
-    l,
-    b,
-    o,
-    ellipse,
-    rep,
-    g,
-    arrow,
-    dim,
-    lab,
-    graph,
-    pic,
-    grid,
-    wave,
-    cup,
-    drop,
-    split,
-    particle,
-    compare,
-    flow,
-  } = plateKit
-  const A = comparisonArt
-  const { ring } = twinChem
-  A['C18-1'] = (i) =>
-    i
-      ? pic(
-          '溴乙烷和氢氧化钠的乙醇溶液加热，反应后的溴在哪一相？',
-          cup(41, 43, 88, 64) +
-            t(85, 91, '反应液', rust, 15) +
-            t(85, 25, 'CH₃CH₂Br', ink, 17) +
-            arrow(100, 60, 169, 17, teal, 1.6) +
-            t(188, 25, '乙烯 ↑', teal, 15, 'start') +
-            lab(240, 67, 'NaOH 乙醇溶液', 145, true) +
-            t(240, 107, '加热', ink),
-          121
-        )
-      : pic(
-          '三氯丙烷的三个碳分别连有一个氯。碳骨架保留。',
-          rep(
-            3,
-            (k) =>
-              t(87 + k * 93, 35, 'Cl', rust, 16) +
-              l(82 + k * 93, 41, 82 + k * 93, 62) +
-              t(87 + k * 93, 81, k === 1 ? 'CH' : 'CH₂', ink, 17)
-          ) +
-            p('M111 75h48M201 75h48') +
-            t(180, 113, 'NaOH 水溶液，加热', teal),
-          126
-        )
-  A['C18-2'] = (i) =>
-    i
-      ? pic(
-          '苯甲醇的苯环连着一个带羟基的亚甲基。',
-          ring(64, 61, 33) +
-            l(97, 61, 121, 61) +
-            t(143, 67, 'CH₂', teal, 17) +
-            l(162, 61, 181, 61) +
-            t(203, 67, 'OH', rust, 17) +
-            arrow(235, 61, 303, 61, gray) +
-            t(269, 43, 'CuO', ink, 15) +
-            t(269, 89, '加热', ink) +
-            t(327, 69, '？', rust, 18),
-          121
-        )
-      : pic(
-          '苯酚的羟基直接连芳环，苯甲醇的羟基连到侧链。',
-          ring(69, 51, 33) +
-            l(102, 51, 127, 51) +
-            t(148, 57, 'OH', rust, 17) +
-            t(95, 108, '苯酚') +
-            ring(223, 51, 33) +
-            l(256, 51, 275, 51) +
-            t(294, 57, 'CH₂', teal, 16) +
-            l(311, 51, 319, 51) +
-            t(336, 57, 'OH', rust, 16) +
-            t(266, 108, '苯甲醇') +
-            l(177, 14, 177, 111, gray, 1, '4 3'),
-          121
-        )
-  A['C18-3'] = (i) =>
-    i
-      ? pic(
-          '葡萄糖的环状和链状结构能相互转化。环上仅标出氧的位置。',
-          ring(67, 61, 37, false) +
-            o(85.5, 29, 12, white, 'none') +
-            t(85.5, 34, 'O', rust, 17) +
-            arrow(126, 54, 187, 54, teal) +
-            arrow(187, 68, 126, 68, teal) +
-            t(278, 64, 'HOCH₂(CHOH)₄CHO', ink, 14) +
-            t(68, 117, '环状骨架', teal) +
-            t(270, 117, '开链形式', teal),
-          130
-        )
-      : pic(
-          '乙醛的一个醛基发生氧化，银离子得到电子形成金属银。',
-          t(67, 67, 'CH₃', ink, 17) +
-            l(89, 61, 113, 61) +
-            t(126, 67, 'C', rust, 17) +
-            p('M123 45V26M129 45V26M139 61h23') +
-            t(126, 20, 'O', rust, 17) +
-            t(174, 67, 'H', rust, 17) +
-            t(115, 107, '0.010 mol 乙醛', ink) +
-            arrow(196, 61, 246, 61, gray) +
-            t(296, 67, 'Ag ↓', teal, 18) +
-            t(298, 107, '？ mol', teal),
-          123
-        )
-  A['C18-4'] = (i) =>
-    i
-      ? pic(
-          '七叶亭的两个酚羟基和内酯环。环上酯氧与芳环直接相连。',
-          g(
-            142,
-            61,
-            ring(0, 0, 39, true, ink, 30) +
-              p('M33.8 -19.5L56 -32M78 -32L101 -19.5V19.5L67.5 39L33.8 19.5') +
-              l(94, 16, 67.5, 31.5) +
-              t(67.5, -31, 'O', rust, 17) +
-              l(101, -23, 125, -37, rust) +
-              l(105, -16, 129, -30, rust) +
-              t(142, -33, 'O', rust, 17) +
-              rep(
-                2,
-                (k) =>
-                  l(-33.8, k ? 19.5 : -19.5, -63, k ? 36 : -36, teal) + t(-84, k ? 44 : -32, 'HO', teal, 16)
-              )
-          ) + t(277, 108, '内酯环', rust),
-          121
-        )
-      : pic(
-          '含有一个酯键的五元内酯模型。开环后产生羧酸盐和普通醇羟基。',
-          g(
-            142,
-            10,
-            p('M-35 38L-10 18M10 18L38 38L24 83H-24L-35 38') +
-              t(0, 21, 'O', rust, 17) +
-              l(38, 34, 64, 12, rust) +
-              l(43, 39, 69, 17, rust) +
-              t(82, 14, 'O', rust, 17)
-          ) +
-            t(278, 69, '碱性水解', teal) +
-            t(278, 98, '耗碱 ？', rust),
-          121
-        )
-  A['C18-5'] = (i) =>
-    i
-      ? flow(
-          '酚转成含苄基的醚，末步再回到酚。',
-          ['Ar—OH', 'Ar—O—Bn', 'Ar—OH'],
-          ['反应前', '暂时保护', '脱保护后'],
-          ['', 'Bn 为苄基', '']
-        )
-      : flow(
-          '氨基暂时引入 Boc，末步再恢复。',
-          ['R—NH₂', 'R—NH—Boc', 'R—NH₂'],
-          ['反应前', '引入 Boc', '末步'],
-          ['', '处理其他位点', '']
-        )
-})()
-;(() => {
-  const {
-    ink,
-    teal,
-    gold,
-    rust,
-    gray,
-    pale,
-    warm,
-    blue,
-    sky,
-    white,
-    t,
-    p,
-    l,
-    b,
-    o,
-    ellipse,
-    rep,
-    g,
-    arrow,
-    dim,
-    lab,
-    graph,
-    pic,
-    grid,
-    wave,
-    cup,
-    drop,
-    split,
-    particle,
-    compare,
-    flow,
-  } = plateKit
-  const A = comparisonArt
-  const { atom } = twinChem
-  A['C19-1'] = (i) =>
-    i
-      ? pic(
-          '蔗糖分解为两份单糖，麦芽糖也分解成两份单糖。比较生成葡萄糖的份数。',
-          rep(2, (k) =>
-            g(
-              0,
-              k * 57,
-              lab(66, 32, k ? '麦芽糖' : '蔗糖', 93, k) +
-                arrow(124, 32, 219, 32, gray) +
-                t(171, 21, '＋ H₂O', teal) +
-                rep(
-                  2,
-                  (j) => b(233 + 62 * j, 14, 40, 36, sky, blue, 12) + t(253 + 62 * j, 37, '？', ink, 14)
-                ) +
-                t(284, 37, '＋', ink, 13)
-            )
-          ),
-          121
-        )
-      : pic(
-          '示意多糖链和断开连接后得到的若干单元。',
-          rep(6, (k) =>
-            g(
-              180 + (k - 2.5) * 45,
-              29,
-              b(-14, -15, 28, 28, pale, teal, 7) + (k !== 5 ? l(14, -1, 31, -1, teal, 2) : '')
-            )
-          ) +
-            arrow(180, 51, 180, 75, gray) +
-            t(219, 68, '水解', teal) +
-            rep(6, (k) => b(180 + (k - 2.5) * 53 - 14, 85, 28, 28, warm, rust, 7)),
-          125
-        )
-  A['C19-2'] = (i) =>
-    i
-      ? pic(
-          '两条独立肽链，分别含二十一和三十个残基，每个圆点表示一个残基。',
-          rep(2, (k) =>
-            g(
-              0,
-              35 + 55 * k,
-              t(47, 4, k ? 'B 链' : 'A 链') +
-                rep(k ? 30 : 21, (j) =>
-                  o(82 + j * 8.8, 6 * Math.sin((Math.PI * j) / 7), 3.9, k ? warm : pale, k ? rust : teal)
-                ) +
-                t(179, -16, k ? '30 个残基' : '21 个残基', k ? rust : teal, 13)
-            )
-          ),
-          116
-        )
-      : pic(
-          '两个甘氨酸分子中间脱水形成肽键，比较两端基团。',
-          rep(2, (k) => g(93 + 174 * k, 33, t(0, 2, 'H₂N—CH₂—COOH', ink, 15))) +
-            p('M124 46v9h85v-9', rust) +
-            arrow(166, 56, 166, 77, rust) +
-            t(205, 77, '−H₂O', rust) +
-            t(180, 105, '？—CH₂—CO—NH—CH₂—？', teal, 17),
-          121
-        )
-  A['C19-3'] = (i) =>
-    i
-      ? pic(
-          '戊糖环的二撇位连接氢，并可辨认出胸腺嘧啶。',
-          g(
-            120,
-            56,
-            p('M-45 -21L-30 29H30L45 -21M45 -21L12 -33M-12 -33L-45 -21') +
-              t(0, -29, 'O', ink, 17) +
-              l(45, -21, 85, -21) +
-              lab(140, -21, '胸腺嘧啶', 108) +
-              l(30, 29, 30, 46, rust) +
-              t(30, 64, 'H', rust, 16) +
-              t(55, 42, '2′', rust, 15) +
-              p('M-45 -21L-60 -43M-30 29V55', gray, 1.7) +
-              t(139, 42, '2′ 位接 H', teal, 15)
-          ),
-          132
-        )
-      : pic(
-          '一个单元由磷酸、戊糖和碱基三部分连接，重复连接形成链。',
-          rep(2, (k) =>
-            g(
-              23 + k * 165,
-              54,
-              o(8, 0, 18, sky, blue) +
-                t(8, 5, '磷酸', ink, 13) +
-                l(26, 0, 46, 0) +
-                p('M48 -17H84L92 9L66 31L40 9Z', teal, 1.5, pale) +
-                t(66, 5, '戊糖', teal, 13) +
-                l(87, -3, 99, -16) +
-                lab(122, -20, '碱基', 49, true, 13) +
-                (k === 0 ? p('M78 24Q120 59 166 18', gray, 1.4) : '')
-            )
-          ) + t(183, 118, '一段核酸链', gray),
-          130
-        )
-  A['C20-1'] = (i) =>
-    pic(
-      i ? '聚苯乙烯链节，苯基挂在第二个主链碳上。' : '聚氯乙烯链节，氯挂在第二个主链碳上。',
-      p('M75 9H67V62H75M267 9H275V62H267') +
-        t(289, 73, 'n', ink, 15) +
-        p('M53 35H110M157 35H194M234 35H286M207 49V69') +
-        t(133, 41, 'CH₂', teal, 17) +
-        t(212, 41, 'CH', teal, 17) +
-        (i ? t(207, 88, 'C₆H₅', rust, 17) : t(207, 88, 'Cl', rust, 17)) +
-        t(125, 107, '单体 ？', gray),
-      122
-    )
-  A['C20-2'] = (i) =>
-    i
-      ? pic(
-          '两处酯键中间有氧、两个亚甲基和氧，需反推对应的二元醇。',
-          t(46, 65, '—CO', ink, 16) +
-            t(314, 65, 'CO—', ink, 16) +
-            t(180, 65, 'O—CH₂—CH₂—O', teal, 18) +
-            l(68, 59, 104, 59) +
-            l(256, 59, 292, 59) +
-            rep(2, (k) => l(84 + 192 * k, 27, 84 + 192 * k, 96, rust, 1.5, '4 4')) +
-            t(180, 101, '醇的片段', teal),
-          120
-        )
-      : pic(
-          '十个乳酸分子连成一条链，首尾分别保留羟基和羧基。',
-          t(180, 24, 'HO—CH(CH₃)—COOH', teal, 16) +
-            arrow(179, 34, 179, 58, gray) +
-            rep(
-              10,
-              (k) =>
-                o(68 + 25 * k, 78, 9, pale, teal) +
-                (k === 9 ? '' : l(77 + 25 * k, 78, 84 + 25 * k, 78, teal, 2))
-            ) +
-            t(36, 83, 'HO—', rust, 14) +
-            t(327, 83, '—COOH', rust, 14) +
-            t(179, 115, '10 份乳酸连成 1 条开链', ink, 14),
-          130
-        )
-  A['C21-1'] = (i) =>
-    i
-      ? pic(
-          '水合盐失水时损失的质量约为原质量的百分之十二。',
-          b(25, 29, 310, 43, sky, blue, 3) +
-            b(25, 29, 272.8, 43, pale, teal, 3) +
-            t(144, 55, '无水盐　262 g/mol', teal, 15) +
-            t(316, 55, '水', blue, 15) +
-            t(272, 106, '失重约 12%', rust) +
-            l(316, 76, 316, 88, rust),
-          120
-        )
-      : flow(
-          '由硫酸钡反算二水氯化钡。',
-          ['含水盐样品', 'Ba²⁺', 'BaSO₄'],
-          ['0.5000 g', '定量转化', '0.4660 g'],
-          ['244 g/mol', '钡守恒', '233 g/mol']
-        )
-  A['C22-1'] = (i) =>
-    i
-      ? pic(
-          '石灰窑中两条二氧化碳来源相加。',
-          rep(
-            2,
-            (k) =>
-              lab(93, 30 + 60 * k, k ? '燃料碳　0.60 kmol' : 'CaCO₃　0.90 kmol', 155, k) +
-              arrow(181, 30 + 60 * k, 246, 55 + 10 * k, gray)
-          ) + lab(300, 60, 'CO₂ ？', 90, false, 17),
-          122
-        )
-      : pic(
-          '燃料中的碳与氧结合成二氧化碳，碳原子数不变。',
-          atom(51, 59, 'C', 19) +
-            t(51, 107, '12 kg', teal) +
-            t(90, 65, '＋', ink, 17) +
-            rep(2, (k) => atom(126 + k * 32, 59, 'O', 16, blue, sky)) +
-            arrow(183, 59, 219, 59, gray) +
-            rep(3, (k) =>
-              atom(246 + k * 36, 59, k === 1 ? 'C' : 'O', 17, k === 1 ? ink : blue, k === 1 ? white : sky)
-            ) +
-            t(282, 107, '？ kg', rust),
-          121
-        )
-  A['C23-1'] = (i) =>
-    i
-      ? pic(
-          '铁锅烹调的菜里检出了少量铁。',
-          p('M47 45Q97 139 147 45H47M146 44L184 25', ink, 4, pale) +
-            p('M52 50H142Q98 117 52 50', teal, 1.3, sky) +
-            rep(3, (k) => o(82 + 16 * k, 60, 5, warm, rust)) +
-            t(98, 113, '铁锅烹调', ink) +
-            arrow(168, 68, 213, 68, gray) +
-            lab(274, 67, '检出少量铁', 113, true),
-          124
-        )
-      : pic(
-          '酸度计分别读取两种盐溶液的 pH。',
-          rep(2, (k) =>
-            g(
-              98 + k * 164,
-              0,
-              cup(-46, 35, 92, 56) +
-                b(-4, 27, 8, 51, gray, ink, 2) +
-                lab(0, 19, 'pH ？', 84, k) +
-                t(0, 117, k ? 'NaNO₃' : 'KCl', ink, 16)
-            )
-          ),
-          126
-        )
-})()
-;(() => {
-  const {
-    ink,
-    teal,
-    gold,
-    rust,
-    gray,
-    pale,
-    warm,
-    blue,
-    sky,
-    white,
-    t,
-    p,
-    l,
-    b,
-    o,
-    ellipse,
-    rep,
-    g,
-    arrow,
-    dim,
-    lab,
-    graph,
-    pic,
-    grid,
-    wave,
-    cup,
-    drop,
-    split,
-    particle,
-    compare,
-    flow,
-  } = plateKit
-  const A = comparisonArt
-  const { oxid, quantity, add } = twinChem
-  A['C24-1'] = (i) =>
-    i
-      ? oxid(
-          '碲化钠氧化，钠保持一价，比较碲的平均价态。',
-          'Na₂Te',
-          'Na₂Te₂',
-          '氧化',
-          '2 Na',
-          '2 Na',
-          'Te 的价态 ？'
-        )
-      : oxid(
-          '氧化铁变为羟基氧化铁，比较铁的价态。',
-          'Fe₂O₃',
-          'FeO(OH)',
-          '处理后',
-          '3 个 O²⁻',
-          'O²⁻ 和 OH⁻',
-          'Fe 的价态 ？'
-        )
-  A['C24-2'] = (i) =>
-    i
-      ? pic(
-          '胆矾晶体的表面附有少量母液，需要选择洗涤条件。',
-          p('M40 33H148L100 80V110L89 101V80Z', ink, 1.5, white) +
-            rep(4, (k) => g(69 + 16 * k, 43 + 7 * (k % 2), b(-5, -7, 12, 16, sky, blue, 1), k * 22)) +
-            drop(96, 19) +
-            t(206, 27, '洗涤用水', teal) +
-            l(126, 51, 172, 63, blue, 1.4, '3 3') +
-            t(245, 69, '易溶晶体', blue, 15) +
-            t(249, 103, '水量和温度 ？', rust),
-          121
-        )
-      : pic(
-          '上清液中铁离子浓度与除铁判据对比。',
-          cup(34, 13, 95, 91, 0.83) +
-            p('M35 93L48 83L79 91L101 84L127 89V102H35Z', rust, 1.5, warm) +
-            t(240, 30, 'pH＝3', ink, 16) +
-            l(106, 54, 154, 54, gray, 1.2, '3 4') +
-            t(239, 60, '2.7×10⁻⁶ mol/L', teal, 16) +
-            t(242, 94, '限值  1.0×10⁻⁵ mol/L', rust, 14),
-          121
-        )
-  A['C24-3'] = (i) =>
-    pic(
-      i ? '清澈的明矾过饱和溶液中还没有明显晶体。' : '浓缩后的母液中杂盐已经析出，目标物仍在液相。',
-      cup(41, 24, 117, 80, 0.88) +
-        (i ? '' : rep(8, (k) => g(52 + k * 13, 96 - (k % 3) * 2, b(-4, -5, 8, 10, warm, rust, 1), 30 * k))) +
-        t(254, 46, i ? '过饱和明矾溶液' : '目标盐已溶解', teal, 15) +
-        t(254, 90, i ? '尚无晶体析出' : '杂盐已经析出', rust, 15) +
-        l(149, 43, 183, 43, teal, 1, '3 4') +
-        (i ? '' : l(149, 92, 183, 87, rust, 1, '3 4')),
-      123
-    )
-  A['C25-1'] = (i) =>
-    i
-      ? flow(
-          '一摩尔硫化氢最终对应一摩尔氧化铜。',
-          ['H₂S', 'CuS', 'CuO'],
-          ['气体', '定量沉淀', '称量'],
-          ['？ mol', '1∶1', '1.584 g']
-        )
-      : pic(
-          '混有少量氯化氢的二氧化碳气体经过洗气瓶，长管进短管出。',
-          p('M154 26V39L126 58V110H234V58L206 39V26Z', ink, 1.8, white) +
-            b(128, 68, 104, 40, sky, 'none', 0) +
-            b(149, 21, 62, 9, gray, ink, 1) +
-            p('M41 13H164V98M196 50V13H306', ink, 2.8) +
-            arrow(38, 13, 71, 13, teal, 2.6) +
-            arrow(301, 13, 328, 13, teal, 2.6) +
-            rep(3, (k) => o(172 + (k % 2) * 7, 97 - k * 10, 3, white, blue)) +
-            t(66, 46, 'CO₂ ＋ HCl', ink, 15) +
-            t(302, 46, 'CO₂', teal, 16) +
-            t(205, 97, '？', rust, 17),
-          123
-        )
-  A['C25-2'] = (i) =>
-    i
-      ? compare(
-          '等量氧化剂和等体积水样，回滴剩余量。',
-          ['水样', '初始氧化剂', '回滴体积'],
+  )
+
+  duet(
+    'C02-2',
+    '水溶液和潮湿空气中的次氯酸盐',
+    '把次氯酸根所在的环境圈起来。两种情境中有哪些微粒或物质可能和它反应？',
+    scene(
+      '次氯酸钠溶于水，所得溶液呈碱性。',
+      '只考虑电离和水解。先分开 Na⁺ 与 ClO⁻，再观察水分子。',
+      'ClO⁻ 从水分子接受一个质子，生成 HClO，原来的水分子留下 OH⁻。',
+      'ClO⁻ + H₂O ⇌ HClO + OH⁻。水解使溶液中 OH⁻ 浓度增大。',
+      (s) =>
+        vessel(58, 135, 86, 84, 0.68, 'water') +
+        bench(136, 108, 6) +
+        label(57, 98, 'NaClO', edge, 15) +
+        balls(
           [
-            ['甲', '相同', '15 mL'],
-            ['乙', '相同', '10 mL'],
+            [249, 66, 'O', 15],
+            [224, 86, 'H', 11],
+            [274, 86, 'H', 11],
+          ],
+          [
+            [0, 1],
+            [0, 2],
           ]
-        )
-      : pic(
-          '每摩尔碘酸根与三摩尔硫对应，给出标准液浓度及体积。',
-          lab(85, 35, '0.002000 mol/L', 147) +
-            t(85, 75, '10.00 mL', ink, 16) +
-            arrow(169, 56, 242, 56, gray) +
-            t(206, 38, '1∶3', rust, 16) +
-            lab(289, 56, 'S', 68, true, 16) +
-            t(85, 107, 'IO₃⁻', teal, 16) +
-            t(289, 107, '？ mg', rust),
-          123
-        )
-  A['C25-3'] = (i) =>
-    i
-      ? pic(
-          '大理石和稀盐酸产生气体，检验能否使高锰酸钾溶液褪色。',
-          b(12, 23, 135, 76, pale, 'none', 5) +
-            t(80, 55, '大理石', teal, 16) +
-            t(80, 83, '＋ 稀盐酸', ink) +
-            arrow(155, 61, 220, 61, gray) +
-            t(186, 47, '气体', gray) +
-            cup(242, 14, 83, 74, 0.76, '#914c9c') +
-            t(281, 112, '酸性 KMnO₄', ink),
-          123
-        )
-      : pic(
-          '水果提取液与新制氢氧化铜在碱性环境下加热，出现砖红色沉淀。',
-          cup(37, 24, 95, 71, 0.76, '#99d5ed') +
-            t(87, 115, '新制 Cu(OH)₂', blue) +
-            arrow(144, 59, 216, 59, gray) +
-            t(180, 40, '加热', rust) +
-            cup(228, 24, 95, 71, 0.76) +
-            p('M230 84Q258 68 275 82Q303 78 321 81V93H230Z', rust, 1, rust) +
-            t(275, 115, '砖红色沉淀', rust),
-          127
-        )
-  A['C26-1'] = (i) =>
-    i
-      ? pic(
-          '两个三价镧的位置被四价铈替代，用锂离子空位补偿。',
-          rep(2, (k) =>
-            g(
-              82 + k * 196,
-              0,
-              rep(
-                2,
-                (j) =>
-                  b(-48 + j * 52, 15, 44, 37, k ? warm : pale, 'none', 6) +
-                  t(-26 + j * 52, 39, k ? 'Ce⁴⁺' : 'La³⁺', k ? rust : teal, 15)
-              ) + t(0, 96, k ? 'Li⁺ 空位数 ？' : '原有格点', ink)
+        ) +
+        (s ? ion(56, 120, 'Na⁺', blue, 13) + ion(154, 86, 'ClO⁻', teal, 18) + dash(100, 97, 131, 88) : '') +
+        (s > 1 ? mark(224, 86, 14) + ray(207, 86, 180, 86, brick) + label(189, 64, 'H⁺', brick, 16) : '') +
+        (s === 3
+          ? label(153, 141, 'HClO', teal, 16) +
+            label(264, 141, 'OH⁻', brick, 17) +
+            ray(153, 104, 153, 122) +
+            ray(264, 102, 264, 122, brick)
+          : '')
+    ),
+    scene(
+      '漂白粉置于潮湿空气中。关注其中的 Ca(ClO)₂ 与适量二氧化碳、水的反应。',
+      '题目已给出一种产物是 CaCO₃。标出钙离子和两个次氯酸根。',
+      'CO₂ 和水提供的碳酸组分与钙生成沉淀，两个次氯酸根各接受一个质子。',
+      '每个 ClO⁻ 生成一个 HClO。检查氯的化合价，反应前后均为 +1。',
+      (s) =>
+        p('M13 104Q22 131 69 131T125 104Z', edge, 2, ice) +
+        powder(69, 105, 79) +
+        label(69, 152, 'Ca(ClO)₂', edge, 16) +
+        droplet(46, 42, 'water', 1.45) +
+        ray(46, 57, 46, 79, blue) +
+        label(93, 39, 'CO₂', teal, 16) +
+        ray(93, 51, 93, 77) +
+        react(130, 103, 169) +
+        label(s ? 302 : 222, 136, 'CaCO₃ ↓', edge, 16) +
+        (s
+          ? rep(2, (i) => focusBox(169 + i * 92, 30, 60, 31, teal) + ion(199 + 92 * i, 45, 'ClO⁻')) +
+            ion(194, 131, 'Ca²⁺', blue, 15) +
+            react(219, 131, 259, '', blue)
+          : '') +
+        (s > 1
+          ? rep(2, (i) => {
+              const x = 199 + i * 92
+              return label(x, 22, 'H⁺', brick) + ray(x, 63, x, 78, brick)
+            })
+          : '') +
+        (s === 3
+          ? rep(
+              2,
+              (i) =>
+                l(175 + 92 * i, 101, 222 + 92 * i, 101, brick, 2.2) +
+                label(199 + 92 * i, 94, 'HClO', brick, 16)
             )
-          ) + arrow(147, 33, 211, 33, teal),
-          121
+          : '')
+    )
+  )
+  duet(
+    'C02-3',
+    '最简式单元和分子里的粒子',
+    '看清计数对象是氮原子还是质子。图中的一份最简式和一个分子各含多少个？',
+    scene(
+      '两种物质混合后总质量为 13.5 g，最简式都是 CHN。',
+      '把一份最简式单元中的三种原子分开计数，图中圆球不表示连接顺序。',
+      '一摩尔 CHN 单元的质量为 (12 + 1 + 14) g。每份单元含一个氮原子。',
+      '13.5 ÷ 27 = 0.50。最简式单元的物质的量也是氮原子的物质的量，均为 0.50 mol。',
+      (s) =>
+        weigh(74, 122, '13.5 g', powder(0, -29, 66)) +
+        bench(131, 136, 6) +
+        label(72, 45, '两种物质', edge) +
+        (s
+          ? ['C', 'H', 'N']
+              .map(
+                (el, i) =>
+                  atom(169 + 68 * i, 70, el, 17) +
+                  (s > 1 ? label(169 + 68 * i, 112, ['12', '1', '14'][i], edge, 16) : '')
+              )
+              .join('') + span(167, 307, 31, '一份 CHN', teal, -9)
+          : label(245, 81, '最简式 CHN', teal, 17)) +
+        (s > 1 ? mark(305, 70, 22) : '') +
+        (s === 3
+          ? p('M152 115v6h170v-6M237 121v10', teal, 1.9) + label(238, 150, '13.5 / 27 = 0.50 mol', brick, 15)
+          : '')
+    ),
+    scene(
+      '标准状况下有 2.24 L 甲烷。右侧显示一个甲烷分子的空间投影。',
+      '气体摩尔体积取 22.4 L/mol。先分清分子数、原子数和质子数。',
+      '一个碳核有 6 个质子，四个氢核各有 1 个。一个分子共有 10 个质子。',
+      '2.24 / 22.4 = 0.10 mol 甲烷。质子总量为 0.10 × 10 mol = 1.0 mol。',
+      (s) => {
+        const H = [
+          [250, 27],
+          [202, 90],
+          [286, 112],
+          [273, 56],
+        ]
+        return (
+          panel(23, 34, 99, 99, 'slate') +
+          r(28, 39, 89, 89, ice) +
+          panel(24, 24, 97, 14, 'slate') +
+          label(72, 77, 'CH₄', edge, 17) +
+          label(72, 102, '2.24 L', teal, 16) +
+          (s
+            ? rep(10, (i) => l(28, 43 + i * 9, 28 + (i % 5 ? 6 : 12), 43 + i * 9, edge, 1.4)) +
+              dash(72, 133, 72, 141, edge) +
+              label(75, 156, '22.4 L/mol', edge)
+            : '') +
+          p('M250 79L250 27M250 79L202 90', edge, 2.2) +
+          f('M250 79L281 117L292 107Z', gray) +
+          rep(6, (i) =>
+            l(
+              254 + i * 3 - 1 - i * 0.6,
+              75 - i * 3 - 1 - i * 0.6,
+              254 + i * 3 + 1 + i * 0.6,
+              75 - i * 3 + 1 + i * 0.6,
+              edge,
+              1.6
+            )
+          ) +
+          H.map(([x, y]) => atom(x, y, 'H', 11)).join('') +
+          atom(250, 79, 'C', 14) +
+          (s > 1
+            ? H.map(([x, y]) => ringAt(x, y, 13, blue)).join('') +
+              ringAt(250, 79, 16, brick) +
+              label(193, 38, 'C 核 6', brick) +
+              label(310, 33, 'H 核 1', blue)
+            : '') +
+          (s === 3
+            ? rep(10, (i) => bead(176 + i * 14 + (i >= 6 ? 12 : 0), 136, 5, i < 6 ? 'clay' : 'azure')) +
+              label(250, 162, '0.10 × 10 = 1.0 mol', brick, 15)
+            : '')
         )
-      : pic(
-          '钠占有率零点七，氧对一个钨的比例为三比一。',
-          t(177, 31, 'Na₀.₇₀WO₃', ink, 20) +
-            rep(
-              10,
-              (k) =>
-                o(44 + k * 30, 68, 10, k < 7 ? pale : white, k < 7 ? teal : gray) +
-                t(44 + k * 30, 73, k < 7 ? '+' : '', teal)
+      }
+    )
+  )
+  // 比较氧原子个数时只画分子构型，不给一氧化氮、四氧化二氮强加单一的局域键级。
+  function oxides(s, mixed) {
+    const left = mixed
+      ? [
+          [80, 46, 'N'],
+          [47, 63, 'O'],
+          [113, 63, 'O'],
+        ]
+      : [
+          [60, 59, 'N'],
+          [101, 59, 'O'],
+        ]
+    const right = mixed
+      ? [
+          [237, 55, 'N'],
+          [275, 55, 'N'],
+          [213, 27, 'O'],
+          [213, 83, 'O'],
+          [299, 27, 'O'],
+          [299, 83, 'O'],
+        ]
+      : [
+          [219, 59, 'N'],
+          [257, 59, 'N'],
+          [295, 59, 'O'],
+        ]
+    return (
+      balls(
+        left,
+        mixed
+          ? [
+              [0, 1],
+              [0, 2],
+            ]
+          : [[0, 1]]
+      ) +
+      balls(
+        right,
+        mixed
+          ? [
+              [0, 1],
+              [0, 2],
+              [0, 3],
+              [1, 4],
+              [1, 5],
+            ]
+          : [
+              [0, 1],
+              [1, 2],
+            ]
+      ) +
+      label(80, 107, mixed ? 'NO₂' : 'NO', edge, 16) +
+      label(255, 107, mixed ? 'N₂O₄' : 'N₂O', edge, 16) +
+      (s
+        ? span(
+            75,
+            255,
+            123,
+            s === 3 ? (mixed ? 'n(O) = (0.40 + 2x) mol' : 'n(O) = 0.20 mol') : '分子合计 0.20 mol',
+            s === 3 ? brick : edge,
+            28
+          )
+        : '') +
+      (s > 1
+        ? [...left, ...right]
+            .filter((a) => a[2] === 'O')
+            .map(([x, y]) => mark(x, y, 16))
+            .join('')
+        : '')
+    )
+  }
+  duet(
+    'C02-4',
+    '两组氮氧化物的混合比例',
+    '在每个分子里逐个圈出氧原子。保持分子总数不变，换掉一个分子会怎样？',
+    scene(
+      '隔绝空气混合 NO 与 N₂O。图中连线只表示原子相连，不表示键级。',
+      '两种分子合计 0.20 mol，混合比例未知。逐个分子数氧。',
+      '两个分子各含一个氧原子。若 NO 有 x mol，则 N₂O 有 (0.20 − x) mol。',
+      '氧原子合计为 [x + (0.20 − x)] mol，未知比例消去，结果为 0.20 mol。',
+      (s) => oxides(s, false)
+    ),
+    scene(
+      '气态 NO₂ 与 N₂O₄ 混合。图中只标连接关系，不表示键级。',
+      '两种分子合计 0.20 mol，设其中 N₂O₄ 是 x mol。',
+      'NO₂ 每个分子含 2 个氧，N₂O₄ 含 4 个。两部分要分别乘系数。',
+      '2(0.20 − x) + 4x = 0.40 + 2x。氧原子的物质的量随组成改变，不能唯一确定。',
+      (s) => oxides(s, true)
+    )
+  )
+  duet(
+    'C02-5',
+    '容量瓶的规格与瓶壁上的水',
+    '把所需体积对应到容量瓶的刻线。瓶里原有的水，在最后读数时算在哪一部分？',
+    scene(
+      '称取无水碳酸钠，配制指定浓度的溶液。容量瓶的刻线给出溶液总体积。',
+      '已知质量 1.0600 g、摩尔质量 106 g/mol 和目标浓度 0.0500 mol/L。',
+      '先用质量除以摩尔质量，得到溶质 0.01000 mol。再用 V = n/c。',
+      '0.01000 ÷ 0.0500 = 0.200 L，应选择 200 mL 容量瓶。',
+      (s) =>
+        weigh(70, 111, '1.0600 g', powder(0, -29, 50)) +
+        label(71, 44, 'Na₂CO₃', edge, 16) +
+        volumetric(297, 135, 'water', 1.06) +
+        bench(136, 105, 243) +
+        (s
+          ? dash(241, 48, 283, 48, brick) +
+            ringAt(297, 48, 16, brick) +
+            dash(142, 28, 240, 48, teal) +
+            label(82, 155, '106 g/mol', edge) +
+            label(202, 24, '0.0500 mol/L', teal, 15)
+          : '') +
+        (s > 1 ? label(194, 72, '0.01000 mol', teal, 15) + react(141, 105, 241, 'V = n/c') : '') +
+        (s === 3
+          ? l(288, 48, 306, 48, brick, 2.4) +
+            dash(297, 65, 297, 136, brick, 1.6) +
+            label(294, 163, '200 mL', brick, 16)
+          : '')
+    ),
+    scene(
+      '容量瓶洗净后，内壁仍有几滴蒸馏水。',
+      '溶质全部转移，恢复室温后再加水到刻线。比较最终液面而非补加水量。',
+      '左瓶的残留水计入最终体积。放大图中，弯月面最低点恰在刻线上。',
+      '溶质 n 没有损失，最终 V 由刻线固定，因此 c = n/V 不变。',
+      (s) =>
+        volumetric(66, 140, '#f1fcfb', 1, 27, false) +
+        droplet(49, 116, 'water', 0.7) +
+        droplet(76, 110, 'water', 0.62) +
+        label(66, 164, '瓶壁有水', blue) +
+        (s ? react(111, 87, 163, '定容') + volumetric(206, 140) + dash(187, 58, 242, 58, brick) : '') +
+        (s > 1
+          ? dash(219, 58, 264, 28) +
+            dash(219, 58, 264, 90) +
+            r(271, 24, 50, 68, ice) +
+            f('M271 24H321V43Q296 73 271 43Z', '#f8fbf5') +
+            p('M271 43Q296 73 321 43', teal, 2) +
+            p('M271 24V92M321 24V92', edge, 2.4) +
+            l(259, 58, 334, 58, brick, 1.7) +
+            point(296, 58, brick, 3)
+          : '') +
+        (s === 3
+          ? mark(296, 58, 10, brick) +
+            l(206, 101, 248, 129, teal, 1.6) +
+            label(285, 129, 'n、V 不变', teal, 15) +
+            label(286, 155, 'c 不变', brick, 16)
+          : '')
+    )
+  )
+
+  duet(
+    'C03-1',
+    '溴化钠中的杂质与两种铁盐',
+    '先写出铁的价态，再看铁周围连着什么。试剂能接触到哪一种含铁微粒？',
+    scene(
+      '检验溴化钠溶液中是否混有 Fe²⁺，其他金属离子的干扰已经排除。',
+      '样品中一定有 Br⁻。先分清要检验的杂质和原来就有的离子。',
+      '用铁氰化钾检验 Fe²⁺。加银盐还会检出本来就存在的 Br⁻，不能据此判断。',
+      '加入 K₃[Fe(CN)₆] 后出现蓝色沉淀，才是这里检出 Fe²⁺ 的直接证据。',
+      (s) =>
+        bottle(52, 126, 'NaBr') +
+        bench(128, 92, 5) +
+        react(91, 85, 142) +
+        tube(
+          173,
+          135,
+          'water',
+          82,
+          43,
+          0.59,
+          s === 3 ? sediment(-14, -7, 28, 16, '#1559a0', '#113d7a') + cloudy(-16, -39, 32, 24, '#26549b') : ''
+        ) +
+        (s
+          ? dash(196, 109, 219, 109, teal) +
+            focusBox(7, 138, 83, 26, blue) +
+            label(49, 155, '含 Br⁻', blue) +
+            label(260, 115, '待检 Fe²⁺', teal, 16)
+          : label(224, 91, '取样', edge)) +
+        (s > 1
+          ? pipette(173, 42, '#f2c554', 0.68) +
+            start(202, 37, 'K₃[Fe(CN)₆]', edge, 16) +
+            label(274, 77, '排除 Br⁻ 干扰', gray)
+          : '') +
+        (s === 3 ? label(257, 149, '蓝色沉淀', blue, 16) + dash(190, 125, 215, 143, blue) : '')
+    ),
+    scene(
+      '把 KSCN 溶液分别滴入硫酸铁溶液和铁氰化钾溶液。',
+      '两份样品中铁均为 +3 价。注意化学式中的方括号。',
+      '左管可以提供游离 Fe³⁺，右管的铁处在稳定的铁氰根内部。',
+      '只有硫酸铁溶液会立即出现 Fe³⁺ 与 SCN⁻ 形成的红色。',
+      (s) =>
+        dropTest(66, 130, s === 3 ? '#bd3a30' : 'ferric', 'water', '', 46, 68) +
+        dropTest(289, 130, '#edbe4d', 'water', '', 46, 68) +
+        label(66, 157, 'Fe₂(SO₄)₃', edge, 15) +
+        label(289, 157, 'K₃[Fe(CN)₆]', edge, 15) +
+        label(180, 27, 'KSCN', teal, 16) +
+        dash(86, 40, 144, 24) +
+        dash(271, 40, 216, 24) +
+        (s
+          ? rep(2, (i) => dash(89 + i * 170, 69, 128 + i * 101, 54, teal)) +
+            label(179, 59, '铁均为 +3 价', edge)
+          : '') +
+        (s > 1
+          ? ion(126, 94, 'Fe³⁺', brick, 16) +
+            ion(212, 94, '[Fe(CN)₆]³⁻', plum, 15) +
+            focusBox(166, 76, 92, 36, plum)
+          : '') +
+        (s === 3 ? label(130, 132, '显红色', brick) + label(221, 132, '不显红色', edge) : '')
+    )
+  )
+  function skate(x, y, k = 1) {
+    return g(
+      x,
+      y,
+      crisp(
+        f('M-36 -80H9V-49H18V-44H25V-38H38V-33H54V-29H61V-22H66V-12H-38V-31H-34Z', ink) +
+          f('M-32 -76H5V-45H13V-39H21V-34H33V-29H47V-25H56V-20H61V-16H-32Z', '#49767a') +
+          f('M-26 -71H0V-43H6V-38H13V-33H22V-29H30V-25H-26Z', '#709c9b') +
+          r(-32, -79, 39, 6, '#b0ddcf') +
+          r(-38, -18, 102, 4, '#d58738') +
+          rep(4, (i) => r(-6 + i * 6, -54 + i * 6, 12, 3, ivory)) +
+          rep(2, (i) => r(-23 + i * 60, -13, 8, 12, edge)) +
+          r(-43, -2, 108, 7, ink) +
+          r(-42, 0, 105, 3, '#99c6cc') +
+          r(64, -9, 6, 10, ink) +
+          r(65, -10, 4, 8, light) +
+          r(-39, 1, 43, 1, white)
+      ),
+      0,
+      k
+    )
+  }
+  duet(
+    'C03-2',
+    '不锈钢成分与冰刀的选材依据',
+    '把材料的成分、硬度和受热时的表现分栏。两题各给了哪一栏的证据？',
+    scene(
+      '一块不锈钢材料以铁为主，还含有铬、镍等元素。',
+      '截取一小块材料来观察，球的颜色标示不同成分，数量不代表实际配比。',
+      '除铁之外还有其他元素，而且材料整体仍具有金属特性。',
+      '成分和整体性质同时符合合金的定义，因此不锈钢属于合金。',
+      (s) =>
+        rep(3, (i) => strip(14 + i * 13, 98 - i * 17, 101, 21, 'slate')) +
+        rep(3, (i) => r(43 + i * 13, 102 - i * 17, 48, 2, white)) +
+        label(78, 147, '不锈钢', edge, 16) +
+        dash(113, 66, 170, 21) +
+        dash(112, 102, 170, 125) +
+        rep(20, (i) =>
+          bead(
+            187 + (i % 5) * 32,
+            30 + Math.floor(i / 5) * 29,
+            13,
+            i === 5 || i === 17 ? 'ochre' : i === 8 ? 'jade' : 'slate'
+          )
+        ) +
+        (s
+          ? ['Fe', 'Cr', 'Ni']
+              .map(
+                (e, i) =>
+                  bead(168 + 62 * i, 145, 7, ['slate', 'ochre', 'jade'][i]) +
+                  start(179 + 62 * i, 150, e, edge, 14)
+              )
+              .join('')
+          : '') +
+        (s > 1 ? focusBox(13, 59, 130, 66, teal) + label(78, 25, '金属特性', teal, 15) : '') +
+        (s === 3 ? mark(187, 59, 16) + mark(283, 59, 16) + label(81, 52, '合金', brick, 16) : '')
+    ),
+    scene(
+      '冰刀刃用的钢材比纯铁更硬。图中放大的是刃口。',
+      '题目只比较了硬度。还需判断能否据此比较两种材料的熔点。',
+      '硬度看抵抗局部变形的能力，熔点要观察发生熔化时的温度。',
+      '两种性质需要分别测量。已知合金钢较硬，熔点高低仍不能确定。',
+      (s) =>
+        r(10, 124, 143, 14, ice) +
+        rep(7, (i) => l(18 + i * 17, 136, 28 + i * 17, 127, white, 1.6)) +
+        skate(59, 118, 1.13) +
+        dash(119, 123, 182, 89) +
+        dash(122, 118, 186, 22) +
+        strip(179, 70, 141, 23, 'slate') +
+        (s
+          ? p('M230 19H270V34L250 70L230 34Z', edge, 2, '#9cb8c2') +
+            ray(210, 20, 210, 59, brick) +
+            label(249, 118, '硬度更高', teal, 15)
+          : label(250, 56, '刃口', edge)) +
+        (s > 1 ? heat(175, 150, 0.8) + label(250, 151, s === 3 ? '熔点未知' : '熔点另测', brick, 15) : '') +
+        (s === 3 ? cross(315, 144, 7, brick) : '')
+    )
+  )
+  duet(
+    'C04-1',
+    '改变质量数和改变电荷',
+    '把质子、中子和核外电子分成三列。换原子核与形成离子时，哪几列需要重算？',
+    scene(
+      '观察两个中性氢原子，质量数分别为 2 和 3。',
+      '两者的原子序数都是 1，核外总电荷与核电荷抵消。',
+      '用质量数减质子数求中子数。两核各有一个质子，分别配有一个和两个中子。',
+      '电子数与质子数都相同。两者相差一个中子，属于氢的不同核素。',
+      (s) =>
+        rep(2, (i) => {
+          const x = 87 + 186 * i
+          return (
+            label(x, 23, i ? '³H' : '²H', edge, 18) +
+            ringAt(x, 86, 44, light) +
+            (s
+              ? bead(x + 44, 86, 6, 'azure') +
+                label(x, 146, s === 3 ? (i ? '2 个中子' : '1 个中子') : 'Z = 1', s === 3 ? brick : teal, 15)
+              : '') +
+            (s > 1
+              ? bead(x - 9, 86 + i * 5, 9, 'clay') +
+                bead(x + 9, 86 + i * 5, 9, 'slate') +
+                (i ? bead(x, 76, 9, 'slate') + (s === 3 ? mark(x, 76, 12, brick) : '') : '')
+              : bead(x, 86, 13, 'ochre'))
+          )
+        }) +
+        (s > 1
+          ? bead(159, 53, 6, 'clay') +
+            start(171, 58, '质子', brick, 14) +
+            bead(159, 102, 6, 'slate') +
+            start(171, 107, '中子', edge, 14)
+          : split(180))
+    ),
+    scene(
+      '一个氧 18 原子变为带两个单位负电荷的氧离子。',
+      '质量数保持 18，原子序数为 8，比对成离子前后的电荷。',
+      '原子核没有变，核内中子数为 18 − 8。负电荷来自新得到的两个电子。',
+      '氧离子有 10 个中子、10 个电子。电子层排布为 2、8。',
+      (s) =>
+        label(78, 25, '¹⁸O', edge, 18) +
+        label(278, 25, '¹⁸O²⁻', teal, 18) +
+        (s ? shells(78, 86, 8, [2, 6], 45) : ringAt(78, 86, 45, light) + bead(78, 86, 14, 'slate')) +
+        react(142, 86, 215, s > 1 ? '得 2 e⁻' : '') +
+        (s > 1
+          ? shells(278, 86, 8, [2, 8], 45, 'azure')
+          : ringAt(278, 86, 45, light) + bead(278, 86, 14, 'slate')) +
+        (s ? label(79, 155, 'A = 18，Z = 8', edge) : '') +
+        (s === 3
+          ? rep(2, (i) => ringAt(...xy(278, 86, 45, 22.5 + 180 * i), 7.6, brick)) +
+            label(265, 155, '中子 10　电子 10', brick, 15)
+          : '')
+    )
+  )
+  function radius(s, ionPair) {
+    return (
+      rep(2, (i) => {
+        const x = 80 + i * 200,
+          pop = ionPair ? [2, 8] : [2, i ? 6 : 4],
+          z = ionPair ? 11 + 2 * i : 6 + 2 * i
+        return (
+          label(x, 24, ionPair ? (i ? 'Al³⁺' : 'Na⁺') : i ? 'O' : 'C', edge, 18) +
+          (s
+            ? shells(x, 89, z, pop, s === 3 ? (i ? 35 : 50) : 44, i ? 'azure' : 'jade')
+            : bead(x, 88, 15, 'slate') +
+              ringAt(x, 88, 25, light) +
+              ringAt(x, 88, 46, light) +
+              (ionPair
+                ? rep(i ? 3 : 1, (j) => {
+                    const u = x + (j - i) * 16
+                    return l(u - 5, 149, u + 5, 149, brick, 2) + l(u, 144, u, 154, brick, 2)
+                  })
+                : '')) +
+          (s > 1 ? label(x, 159, '核电荷 +' + z, edge, 14) : '')
+        )
+      }) +
+      (s ? label(180, 42, ionPair ? '均为 10 e⁻' : '同一周期', teal) : '') +
+      (s > 1 ? react(137, 88, 224, '核电荷增大', blue) : '') +
+      (s === 3 ? label(179, 128, ionPair ? 'Na⁺ > Al³⁺' : 'C > O', brick, 16) : '')
+    )
+  }
+  duet(
+    'C04-2',
+    '同周期的原子与等电子离子',
+    '给四个粒子补上核电荷数和核外电子数。同组里，哪些条件相同？',
+    scene(
+      '比较碳、氧两个第二周期原子。作答前的圆圈只标电子层数，不按半径绘制。',
+      '新增电子进入同一电子层。数一数电子，再比较核电荷。',
+      '同周期从碳到氧，核电荷增大，新增电子的屏蔽不能完全抵消增强的吸引。',
+      '氧的电子云收缩得更多，碳原子半径较大。图中仅表示大小次序。',
+      (s) => radius(s, false)
+    ),
+    scene(
+      '比较 Na⁺ 和 Al³⁺。作答前的电子层示意不表示真实半径。',
+      '两者都有 10 个电子，内层 2 个、外层 8 个。',
+      '相同电子层结构下，比较对电子的吸引。铝核有 13 个质子，钠核只有 11 个。',
+      '钠核吸引较弱，Na⁺ 半径较大。图中半径只表示相对大小。',
+      (s) => radius(s, true)
+    )
+  )
+  duet(
+    'C04-3',
+    '两种固体中的带电粒子',
+    '在两种固体中各选一颗带电粒子。接通电源后，哪些粒子有条件离开原位？',
+    scene(
+      '常温下观察无缺陷的 NaF 晶体。大小不同的球表示交替排列的两种离子。',
+      '晶体中的正、负离子只能在各自平衡位置附近振动。',
+      '导电要求电荷能沿电场方向或其反方向持续迁移，局部振动无法完成跨位置输运。',
+      '圈内离子受晶格束缚，无法沿图示晶行定向移动，晶体几乎不导电。熔化后有可自由迁移的离子。',
+      (s) =>
+        gridSalt(42, 34, 6, 4, 31, 'jade', 'iris', 13) +
+        bead(246, 46, 10, 'iris') +
+        start(265, 51, 'Na⁺', plum, 16) +
+        bead(246, 87, 13, 'jade') +
+        start(265, 92, 'F⁻', teal, 16) +
+        (s
+          ? mark(104, 96, 18) +
+            arrow(94, 118, 114, 118, brick, 1.6, 6, '', true) +
+            label(139, 160, '原位振动', brick)
+          : '') +
+        (s > 1 ? dash(130, 96, 228, 96, brick, 2) + cross(208, 96, 7) : '') +
+        (s === 3
+          ? rep(4, (i) => ringAt(73 + 31 * i, 65, 14, teal)) + label(275, 140, '难以导电', brick, 15)
+          : '')
+    ),
+    scene(
+      '特殊固态水中，含氧负离子构成固定骨架，氢离子可以穿过骨架。',
+      '骨架不随外场移动。观察相邻位置之间有哪些空隙可供粒子通过。',
+      '外电场向右，带正电的 H⁺ 可以沿电场方向迁移。',
+      '负离子保持在骨架位置，移动的氢离子仍可传递电荷，形成电流。',
+      (s) =>
+        rep(
+          3,
+          (j) =>
+            l(42, 50 + j * 45, 318, 50 + j * 45, light, 2.3) +
+            rep(6, (i) => bead(42 + i * 55, 50 + j * 45, 13, 'clay'))
+        ) +
+        rep(4, (i) => bead(70 + 55 * i, i % 2 ? 117 : 73, 6, 'azure')) +
+        (s
+          ? bead(40, 19, 8, 'clay') +
+            start(54, 24, '固定骨架', edge) +
+            bead(161, 19, 6, 'azure') +
+            start(175, 24, 'H⁺', blue)
+          : '') +
+        (s > 1
+          ? react(239, 25, 331, '', brick) +
+            label(226, 29, 'E', brick, 16) +
+            ray(81, 73, 157, 73, blue) +
+            ray(243, 117, 304, 117, blue)
+          : '') +
+        (s === 3 ? ray(190, 73, 285, 73, blue) + label(180, 164, 'H⁺ 迁移传递电荷', blue, 15) : '')
+    )
+  )
+
+  duet(
+    'C05-1',
+    '两种溶液褪色后的证据',
+    '两管溶液都褪了色。接着做的加热和离子检验，各补充了什么证据？',
+    scene(
+      '品红溶液通入二氧化硫后褪色，加热后重新变红。',
+      '按时间顺序观察，尤其留意停止通气并加热后的颜色。',
+      '品红与 SO₂ 作用形成不稳定的无色物质。受热时该物质分解。',
+      '最初的红色重现，符合这种可逆的漂白过程。',
+      (s) =>
+        rep(3, (i) => {
+          const x = 49 + 129 * i
+          return (
+            tube(x, 120, i === 1 ? 'water' : '#d63965', 83, 42, 0.61, i === 1 ? bubbles(3, -25, 4) : '') +
+            label(x, 159, ['品红', '褪色', '复红'][i], i === 1 ? edge : brick, 15)
+          )
+        }) +
+        react(77, 74, 150, 'SO₂') +
+        react(206, 74, 277, '加热', brick) +
+        heat(307, 140, 0.59) +
+        (s ? mark(307, 95, 27) : '') +
+        (s > 1
+          ? dash(178, 29, 178, 71, gray) + mark(178, 87, 14, teal) + label(177, 24, '不稳定的无色物质', edge)
+          : '') +
+        (s === 3
+          ? p('M281 113Q173 148 83 113', teal, 2.1) +
+            arrow(97, 118, 79, 112, teal, 2, 7) +
+            label(251, 143, '恢复', teal)
+          : '')
+    ),
+    scene(
+      '酸性高锰酸钾溶液通入二氧化硫后褪色，并检出 Mn²⁺。',
+      '观察反应前后锰的存在形式，先确定锰有没有得失电子。',
+      '锰从 +7 降到 +2，每个锰得到 5 个电子。电子由二氧化硫中的硫提供。',
+      '图中电子数按单个原子计。每个硫从 +4 升到 +6，失去两个电子，SO₂ 被氧化，表现还原性。',
+      (s) =>
+        conical(63, 133, 'perm', 1.23) +
+        conical(294, 133, '#fff4f5', 1.23) +
+        bench(134, 98, 13) +
+        bench(134, 98, 244) +
+        label(64, 161, '酸性 KMnO₄', plum) +
+        label(294, 161, '检出 Mn²⁺', edge) +
+        react(111, 94, 243, '通入 SO₂') +
+        (s
+          ? dash(64, 33, 64, 44, plum) +
+            dash(294, 33, 294, 44, teal) +
+            focusBox(30, 6, 68, 27, plum) +
+            focusBox(260, 6, 68, 27, teal) +
+            label(64, 26, 'MnO₄⁻', plum, 16) +
+            label(294, 26, 'Mn²⁺', teal, 16)
+          : '') +
+        (s > 1
+          ? react(104, 23, 253, '', plum) +
+            label(178, 48, '+7 → +2', plum, 16) +
+            rep(5, (i) => bead(133 + i * 22, 22, 5, 'azure'))
+          : '') +
+        (s === 3
+          ? rep(2, (i) => bead(117 + i * 15, 116, 6, 'azure')) +
+            label(189, 120, 'S　+4 → +6', brick) +
+            label(177, 147, '还原剂', brick, 15)
+          : '')
+    )
+  )
+  function redGas(x, y, w, h) {
+    return (
+      tint(0.34, r(x, y, w, h, '#bc5433')) +
+      rep(40, (i) => r(x + ((i * 23) % (w - 5)), y + ((i * 43) % (h - 4)), 3 + (i % 3), 2, '#c7805f'))
+    )
+  }
+  duet(
+    'C05-2',
+    '红棕色气体出现的先后顺序',
+    '给红棕色出现的时刻做个标记。气体刚生成时，周围有没有可能参与反应的物质？',
+    scene(
+      '密闭容器里，铜和稀硝酸反应，瓶内曾出现红棕色。',
+      '气体先离开溶液，再遇到瓶内少量空气。把两个位置分开。',
+      '稀硝酸被铜还原，直接生成无色 NO。余氧能继续氧化 NO。',
+      '先有 NO，后有 2NO + O₂ → 2NO₂。红棕色属于后一步的产物。',
+      (s) =>
+        vessel(
+          76,
+          138,
+          101,
+          102,
+          0.44,
+          'cu',
+          redGas(5, 6, 91, 49) + strip(20, 80, 59, 13, 'clay') + bubbles(29, 75, 4) + bubbles(60, 74, 4),
+          false
+        ) +
+        panel(21, 29, 110, 12, 'slate') +
+        bench(138, 123, 15) +
+        label(76, 164, 'Cu + 稀硝酸', edge) +
+        (s
+          ? dash(114, 65, 162, 43) +
+            start(172, 52, '余留空气', edge) +
+            dash(110, 108, 162, 121) +
+            start(172, 126, '直接生成的气体', edge)
+          : '') +
+        (s > 1
+          ? label(232, 155, 'NO', blue, 17) + ray(154, 111, 154, 60, blue) + start(172, 88, '遇到 O₂', teal)
+          : '') +
+        (s === 3
+          ? rep(2, (i) => {
+              const x = 277 + i * 48
+              return balls(
+                [
+                  [x, 66, 'N', 7, 'azure'],
+                  [x - 13, 59, 'O', 7, 'clay'],
+                  [x + 13, 59, 'O', 7, 'clay'],
+                ],
+                [
+                  [0, 1],
+                  [0, 2],
+                ],
+                false
+              )
+            }) + label(244, 25, '2NO + O₂ → 2NO₂', brick, 15)
+          : '')
+    ),
+    scene(
+      '浓硝酸受光照分解，产物中有水、氧气和一种红棕色气体。',
+      '从同一个分解过程追踪氢、氧、氮三种元素的去向。',
+      '水和氧气都不含氮，红棕色产物中的氮由 +5 降到 +4。',
+      '4HNO₃ → 4NO₂ + O₂ + 2H₂O。此处 NO₂ 由分解直接产生。',
+      (s) =>
+        bead(37, 31, 15, 'ochre') +
+        rep(3, (i) => ray(55 + i * 7, 20 + i * 15, 88 + i * 7, 45 + i * 15, orange)) +
+        bottle(114, 139, 'HNO₃', '#f5e4a2', 1.16) +
+        label(51, 69, '光照', brick) +
+        ray(152, 93, 218, 43, brick) +
+        ray(152, 93, 218, 93, teal) +
+        ray(152, 93, 218, 143, teal) +
+        redGas(229, 15, 109, 47) +
+        label(s === 3 ? 250 : 283, 45, s === 3 ? '4NO₂' : '红棕色气体', brick, 15) +
+        (s === 3
+          ? balls(
+              [
+                [306, 31, 'N', 10],
+                [286, 44, 'O', 9],
+                [326, 44, 'O', 9],
+              ],
+              [
+                [0, 1],
+                [0, 2],
+              ]
+            )
+          : '') +
+        (s
+          ? balls(
+              [
+                [292, 93, 'O', 11],
+                [322, 93, 'O', 11],
+              ],
+              [[0, 1, 2]]
             ) +
-            t(177, 107, '10 个钠位中有 7 个被占据', gray),
-          121
+            balls(
+              [
+                [307, 135, 'O', 11],
+                [287, 151, 'H', 9],
+                [327, 151, 'H', 9],
+              ],
+              [
+                [0, 1],
+                [0, 2],
+              ]
+            ) +
+            label(246, 99, 'O₂', teal, 17) +
+            label(246, 149, s === 3 ? '2H₂O' : 'H₂O', blue, 17)
+          : '') +
+        (s > 1 ? focusBox(225, 11, 117, 55, brick) + label(157, 25, 'N　+5 → +4', edge) : '') +
+        (s === 3 ? label(108, 164, '4HNO₃', brick, 16) : '')
+    )
+  )
+  duet(
+    'C05-3',
+    '氨气的收集与除水',
+    '收集时比较氨气和空气，干燥时考虑氨气和干燥剂。两次分别要看哪些性质？',
+    scene(
+      '一支干燥试管用来排空气收集氨气。先横放示意，管口方向待判断。',
+      '导管需要伸到靠近试管底部。选择方向时比较气体与空气在相同条件下的密度。',
+      '氨气密度小于空气。倒置试管，让氨气在试管上部聚集，空气由下方排出。',
+      '管口朝下，导管接近封闭端。氨气极易溶于水，不能用排水法收集。',
+      (s) =>
+        s < 2
+          ? g(261, 87, tube(0, 0, 'water', 165, 64, 0), -90) +
+            port('M29 123V87H226') +
+            label(48, 64, 'NH₃', teal, 17) +
+            (s
+              ? mark(227, 87, 17) +
+                label(226, 30, '靠近管底', edge) +
+                dash(227, 42, 227, 66) +
+                label(110, 148, '管口方向待定', blue)
+              : '')
+          : g(129, 25, tube(0, 0, 'water', 111, 71, 0), 180) +
+            rep(18, (i) => dot(105 + ((i * 23) % 50), 49 + ((i * 13) % 54), 2.1, '#53ac9a')) +
+            port('M33 147H119V45') +
+            ray(69, 147, 100, 147) +
+            label(52, 131, 'NH₃', teal, 16) +
+            ray(148, 87, 148, 157, gray) +
+            label(183, 155, '空气', edge) +
+            label(253, 48, 'ρ氨 < ρ空气', teal, 16) +
+            label(247, 86, '排空气收集', edge) +
+            (s === 3 ? label(259, 120, '管口朝下', brick, 17) + dash(172, 135, 228, 125, brick) : '')
+    ),
+    scene(
+      '含水蒸气的氨气通过一段干燥管，目标是只除掉水。',
+      '进气有 NH₃ 和 H₂O。选择管内药品时，要同时考虑吸水性和与氨气的反应。',
+      '氨气呈碱性，不能选会与它反应的酸性干燥剂。碱石灰能吸水并保留氨。',
+      '选用碱石灰。水留在干燥剂中，出口得到干燥的氨气。',
+      (s) =>
+        p('M12 74H73L94 50H255L276 74H348V94H276L255 118H94L73 94H12Z', edge, 2.2, '#e9f7f7') +
+        rep(21, (i) => bead(109 + (i % 7) * 22, 64 + Math.floor(i / 7) * 20, 9, whiteSalt)) +
+        rep(2, (i) => r(90 + i * 167, 57, 6, 54, '#b9d2cd')) +
+        react(20, 84, 66) +
+        react(286, 84, 335) +
+        label(50, 52, '湿氨气', teal) +
+        label(175, 145, s > 1 ? '碱石灰' : '候选干燥剂', edge, 16) +
+        (s
+          ? droplet(24, 87, 'water', 0.79) + dash(54, 102, 54, 94, blue) + label(53, 133, 'NH₃ + H₂O', blue)
+          : '') +
+        (s > 1
+          ? label(180, 28, '吸水且不消耗氨', teal, 15) + droplet(142, 86, 'water') + droplet(204, 80, 'water')
+          : '') +
+        (s === 3
+          ? rep(2, (i) => ringAt(142 + 62 * i, 86 - i * 6, 13, blue)) +
+            label(313, 56, 'NH₃', teal, 17) +
+            label(314, 118, '干燥', brick)
+          : '')
+    )
+  )
+  duet(
+    'C05-4',
+    '发光芯片与传光纤芯',
+    '在芯片和光纤的剖面上分别圈出衬底与纤芯。题目问的是哪一层的组成？',
+    scene(
+      '黄光 LED 的发光层下面是单晶硅衬底。先找出题目要判断的那一层。',
+      '衬底支撑上方发光材料，两层的组成需要分别判断。',
+      '放大局部，中心硅原子和周围四个硅原子相连，网络向空间延伸。',
+      '单晶硅是由硅原子通过共价键构成的单质晶体。',
+      (s) =>
+        rep(3, (i) => ray(63 + i * 39, 56, 47 + i * 55, 14, orange)) +
+        strip(24, 60, 161, 13, 'ochre') +
+        strip(24, 73, 161, 15, 'jade') +
+        strip(20, 88, 169, 44, 'slate') +
+        rep(8, (i) => r(30 + i * 20, 132, 9, 13, edge)) +
+        label(105, 81, '发光层', edge) +
+        label(104, 116, '单晶硅衬底', edge, 15) +
+        (s ? focusBox(17, 85, 175, 50) + dash(193, 85, 232, 35) + dash(193, 132, 232, 147) : '') +
+        (s > 1
+          ? balls(
+              [
+                [279, 79, 'Si', 16],
+                [253, 39, 'Si', 14],
+                [319, 56, 'Si', 14],
+                [239, 104, 'Si', 14],
+                [307, 118, 'Si', 14],
+              ],
+              [
+                [0, 1],
+                [0, 2],
+                [0, 3],
+                [0, 4],
+              ]
+            )
+          : '') +
+        (s === 3
+          ? rep(4, (i) => {
+              const [u, v] = [
+                [253, 39],
+                [319, 56],
+                [239, 104],
+                [307, 118],
+              ][i]
+              return dash(
+                u + 0.34 * (u - 279),
+                v + 0.34 * (v - 79),
+                u + 0.69 * (u - 279),
+                v + 0.69 * (v - 79),
+                teal,
+                2.2
+              )
+            }) + label(274, 155, '单质晶体', brick, 16)
+          : '')
+    ),
+    scene(
+      '光信号通过石英光纤的纤芯传播。图中剖开护套，展示内部层次。',
+      '区分纤芯和外层。题目问的是石英玻璃纤芯的主要成分。',
+      '局部结构中氧连接两个硅，硅与四个氧相连，图中只展开一个中心周围的连接。',
+      '每个桥氧由两个硅共享，氧与硅的个数比为 2∶1。纤芯以高纯 SiO₂ 为主。',
+      (s) =>
+        strip(14, 58, 91, 65, 'sand') +
+        strip(28, 65, 122, 51, 'slate') +
+        strip(42, 74, 142, 33, 'azure') +
+        r(43, 84, 143, 12, '#cbf6f0') +
+        p('M45 91L65 85L104 95L144 85L181 94', brick, 2.1) +
+        label(61, 146, '护套', edge) +
+        (s ? label(152, 48, '纤芯', blue, 16) + dash(150, 54, 150, 87) + mark(177, 91, 12) : '') +
+        (s > 1
+          ? rep(4, (i) => l(...xy(278, 84, 37, 45 + 90 * i), ...xy(278, 84, 62, 45 + 90 * i), edge, 2)) +
+            balls(
+              [[278, 84, 'Si', 15], ...polygon(278, 84, 37, 4, 45).map(([x, y]) => [x, y, 'O', 12])],
+              [
+                [0, 1],
+                [0, 2],
+                [0, 3],
+                [0, 4],
+              ]
+            ) +
+            label(278, 24, '桥氧共享', teal)
+          : '') +
+        (s === 3
+          ? rep(4, (i) => {
+              const [x, y] = xy(278, 84, 37, 45 + 90 * i)
+              return ringAt(x, y, 14, blue)
+            }) + label(278, 154, '高纯 SiO₂', brick, 16)
+          : '')
+    )
+  )
+
+  duet(
+    'C06-1',
+    '断开一根键与完成一次燃烧',
+    '沿反应箭头核对两端的微粒。给出的数字是微粒的相对能量，还是某一步的能量变化？',
+    scene(
+      'HOO 断开 O—O 键，变为 HO 和 O。三种气态微粒共用一个能量基准。',
+      '图中数值均为相对能量，单位是 kJ/mol。末态有两种微粒。',
+      '把两个末态能量相加得 288 kJ/mol。图中以同一零点标出 10 和 288。',
+      '右端两段分别表示 39 和 249。末态减初态得 +278 kJ/mol，断键需要吸收能量。',
+      (s) =>
+        s < 2
+          ? balls(
+              [
+                [23, 90, 'H', 11],
+                [49, 65, 'O'],
+                [89, 73, 'O'],
+              ],
+              [
+                [0, 1],
+                [1, 2],
+              ]
+            ) +
+            react(120, 76, 176, '断键') +
+            balls(
+              [
+                [202, 81, 'H', 11],
+                [231, 63, 'O'],
+                [317, 74, 'O'],
+              ],
+              [[0, 1]]
+            ) +
+            label(274, 79, '+', edge, 18) +
+            label(58, 33, 'HOO', edge, 16) +
+            label(216, 33, 'HO', edge, 16) +
+            label(317, 33, 'O', edge, 16) +
+            (s
+              ? dash(74, 48, 64, 94, brick, 2) +
+                label(60, 126, '10', blue, 16) +
+                label(216, 126, '39', teal, 16) +
+                label(317, 126, '249', teal, 16) +
+                label(180, 156, '相对能量 / (kJ·mol⁻¹)', edge)
+              : '')
+          : arrow(37, 149, 37, 16, edge, 1.8, 7) +
+            l(37, 149, 328, 149, gray, 1.3) +
+            l(63, 145, 139, 145, blue, 3) +
+            l(215, 33.8, 309, 33.8, teal, 3) +
+            label(100, 129, 'HOO  10', blue) +
+            label(260, 22, '39 + 249', teal, 16) +
+            dash(140, 145, 181, 145) +
+            dash(181, 33.8, 215, 33.8) +
+            ray(181, 145, 181, 33.8, brick) +
+            label(252, 60, 'HO + O', edge) +
+            (s === 3
+              ? r(313, 33.8, 10, 99.6, teal) +
+                r(313, 133.4, 10, 15.6, blue) +
+                l(311, 133.4, 325, 133.4, ivory, 1.8) +
+                label(250, 101, '+278 kJ/mol', brick, 16)
+              : label(98, 59, '相同零点', edge))
+    ),
+    scene(
+      '完全燃烧要经历断旧键和成新键两个能量变化过程。',
+      '按一份反应计。断键吸热 1 350 kJ，成键放热 1 870 kJ。',
+      '按体系记号向上为吸收，向下为放出。两箭头长度按给出的能量成比例。',
+      '1 350 − 1 870 = −520 kJ。体系能量降低，净放热 520 kJ。',
+      (s) =>
+        s < 2
+          ? heat(68, 118, 2.45) +
+            label(69, 159, '燃料和氧气', edge) +
+            react(129, 84, 232, '燃烧', brick) +
+            rep(3, (i) => bead(273 + i * 22, 58 + (i % 2) * 30, 11, ['azure', 'clay', 'jade'][i])) +
+            label(293, 159, '气态产物', edge) +
+            (s
+              ? ray(147, 62, 147, 35, brick) +
+                ray(221, 90, 221, 108, blue) +
+                label(193, 25, '断键吸收 1 350 kJ', brick) +
+                label(193, 126, '成键放出 1 870 kJ', blue)
+              : '')
+          : l(21, 110, 112, 110, edge, 2.5) +
+            l(112, 29, 232, 29, edge, 2.5) +
+            l(232, 141.2, 338, 141.2, edge, 2.5) +
+            ray(112, 110, 112, 29, brick) +
+            ray(232, 29, 232, 141.2, blue) +
+            label(61, 68, '+1 350', brick, 15) +
+            label(288, 76, '−1 870', blue, 15) +
+            label(173, 19, '断键后', edge) +
+            label(66, 132, '反应物', edge) +
+            label(287, 163, '生成物', edge) +
+            (s === 3
+              ? dash(112, 110, 232, 110) +
+                ray(166, 110, 166, 141.2, brick) +
+                label(165, 161, '−520 kJ', brick, 15)
+              : '')
+    )
+  )
+  duet(
+    'C06-2',
+    '锌筒与尿素电池的外电路',
+    '找到连接两极的外导线。根据电极材料或产物，能判断哪一端发生了什么变化吗？',
+    scene(
+      '锌锰干电池正在放电。外壳为锌筒，中心为碳棒，外部接有用电器。',
+      '锌筒逐渐变薄，电解质中出现 Zn²⁺。区分外导线和电解质。',
+      'Zn → Zn²⁺ + 2e⁻。锌失电子，锌筒是负极。',
+      '电子从锌筒出发，经用电器流向正极。电解质中由离子传递电荷。',
+      (s) =>
+        r(86, 62, 132, 81, '#e7cc98') +
+        r(125, 62, 57, 80, '#856f59') +
+        p('M80 56V146H224V56', edge, 10) +
+        p('M80 56V146H224V56', '#a5bcc2', 5) +
+        panel(145, 45, 17, 82, 'slate') +
+        panel(137, 41, 33, 9, 'ochre') +
+        strip(86, 54, 57, 9) +
+        strip(165, 54, 53, 9) +
+        link('M80 56V23H97M127 23H153V41') +
+        lamp(112, 23, true, 15) +
+        end(63, 97, '锌筒', edge) +
+        start(245, 81, '碳棒', edge) +
+        dash(164, 68, 237, 77) +
+        (s ? ion(106, 116, 'Zn²⁺', blue, 14) + ray(86, 84, 115, 84, blue) : '') +
+        (s > 1
+          ? label(44, 59, '负极', brick) +
+            mark(80, 84, 10, brick) +
+            p('M80 111H46V157H97', brick, 1.6, 'none', '4 3') +
+            label(186, 166, 'Zn → Zn²⁺ + 2e⁻', brick, 15)
+          : '') +
+        (s === 3
+          ? ray(80, 48, 80, 23, brick) +
+            ray(128, 23, 152, 23, brick) +
+            label(43, 28, 'e⁻', brick, 16) +
+            label(218, 26, '电子沿导线移动', teal)
+          : '')
+    ),
+    scene(
+      '尿素电池放电。电极 1 生成氮气，电极 2 使六价铬转化为三价铬。',
+      '沿两条反应线分别读氮和铬的化合价，外导线连接两个反应位置。',
+      '氮从 −3 升到 0，失电子。铬从 +6 降到 +3，得电子。',
+      '电子由电极 1 经外电路到电极 2。比较的是放电时的电子流向。',
+      (s) =>
+        vessel(180, 137, 300, 74, 0.68, 'water', '', false) +
+        r(181, 88, 145, 45, '#f8d79c') +
+        strip(175, 65, 10, 71, 'slate') +
+        strip(60, 43, 23, 81, 'slate') +
+        strip(277, 43, 23, 81, 'slate') +
+        link('M71 43V23H165M195 23H288V43') +
+        galv(180, 23) +
+        label(72, 59, '1', edge, 16) +
+        label(288, 59, '2', edge, 16) +
+        label(129, 111, s ? 'N −3 → 0' : '尿素', teal, 14) +
+        label(229, 111, s ? 'Cr +6 → +3' : '含铬离子', brick, 13) +
+        label(104, 159, '氮气', edge) +
+        label(256, 159, '三价铬', edge) +
+        (s ? bubbles(91, 84, 3) + focusBox(86, 92, 86, 28, teal) + focusBox(186, 92, 85, 28, brick) : '') +
+        (s > 1
+          ? ray(71, 95, 71, 68, brick) +
+            ray(289, 68, 289, 95, blue) +
+            label(119, 81, '失电子', brick) +
+            label(231, 81, '得电子', blue)
+          : '') +
+        (s === 3
+          ? ray(80, 23, 151, 23, brick) +
+            ray(205, 23, 276, 23, brick) +
+            label(121, 46, 'e⁻', brick) +
+            label(246, 46, 'e⁻', brick)
+          : '')
+    )
+  )
+  function epoxide(x, y) {
+    return (
+      p(`M${x - 22} ${y + 15}l22 -37l22 37Z`, edge, 2.4) +
+      atom(x, y - 22, 'O', 11) +
+      l(x - 22, y + 15, x - 33, y + 25, edge, 2) +
+      l(x + 22, y + 15, x + 33, y + 25, edge, 2)
+    )
+  }
+  function carbonate(x, y) {
+    const b = polygon(x, y, 33, 5)
+    return (
+      skeleton(b) +
+      bond(x, y - 33, x, y - 57, 2) +
+      atom(x, y - 65, 'O', 11) +
+      [1, 4].map((i) => atom(...b[i], 'O', 11)).join('') +
+      rep(2, (i) => l(...b[2 + i], ...xy(x, y, 45, 54 + i * 72), edge, 2))
+    )
+  }
+  duet(
+    'C06-3',
+    '同向的速率比与相反方向的速率',
+    '给题中的两个速率分别添一支反应箭头。两支箭头指向同一侧，还是相反的两侧？',
+    scene(
+      '可逆反应 2A ⇌ B。一次正向转化中，反应物与产物的计量数为 2 和 1。',
+      '已知的是正向消耗 A 和正向生成 B 的速率。两条信息都指向右侧。',
+      '正向每消耗两份 A 就产生一份 B。即使逆向速率很小，这一比例仍成立。',
+      '逆向速率未知，不能由正向的 2∶1 判断反应是否平衡。',
+      (s) =>
+        atom(59, 65, 'A', 19, 'jade') +
+        atom(103, 65, 'A', 19, 'jade') +
+        atom(274, 65, 'B', 22, 'azure') +
+        equilibrium(135, 65, 235, edge) +
+        label(82, 111, '2A', teal, 17) +
+        label(274, 111, 'B', blue, 17) +
+        (s ? react(76, 25, 276, '', teal) + label(176, 48, '正向', teal) : '') +
+        (s > 1
+          ? rep(2, (i) => panel(56 + i * 26, 130, 24, 11, 'jade')) +
+            panel(262, 130, 24, 11, 'azure') +
+            label(176, 140, '2 ∶ 1', edge, 16)
+          : '') +
+        (s === 3
+          ? arrow(235, 92, 134, 92, brick, 2.1, 7, '4 3') +
+            label(180, 113, '？', brick, 16) +
+            label(176, 163, '逆向速率未知', brick)
+          : '')
+    ),
+    scene(
+      'CO₂ 与环氧化物可逆地生成环状碳酸酯。图中只画参与反应的环，伸出的短线接其余基团。',
+      '三个计量数均为 1。一个速率指向消耗 CO₂，另一个指向消耗环状碳酸酯。',
+      '正向每消耗一份 CO₂ 就生成一份酯，逆向同时消耗等量的酯。',
+      '两条相反方向的速率相等，组成保持不变，达到动态平衡。',
+      (s) =>
+        label(38, 85, 'CO₂', edge, 17) +
+        label(77, 85, '+', edge, 17) +
+        epoxide(122, 79) +
+        carbonate(290, 97) +
+        (s
+          ? ray(169, 66, 238, 66, teal) +
+            ray(238, 98, 169, 98, brick) +
+            label(204, 53, '正向', teal) +
+            label(204, 121, '逆向', brick)
+          : equilibrium(169, 81, 235)) +
+        (s > 1
+          ? focusBox(11, 65, 56, 29, teal) +
+            dash(38, 40, 38, 63, teal) +
+            label(68, 32, '消耗 1 份', teal) +
+            label(290, 156, '消耗 1 份', brick) +
+            dash(290, 130, 290, 140, brick)
+          : '') +
+        (s === 3
+          ? r(49, 129, 69, 5, teal) + r(49, 137, 69, 5, brick) + label(125, 162, '净变化为 0', teal, 15)
+          : '')
+    )
+  )
+
+  function carbons(x, y, count, step, accent = -1) {
+    return rep(count, (i) => {
+      const X = x + step * i,
+        Y = y - (i % 2) * 16
+      return (
+        (i ? l(X - step, y - ((i + 1) % 2) * 16, X, Y, edge, 2.5) : '') +
+        bead(X, Y, 7, i >= accent && accent >= 0 ? 'ochre' : 'slate')
+      )
+    })
+  }
+  duet(
+    'C07-1',
+    '烃链的断裂和脱氢',
+    '核对变化前后的碳原子和氢原子。碳链的长度与碳原子间的连接方式各有何变化？',
+    scene(
+      '一分子 C₁₀H₂₂ 裂解成两分子烃。图中只画碳骨架，省略氢原子。',
+      '其中一分子是 C₈H₁₈。原料只有碳和氢，产物也只含这两种元素。',
+      '分别比较两个分子式。总碳数减 8，总氢数减 18。',
+      '另一分子有 2 个碳、4 个氢，分子式为 C₂H₄。两边都满足原子守恒。',
+      (s) =>
+        carbons(35, 53, 10, 31, s > 1 ? 8 : -1) +
+        label(176, 23, 'C₁₀H₂₂', edge, 16) +
+        ray(163, 66, 163, 92, teal) +
+        label(198, 85, '裂解', teal) +
+        (s
+          ? carbons(24, 123, 8, 25) +
+            label(113, 154, 'C₈H₁₈', edge, 16) +
+            label(225, 122, '+', edge, 20) +
+            (s === 3
+              ? bond(272, 116, 312, 116, 2) +
+                bead(272, 116, 8, 'ochre') +
+                bead(312, 116, 8, 'ochre') +
+                label(292, 154, 'C₂H₄', brick, 17)
+              : label(286, 123, '另一种烃', edge))
+          : label(163, 127, '两种烃', edge, 16)) +
+        (s > 1 ? focusBox(263, 22, 69, 47, brick) + label(291, 87, '10 − 8', brick) : '')
+    ),
+    scene(
+      '丙烷发生催化脱氢，产物是一分子丙烯和一分子氢气。',
+      '比较丙烷和丙烯的分子式，三个碳仍在同一条碳链上。',
+      '丙烯结构是 CH₂=CH—CH₃。相邻碳之间出现碳碳双键。',
+      '加聚时双键中的 π 键打开，原来的两个双键碳都进入主链，甲基成为侧基。',
+      (s) =>
+        s < 2
+          ? label(101, 42, 'CH₃—CH₂—CH₃', edge, 17) +
+            carbons(55, 91, 3, 46) +
+            react(174, 65, 246, '催化') +
+            label(293, 47, '丙烯', teal, 16) +
+            label(293, 93, '+ H₂', blue, 16) +
+            (s
+              ? label(101, 140, 'C₃H₈', edge, 16) +
+                label(295, 140, 'C₃H₆', teal, 16) +
+                react(157, 135, 242, '失去 H₂')
+              : '')
+          : label(52, 61, 'CH₂', edge, 17) +
+            bond(74, 55, 106, 55, 2, brick, 6, 2.7) +
+            label(125, 61, 'CH', edge, 17) +
+            l(141, 55, 168, 55, edge, 2.1) +
+            label(192, 61, 'CH₃', edge, 17) +
+            focusBox(69, 39, 43, 32) +
+            label(91, 25, '双键', brick) +
+            (s === 3
+              ? ray(237, 59, 237, 97, teal) +
+                rep(2, (i) => {
+                  const x = 90 + i * 111
+                  return (
+                    l(x - 34, 116, x - 19, 116, edge, 2) +
+                    label(x, 122, 'CH₂', teal, 16) +
+                    l(x + 19, 116, x + 41, 116, edge, 2) +
+                    label(x + 57, 122, 'CH', teal, 16) +
+                    l(x + 71, 116, x + 77, 116, edge, 2) +
+                    l(x + 51, 127, x + 51, 139, edge, 1.8) +
+                    start(x + 45, 158, 'CH₃', edge, 15)
+                  )
+                }) +
+                l(278, 116, 295, 116, edge, 2)
+              : label(265, 113, '丙烯', edge, 17))
+    )
+  )
+  function ester(x, y, group, s) {
+    return (
+      label(x, y + 5, 'R', edge, 16) +
+      l(x + 12, y, x + 36, y, edge, 2) +
+      label(x + 49, y + 5, 'C', edge, 16) +
+      bond(x + 49, y - 12, x + 49, y - 32, 2) +
+      atom(x + 49, y - 46, 'O', 12) +
+      l(x + 60, y, x + 82, y, edge, 2) +
+      atom(x + 96, y, 'O', 12) +
+      l(x + 109, y, x + 132, y, edge, 2) +
+      start(x + 139, y + 5, group, s ? brick : edge, 16)
+    )
+  }
+  duet(
+    'C07-2',
+    '酯的结构与接收装置',
+    '先在酯的结构中找出两个氧，再看接收装置。要追踪的是原子的来源，还是蒸气的去向？',
+    scene(
+      '羧酸直接酯化，目标酯为 R—COOCH₃。图中展开了两个氧的位置。',
+      '起始酸的结构为 R—COOH。找到产物中不在羰基上的那个氧。',
+      '沿酯的单键氧向右读出甲基。保留这段 O—CH₃ 并给氧补一个氢。',
+      '得到 CH₃OH，所以应配甲醇。与酸酯化时还生成一分子水。',
+      (s) =>
+        ester(80, 83, 'CH₃', s > 1) +
+        label(47, 24, '目标酯', edge) +
+        (s ? label(155, 144, '原料酸 R—COOH', edge, 16) + dash(176, 100, 176, 124, teal) : '') +
+        (s > 1 ? focusBox(159, 60, 106, 45) + dash(151, 43, 151, 112, brick, 1.8) : '') +
+        (s === 3
+          ? p('M240 105v9h55', blue, 1.8) +
+            ray(295, 114, 295, 128, blue) +
+            label(301, 86, '补 H', blue, 16) +
+            label(292, 147, 'HO—CH₃', brick, 16)
+          : '')
+    ),
+    scene(
+      '酯化蒸气进入接收装置，右侧盛饱和碳酸钠溶液。导管末端位置待定。',
+      '蒸气中还含乙醇和乙酸。虚线给出液面位置，比较它与管口的高度。',
+      '乙醇溶解、乙酸被吸收时，管内压强可能下降。空气间隙可阻断倒吸液柱。',
+      '把普通导管口置于液面上方并靠近液面，保留一小段空气间隙。',
+      (s) =>
+        conical(65, 139, 'water', 1.14) +
+        panel(51, 48, 28, 14, 'sand') +
+        vessel(277, 137, 94, 84, 0.5, 'water') +
+        bench(138, 118, 216) +
+        port('M66 67V24H277V' + (s > 1 ? '82' : '47')) +
+        ray(118, 24, 176, 24) +
+        label(63, 160, '反应端', edge) +
+        label(276, 164, '饱和 Na₂CO₃', edge) +
+        (s < 2 ? dash(277, 50, 277, 114, gray, 2.1) + label(294, 77, '？', edge, 21) : '') +
+        (s ? label(161, 50, '酯、乙酸、乙醇', edge) + dash(210, 95, 338, 95, blue, 1.7) : '') +
+        (s > 1 ? rise(304, 82, 95, '', brick) + label(165, 98, '压强可能下降', blue) : '') +
+        (s === 3
+          ? label(171, 127, '留空气间隙', brick, 15) + dash(218, 121, 278, 88, brick) + mark(277, 83, 10)
+          : '')
+    )
+  )
+  function glyceride(s) {
+    if (s === 3)
+      return (
+        rep(3, (i) => {
+          const y = 33 + i * 43
+          return (
+            label(44, y + 6, i === 1 ? 'CH' : 'CH₂', edge, 16) +
+            (i < 2 ? l(44, y + 13, 44, y + 31, edge, 2) : '') +
+            l(65, y, 83, y, edge, 2) +
+            label(99, y + 6, 'OH', teal, 16) +
+            label(204, y + 5, ['R₁', 'R₂', 'R₃'][i], edge, 15) +
+            l(221, y, 238, y, edge, 2) +
+            start(244, y + 6, 'COONa', brick, 16)
+          )
+        }) +
+        label(151, 82, '+', edge, 20) +
+        label(71, 157, '甘油', teal, 15) +
+        label(249, 157, '三份脂肪酸钠', brick, 15)
+      )
+    return (
+      rep(3, (i) => {
+        const y = 43 + 54 * i
+        return (
+          label(45, y + 6, i === 1 ? 'CH' : 'CH₂', edge, 16) +
+          (i < 2 ? l(45, y + 13, 45, y + 41, edge, 2) : '') +
+          l(66, y, 84, y, edge, 2) +
+          atom(98, y, 'O', 12) +
+          l(112, y, 142, y, edge, 2) +
+          bond(155, y - 10, 155, y - 19, 2, edge, 4) +
+          label(155, y + 5, 'C', edge, 16) +
+          label(155, y - 24, 'O', brick, 14) +
+          l(166, y, 188, y, edge, 2) +
+          label(207, y + 5, ['R₁', 'R₂', 'R₃'][i], edge, 15) +
+          (s > 1 ? dash(129, y - 15, 122, y + 16, brick, 2.4) : '')
         )
-  A['C26-2'] = (i) =>
-    i
-      ? pic(
-          '反应气体的系数由三份变两份，反应放热。',
-          t(180, 26, '2SO₂(g) ＋ O₂(g)  ⇌  2SO₃(g)', ink, 16) +
-            lab(85, 78, 'ΔH＜0', 114, true, 16) +
-            arrow(169, 78, 209, 78, gray) +
-            t(277, 63, '改变条件', teal) +
-            t(277, 95, '转化率 ？', rust),
-          121
-        )
-      : pic(
-          '实测值先低于平衡值，达到图示区间后两者重合。',
-          b(196, 10, 123, 91, pale, 'none', 2) +
-            arrow(50, 101, 319, 101, gray) +
-            arrow(50, 101, 50, 6, gray) +
-            t(35, 25, 'α', ink, 16) +
-            p('M52 24Q146 21 196 36Q255 53 305 70', teal, 3) +
-            p('M52 96C101 96 139 22 196 36Q255 53 305 70', rust, 2.3, 'none', '4 4') +
-            t(86, 17, '平衡', teal, 13) +
-            t(136, 85, '实测', rust, 13) +
-            t(259, 31, '重合区间', teal, 13) +
-            t(331, 107, 'T'),
-          122
-        )
+      }) +
+      (s ? label(288, 38, 'NaOH', teal, 17) + heat(288, 96, 1.15) : '') +
+      (s > 1 ? label(287, 122, '三处水解', brick, 15) : '')
+    )
+  }
+  duet(
+    'C07-3',
+    '大豆油制皂与蚕丝去渍',
+    '在大豆油和带油渍的蚕丝上标出碱液能接触的物质。哪些要转化，哪些需要保留？',
+    scene(
+      '大豆油中的油脂含三条脂肪酸链。图中 R₁、R₂、R₃ 表示各条链的烃基。',
+      '在热碱作用下生成高级脂肪酸钠。沿着甘油骨架找三个相同的连接部位。',
+      '每条脂肪酸链都借助一个酯基与甘油骨架相连。碱性条件下酯键水解。',
+      '一份油脂完全皂化产生一份甘油和三份高级脂肪酸钠，后者是肥皂的有效成分。',
+      glyceride
+    ),
+    scene(
+      '蚕丝织物上有油渍，拟用热苏打溶液浸洗。',
+      '注意溶液温度和苏打的化学式，还要分别考虑油渍与纤维的材质。',
+      '碳酸钠水解使溶液显碱性。热碱有利于去油，但蚕丝的主体是蛋白质。',
+      '长时间浸洗可能损伤蛋白质纤维。能去掉油渍，不能保证织物完好。',
+      (s) =>
+        vessel(
+          78,
+          122,
+          120,
+          72,
+          0.73,
+          'water',
+          rep(5, (i) =>
+            curve((a) => [22 + a, 30 + i * 6 + 4 * Math.sin(a / 11)], 0, 73, '#658f93', 1.8, 23)
+          ) + (s === 3 ? '' : rep(3, (i) => bead(52 + i * 10, 36 + (i % 2) * 7, 8, 'ochre'))),
+          false
+        ) +
+        (s ? heat(78, 157) : '') +
+        label(77, 31, '热苏打溶液', edge) +
+        dash(113, 82, 178, 36) +
+        dash(113, 106, 178, 138) +
+        rep(8, (i) =>
+          curve(
+            (a) => [179 + a, 48 + i * 10 + 4 * Math.sin(a / 9 + i)],
+            0,
+            s === 3 && i % 3 === 0 ? 74 : 142,
+            i % 2 ? teal : sea,
+            2.3,
+            55
+          )
+        ) +
+        (s < 3
+          ? rep(5, (i) => bead(242 + i * 12, 65 + ((i * 17) % 36), 9, 'ochre'))
+          : rep(3, (i) => l(253, 48 + i * 30, 265, 38 + i * 30, brick, 2))) +
+        (s ? label(250, 27, s > 1 ? '蛋白质纤维' : 'Na₂CO₃ + 水', teal, 16) : '') +
+        (s === 2 ? focusBox(226, 49, 85, 67, brick) + ray(151, 139, 192, 111, brick) : '') +
+        (s > 1 ? label(250, 152, s === 3 ? '纤维可能受损' : '碱性环境', brick, 16) : '')
+    )
+  )
+
+  function filterSalt(x, y) {
+    return g(
+      x,
+      y,
+      vessel(28, 130, 81, 54, 0.36, 'water') +
+        p('M-60 0H48L-1 53V88L-10 95V53Z', edge, 1.9, ice) +
+        p('M-46 10L-6 49L34 10Z', '#8ca9aa', 1.5, ivory) +
+        f('M-33 20H21L-6 46Z', '#9d7047') +
+        rep(7, (i) => r(-25 + i * 6, 24 + (i % 3) * 3, 3, 3, '#d6ab66')) +
+        l(-43, 4, -11, 38, white, 2.1) +
+        droplet(-9, 101, 'water', 0.58)
+    )
+  }
+  duet(
+    'C08-1',
+    '粗盐里的泥沙和盐水里的离子',
+    '过滤前后，泥沙、食盐和可溶性杂质各在哪里？第二种盐水还引入了哪些离子？',
+    scene(
+      '只混有泥沙的粗盐已经加水溶解，正在过滤。目标是得到食盐晶体。',
+      '把滤纸上的残留物和下方烧杯中的滤液分开追踪。',
+      '泥沙不溶，留在滤纸上。溶解的 NaCl 随水通过滤纸，目标在滤液中。',
+      '转移滤液并蒸发部分水，得到食盐晶体。只取滤渣会丢掉目标物。',
+      (s) =>
+        filterSalt(81, 14) +
+        bench(145, 106, 57) +
+        (s
+          ? dash(96, 43, 177, 34) +
+            start(185, 39, s > 1 ? '泥沙' : '滤渣', edge) +
+            dash(142, 130, 182, 130) +
+            start(189, 135, s > 1 ? 'NaCl 溶液' : '滤液', teal, 15)
+          : label(243, 77, '溶解后过滤', edge, 16)) +
+        (s > 1
+          ? mark(74, 44, 17, brick) +
+            ray(75, 68, 75, 108, teal) +
+            label(173, 94, 'Na⁺、Cl⁻', teal, 15) +
+            dash(172, 101, 128, 127, teal)
+          : '') +
+        (s === 3
+          ? ray(261, 119, 287, 85, teal) +
+            p('M250 63Q255 84 293 84T336 63Z', edge, 2, ice) +
+            powder(294, 62, 54) +
+            label(295, 29, '蒸发结晶', brick)
+          : '')
+    ),
+    scene(
+      '盐水里原有钙、镁离子和硫酸根。加过钡盐和碱，准备补加最后一种试剂。',
+      '已加的氯化钡过量，氢氧化钠适量。留心除杂时新引入的离子。',
+      '剩余的 Ca²⁺ 和过量的 Ba²⁺ 都能和 CO₃²⁻ 形成沉淀。',
+      '最后加 Na₂CO₃，一并除去钙和过量的钡，再过滤。顺序不能颠倒。',
+      (s) =>
+        vessel(72, 137, 113, 94, 0.73, 'water', sediment(4, 91, 105, 15, '#f6f5ed')) +
+        bench(138, 133, 6) +
+        label(71, 29, '待过滤的盐水', edge) +
+        ion(70, 84, 'Ca²⁺', teal) +
+        (s
+          ? dash(94, 106, 152, 33, blue) +
+            ion(70, 113, 'Ba²⁺', blue) +
+            start(156, 37, 'BaCl₂ 过量', blue) +
+            start(156, 63, 'NaOH 适量', edge)
+          : label(237, 93, '再加何种试剂？', edge, 16)) +
+        (s > 1
+          ? ray(131, 85, 174, 107, teal) + ray(131, 124, 174, 107, blue) + ion(221, 106, 'CO₃²⁻', brick, 17)
+          : '') +
+        (s === 3
+          ? pipette(306, 89, 'water', 0.85) +
+            label(302, 117, 'Na₂CO₃', brick) +
+            label(238, 154, 'CaCO₃ ↓   BaCO₃ ↓', teal, 15)
+          : '')
+    )
+  )
+  duet(
+    'C08-2',
+    '从浸渣和分段损失追踪回收量',
+    '给每条物料流标上追踪的元素。题中给的是剩下的量，还是传到下一个环节的比例？',
+    scene(
+      '原料 5.0 g，浸出后残渣 3.0 g。两份样品都按氧化铝折算。',
+      '每条长度表示该份样品总质量，各自的深色段标出其中氧化铝所占比例。',
+      '原料中 Al₂O₃ 为 5.0 × 30% = 1.50 g。残渣中为 3.0 × 8% = 0.24 g。',
+      '进入溶液 1.26 g，除以原料所含 1.50 g 得浸出率 84%。',
+      (s) =>
+        rep(2, (i) => {
+          const y = 37 + i * 66,
+            w = i ? 144 : 240,
+            part = w * (i ? 0.08 : 0.3)
+          return (
+            end(72, y + 17, i ? '残渣' : '原料', edge) +
+            r(84, y, w, 21, '#bdd6d6') +
+            l(84, y + 22, 84 + w, y + 22, edge, 1.5) +
+            label(84 + w - 26, y + 16, i ? '3.0 g' : '5.0 g', edge) +
+            (s
+              ? r(84, y, part, 21, i ? brick : teal) +
+                dash(84 + part, y, 84 + part, y - (i ? 13 : 8), edge) +
+                start(
+                  i ? 110 : 90,
+                  y - 11,
+                  i ? (s > 1 ? '8% → 0.24 g' : '8%') : s > 1 ? '30% → 1.50 g' : '30%',
+                  i ? brick : teal
+                )
+              : '')
+          )
+        }) +
+        (s > 1
+          ? dash(156, 58, 156, 73, teal) +
+            dash(95.52, 77, 95.52, 100, brick) +
+            r(84, 70, 11.52, 8, brick) +
+            r(95.52, 70, 60.48, 8, teal) +
+            start(229, 78, '同一质量刻度', teal, 14)
+          : '') +
+        (s === 3
+          ? span(95.52, 156, 64, '', teal) + label(194, 156, '(1.50 − 0.24) / 1.50 = 84%', brick, 16)
+          : '')
+    ),
+    scene(
+      '追踪同一批硫原子从投入到进入硫酸的过程。其余步骤无损失。',
+      '第一段损失 2%，第二段转化的是进入该段的 97%。',
+      '先假设投入 100 mol 硫。第一段保留 98 mol，第二段的基数就是这 98 mol。',
+      '以投入的纯硫为基数，连续两段的保留率相乘，98% × 97% = 95.06%。',
+      (s) =>
+        powder(46, 103, 51, 'ochre') +
+        shelf(14, 103, 79, 7, 'sand') +
+        panel(141, 45, 70, 75, 'slate') +
+        r(149, 52, 54, 52, '#e0efef') +
+        rep(4, (i) => l(150, 59 + i * 12, 201, 71 + i * 12, i % 2 ? teal : gray, 3)) +
+        conical(308, 122, 'water', 1.05) +
+        react(71, 83, 133) +
+        react(216, 83, 266) +
+        label(46, 135, '纯硫', edge) +
+        label(308, 145, 'H₂SO₄', edge) +
+        (s
+          ? p('M99 83V52H80', brick, 1.9) +
+            ray(88, 52, 71, 52, brick) +
+            point(99, 83, brick, 3.5) +
+            dash(245, 37, 245, 83, teal) +
+            point(245, 83, teal, 3.5) +
+            label(94, 30, '损失 2%', brick) +
+            label(245, 30, '转化 97%', teal)
+          : '') +
+        (s > 1
+          ? label(43, 71, '100 mol', teal) +
+            label(176, 144, '98 mol', teal) +
+            r(43, 154, 270, 7, '#d4e1df') +
+            r(43, 154, 270 * (s === 3 ? 0.9506 : 0.98), 7, teal) +
+            r(43 + 270 * 0.98, 154, 270 * 0.02, 7, brick)
+          : '') +
+        (s === 3
+          ? r(43 + 270 * 0.9506, 154, 270 * 0.0294, 7, orange) + label(315, 30, '95.06%', brick, 16)
+          : '')
+    )
+  )
+  function packet(x, y, c, name) {
+    return g(
+      x,
+      y,
+      panel(-41, -40, 82, 85, c) +
+        rep(2, (i) => rep(11, (j) => r(-37 + 7 * j, -36 + i * 70, 4, 6, pal(c)[4]))) +
+        chip(-37, -22, 74, 48, ivory) +
+        label(0, 7, name, edge, 14)
+    )
+  }
+  duet(
+    'C08-3',
+    '食品使用范围与包装内的材料',
+    '圈出食品类别和包装的使用环境。判断能否使用这两种材料，各要查哪些信息？',
+    scene(
+      '一种防腐剂在某类肉制品里获准限量使用。现在换成另一类食品。',
+      '两种包装里拟用的是同一物质。已知的许可条件来自左边这类食品。',
+      '把食品类别、许可范围、允许用量放在同一行核对。原有条件只适用于对应类别。',
+      '应先查目标食品类别的许可范围与限量，再判断能否使用。',
+      (s) =>
+        packet(65, 76, 'jade', '肉制品') +
+        packet(293, 76, 'ochre', '另一类食品') +
+        label(179, 51, '同种防腐剂', edge) +
+        (s
+          ? dash(109, 48, 133, 48, teal) +
+            dash(224, 48, 249, 48, brick) +
+            focusBox(9, 131, 113, 25, teal) +
+            label(65, 149, '已知允许限量用', teal) +
+            label(293, 149, '待查', brick)
+          : '') +
+        (s > 1
+          ? l(126, 95, 233, 95, gray, 1.4) +
+            label(179, 88, '食品类别', teal) +
+            label(179, 111, '使用限量', blue)
+          : '') +
+        (s === 3 ? cross(179, 136, 7) + label(179, 166, '不可照搬', brick) : '')
+    ),
+    scene(
+      '比较一种强吸水材料与普通食品包装的使用要求。图中为材料性质示意。',
+      'P₂O₅ 吸水能力强。还要考虑小包破损、材料与水接触时会怎样。',
+      '接触水时放出大量热，生成物有腐蚀性。吸水能力只说明作用强弱。',
+      '即使吸湿效果好，遇水放热和腐蚀风险也使其不适合作普通食品干燥剂。',
+      (s) =>
+        packet(69, 76, 'slate', 'P₂O₅') +
+        droplet(180, 40, 'water', 1.6) +
+        ray(179, 63, 179, 91, blue) +
+        powder(180, 122, 62) +
+        shelf(141, 122, 220, 7, 'slate') +
+        (s ? label(68, 153, '强吸水性', edge) + dash(109, 86, 157, 106, gray) : '') +
+        (s > 1
+          ? rep(3, (i) =>
+              curve((a) => [209 + i * 10 + 3 * Math.sin(a / 4), 106 - a], 0, 36, brick, 2.1, 27)
+            ) +
+            label(284, 60, '强烈放热', brick) +
+            label(288, 104, '产物有腐蚀性', brick)
+          : '') +
+        (s === 3
+          ? ringAt(111, 35, 17, brick) +
+            l(99, 47, 123, 23, brick, 3) +
+            label(239, 155, '不宜用于食品包装', brick, 15)
+          : '')
+    )
+  )
 })()

@@ -28,7 +28,7 @@ function chooseCase(path) {
 function caseDoor(current) {
   const pending = recentCase()
   const active = pending && current.includes(links[pending.i]) ? pending : null
-  const next = active ? '继续综合题 · ' + active.title : '跨章综合题'
+  const next = active ? '继续综合题 · ' + caseReadingTitle(active) : '跨章综合题'
   const hint = active
     ? caseProgress(active) + ' · 作答和草稿已保存'
     : current.length
@@ -52,7 +52,7 @@ function relatedCase(s) {
     links.find((l) => caseFiles[caseCode(l.i) + 'a'].tasks.some((q) => q.s === s))
   if (!match) return ''
   const file = chooseCase(match)
-  return `<div class="case-related">${btn(`<span><small>跨章综合题　·　${caseProgress(file)}</small><b>${esc(file.title)}</b></span>${icon('right', 18)}`, casePath(file), 'text')}</div>`
+  return `<div class="case-related">${btn(`<span><small>跨章综合题　·　${caseProgress(file)}</small><b>${esc(caseReadingTitle(file))}</b></span>${icon('right', 18)}`, casePath(file), 'text')}</div>`
 }
 const caseSelection = { P: 'all', C: 'all' },
   caseQuery = { P: '', C: '' }
@@ -76,7 +76,7 @@ function caseCatalogue() {
     const line = (f) => {
       const r = db.cases[f.id]
       return btn(
-        `<span class="case-letter">${f.alt ? 'B' : 'A'}</span><b>${esc(f.title)}</b>
+        `<span class="case-letter">${f.alt ? 'B' : 'A'}</span><b>${esc(caseReadingTitle(f))}</b>
       <span class="case-go${r?.weak ? ' miss' : ''}">${r?.weak && r.status === 'done' ? '待辨析' : r?.status === 'done' || hasCaseWork(r) ? caseProgress(f) : f.alt ? '独立练' : '分步练'}${icon('right', 15)}</span>`,
         casePath(f),
         'case-start'
@@ -117,7 +117,7 @@ function caseCatalogue() {
           path.how,
           ...path.ids.map((id) => bySkill[id].name),
           ...[f, other].flatMap((file) => [
-            file.title,
+            caseReadingTitle(file),
             file.setup,
             ...file.tasks.flatMap((q) => [q.text, q.s.name]),
           ]),
@@ -157,26 +157,29 @@ function caseHandout(file, r) {
     </section>`
     )
     .join('')
-  const solutions = file.tasks
-    .map(
-      (q, j) => `
-   <section class="sheet-solution">
-    <h3>（${j + 1}）${esc(q.s.name)}　${q.marks} 分</h3>
-    <div class="sheet-answer">${j === 0 ? 'ABC'[order.indexOf(0)] + '　' : ''}${answerText(q)}</div>
-    <p>${esc(q.solution)}</p></section>`
-    )
-    .join('')
+  const solutions = () =>
+    file.tasks
+      .map(
+        (q, j) => `
+   <section class="sheet-solution case-print-model">
+    ${caseImage(file, j, 3)}
+    <div><h3>（${j + 1}）${esc(q.s.name)}　${q.marks} 分</h3>
+    <div class="sheet-answer">${j === 0 ? 'ABC'[order.indexOf(0)] + '　' : ''}${caseAnswerText(q)}</div>
+    <p>${esc(q.solution)}</p></div></section>`
+      )
+      .join('')
   const show = () => {
     paperPreview(
       '综合题 · 纸笔练习',
       subjects[file.sub] + '综合题 · ' + file.code.slice(1) + (file.alt ? 'B' : 'A'),
-      `<div class="case-print"><h2>${esc(file.title)}</h2><p class="sheet-student">姓名　____________　　　　用时　________　　　　得分　______ / 12</p>
+      `<div class="case-print"><h2>${esc(caseReadingTitle(file))}</h2><p class="sheet-student">姓名　____________　　　　用时　________　　　　得分　______ / 12</p>
     <p>${esc(file.setup)}</p>${caseImage(file)}${prompts}
-    ${key ? `<div class="sheet-answers"><h2>参考答案与评分要点</h2>${solutions}<footer>前 3 问按结果核对，第 4 问每个要点 1 分，等效推理也可计分。分值仅供本次练习使用。</footer></div>` : ''}</div>`,
+    ${key ? `<div class="sheet-answers"><h2>参考答案与评分要点 <small>${subjects[file.sub]} · ${file.id.slice(1).toUpperCase()}　${esc(caseReadingTitle(file))}</small></h2>${solutions()}<div class="case-print-trail"><b>串起四问</b><p>${esc(caseTrail(file))}</p></div><footer>前 3 问按结果核对，第 4 问每个要点 1 分，等效推理也可计分。分值仅供本次练习使用。</footer></div>` : ''}</div>`,
       r.status === 'done'
         ? `<label class="toggle"><input type="checkbox" id="includeKey" ${key ? 'checked' : ''}>另附解析页</label>`
         : '<small>交卷并完成自评后可另附解析。</small>'
     )
+    keepStudyMeasures($('modal').querySelector('.case-print'))
     if ($('includeKey'))
       $('includeKey').onchange = (e) => {
         key = e.target.checked

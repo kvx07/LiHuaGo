@@ -14,9 +14,14 @@ function caseReview(file, r) {
      <div><h2>${improve ? '再看第 ' + (improve.i + 1) + ' 问 · ' + esc(improve.q.s.name) : '四问都独立完成了'}</h2>
      <p>未用提示得 ${alone} 分　·　用时 ${caseElapsed(r)}　·　最高 ${r.best} 分${reviewed ? '　·　' + reviewed : ''}</p></div></div>
      <div class="case-scores">${pairs.map(({ q, i, points }) => btn(`<span>${i + 1}　${caseSteps[i]}${r.flags & (1 << i) ? ' ' + icon('flag', 13) : ''}</span><b>${points} / ${q.marks}</b><small>${r.help & (1 << i) ? '用过提示　' : ''}${elapsed(r.times[i] / 1000)}</small>`, 'caseGo:' + i, (q.marks === points && !(r.help & (1 << i)) ? 'good' : 'lost') + (r.pos === i ? ' current' : ''), 'aria-label="回看第 ' + (i + 1) + ' 问，得 ' + points + ' 分"')).join('')}</div>
-     <div class="case-end"><div><small>解题顺序</small><p>${esc(links[file.i].how)}</p></div>
+     <div class="case-end"><div><div class="case-row"><small>解题顺序</small>${btn(icon('sheet', 16) + '四问连看', 'caseTrace', 'text case-trace-open')}</div><p>${esc(caseTrail(file))}</p></div>
        <div class="actions">${btn(icon('repeat', 16) + '重做', 'caseAgain', 'text')}${r.weak ? btn('去辨析', 'go:errors/checks/' + ss(), 'btn') : ''}${action(other?.status === 'done' ? '对照另一题' : hasCaseWork(other) ? '继续另一题' : file.alt ? '分步跟练' : '换条件再练', casePath(next))}</div></div>
     </section>`
+}
+// 参考结果按题设保留末尾的零，原始答案仍用于评分，作答记录保留学生的写法。
+function caseAnswerText(q) {
+  if (q.type !== 'number' || !Number.isInteger(q.decimals)) return answerText(q)
+  return answerText({ ...q, ans: q.ans.toFixed(q.decimals) })
 }
 function caseResponse(q, r) {
   const v = r.draft[q.key]
@@ -55,9 +60,9 @@ function caseBacklog(file, r) {
   const rows = file.tasks
     .slice(0, r.pos)
     .map((q, i) => {
-      const spot = r.checked & (1 << i),
+      const spot = caseStudyOpen(r, i),
         answer = caseResponse(q, r)
-      return `<div><span>${i + 1}</span><p>${esc(answer)}</p>${spot && partScore(q, r) !== q.marks ? `<small>核对后　${answerText(q)}</small>` : ''}</div>`
+      return `<div><span>${i + 1}</span><p><b>${esc(spot ? caseThreads[file.code][i] : caseSteps[i])}</b>　${esc(answer)}</p>${spot && partScore(q, r) !== q.marks ? `<small>核对后　${caseAnswerText(q)}</small>` : ''}</div>`
     })
     .join('')
   return `<details class="case-recall"${r.pos >= 2 ? ' open' : ''}><summary>前面写了什么${icon('down', 15)}</summary>${rows}</details>`
@@ -67,11 +72,17 @@ function caseFeedback(file, r) {
     q = file.tasks[i],
     marks = partScore(q, r),
     full = marks === q.marks
+  if (!caseStudyOpen(r)) {
+    const pending = file.tasks.findIndex((_, j) => j < i && !(r.checked & (1 << j)))
+    return `<div id="caseReply" tabindex="-1" class="${full ? 'hit' : 'revise'}">
+      <div class="case-row"><b>已确认本问</b><small>${marks} / ${q.marks} 分</small></div>
+      <p>这一步用到了前面的结果。先完成第 ${pending + 1} 问，再回来核对列式和推导。</p></div>`
+  }
   return `<div id="caseReply" tabindex="-1" class="${full ? 'hit' : 'revise'}">
     <div class="case-row"><b>${icon(full ? 'check' : 'pen', 17)}${full ? '这一步正确' : q.type === 'written' ? '对照评分点' : '回看这一步'}</b>
     <small>${marks} / ${q.marks} 分${r.help & (1 << i) ? '　·　用过提示' : ''}</small></div>
-    ${q.type === 'number' ? `<div class="case-result">参考结果　<b>${answerText(q)}</b></div>` : ''}
-    <p>${esc(q.solution)}</p></div>
+    ${q.type === 'number' ? `<div class="case-result">参考结果　<b>${caseAnswerText(q)}</b></div>` : ''}
+    <p>${esc(q.solution)}</p>${btn(icon('sheet', 16) + '看本问推导图', 'caseProof', 'text case-proof')}</div>
     <div class="case-links">${btn(icon('book', 16) + esc(q.s.name), 'go:lesson/' + q.s.id, 'text')}${pairDoorSmall(q)}${journalButton(file.id)}</div>`
 }
 function pairDoorSmall(q) {
@@ -109,10 +120,25 @@ function caseActions(file, r) {
   const next = btn('下一问' + icon('arrow', 16), 'caseGo:' + (i + 1), 'btn')
   if (done)
     return `<div class="case-actions">${prev}${btn('查看总分', 'caseTop', 'text')}${i < 3 ? next : ''}</div>`
-  if (locked) return `<div class="case-actions">${prev}${action('继续作答', 'caseNext')}</div>`
+  if (locked) {
+    const pending = file.tasks.findIndex((_, j) => j < i && !(r.checked & (1 << j)))
+    const onward =
+      pending < 0
+        ? action('继续作答', 'caseNext')
+        : action('去第 ' + (pending + 1) + ' 问', 'caseGo:' + pending)
+    return `<div class="case-actions">${prev}${onward}</div>`
+  }
   if (r.mode === 'exam')
     return `<div class="case-actions">${prev}${i < 3 ? btn('检查交卷', 'caseSubmit', 'text') + action('下一问', 'caseGo:' + (i + 1)) : action('检查交卷', 'caseSubmit')}</div>`
   return `<div class="case-actions">${r.help & (1 << i) ? '' : btn(icon('bulb', 17) + '给点提示', 'caseClue', 'text')}${action(q.type === 'written' ? '核对得分点' : '确认答案', 'caseLock')}</div>`
+}
+function caseClueText(file, r) {
+  // 跳问时，先保留对前问的判断，避免从后续提示反推出功的正负或缩合产物。
+  if (file.code === 'P05' && r.pos === 1 && !(r.checked & 1))
+    return '把入射前的加速区单独画出。先判断电场做功的正负，再用题给比荷联系电压和速率。'
+  if (file.code === 'C09' && r.pos === 2 && !(r.checked & 1))
+    return '先用第一问判断缩合时脱去什么，再按第二问的连接次数核算质量。'
+  return file.tasks[r.pos].hint
 }
 function casePrompt(file, r) {
   const i = r.pos,
@@ -122,9 +148,13 @@ function casePrompt(file, r) {
   const mark = r.status === 'mark'
   const editable = r.status === 'solve' && !locked
   const answer =
-    q.type === 'pick'
-      ? probeOptions({ options: q.ans }, pairOrders[r.seed])
-      : entry({ ...r, revealed: { [q.key]: mark } }, q, locked ? { points: r.marked[q.key] || [] } : null)
+    q.type === 'written' && locked && !caseStudyOpen(r)
+      ? '<div class="written"><label for="answer">你的作答</label><textarea id="answer" readonly>' +
+        esc(r.draft[q.key] || '') +
+        '</textarea></div>'
+      : q.type === 'pick'
+        ? probeOptions({ options: q.ans }, pairOrders[r.seed])
+        : entry({ ...r, revealed: { [q.key]: mark } }, q, locked ? { points: r.marked[q.key] || [] } : null)
   return `<div class="case-current">
     ${r.status === 'solve' ? `<div id="caseMenu" class="case-menu">${caseMenu(file, r)}</div>` : ''}
     <section class="surface case-work" id="caseQuestion" tabindex="-1">
@@ -132,7 +162,7 @@ function casePrompt(file, r) {
       ${editable ? btn(icon('flag', 15) + (r.flags & mask ? '已标记' : '标记'), 'caseFlag', 'text case-flag', `aria-pressed="${!!(r.flags & mask)}"`) : `<small>${q.marks} 分</small>`}
      </div>
      <h2>${esc(q.text)}</h2>
-     ${!locked && r.help & mask ? `<div class="case-hint" role="status">${icon('bulb', 18)}<p>${esc(q.hint)}</p></div>` : ''}
+     ${!locked && r.help & mask ? `<div class="case-hint" role="status">${icon('bulb', 18)}<p>${esc(caseClueText(file, r))}</p></div>` : ''}
      ${answer}
      ${q.type === 'written' && editable ? `<label class="toggle case-paper"><input type="checkbox" id="caseOnPaper" ${r.paper ? 'checked' : ''}>已在纸上或草稿区作答</label>` : ''}
      ${locked ? caseFeedback(file, r) : ''}
@@ -142,13 +172,13 @@ function casePrompt(file, r) {
 }
 function caseLayout(file, r) {
   return `<div class="lessontrail">${btn(icon('back', 16) + '全部综合题', 'go:cases/' + file.sub, 'text muted')}${btn(icon('sheet', 16) + '纸笔练习', 'printCase', 'text')}</div>
-    <div class="case-title">${pixelArt(file.tasks[0].s.code, 43)}<div><small>${esc(links[file.i].name)}　/　${file.code.slice(1)}${file.alt ? 'B' : 'A'}</small><h1>${esc(file.title)}</h1></div></div>
+    <div class="case-title">${pixelArt(file.tasks[0].s.code, 43)}<div><small>${esc(links[file.i].name)}　/　${file.code.slice(1)}${file.alt ? 'B' : 'A'}</small><h1>${esc(caseReadingTitle(file))}</h1></div></div>
     ${caseMode(file, r)}${r.status === 'done' ? caseReview(file, r) : ''}
     <div class="case-desk">
      <section class="surface case-reference" id="caseRef">
       <div class="case-row"><h2>共用材料</h2>${btn(icon('pen', 16) + '草稿纸', 'caseScratch', 'text')}</div>
       <p>${esc(file.setup)}</p>
-      ${figureFrame(caseImage(file, r.pos), '放大题图并标注')}
+      ${caseStudyPanel(file, r)}
       ${caseBacklog(file, r)}
      </section>${casePrompt(file, r)}
     </div>`
@@ -165,6 +195,7 @@ function paintCase(focus = '') {
   const { file, r } = liveCase,
     q = file.tasks[r.pos]
   $('app').innerHTML = caseLayout(file, r)
+  keepStudyMeasures($('app'))
   function update() {
     saveCase()
     if ($('caseMenu')) $('caseMenu').innerHTML = caseMenu(file, r)
@@ -195,14 +226,15 @@ function paintCase(focus = '') {
   if (focus) focusCase(focus)
 }
 function showCase(file) {
-  document.title = plainMath(file.title) + ' · 跨章综合题 · 理化岛'
+  document.title = plainMath(caseReadingTitle(file)) + ' · 跨章综合题 · 理化岛'
   liveCase = { file, r: db.cases[file.id] || blankCase(file), at: 0 }
   paintCase()
 }
-function caseMove(i, focus = true) {
+function caseMove(i, focus = true, stage) {
   if (!liveCase || ![0, 1, 2, 3].includes(i) || liveCase.r.status === 'mark') return
   casePause()
   liveCase.r.pos = i
+  if (liveCase.r.status === 'done' && [1, 2, 3].includes(stage)) rememberCaseView(liveCase.r, stage)
   saveCase()
   paintCase(focus ? 'caseQuestion' : '')
 }
@@ -236,19 +268,52 @@ handlers.caseClue = () => {
   saveCase()
   paintCase('caseQuestion')
 }
+handlers.caseProof = () => {
+  if (!liveCase || !caseStudyOpen(liveCase.r)) return
+  const plate = $('caseRef').querySelector('.study-plate')
+  const proof = plate.querySelector('[data-act="studyLayer:3"]')
+  if (!proof) return
+  proof.click()
+  if (matchMedia('(max-width:820px)').matches) {
+    handlers.casePeek()
+    const current = $('modal').querySelector('.study-plate')
+    current.scrollIntoView({ block: 'center' })
+    current.querySelector('[aria-current="step"]').focus({ preventScroll: true })
+    return
+  }
+  plate.scrollIntoView({ block: 'center' })
+  plate.querySelector('[aria-current="step"]').focus({ preventScroll: true })
+}
 handlers.casePeek = () => {
   if (!liveCase) return
   const { file, r } = liveCase
   pop(
-    '共用材料',
-    `<section class="case-reference case-peek-ref"><p>${esc(file.setup)}</p>${figureFrame(caseImage(file, r.pos), '放大题图')}${caseBacklog(file, r)}<div class="case-actions">${btn('草稿纸', 'caseScratch', 'text')}${btn('返回本问', 'close', 'btn primary')}</div></section>`
+    '第 ' + (r.pos + 1) + ' 问 · 共用材料',
+    `<section class="case-reference case-peek-ref"><p>${esc(file.setup)}</p>${caseStudyPanel(file, r)}${caseBacklog(file, r)}<div class="case-actions">${btn('草稿纸', 'caseScratch', 'text')}${btn('返回本问', 'close', 'btn primary')}</div></section>`
   )
+  keepStudyMeasures($('modal'))
+  carrySites($('caseRef'), $('modal'))
 }
-handlers.caseScratch = () => showDrawing(document.querySelector('#caseRef .artboard svg'), 'grid')
+handlers.caseScratch = () =>
+  showDrawing(
+    document.querySelector('#modal[open] .case-peek-ref .artboard svg') ||
+      document.querySelector('#caseRef .artboard svg'),
+    'grid'
+  )
 handlers.caseLock = () => {
   const { file, r } = liveCase,
     q = file.tasks[r.pos]
   if (r.mode !== 'coach' || r.status !== 'solve' || r.checked & (1 << r.pos)) return
+  // 末问的评分点常直接包含前问的数值。允许跳问写草稿，确认前面三问后再核分。
+  if (r.pos === 3 && (r.checked & 7) !== 7) {
+    const pending = file.tasks.findIndex((_, j) => !(r.checked & (1 << j)))
+    pop(
+      '先核对前面的作答',
+      `<p>第四问的评分点会用到前面的结果。已写下的内容会保留，确认前三问后再回来核分。</p>
+      <div class="actions">${btn('继续写', 'close', 'text')}${action('去第 ' + (pending + 1) + ' 问', 'caseEdit:' + pending)}</div>`
+    )
+    return
+  }
   if (q.type === 'number' && r.draft[q.key]?.trim() && !numberMessage(q, true)) {
     $('answer').focus()
     return

@@ -28,12 +28,16 @@
   gap: 18px;
 }
 .pair-heading h1 {
+  text-wrap: balance;
   font: 700 clamp(23px, 2.3vw, 32px) / 1.45 var(--serif);
   color: var(--deep);
   letter-spacing: 0.01em;
 }
 .pair-heading p {
-  font-size: 14px;
+  text-wrap: pretty;
+  scroll-margin-top: 100px;
+  outline-offset: 4px;
+  font-size: 15px;
   color: var(--muted);
   margin-top: 6px;
 }
@@ -414,12 +418,498 @@
   }
   .pair-heading p {
     line-height: 1.65;
-    font-size: 13px;
+    font-size: 14px;
   }
   #pairOutcome .actions {
     gap: 8px;
   }
   .pair-tile b {
     font-size: 15px;
+  }
+}
+
+/* 真题对读和综合题共用图解。指令在图外，避免放大按钮挡住坐标或实验读数。 */
+.study-plate {
+  --study-surface: #f6faf5;
+  --study-ink: #214b4a;
+  --study-soft: #e4efea;
+  --study-current: #126656;
+  --study-on: #fffefa;
+  margin: 13px auto 0;
+  width: 100%;
+  max-width: 480px;
+  color: var(--study-ink);
+  background: var(--study-surface);
+  border-radius: 9px;
+  scroll-margin-top: 96px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.study-steps {
+  display: flex;
+  gap: 3px;
+  padding: 4px 44px 4px 4px;
+  background: var(--study-soft);
+  border-radius: 9px 9px 0 0;
+}
+.study-steps button {
+  flex: 1;
+  min-width: 0;
+  min-height: 39px;
+  padding: 4px 2px;
+  font-size: 14px;
+  line-height: 1.35;
+  font-weight: 600;
+  border-radius: 6px;
+  color: inherit;
+}
+.study-steps button:hover {
+  box-shadow: inset 0 0 0 1.5px var(--study-current);
+}
+.study-steps button[aria-current='step'] {
+  color: var(--study-on);
+  background: var(--study-current);
+}
+.study-steps button:focus-visible,
+.study-plate .artboard .enlarge:focus-visible {
+  outline: 3px solid #bc632d;
+  outline-offset: 1px;
+}
+.pair-step .study-plate .artboard,
+.case-reference .study-plate .artboard {
+  margin: 0 auto;
+  padding: 0;
+  width: 100%;
+  max-width: 100%;
+}
+.pair-step .study-plate .artboard .island-fig,
+.case-reference .study-plate .artboard .island-fig {
+  margin: 0;
+  width: 100%;
+  max-width: none;
+}
+.study-plate .artboard .enlarge {
+  overflow: visible;
+}
+.study-plate .artboard .enlarge svg {
+  position: absolute;
+  top: -42px;
+  right: 4px;
+  width: 37px;
+  height: 37px;
+  padding: 7px;
+  border: 0;
+  color: var(--study-ink);
+  background: transparent;
+}
+.study-plate .artboard .enlarge:is(:hover, :focus-visible) svg {
+  color: var(--study-on);
+  background: var(--study-current);
+}
+/* 单个读数及其单位可以整体换行，不能从小数、指数或单位中间折开。 */
+.study-measure {
+  white-space: nowrap;
+  overflow-wrap: normal;
+  word-break: normal;
+  font-variant-numeric: tabular-nums;
+}
+.study-plate .study-current > .study-reading {
+  color: inherit;
+  font-size: 14px;
+  line-height: 1.65;
+  margin: 0;
+  padding: 9px 13px 12px;
+  min-height: 4.55em;
+  text-wrap: pretty;
+}
+.study-contrast {
+  margin: 12px 0;
+  display: grid;
+  gap: 7px;
+}
+.study-contrast div {
+  display: flex;
+  gap: 9px;
+  align-items: baseline;
+}
+.study-contrast dt {
+  font-weight: 700;
+  color: var(--accent);
+  flex: 0 0 auto;
+}
+.study-contrast div + div dt {
+  color: var(--warm);
+}
+.study-contrast dd {
+  margin: 0;
+}
+.study-plate .site-tools {
+  margin: 0;
+  box-shadow: none;
+  border-radius: 0;
+}
+[data-season='night'] .study-plate {
+  --study-surface: #203b4a;
+  --study-ink: #e2f1f3;
+  --study-soft: #274859;
+  --study-current: #9adccb;
+  --study-on: #102f39;
+}
+[data-season='night'] svg[data-study-view] > rect:first-of-type {
+  fill: #e8f0ee;
+}
+@media (max-width: 480px) {
+  .study-plate .study-current > .study-reading {
+    font-size: 14px;
+    padding: 8px 10px 10px;
+  }
+  .study-steps button {
+    min-height: 42px;
+  }
+  .study-plate .artboard .enlarge svg {
+    top: -45px;
+    width: 40px;
+    height: 40px;
+  }
+}
+@media print {
+  .study-steps,
+  .study-plate .enlarge {
+    display: none;
+  }
+  .study-plate {
+    break-inside: avoid;
+  }
+  .study-plate .study-current > .study-reading {
+    background: white;
+    color: #142f39;
+  }
+}
+
+/* 两图合看保留甲乙的原图比例，可把作答区暂时移出视野。 */
+.pair-guide {
+  flex-shrink: 0;
+  margin-left: auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px 18px;
+}
+.pair-guide #pairSteps {
+  margin-left: 0;
+}
+.pair-guide .pair-compare {
+  min-height: 42px;
+  gap: 6px;
+  font-size: 14px;
+}
+.study-contrast dd strong {
+  display: block;
+  font-weight: 550;
+  margin-top: 0.2em;
+}
+.study-contrast dt {
+  min-width: 1.2em;
+}
+.study-contrast div {
+  padding: 6px 0;
+}
+.study-plate .artboard .site-tools.field-switch {
+  margin: 0;
+  border-radius: 0;
+}
+.study-plate .site-tools button {
+  min-height: 40px;
+}
+.study-plate .artboard .enlarge svg {
+  margin: 0;
+}
+.study-plate .artboard .island-fig {
+  border-radius: 0;
+  border-left: 0;
+  border-right: 0;
+}
+.study-plate .artboard .island-fig svg {
+  display: block;
+}
+.study-plate .study-reading {
+  font-variant-numeric: tabular-nums;
+}
+dialog.compare-dialog {
+  padding: 0 18px 16px;
+  width: min(1040px, 96vw);
+  max-height: 95dvh;
+  scrollbar-width: thin;
+}
+.compare-dialog .modalbar {
+  padding: 10px 0;
+  height: 60px;
+  z-index: 4;
+}
+.compare-dialog .study-plate > .study-steps {
+  position: sticky;
+  top: 60px;
+  z-index: 3;
+}
+.compare-dialog .study-plate :is(.case-row button, .site-tools button, .enlarge) {
+  scroll-margin-top: 122px;
+}
+.compare-dialog .actions {
+  margin-top: 10px;
+  justify-content: flex-end;
+}
+.study-compare {
+  margin: 0;
+  max-width: none;
+}
+.study-compare > .study-steps {
+  padding-right: 4px;
+}
+.compare-plates {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.compare-plates section {
+  min-width: 0;
+}
+.study-plate .study-lens {
+  grid-column: 1/-1;
+  background: var(--study-surface);
+  border-bottom: 1px solid var(--study-soft);
+  display: flex;
+  align-items: baseline;
+  gap: 4px 12px;
+  padding: 10px 13px;
+  margin: 0;
+  color: var(--study-ink);
+  font-size: 14px;
+  line-height: 1.65;
+  text-wrap: pretty;
+}
+.study-plate .study-lens b {
+  color: var(--study-current);
+  flex: none;
+}
+.study-plate .study-lens span {
+  min-width: 0;
+}
+@media (max-width: 540px) {
+  .study-plate .study-lens {
+    display: block;
+    padding: 8px 10px;
+  }
+  .study-plate .study-lens b {
+    margin-right: 8px;
+  }
+}
+.compare-plates section + section {
+  border-left: 1px solid var(--study-soft);
+}
+.compare-plates h3 {
+  padding: 8px 50px 8px 12px;
+  line-height: 1.55;
+  margin: 0;
+  font-size: 15px;
+  min-height: 44px;
+  color: inherit;
+}
+.compare-plates h3 b {
+  margin-right: 10px;
+  color: var(--study-ink);
+}
+.compare-plates .artboard {
+  width: 100%;
+  padding: 0;
+  margin: 0;
+}
+.compare-plates .artboard .island-fig {
+  margin: 0;
+  width: 100%;
+  max-width: none;
+}
+.compare-plates .artboard .enlarge svg {
+  top: -42px;
+  height: 40px;
+  width: 40px;
+}
+.compare-plates .study-reading {
+  color: inherit;
+  font-size: 14px;
+  line-height: 1.65;
+  margin: 0;
+  padding: 8px 12px;
+}
+.study-paper .paper-tools button {
+  min-width: 41px;
+  height: 42px;
+}
+.study-paper .sheet-toggle button {
+  min-height: 39px;
+}
+.study-paper .sheet-tip small {
+  min-width: min(100%, 13em);
+}
+[data-season='night'] .study-plate .site-tools.field-switch {
+  background: var(--study-soft);
+  border-color: var(--study-soft);
+}
+[data-season='night'] .study-plate .site-tools button {
+  color: var(--study-ink);
+}
+[data-season='night'] .study-plate .site-tools button:is(:hover, [aria-pressed='true']) {
+  color: var(--study-on);
+  background: var(--study-current);
+}
+[data-season='night'] .study-paper #paperScroll {
+  background: #304959;
+  border-color: #274759;
+}
+@media (max-width: 800px) {
+  .pair-guide {
+    margin: 0;
+    width: 100%;
+    justify-content: space-between;
+  }
+  .pair-heading {
+    row-gap: 4px;
+    margin-bottom: 8px;
+  }
+  .pair-guide .pair-compare {
+    padding: 4px 8px;
+  }
+}
+@media (max-width: 720px) {
+  dialog.compare-dialog {
+    padding: 0 10px 12px;
+  }
+  .compare-plates {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .compare-plates section + section {
+    border-left: none;
+    border-top: 2px solid var(--study-soft);
+  }
+  .compare-plates .artboard {
+    max-width: 460px;
+    margin: 0 auto;
+  }
+  .compare-plates .study-reading {
+    padding: 5px 10px 9px;
+  }
+  .study-paper .paper-tools {
+    gap: 3px;
+  }
+  .study-paper .paper-tools button {
+    height: 41px;
+    min-width: 39px;
+  }
+  .study-paper .paper-tools .divider {
+    display: none;
+  }
+  .study-paper #paperScroll {
+    height: clamp(168px, calc(89dvh - 268px), 460px);
+  }
+  .study-paper .sheet-tip {
+    gap: 7px;
+  }
+  .study-paper .sheet-tip .btn {
+    flex: 0 0 auto;
+  }
+}
+@media (max-height: 520px) and (orientation: landscape) {
+  .study-paper .sheet-toggle {
+    float: left;
+    margin: 0 8px 6px 0;
+  }
+  .study-paper #paperScroll {
+    height: max(145px, calc(96dvh - 183px));
+    clear: both;
+  }
+  .study-paper .paper-tools {
+    gap: 2px;
+  }
+  .study-paper .paper-tools button {
+    height: 36px;
+    min-width: 35px;
+  }
+  .study-paper .paper-tools .divider {
+    display: none;
+  }
+}
+@media print {
+  .pair-compare,
+  .case-proof {
+    display: none;
+  }
+}
+
+.study-paper .study-zoom-reading {
+  margin: 10px 0 4px;
+  font-size: 15px;
+  line-height: 1.65;
+  color: var(--deep);
+  overflow-wrap: anywhere;
+}
+@media (max-width: 720px) {
+  .study-paper:has(.study-zoom-reading:not([hidden])) #paperScroll {
+    height: clamp(166px, calc(88dvh - 334px), 384px);
+  }
+  .study-paper .study-zoom-reading {
+    font-size: 14px;
+  }
+}
+@media (max-height: 520px) and (orientation: landscape) {
+  .study-paper:has(.study-zoom-reading:not([hidden])) #paperScroll {
+    height: max(145px, calc(95dvh - 185px));
+  }
+}
+
+/* 夜航下只调整图解窗口的纸面与控件，保留试剂、谱线、场线和手写墨水的原色。 */
+@media screen {
+  [data-season='night'] dialog:is(.study-paper, .compare-dialog, :has(.case-peek-ref)) {
+    --ink: #e7f3f5;
+    --deep: #dbf3ef;
+    --muted: #bed6df;
+    --paper: #112c39;
+    --light: #315463;
+    --line: #3e606e;
+    --accent: #9fe0cc;
+    --warm: #ffc393;
+    background: #193442;
+    color: var(--ink);
+    box-shadow:
+      inset 0 0 0 1px #395969,
+      0 12px 44px #061a2580;
+    scrollbar-color: #557b89 #193442;
+  }
+  [data-season='night'] dialog:is(.study-paper, .compare-dialog, :has(.case-peek-ref)) .modalbar {
+    background: #193442;
+  }
+  [data-season='night'] dialog:is(.study-paper, .compare-dialog, :has(.case-peek-ref)) :is(.ico, h2),
+  [data-season='night'] .case-peek-ref > p,
+  [data-season='night'] .case-peek-ref .case-recall p {
+    color: var(--ink);
+  }
+  [data-season='night'] dialog:is(.study-paper, .compare-dialog, :has(.case-peek-ref)) .ico:hover {
+    background: var(--light);
+  }
+  [data-season='night'] dialog:is(.study-paper, .compare-dialog, :has(.case-peek-ref)) .btn.primary {
+    border-color: #9adccb;
+    background: #9adccb;
+    color: #102f39;
+  }
+  [data-season='night'] dialog:is(.study-paper, .compare-dialog, :has(.case-peek-ref)) .btn.primary:hover {
+    background: #b6f5e3;
+  }
+  [data-season='night'] .study-paper .sheet-toggle button[aria-pressed='true'] {
+    background: #315566;
+  }
+  [data-season='night'] .study-paper .paper-tools [data-tool^='ink'] span {
+    outline: 2px solid #e6f1ef;
+  }
+  [data-season='night'] .study-paper .paper-tools button[aria-pressed='true'] {
+    border-color: #a1e9d5;
+    background: #375c69;
   }
 }
