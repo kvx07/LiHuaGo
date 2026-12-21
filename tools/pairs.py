@@ -62,7 +62,12 @@ INSTALL = r"""() => {
        need(a?.getAttribute('href')===(studentBooklet(t.item)?.url||chemistrySource(t.item)?.url||fixedSource(t.item)),'source '+i)
        need(root.querySelector('.pair-refs [data-act="'+itemAct(t.item)+'"]'),'missing study link '+i)
        need(!!root.querySelector('.pair-refs [data-act="'+sheetAct('one-'+t.item.key)+'"]')===!!answerLetters(t.item),'grading mismatch '+i)
-       need(islandMath.source(root).includes(t.prompt),'missing question '+i)
+       const text=islandMath.source(root)
+       if(id==='C03-2'&&i===1) {
+         need(text.includes(t.prompt.replace('合金钢','钢材'))&&!text.includes('合金钢'),'乙题提前提示材料类别')
+       } else if(id==='C13-1'&&i===1) {
+         need(text.includes(t.prompt.split('。').at(-1))&&!text.includes('3d⁶4s²'),'乙题透露甲题的电子排布')
+       } else need(text.includes(t.prompt),'missing question '+i)
        const s=root.querySelector('.island-fig svg')
        need(s,'missing drawing')
        fig(s)
@@ -74,6 +79,7 @@ INSTALL = r"""() => {
      need(db.pairs[id].answers[first]===(miss?1:0),'re-selection')
      width()
      pick(1-first,miss?2:0)
+     need(pair.tasks.slice(0,2).every((t,i)=>islandMath.source($('choice'+i)).includes(t.prompt)),'双答后原题不完整')
      need(islandMath.source(one('.pair-takeaway')).includes(pair.rule),'missing distinction')
      need(document.querySelectorAll('[data-forecast]:disabled').length===6,'lock both')
      pick(2,miss?1:0)

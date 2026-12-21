@@ -13,8 +13,13 @@ INVENTORY = r"""()=>{
   for(const q of Object.values(questions)) add(q.key,()=>diagram(q))
   for(const s of Object.values(workedScenes))for(let i=1;i<s.steps.length;i++)
     add('worked/'+s.key+'/'+i,()=>pixelFigures.transform(s.plate(i)))
-  for(const c of Object.values(caseFiles)) for(const i of [-1,0,1,2,3])add('case/'+c.id+'/'+i,()=>caseImage(c,i))
-  for(const pair of Object.values(comparisons))for(const i of [0,1])add('pair/'+pair.id+'/'+i,()=>pairedFigure(pair,i))
+  for(const c of Object.values(caseFiles)){
+    add('case/'+c.id+'/0/0',()=>caseImage(c))
+    for(const i of [0,1,2,3])for(const j of [1,2,3])
+      add('case/'+c.id+'/'+(i+1)+'/'+j,()=>caseImage(c,i,j))
+  }
+  for(const pair of Object.values(comparisons))for(const i of [0,1])for(const j of [0,1,2,3])
+    add('pair/'+pair.id+'/'+(i+1)+'/'+j,()=>pairedFigure(pair,i,j))
   for(const item of Object.values(pastItems)){
    const raw=paperDiagram(item)
    if(raw?.includes('<svg'))add('exam/'+item.key,()=>raw)
@@ -66,6 +71,35 @@ LAYOUT = r"""async ([width,ids,strict=false])=>{
         if(dx>1.1&&(strict?dy>1.7:dy>2.35&&dy*k/Math.min(a.height,b.height)>.18))fail('overlap',other,msg,+dx.toFixed(1),+dy.toFixed(1))
       }
     }
+    // 按绘制顺序检查后画的曲线和刻度。原子下方的键、表盘底纹等背景不记入。
+    if(width===540 && svg.hasAttribute('data-study-view')){
+      const labels=[]
+      for(const el of svg.querySelectorAll('text,path,line,circle,ellipse,polyline')){
+        if(el.localName==='text'){
+          if(!el.textContent.trim())continue
+          const {left,right,top,bottom}=el.getBoundingClientRect()
+          const em=Number(el.getAttribute('font-size'))*k
+          const side=Math.min((right-left)*.23,em*.13)
+          labels.push({name:el.textContent,l:left+side,r:right-side,t:top+em*.26,b:bottom-em*.25})
+          continue
+        }
+        if(!labels.length||!el.hasAttribute('stroke')||el.getAttribute('stroke')==='none'||
+            Number(el.getAttribute('stroke-width'))<1.16)continue
+        const {left,right,top,bottom}=el.getBoundingClientRect()
+        const nearby=labels.filter(a=>left<=a.r&&right>=a.l&&top<=a.b&&bottom>=a.t)
+        if(!nearby.length)continue
+        const transform=el.getScreenCTM(),len=el.getTotalLength()
+        const parts=Math.min(620,Math.max(3,Math.ceil(len/1.4)))
+        const hits=new Map()
+        for(let i=0;i<=parts;i++){
+          const {x,y}=el.getPointAtLength(len*i/parts).matrixTransform(transform)
+          for(const a of nearby){
+            if(x>=a.l&&x<=a.r&&y>=a.t&&y<=a.b)hits.set(a,(hits.get(a)||0)+len/parts)
+          }
+        }
+        for(const [a,length] of hits)if(length>1.2)fail('前景线条穿过标签',a.name,el.localName)
+      }
+    }
     const bb=svg.getBBox()
     let loss=Math.max(-bb.x,-bb.y,bb.x+bb.width-vb.width,bb.y+bb.height-vb.height)
     if(loss>0.7)fail('out of frame',+loss.toFixed(2))
@@ -79,7 +113,7 @@ LAYOUT = r"""async ([width,ids,strict=false])=>{
  return {faults,measure}
 }"""
 
-def run(browser, url):
+def run(browser, url, study_only=False):
     page = browser.new_page(viewport={'width': 1020, 'height': 810}, reduced_motion='reduce')
     if url == BASE:
         page.route(BASE + '**', local)
@@ -91,11 +125,16 @@ def run(browser, url):
     print('figure inventory', len(keys), flush=True)
     originals = [key for key in keys if key.startswith('exam/')]
     assert len(originals) >= 3 * 3343 and len(keys) > len(originals), (len(keys),len(originals))
+    study = [key for key in keys if key.startswith(('case/', 'pair/'))]
+    assert len(study) == 322 * 4 + 40 * 13, len(study)
     bad = set()
     # Enlarged paper plates sometimes have tight labels that don't quite
     # overlap at phone scale. Use a smaller tolerance at high scale in night mode.
-    for width, group, strict in [(300, keys, False), (480, keys, False), (540, originals, True)]:
-        if strict:
+    layouts = [(300, keys, False), (480, keys, False), (254, study, True), (540, originals + study, True), (810, study, True)]
+    if study_only:
+        layouts = [(w, study, True) for w in (254, 300, 360, 480, 540, 810)]
+    for width, group, strict in layouts:
+        if strict and (not study_only or width >= 480):
             page.emulate_media(color_scheme='dark')
             page.evaluate("setShore('night')")
         count = Counter()
@@ -115,6 +154,7 @@ def run(browser, url):
 if __name__ == '__main__':
     with sync_playwright() as pw:
         browser = pw.chromium.launch(executable_path=os.getenv('CHROMIUM', '/usr/bin/chromium'), headless=True)
-        run(browser, sys.argv[1] if len(sys.argv) > 1 else BASE)
+        entry = next((arg for arg in sys.argv[1:] if not arg.startswith('--')), BASE)
+        run(browser, entry, '--study-only' in sys.argv)
         browser.close()
     print('PASS rendered geometry, labels and idempotent pixel layers.')

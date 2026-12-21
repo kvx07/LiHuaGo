@@ -38,6 +38,8 @@ COLLECT = r"""()=>{
     if(claim&&!full)failures.push([kind,id,'registration/render mismatch',n,fresh])
     if(n<expected)failures.push([kind,id,'incomplete',n,expected])
     if(claim&&n>1&&texts.size===1)failures.push([kind,id,'no change between views'])
+    if(['真题对读','综合题'].includes(kind)&&(texts.size!==expected||n!==expected))
+      failures.push([kind,id,'图层重复或数量异常',texts.size,n,expected])
     inventory.push([kind,id,topic,full?'整图重绘':!n?'无本站题图':components?'局部图元':'原图排版',n,
         full ? Math.max(0,n-1) : 0,raw,slug])
   }
@@ -69,12 +71,12 @@ COLLECT = r"""()=>{
     page('实验',String(i+1).padStart(2,'0'),labTopics[i].join(' '),[main?.outerHTML],!!main?.hasAttribute('data-ink'),'',1,'lab/experiment/'+i)
   }
   for(const pair of Object.values(comparisons))for(let i=0;i<2;i++){
-    const picture=pairedFigure(pair,i)
-    page('真题对读',pair.id+'/'+(i+1),pair.id,[picture],picture.includes('data-ink='),'',1,'pairs/'+pair.id[0]+'/'+pair.id)
+    const pictures=[0,1,2,3].map(stage=>pairedFigure(pair,i,stage))
+    page('真题对读',pair.id+'/'+(i+1),pair.id,pictures,true,'',4,'pairs/'+pair.id[0]+'/'+pair.id)
   }
   for(const c of Object.values(caseFiles)){
-    const pictures=[-1,0,1,2,3].map(i=>caseImage(c,i))
-    page('综合题',c.id,c.tasks.map(q=>q.s.id).join(' '),pictures,pictures.every(s=>s.includes('data-ink=')),'',5,casePath(c).slice(3))
+    const pictures=[caseImage(c),...c.tasks.flatMap((_,i)=>[1,2,3].map(stage=>caseImage(c,i,stage)))]
+    page('综合题',c.id,c.tasks.map(q=>q.s.id).join(' '),pictures,true,'',13,casePath(c).slice(3))
   }
   for(const id of Object.keys(examScenes))if(!pastItems[id])failures.push(['orphan exam figure',id])
   return {inventory,failures}
@@ -107,7 +109,7 @@ def main():
     buf = io.StringIO()
     writer = csv.writer(buf,lineterminator='\n')
     writer.writerow(['栏目','编号','对应考点','本站插图进度','默认与对照图数','新版对照或解答图数','原卷入口','页面路径'])
-    required = {'知识讲解':161,'练习题':805,'知识手册':501,'实验':39,'真题解析':3343}
+    required = {'知识讲解':161,'练习题':805,'知识手册':501,'实验':39,'真题解析':3343,'真题对读':322,'综合题':40}
     for kind, count in required.items():
         fully_drawn = {r[1] for r in rows if r[0] == kind and r[3] == '整图重绘'}
         assert len(fully_drawn) == count, (kind, len(fully_drawn), count)
@@ -119,7 +121,7 @@ def main():
         assert len(set(r[1] for r in group))==len(group)
         writer.writerows(group)
     if args.write:
-        TARGET.write_text(buf.getvalue(),encoding='utf-8')
+        TARGET.write_bytes(buf.getvalue().encode('utf-8'))
     if args.check and TARGET.read_text(encoding='utf-8')!=buf.getvalue():
         raise SystemExit('Stale inventory. Run python3 tools/art_inventory.py --write after reviewing the changes.')
     if args.full and counts['整图重绘']!=len(rows):
