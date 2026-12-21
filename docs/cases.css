@@ -437,6 +437,9 @@
 #caseReply.revise {
   background: #fff4e8;
 }
+#caseReply.case-pending {
+  background: var(--paper);
+}
 .case-hint {
   display: flex;
   align-items: flex-start;

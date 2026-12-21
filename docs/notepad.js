@@ -62,18 +62,19 @@ function studyDrawing(original) {
   }
   const card = original?.closest('.trace-grid [data-trace-part]')
   const page = card && route === 'cases' ? caseDrawing(Number(card.dataset.tracePart)) : workingDrawing()
-  if (!page || route !== 'cases' || stage === undefined || stage === '1') return page
+  // 保留旧版的 figure 数组。四层新图的坐标系都与旧版不同。
+  if (!page || route !== 'cases' || stage === undefined) return page
   page.views ??= {}
   return { grid: page.grid, figure: (page.views[stage] ??= []) }
 }
-function showDrawing(original, initial) {
-  const record = studyDrawing(original)
+function showDrawing(original, initial, archive = null) {
+  const record = archive ? null : studyDrawing(original)
   const study = original?.dataset.studyView
   const slide = original?.closest('[data-side][data-duet]')
   const trace = original?.closest('.trace-grid [data-trace-part]')
   const backLabel = trace
     ? '返回四问'
-    : original?.closest('.case-peek-ref')
+    : (archive?.trigger || original)?.closest('.case-peek-ref')
       ? '返回材料'
       : original?.closest('.study-compare')
         ? '返回对照'
@@ -89,11 +90,12 @@ function showDrawing(original, initial) {
           focus:
             parent.contains(document.activeElement) && document.activeElement !== parent
               ? document.activeElement
-              : original?.closest('.artboard')?.querySelector('.enlarge'),
+              : archive?.trigger || original?.closest('.artboard')?.querySelector('.enlarge'),
         }
       : null
-  const heading =
-    study !== undefined && record && ((route === 'pairs' && slide) || (route === 'cases' && liveCase))
+  const heading = archive
+    ? archive.title
+    : study !== undefined && record && ((route === 'pairs' && slide) || (route === 'cases' && liveCase))
       ? (slide
           ? slide.dataset.side === '0'
             ? '甲题'
@@ -109,7 +111,7 @@ function showDrawing(original, initial) {
   let mode = initial,
     zoom = 1,
     pen = initial === 'grid' ? 0 : -1
-  const sheets = record || { grid: [], figure: [] },
+  const sheets = record || { grid: [], figure: archive?.lines || [] },
     undone = { grid: [], figure: [] }
   let stroke = null,
     pointer = null,
@@ -145,13 +147,15 @@ function showDrawing(original, initial) {
       tool('out', '缩小', 'minus') +
       '<button type="button" data-tool="fit" id="zoomText" aria-label="适应窗口"></button>' +
       tool('in', '放大', 'next') +
-      '<span class="divider"></span>' +
-      tool('move', '拖动图纸', 'hand') +
-      penButtons +
-      '<span class="divider"></span>' +
-      tool('undo', '撤销', 'undo') +
-      tool('redo', '重做', 'redo') +
-      tool('clear', '清空') +
+      (archive
+        ? ''
+        : '<span class="divider"></span>' +
+          tool('move', '拖动图纸', 'hand') +
+          penButtons +
+          '<span class="divider"></span>' +
+          tool('undo', '撤销', 'undo') +
+          tool('redo', '重做', 'redo') +
+          tool('clear', '清空')) +
       '</div>' +
       '<div id="paperScroll"><div id="paperViewport"><div id="paperSheet"></div></div></div>' +
       (reading ? '<p class="study-zoom-reading">' + esc(reading) + '</p>' : '') +
@@ -187,6 +191,7 @@ function showDrawing(original, initial) {
       group.append(path)
     }
     svg.append(group)
+    if (archive) return
     button('undo').disabled = button('clear').disabled = !sheets[mode].length
     button('redo').disabled = !undone[mode].length
   }
@@ -203,6 +208,10 @@ function showDrawing(original, initial) {
   }
   function toolState() {
     paper.style.cursor = pen < 0 ? 'grab' : 'crosshair'
+    if (archive) {
+      $('paperHint').textContent = '原图和笔迹仅供回看。可以缩放和拖动。'
+      return
+    }
     for (const b of modal.querySelectorAll('[data-tool]')) {
       const id = b.dataset.tool
       if (['move', 'grid', 'figure', 'ink0', 'ink1', 'ink2'].includes(id)) {
@@ -247,6 +256,7 @@ function showDrawing(original, initial) {
   }
   function savePad() {
     if (!record || record.temporary) return
+    if (route === 'cases') return saveCase()
     save()
     const toggle = document.querySelector('.pad-open')
     if (toggle && route === 'quest') toggle.outerHTML = flowPadButton()

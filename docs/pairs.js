@@ -47,7 +47,7 @@ function pendingComparisons() {
           code: s.code,
           day: rec.day,
           kind: '真题对读',
-          title: task.caption,
+          title: pairCaptions[id]?.[i] || task.caption,
           text: task.prompt,
           s,
           task,
@@ -113,6 +113,10 @@ function pairQuestion(pair, i, ready) {
 function pairHeading(pair) {
   return pairStudyOpen(pair.id) ? pair.title : comparisonPlates[pair.id].neutral
 }
+function pairLessonName(s) {
+  // 甲题要求判断材料类别，双答前列表、搜索和课程入口都使用中性名称。
+  return s.id === 'C03-2' && !pairStudyOpen(s.id) ? '材料成分与选材' : s.name
+}
 function pairDoor(s) {
   const pair = comparisons[s.id]
   if (!pair) return ''
@@ -170,7 +174,7 @@ function pairsIndex() {
       const data = searchKey(
         [
           s.id,
-          s.name,
+          pairLessonName(s),
           s.ch.title,
           pairHeading(pair),
           comparisonPlates[id].neutral,
@@ -194,7 +198,7 @@ function pairsIndex() {
           const refs = tasks.slice(0, 2).map(({ item }) => item.p.year + ' ' + item.p.region)
           const status = pairProgress(id)
           return btn(
-            `${pixelArt(s.code, 37)}<span><small>${esc(s.name)}</small><b>${esc(pairHeading(comparisons[id]))}</b><small>${esc(refs.join('　/　'))}</small></span><span class="pair-state ${db.pairs[id]?.weak ? 'rust' : ''}">${status === '未开始' ? '' : status}${icon('right', 16)}</span>`,
+            `${pixelArt(s.code, 37)}<span><small>${esc(pairLessonName(s))}</small><b>${esc(pairHeading(comparisons[id]))}</b><small>${esc(refs.join('　/　'))}</small></span><span class="pair-state ${db.pairs[id]?.weak ? 'rust' : ''}">${status === '未开始' ? '' : status}${icon('right', 16)}</span>`,
             'go:pairs/' + ss() + '/' + id,
             'surface pair-tile'
           )
@@ -227,6 +231,7 @@ function showPair(pair) {
   const order = (i) => pairOrders[Math.floor(seed / 6 ** i) % 6]
   const ready = () => answers[0] !== -1 && answers[1] !== -1
   const done = () => answers[2] !== -1
+  const lessonName = pairLessonName(s)
   const step = (task, i) => `<section tabindex="-1" id="choice${i}" class="surface pair-step">
  <div class="pair-line"><span><i>${['甲', '乙', '丙'][i]}</i>${esc(ready() ? task.caption : pairCaptions[id]?.[i] || task.caption)}</span>${task.item ? `<small>${esc(examLabel(task.item))}</small>` : ''}</div>
  ${i < 2 ? `<div class="study-plate" data-duet="${id}" data-side="${i}">${pairLayers(pair, i, ready() ? 2 : 0, ready())}</div>` : ''}
@@ -234,7 +239,7 @@ function showPair(pair) {
  ${probeOptions(task, order(i))}<div class="pair-reveal"></div>
  ${task.item ? `<div class="pair-refs">${examSource(task.item)}${workLink(task.item)}${answerLetters(task.item) ? originalDoor(task.item) : task.item.p.extra ? '<small>补充材料</small>' : chemistrySource(task.item)?.choice ? '<small>原题仅研读</small>' : ''}</div>` : ''}</section>`
   $('app').innerHTML = `
- <div class="lessontrail">${btn(icon('back', 16) + '全部真题对读', 'go:pairs/' + ss(), 'text muted')}${btn(icon('book', 16) + esc(s.name), 'go:lesson/' + id, 'text')}</div>
+ <div class="lessontrail">${btn(icon('back', 16) + '全部真题对读', 'go:pairs/' + ss(), 'text muted')}${btn(icon('book', 16) + esc(lessonName), 'go:lesson/' + id, 'text', 'id="pairLesson"')}</div>
  <div class="pair-heading">${pixelArt(s.code, 48)}<div><h1>${esc(pairHeading(pair))}</h1><p aria-live="polite" aria-atomic="true">${esc(pairReading(id, ready() ? 2 : 0))}</p></div><div class="pair-guide"><div id="pairSteps" role="status"></div>${btn(icon('sheet', 16) + '对照两图', 'pairCompare:' + id, 'text pair-compare')}</div></div>
  <div class="pair-side">${step(tasks[0], 0)}${step(tasks[1], 1)}</div>
  <div id="pairWait" role="status"></div><div id="pairLast" hidden>
@@ -296,6 +301,7 @@ function showPair(pair) {
       $('choice2').outerHTML = step(tasks[2], 2)
       const [a, b] = comparisonPlates[id].sides
       document.title = plainMath(pair.title) + ' · 真题对读 · 理化岛'
+      if (lessonName !== s.name) $('pairLesson').innerHTML = icon('book', 16) + esc(s.name)
       document.querySelector('.pair-heading h1').innerHTML = esc(pair.title)
       document.querySelector('.pair-heading p').textContent = pairReading(id, 2)
       document.querySelector('.pair-takeaway').innerHTML = `${pixelArt('idea', 32)}<div><h2>两题差在哪</h2>

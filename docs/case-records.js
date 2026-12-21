@@ -47,6 +47,11 @@ function validCases(cases) {
         r.solo > r.best ||
         typeof r.paper !== 'boolean' ||
         [r.help, r.checked, r.flags, r.weak].some((x) => x > 15) ||
+        (r.pending !== undefined &&
+          (!natural(r.pending) ||
+            r.pending > 7 ||
+            (r.pending & r.checked) !== r.pending ||
+            f.tasks.some((_, j) => r.pending & (1 << j) && caseStudyOpen(r, j)))) ||
         !Array.isArray(r.times) ||
         r.times.length !== 4 ||
         !r.times.every(natural) ||
@@ -84,7 +89,7 @@ function validCases(cases) {
           // 复用原笔迹校验，控制每个附加图层的点数、颜色和坐标范围。
           return Object.entries(sheet.views).every(
             ([layer, figure]) =>
-              ['0', '2', '3'].includes(layer) &&
+              ['0', '1', '2', '3'].includes(layer) &&
               validInk({ keys: [layer], scratch: { [layer]: { grid: [], figure } } })
           )
         })
@@ -152,13 +157,20 @@ function caseScore(file, r, independent = false) {
   )
 }
 function caseLock(file, r, i) {
-  const mask = 1 << i,
-    q = file.tasks[i]
+  const mask = 1 << i
   if (r.checked & mask) return
   r.checked |= mask
-  logStudy('scenario', partScore(q, r) === q.marks && !(r.help & mask), 1, file.sub)
-  if (partScore(q, r) < q.marks || r.help & mask) r.weak |= mask
-  else r.weak &= ~mask
+  // 跳问时连错题本和学习报告也暂缓记分。旧版已确认的小问已记过，不能重复累计。
+  r.pending = (r.pending || 0) | mask
+  for (const [j, q] of file.tasks.entries()) {
+    const bit = 1 << j
+    if (!(r.pending & bit) || !caseStudyOpen(r, j)) continue
+    const independent = partScore(q, r) === q.marks && !(r.help & bit)
+    logStudy('scenario', independent, 1, file.sub)
+    if (independent) r.weak &= ~bit
+    else r.weak |= bit
+    r.pending &= ~bit
+  }
   if (r.checked === 15) {
     r.status = 'done'
     r.rounds++
@@ -215,7 +227,10 @@ function hasCaseWork(r) {
       r.help ||
       r.paper ||
       Object.keys(r.draft).length ||
-      Object.values(r.scratch).some(({ grid, figure }) => grid.length || figure.length) ||
+      Object.values(r.scratch).some(
+        ({ grid, figure, views }) =>
+          grid.length || figure.length || Object.values(views || {}).some((lines) => lines.length)
+      ) ||
       r.status === 'mark')
   )
 }

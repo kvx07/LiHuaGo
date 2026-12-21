@@ -77,12 +77,14 @@ function caseLayers(file, r, stage) {
 }
 function caseStudyPanel(file, r) {
   const waiting = r.checked & (1 << r.pos) && !caseStudyOpen(r)
+  const oldInk = r.scratch[file.tasks[r.pos].key]?.figure.length
   return (
     '<div class="study-plate" data-part="' +
     esc(file.tasks[r.pos].key) +
     '">' +
     caseLayers(file, r) +
     '</div>' +
+    (oldInk ? btn(icon('pen', 16) + '查看旧图笔迹', 'caseArchive', 'text') : '') +
     (waiting ? '<small class="case-waiting">此处推导用到了前问的结果，确认前面的答案后可查看。</small>' : '')
   )
 }

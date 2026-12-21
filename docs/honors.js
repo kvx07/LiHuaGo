@@ -107,14 +107,14 @@ function honorExample(row) {
   if (index === 0 || index === 2 || index === 8) return link(id.name, 'go:lesson/' + id.id)
   if (index === 1 || index === 10) return link(islandMissions[id].title, 'go:' + tripRoute(bySkill[id]))
   if (index === 3) return link(id.s.name, 'go:lesson/' + id.s.id)
-  if (index === 4) return link(comparisons[id].title, 'go:pairs/' + id[0] + '/' + id)
+  if (index === 4) return link(pairHeading(comparisons[id]), 'go:pairs/' + id[0] + '/' + id)
   if (index === 5) return link(experimentsList[id][1], 'go:lab/experiment/' + id)
   if (index === 6) {
     const item = pastItems[db.voyages[id].passedPaper]
     return item ? link(examLabel(item), itemAct(item)) : ''
   }
   if (index === 7) return link(examLabel(pastItems[id]), itemAct(pastItems[id]))
-  if (index === 9) return link(caseFiles[id].title, casePath(caseFiles[id]))
+  if (index === 9) return link(caseReadingTitle(caseFiles[id]), casePath(caseFiles[id]))
   return ''
 }
 function honorBar(stats) {

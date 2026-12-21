@@ -38,14 +38,18 @@ function caseMenu(file, r) {
     .map((q, i) => {
       const checked = r.checked & (1 << i),
         flagged = r.flags & (1 << i)
-      const level = checked
-        ? partScore(q, r) === q.marks
-          ? 'good'
-          : 'lost'
-        : caseAnswered(q, r)
-          ? 'filled'
-          : ''
-      const label = checked ? `${partScore(q, r)} / ${q.marks} 分` : level ? '已答' : `${q.marks} 分`
+      // 跳问确认后，分数、颜色和读屏标签都要等前问确认后再揭示。
+      let level = '',
+        label = `${q.marks} 分`
+      if (caseStudyOpen(r, i)) {
+        const marks = partScore(q, r)
+        level = marks === q.marks ? 'good' : 'lost'
+        label = `${marks} / ${q.marks} 分`
+      } else if (checked) label = '已确认'
+      else if (caseAnswered(q, r)) {
+        level = 'filled'
+        label = '已答'
+      }
       return btn(
         `<b>${i + 1}　${caseSteps[i]}</b><small>${flagged ? icon('flag', 12) : ''}${label}</small>`,
         'caseGo:' + i,
@@ -68,16 +72,16 @@ function caseBacklog(file, r) {
   return `<details class="case-recall"${r.pos >= 2 ? ' open' : ''}><summary>前面写了什么${icon('down', 15)}</summary>${rows}</details>`
 }
 function caseFeedback(file, r) {
-  const i = r.pos,
-    q = file.tasks[i],
-    marks = partScore(q, r),
-    full = marks === q.marks
+  const i = r.pos
   if (!caseStudyOpen(r)) {
     const pending = file.tasks.findIndex((_, j) => j < i && !(r.checked & (1 << j)))
-    return `<div id="caseReply" tabindex="-1" class="${full ? 'hit' : 'revise'}">
-      <div class="case-row"><b>已确认本问</b><small>${marks} / ${q.marks} 分</small></div>
-      <p>这一步用到了前面的结果。先完成第 ${pending + 1} 问，再回来核对列式和推导。</p></div>`
+    return `<div id="caseReply" tabindex="-1" class="case-pending">
+      <b>已确认本问</b>
+      <p>请先完成第 ${pending + 1} 问。前面各问都确认后，即可查看本问得分和解析。</p></div>`
   }
+  const q = file.tasks[i],
+    marks = partScore(q, r),
+    full = marks === q.marks
   return `<div id="caseReply" tabindex="-1" class="${full ? 'hit' : 'revise'}">
     <div class="case-row"><b>${icon(full ? 'check' : 'pen', 17)}${full ? '这一步正确' : q.type === 'written' ? '对照评分点' : '回看这一步'}</b>
     <small>${marks} / ${q.marks} 分${r.help & (1 << i) ? '　·　用过提示' : ''}</small></div>
@@ -95,7 +99,7 @@ function caseMode(file, r) {
   if (r.status === 'mark')
     return `<div class="case-state"><span>${icon('pen', 17)}自评</span>作答已锁定，按第四问的 4 个得分点核对。</div>`
   const coached = r.mode === 'coach'
-  const desc = coached ? '每问可以看提示，确认后再看解析。' : '四问都能改答，整题提交后再看解析。'
+  const desc = coached ? '每问可以看提示，按顺序确认后查看解析。' : '四问都能改答，整题提交后再看解析。'
   const buttons = [
     ['coach', '分步练'],
     ['exam', '独立练'],
@@ -147,8 +151,9 @@ function casePrompt(file, r) {
     mask = 1 << i
   const mark = r.status === 'mark'
   const editable = r.status === 'solve' && !locked
+  const waiting = locked && !caseStudyOpen(r)
   const answer =
-    q.type === 'written' && locked && !caseStudyOpen(r)
+    q.type === 'written' && waiting
       ? '<div class="written"><label for="answer">你的作答</label><textarea id="answer" readonly>' +
         esc(r.draft[q.key] || '') +
         '</textarea></div>'
@@ -159,7 +164,7 @@ function casePrompt(file, r) {
     ${r.status === 'solve' ? `<div id="caseMenu" class="case-menu">${caseMenu(file, r)}</div>` : ''}
     <section class="surface case-work" id="caseQuestion" tabindex="-1">
      <div class="case-row"><b>第 ${i + 1} 问 · ${label(q)}</b>${btn(icon('sheet', 15) + '材料', 'casePeek', 'text case-peek')}
-      ${editable ? btn(icon('flag', 15) + (r.flags & mask ? '已标记' : '标记'), 'caseFlag', 'text case-flag', `aria-pressed="${!!(r.flags & mask)}"`) : `<small>${q.marks} 分</small>`}
+      ${editable ? btn(icon('flag', 15) + (r.flags & mask ? '已标记' : '标记'), 'caseFlag', 'text case-flag', `aria-pressed="${!!(r.flags & mask)}"`) : waiting ? '' : `<small>${q.marks} 分</small>`}
      </div>
      <h2>${esc(q.text)}</h2>
      ${!locked && r.help & mask ? `<div class="case-hint" role="status">${icon('bulb', 18)}<p>${esc(caseClueText(file, r))}</p></div>` : ''}
@@ -227,7 +232,10 @@ function paintCase(focus = '') {
 }
 function showCase(file) {
   document.title = plainMath(caseReadingTitle(file)) + ' · 跨章综合题 · 理化岛'
-  liveCase = { file, r: db.cases[file.id] || blankCase(file), at: 0 }
+  const r = db.cases[file.id] || blankCase(file)
+  // 旧版允许跳到第四问直接自评。恢复时保留草稿，先完成前三问再显示评分点。
+  if (r.status === 'mark' && !caseStudyOpen(r, 2)) r.status = 'solve'
+  liveCase = { file, r, at: 0 }
   paintCase()
 }
 function caseMove(i, focus = true, stage) {
@@ -305,7 +313,7 @@ handlers.caseLock = () => {
     q = file.tasks[r.pos]
   if (r.mode !== 'coach' || r.status !== 'solve' || r.checked & (1 << r.pos)) return
   // 末问的评分点常直接包含前问的数值。允许跳问写草稿，确认前面三问后再核分。
-  if (r.pos === 3 && (r.checked & 7) !== 7) {
+  if (r.pos === 3 && !caseStudyOpen(r, 2)) {
     const pending = file.tasks.findIndex((_, j) => !(r.checked & (1 << j)))
     pop(
       '先核对前面的作答',
@@ -319,9 +327,10 @@ handlers.caseLock = () => {
     return
   }
   if (!caseAnswered(q, r)) {
+    const skip = r.pos && !caseStudyOpen(r, r.pos - 1) ? '确认跳过' : '跳过并看解析'
     pop(
       '还没写下答案',
-      `<p>${q.type === 'written' ? '如果已在纸上推导，勾选「已在纸上或草稿区作答」后按步骤自评。' : '可以先看提示，或把这一步留到最后再做。'}</p><div class="actions">${btn('跳过并看解析', 'caseSkip', 'btn')}${action('继续作答', 'close')}</div>`
+      `<p>${q.type === 'written' ? '如果已在纸上推导，勾选「已在纸上或草稿区作答」后按步骤自评。' : '可以先看提示，或把这一步留到最后再做。'}</p><div class="actions">${btn(skip, 'caseSkip', 'btn')}${action('继续作答', 'close')}</div>`
     )
     return
   }

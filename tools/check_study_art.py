@@ -596,8 +596,8 @@ def gestures(page):
     act('close', modal)
     assert js("""()=>{
       const r=liveCase.r,key=liveCase.file.tasks[0].key, sheet=r.scratch[key]
-      if(!validCases({C07a:r})||sheet.views[0].length!==1||sheet.views[3].length!==1||sheet.figure.length!==1)return false
-      for(const views of [[], null, {1:[]}, {4:[]}, {0:[[3,[0,0]]]}, {2:[[0,[-1,0]]]}, {3:[[0,[1]]]}]){
+      if(!validCases({C07a:r})||![0,1,3].every(k=>sheet.views[k].length===1)||sheet.figure.length)return false
+      for(const views of [[], null, {1:null}, {4:[]}, {0:[[3,[0,0]]]}, {2:[[0,[-1,0]]]}, {3:[[0,[1]]]}]){
         if(validCases({C07a:{...r,scratch:{[key]:{...sheet,views}}}}))return false
       }
       return true

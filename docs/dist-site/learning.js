@@ -1972,7 +1972,7 @@ handlers.dayQueue = (value) => {
    ${!total ? '<p>这一天暂时没有安排。</p>' : `<p>${d ? '这是当前预计的任务。每次作答后，日程会跟着更新。' : '包含逾期项和此前范围内的任务。可分组完成。'}</p>`}
    ${section('练习题', qs, (q) => q.s.name + (q.level === 4 ? ' · 迁移' : ''), 'due')}
    ${section('原卷选择题', original, (it) => examLabel(it), sheetAct('due-' + ss()))}
-   ${section('综合变式', scenarios, (f) => f.title, scenarios.length ? casePath(scenarios[0]) : '')}
+   ${section('综合变式', scenarios, caseReadingTitle, scenarios.length ? casePath(scenarios[0]) : '')}
    ${section('手册自测', leaves, (l) => l.name, 'guideDue')}
    ${section('原理回忆', lesson, (s) => s.name, 'sprintDue:lesson')}
    ${section('真题起手式', exam, (it) => examLabel(it), 'sprintDue:exam')}

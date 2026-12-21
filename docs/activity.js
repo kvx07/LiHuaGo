@@ -310,7 +310,7 @@ function activeStudy() {
       offer(
         'map',
         '跨章综合题',
-        f.title,
+        caseReadingTitle(f),
         caseProgress(f) + '　·　' + caseSteps[d.pos],
         casePath(f),
         d.when,
@@ -339,7 +339,7 @@ function activeStudy() {
     offer(
       bySkill[id].code,
       '真题对读',
-      comparisons[id].title,
+      pairHeading(comparisons[id]),
       progress(pair.answers.filter((k) => k !== -1).length, 3) + '，比较两种条件再解变式。',
       'go:pairs/' + sub + '/' + id,
       pair.when || pair.day * 86400000,
