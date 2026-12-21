@@ -47,10 +47,12 @@ CHECK = r"""()=>{
   for(const q of Object.values(questions)){const raw=workedScenes[q.key].plate();qt.push([raw,diagram(q)])}
   check('question',qt)
   let pt=[]
-  for(const p of Object.values(comparisons))for(const i of [0,1])pt.push([comparisonArt[p.id](i),pairedFigure(p,i)])
+  for(const p of Object.values(comparisons))for(const i of [0,1])for(const j of [0,1,2,3])
+    pt.push([comparisonArt[p.id](i,j),pairedFigure(p,i,j)])
   check('comparison',pt)
   let ct=[]
-  for(const cf of Object.values(caseFiles))for(const st of [-1,0,1,2,3])ct.push([caseArt[cf.i](cf.art,cf.alt,st),caseImage(cf,st)])
+  for(const cf of Object.values(caseFiles))for(const st of [-1,0,1,2,3])for(const j of st<0?[0]:[1,2,3])
+    ct.push([caseArt[cf.i](cf.art,cf.alt,st,j),caseImage(cf,st,j)])
   check('case',ct)
   let et=[]
   for(const it of Object.values(pastItems)){if(!it||!it.p)continue;const raw=it.p.sub==='P'?examVisualP(it):examVisualC(it);if(raw&&raw.includes('<svg'))et.push([raw,paperDiagram(it)])}
@@ -79,7 +81,7 @@ with sync_playwright() as pw:
     page.wait_for_timeout(900)
     res = page.evaluate(CHECK)
     exams = page.evaluate("Object.keys(examScenes).length")
-    expected = 501 + 161 + 805 + 322 + 40 * 5 + exams
+    expected = 501 + 161 + 805 + 322 * 4 + 40 * 13 + exams
     assert exams >= 123 and res['total'] == expected, res
     assert res['pxf'] == res['textsOk'] == res['wrapperOk'] == expected, res
     assert res['special'] == 0, res

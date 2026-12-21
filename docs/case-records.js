@@ -77,7 +77,17 @@ function validCases(cases) {
             new Set(list).size === list.length &&
             list.every((n) => natural(n) && n < 4)
         ) &&
-        validInk({ keys, scratch: r.scratch })
+        validInk({ keys, scratch: r.scratch }) &&
+        Object.values(r.scratch).every((sheet) => {
+          if (sheet.views === undefined) return true
+          if (!map(sheet.views)) return false
+          // 复用原笔迹校验，控制每个附加图层的点数、颜色和坐标范围。
+          return Object.entries(sheet.views).every(
+            ([layer, figure]) =>
+              ['0', '2', '3'].includes(layer) &&
+              validInk({ keys: [layer], scratch: { [layer]: { grid: [], figure } } })
+          )
+        })
       )
     })
   )
@@ -90,10 +100,11 @@ function saveCase() {
   db.cases[file.id] = r
   save()
 }
-function caseDrawing() {
+function caseDrawing(part) {
   if (!liveCase) return null
   const { file, r } = liveCase,
-    key = file.tasks[r.pos].key
+    key = file.tasks[part ?? r.pos]?.key
+  if (!key) return null
   db.cases[file.id] = r
   return (r.scratch[key] ??= { grid: [], figure: [] })
 }

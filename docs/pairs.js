@@ -78,11 +78,46 @@ function pairProgress(id) {
         ? '已完成'
         : '未开始'
 }
+// 原题中有些小标题是解题后的概括。练习时只展示实验对象或情境。
+const pairCaptions = {
+  'C01-1': ['雾中光路', '隔绝空气加热竹材'],
+  'C02-4': ['NO 与 N₂O', 'NO₂ 与 N₂O₄'],
+  'C03-2': ['不锈钢材料', '冰刀刃的硬度'],
+  'C06-3': ['A 和 B 的转化', '二氧化碳参与反应'],
+  'C08-2': ['原料与浸出残渣', '分段制取硫酸'],
+  'C09-3': ['量热杯的杯壁', '碳酸钠固体'],
+  'C10-2': ['氢气与碘', '丙烷与二氧化硫'],
+  'C11-3': ['磷酸二氢钠溶液', '吸收氯气后的溶液'],
+  'C11-4': ['滴入氢氧化钠溶液', '溶液中的 B 和 BH⁺'],
+  'C13-2': ['氧与氟', '镁与铝'],
+  'C15-5': ['铂配合物', '铁配离子'],
+  'C16-2': ['分子离子峰', '核磁共振氢谱'],
+  'C17-1': ['支链烷烃', '核对模型标牌'],
+  'C17-3': ['振荡后分层', '苯与液溴'],
+  'C18-3': ['乙醛与银氨溶液', '水溶液中的葡萄糖'],
+  'C18-4': ['一种内酯', '七叶亭'],
+  'C18-5': ['氨基和羟基并存', '芳基上的含氧基团'],
+  'C20-1': ['唱片材料', '带苯环的链节'],
+  'C23-1': ['酸度计鉴别盐', '烹调后的菜样'],
+  'C25-2': ['钢样中硫的质量', '两份水样的耗氧量'],
+  'C26-2': ['更换催化剂', '改变生产条件'],
+}
+function pairQuestion(pair, i, ready) {
+  const text = pair.tasks[i].prompt
+  // 乙题有时会写出甲题要辨认的材料类别或电子排布。双答后恢复原文。
+  if (ready || i !== 1) return text
+  if (pair.id === 'C03-2') return text.replace('合金钢', '钢材')
+  if (pair.id === 'C13-1') return '从甲题的基态 Fe 原子出发。' + text.slice(text.indexOf('。') + 1)
+  return text
+}
+function pairHeading(pair) {
+  return pairStudyOpen(pair.id) ? pair.title : comparisonPlates[pair.id].neutral
+}
 function pairDoor(s) {
   const pair = comparisons[s.id]
   if (!pair) return ''
   return btn(
-    `<span><small>真题对读　·　${pairProgress(s.id)}</small><b>${esc(pair.title)}</b></span>${icon('arrow', 18)}`,
+    `<span><small>真题对读　·　${pairProgress(s.id)}</small><b>${esc(pairHeading(pair))}</b></span>${icon('arrow', 18)}`,
     'go:pairs/' + s.sub + '/' + s.id,
     'pair-door'
   )
@@ -125,17 +160,29 @@ function pairsIndex() {
   const refresh = () => {
     compareSearch[ss()] = $('pairSearch').value.slice(0, 120)
     const terms = compareSearch[ss()].trim().split(/\s+/).map(searchKey)
-    const list = all.filter(({ s, id, tasks, title }) => {
+    const list = all.filter((pair) => {
+      const { s, id, tasks } = pair
       const pass =
         compareFilter === 'weak' ? db.pairs[id]?.weak : compareFilter === 'new' ? !db.pairs[id]?.rounds : true
       if (!pass) return false
+      // 未完成甲乙时，检索和页面采用同一份题干。迁移题、原题小标题和后续结论不参与匹配。
+      const open = pairStudyOpen(id)
       const data = searchKey(
         [
           s.id,
           s.name,
           s.ch.title,
-          title,
-          ...tasks.map((t) => (t.item ? examLabel(t.item) : '') + t.caption + t.prompt),
+          pairHeading(pair),
+          comparisonPlates[id].neutral,
+          comparisonPlates[id].question,
+          ...(pairCaptions[id] || []),
+          ...tasks
+            .slice(0, open ? 3 : 2)
+            .flatMap((t, i) => [
+              t.item ? examLabel(t.item) : '',
+              open ? t.caption : pairCaptions[id]?.[i] || t.caption,
+              pairQuestion(pair, i, open),
+            ]),
         ].join(' ')
       )
       return terms.every((term) => data.includes(term))
@@ -143,11 +190,11 @@ function pairsIndex() {
     $('pairList').className = list.length ? 'pair-list' : ''
     $('pairList').innerHTML =
       list
-        .map(({ s, id, tasks, title }) => {
+        .map(({ s, id, tasks }) => {
           const refs = tasks.slice(0, 2).map(({ item }) => item.p.year + ' ' + item.p.region)
           const status = pairProgress(id)
           return btn(
-            `${pixelArt(s.code, 37)}<span><small>${esc(s.name)}</small><b>${esc(title)}</b><small>${esc(refs.join('　/　'))}</small></span><span class="pair-state ${db.pairs[id]?.weak ? 'rust' : ''}">${status === '未开始' ? '' : status}${icon('right', 16)}</span>`,
+            `${pixelArt(s.code, 37)}<span><small>${esc(s.name)}</small><b>${esc(pairHeading(comparisons[id]))}</b><small>${esc(refs.join('　/　'))}</small></span><span class="pair-state ${db.pairs[id]?.weak ? 'rust' : ''}">${status === '未开始' ? '' : status}${icon('right', 16)}</span>`,
             'go:pairs/' + ss() + '/' + id,
             'surface pair-tile'
           )
@@ -167,31 +214,32 @@ handlers.compareFilter = (mode) => {
 }
 handlers.restartPair = (id) => {
   if (!comparisons[id]) return
+  comparisonInk.delete(id)
   db.pairs[id] = blankPair(db.pairs[id])
   save()
   render()
 }
 function showPair(pair) {
   const { id, s, tasks, rule } = pair
-  document.title = plainMath(pair.title) + ' · 真题对读 · 理化岛'
+  document.title = plainMath(pairHeading(pair)) + ' · 真题对读 · 理化岛'
   const rec = db.pairs[id] || blankPair()
   const { answers, seed } = rec
   const order = (i) => pairOrders[Math.floor(seed / 6 ** i) % 6]
   const ready = () => answers[0] !== -1 && answers[1] !== -1
   const done = () => answers[2] !== -1
   const step = (task, i) => `<section tabindex="-1" id="choice${i}" class="surface pair-step">
- <div class="pair-line"><span><i>${['甲', '乙', '丙'][i]}</i>${esc(task.caption)}</span>${task.item ? `<small>${esc(examLabel(task.item))}</small>` : ''}</div>
- ${pairedFigure(pair, i)}
- <h2>${esc(task.prompt)}</h2>
+ <div class="pair-line"><span><i>${['甲', '乙', '丙'][i]}</i>${esc(ready() ? task.caption : pairCaptions[id]?.[i] || task.caption)}</span>${task.item ? `<small>${esc(examLabel(task.item))}</small>` : ''}</div>
+ ${i < 2 ? `<div class="study-plate" data-duet="${id}" data-side="${i}">${pairLayers(pair, i, ready() ? 2 : 0, ready())}</div>` : ''}
+ <h2>${esc(pairQuestion(pair, i, ready()))}</h2>
  ${probeOptions(task, order(i))}<div class="pair-reveal"></div>
  ${task.item ? `<div class="pair-refs">${examSource(task.item)}${workLink(task.item)}${answerLetters(task.item) ? originalDoor(task.item) : task.item.p.extra ? '<small>补充材料</small>' : chemistrySource(task.item)?.choice ? '<small>原题仅研读</small>' : ''}</div>` : ''}</section>`
   $('app').innerHTML = `
  <div class="lessontrail">${btn(icon('back', 16) + '全部真题对读', 'go:pairs/' + ss(), 'text muted')}${btn(icon('book', 16) + esc(s.name), 'go:lesson/' + id, 'text')}</div>
- <div class="pair-heading">${pixelArt(s.code, 48)}<div><h1>${esc(pair.title)}</h1><p>按真题条件改编。两题都选好后，自动展开思路。</p></div><div id="pairSteps" role="status"></div></div>
+ <div class="pair-heading">${pixelArt(s.code, 48)}<div><h1>${esc(pairHeading(pair))}</h1><p aria-live="polite" aria-atomic="true">${esc(pairReading(id, ready() ? 2 : 0))}</p></div><div class="pair-guide"><div id="pairSteps" role="status"></div>${btn(icon('sheet', 16) + '对照两图', 'pairCompare:' + id, 'text pair-compare')}</div></div>
  <div class="pair-side">${step(tasks[0], 0)}${step(tasks[1], 1)}</div>
  <div id="pairWait" role="status"></div><div id="pairLast" hidden>
- <div class="pair-takeaway" tabindex="-1">${pixelArt('idea', 32)}<div><h2>两题差在哪</h2><p>${esc(rule)}</p></div></div>
- ${step(tasks[2], 2)}
+ <div class="pair-takeaway" tabindex="-1"></div>
+ <div id="choice2"></div>
  <div id="pairOutcome" tabindex="-1"></div></div>`
   function select(i, k) {
     if ((i !== 2 && ready()) || (i === 2 && (!ready() || done()))) return
@@ -243,7 +291,34 @@ function showPair(pair) {
         .join('')
     $('pairWait').hidden = ready()
     $('pairLast').hidden = !ready()
+    if (ready() && !document.querySelector('.pair-takeaway h2')) {
+      // 双答之前保留迁移题的位置，避免在文档中预先挂载后问及其选项。
+      $('choice2').outerHTML = step(tasks[2], 2)
+      const [a, b] = comparisonPlates[id].sides
+      document.title = plainMath(pair.title) + ' · 真题对读 · 理化岛'
+      document.querySelector('.pair-heading h1').innerHTML = esc(pair.title)
+      document.querySelector('.pair-heading p').textContent = pairReading(id, 2)
+      document.querySelector('.pair-takeaway').innerHTML = `${pixelArt('idea', 32)}<div><h2>两题差在哪</h2>
+          <dl class="study-contrast">${[a, b]
+            .map(
+              (side, k) =>
+                `<div><dt>${k ? '乙' : '甲'}</dt><dd>${esc(side.notes[1])}<strong>${esc(side.notes[2])}</strong></dd></div>`
+            )
+            .join('')}</dl>
+          <p>${esc(rule)}</p></div>`
+      if (i >= 0)
+        for (const node of document.querySelectorAll('.pair-side .study-plate')) {
+          const side = +node.dataset.side,
+            section = node.closest('.pair-step')
+          if (pairCaptions[id])
+            section.querySelector('.pair-line span').lastChild.textContent = tasks[side].caption
+          if (pairQuestion(pair, side, false) !== tasks[side].prompt)
+            section.querySelector('h2').innerHTML = esc(tasks[side].prompt)
+          studySwitch(node, pairLayers(pair, +node.dataset.side, 2, true))
+        }
+    }
     tasks.forEach((task, j) => {
+      if (j === 2 && !ready()) return
       const el = $('choice' + j)
       if (j === 2 ? done() : ready()) {
         if (!el.querySelector('[data-forecast]:disabled')) {
@@ -257,6 +332,7 @@ function showPair(pair) {
           button.onclick = () => select(j, k)
         }
     })
+    if (i < 0 || ready()) keepStudyMeasures($('app'))
     if (!ready()) {
       const first = answers.findIndex((a) => a === -1)
       const wait = $('pairWait')
@@ -266,13 +342,14 @@ function showPair(pair) {
           '题' +
           icon('arrow', 15) +
           '</button>'
-        : ''
-      if (wait.firstChild) wait.firstChild.onclick = () => focus($('choice' + first))
+        : '<small>两图同步切换。甲乙都选好后，可对照模型和推导。</small>'
+      if (wait.firstElementChild.matches('button'))
+        wait.firstElementChild.onclick = () => focus($('choice' + first))
       if (i >= 0 && matchMedia('(max-width:800px)').matches) focus($('choice' + first))
     } else {
       if (done()) outcome()
       if (i === 2) focus($('choice2').querySelector('.pair-reveal'))
-      else if (i >= 0) focus($('choice0').querySelector('.pair-reveal'))
+      else if (i >= 0) focus(document.querySelector('.pair-heading p'))
     }
   }
   paint()
