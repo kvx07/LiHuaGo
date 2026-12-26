@@ -73,6 +73,7 @@ CHECK_FIGURES = """ids => {
 CHECK_MAPS = """sub=>{
   db.subject=sub
   jump('course')
+  document.querySelector('[data-act="catalogView:map"]').click()
   let checked=0
   for(let i=0;i<books[sub].length;i++){
     handlers.book(i)

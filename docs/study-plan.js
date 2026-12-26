@@ -158,6 +158,7 @@ function studyOptions(sub) {
   </details>`
 }
 const scheduleParts = [
+  'lecture',
   'decide',
   'practice',
   'guide',
@@ -254,15 +255,25 @@ function newSession(plan, minutes = studyBudget(), scope = currentScope()) {
     paper(s)
     if (!steps.length) practice(s.qs.find((q) => q.level >= 2 && !won(q)))
   }
-  if (!verified && !coreOnly && (phase === 'preview' || (minutes >= 30 && !advancing && !fast))) {
+  const firstClass = !steps.length && needsClass(s, phase)
+  if (firstClass) {
+    push('lecture', s, 4)
+    practice(s.qs[0])
+  }
+  if (
+    !firstClass &&
+    !verified &&
+    !coreOnly &&
+    (phase === 'preview' || (minutes >= 30 && !advancing && !fast))
+  ) {
     stage('observe', 1, 2)
     if (handsModule(s)) push('model', s, 4)
     else stage('operate', 2, 4)
     stage('derive', 4, 3)
   }
-  if ((!verified && evidence(s)?.decision?.day !== today()) || evidence(s)?.decision?.pick)
+  if (!firstClass && ((!verified && evidence(s)?.decision?.day !== today()) || evidence(s)?.decision?.pick))
     push('decide', s, 1)
-  if (!verified && !coreOnly && !fast && !advancing && !complete(s)) stage('guide', 5, 4)
+  if (!firstClass && !verified && !coreOnly && !fast && !advancing && !complete(s)) stage('guide', 5, 4)
   const ready = s.qs.filter((q) => !won(q))
   if (advancing && done(s) >= 2) practice(ready.find((q) => q.level >= 2))
   if (advancing && minutes >= 15) paper(s)
@@ -279,7 +290,7 @@ function newSession(plan, minutes = studyBudget(), scope = currentScope()) {
     }
     if (minutes >= 30) paper(s)
   }
-  if (coreOnly || fast || !steps.length) {
+  if (!firstClass && (coreOnly || fast || !steps.length)) {
     for (const { s: a } of plan) {
       if (free <= 1 || steps.length >= 4) break
       if (a !== s && !placementReady(a) && evidence(a)?.decision?.day !== today()) push('decide', a, 1)
@@ -315,7 +326,7 @@ function sessionPart(step, scope = currentScope()) {
     // entries available, without creating fictitious completion records.
     const optional =
       !done &&
-      ['decide', 'observe', 'operate', 'guide', 'model', 'derive'].includes(kind) &&
+      ['lecture', 'decide', 'observe', 'operate', 'guide', 'model', 'derive'].includes(kind) &&
       placementReady(s) &&
       !s.qs.some(missed) &&
       !(kind === 'decide' && ready?.decision?.pick) &&
@@ -323,6 +334,13 @@ function sessionPart(step, scope = currentScope()) {
     return { s, kind, title, act, done: !!done, optional, cost, tag, q, item }
   }
   switch (kind) {
+    case 'lecture': {
+      const seen = db.scratch[id]?.classDay === today()
+      const practiced = !placementReady(s) && s.qs.some((item) => stat(item).day === today())
+      const part = db.scratch[id]?.page
+      const anchor = !seen && ['worked', 'tryIt', 'revisit'].includes(part) ? '/' + part : ''
+      return task('基础讲解与例题', 'go:lesson/' + id + anchor, seen || practiced, s.name)
+    }
     case 'decide':
       return task(
         '解题第一步',
@@ -394,6 +412,7 @@ function assignStudyPlan(phase = goalPhase(), minutes = studyBudget()) {
 function sessionAction({ kind, act }) {
   if (act.startsWith('questionSteps:')) return '拆解诊断题'
   return {
+    lecture: '开始学习',
     decide: '先判第一步',
     practice: '独立做题',
     guide: '跟做例题',
@@ -481,6 +500,7 @@ function sessionCue(s) {
 // so an old error never follows a student who has already repaired it.
 function sessionReason(row) {
   const { s, kind, title, q, item } = row
+  if (kind === 'lecture') return notes[s.id].classroom.headline
   if (kind === 'practice') {
     const a = stat(q)
     const goal = '「' + title + '」'

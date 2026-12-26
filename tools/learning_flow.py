@@ -41,11 +41,26 @@ def run(browser):
         p.set_viewport_size({'width': w, 'height': 844})
         assert js("document.documentElement.scrollWidth<=innerWidth+1"), (p.url, w)
     click('.hero .primary')
+    assert js("route==='lesson' && args[0]==='P01-1' && !db.history.length")
+    assert p.locator('#insight .class-term h3').first.inner_text()=='参考系'
+    assert p.locator('#worked .class-steps li').count()==3
+    assert p.locator('#tryIt .class-choice').count()==2
+    click('#tryIt [data-act^="checkStart:"]')
+    assert js("route==='quest' && args[1]==='6' && !db.history.length")
+    go('quest/P01-2/1')
     assert js("route==='quest' && args[1]==='1' && !db.history.length")
     click('.challenge-shortcut button')
     assert js("route==='quest' && args[1]==='6' && !db.history.length")
     go('course')
+    # Search the classroom copy and use the same common name in the handbook.
+    p.fill('#search','原来的背包去泉州')
+    assert not p.locator('#bookHeader [data-act^="go:handbook"]').count()
+    p.fill('#search','平抛运动')
+    click('#bookHeader [data-act^="go:handbook"]')
+    assert js("route==='handbook' && guideResults(guideBrowse).list.some(l=>l.s.id==='P05-2')")
+    go('course')
     for term, topic in [('人教版物理必修一 传送带模型', 'P04-3'), ('必修2 平抛运动','P05-2'),
+                        ('相对座位', 'P01-1'),
                         ('带电粒子在磁场中的运动','P18-2'), ('电偏转','P10-3')]:
         p.fill('#search', term)
         assert p.locator('#units [data-act="learn:' + topic + '"]').first.is_visible(), term

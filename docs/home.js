@@ -41,13 +41,15 @@ function hero(s, tip, tasks) {
   const step = nextStudy(tip)
   return heroPanel(
     s.name,
-    fresh ? s.lead : tip.detail,
-    action(fresh ? '开始学习' : step.label, step.act) +
+    step.act === 'go:lesson/' + s.id ? notes[s.id]?.classroom?.headline || s.lead : tip.detail,
+    action(step.label, step.act) +
       (studyBudget()
         ? planLink()
         : fresh
           ? btn(icon('target') + '入岛诊断', 'diag', 'text')
-          : btn(icon('book') + '看讲解', 'go:lesson/' + s.id, 'text'))
+          : step.act === 'go:lesson/' + s.id
+            ? ''
+            : btn(icon('book') + '看讲解', 'go:lesson/' + s.id, 'text'))
   )
 }
 function heroPanel(heading, desc, buttons) {
@@ -67,6 +69,8 @@ function heroPanel(heading, desc, buttons) {
   )
 }
 function mapCard(s, i, tip) {
+  const next = nextStudy(tip)
+  const lesson = 'go:lesson/' + s.id
   return (
     '<div class="destination"><div class="dest-heading"><span class="order">' +
     String(i + 1).padStart(2, '0') +
@@ -74,9 +78,8 @@ function mapCard(s, i, tip) {
     esc(s.name) +
     '</h3>' +
     progress(s) +
-    '</div><p>' +
-    esc(s.lead) +
-    '</p>' +
+    '</div>' +
+    (i ? '<p>' + esc(notes[s.id]?.classroom?.headline || s.lead) + '</p>' : '') +
     '<div class="dest-foot">' +
     btn(
       icon('target', 16) + esc(tip.badge) + icon('right', 15),
@@ -85,8 +88,8 @@ function mapCard(s, i, tip) {
       'aria-label="为什么推荐' + esc(s.name) + '"'
     ) +
     '<div class="actions">' +
-    btn('看讲解' + icon('book', 16), 'go:lesson/' + s.id, 'text') +
-    btn(nextStudy(tip).label + icon('arrow', 16), nextStudy(tip).act, 'btn') +
+    (next.act === lesson ? '' : btn('看讲解', lesson, 'text')) +
+    btn((next.act === lesson ? '学这一课' : next.label) + icon('arrow', 16), next.act, 'btn') +
     '</div></div></div>'
   )
 }
@@ -113,9 +116,7 @@ function homeLog(tasks) {
   const sub = ss()
   const wrong = correctionCount(),
     dueCount = weekQueue()[0].total
-  const rowData = activitySummary(sub),
-    activeRecital = tasks.find((d) => d.within && d.act === 'go:recite/' + sub),
-    guideCount = guidePracticeSet().filter(leafDue).length
+  const rowData = activitySummary(sub)
   const todayCount = rowData.at(-1).total
   const logAct = 'go:log/' + sub
   const passed = rangeSkills().filter(complete).length
@@ -135,36 +136,18 @@ function homeLog(tasks) {
       .join('') +
     '</div>' +
     activityWeek(rowData) +
-    '<div class="daily-links">' +
-    [
-      [
-        'calendar',
-        dueCount ? '到期回顾 · ' + dueCount + ' 项' : '复习计划',
-        dueCount ? '开始回顾' : '阶段 / 一轮 / 二轮',
-        dueCount ? 'dayQueue:0' : 'go:review',
-      ],
-      [
-        'book',
-        '知识手册',
-        activeRecital ? '继续自测' : guideCount ? guideCount + ' 条到期' : '查原理与自测',
-        activeRecital ? 'go:recite/' + sub : guideCount ? 'guideScopedDue' : 'go:handbook/' + sub,
-      ],
-      hasStudied()
-        ? ['pencil', '今日短练', '按进度选题', logAct + '/daily']
-        : ['pencil', '真题起手式', '练习第一步', 'sprint:exam'],
-      hasStudied() || db.traveler.arrived || studyBudget() || tasks.length
-        ? ['compass', db.focus[sub] ? '重新诊断' : '入岛诊断', '6 道题', 'diag']
-        : ['compass', '使用指南', '第一次使用', 'tour'],
-    ]
-      .map(([pic, name, b, act]) =>
-        btn(
-          pixelArt(pic, 31) + '<b>' + name + '</b><small>' + b + '</small>' + icon('right', 15),
-          act,
+    (dueCount
+      ? btn(
+          pixelArt('calendar', 26) +
+            '<b>今天要复习</b><small>' +
+            dueCount +
+            ' 项</small>' +
+            icon('right', 15),
+          'dayQueue:0',
           'daily-link'
         )
-      )
-      .join('') +
-    '</div></div></aside>'
+      : '') +
+    '</div></aside>'
   )
 }
 function nextExperiment(s) {
@@ -184,41 +167,6 @@ function nextExperiment(s) {
 }
 function modelExample(s) {
   return examMatches(s, { strict: true, limit: 1 })[0]?.item
-}
-function sideQuest(s) {
-  const n = nextExperiment(s)
-  const item = modelExample(s)
-  return (
-    '<div class="paths">' +
-    [
-      ['beacon', '灯塔挑战', trekLabel(), 'go:expedition/' + ss()],
-      [
-        'flask',
-        n !== -1 ? (labTopics[n].includes(s.id) ? '配套实验' : '在学实验') : '实验室',
-        n !== -1 ? experimentsList[n][1] : '查看实验与复盘记录',
-        n !== -1 ? 'go:lab/experiment/' + n : 'go:lab/experiments/' + ss(),
-      ],
-      ['book', '本章速记', s.ch.title, 'memorize:' + s.code],
-      item
-        ? ['chart', '真题对照', examLabel(item), itemAct(item)]
-        : ['chart', '真题库', '含跨章题 · 自选范围', 'go:exams/' + ss() + '/' + s.id],
-    ]
-      .map(([art, title, desc, act]) =>
-        btn(
-          pixelArt(art, 37) +
-            '<span class="skillmain"><b>' +
-            title +
-            '</b><small>' +
-            esc(desc) +
-            '</small></span>' +
-            icon('right', 15),
-          act,
-          'surface shortcut'
-        )
-      )
-      .join('') +
-    '</div>'
-  )
 }
 // Keep the plan focused on the selected range while leaving a one-tap
 // way back to a more recent task from a different chapter.
@@ -249,7 +197,6 @@ pages.home = () => {
       tasks
     ) +
     outOfRangeResume(tasks[0]) +
-    harborLinks() +
     '<div class="split"><section>' +
     '<div class="rowhead"><h2>学习路线</h2>' +
     btn(
@@ -258,7 +205,7 @@ pages.home = () => {
       'text muted choose-range',
       `title="调整学习范围、阶段和时长" aria-haspopup="dialog" aria-label="调整学习范围、阶段和时长，当前为${esc(rangeName(sub, currentScope()))}"`
     ) +
-    btn('全部关卡' + icon('right', 15), 'go:course/all', 'text') +
+    btn('全部课程' + icon('right', 15), 'go:course/all', 'text') +
     '</div>' +
     '<div class="surface journey"><div id="routeMap" class="archipelago" role="group" aria-label="推荐关卡，选择岛屿查看详情"></div>' +
     '<div id="mapDetail" aria-live="polite">' +
@@ -270,9 +217,7 @@ pages.home = () => {
     '</div></div></section>' +
     homeLog(tasks) +
     '</div>' +
-    '<div id="extraPath">' +
-    sideQuest(s) +
-    '</div>'
+    harborLinks()
   drawCoast($('coast'), sub === 'C')
   chartRoutes.mount(
     $('routeMap'),
@@ -285,7 +230,6 @@ pages.home = () => {
         i,
         plan.find((t) => t.s === lessons[i])
       )
-      $('extraPath').innerHTML = sideQuest(lessons[i])
     }
   )
 }

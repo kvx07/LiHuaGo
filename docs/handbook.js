@@ -93,7 +93,7 @@ function guideHits(l, terms) {
           l.ref.ref +
           ' ' +
           l.tag,
-        searchNames[l.s.code] || '',
+        [searchNames[l.s.code], modelAliases[l.s.id]].filter(Boolean).join(' '),
       ].map(guideNormal)
     )
   const strings = guideIndex.get(l)
@@ -502,7 +502,7 @@ function guideDoor(s) {
     extended = guideLessonSet(s.id, true),
     items = [...standard, ...extended]
   if (!items.length) return ''
-  return `<details class="guide-at-lesson">
+  return `<details class="guide-at-lesson class-fold">
       <summary>${pixelArt('book', 24)}<b>知识手册</b><small>本关 ${items.length} 条</small>${icon('down', 15)}</summary>
       <div>${items.map((l) => btn(`<span>${l.through ? '' : '<small>拓展</small>'}${esc(l.name)}</span>${icon('right', 15)}`, 'go:' + guideUrl(s.sub, l.id), 'text')).join('')}</div>
       <div class="actions">${standard.length ? btn('本关自测' + icon('play', 15), 'guideLesson:' + s.id, 'btn') : ''}${extended.length ? btn('拓展自测' + icon('play', 15), 'guideExtra:' + s.id, 'btn') : ''}${btn('查全部知识点', 'go:' + guideUrl(s.sub), 'text')}</div>

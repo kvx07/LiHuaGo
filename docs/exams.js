@@ -265,7 +265,71 @@ handlers.examPaper = (id) => {
   examIndex()
   handlers.paperTop()
 }
+// The practice tab starts a short set without a form. The full paper index,
+// with its filters, still has a stable address for links to a chapter or exam.
+function practiceDesk() {
+  const sub = ss()
+  const active = activeStudy().find((item) => item.within && item.practice)
+  const rows = active ? [] : dailyPractice(3)
+  const topics = [...new Set(rows.map(({ q }) => q.s.name))]
+  const minutes = rows.reduce((sum, { q }) => sum + questionMinutes(q), 0)
+  const text = active
+    ? active.desc
+    : rows.length
+      ? topics.join('、') + '。约 ' + minutes + ' 分钟。'
+      : '今天的题做完了，下一次到期时再来回顾。'
+  const titleLine = active ? active.name : '今日短练'
+  const first = active
+    ? action(active.button, active.act)
+    : rows.length
+      ? action('开始 ' + rows.length + ' 题', 'quickSetStart')
+      : action('查看复习计划', 'go:review')
+  const choices = [
+    ['book', '按课练习', '选一课，从基础题练起', 'go:course/current'],
+    ['compass', '解题第一步', '只判断用哪种方法', 'go:exams/' + sub + '/first'],
+    ['chart', '高考真题库', '按考点或试卷找题', 'go:exams/' + sub + '/all'],
+    ['pencil', '原卷实战', '整卷答题与订正', sheetAct('')],
+  ]
+  const more = [
+    ['map', '跨章综合题', '用同一份材料解几问', 'go:cases/' + sub],
+    ...(comparisonList().length ? [['book', '真题对读', '对比两道题的条件', 'go:pairs/' + sub]] : []),
+    ['beacon', '灯塔挑战', trekLabel(), 'go:expedition/' + sub],
+    ['compass', '入岛诊断', '用 6 道题找薄弱处', 'diag'],
+  ]
+  const links = (list) =>
+    list
+      .map(([sprite, name, description, act]) =>
+        btn(
+          `${pixelArt(sprite, 30)}<b>${name}</b><small>${esc(description)}</small>${icon('right', 16)}`,
+          act,
+          'daily-link'
+        )
+      )
+      .join('')
+  $('app').innerHTML = `<div class="practice-desk">
+    ${title('练习', '', btn(esc(rangeName(sub, currentScope())) + icon('down', 15), 'range', 'text muted'))}
+    <section class="surface practice-set">
+      <h2>${esc(titleLine)}</h2><p>${esc(text)}</p>
+      <div class="actions">${first}${btn(active ? '今日短练' : '自选题量', 'go:log/' + sub + '/daily', 'text')}</div>
+    </section>
+    ${sheetDoor()}
+    <div class="practice-choices surface">${links(choices)}</div>
+    <details class="class-fold"><summary><b>专项练习与诊断</b>${icon('down', 16)}</summary>
+      <div class="practice-choices surface">${links(more)}</div>
+    </details>
+    </div>`
+}
+handlers.quickSetStart = () => {
+  const rows = dailyPractice(3)
+  if (!rows.length) return practiceDesk()
+  start(
+    rows.map(({ q }) => q),
+    'daily',
+    '今日短练 · ' + rows.length + ' 题'
+  )
+}
 pages.exams = (sub, id, which) => {
+  if (!sub && !args[0]) return practiceDesk()
   if (id === 'first') return firstSteps(which)
   if (examView.sub !== ss() || id) examView = blankExamView(ss())
   const v = examView
@@ -297,20 +361,8 @@ pages.exams = (sub, id, which) => {
   const group = extra
     ? `补充材料 · ${selectedExtras().length} 题。仅用于研读，不计入考频。`
     : `2022 – 2026 新高考样本　/　${sample.length} 份整卷 · ${n} 道题`
-  const gateway = (sprite, t, desc, target) =>
-    btn(
-      `${pixelArt(sprite, 34)}<span><b>${esc(t)}</b><small>${esc(desc)}</small></span>${icon('right', 15)}`,
-      target,
-      'surface exam-gateway'
-    )
   $('app').innerHTML = `
-   ${title(subjects[ss()] + '练习与真题', group, '<div class="actions">' + btn(icon('pen', 16) + '今日短练', 'go:log/' + ss() + '/daily', 'btn') + btn('按考点练', 'go:course/current', 'text') + btn(icon('chart', 16) + '统计口径', 'examMethod', 'text') + '</div>')}
-   <div class="exam-doors">
-    ${gateway('compass', '解题第一步', '只判思路 · 再做一题', 'go:exams/' + ss() + '/first')}
-    ${gateway('pencil', '原卷实战', '按卷作答 · 核对选项', sheetAct(''))}
-    ${comparisonList().length ? gateway('book', '真题对读', '比较条件 · 迁移应用', 'go:pairs/' + ss()) : ''}
-    ${gateway('idea', '真题速练', '五题一组 · 回想第一步', 'sprint:exam')}
-   </div>
+   ${title(subjects[ss()] + '真题库', group, '<div class="actions">' + btn(icon('back', 16) + '练习', 'go:exams', 'text') + btn('抽题回忆', 'sprint:exam', 'text') + btn(icon('chart', 16) + '统计口径', 'examMethod', 'text') + '</div>')}
    ${sheetDoor()}
    ${firstDraft && v.mode !== 'saved' ? btn(`${icon('pen', 14)}继续研读　${esc(examLabel(firstDraft))}${icon('right', 15)}`, itemAct(firstDraft), 'text continue-work') : ''}
    <div class="exambars"><div class="segments" role="group" aria-label="真题浏览方式">

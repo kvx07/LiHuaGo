@@ -1,4 +1,4 @@
-"""End-to-end touch checks for three student journeys on a built site.
+"""End-to-end touch checks for seven student journeys on a built site.
 
 Run python3 tools/mobile_journeys.py [https://kvx07.github.io/LiHuaGo/]
 with optional --shots DIR, --desktop or --webkit (Playwright WebKit required). Each learner starts at the homepage with a new
@@ -141,6 +141,54 @@ class Journey:
         self.route('quest/P05-2')
 
 
+def classroom(j):
+    # Only visible actions. Distinguish the displacement from the path length,
+    # then apply the idea in a different reference frame without consulting a key.
+    p = j.page
+    j.tap('.hero .primary')
+    j.route('lesson/P01-1')
+    j.see('.class-copy header', '背包')
+    j.see('.class-term', '参考系')
+    j.photo('first-lesson')
+    j.tap('走一圈', '#insight .class-forward', '先写下思路')
+    p.fill('#working', '向东为正，乘客向西走的位移记成负值。')
+    j.reload()
+    expect(p.locator('#working')).to_have_value('向东为正，乘客向西走的位移记成负值。')
+    j.tap('看解题步骤')
+    j.see('#classModel', '方向向东')
+    j.photo('example')
+    j.tap('#worked .class-forward')
+    j.tap(p.locator('.class-choice').filter(has_text='13'))
+    j.see('#classReply', '路程')
+    j.photo('feedback')
+    j.tap('回看「路程与位移」')
+    j.see('.class-focus', '起点和终点')
+    j.reload()
+    j.visible('#backToQuiz')
+    j.tap('回到随堂题')
+    j.tap(p.locator('.class-choice').filter(has_not_text='13'))
+    j.see('#classReply', '答对了')
+    j.tap('.class-proceed .primary')
+    j.route('quest/P01-1/6/1')
+    j.answer('估算它跨省行驶的平均速度')
+    j.see('#questFeedback', '独立答对')
+    j.tap('下一题')
+    p.fill('#questField', '18')
+    j.tap('保存并退出', '[href="#/exams"]', '.practice-set .primary')
+    j.route('quest/P01-1/6/2')
+    expect(p.locator('#questField')).to_have_value('18')
+    j.tap('检查答案')
+    j.see('#questFeedback', '独立答对')
+    j.tap('保存并退出', '化学', '课程', '电离与离子方程式')
+    j.route('lesson/C01-2')
+    j.see('.class-term', '阳离子')
+    j.tap('.reading-nav [data-act="readPart:tryIt"]', '一个', '回看板书')
+    j.see('.class-focus', '每个钙离子对应两个氯离子')
+    j.photo('ionic-charge')
+    j.tap('回到随堂题', '两个')
+    j.see('#classReply', '答对了')
+
+
 def foundation(j):
     p = j.page
     j.tap('入岛诊断')
@@ -191,7 +239,7 @@ def foundation(j):
     assert '摩擦方向' not in p.locator('.first-stop').inner_text()
     p.go_back()
     j.route('quest/P03-2/6/1')
-    j.tap('[aria-label="现场地图"]', '[data-landing="1"]', '观察现场')
+    j.tap('练习选项', '[aria-label="现场地图"]', '[data-landing="1"]', '观察现场')
     j.answer('墙给打磨头的支持力')
     j.answer('墙给打磨头向上的静摩擦力')
     j.see('#questFeedback', '订正正确')
@@ -362,7 +410,7 @@ def verify(j):
     j.see('.check-band', '两题独立通过')
     j.tap('直接挑战真题')
     assert '/7/1/' in j.page.url
-    j.tap('[aria-label="现场地图"]')
+    j.tap('练习选项', '[aria-label="现场地图"]')
     j.see('.room-name', '0 / 7')
 
 
@@ -491,10 +539,11 @@ def story(j):
     j.tap('拆解第 3 题', '得到电子', '合上图解重做')
     j.route('quest/C06-2/6/1')
     j.contrast('#mast .trip-back')
-    j.contrast('#mast .trip-sound')
-    j.tap('#mast .trip-sound')
-    j.contrast('#mast .trip-sound')
-    j.tap('#mast .trip-sound')
+    j.tap('练习选项')
+    j.contrast('#practiceOptions .trip-sound')
+    j.tap('#practiceOptions .trip-sound')
+    j.contrast('#practiceOptions .trip-sound')
+    j.tap('#practiceOptions .trip-sound', '练习选项')
     j.photo('electrodes')
     j.tap('[aria-label="知识讲解"]')
     j.see('.exercise-lead', '稀硫酸')
@@ -532,7 +581,7 @@ def site(url):
 
 
 if __name__ == '__main__':
-    tests = [(foundation, 360, 710), (intermediate, 390, 760), (advanced, 412, 832), (verify, 320, 610),
+    tests = [(classroom, 375, 734), (foundation, 360, 710), (intermediate, 390, 760), (advanced, 412, 832), (verify, 320, 610),
              (chapter, 360, 722), (story, 375, 667)]
     parser = ArgumentParser(description=__doc__)
     parser.add_argument('url', nargs='?')

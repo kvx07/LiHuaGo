@@ -91,11 +91,36 @@ for(const skill of skills){
 }
 console.log('Comparisons',Object.keys(comparisons).length,'pairs,',pairedItems.size,'sources,',twinPrompts.size,'tasks')
 const textOK=t=>typeof t==='string' && t.trim().length>0
+const classroomPrompts=new Set(), examples=new Set(), intros=new Set()
+let lessonTerms=0
+function classCheck(s,n) {
+ const c=n.classroom
+ const pair=x=>Array.isArray(x)&&x.length===2&&x.every(textOK)
+ const tag=s.id+' classroom '
+ assert(c && [c.scene,c.headline].every(textOK) && !intros.has(c.scene),tag+'opening')
+ intros.add(c.scene)
+ assert(c.concepts.length>=3 && c.concepts.length<=4 && c.concepts.every(pair),tag+'concepts')
+ assert(new Set(c.concepts.map(x=>x[0])).size===c.concepts.length,tag+'term headings')
+ assert(Number.isInteger(c.figureAfter) && c.figureAfter>=1 && c.figureAfter<=c.concepts.length,tag+'diagram anchor')
+ lessonTerms+=c.concepts.length
+ assert(pair(c.board),tag+'board')
+ assert(c.steps.length===3 && c.steps.every(pair) && new Set(c.steps.flat()).size===6,tag+'worked example')
+ assert(!examples.has(n.example),tag+'reused stem')
+ examples.add(n.example)
+ const [task,right,wrong,why,place]=c.quiz
+ assert(c.quiz.length===5 && c.quiz.every(textOK) && right!==wrong && task!==why,tag+'check')
+ assert(['板书','例题'].includes(place) || c.concepts.some(([title])=>title===place),tag+'incorrect feedback target')
+ assert(!classroomPrompts.has(task) && task!==n.example && task!==n.recall,tag+'repeated check')
+ classroomPrompts.add(task)
+ assert([...s.qs,s.transfer].every(q=>q.text!==task && q.text!==n.example),tag+'copied assessment')
+}
 for(const s of skills){
  const n=notes[s.id], a=topicStats[s.id]
  assert(n && n.steps.length===3 && [n.question,...n.steps,n.example,n.solution,n.recall,n.check].every(textOK),s.id+' missing lesson')
+ classCheck(s,n)
  assert(a.items.length || fieldExamples.some(q=>q.ids.includes(s.id)), s.id+' no real example')
 }
+console.log('Classroom',intros.size,'lessons,',lessonTerms,'concepts,',examples.size,'worked examples and',classroomPrompts.size,'formative checks')
 for(const p of [...papers,...fieldExamples.map(it=>it.p)]){
  assert(p.year>=2022 && p.year<=2026 && Number.isInteger(p.year),p.id)
  assert(subjects[p.sub] && /^https:\\/\\//.test(p.url) && textOK(p.source),p.id)

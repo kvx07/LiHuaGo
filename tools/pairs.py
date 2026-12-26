@@ -120,6 +120,7 @@ def run(browser,url):
     def act(k):
         pg.locator('[data-act="'+k+'"]:visible').first.click()
     js("jump('lesson/P15-2')")
+    pg.click('#paperPiece > summary')
     act('go:pairs/P/P15-2')
     pg.locator('#choice0 [data-forecast="1"]').press('Enter')
     assert js("db.pairs['P15-2'].answers.join()")== '1,-1,-1'

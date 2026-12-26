@@ -10,7 +10,7 @@ NAV = r"""()=>{
   const {one,need}=pairQA
   const header=one('#mast .top')
   const items=[...document.querySelectorAll('#mast nav a')]
-  need(items.length===6 && new Set(items.map(a=>a.innerText)).size===6,'labels')
+  need(items.length===4 && items.map(a=>a.innerText).join('/')==='学习台/课程/练习/复习','labels')
   need(header.scrollWidth<=header.clientWidth+1,'header overflow')
   let edge=0
   for(const a of items){
@@ -23,7 +23,7 @@ NAV = r"""()=>{
     edge=box.right
   }
   need(document.querySelectorAll('#mast nav [aria-current=page]').length===1,'highlight')
-  need(new Set(items.map(a=>a.querySelector('svg').innerHTML)).size===6,'reused asset')
+  need(new Set(items.map(a=>a.querySelector('svg').innerHTML)).size===4,'reused asset')
   for(const path of document.querySelectorAll('.waymark path'))need(CSS.supports('color',path.getAttribute('fill')),'missing colour')
 }"""
 WEEK=r"""full=>{
@@ -80,6 +80,23 @@ def run(browser,url):
     for w in widths:
         p.set_viewport_size({'width':w,'height':820})
         p.evaluate(NAV)
+        if w in (320,390,731,1440):
+            p.click('nav a[href="#/exams"]')
+            p.click('.practice-choices [data-act$="/all"]')
+            assert p.evaluate("""()=>{
+              const h=document.querySelector('#app .pagehead h1')
+              return h.innerText.endsWith('真题库') && h.offsetHeight<=1.8*parseFloat(getComputedStyle(h).fontSize)
+                && document.documentElement.scrollWidth<=innerWidth+1
+            }"""), ('archive title wrapped',w)
+            for tab,child in [('course','lab'),('review','errors')]:
+                p.click('nav a[href="#/'+tab+'"]')
+                selector='.pagehead [data-act="go:'+child+'"]'
+                assert p.locator(selector+' svg.waymark').is_visible(), (child,w)
+                p.click(selector)
+                assert p.evaluate('route')==child
+                assert p.locator('nav a[aria-current]').get_attribute('href')=='#/'+tab
+                p.evaluate(NAV)
+            p.click('nav a[href="#/home"]')
         if w in [320,350,375,390,731,768,885,912,1440]:
             for full in (False,True):
                 p.evaluate(WEEK,full)
@@ -135,7 +152,7 @@ def run(browser,url):
     mark.hover()
     assert not mark.evaluate("m=>m.getAnimations({subtree:true}).length")
     assert p.locator("nav a:last-child .way-detail").first.evaluate("(el)=>getComputedStyle(el).opacity==='0'")
-    print('PASS',len(widths),'widths, six navigation links, reduced motion, check-ins, empty and mixed weeks, year boundary.')
+    print('PASS',len(widths),'widths, four primary links and reachable lab and error pages, reduced motion, check-ins, empty and mixed weeks, year boundary.')
     p.close()
 
 if __name__=='__main__':

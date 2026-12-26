@@ -125,6 +125,7 @@ def operations(page):
     for n in range(1, 4):
         btn('hint').click()
         assert f'{n} / 3' in btn('tip').inner_text()
+    page.locator('#exerciseSetup').click()
     page.locator('[data-act="tripMode:focus"]').click()
     assert btn('setting').input_value() == '14'
     page.reload()
@@ -140,6 +141,7 @@ def operations(page):
     btn('setting').fill('0.6')
     btn('launch').click()
     assert '22.40 m' == btn('m3').text_content()
+    page.locator('#exerciseSetup').click()
     page.locator('[data-act="tripMode:sprint"]').click()
     page.goto(MISSION + '2')
     assert page.locator(CONTROL).get_attribute('data-phase') == '2'

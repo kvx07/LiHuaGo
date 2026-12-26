@@ -303,7 +303,7 @@ function whyLesson(id) {
        <small>学习范围</small>
        ${btn(esc(rangeName(ss(), currentScope())) + icon('down', 15), 'range', 'text')}
      </div>
-     <div class="actions">${action(nextStudy(tip).label, nextStudy(tip).act)}${btn('看讲解', 'go:lesson/' + s.id, 'btn')}</div>
+     <div class="actions">${action(nextStudy(tip).label, nextStudy(tip).act)}${nextStudy(tip).act === 'go:lesson/' + s.id ? '' : btn('看讲解', 'go:lesson/' + s.id, 'btn')}</div>
      </div>`
   )
 }
@@ -327,7 +327,7 @@ handlers.tour = () => {
       studied ? '想用几分钟巩固' : '想先学一个例题',
       studied
         ? '今日短练可以选 3、6 或 10 题，优先复习到期内容。'
-        : '从「' + target.s.name + '」开始。先看图，再自己推一遍，最后做题。',
+        : '从「' + target.s.name + '」开始。先读讲解，看一道例题，再试着自己做。',
       studied ? 'go:log/' + sub + '/daily' : 'go:lesson/' + target.s.id,
     ],
     ['calendar', '周测前做一组题', '按已学范围组卷。可以逐题核对，也可以整卷做完再看解析。', 'config:stage'],
@@ -356,7 +356,7 @@ handlers.tour = () => {
         ${Object.entries(tripModes)
           .map(([k, [name, desc, svg]]) => `<p><b>${icon(svg, 16)} ${name}</b>　${desc}</p>`)
           .join('')}
-        <p>三种模式共用同一份进度。点现场下方的步骤可以跳过剧情。用过提示的题要再独立做对一次。</p>
+        <p>从课程就能直接看讲解。想动手探索，在学习台下方进入海岛。三种模式共用进度，练习中可以在右上角切换。</p>
         <div class="actions">${action('进入海岛', 'go:world/' + sub)}${btn('重看序章', 'go:arrival', 'text')}</div></details>
        <p>进度按学科保存在这个浏览器。换设备前，请先到学习设置导出进度。</p>
        </div>`

@@ -64,32 +64,30 @@ function teachingVisual(s) {
   return raw && typeof pixelFigures !== 'undefined' ? pixelFigures.transform(raw) : raw
 }
 function hintLesson(s) {
-  const n = notes[s.id]
-  return n
-    ? `<div class="hintlesson"><b>${esc(n.question)}</b>${teachingVisual(s)}<p>${n.steps.map(esc).join('</p><p>')}</p></div>`
-    : ''
+  const lesson = notes[s.id]?.classroom
+  if (!lesson) return ''
+  const [name, explanation] = lesson.concepts[lesson.figureAfter - 1]
+  return `<div class="hintlesson">
+      <b>${esc(name)}</b><p>${esc(explanation)}</p>
+      ${teachingVisual(s)}
+      <p class="class-reminder">${esc(lesson.board[0])}</p>
+    </div>`
 }
-// The reading bar, example and recall card must lead to the same next step.
+// A reference opened during a question always leads back to that question.
+// A new class can go straight from the demonstration to the four graded items.
 function lessonPath(s) {
-  const run = currentRun()
-  const inRun = run?.mode === 'lesson' && run.keys.includes(s.qs[0].key)
   const from = flowOrigin()
   if (from && from.kind !== 'lesson') return flowReturn(from)
-  if (inRun) return { act: 'resume', label: '继续练习' }
-  if (!islandMissions[s.id]) return { act: 'learn:' + s.id, label: '开始练习' }
-  const stage = tripNext(s)
-  const label =
-    stage === 6 ? '独立练习' : stage === 7 ? '真题挑战' : tripSaved(s)?.stage ? '继续学习' : '开始学习'
-  return { act: 'go:' + tripRoute(s, stage), label, practice: stage === 6 ? '' : 'learn:' + s.id }
+  const run = currentRun()
+  if (run?.mode === 'lesson' && run.keys.includes(s.qs[0].key)) return { act: 'resume', label: '继续练习' }
+  const pending = flowResume(s)
+  if (pending) return { act: 'go:' + flowTaskPath(pending), label: '继续上次' }
+  if (complete(s) && tripNext(s) === 7) return { act: tripWhere(s, 7), label: '真题挑战' }
+  return { act: 'learn:' + s.id, label: done(s) ? '继续练习' : '开始练习' }
 }
 function lessonActions(s) {
-  const { act, label, practice } = lessonPath(s)
-  return (
-    '<div class="actions">' +
-    action(label, act) +
-    (practice ? btn('直接练习', practice, 'btn') : '') +
-    '</div>'
-  )
+  const { act, label } = lessonPath(s)
+  return '<div class="actions">' + action(label, act) + '</div>'
 }
 function flashQuestion(s) {
   const alternatives = shuffle(
@@ -156,17 +154,31 @@ handlers.flipStudy = (id, el) => {
   }
   window.scrollTo(0, 0)
 }
+// A concept or example is a stable bookmark across font loads, rotations
+// and tabs. Restoring a stale pixel offset would jump back to the old quiz.
+function markClassPart(part, classAnswer = history.state?.classAnswer) {
+  history.replaceState({ ...history.state, lessonPart: part, classAnswer }, '')
+  if ('scrollRestoration' in history) history.scrollRestoration = 'manual'
+}
+function showClassPart(target) {
+  if (target.matches('details')) target.open = true
+  target.focus({ preventScroll: true })
+  target.scrollIntoView({ block: 'start' })
+}
 handlers.readPart = (part, el) => {
   const target = $(part)
   if (!target) return
-  const section = el.closest('.reading-nav')
-  for (const b of section.querySelectorAll('.read-link')) {
-    b.classList.toggle('active', b === el)
-    if (b === el) b.setAttribute('aria-current', 'location')
-    else b.removeAttribute('aria-current')
+  if (target.matches('details') && target.open && target.contains(el)) {
+    target.open = false
+    return
   }
-  target.focus({ preventScroll: true })
-  target.scrollIntoView({ block: 'start' })
+  if (['insight', 'worked', 'tryIt'].includes(part)) {
+    markClassPart(part)
+    if (part === 'tryIt' && ($('backToQuiz') || $('classReply')?.classList.contains('class-wrong')))
+      resetClassQuiz()
+  }
+  showClassPart(target)
+  if (part === 'worked' || part === 'tryIt') rememberClass(bySkill[args[0]], part)
 }
 handlers.keepExample = (id) => {
   const field = $('working')
@@ -174,9 +186,7 @@ handlers.keepExample = (id) => {
   else field.focus()
 }
 function readMore(s) {
-  const labs = labButtons(s)
   return `<section class="surface pagepiece bridge">
-    ${labs ? `<h2>${pixelArt('flask', 25)}配套实验</h2><div class="related lab-links">${labs}</div>` : ''}
     <h2>${pixelArt('map', 25)}同章串联</h2>
     <div class="nearby">${s.ch.list
       .filter((t) => !t.custom)
@@ -204,35 +214,190 @@ function recallCard(s, n) {
 handlers.unmask = () => $('unmask').click()
 function readingBar(s) {
   const parts = [
-    ['insight', '图解'],
-    ...(changes[s.id] ? [['trial', '变式']] : []),
+    ['insight', '讲解'],
     ['worked', '例题'],
-    ['paperPiece', '真题'],
+    ['tryIt', '试一试'],
   ]
   const { act, label } = lessonPath(s)
   return `<div class="reading-nav" role="group" aria-label="本节导航">
-     ${parts.map(([part, label], i) => btn(label, 'readPart:' + part, 'read-link' + (i === 0 ? ' active' : ''), i === 0 ? 'aria-current="location"' : '')).join('')}
-     <div class="spacer"></div>${progress(s)}
-     ${btn(label + icon('arrow', 16), act, 'btn primary launch')}</div>`
+    ${parts.map(([part, name], i) => btn(name, 'readPart:' + part, 'read-link' + (i ? '' : ' active'), i ? '' : 'aria-current="location"')).join('')}
+    <span class="spacer"></span>${btn((act.startsWith('learn:') && !done(s) ? '直接练习' : label) + icon('arrow', 16), act, 'text launch')}</div>`
 }
+
+function classNotes(s, n) {
+  const { headline, scene, figureAfter, concepts, board } = n.classroom
+  const explain = ([title, text]) =>
+    `<section class="class-term"><h3>${esc(title)}</h3><p>${esc(text)}</p></section>`
+  return `<article id="insight" tabindex="-1" class="surface class-intro">
+    <div class="class-layout">
+      <div class="class-copy">
+        <header><h2>${esc(headline)}</h2><p>${esc(scene)}</p></header>
+        ${concepts.slice(0, figureAfter).map(explain).join('')}
+        <div class="class-rest">${concepts.slice(figureAfter).map(explain).join('')}</div>
+      </div>
+      <div class="class-visual">
+        <div class="teachingfig">${figureFrame(teachingVisual(s), '放大图解并标注')}
+          ${handsButton(s)}</div>
+        <div class="class-board">
+          <strong>${esc(board[0])}</strong><p>${esc(board[1])}</p>
+        </div>
+      </div>
+    </div>
+    <div class="class-line">${readingTools(s)}
+      ${btn('看例题' + icon('arrow', 16), 'readPart:worked', 'text class-forward')}</div>
+    <section id="classProof" class="class-proof" hidden>
+      <h3>${esc(n.question)}</h3>
+      <ol class="derivation" id="proofLines">${n.steps.map((v) => '<li>' + esc(v) + '</li>').join('')}</ol>${reasonControls(s)}
+      <div id="afterProof">${lessonMethod(s)}</div>
+      ${btn('收起推导' + icon('minus', 16), 'foldProof:' + s.id, 'text')}
+    </section>
+  </article>`
+}
+
 function workedExample(s, n) {
-  return `<article class="surface pagepiece example-page" id="worked" tabindex="-1">
-      <div class="rowhead"><h2>${pixelArt('pencil', 26)}例题推演</h2></div>
-      <p>${esc(n.example)}</p>
-      <details class="attempt-steps"><summary>${icon('pen', 15)}写下第一步${icon('down', 15)}</summary>
-        <label><span class="muted">先找已知条件，试着写出第一条关系。</span>
-        <textarea id="working" maxlength="600" rows="2" placeholder="草稿随输入保存在本机，也可存入笔记"></textarea></label>
-        <div class="save-draft">${btn(icon('note', 15) + '存入笔记', 'keepExample:' + s.id, 'text')}</div></details>
-      <details class="solution"><summary>${icon('eye', 16)}核对解题过程${icon('down', 15)}</summary>
-        <p>${esc(n.solution)}</p></details>
-      <div class="actions">${lessonActions(s)}${progress(s)}</div>
-    </article>`
+  return `<article class="surface class-example" id="worked" tabindex="-1">
+    <h2>${pixelArt('pencil', 27)}例题讲解</h2>
+    <p class="class-stem">${esc(n.example)}</p>
+    <details class="attempt-steps"><summary>${icon('pen', 15)}先写下思路${icon('down', 15)}</summary>
+      <label><span class="muted">从哪条条件入手？写好后，再对照下面的解题步骤。</span>
+        <textarea id="working" maxlength="600" rows="2" placeholder="草稿自动保存在本机"></textarea></label>
+      <div class="save-draft">${btn(icon('note', 15) + '存入笔记', 'keepExample:' + s.id, 'text')}
+      ${btn('看解题步骤' + icon('down', 15), 'showModel', 'btn')}</div></details>
+    <div id="classModel">
+      <ol class="class-steps">${n.classroom.steps.map(([title, body], i) => `<li><span aria-hidden="true">${i + 1}</span><h3>${esc(title)}</h3><p>${esc(body)}</p></li>`).join('')}</ol>
+      <div class="class-line"><details class="solution"><summary>看简解${icon('down', 15)}</summary><p>${esc(n.solution)}</p></details>
+        ${btn('试一试' + icon('arrow', 16), 'readPart:tryIt', 'text class-forward')}</div>
+    </div>
+  </article>`
+}
+handlers.showModel = () => {
+  $('working').closest('details').open = false
+  handlers.readPart('worked')
+}
+
+// The in-lesson check gives immediate feedback, with no marks or changes
+// to the answer order, hint record, or review schedule of graded exercises.
+// Only the current browser entry remembers a response. A fresh visit has
+// neither feedback nor a selected answer. Reload never submits it again.
+function classAttempt(id) {
+  const a = history.state?.classAnswer
+  return a?.id === id && [0, 1].includes(a.index) && typeof a.ok === 'boolean' ? a : null
+}
+function tryInClass(s, n) {
+  const [prompt, a, b] = n.classroom.quiz
+  const saved = classAttempt(s.id)
+  const answers = saved ? (saved.ok === (saved.index === 0) ? [a, b] : [b, a]) : shuffle([a, b])
+  return `<section id="tryIt" class="surface class-try" tabindex="-1">
+    <h2>${pixelArt('idea', 26)}试一试<small>不计分</small></h2>
+    <p id="classPrompt">${esc(prompt)}</p>
+    <div class="class-picks" role="group" aria-labelledby="classPrompt">${answers.map((text, i) => btn(`<b>${'AB'[i]}</b><span>${esc(text)}</span>`, 'classPick:' + s.id + ':' + Number(text === a), 'class-choice', 'aria-pressed="false"')).join('')}</div>
+    <div role="status" id="classReply"></div>
+    <div class="class-proceed">${lessonActions(s)}${!complete(s) && !flowOrigin() ? checkEntrance(s) : ''}</div>
+  </section>`
+}
+function clearClassReview() {
+  $('backToQuiz')?.remove()
+  document.querySelector('.class-focus')?.classList.remove('class-focus')
+}
+function resetClassQuiz() {
+  markClassPart('tryIt', null)
+  clearClassReview()
+  const reply = $('classReply')
+  reply.replaceChildren()
+  reply.className = ''
+  for (const choice of $('tryIt').querySelectorAll('.class-choice')) {
+    choice.classList.remove('class-hit', 'class-miss')
+    choice.setAttribute('aria-pressed', false)
+    choice.disabled = false
+  }
+}
+function revisitClass(s) {
+  const c = notes[s.id].classroom
+  const place = c.quiz[4]
+  const target =
+    place === '板书'
+      ? document.querySelector('.class-board')
+      : place === '例题'
+        ? $('worked')
+        : document.querySelectorAll('.class-term')[c.concepts.findIndex(([title]) => title === place)]
+  if (!target) return
+  if (target === $('worked')) target.querySelector('.attempt-steps').open = false
+  target.classList.add('class-focus')
+  target.tabIndex = -1
+  if (!$('backToQuiz'))
+    target.insertAdjacentHTML(
+      'beforeend',
+      btn('回到随堂题' + icon('arrow', 16), 'retryClass', 'text', 'id="backToQuiz"')
+    )
+  showClassPart(target)
+}
+handlers.revisitClass = () => {
+  markClassPart('revisit')
+  revisitClass(bySkill[args[0]])
+}
+handlers.retryClass = () => {
+  resetClassQuiz()
+  rememberClass(bySkill[args[0]], 'tryIt')
+  const first = $('tryIt').querySelector('.class-choice')
+  first.focus({ preventScroll: true })
+  $('tryIt').scrollIntoView({ block: 'start' })
+}
+function showClassReply(id, ok, el) {
+  const [, correct, , why, place] = notes[id].classroom.quiz
+  for (const b of el.parentElement.children) {
+    b.setAttribute('aria-pressed', b === el)
+    b.classList.toggle('class-hit', b.dataset.act.endsWith(':1'))
+    b.classList.toggle('class-miss', b === el && !ok)
+    b.disabled = true
+  }
+  const reply = $('classReply')
+  reply.className = ok ? 'class-right' : 'class-wrong'
+  reply.innerHTML = `<strong>${ok ? icon('check', 18) + '答对了' : '正确的是「' + esc(correct) + '」'}</strong>
+    <p>${esc(why)}</p>${!ok ? '<div class="actions">' + btn(icon('back', 15) + '回看' + (['板书', '例题'].includes(place) ? place : '「' + esc(place) + '」'), 'revisitClass', 'btn primary') + btn('再试一次', 'retryClass', 'text') + '</div>' : ''}`
+  islandMath.typeset(reply)
+  return reply
+}
+handlers.classPick = (id, right, el) => {
+  if (route !== 'lesson' || args[0] !== id || !$('classReply') || el.disabled) return
+  clearClassReview()
+  const ok = right === '1'
+  const reply = showClassReply(id, ok, el)
+  markClassPart('tryIt', { id, ok, index: el === el.parentElement.firstElementChild ? 0 : 1 })
+  const plan = dayPlan()
+  if (ok && !flowOrigin() && plan?.rows.some((row) => row.kind === 'lecture' && row.s.id === id)) {
+    ;(db.scratch[id] ??= {}).classDay = today()
+    save()
+  }
+  rememberClass(bySkill[id], ok ? 'practice' : 'revisit')
+  if (reply.getBoundingClientRect().bottom > innerHeight - 10) reply.scrollIntoView({ block: 'center' })
+}
+
+function afterClass(s, n) {
+  const stats = topicStats[s.id]
+  const id = s.id
+  return `<div class="class-after">
+    <div class="class-topics"><h2>课后拓展</h2><div class="actions">${abilityButton(s)}${btn(icon('map', 17) + '海岛探索', 'go:' + tripRoute(s), 'text')}</div></div>
+    ${
+      changes[id]
+        ? `<details class="class-fold" id="trial" tabindex="-1">
+      <summary data-act="readPart:trial">${pixelArt('idea', 24)}<b>换个条件</b><small>动手验证</small>${icon('down', 15)}</summary>
+      <div id="probeBody"></div></details>`
+        : ''
+    }
+    ${labFor(s) || labTopics.some((list) => list.includes(id)) ? `<details class="class-fold"><summary>${pixelArt('flask', 24)}<b>配套实验</b>${icon('down', 15)}</summary><div class="related lab-links">${labButtons(s)}</div></details>` : ''}
+    ${guideDoor(s)}
+    <details class="class-fold" id="paperPiece" tabindex="-1">
+      <summary data-act="readPart:paperPiece">${pixelArt('chart', 24)}<b>高考真题</b><small>考频与题解</small>${icon('down', 15)}</summary>
+      <div class="paper-piece"><div class="frequency">${stats.hits} / ${stats.total} 份样卷涉及　·　主考点卷均 ${rankFmt(stats.average)} 分
+      ${btn('统计口径', 'examMethod', 'text muted')}</div>${pairDoor(s)}${featuredQuestions(s)}</div>
+    </details>
+    <details class="class-fold"><summary>${pixelArt(s.code, 24)}<b>同章课程与练习</b><small>${esc(s.ch.title)}</small>${icon('down', 15)}</summary>${readMore(s)}</details>
+  </div>`
 }
 pages.lesson = (id) => {
   const s = bySkill[id],
     n = notes[id]
-  if (!s || !n) return jump('course', true)
-  const a = topicStats[id]
+  if (!s || !n?.classroom) return jump('course', true)
   const origin = flowOrigin()
   const source = lessonMaterial(id)
   const back =
@@ -248,46 +413,32 @@ pages.lesson = (id) => {
     ${recallCard(s, n)}
     <div id="preview">
       <div class="reader-head">
-        ${pixelArt(s.code, 52)}
-        <div><h1>${esc(s.name)}</h1>${exerciseLead(s, origin)}</div><span class="lesson-tools">${abilityButton(s)}${journalButton(s.id)}</span>
+        ${pixelArt(s.code, 43)}
+        <div><h1>${esc(s.name)}</h1>${readingExercise(s, origin) ? exerciseLead(s, origin) : ''}</div>
+        ${journalButton(s.id)}
       </div>
       <div id="noteSlot">${journalText(id)}</div>
       ${readingBar(s)}
-      <article class="surface reading" id="insight" tabindex="-1">
-        <h2 class="inquiry">${esc(n.question)}</h2>
-        <div class="insight-grid">
-          <div class="teachingfig">${figureFrame(teachingVisual(s), '放大图解并标注')}</div>
-          <div class="reasoning">${readingTools(s)}<ol class="derivation" id="proofLines">${n.steps.map((v) => '<li>' + esc(v) + '</li>').join('')}</ol>${reasonControls(s)}</div>
-        </div>
-        <div id="afterProof">${lessonMethod(s)}</div>
-
-      </article>
-      ${guideDoor(s)}
-      <div class="studygrid">
-        <section>
-          ${
-            changes[id]
-              ? `<article class="surface pagepiece change-piece" id="trial" tabindex="-1">
-          <div class="rowhead"><h2>${pixelArt('idea', 27)}换个条件</h2><small>${changes[id].kind === 'curve' ? '先判断，再动手验证' : '对比不同情形'}</small></div><div id="probeBody"></div></article>`
-              : ''
-          }
-          ${workedExample(s, n)}
-        </section>
-        <aside>
-          <section class="surface pagepiece paper-piece" id="paperPiece" tabindex="-1">
-            <div class="rowhead"><h2>${pixelArt('chart', 26)}真题怎么考</h2>${btn('统计口径', 'examMethod', 'text muted')}</div>
-            <div class="frequency">${a.hits} / ${a.total} 份样卷涉及　·　主考点卷均 ${rankFmt(a.average)} 分</div>
-            ${pairDoor(s)}${featuredQuestions(s)}
-          </section>
-          ${readMore(s)}
-        </aside>
-      </div>
+      ${classNotes(s, n)}
+      ${workedExample(s, n)}
+      ${tryInClass(s, n)}
+      ${afterClass(s, n)}
     </div>`
   lessonScratch(s)
+  const saved = classAttempt(id)
+  if (saved) showClassReply(id, saved.ok, $('tryIt').querySelectorAll('.class-choice')[saved.index])
   restoreReasoning(s, args[1])
   if (changes[id]) mountProbe($('probeBody'), id)
-  const focus = args[1]
+  const mark = history.state?.lessonPart
+  const focus = ['insight', 'worked', 'tryIt', 'revisit'].includes(mark) ? mark : args[1]
+  if (focus === 'revisit') {
+    const root = $('preview')
+    requestAnimationFrame(() => {
+      if (root.isConnected) revisitClass(s)
+    })
+  }
   if (focus === 'peer') {
+    readReasoning(s, 0, false)
     const el = document.querySelector('.peer-question')
     el.open = true
     requestAnimationFrame(() => {
@@ -295,16 +446,15 @@ pages.lesson = (id) => {
     })
   }
   if (focus === 'recall') $('unmask').click()
-  if (['insight', 'trial', 'worked', 'paperPiece'].includes(focus)) {
-    const el = document.querySelector('[data-act="readPart:' + focus + '"]')
+  const entry = focus === 'insight' && db.scratch[id]?.step ? 'classProof' : focus
+  if (['insight', 'trial', 'worked', 'tryIt', 'paperPiece', 'classProof'].includes(entry)) {
+    const node = $(entry)
     requestAnimationFrame(() => {
-      if (el?.isConnected) el.click()
+      if (node?.isConnected) showClassPart(node)
     })
   }
 }
-
-// In a wide layout the prediction and example paper start side by side.
-// Keep the explicit selection on a tie and follow the next block as the reader scrolls.
+// Keep the page marker with the text, including keyboard and touch scrolling.
 ;(() => {
   let pending = false
   function sync() {
@@ -358,6 +508,7 @@ function reasonControls(s) {
    </div>`
 }
 function readReasoning(s, count, active) {
+  $('classProof').hidden = false
   const lines = $('proofLines').children
   const all = lines.length
   const step = Math.max(0, Math.min(all, count))
@@ -393,6 +544,11 @@ function restoreReasoning(s, focus) {
   }
   if (focus === 'peer' && d?.step) readDraft(s, 'step', 0)
   else if (d?.step) readReasoning(s, d.step, false)
+}
+handlers.foldProof = (id) => {
+  readReasoning(bySkill[id], 0, true)
+  $('classProof').hidden = true
+  $('reasonStart').focus()
 }
 handlers.reasonStart = (id) => readReasoning(bySkill[id], $('reasonControls').hidden ? 1 : 0, true)
 handlers.reasonStep = (id, delta) => {

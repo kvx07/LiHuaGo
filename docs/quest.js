@@ -2,12 +2,20 @@
 // Each stage is a deep link. A learner can go straight to practice or a
 // past paper and return to a single point of difficulty without losing work.
 function voyageNav(s, n) {
-  return `<div class="quest-heading"><h1>${esc(s.name)}</h1><div>
-      ${btn(icon('map', 16) + '<span>现场地图</span>', 'go:' + tripRoute(s), 'text', 'aria-label="现场地图" title="现场地图"')}
-      ${btn(icon('book', 16) + '<span>知识讲解</span>', 'go:lesson/' + s.id + '/quest/' + args.slice(1).join('/'), 'text', 'aria-label="知识讲解" title="知识讲解"')}
-      ${abilityButton(s, true)}${journalButton(s.id)}
-    </div></div>
-    <div class="quest-stops" role="group" aria-label="学习步骤，可直接进入任一步">
+  const lesson = btn(
+    icon('book', 16) + '<span>知识讲解</span>',
+    'go:lesson/' + s.id + '/quest/' + args.slice(1).join('/'),
+    'text lesson-door',
+    'aria-label="知识讲解" title="知识讲解"'
+  )
+  const map = btn(
+    icon('map', 16) + '<span>现场地图</span>',
+    'go:' + tripRoute(s),
+    'text',
+    'aria-label="现场地图" title="现场地图"'
+  )
+  const tools = abilityButton(s) + journalButton(s.id)
+  const stops = `<div class="quest-stops" role="group" aria-label="学习步骤，可直接进入任一步">
     ${tripSteps
       .slice(1)
       .map((name, i) => {
@@ -21,11 +29,24 @@ function voyageNav(s, n) {
         )
       })
       .join('')}</div>`
+  return `<div class="quest-heading exercise-title"><h1>${esc(s.name)}</h1><div>${lesson}</div></div>
+    <div id="practiceOptions" hidden>
+      <div class="practice-preferences"><div class="actions">${modeTabs()}${tripSound()}</div>
+        <div class="actions">${map}${tools}</div></div>
+      ${n >= 6 ? stops : ''}
+    </div>${n < 6 ? stops : ''}`
+}
+handlers.practiceOptions = () => {
+  const panel = $('practiceOptions')
+  if (!panel) return
+  panel.hidden = !panel.hidden
+  $('exerciseSetup').setAttribute('aria-expanded', !panel.hidden)
 }
 function tripWhere(s, n, i) {
   return `go:${tripRoute(s, n, i)}`
 }
 function tripStop(s, n, block) {
+  if (n === 6 && block.steps.length === 4) return ''
   const person = tripNPC(s)
   const heading = esc(typeof block.title === 'function' ? block.title() : block.title)
   const lead = esc(block.lead)
@@ -282,6 +303,7 @@ pages.quest = (id, step, part, key) => {
   if (!mission) return jump('lesson/' + id, true)
   const n = /^[1-7]$/.test(step) ? +step : 0
   if (!n) return questRoom(s, mission, step === 'room' && /^[1-7]$/.test(part) ? +part : 0)
+  if (n === 6) forgetClass(s)
   // Choosing a free scene beyond school progress must leave the plan alone.
   if (!db.scope[s.sub] && !scopeContains(s.code, s.sub)) db.scope[s.sub] = currentScope(s.sub)
   const v = tripState(s)

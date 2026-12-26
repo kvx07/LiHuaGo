@@ -267,6 +267,7 @@ def launch(page, key):
       epProbe.need(route==='review'&&!args.length,'wrong return')
       epProbe.layout()
     }""")
+    page.locator('#reviewTopics > summary').click()
     page.locator(f'[data-act="go:{path}"]').click()
     page.evaluate('epProbe.layout()')
 

@@ -451,6 +451,16 @@ function teach(id, question, steps, example, solution, recall, check) {
   if (!bySkill[id] || notes[id]) throw Error('讲解编号重复或不存在 ' + id)
   notes[id] = { question, steps, example, solution, recall, check }
 }
+// The worked steps belong to the exact example shown to the reader.
+// A replacement keeps the independent exercise from repeating the demonstration.
+// figureAfter counts terms before the diagram on a phone. The last quiz field
+// names a concept, the board or the worked example to revisit after a mistake.
+function chalkLesson(id, headline, scene, figureAfter, concepts, board, steps, quiz, replacement) {
+  const note = notes[id]
+  if (!note || note.classroom) throw Error('课堂讲解编号重复或不存在 ' + id)
+  if (replacement) [note.example, note.solution] = replacement
+  note.classroom = { headline, scene, figureAfter, concepts, board, steps, quiz }
+}
 function paper(sub, year, region, url, source, rows) {
   const p = { sub, year, region, url, source, id: sub + year + '-' + region }
   p.items = rows.map(([num, points, level, tags, task, method, choice]) => ({

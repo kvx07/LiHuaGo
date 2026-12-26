@@ -13,10 +13,10 @@ from playwright.sync_api import sync_playwright
 from exercise_all import BASE, local
 
 DESTINATION = Path(__file__).resolve().parents[1] / 'data/lesson-checks.csv'
-HEAD = ['关卡', '学科', '地区', '模型或题型', '开场问题', '前置关卡或基础短讲', '动手任务', '主图视角',
+HEAD = ['关卡', '学科', '地区', '模型或题型', '选读推导', '前置关卡或基础短讲', '动手任务', '主图视角',
         '考场第一步', '同伴辨析', '基础', '应用', '变式', '综合', '隔周迁移',
         '分层提示总数', '讲解关联真题数', '真题改编组数', '首选改编题源', '改编目标',
-        '知识手册条目数', '实验编号', '讲解路径']
+        '知识手册条目数', '实验编号', '讲解路径', '课堂要点', '基础概念', '图解紧跟的概念', '板书', '课堂例题', '分步讲解', '随堂题', '随堂答错回看']
 BATCH = r"""([a,b])=>{
     const rows=[]
     const one=selector=>document.querySelector(selector)
@@ -44,7 +44,10 @@ BATCH = r"""([a,b])=>{
       jump(u,true)
       const v=fieldFigures[id].views.length
       check(v>=2 && one('.teachingfig .field-lesson svg[role=img]'),'interactive illustration')
-      check(one('.first-move .hand-button')&&handsModule(s)?.title,'manipulation')
+      const c=n.classroom
+      check(c&&one('.class-copy > header') && one('.class-term') && $('classProof').hidden,'teach before asking')
+      check(one('.class-steps').children.length===3 && one('.class-picks').children.length===2,'example and check')
+      check(one('.teachingfig .hand-button')&&handsModule(s)?.title,'manipulation')
       check(!canTarget(s,s.transfer),'unseen transfer offered')
       const intro=entryFoundations[id]
       check(!!one('[data-act="priorMethod:'+id+'"]') && (links.length||intro?.length===4),'prerequisite button')
@@ -93,7 +96,8 @@ BATCH = r"""([a,b])=>{
       rows.push([id,subjects[s.sub],districtOf(s).name,s.name,n.question,links.map(l=>l.id).join(' ')||'基础短讲 · '+intro[0],
            handsModule(s).title,v,m.first,m.check.claim,...d.labels,
            qs.reduce((n,q)=>n+learningHints(q).length,0),papers.length,pairs.length,pairs[0].item.key,pairs[0].goal,
-           guideByLesson(id).length,skillExperiments(s).map(i=>i+1).join(' '),u])
+           guideByLesson(id).length,skillExperiments(s).map(i=>i+1).join(' '),u,
+           c.headline,c.concepts.map(x=>x[0]).join('、'),c.concepts[c.figureAfter-1][0],c.board[0],n.example,c.steps.map(x=>x[0]).join(' → '),c.quiz[0],c.quiz[4]])
     }
     if(islandMath.errors.length)throw Error(islandMath.errors[0])
     return rows

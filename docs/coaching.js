@@ -202,7 +202,7 @@ function lessonMethod(s) {
         model
           ? `<section class="first-move"><h3>${icon('pen', 17)}考场第一步</h3><p>${esc(model.first)}</p>
         <div class="method-actions">${btn(icon('target', 16) + '练第一步', 'go:exams/' + s.sub + '/first/' + s.id, 'text')}
-        ${handsButton(s)}${!complete(s) && !flowOrigin() ? checkEntrance(s) : ''} </div>
+        </div>
         <details class="peer-question"><summary>同伴快判 · 换个条件，还能用吗？${icon('down', 16)}</summary>
         ${peerCard(s)}</details></section>`
           : ''
@@ -229,8 +229,10 @@ function coachAction(s, n, i, row) {
   if (!row.result && !row.help && !row.hints) return ''
   if (row.result === 'grading' || (row.result === 'correct' && !row.help)) return ''
   return `<div class="quest-revisit">
-    ${btn(icon('book', 16) + '回看推导', 'go:' + tripRoute(s, 4), 'text')}
-    ${btn(icon('pen', 16) + '换道例题跟做', 'go:' + tripRoute(s, 5), 'text')}${handsButton(s)}
+    ${btn(icon('pen', 16) + '跟做一道例题', 'go:' + tripRoute(s, 5), 'text')}
+    <details class="solution"><summary>看推导或演示${icon('down', 16)}</summary>
+      ${btn(icon('book', 16) + '逐步推导', 'go:' + tripRoute(s, 4), 'text')}${handsButton(s)}
+    </details>
     </div>`
 }
 // Standalone starting points need a way in even without a preceding lesson.

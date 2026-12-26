@@ -267,7 +267,12 @@ function readyToSubmit(run, q, blind) {
               ? '<p><b>接着想</b>　' + esc(learningHints(q)[1]) + '</p>'
               : '') +
             hintLesson(q.s) +
-            principle(q.s)
+            '<details class="solution"><summary>适用条件与易错点' +
+            icon('down', 16) +
+            '</summary>' +
+            principle(q.s) +
+            '</details>' +
+            (q.s.custom ? '' : btn(icon('book', 16) + '回看这节课', 'go:lesson/' + q.s.id, 'text'))
           : '') +
         '</aside>'
       : '') +

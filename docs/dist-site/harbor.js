@@ -372,7 +372,9 @@ handlers.tripMode = (name) => {
     jump(tripRoute(s, tripNext(s)), true)
   else render(false)
   toast(tripModes[name][1])
-  document.querySelector(`[data-act="tripMode:${name}"]`)?.focus({ preventScroll: true })
+  const button = document.querySelector(`[data-act="tripMode:${name}"]`)
+  if (button?.closest('#practiceOptions[hidden]')) $('exerciseSetup')?.focus({ preventScroll: true })
+  else button?.focus({ preventScroll: true })
 }
 function tripSpeak(npc, text, tail = '', extra = '') {
   const [job, name] = islandCrew[npc]
@@ -387,6 +389,17 @@ function tripToolbar(s) {
        </div>`
 }
 function tripMast(logo, s) {
+  if (/^[1-7]$/.test(args[1])) {
+    const exercise = Number(args[1]) >= 6
+    return `<div class="wrap top quest-mast exercise-mast">${logo}
+      <span class="spacer"></span>
+      ${btn(icon('settings', 17) + (exercise ? '练习选项' : '探索选项'), 'practiceOptions', 'text', 'id="exerciseSetup" aria-expanded="false" aria-controls="practiceOptions"')}
+      ${
+        exercise
+          ? btn('保存并退出', 'go:home', 'btn quiet trip-back')
+          : btn('返回海岛', 'go:world/' + s.sub + '/' + s.id, 'btn quiet trip-back')
+      }</div>`
+  }
   const back = btn(icon('back', 16) + '海岛', 'go:world/' + s.sub + '/' + s.id, 'text trip-back')
   return `<div class="wrap top quest-mast">${logo}${back}<span class="trip-loc">${esc(islandMissions[s.id].title)}</span><span class="spacer"></span>${modeTabs()}${tripSound()}</div>`
 }
@@ -6763,12 +6776,20 @@ function studyAchievement(previous, topic) {
 // Each stage is a deep link. A learner can go straight to practice or a
 // past paper and return to a single point of difficulty without losing work.
 function voyageNav(s, n) {
-  return `<div class="quest-heading"><h1>${esc(s.name)}</h1><div>
-      ${btn(icon('map', 16) + '<span>现场地图</span>', 'go:' + tripRoute(s), 'text', 'aria-label="现场地图" title="现场地图"')}
-      ${btn(icon('book', 16) + '<span>知识讲解</span>', 'go:lesson/' + s.id + '/quest/' + args.slice(1).join('/'), 'text', 'aria-label="知识讲解" title="知识讲解"')}
-      ${abilityButton(s, true)}${journalButton(s.id)}
-    </div></div>
-    <div class="quest-stops" role="group" aria-label="学习步骤，可直接进入任一步">
+  const lesson = btn(
+    icon('book', 16) + '<span>知识讲解</span>',
+    'go:lesson/' + s.id + '/quest/' + args.slice(1).join('/'),
+    'text lesson-door',
+    'aria-label="知识讲解" title="知识讲解"'
+  )
+  const map = btn(
+    icon('map', 16) + '<span>现场地图</span>',
+    'go:' + tripRoute(s),
+    'text',
+    'aria-label="现场地图" title="现场地图"'
+  )
+  const tools = abilityButton(s) + journalButton(s.id)
+  const stops = `<div class="quest-stops" role="group" aria-label="学习步骤，可直接进入任一步">
     ${tripSteps
       .slice(1)
       .map((name, i) => {
@@ -6782,11 +6803,24 @@ function voyageNav(s, n) {
         )
       })
       .join('')}</div>`
+  return `<div class="quest-heading exercise-title"><h1>${esc(s.name)}</h1><div>${lesson}</div></div>
+    <div id="practiceOptions" hidden>
+      <div class="practice-preferences"><div class="actions">${modeTabs()}${tripSound()}</div>
+        <div class="actions">${map}${tools}</div></div>
+      ${n >= 6 ? stops : ''}
+    </div>${n < 6 ? stops : ''}`
+}
+handlers.practiceOptions = () => {
+  const panel = $('practiceOptions')
+  if (!panel) return
+  panel.hidden = !panel.hidden
+  $('exerciseSetup').setAttribute('aria-expanded', !panel.hidden)
 }
 function tripWhere(s, n, i) {
   return `go:${tripRoute(s, n, i)}`
 }
 function tripStop(s, n, block) {
+  if (n === 6 && block.steps.length === 4) return ''
   const person = tripNPC(s)
   const heading = esc(typeof block.title === 'function' ? block.title() : block.title)
   const lead = esc(block.lead)
@@ -7043,6 +7077,7 @@ pages.quest = (id, step, part, key) => {
   if (!mission) return jump('lesson/' + id, true)
   const n = /^[1-7]$/.test(step) ? +step : 0
   if (!n) return questRoom(s, mission, step === 'room' && /^[1-7]$/.test(part) ? +part : 0)
+  if (n === 6) forgetClass(s)
   // Choosing a free scene beyond school progress must leave the plan alone.
   if (!db.scope[s.sub] && !scopeContains(s.code, s.sub)) db.scope[s.sub] = currentScope(s.sub)
   const v = tripState(s)
@@ -7962,6 +7997,16 @@ function questionMinutes(q) {
   const middle = durations.sort((a, b) => a - b)[Math.floor(durations.length / 2)]
   return Math.max(1, Math.min(base * 2, Math.ceil(middle / 60)))
 }
+// A new lesson and an unfinished attempt require different first actions.
+function needsClass(s, phase) {
+  return (
+    ['school', 'preview', 'round1'].includes(phase || goalPhase(s.sub)) &&
+    !!notes[s.id]?.classroom &&
+    !placementReady(s) &&
+    !tripSaved(s)?.stage &&
+    !s.qs.some((q) => stat(q).attempts)
+  )
+}
 function nextStudy(tip, minutes = studyBudget()) {
   const s = tip.s
   if (tip.rebuild && handsModule(s)) return { label: '动手补这一步', act: 'hands:' + s.id, time: 3 }
@@ -7993,6 +8038,7 @@ function nextStudy(tip, minutes = studyBudget()) {
     const gap = coreGap(tip.foundation)
     if (gap) return { label: '先补基础题', act: 'retry:' + gap.key, time: questionMinutes(gap) }
   }
+  if (needsClass(s, tip.phase)) return { label: '开始学习', act: 'go:lesson/' + s.id, time: 4 }
   if (
     !tip.finished &&
     (tip.short || minutes === 5) &&
@@ -8241,7 +8287,7 @@ function lessonMethod(s) {
         model
           ? `<section class="first-move"><h3>${icon('pen', 17)}考场第一步</h3><p>${esc(model.first)}</p>
         <div class="method-actions">${btn(icon('target', 16) + '练第一步', 'go:exams/' + s.sub + '/first/' + s.id, 'text')}
-        ${handsButton(s)}${!complete(s) && !flowOrigin() ? checkEntrance(s) : ''} </div>
+        </div>
         <details class="peer-question"><summary>同伴快判 · 换个条件，还能用吗？${icon('down', 16)}</summary>
         ${peerCard(s)}</details></section>`
           : ''
@@ -8268,8 +8314,10 @@ function coachAction(s, n, i, row) {
   if (!row.result && !row.help && !row.hints) return ''
   if (row.result === 'grading' || (row.result === 'correct' && !row.help)) return ''
   return `<div class="quest-revisit">
-    ${btn(icon('book', 16) + '回看推导', 'go:' + tripRoute(s, 4), 'text')}
-    ${btn(icon('pen', 16) + '换道例题跟做', 'go:' + tripRoute(s, 5), 'text')}${handsButton(s)}
+    ${btn(icon('pen', 16) + '跟做一道例题', 'go:' + tripRoute(s, 5), 'text')}
+    <details class="solution"><summary>看推导或演示${icon('down', 16)}</summary>
+      ${btn(icon('book', 16) + '逐步推导', 'go:' + tripRoute(s, 4), 'text')}${handsButton(s)}
+    </details>
     </div>`
 }
 // Standalone starting points need a way in even without a preceding lesson.
@@ -16732,16 +16780,42 @@ function validScratch(entries) {
             ? v.touched === undefined
             : typeof v.reading === 'string' &&
               v.touched !== undefined &&
-              !!v[{ insight: 'step', worked: 'working', recall: 'recallWrite' }[v.reading]]) &&
+              !!v[{ insight: 'step', worked: 'working', recall: 'recallWrite', class: 'page' }[v.reading]]) &&
           Object.entries(v).every(([k, x]) => {
             if (k === 'touched') return validCursorTime(x)
-            if (k === 'reading') return ['insight', 'worked', 'recall'].includes(x)
+            if (k === 'reading') return ['insight', 'worked', 'recall', 'class'].includes(x)
+            if (k === 'classDay') return Number.isSafeInteger(x) && x >= 0
+            if (k === 'page') return ['worked', 'tryIt', 'revisit', 'practice'].includes(x)
             if (k === 'step') return Number.isInteger(x) && x > 0 && x <= notes[id].steps.length
             if (k === 'view') return Number.isInteger(x) && x >= 0 && x < fieldFigures[id].views.length
             return ['working', 'recallWrite'].includes(k) && typeof x === 'string' && x.length <= 1200
           })
       ))
   )
+}
+// A single quiet bookmark per subject. Entering a lesson to look something up
+// or clicking a diagram must not create a task, displace a draft or earn marks.
+function forgetClass(s) {
+  const row = db.scratch[s.id]
+  if (!row?.page) return
+  delete row.page
+  if (row.reading === 'class') {
+    delete row.touched
+    delete row.reading
+  }
+  if (!Object.keys(row).length) delete db.scratch[s.id]
+}
+function rememberClass(s, page) {
+  const active = db.scratch[s.id]?.reading
+  // A saved thought stays on the page. Once the student explicitly leaves
+  // that editor for the solution or the check, resume at the new step.
+  const editing = active === 'worked' && page === 'worked' && $('working')?.closest('details').open
+  if (flowOrigin() || lessonMaterial(s.id) || flowResume(s) || editing) return
+  if (active && active !== 'class' && active !== 'worked') return
+  if (complete(s) || currentRun()) return
+  for (const id of Object.keys(db.scratch)) if (bySkill[id]?.sub === s.sub) forgetClass(bySkill[id])
+  Object.assign((db.scratch[s.id] ??= {}), { page, reading: 'class', touched: Date.now() })
+  save()
 }
 function readDraft(s, k, x) {
   const data = (db.scratch[s.id] ??= {})
@@ -16750,6 +16824,9 @@ function readDraft(s, k, x) {
   if (k !== 'view') {
     const reading = { working: 'worked', recallWrite: 'recall', step: 'insight' }[k]
     if (x && !flowOrigin()) {
+      // Preserve an existing class bookmark if this is a side trip from a
+      // question. A bookmark must never lose its destination on export.
+      delete data.page
       data.reading = reading
       data.touched = Date.now()
     } else if (!x && data.reading === reading) {
@@ -16761,6 +16838,15 @@ function readDraft(s, k, x) {
   save()
 }
 function lessonScratch(s) {
+  const pad = document.querySelector('.attempt-steps')
+  pad.open = db.scratch[s.id]?.reading === 'worked'
+  pad.addEventListener('toggle', (e) => {
+    if (e.target.isConnected && !e.target.open && !flowOrigin() && db.scratch[s.id]?.reading === 'worked') {
+      delete db.scratch[s.id].reading
+      delete db.scratch[s.id].touched
+      save()
+    }
+  })
   for (const [selector, part] of [
     ['#worked .solution', 'worked'],
     ['#check', 'recall'],
@@ -16780,7 +16866,6 @@ function lessonScratch(s) {
     if (!el) continue
     el.maxLength = id === 'working' ? 600 : 1200
     el.value = db.scratch[s.id]?.[id] || ''
-    if (el.value && id === 'working') el.closest('details').open = true
     el.addEventListener('input', () => readDraft(s, id, el.value))
   }
 }
@@ -25594,6 +25679,7 @@ function studyOptions(sub) {
   </details>`
 }
 const scheduleParts = [
+  'lecture',
   'decide',
   'practice',
   'guide',
@@ -25690,15 +25776,25 @@ function newSession(plan, minutes = studyBudget(), scope = currentScope()) {
     paper(s)
     if (!steps.length) practice(s.qs.find((q) => q.level >= 2 && !won(q)))
   }
-  if (!verified && !coreOnly && (phase === 'preview' || (minutes >= 30 && !advancing && !fast))) {
+  const firstClass = !steps.length && needsClass(s, phase)
+  if (firstClass) {
+    push('lecture', s, 4)
+    practice(s.qs[0])
+  }
+  if (
+    !firstClass &&
+    !verified &&
+    !coreOnly &&
+    (phase === 'preview' || (minutes >= 30 && !advancing && !fast))
+  ) {
     stage('observe', 1, 2)
     if (handsModule(s)) push('model', s, 4)
     else stage('operate', 2, 4)
     stage('derive', 4, 3)
   }
-  if ((!verified && evidence(s)?.decision?.day !== today()) || evidence(s)?.decision?.pick)
+  if (!firstClass && ((!verified && evidence(s)?.decision?.day !== today()) || evidence(s)?.decision?.pick))
     push('decide', s, 1)
-  if (!verified && !coreOnly && !fast && !advancing && !complete(s)) stage('guide', 5, 4)
+  if (!firstClass && !verified && !coreOnly && !fast && !advancing && !complete(s)) stage('guide', 5, 4)
   const ready = s.qs.filter((q) => !won(q))
   if (advancing && done(s) >= 2) practice(ready.find((q) => q.level >= 2))
   if (advancing && minutes >= 15) paper(s)
@@ -25715,7 +25811,7 @@ function newSession(plan, minutes = studyBudget(), scope = currentScope()) {
     }
     if (minutes >= 30) paper(s)
   }
-  if (coreOnly || fast || !steps.length) {
+  if (!firstClass && (coreOnly || fast || !steps.length)) {
     for (const { s: a } of plan) {
       if (free <= 1 || steps.length >= 4) break
       if (a !== s && !placementReady(a) && evidence(a)?.decision?.day !== today()) push('decide', a, 1)
@@ -25751,7 +25847,7 @@ function sessionPart(step, scope = currentScope()) {
     // entries available, without creating fictitious completion records.
     const optional =
       !done &&
-      ['decide', 'observe', 'operate', 'guide', 'model', 'derive'].includes(kind) &&
+      ['lecture', 'decide', 'observe', 'operate', 'guide', 'model', 'derive'].includes(kind) &&
       placementReady(s) &&
       !s.qs.some(missed) &&
       !(kind === 'decide' && ready?.decision?.pick) &&
@@ -25759,6 +25855,13 @@ function sessionPart(step, scope = currentScope()) {
     return { s, kind, title, act, done: !!done, optional, cost, tag, q, item }
   }
   switch (kind) {
+    case 'lecture': {
+      const seen = db.scratch[id]?.classDay === today()
+      const practiced = !placementReady(s) && s.qs.some((item) => stat(item).day === today())
+      const part = db.scratch[id]?.page
+      const anchor = !seen && ['worked', 'tryIt', 'revisit'].includes(part) ? '/' + part : ''
+      return task('基础讲解与例题', 'go:lesson/' + id + anchor, seen || practiced, s.name)
+    }
     case 'decide':
       return task(
         '解题第一步',
@@ -25830,6 +25933,7 @@ function assignStudyPlan(phase = goalPhase(), minutes = studyBudget()) {
 function sessionAction({ kind, act }) {
   if (act.startsWith('questionSteps:')) return '拆解诊断题'
   return {
+    lecture: '开始学习',
     decide: '先判第一步',
     practice: '独立做题',
     guide: '跟做例题',
@@ -25917,6 +26021,7 @@ function sessionCue(s) {
 // so an old error never follows a student who has already repaired it.
 function sessionReason(row) {
   const { s, kind, title, q, item } = row
+  if (kind === 'lecture') return notes[s.id].classroom.headline
   if (kind === 'practice') {
     const a = stat(q)
     const goal = '「' + title + '」'

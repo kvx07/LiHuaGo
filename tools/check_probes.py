@@ -76,6 +76,7 @@ HELPERS=r"""() => {
    const m=changes[id],body=select('#probeBody')
    need(body&&ss()===id[0],'skill')
    need(!select('.change-response'),'answer shown too early')
+   if(!full)click('[data-act="readPart:trial"]')
    if(full){
      click('[data-act="flipStudy:'+id+'"]')
      need(!select('#preview').getBoundingClientRect().width&&!select('#readerBack').getBoundingClientRect().width,'recall title')

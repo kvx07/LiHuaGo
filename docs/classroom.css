@@ -1,0 +1,730 @@
+/* A continuous lesson. The sticky index is deliberately limited to the three
+   things that happen in class. Further reading comes after the first attempt. */
+#app.lesson {
+  max-width: 1032px;
+}
+.lesson .lessontrail {
+  margin-bottom: 12px;
+}
+.lesson .reader-head {
+  padding-bottom: 6px;
+}
+.lesson .reading-nav {
+  border-bottom: 1px solid var(--line);
+  padding: 5px 0;
+  margin-bottom: 0;
+  gap: clamp(10px, 3vw, 30px);
+  min-height: 49px;
+}
+.lesson .read-link {
+  min-height: 40px;
+}
+.lesson .reading-nav .launch {
+  padding: 6px 0 6px 8px;
+  min-height: 40px;
+  color: var(--accent);
+  gap: 5px;
+}
+.lesson .read-link.active:after {
+  bottom: -6px;
+  border-radius: 2px 2px 0 0;
+}
+.lesson :is(.class-intro, .class-example, .class-try) {
+  --pad: clamp(20px, 3.2vw, 40px);
+  padding: var(--pad);
+  border: 1px solid var(--line);
+  margin: 18px 0;
+  font-size: 1rem;
+  line-height: 1.9;
+  overflow-wrap: anywhere;
+}
+.class-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.17fr) minmax(0, 1fr);
+  gap: var(--pad);
+}
+.class-layout h2 {
+  font-size: clamp(20px, 2vw, 24px);
+  text-wrap: pretty;
+  color: var(--deep);
+  margin: 0 0 10px;
+  line-height: 1.55;
+}
+.class-term {
+  margin-top: 20px;
+}
+.class-term h3,
+.class-steps h3 {
+  color: var(--accent);
+  line-height: 1.6;
+  margin-bottom: 4px;
+}
+.class-visual {
+  align-self: start;
+}
+.class-visual .teachingfig {
+  margin: 0;
+  min-width: 0;
+}
+.class-visual .hand-button {
+  margin-bottom: 0;
+}
+.class-board {
+  position: relative;
+  margin-top: 20px;
+  padding: 17px 20px 20px;
+  border-radius: 7px;
+  background: var(--light);
+  color: var(--deep);
+}
+.class-board:after {
+  display: block;
+  position: absolute;
+  content: '';
+  width: 19px;
+  height: 4px;
+  right: 17px;
+  bottom: 0;
+  background: var(--accent);
+  box-shadow:
+    -5px 0 0 var(--deep),
+    -14px 0 0 var(--orange);
+}
+.class-board strong {
+  display: block;
+  margin-bottom: 5px;
+  font-size: 1.06rem;
+  line-height: 1.65;
+}
+.class-board p {
+  line-height: 1.78;
+  font-size: 0.96rem;
+}
+.class-line,
+.class-topics,
+.class-proceed,
+.class-proceed .actions {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+}
+.class-line {
+  margin-top: 23px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+  align-items: baseline;
+}
+.class-line .read-tools {
+  margin: 0;
+  padding: 0;
+  gap: 14px;
+  border: 0;
+}
+.class-line .class-forward {
+  margin-left: auto;
+  min-height: 42px;
+}
+.class-proof {
+  border-top: 1px solid var(--line);
+  margin-top: 9px;
+  padding-top: 20px;
+}
+.class-proof .derivation {
+  margin: 16px 0;
+}
+.class-example h2,
+.class-try h2 {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  margin: 0 0 15px;
+}
+.class-try h2 small,
+.class-fold > summary small {
+  margin-left: auto;
+  color: var(--muted);
+  font-size: 0.85rem;
+  font-weight: 400;
+}
+.class-stem,
+#classPrompt {
+  line-height: 1.86;
+  font-size: 1.06rem;
+  font-weight: 500;
+}
+.class-example .attempt-steps {
+  margin: 3px 0 16px;
+}
+.attempt-steps[open] + #classModel {
+  display: none;
+}
+.class-steps {
+  margin: 0;
+  list-style: none;
+  padding: 0;
+}
+.class-steps li {
+  position: relative;
+  padding: 0 0 20px 40px;
+}
+.class-steps li:last-child {
+  padding-bottom: 0;
+}
+.class-steps li:not(:last-child):before {
+  position: absolute;
+  left: 13px;
+  top: 32px;
+  bottom: 4px;
+  width: 1px;
+  background: var(--line);
+  content: '';
+}
+.class-steps li > span {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: grid;
+  place-items: center;
+  width: 27px;
+  height: 27px;
+  border-radius: 5px;
+  font:
+    600 0.93rem/1.2 ui-monospace,
+    monospace;
+  color: var(--deep);
+  background: var(--light);
+}
+#worked .solution {
+  flex: 1;
+  min-width: 110px;
+}
+#worked .solution[open] {
+  flex-basis: 100%;
+}
+#worked .solution summary {
+  font-size: 0.9rem;
+}
+.class-picks {
+  display: grid;
+  gap: 9px;
+  margin: 18px 0;
+}
+.class-choice {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 11px 15px;
+  border-radius: 9px;
+  border: 1px solid var(--line);
+  min-width: 0;
+  min-height: 50px;
+  text-align: left;
+  line-height: 1.7;
+}
+.class-choice b {
+  font:
+    600 0.92rem/1.6 ui-monospace,
+    monospace;
+  color: var(--muted);
+}
+.class-choice span {
+  min-width: 0;
+}
+.class-choice:disabled {
+  opacity: 1;
+}
+.class-choice.class-hit,
+.class-choice:not(:disabled):hover {
+  background: var(--light);
+  color: var(--deep);
+  border-color: var(--accent);
+}
+.class-choice.class-miss {
+  border-color: var(--warm);
+  color: var(--warm);
+}
+.class-choice[aria-pressed='true'] b {
+  color: inherit;
+}
+#classReply:not(:empty) {
+  margin: 15px 0;
+}
+#classReply strong {
+  color: var(--accent);
+}
+#classReply.class-wrong + .class-proceed {
+  display: none;
+}
+#classReply.class-wrong .actions {
+  margin: 17px 0 0;
+}
+#classReply .btn {
+  white-space: normal;
+}
+.class-focus {
+  outline: 2px solid var(--accent);
+  outline-offset: 6px;
+  border-radius: 7px;
+  scroll-margin-top: 80px;
+}
+#backToQuiz {
+  margin-top: 10px;
+  min-height: 42px;
+}
+#classReply svg {
+  margin-right: 6px;
+}
+.class-proceed {
+  border-top: 1px solid var(--line);
+  padding-top: 20px;
+}
+.class-proceed .actions {
+  margin: 0;
+}
+.class-after {
+  overflow-wrap: anywhere;
+}
+.class-topics {
+  margin: 28px 0 10px;
+}
+.class-after .guide-at-lesson {
+  margin: 0;
+  padding: 0;
+  border-radius: 0;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  background: transparent;
+}
+.class-fold {
+  border-bottom: 1px solid var(--line);
+}
+.class-fold > summary {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 0;
+  min-height: 55px;
+  list-style: none;
+}
+.class-fold > summary b {
+  flex-shrink: 0;
+}
+.class-fold > summary small {
+  margin-left: auto;
+  text-align: end;
+}
+.class-fold[open] > summary svg:last-child {
+  transform: rotate(180deg);
+}
+.class-fold[open] {
+  padding-bottom: 20px;
+}
+@media (max-width: 800px) {
+  .class-layout {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+  .class-copy,
+  .class-visual {
+    display: contents;
+  }
+  .class-rest {
+    order: 1;
+  }
+  .class-visual .teachingfig {
+    margin: 16px 0 0;
+  }
+  .class-board {
+    order: 2;
+  }
+  .lesson .reader-head {
+    gap: 8px;
+  }
+  .lesson .reader-head h1 {
+    font-size: clamp(20px, 5.4vw, 24px);
+  }
+}
+@media (max-width: 540px) {
+  .lesson :is(.class-intro, .class-example, .class-try) {
+    --pad: 17px;
+    margin: 13px 0;
+    line-height: 1.83;
+  }
+  .class-steps li {
+    padding-left: 33px;
+  }
+  .class-line {
+    gap: 2px 9px;
+    margin-top: 16px;
+    padding-top: 7px;
+  }
+  .class-line .read-tools {
+    gap: 9px;
+  }
+  .class-line .text {
+    font-size: 0.85rem;
+    gap: 4px;
+  }
+  .class-board {
+    padding: 12px 14px 17px;
+  }
+  .lesson .lessontrail {
+    gap: 5px;
+    margin-bottom: 5px;
+  }
+  .lesson .lessontrail .text {
+    font-size: 0.81rem;
+    gap: 3px;
+  }
+  .lesson .reading-nav {
+    gap: 10px;
+  }
+  .lesson .reading-nav button {
+    font-size: 0.91rem;
+    white-space: nowrap;
+  }
+  .lesson .read-link {
+    padding: 0 5px;
+  }
+  .lesson .reading-nav .launch {
+    padding-left: 0;
+  }
+  .class-visual .teachingfig {
+    margin-inline: -7px;
+  }
+}
+@media (max-width: 370px) {
+  .lesson .reading-nav {
+    gap: 6px;
+  }
+  .lesson .reading-nav button {
+    font-size: 0.85rem;
+    padding-inline: 3px;
+  }
+  .lesson .reading-nav .launch svg,
+  .class-line .read-tools svg {
+    display: none;
+  }
+}
+
+/* Learning, courses, practice, review share a short list and clear labels.
+   No special setup step is required to use any of the four tabs. */
+.home .split {
+  margin-top: 21px;
+}
+.home .dest-heading + .dest-foot {
+  margin-top: 9px;
+}
+.home .harbor-links {
+  padding: 12px 0;
+  border-top: 1px solid var(--line);
+  margin-top: 30px;
+}
+.class-fold > summary > svg:last-child {
+  margin-left: auto;
+  color: var(--muted);
+}
+.class-fold > summary > small + svg:last-child {
+  margin-left: 0;
+}
+.practice-desk {
+  max-width: 760px;
+  margin-inline: auto;
+}
+.practice-set {
+  padding: clamp(17px, 3vw, 30px);
+  margin-bottom: 18px;
+}
+.practice-set h2 {
+  font-size: 1.3rem;
+  overflow-wrap: anywhere;
+}
+.practice-set p {
+  color: var(--deep);
+  line-height: 1.8;
+  margin: 7px 0 20px;
+  text-wrap: pretty;
+}
+.practice-choices {
+  padding: 0 20px;
+}
+.practice-choices .daily-link {
+  min-height: 70px;
+}
+.practice-desk .class-fold {
+  margin-top: 10px;
+}
+.practice-choices small {
+  text-align: end;
+}
+.review .paper-picker {
+  margin: 24px 0 20px;
+}
+.review-options .revision-columns {
+  margin: 0;
+}
+.review-options .revision-columns > section {
+  margin-top: 0;
+}
+@media (min-width: 830px) {
+  .review .paper-picker .surface {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .review .choose-paper + .choose-paper {
+    border-top: 0;
+    border-left: 1px solid var(--line);
+  }
+}
+@media (max-width: 740px) {
+  :is(.course, .review, .practice-desk) > .pagehead {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 13px;
+    flex-wrap: nowrap;
+  }
+  :is(.course, .review, .practice-desk) > .pagehead h1 {
+    white-space: nowrap;
+    font-size: 1.34rem;
+  }
+  :is(.course, .review, .practice-desk) > .pagehead .actions {
+    gap: 11px;
+    margin: 0;
+    justify-content: end;
+  }
+  :is(.course, .review, .practice-desk) > .pagehead .text,
+  .course .pagehead .actions .text {
+    font-size: 0.88rem;
+    display: inline-flex;
+    gap: 5px;
+    min-height: 42px;
+    line-height: 1.4;
+  }
+  .course .pagehead .actions .text svg {
+    display: block;
+  }
+  .review .pagehead .actions {
+    flex-wrap: nowrap;
+  }
+  .review .notebook-door {
+    white-space: nowrap;
+  }
+  .practice-choices {
+    padding: 0 14px;
+  }
+  .practice-choices .daily-link {
+    gap: 8px;
+    min-height: 61px;
+  }
+  .practice-choices .daily-link > svg:first-child {
+    width: 26px;
+  }
+  .practice-choices small {
+    font-size: 0.79rem;
+  }
+  .class-topics .actions {
+    gap: 10px;
+    margin: 0;
+  }
+  .class-topics .actions .text {
+    font-size: 0.85rem;
+    gap: 5px;
+  }
+}
+@media (max-width: 370px) {
+  .practice-choices .daily-link {
+    display: grid;
+    grid-template-columns: auto 1fr auto;
+    row-gap: 0;
+    padding-block: 8px;
+  }
+  .practice-choices .daily-link svg {
+    grid-row: 1/3;
+  }
+  .practice-choices .daily-link small {
+    grid-column: 2;
+    text-align: start;
+  }
+  .practice-choices .daily-link svg:last-child {
+    grid-column: 3;
+  }
+  .course .pagehead .actions .text {
+    gap: 3px;
+    font-size: 0.81rem;
+  }
+  .course .pagehead .actions .text svg {
+    width: 17px;
+  }
+}
+
+/* The independent exercise opens on its question. The room and the full
+   sequence remain available from the options bar, at the same deep links. */
+.practice-preferences {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 20px;
+  margin: 0 0 13px;
+}
+.practice-preferences .actions {
+  gap: 15px;
+  margin: 0;
+}
+#mast .exercise-mast {
+  min-height: 60px;
+  gap: clamp(14px, 3vw, 28px);
+}
+.exercise-mast .text {
+  font-size: 0.92rem;
+  min-height: 42px;
+}
+.exercise-mast .btn {
+  min-height: 40px;
+  font-size: 0.92rem;
+  padding: 7px 14px;
+}
+.exercise-title .lesson-door {
+  gap: 6px;
+  width: auto;
+  min-height: 42px;
+}
+.exercise-title .lesson-door span {
+  display: inline;
+}
+.exercise-title {
+  margin: 0 0 10px;
+}
+@media (max-width: 600px) {
+  .exercise-title .lesson-door {
+    font-size: 14px;
+    gap: 5px;
+  }
+  .quest-mast.exercise-mast .logo span:last-child {
+    display: block;
+    font-size: 17px;
+  }
+  .exercise-mast .btn,
+  .exercise-mast .text,
+  .practice-preferences .text {
+    font-size: 0.86rem;
+  }
+  .exercise-mast .btn {
+    padding: 5px 10px;
+  }
+  .quest-paper.step6 {
+    padding-top: 13px;
+  }
+  .exercise-title h1 {
+    font-size: 20px;
+  }
+  .exercise-title {
+    margin-bottom: 7px;
+  }
+}
+@media (max-width: 349px) {
+  .quest-mast.exercise-mast .logo span:last-child {
+    display: none;
+  }
+}
+
+/* One action to open a lesson, with a separate shortcut to its exercises. */
+.course .studyrow {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0 14px;
+  padding: 10px 0 15px;
+}
+.course .studyrow .skillrow {
+  padding: 0;
+  min-height: 44px;
+  gap: 12px;
+}
+.course .skillrow::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+.course .lesson-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--accent);
+  flex: none;
+  gap: 2px;
+  min-width: 44px;
+  font-size: 0.89rem;
+  font-weight: 650;
+}
+.course .row-launch {
+  position: relative;
+  flex-direction: row;
+  gap: 10px;
+  padding: 0;
+}
+.course .row-launch .text {
+  font-size: 0.89rem;
+  min-height: 44px;
+  min-width: 44px;
+  color: var(--muted);
+  font-weight: 500;
+}
+.course .row-launch .text:hover {
+  color: var(--accent);
+}
+.course-abstract {
+  grid-column: 1 / -1;
+  color: var(--muted);
+  line-height: 1.68;
+  font-size: 0.9rem;
+  padding: 2px 0 0 52px;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 760px) {
+  .course .studyrow {
+    gap: 0 10px;
+    padding: 7px 0 12px;
+  }
+  .course .studyrow .skillrow {
+    gap: 8px;
+  }
+  .course .studyrow :is(.prio, .dots) {
+    display: none;
+  }
+  .course-abstract {
+    padding: 0;
+    font-size: 0.87rem;
+  }
+  .course .unitfoot {
+    justify-content: space-evenly;
+    padding: 5px 10px;
+    gap: 0 6px;
+  }
+  .course .unitfoot .text {
+    min-height: 44px;
+    font-size: 0.85rem;
+    gap: 5px;
+  }
+}
+@media (max-width: 460px) {
+  .course .with-scene .idx,
+  .course .lesson-link svg,
+  .course .faststart svg {
+    display: none;
+  }
+  .course .studyrow,
+  .course .row-launch {
+    column-gap: 4px;
+  }
+}
+@media (max-width: 375px) {
+  .course .unitfoot svg {
+    display: none;
+  }
+}

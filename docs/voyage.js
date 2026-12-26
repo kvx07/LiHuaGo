@@ -369,7 +369,9 @@ handlers.tripMode = (name) => {
     jump(tripRoute(s, tripNext(s)), true)
   else render(false)
   toast(tripModes[name][1])
-  document.querySelector(`[data-act="tripMode:${name}"]`)?.focus({ preventScroll: true })
+  const button = document.querySelector(`[data-act="tripMode:${name}"]`)
+  if (button?.closest('#practiceOptions[hidden]')) $('exerciseSetup')?.focus({ preventScroll: true })
+  else button?.focus({ preventScroll: true })
 }
 function tripSpeak(npc, text, tail = '', extra = '') {
   const [job, name] = islandCrew[npc]
@@ -384,6 +386,17 @@ function tripToolbar(s) {
        </div>`
 }
 function tripMast(logo, s) {
+  if (/^[1-7]$/.test(args[1])) {
+    const exercise = Number(args[1]) >= 6
+    return `<div class="wrap top quest-mast exercise-mast">${logo}
+      <span class="spacer"></span>
+      ${btn(icon('settings', 17) + (exercise ? '练习选项' : '探索选项'), 'practiceOptions', 'text', 'id="exerciseSetup" aria-expanded="false" aria-controls="practiceOptions"')}
+      ${
+        exercise
+          ? btn('保存并退出', 'go:home', 'btn quiet trip-back')
+          : btn('返回海岛', 'go:world/' + s.sub + '/' + s.id, 'btn quiet trip-back')
+      }</div>`
+  }
   const back = btn(icon('back', 16) + '海岛', 'go:world/' + s.sub + '/' + s.id, 'text trip-back')
   return `<div class="wrap top quest-mast">${logo}${back}<span class="trip-loc">${esc(islandMissions[s.id].title)}</span><span class="spacer"></span>${modeTabs()}${tripSound()}</div>`
 }

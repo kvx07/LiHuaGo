@@ -1,5 +1,5 @@
 'use strict'
-let courseState = { sub: null, search: '', book: 0, only: false, code: null, map: true }
+let courseState = { sub: null, search: '', book: 0, only: false, code: null, map: false }
 pages.course = (code) => {
   const ch = chapters[code],
     sub = ss(),
@@ -9,7 +9,7 @@ pages.course = (code) => {
     const preferred = !isDeep && (code === 'current' || (code !== 'all' && oneChapter(currentScope())))
     courseState = {
       sub,
-      book: preferred ? -2 : first.i,
+      book: code === 'all' ? -1 : preferred ? -2 : first.i,
       only: false,
       search: '',
       code: first.code,
@@ -17,21 +17,19 @@ pages.course = (code) => {
     }
   }
   const st = courseState
-  const list = subSkills().filter((s) => !s.custom)
   $('app').innerHTML =
     title(
-      subjects[sub] + '关卡地图',
-      list.length + ' 关，涵盖必修、选择性必修、拓展与综合专题。可自由选关。',
+      subjects[sub] + '课程',
+      '',
       '<div class="actions">' +
-        btn(icon('book') + '知识手册', 'go:handbook/' + sub, 'text') +
-        btn(icon('chart') + '按考频选课', 'go:exams', 'text') +
-        btn(icon('target') + '入岛诊断', 'diag', 'btn') +
+        btn(waymark('lab', 21) + '实验室', 'go:lab', 'text') +
+        btn(pixelArt('book', 21) + '知识手册', 'go:handbook/' + sub, 'text') +
         '</div>'
     ) +
     '<div class="tools"><label class="search">' +
     icon('search') +
     '<input id="search" type="search" placeholder="搜教材册次、题型或实验" aria-label="搜索课程"></label>' +
-    '<label class="toggle"><input id="only" type="checkbox">只看主攻</label>' +
+    '<label class="toggle"><input id="only" type="checkbox">只看重点</label>' +
     '<div class="view-toggles" aria-label="课程视图"><button type="button" data-act="catalogView:map">' +
     icon('map', 16) +
     '地图</button><button type="button" data-act="catalogView:list">' +
@@ -72,7 +70,7 @@ function unitMarkup(ch, list, isOpen, asPanel = false) {
     '</span></div>'
   const inside =
     '<div class="list">' +
-    list.map((s, i) => skillLine(s, i)).join('') +
+    list.map((s, i) => skillLine(s, i, asPanel)).join('') +
     '</div>' +
     '<div class="actions unitfoot">' +
     btn('查知识点' + icon('search', 16), 'go:' + guidePage(ch.sub, { x: ch.code }), 'text') +
@@ -215,6 +213,9 @@ function courseKeywords(s) {
       s.ch.book,
       searchNames[s.code],
       n?.question,
+      n?.classroom?.headline,
+      n?.classroom?.concepts?.flat().join(' '),
+      n?.classroom?.board?.join(' '),
       modelCoaches[s.id]?.first,
       modelDecisions[s.id]?.prompt,
       n?.example,
@@ -269,13 +270,8 @@ function catalog() {
         (ch) => ch.sub === ss() && (st.search || st.book < 0 || ch.i === st.book)
       )
   const plan = lessonPlan()
-  const rank = new Map(plan.map(({ s }, i) => [s, i]))
-  const order = (a, b) =>
-    viewing
-      ? rank.get(a) - rank.get(b)
-      : (st.search && courseMatch(b, query) - courseMatch(a, query)) ||
-        foundations(a).depth - foundations(b).depth ||
-        byFocus(a, b)
+  // Keep textbook order in the directory. Personalized order belongs to the home map.
+  const order = (a, b) => (st.search ? courseMatch(b, query) - courseMatch(a, query) : 0)
   const results = chapterList
     .map((ch) => [
       ch,
@@ -331,18 +327,20 @@ function catalog() {
     .querySelectorAll('.view-toggles button')
     .forEach((b, i) => b.setAttribute('aria-pressed', String(i === 0 ? map : !map)))
   $('bookMap').hidden = !map
+  const handouts = st.search
+    ? guideResults({ scope: '', target: '', term: st.search, facet: 'all' }).list.length
+    : 0
   $('bookHeader').innerHTML = st.search
     ? '<div class="matching flex between"><small>找到 ' +
       results.reduce((a, [, list]) => a + list.length, 0) +
       ' 个考点</small>' +
-      btn(
-        icon('book', 15) +
-          '搜手册 · ' +
-          guideResults({ scope: '', target: '', term: st.search, facet: 'all' }).list.length +
-          ' 条',
-        'go:' + guidePage(ss(), { q: st.search.slice(0, 90) }),
-        'text'
-      ) +
+      (handouts
+        ? btn(
+            icon('book', 15) + '手册 ' + handouts + ' 条',
+            'go:' + guidePage(ss(), { q: st.search.slice(0, 90) }),
+            'text'
+          )
+        : '') +
       btn('清除搜索', 'clearSearch', 'text') +
       '</div>'
     : viewing
@@ -355,7 +353,7 @@ function catalog() {
   if (!results.length) {
     $('units').innerHTML = blank(
       '没有匹配的考点',
-      '换个关键词或取消主攻筛选。',
+      '换个关键词或取消重点筛选。',
       '恢复全部课程',
       'resetcourse'
     )
@@ -397,7 +395,8 @@ handlers.book = (i) => {
   history.replaceState(
     null,
     '',
-    '#/course' + (st.book === -2 ? '/current' : st.map && st.code ? '/' + st.code : '')
+    '#/course' +
+      (st.book === -2 ? '/current' : st.book === -1 ? '/all' : st.map && st.code ? '/' + st.code : '')
   )
 }
 handlers.clearSearch = () => {

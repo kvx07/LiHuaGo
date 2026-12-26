@@ -28,8 +28,8 @@ BATCH=r"""
     guard(set.every(q=>learningHints(q).length===2 && learningHints(q).every(h=>h.length>=5)),'hints '+tag)
     guard(set[0].type!=='written' && set[2].type!=='written','need objective placement')
     const historyBefore=db.history.length
-    jump('lesson/'+tag,true)
-    click('.peer-question summary')
+    jump('lesson/'+tag+'/peer',true)
+    guard(!select('#classProof').hidden && select('.peer-question').open,'peer visible')
     act('peer:'+tag+':'+Number(!coach.check.right))
     guard(select('.peer-reply.wrong') && evidence(s).peer.miss===1,'peer feedback')
     act('peer:'+tag+':reset')

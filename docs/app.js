@@ -132,6 +132,14 @@ function render(scroll = true) {
   route = Object.hasOwn(pages, parts[0]) ? parts[0] : 'home'
   args = parts.slice(1)
   const [target, detail] = args
+  // Only a bookmarked lesson restores its own location. Keep browser
+  // restoration for an ordinary long read or a list of search results.
+  if ('scrollRestoration' in history) {
+    const anchored =
+      route === 'lesson' &&
+      (history.state?.lessonPart || ['insight', 'worked', 'tryIt', 'revisit'].includes(detail))
+    history.scrollRestoration = anchored ? 'manual' : 'auto'
+  }
   let deep
   if (route === 'world') deep = target
   if (route === 'arrival' || route === 'tailor') deep = detail
@@ -199,15 +207,17 @@ function render(scroll = true) {
             btn('保存并退出', 'leave', 'btn quiet')
           : '<nav aria-label="主要功能">' +
             navs
+              .filter(([k]) => k !== 'lab' && k !== 'errors')
               .map(
                 ([k, label]) =>
                   '<a href="#/' +
                   k +
                   '" ' +
                   (route === k ||
-                  (['lesson', 'handbook', 'recite', 'quest', 'world'].includes(route) && k === 'course') ||
+                  (['lesson', 'handbook', 'recite', 'quest', 'world', 'lab'].includes(route) &&
+                    k === 'course') ||
                   (['pairs', 'sheet', 'item'].includes(route) && k === 'exams') ||
-                  (route === 'cases' && k === 'review') ||
+                  (['cases', 'errors'].includes(route) && k === 'review') ||
                   (['expedition', 'log', 'arrival', 'tailor', 'honors'].includes(route) && k === 'home')
                     ? 'aria-current="page"'
                     : '') +
@@ -292,7 +302,7 @@ handlers.sub = (k) => {
               ? 'world/' + k
               : route === 'lesson'
                 ? 'course'
-                : route === 'item'
+                : route === 'item' || (route === 'exams' && args[0])
                   ? 'exams/' + k
                   : ['expedition', 'pairs', 'sheet', 'cases', 'handbook', 'recite', 'log'].includes(route)
                     ? route + '/' + k
@@ -343,47 +353,62 @@ function progress(s) {
     '</span>'
   )
 }
-function skillLine(s, i, showchapter = false) {
+function skillLine(s, i, map = false) {
   const ok = complete(s)
+  const lecture = notes[s.id]?.classroom
+  const title = esc(s.name)
+  const diagram = (map || courseState.search) && islandMissions[s.id]
   return (
-    '<div class="studyrow">' +
+    '<div class="studyrow' +
+    (diagram ? ' with-scene' : '') +
+    '">' +
     btn(
-      (showchapter
-        ? '<span class="chapter-symbol">' + pixelArt(s.code, 35) + '</span>'
-        : '<span class="idx">' + (ok ? icon('check') : (i + 1 + '').padStart(2, '0')) + '</span>') +
+      '<span class="idx">' +
+        (ok ? icon('check') : String(i + 1).padStart(2, '0')) +
+        '</span>' +
         '<span class="skillmain"><b>' +
-        esc(s.name) +
-        '</b><small>' +
-        esc(showchapter ? s.ch.title : s.lead) +
-        '</small></span><span class="prio p' +
+        title +
+        '</b></span>' +
+        '<span class="prio p' +
         s.priority +
         '">' +
         (s.custom ? '自编' : priorities[s.priority]) +
         '</span>' +
         progress(s) +
-        icon('right', 16),
+        (lecture ? '<span class="lesson-link">讲解' + icon('right', 14) + '</span>' : icon('right', 16)),
       (s.custom ? 'learn:' : 'go:lesson/') + s.id,
-      'skillrow' + (ok ? ' cleared' : '')
+      'skillrow' + (ok ? ' cleared' : ''),
+      'aria-label="' +
+        (s.custom ? '练习' : '讲解') +
+        ' · ' +
+        title +
+        '" aria-describedby="topic-' +
+        esc(s.id) +
+        '"'
     ) +
     (s.custom
       ? ''
       : '<div class="row-launch">' +
-        (islandMissions[s.id]
+        (diagram
           ? btn(
               tripModes[tripMode()][0] + icon('right', 15),
               'go:' + tripEntry(s),
               'text faststart',
-              'aria-label="' + tripModes[tripMode()][0] + ' · ' + esc(s.name) + '"'
+              'aria-label="' + tripModes[tripMode()][0] + ' · ' + title + '"'
             )
           : '') +
         btn(
-          (islandMissions[s.id] ? '练题' : '闯关') + icon('arrow', 15),
+          '练习' + icon('right', 14),
           'learn:' + s.id,
           'text faststart',
-          'aria-label="直接闯关 · ' + esc(s.name) + '"'
+          'aria-label="练习 · ' + title + '"'
         ) +
         '</div>') +
-    '</div>'
+    '<p class="course-abstract" id="topic-' +
+    esc(s.id) +
+    '">' +
+    esc(lecture?.headline || s.lead) +
+    '</p></div>'
   )
 }
 function star(q) {

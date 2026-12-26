@@ -145,16 +145,42 @@ function validScratch(entries) {
             ? v.touched === undefined
             : typeof v.reading === 'string' &&
               v.touched !== undefined &&
-              !!v[{ insight: 'step', worked: 'working', recall: 'recallWrite' }[v.reading]]) &&
+              !!v[{ insight: 'step', worked: 'working', recall: 'recallWrite', class: 'page' }[v.reading]]) &&
           Object.entries(v).every(([k, x]) => {
             if (k === 'touched') return validCursorTime(x)
-            if (k === 'reading') return ['insight', 'worked', 'recall'].includes(x)
+            if (k === 'reading') return ['insight', 'worked', 'recall', 'class'].includes(x)
+            if (k === 'classDay') return Number.isSafeInteger(x) && x >= 0
+            if (k === 'page') return ['worked', 'tryIt', 'revisit', 'practice'].includes(x)
             if (k === 'step') return Number.isInteger(x) && x > 0 && x <= notes[id].steps.length
             if (k === 'view') return Number.isInteger(x) && x >= 0 && x < fieldFigures[id].views.length
             return ['working', 'recallWrite'].includes(k) && typeof x === 'string' && x.length <= 1200
           })
       ))
   )
+}
+// A single quiet bookmark per subject. Entering a lesson to look something up
+// or clicking a diagram must not create a task, displace a draft or earn marks.
+function forgetClass(s) {
+  const row = db.scratch[s.id]
+  if (!row?.page) return
+  delete row.page
+  if (row.reading === 'class') {
+    delete row.touched
+    delete row.reading
+  }
+  if (!Object.keys(row).length) delete db.scratch[s.id]
+}
+function rememberClass(s, page) {
+  const active = db.scratch[s.id]?.reading
+  // A saved thought stays on the page. Once the student explicitly leaves
+  // that editor for the solution or the check, resume at the new step.
+  const editing = active === 'worked' && page === 'worked' && $('working')?.closest('details').open
+  if (flowOrigin() || lessonMaterial(s.id) || flowResume(s) || editing) return
+  if (active && active !== 'class' && active !== 'worked') return
+  if (complete(s) || currentRun()) return
+  for (const id of Object.keys(db.scratch)) if (bySkill[id]?.sub === s.sub) forgetClass(bySkill[id])
+  Object.assign((db.scratch[s.id] ??= {}), { page, reading: 'class', touched: Date.now() })
+  save()
 }
 function readDraft(s, k, x) {
   const data = (db.scratch[s.id] ??= {})
@@ -163,6 +189,9 @@ function readDraft(s, k, x) {
   if (k !== 'view') {
     const reading = { working: 'worked', recallWrite: 'recall', step: 'insight' }[k]
     if (x && !flowOrigin()) {
+      // Preserve an existing class bookmark if this is a side trip from a
+      // question. A bookmark must never lose its destination on export.
+      delete data.page
       data.reading = reading
       data.touched = Date.now()
     } else if (!x && data.reading === reading) {
@@ -174,6 +203,15 @@ function readDraft(s, k, x) {
   save()
 }
 function lessonScratch(s) {
+  const pad = document.querySelector('.attempt-steps')
+  pad.open = db.scratch[s.id]?.reading === 'worked'
+  pad.addEventListener('toggle', (e) => {
+    if (e.target.isConnected && !e.target.open && !flowOrigin() && db.scratch[s.id]?.reading === 'worked') {
+      delete db.scratch[s.id].reading
+      delete db.scratch[s.id].touched
+      save()
+    }
+  })
   for (const [selector, part] of [
     ['#worked .solution', 'worked'],
     ['#check', 'recall'],
@@ -193,7 +231,6 @@ function lessonScratch(s) {
     if (!el) continue
     el.maxLength = id === 'working' ? 600 : 1200
     el.value = db.scratch[s.id]?.[id] || ''
-    if (el.value && id === 'working') el.closest('details').open = true
     el.addEventListener('input', () => readDraft(s, id, el.value))
   }
 }

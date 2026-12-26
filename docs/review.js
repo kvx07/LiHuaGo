@@ -144,9 +144,10 @@ function todayReview(queue) {
       : '可以继续学新课，或按学校进度安排一次阶段复习。'
     call = action('继续学习', 'go:home')
   } else {
-    name = '从一次短测开始'
-    desc = '先确定学到哪里。完成 6 道短题后，根据作答情况安排第一组复习。'
-    call = action('入岛诊断', 'diag')
+    const next = recommended()[0]
+    name = '还没有需要复习的题'
+    desc = '完成一次练习后，做错的题会记在错题本里。独立答对的题，明天再来试一次。'
+    call = action('学「' + esc(next.name) + '」', 'go:lesson/' + next.id)
   }
   const side =
     (run && queue[0].total) ||
@@ -382,25 +383,32 @@ handlers.atlas = (code) => {
 pages.review = (sub, detail, key) => {
   if (detail === 'story' && sub === ss() && key) return episodePage(key)
   const queue = weekQueue()
+  const wrong = correctionCount()
   $('app').innerHTML = `
-   ${title('复习计划', '', `<div class="actions">${btn('范围 · ' + esc(rangeName(ss(), currentScope())) + icon('down', 14), 'range', 'text muted')}${btn(icon('time', 16) + '训练记录', 'report', 'btn')}</div>`)}
+   ${title('复习', '', `<div class="actions">${btn(esc(rangeName(ss(), currentScope())) + icon('down', 14), 'range', 'text muted')}${btn(waymark('errors', 22) + '错题本' + (wrong ? ' ' + wrong : ''), 'go:errors', 'text notebook-door')}</div>`)}
    <div class="surface revision-head">${todayReview(queue)}${upcomingPanel(queue)}</div>
-   ${episodeShelf(ss())}
-   ${sheetDoor()}
-   <div class="revision-columns"><div>${weakChapterPanel()}
-   <section class="paper-picker">${cardsHeader('按进度组卷', 'go:log/' + ss() + '/daily', '今日短练')}
+   ${sheetDoor()}${weakChapterPanel()}
+   <section class="paper-picker">${cardsHeader('按进度组卷', 'report', '训练记录')}
      <div class="surface">${Object.entries(modeInfo)
        .map(([k, [name, desc, sprite]]) =>
          btn(
-           `${pixelArt(sprite, 40)}<span><b>${name}</b><small>${desc}</small></span>${icon('right', 18)}`,
+           `${pixelArt(sprite, 36)}<span><b>${name}</b><small>${desc}</small></span>${icon('right', 18)}`,
            'config:' + k,
            'choose-paper'
          )
        )
        .join('')}</div></section>
-    ${pathsPane()}</div>
-    <aside>${recallPanel()}${guideReviewDoor()}</aside>
-   </div>${chapterAtlas()}`
+   <div class="review-options">
+    <details class="class-fold" id="reviewRecall"><summary>${pixelArt('book', 24)}<b>背知识点</b><small>原理与手册自测</small>${icon('down', 15)}</summary>
+      <div class="revision-columns">${recallPanel()}${guideReviewDoor()}</div>
+    </details>
+    <details class="class-fold" id="reviewTopics"><summary>${pixelArt('map', 24)}<b>跨章复习</b><small>综合题与专题</small>${icon('down', 15)}</summary>
+      ${pathsPane()}${episodeShelf(ss())}
+    </details>
+    <details class="class-fold"><summary>${pixelArt('chart', 24)}<b>各章进度</b>${icon('down', 15)}</summary>
+      ${chapterAtlas()}
+    </details>
+   </div>`
 }
 
 handlers.due = () => {

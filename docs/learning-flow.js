@@ -242,6 +242,16 @@ function questionMinutes(q) {
   const middle = durations.sort((a, b) => a - b)[Math.floor(durations.length / 2)]
   return Math.max(1, Math.min(base * 2, Math.ceil(middle / 60)))
 }
+// A new lesson and an unfinished attempt require different first actions.
+function needsClass(s, phase) {
+  return (
+    ['school', 'preview', 'round1'].includes(phase || goalPhase(s.sub)) &&
+    !!notes[s.id]?.classroom &&
+    !placementReady(s) &&
+    !tripSaved(s)?.stage &&
+    !s.qs.some((q) => stat(q).attempts)
+  )
+}
 function nextStudy(tip, minutes = studyBudget()) {
   const s = tip.s
   if (tip.rebuild && handsModule(s)) return { label: '动手补这一步', act: 'hands:' + s.id, time: 3 }
@@ -273,6 +283,7 @@ function nextStudy(tip, minutes = studyBudget()) {
     const gap = coreGap(tip.foundation)
     if (gap) return { label: '先补基础题', act: 'retry:' + gap.key, time: questionMinutes(gap) }
   }
+  if (needsClass(s, tip.phase)) return { label: '开始学习', act: 'go:lesson/' + s.id, time: 4 }
   if (
     !tip.finished &&
     (tip.short || minutes === 5) &&

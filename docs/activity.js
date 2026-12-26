@@ -143,6 +143,30 @@ function activeStudy() {
   for (const [id, row] of Object.entries(db.scratch)) {
     const s = bySkill[id]
     if (!row.touched || !row.reading || !s || s.sub !== sub) continue
+    if (row.reading === 'class') {
+      if (complete(s) || flowResume(s) || currentRun() || dayPlan()) continue
+      const exercise = row.page === 'practice'
+      const revisit = row.page === 'revisit'
+      offer(
+        s.code,
+        '课堂',
+        s.name,
+        exercise
+          ? '随堂题已答对，可以独立做题了。'
+          : revisit
+            ? '再看一遍「' + notes[id].classroom.quiz[4] + '」，然后重试随堂题。'
+            : row.page === 'worked'
+              ? '接着看例题的解题步骤。'
+              : '换一个条件，试试能不能自己判断。',
+        exercise ? 'learn:' + id : 'go:lesson/' + id + '/' + row.page,
+        row.touched,
+        exercise ? '开始练习' : revisit ? '回看讲解' : row.page === 'worked' ? '继续看例题' : '试一试',
+        topics.has(id)
+      )
+      tasks.at(-1).practice = exercise
+      tasks.at(-1).hide = 'shelveDraft:scratch:' + id
+      continue
+    }
     const summary = {
       worked: '例题的第一步',
       recall: '遮住讲解的自测',
@@ -221,6 +245,7 @@ function activeStudy() {
       mark ? '继续自评' : done ? '回到答题页' : '继续训练',
       run.keys.every((k) => topics.has(questions[k]?.s.id))
     )
+    tasks.at(-1).practice = true
   }
   for (const [id, voyage] of Object.entries(db.voyages)) {
     const s = bySkill[id],
@@ -253,13 +278,24 @@ function activeStudy() {
             (check.target ? '模型变式。' : '基础判断。')
           : n === 7 && check?.passed && !voyage.passedPaper
             ? '两题独立通过，换道真题检验思路。'
-            : mission.title + ' · ' + tripSteps[n] + '，已完成 ' + cleared.length + ' / 7 步。',
+            : n === 6
+              ? '已独立完成 ' +
+                done(s) +
+                ' / ' +
+                s.qs.length +
+                ' 题，接着练「' +
+                partName(s.qs.find((q) => !won(q)) || s.transfer || s.qs[0]) +
+                '」。'
+              : n === 7
+                ? '试着把这一课的方法用到真题中。'
+                : mission.title + ' · ' + tripSteps[n] + '，已完成 ' + cleared.length + ' / 7 步。',
       'go:' + (pending ? flowTaskPath(pending) : tripRoute(s, n)),
       voyage.visited,
-      pending ? '回到本题' : '继续学习',
+      pending ? '回到本题' : n === 6 ? '继续练习' : n === 7 ? '真题挑战' : '继续学习',
       topics.has(id)
     )
     tasks.at(-1).voyage = id
+    tasks.at(-1).practice = n >= 6 && (!!pending || place >= 6)
     tasks.at(-1).hide = 'shelveTrip:' + id
     tasks.at(-1).draft = !!pending
   }
