@@ -132,17 +132,24 @@ class Phone(Journey):
 
     def original(self, name, answers, selector):
         p = self.page
+        def expect_paper():
+            # A downloaded text stem is not enough: wait for its diagrams.
+            p.locator(selector).first.wait_for(timeout=45000)
+            expect(p.locator('#examImages .source-failed,#examImages .photo-error')).to_have_count(0)
+            assert p.locator('#examImages img').evaluate_all(
+                'imgs => imgs.length && imgs.every(img => img.complete && img.naturalWidth > 0)'
+            )
         self.see('.quest-followup', '两道改编题已通过')
         self.photo('challenge')
         self.tap('研读原题')
         self.see('#app', name)
         if self.sources:
             self.tap('#readHere')
-            p.locator(selector).first.wait_for(timeout=45000)
+            expect_paper()
             self.photo('read')
         self.tap('答原题')
         if self.sources:
-            p.locator(selector).first.wait_for(timeout=45000)
+            expect_paper()
             assert not p.locator('#readHere').count()
         else:
             expect(p.locator('#readHere')).to_be_visible()
@@ -286,7 +293,7 @@ def rods(j):
     j.option('0.80')
     j.tap('.quest-response .primary')
     j.option('0.60')
-    j.original('2023 山东 · 第 12 题', 'BD', '#examImages .source-paper')
+    j.original('2023 山东 · 第 12 题', 'BD', '#examImages[aria-busy="false"] .source-paper img')
 
 
 def magnet(j):

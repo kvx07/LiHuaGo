@@ -39,6 +39,9 @@ def serve(folder):
         shutil.copy(DOCS/f,paths/f)
     shutil.copytree(DOCS/'dist-site',paths/'dist-site')
     shutil.copytree(DOCS/'vendor',paths/'vendor')
+    # Online-only assets still exist on the Pages origin. The service worker
+    # must keep them out of the precache, not the local HTTP test server.
+    shutil.copytree(DOCS/'optional',paths/'optional')
     server=ThreadingHTTPServer(('127.0.0.1',0),partial(Handler,directory=folder))
     Thread(target=server.serve_forever,daemon=True).start()
     return server,'http://127.0.0.1:%d/LiHuaGo/' % server.server_port,paths
