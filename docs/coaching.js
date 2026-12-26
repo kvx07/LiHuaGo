@@ -228,12 +228,11 @@ function coachAction(s, n, i, row) {
   if (n !== 6 && n !== 7) return ''
   if (!row.result && !row.help && !row.hints) return ''
   if (row.result === 'grading' || (row.result === 'correct' && !row.help)) return ''
-  return `<div class="quest-revisit">
+  return `<details class="quest-revisit">
+    <summary>${icon('book', 16)}回看例题与推导${icon('down', 15)}</summary>
     ${btn(icon('pen', 16) + '跟做一道例题', 'go:' + tripRoute(s, 5), 'text')}
-    <details class="solution"><summary>看推导或演示${icon('down', 16)}</summary>
-      ${btn(icon('book', 16) + '逐步推导', 'go:' + tripRoute(s, 4), 'text')}${handsButton(s)}
-    </details>
-    </div>`
+    ${btn(icon('layers', 16) + '逐步推导', 'go:' + tripRoute(s, 4), 'text')}${handsButton(s)}
+    </details>`
 }
 // Standalone starting points need a way in even without a preceding lesson.
 // Each small check explains the vocabulary using different numbers or context.

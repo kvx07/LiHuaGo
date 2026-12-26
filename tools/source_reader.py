@@ -119,6 +119,20 @@ def check(browser,url):
     click('#readHere')
     pg.wait_for_selector('#examImages .photo-loaded')
     assert '__p' in requests[-1] and pg.locator('#readWhole').count()==0
+    # An explicit choice carries across "答原题" for this question only.
+    # Subsequent standalone visits, including reloads, are still opt-in.
+    go('item/C/C2022-重庆-14')
+    click('#readHere')
+    pg.wait_for_selector('#examImages .photo-loaded')
+    pg.get_by_text('答原题',exact=True).first.click()
+    pg.wait_for_selector('#sheetBubbles')
+    pg.wait_for_selector('#examImages .photo-loaded')
+    assert not pg.locator('#readHere').count()
+    assert js("liveSheet.r.id==='one-C2022-重庆-14' && !history.state?.sourceOpen")
+    count=len(requests)
+    pg.reload()
+    pg.wait_for_selector('#readHere')
+    assert not pg.locator('#examImages img').count() and count==len(requests)
     go('sheet/P/P2022-山东')
     if js('navigator.pdfViewerEnabled'):
         pg.locator('#localPaper').set_input_files({'name':'local-test.pdf','mimeType':'application/pdf','buffer':pg.pdf()})
@@ -134,7 +148,7 @@ def check(browser,url):
         click('#unloadPaper')
         assert js("!$('localViewer') && !liveSheet.pdf")
     assert not errors,errors
-    print('PASS opt-in images, context, zoom, in-picture answer, unavailable server, local PDF paging.')
+    print('PASS opt-in images, context, zoom, in-picture answer, unavailable server, one-time handoff, local PDF paging.')
     pg.close()
 
 if __name__=='__main__':

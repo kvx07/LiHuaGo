@@ -5,6 +5,11 @@
 .math-inline .katex {
   font-size: 1.08em;
 }
+/* Keep the last line inline so a Chinese full stop stays with the formula.
+   KaTeX bases remain indivisible, including their subscripts and charges. */
+.math-inline.math-wrap {
+  white-space: normal;
+}
 .math-inline.math-scroll {
   display: inline-block;
   max-width: 100%;

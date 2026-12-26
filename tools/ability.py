@@ -162,6 +162,7 @@ def verify(browser):
     p.fill('#working','Zn − 2e⁻')
     p.reload()
     assert p.input_value('#working')=='Zn − 2e⁻'
+    p.click('.class-after > summary')
     p.click('[data-act="ability:C06-2"]')
     p.click('#modal [data-act="retry:C06-2_1"]')
     assert js("flowFromURL(...args).spot===1 && !flowRow().help")

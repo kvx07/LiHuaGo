@@ -78,7 +78,10 @@ BATCH=r"""
     const remedial=checks===0
     if(remedial) {
       quest('hint')
-      reply(set[0])
+      reply(set[0],false)
+      guard(document.querySelectorAll('.quest-response .primary').length===1 &&
+        select('.quest-response .primary').dataset.quest==='adjust','competing actions on a missed check')
+      quest('show')
       guard(!won(set[0]) && placementStatus(s).flags[0]===-1,'hint counted')
     } else reply(set[0])
     act('checkNext:'+tag+':2')
@@ -86,6 +89,7 @@ BATCH=r"""
     reply(set[2])
     if(remedial){
       guard(!placementStatus(s).passed && tripNext(s)!==7,'bypassed after a hint')
+      guard(select('.quest-response .primary').dataset.act==='checkNext:'+tag+':0','retry the outstanding check')
       act('checkNext:'+tag+':0')
       guard(!flowRow().help && !flowRow().value,'scaffold retained')
       reply(set[0])

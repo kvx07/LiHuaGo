@@ -30,6 +30,7 @@ INTERACTIONS = r"""() => {
     fail(ss()===id[0] && one('.teachingfig svg').viewBox.baseVal.width>0,'wrong figure')
     fail(one('.derivation').children.length===3,'incomplete explanation')
     fail(!one('#paperPiece').open,'premature exam')
+    one('.class-after > summary').click()
     tap('flipStudy:'+id)
     fail(one('#preview').hidden && one('#recall').open,'recall mode')
     tap('recognize:'+id+':'+id)

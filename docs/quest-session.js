@@ -177,7 +177,7 @@ function questSession(s, n, block, i) {
             : '对照答案'
     const support = row.result === 'wrong' ? breakdown() : ''
     const fixed =
-      reviewing() && numeric
+      reviewing() && numeric && (!success || String(row.value).trim() !== String(step.answer))
         ? `<div class="quest-number-key">参考值　<b>${esc(step.answer)} ${esc(unit)}</b></div>`
         : ''
     const correction = q && row.result === 'wrong' ? answerGuide(q, row) : ''
@@ -198,12 +198,16 @@ function questSession(s, n, block, i) {
       </div>${q && reviewing() ? answerGuide(q, row) : ''}`
   }
   function footer() {
-    const verified = checkFooter(s, n, i, row)
-    if (verified && final()) return verified + (q && !won(q) ? correction(q) : '')
+    const verified = final() && checkFooter(s, n, i, row)
+    const reflect = () =>
+      q && !won(q)
+        ? `<details class="quest-reflect"><summary>${icon('pen', 15)}记录错因${icon('down', 14)}</summary>${correction(q)}</details>`
+        : ''
+    if (verified) return verified + reflect()
     const back = cmd('retry', icon('repeat', 15) + '独立重做', 'text')
     const reveal = cmd('show', '看解法', 'text muted')
     if (row.result === 'wrong')
-      return `<div class="quest-response">${cmd('adjust', '再试一次' + icon('undo', 16), 'btn primary')}${hintButton()}${reveal}</div>${verified}`
+      return `<div class="quest-response">${cmd('adjust', '再试一次' + icon('undo', 16), 'btn primary')}${hintButton()}${reveal}</div>`
     if (row.result === 'grading')
       return `<div class="quest-response">${cmd('assess', '确认自评' + icon('check', 17), 'btn primary')}${cmd('show', '未作答，看解法', 'text muted')}</div>`
     if (!final())
@@ -227,7 +231,7 @@ function questSession(s, n, block, i) {
       const retry = cmd('retry', icon('repeat', 16) + '遮住解法重做', 'btn primary')
       const skip =
         next == null ? later : btn('稍后重做，先到下一题' + icon('right', 15), destination(next), 'text')
-      return `<div class="quest-response">${retry}${skip}</div>` + (q && !won(q) ? correction(q) : '')
+      return `<div class="quest-response">${retry}${skip}</div>` + reflect()
     }
     if (n === 7 && paperDone(s, block.key)) return examDebrief(s, block.match, back)
     if (q && won(q)) {
@@ -236,11 +240,12 @@ function questSession(s, n, block, i) {
       const planned = plannedFollowup(s, q)
       if (planned)
         return `<p class="quest-next-note">${esc(planned.note)}</p>
-        <div class="quest-response">${action(planned.label, planned.act)}${back}${journalButton(q.key)}</div>`
-      if (complete(s) && paperDone(s, v.paper?.key) && (!s.transfer || !due(s.transfer))) {
+        <div class="quest-response">${action(planned.label, planned.act)}</div>`
+      if (i !== 4 && complete(s) && paperDone(s, v.paper?.key) && (!s.transfer || !due(s.transfer))) {
         const match = examMatches(s, { playable: true, items: [pastItems[v.paper.key]] })[0]
         if (match) return examDebrief(s, match, back)
       }
+      if (complete(s) && next == null) return classFinish(s, i === 4)
       if (mode === 'sprint' && i === 3 && sprintReady(s) && !complete(s) && !placementStatus(s)) {
         const count = s.qs.length - done(s)
         return `<p class="quest-next-note">深入题已独立完成。可以换个情境检验方法，另有 ${count} 道未做的分阶题可选练。</p>
@@ -249,7 +254,7 @@ function questSession(s, n, block, i) {
     }
     const label = next < i ? '补练第 ' + (next + 1) + ' 题' : n === 7 ? '变式迁移' : '下一题'
     const primary = next == null ? stationAction(s, n) : action(label, destination(next))
-    return `<div class="quest-response">${primary}${back}${q ? journalButton(q.key) : ''}</div>`
+    return `<div class="quest-response">${primary}${q ? '' : back}</div>`
   }
   function showError(text) {
     const el = $('questError')
@@ -275,8 +280,17 @@ function questSession(s, n, block, i) {
     const target = $(id)
     if (!target) return
     target.focus({ preventScroll: true })
-    const rect = target.getBoundingClientRect()
-    if (rect.bottom > innerHeight - 82 || rect.top < 0) target.scrollIntoView({ block: 'center' })
+    // Wait for the math observer. Explanations, self-marking and a newly
+    // earned badge can all move the next action after the question redraw.
+    requestAnimationFrame(() => {
+      if (!target.isConnected || document.activeElement !== target) return
+      const { top, bottom } = target.getBoundingClientRect()
+      const button = id === 'questFeedback' && node.querySelector('.quest-response .primary')
+      const end = button ? button.getBoundingClientRect().bottom : bottom
+      if (top >= 12 && end <= innerHeight - 12) return
+      const offset = top < 12 || end - top >= innerHeight - 36 ? top - 16 : end - innerHeight + 16
+      window.scrollBy({ top: offset, behavior: 'instant' })
+    })
   }
   function draw(focus) {
     const art = drawing()
@@ -290,7 +304,7 @@ function questSession(s, n, block, i) {
           }
         : block
     node.innerHTML = `
-        ${checkBanner(s, n, i) || tripStop(s, n, intro)}${missionOrigin(s, block)}
+        ${checkBanner(s, n, i) || (n === 7 && paperDone(s, block.key) ? '' : tripStop(s, n, intro))}${missionOrigin(s, block)}
         ${tripIndex(s, n, block, i)}
         <div class="quest-columns${art ? '' : ' text-only'}">
          ${art ? `<div class="quest-illustration">${art}${missionTip(s, n, i)}</div>` : ''}
@@ -331,7 +345,7 @@ function questSession(s, n, block, i) {
         if (paperDone(s, block.key)) v.passedPaper = block.key
       }
     }
-    milestone = studyAchievement(before, s)
+    milestone = studyAchievement(before, s, n === 6 || n === 7)
     if (skipped) row.revealed = true
     save()
     if (!logged)
@@ -528,6 +542,36 @@ function questSession(s, n, block, i) {
   }
   draw()
 }
+// Closing a set does not assign an unattempted challenge. Plans and
+// report repairs have their own exits and take precedence over this one.
+function classFinish(s, transfer) {
+  const result = transfer
+    ? '隔周迁移题已通过。'
+    : s.qs.some((q) => q.type === 'written')
+      ? '本课 4 题已通过，含纸笔自评。'
+      : '本课 4 题已独立答对。'
+  const outside = !scopeContains(s.code, s.sub)
+  const challenge = tripWhere(s, 7)
+  const early = ['school', 'preview', 'round1'].includes(goalPhase(s.sub))
+  if (outside || !early || tripMode() === 'sprint') {
+    const detail = outside ? '学习范围不变，可以接着做真题改编题。' : '接着用真题改编题检验方法。'
+    return `<p class="quest-next-note">${result}${detail}</p>
+      <div class="quest-response">${action('真题挑战', challenge)}${btn('回学习台', 'go:home', 'text')}</div>`
+  }
+  const step = deskOffer(lessonPlan()[0], activeStudy(), dayPlan())
+  const label = step.lecture ? '学下一课' : step.label
+  const continuing = step.act === challenge || step.act.startsWith(challenge + '/')
+  const next = step.lecture
+    ? '下一课是「' + step.name + '」。'
+    : continuing
+      ? step.desc
+      : step.act === 'go:review'
+        ? '可以先歇一歇。'
+        : '接着完成「' + step.name + '」。'
+  return `<p class="quest-next-note">${result}${esc(next)}</p>
+    <div class="quest-response">${action(label, step.act)}
+      ${continuing ? '' : btn('真题挑战' + icon('right', 14), challenge, 'text')}</div>`
+}
 // Finishing the two adapted questions and grading the actual original
 // are separate events. Use the exact source that earned this result.
 function examDebrief(s, match, retry) {
@@ -550,7 +594,7 @@ function examDebrief(s, match, retry) {
       ? action(other.level > match.level ? '挑战进阶题' : '换一份材料', change)
       : action('研读原题', original)
   return `<div class="quest-followup">
-      <b>两问都已独立通过</b>
+      <b>两道改编题已通过</b>
       <p>${esc(note)}</p>
       <div class="quest-response">${primary}
         ${

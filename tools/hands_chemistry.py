@@ -144,6 +144,20 @@ CHECK = r"""([actions,width,all])=>{
       handlers.hands(id)
       press('reset')
       audit('fresh')
+      if(id==='C01-2'){
+        // Every positive k in this family balances every bar, but only
+        // k=2 also satisfies the given acid/base stoichiometry.
+        for(let k=1;k<=9;k++){
+          for(const j of [1,2,5])press('factor'+j+'More')
+          press('verify');audit('neutralisation k='+k)
+          const expected=k===2
+          assert(!!lab().querySelector('[data-outcome=pass]')===expected&&db.hands[id].last.ok===expected,
+            'invalid ion ratio')
+          if(!expected)assert(lab().querySelector('[data-outcome=retry]')?.innerText.includes('来源'),
+            'missing source-ratio feedback')
+        }
+        press('reset')
+      }
       if(id==='C06-2'){
         const caption=()=>lab().innerText
         assert(!caption().includes('已经析出'),'deposit before first charge')

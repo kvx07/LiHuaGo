@@ -9,6 +9,12 @@
 .lesson .reader-head {
   padding-bottom: 6px;
 }
+.lesson #lessonJournal {
+  justify-self: end;
+}
+.lesson .reader-head h1 {
+  grid-column: 2 / -1;
+}
 .lesson .reading-nav {
   border-bottom: 1px solid var(--line);
   padding: 5px 0;
@@ -19,11 +25,27 @@
 .lesson .read-link {
   min-height: 40px;
 }
-.lesson .reading-nav .launch {
+.lesson .class-skip .text {
   padding: 6px 0 6px 8px;
   min-height: 40px;
   color: var(--accent);
   gap: 5px;
+}
+.lesson .class-skip.quick .text,
+.class-try .skip-check {
+  font-weight: 500;
+  font-size: 0.86rem;
+}
+.lesson #preview:has(#classReply.class-wrong) .class-skip:is(.quick, :has([data-act^='learn:'])),
+.lesson
+  #preview:has(#classReply.class-right)
+  .read-link.active[data-act='readPart:tryIt']
+  ~ .class-skip:not(.quick),
+.class-try:has(#classReply:not(:empty)) .skip-check {
+  display: none;
+}
+.lesson :is(#insight, #worked, #tryIt) {
+  scroll-margin-top: 64px;
 }
 .lesson .read-link.active:after {
   bottom: -6px;
@@ -102,8 +124,7 @@
 }
 .class-line,
 .class-topics,
-.class-proceed,
-.class-proceed .actions {
+.class-proceed {
   display: flex;
   justify-content: space-between;
   align-items: center;
@@ -125,6 +146,8 @@
 .class-line .class-forward {
   margin-left: auto;
   min-height: 42px;
+  color: var(--deep);
+  font-weight: 700;
 }
 .class-proof {
   border-top: 1px solid var(--line);
@@ -282,8 +305,13 @@
 #classReply strong {
   color: var(--accent);
 }
-#classReply.class-wrong + .class-proceed {
+#classReply:not(.class-right) + .class-proceed {
   display: none;
+}
+.class-try .skip-check {
+  margin-left: auto;
+  min-height: 42px;
+  gap: 3px;
 }
 #classReply.class-wrong .actions {
   margin: 17px 0 0;
@@ -308,14 +336,32 @@
   border-top: 1px solid var(--line);
   padding-top: 20px;
 }
-.class-proceed .actions {
-  margin: 0;
-}
 .class-after {
   overflow-wrap: anywhere;
 }
+.class-after > summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 48px;
+  color: var(--muted);
+  font-size: 0.94rem;
+  list-style: none;
+}
+.class-after > summary svg:last-child {
+  margin-left: auto;
+}
+.class-after[open] > summary {
+  color: var(--accent);
+  border-bottom: 1px solid var(--line);
+}
+.class-after[open] > summary svg:last-child {
+  transform: rotate(180deg);
+}
 .class-topics {
-  margin: 28px 0 10px;
+  margin: 10px 0;
+  justify-content: flex-start;
+  column-gap: 20px;
 }
 .class-after .guide-at-lesson {
   margin: 0;
@@ -416,7 +462,7 @@
   .lesson .read-link {
     padding: 0 5px;
   }
-  .lesson .reading-nav .launch {
+  .lesson .class-skip .text {
     padding-left: 0;
   }
   .class-visual .teachingfig {
@@ -431,7 +477,11 @@
     font-size: 0.85rem;
     padding-inline: 3px;
   }
-  .lesson .reading-nav .launch svg,
+  .lesson .class-skip.quick .text {
+    font-size: 0.8rem;
+    letter-spacing: 0;
+  }
+  .lesson .class-skip .text svg,
   .class-line .read-tools svg {
     display: none;
   }
@@ -554,11 +604,10 @@
   .practice-choices small {
     font-size: 0.79rem;
   }
-  .class-topics .actions {
-    gap: 10px;
-    margin: 0;
+  .class-topics {
+    gap: 8px 16px;
   }
-  .class-topics .actions .text {
+  .class-topics .text {
     font-size: 0.85rem;
     gap: 5px;
   }

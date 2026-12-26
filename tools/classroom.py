@@ -41,7 +41,9 @@ CHECK = r"""ids => {
       need(bounds(terms.at(-1)).bottom<=bounds(one('.class-board')).top+1,'board collision')
     }
     need(source(one('.class-board strong'))===c.board[0] && source(one('.class-board p'))===c.board[1],'board')
-    need(source(one('.class-stem'))===n.example && source(one('#worked .solution p'))===n.solution,'example')
+    need(source(one('.class-stem'))===n.example && !one('#worked .solution'),'example or duplicate solution')
+    need(!one('.class-after').open && !visible(one('.class-proceed')),'competing actions before attempt')
+    need(visible(one('.reading-nav [data-act^="checkStart:"]')) && visible(one('.skip-check')),'missing practice shortcut')
     need(steps.length===3 && steps.every((li,i)=>visible(li) && source(li.querySelector('h3'))===c.steps[i][0] &&
       source(li.querySelector('p'))===c.steps[i][1]),'walkthrough')
     need(source($('classPrompt'))===c.quiz[0] && !$('classReply').textContent.trim(),'answer leaked or wrong prompt')
@@ -80,7 +82,7 @@ CHECK = r"""ids => {
       islandMath.fit()
       overflow(ok?'correct':'retry')
       if(!ok){
-        need(!visible(one('.class-proceed')),'competing activity on an error')
+        need(!visible(one('.class-proceed')) && !visible(one('.class-skip.quick')) && !visible(one('.skip-check')),'competing activity on an error')
         one('[data-act="revisitClass"]').click()
         const pin=one('.class-focus')
         const linked=c.quiz[4]==='板书'?one('.class-board'):c.quiz[4]==='例题'?$('worked'):
@@ -92,7 +94,8 @@ CHECK = r"""ids => {
         need(!one('#classReply p') && all('.class-choice').every(b=>!b.disabled && b.getAttribute('aria-pressed')==='false'),'retry')
       }
     }
-    need(one('#tryIt .primary')?.dataset.act==='learn:'+id,'practice link')
+    need(one('#tryIt .primary')?.dataset.act==='learn:'+id && visible(one('#tryIt .primary')),'practice link')
+    need(!visible(one('.skip-check')) && visible(one('.class-skip.quick')) && all('#tryIt button:not([disabled])').filter(visible).length===1,'ambiguous follow-up')
     need(!one('.katex-error,.math-error') && !islandMath.errors.length,'math rendering')
     // Upgrade a save that predates example revisions. Original work stays
     // editable for unchanged problems and is kept separate on a new one.
@@ -180,6 +183,15 @@ def journey(p):
     p.reload()
     assert p.locator('.class-hit[aria-pressed="true"]').count() == 1
     assert p.locator('#classReply.class-right').is_visible() and not js('db.history.length')
+    # Simulate an open tab with a previous release's prompt. It must not
+    # mark a different item as answered, or erase the learner's own notes.
+    js("""history.replaceState({...history.state,
+           classAnswer:{...history.state.classAnswer,question:'previous'}},'')""")
+    p.reload()
+    assert not p.locator('#classReply').inner_text().strip()
+    assert not p.locator('.class-choice:disabled, .class-proceed:visible').count()
+    assert p.input_value('#working') == draft
+    tap('.class-choice[data-act$=":1"]')
     tap('nav [href="#/home"]')
     p.reload()
     assert js("document.querySelector('.hero .primary').dataset.act==='learn:P01-1'&&!db.history.length")

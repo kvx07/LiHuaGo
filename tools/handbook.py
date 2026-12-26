@@ -132,6 +132,7 @@ def run(browser, url):
     start=datetime(2026,12,30,4,tzinfo=timezone.utc)
     pg.clock.set_fixed_time(start)
     js("jump('lesson/P14-2')")
+    pg.locator('.class-after > summary').click()
     pg.locator('.guide-at-lesson summary').click()
     act('guideLesson:P14-2')
     assert js("db.recitals.P.keys.length===4")

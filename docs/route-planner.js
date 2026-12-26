@@ -115,7 +115,17 @@ function lessonPlan(
   const context = planFactors(sub, ids, phase, minutes)
   const selected = schoolFocus(sub, scope)
   const { checks, mistakes } = topicEvidence(list, sub, scope)
-  const last = bySkill[db.last[sub]]
+  // Both the classroom and the older exercise runner use this history.
+  // A free visit beyond the chosen range must not move the school cursor.
+  const recent = db.history.find(
+    ([key, , , , mode]) => (mode === 'lesson' || mode === 'mission') && ids.has(questions[key]?.s.id)
+  )
+  const last = (recent && questions[recent[0]].s) || bySkill[db.last[sub]]
+  const lastPassed =
+    last &&
+    ids.has(last.id) &&
+    (complete(last) || (placementReady(last) && tripDone(last, 7) && !exerciseGap(last)))
+  const following = lastPassed && ['school', 'preview'].includes(phase) ? list[list.indexOf(last) + 1] : null
   const trail = firstTrail[sub].split(' ')
   const start =
     scope === 'first' &&
@@ -215,11 +225,19 @@ function lessonPlan(
       return mastered(s)
         ? model(21, '迁移题已通过', '隔周换一个情境，你仍能独立解答。')
         : model(20, '本关已通过', '四道分阶题已独立答对，可以按日程巩固。')
+    if (placementReady(s) && tripDone(s, 7) && !exerciseGap(s))
+      return model(19, '选练', '两题验证和真题变式都已通过。剩余分阶题可以按需练习。', { optional: true })
     if (activity && s === last && (!selected || direct))
       return model(
         6,
         '继续本关',
         `已独立完成 ${done(s)} 道。接下来试一试第 ${s.qs.findIndex((q) => !won(q)) + 1} 题。`
+      )
+    if (following === s && !needs && (!selected || direct))
+      return model(
+        direct ? 7 : 11,
+        last.ch === s.ch ? '本章下一课' : '下一章',
+        `接着「${last.name}」往下学。`
       )
     if (direct) {
       if (needs)

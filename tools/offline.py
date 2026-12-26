@@ -77,7 +77,10 @@ def run(browser,url,paths=None):
              build:document.querySelector('meta[name=island-release]')?.content,caches:await caches.keys()}
         }"""),errors[:3],flush=True)
         raise
-    assert js("route==='lesson'&&args[0]==='P14-2'&&document.querySelector('#probeBody').childElementCount>0")
+    assert js("route==='lesson'&&args[0]==='P14-2'&&!document.querySelector('.class-after').open")
+    pg.click('.class-after > summary')
+    act('readPart:trial')
+    assert pg.locator('#probeBody > *').first.is_visible()
     used=js("""async ()=>{
        const names=(await caches.keys()).filter(x=>x.startsWith('lihuago:'))
        if(names.length!==1)throw Error('unexpected caches '+names)

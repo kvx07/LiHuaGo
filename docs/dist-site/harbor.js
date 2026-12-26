@@ -6750,7 +6750,7 @@ function achievementBefore() {
   const stats = honorStats()
   return { levels: stats.medals.map(honorLevel), rank: stats.rank, light: portLevel(bySkill['C06-2']) }
 }
-function studyAchievement(previous, topic) {
+function studyAchievement(previous, topic, compact = false) {
   if (!previous) return ''
   const stats = honorStats()
   const titles = []
@@ -6766,7 +6766,11 @@ function studyAchievement(previous, topic) {
   }
   if (stats.rank !== previous.rank) titles.push('晋升为' + stats.rank)
   if (!titles.length) return ''
-  const art = gained.length ? honorCrest(gained[0].index, true, 29) : pixelArt('beacon', 30)
+  const art = gained.length
+    ? honorCrest(gained[0].index, true, compact ? 22 : 29)
+    : pixelArt('beacon', compact ? 23 : 30)
+  if (compact)
+    return `<div class="earned-now brief" role="status">${art}<div>${titles.map((text) => '<b>' + esc(text) + '</b>').join(' ')}</div></div>`
   const info = gained[0]?.desc || (level > previous.light ? '回到学习台查看修复后的海岸。' : topic.name)
   return `<div class="earned-now" role="status">${art}<div><b>${esc(titles.join('　'))}</b><small>${esc(info)}</small></div></div>`
 }
@@ -7363,7 +7367,7 @@ function questSession(s, n, block, i) {
             : '对照答案'
     const support = row.result === 'wrong' ? breakdown() : ''
     const fixed =
-      reviewing() && numeric
+      reviewing() && numeric && (!success || String(row.value).trim() !== String(step.answer))
         ? `<div class="quest-number-key">参考值　<b>${esc(step.answer)} ${esc(unit)}</b></div>`
         : ''
     const correction = q && row.result === 'wrong' ? answerGuide(q, row) : ''
@@ -7384,12 +7388,16 @@ function questSession(s, n, block, i) {
       </div>${q && reviewing() ? answerGuide(q, row) : ''}`
   }
   function footer() {
-    const verified = checkFooter(s, n, i, row)
-    if (verified && final()) return verified + (q && !won(q) ? correction(q) : '')
+    const verified = final() && checkFooter(s, n, i, row)
+    const reflect = () =>
+      q && !won(q)
+        ? `<details class="quest-reflect"><summary>${icon('pen', 15)}记录错因${icon('down', 14)}</summary>${correction(q)}</details>`
+        : ''
+    if (verified) return verified + reflect()
     const back = cmd('retry', icon('repeat', 15) + '独立重做', 'text')
     const reveal = cmd('show', '看解法', 'text muted')
     if (row.result === 'wrong')
-      return `<div class="quest-response">${cmd('adjust', '再试一次' + icon('undo', 16), 'btn primary')}${hintButton()}${reveal}</div>${verified}`
+      return `<div class="quest-response">${cmd('adjust', '再试一次' + icon('undo', 16), 'btn primary')}${hintButton()}${reveal}</div>`
     if (row.result === 'grading')
       return `<div class="quest-response">${cmd('assess', '确认自评' + icon('check', 17), 'btn primary')}${cmd('show', '未作答，看解法', 'text muted')}</div>`
     if (!final())
@@ -7413,7 +7421,7 @@ function questSession(s, n, block, i) {
       const retry = cmd('retry', icon('repeat', 16) + '遮住解法重做', 'btn primary')
       const skip =
         next == null ? later : btn('稍后重做，先到下一题' + icon('right', 15), destination(next), 'text')
-      return `<div class="quest-response">${retry}${skip}</div>` + (q && !won(q) ? correction(q) : '')
+      return `<div class="quest-response">${retry}${skip}</div>` + reflect()
     }
     if (n === 7 && paperDone(s, block.key)) return examDebrief(s, block.match, back)
     if (q && won(q)) {
@@ -7422,11 +7430,12 @@ function questSession(s, n, block, i) {
       const planned = plannedFollowup(s, q)
       if (planned)
         return `<p class="quest-next-note">${esc(planned.note)}</p>
-        <div class="quest-response">${action(planned.label, planned.act)}${back}${journalButton(q.key)}</div>`
-      if (complete(s) && paperDone(s, v.paper?.key) && (!s.transfer || !due(s.transfer))) {
+        <div class="quest-response">${action(planned.label, planned.act)}</div>`
+      if (i !== 4 && complete(s) && paperDone(s, v.paper?.key) && (!s.transfer || !due(s.transfer))) {
         const match = examMatches(s, { playable: true, items: [pastItems[v.paper.key]] })[0]
         if (match) return examDebrief(s, match, back)
       }
+      if (complete(s) && next == null) return classFinish(s, i === 4)
       if (mode === 'sprint' && i === 3 && sprintReady(s) && !complete(s) && !placementStatus(s)) {
         const count = s.qs.length - done(s)
         return `<p class="quest-next-note">深入题已独立完成。可以换个情境检验方法，另有 ${count} 道未做的分阶题可选练。</p>
@@ -7435,7 +7444,7 @@ function questSession(s, n, block, i) {
     }
     const label = next < i ? '补练第 ' + (next + 1) + ' 题' : n === 7 ? '变式迁移' : '下一题'
     const primary = next == null ? stationAction(s, n) : action(label, destination(next))
-    return `<div class="quest-response">${primary}${back}${q ? journalButton(q.key) : ''}</div>`
+    return `<div class="quest-response">${primary}${q ? '' : back}</div>`
   }
   function showError(text) {
     const el = $('questError')
@@ -7461,8 +7470,17 @@ function questSession(s, n, block, i) {
     const target = $(id)
     if (!target) return
     target.focus({ preventScroll: true })
-    const rect = target.getBoundingClientRect()
-    if (rect.bottom > innerHeight - 82 || rect.top < 0) target.scrollIntoView({ block: 'center' })
+    // Wait for the math observer. Explanations, self-marking and a newly
+    // earned badge can all move the next action after the question redraw.
+    requestAnimationFrame(() => {
+      if (!target.isConnected || document.activeElement !== target) return
+      const { top, bottom } = target.getBoundingClientRect()
+      const button = id === 'questFeedback' && node.querySelector('.quest-response .primary')
+      const end = button ? button.getBoundingClientRect().bottom : bottom
+      if (top >= 12 && end <= innerHeight - 12) return
+      const offset = top < 12 || end - top >= innerHeight - 36 ? top - 16 : end - innerHeight + 16
+      window.scrollBy({ top: offset, behavior: 'instant' })
+    })
   }
   function draw(focus) {
     const art = drawing()
@@ -7476,7 +7494,7 @@ function questSession(s, n, block, i) {
           }
         : block
     node.innerHTML = `
-        ${checkBanner(s, n, i) || tripStop(s, n, intro)}${missionOrigin(s, block)}
+        ${checkBanner(s, n, i) || (n === 7 && paperDone(s, block.key) ? '' : tripStop(s, n, intro))}${missionOrigin(s, block)}
         ${tripIndex(s, n, block, i)}
         <div class="quest-columns${art ? '' : ' text-only'}">
          ${art ? `<div class="quest-illustration">${art}${missionTip(s, n, i)}</div>` : ''}
@@ -7517,7 +7535,7 @@ function questSession(s, n, block, i) {
         if (paperDone(s, block.key)) v.passedPaper = block.key
       }
     }
-    milestone = studyAchievement(before, s)
+    milestone = studyAchievement(before, s, n === 6 || n === 7)
     if (skipped) row.revealed = true
     save()
     if (!logged)
@@ -7714,6 +7732,36 @@ function questSession(s, n, block, i) {
   }
   draw()
 }
+// Closing a set does not assign an unattempted challenge. Plans and
+// report repairs have their own exits and take precedence over this one.
+function classFinish(s, transfer) {
+  const result = transfer
+    ? '隔周迁移题已通过。'
+    : s.qs.some((q) => q.type === 'written')
+      ? '本课 4 题已通过，含纸笔自评。'
+      : '本课 4 题已独立答对。'
+  const outside = !scopeContains(s.code, s.sub)
+  const challenge = tripWhere(s, 7)
+  const early = ['school', 'preview', 'round1'].includes(goalPhase(s.sub))
+  if (outside || !early || tripMode() === 'sprint') {
+    const detail = outside ? '学习范围不变，可以接着做真题改编题。' : '接着用真题改编题检验方法。'
+    return `<p class="quest-next-note">${result}${detail}</p>
+      <div class="quest-response">${action('真题挑战', challenge)}${btn('回学习台', 'go:home', 'text')}</div>`
+  }
+  const step = deskOffer(lessonPlan()[0], activeStudy(), dayPlan())
+  const label = step.lecture ? '学下一课' : step.label
+  const continuing = step.act === challenge || step.act.startsWith(challenge + '/')
+  const next = step.lecture
+    ? '下一课是「' + step.name + '」。'
+    : continuing
+      ? step.desc
+      : step.act === 'go:review'
+        ? '可以先歇一歇。'
+        : '接着完成「' + step.name + '」。'
+  return `<p class="quest-next-note">${result}${esc(next)}</p>
+    <div class="quest-response">${action(label, step.act)}
+      ${continuing ? '' : btn('真题挑战' + icon('right', 14), challenge, 'text')}</div>`
+}
 // Finishing the two adapted questions and grading the actual original
 // are separate events. Use the exact source that earned this result.
 function examDebrief(s, match, retry) {
@@ -7736,7 +7784,7 @@ function examDebrief(s, match, retry) {
       ? action(other.level > match.level ? '挑战进阶题' : '换一份材料', change)
       : action('研读原题', original)
   return `<div class="quest-followup">
-      <b>两问都已独立通过</b>
+      <b>两道改编题已通过</b>
       <p>${esc(note)}</p>
       <div class="quest-response">${primary}
         ${
@@ -7840,6 +7888,23 @@ handlers.backToMaterial = () => {
 }
 function flowHistory(destination) {
   const [page, id, step] = destination.split('/')
+  // Starting another lesson from a graded result is a new session. Treating
+  // it as a lookup would send its practice button back to the old question.
+  // Keep the original breadcrumb for in-question references and repairs.
+  if (page === 'lesson' && route === 'quest' && args[1] === '6' && id !== args[0]) {
+    const row = flowRow()
+    if (row?.result === 'correct' && !row.help) return null
+  }
+  // Continue the exact remote page the learner explicitly opened. A link
+  // from any other screen, or to a different paper, stays opt-in.
+  if (
+    page === 'sheet' &&
+    route === 'item' &&
+    readingOriginal &&
+    destination === sheetUrl('one-' + readingOriginal.key) &&
+    (readingOriginal.photos || readingOriginal.online)
+  )
+    return { sourceOpen: readingOriginal.key }
   const reading = ['lesson', 'item', 'lab', 'handbook', 'pairs'].includes(page)
   const coaching = page === 'quest' && /^[1-5]$/.test(step)
   // Return to the same report only when a reference leads back to the
@@ -8009,6 +8074,15 @@ function needsClass(s, phase) {
 }
 function nextStudy(tip, minutes = studyBudget()) {
   const s = tip.s
+  if (tip.optional) {
+    const q = s.qs.find((q) => !won(q))
+    if (q)
+      return {
+        label: '选练第 ' + (q.level + 1) + ' 题',
+        act: tripWhere(s, 6, q.level),
+        time: questionMinutes(q),
+      }
+  }
   if (tip.rebuild && handsModule(s)) return { label: '动手补这一步', act: 'hands:' + s.id, time: 3 }
   if (tip.target) {
     if (tip.tier === 3 && stat(tip.target).mode === 'diagnostic' && !won(tip.target))
@@ -8313,12 +8387,11 @@ function coachAction(s, n, i, row) {
   if (n !== 6 && n !== 7) return ''
   if (!row.result && !row.help && !row.hints) return ''
   if (row.result === 'grading' || (row.result === 'correct' && !row.help)) return ''
-  return `<div class="quest-revisit">
+  return `<details class="quest-revisit">
+    <summary>${icon('book', 16)}回看例题与推导${icon('down', 15)}</summary>
     ${btn(icon('pen', 16) + '跟做一道例题', 'go:' + tripRoute(s, 5), 'text')}
-    <details class="solution"><summary>看推导或演示${icon('down', 16)}</summary>
-      ${btn(icon('book', 16) + '逐步推导', 'go:' + tripRoute(s, 4), 'text')}${handsButton(s)}
-    </details>
-    </div>`
+    ${btn(icon('layers', 16) + '逐步推导', 'go:' + tripRoute(s, 4), 'text')}${handsButton(s)}
+    </details>`
 }
 // Standalone starting points need a way in even without a preceding lesson.
 // Each small check explains the vocabulary using different numbers or context.
@@ -13386,7 +13459,7 @@ function checkFooter(s, n, i, row) {
     return `<div class="quest-response">${action(level === 2 ? '验证第二题' : '验证基础判断', next)}${!won(s.qs[i]) ? btn('先补这一步', tripWhere(s, i ? 5 : 3, 0), 'text') : ''}</div>`
   }
   const fix = level ? '跟做模型变式' : '回看基础判断'
-  return `<div class="quest-response">${action(fix, tripWhere(s, level ? 5 : 3, 0))}${btn('独立重做' + (level ? '变式' : '基础题'), next, 'text')}</div>`
+  return `<div class="quest-response">${action('独立重做' + (level ? '变式' : '基础题'), next)}${btn(fix, tripWhere(s, level ? 5 : 3, 0), 'text')}</div>`
 }
 ;
 // first-step.js
@@ -16820,7 +16893,7 @@ function rememberClass(s, page) {
   // that editor for the solution or the check, resume at the new step.
   const editing = active === 'worked' && page === 'worked' && $('working')?.closest('details').open
   if (flowOrigin() || lessonMaterial(s.id) || flowResume(s) || editing) return
-  if (active && active !== 'class' && active !== 'worked') return
+  if (active === 'recall') return
   if (complete(s) || currentRun()) return
   for (const id of Object.keys(db.scratch)) if (bySkill[id]?.sub === s.sub) forgetClass(bySkill[id])
   Object.assign((db.scratch[s.id] ??= {}), { page, reading: 'class', touched: Date.now() })
@@ -16858,20 +16931,15 @@ function lessonScratch(s) {
       save()
     }
   })
-  for (const [selector, part] of [
-    ['#worked .solution', 'worked'],
-    ['#check', 'recall'],
-  ]) {
-    const node = document.querySelector(selector)
-    node?.addEventListener('toggle', () => {
-      const state = db.scratch[s.id]
-      if (node.isConnected && node.open && state?.reading === part) {
-        delete state.reading
-        delete state.touched
-        save()
-      }
-    })
-  }
+  const check = $('check')
+  check.addEventListener('toggle', () => {
+    const state = db.scratch[s.id]
+    if (check.isConnected && check.open && state?.reading === 'recall') {
+      delete state.reading
+      delete state.touched
+      save()
+    }
+  })
   for (const id of ['working', 'recallWrite']) {
     const el = $(id)
     if (!el) continue
@@ -23170,16 +23238,16 @@ const chemistryHands = (() => {
     }
   })
 
-  // One coefficient is fixed to remove the scale degeneracy. Other positive
-  // entries are integer unknowns. The two columns are recomputed from atoms
-  // and charges, independently of the coefficient checks.
+  // Negative entries are fixed coefficients. The bars only compare atoms
+  // and charge. Independent reactions also need the ratios in the stem.
   const ledger = {
     'C01-2': [
       '硫酸恰好中和氢氧化钡。要生成一份沉淀，还会生成几份水？',
       'Ba²⁺ OH⁻ H⁺ SO₄²⁻ / BaSO₄↓ H₂O',
       [-1, 2, 2, -1, -1, 2],
-      '每份氢氧化钡给两个氢氧根，别只配平硫酸钡沉淀。',
-      '这里沉淀、中和同时发生。硫酸钡计一份，氢离子与氢氧根分别计两份。',
+      '把 Ba(OH)₂ 和 H₂SO₄ 分别拆成离子。每个钡离子带来几个氢氧根？每个硫酸根对应几个氢离子？',
+      '每份 Ba(OH)₂ 提供 2 份 OH⁻，每份 H₂SO₄ 提供 2 份 H⁺。生成 1 份 BaSO₄ 的同时，2 份 H⁺ 和 2 份 OH⁻ 结合成 2 份水。',
+      '原子数和总电荷都对上了，再查离子的来源。Ba(OH)₂ 中每个 Ba²⁺ 对应两个 OH⁻，硫酸恰好把它们全部中和。',
     ],
     'C01-4': [
       '酸性条件下，一份高锰酸根能氧化几份亚铁离子？',
@@ -23261,7 +23329,7 @@ const chemistryHands = (() => {
     )
   }
   install(Object.keys(ledger).join(' '), '配平反应，核对守恒', (c) => {
-    const [question, body, target, hint, explain] = ledger[c.id]
+    const [question, body, target, hint, explain, ratioHint] = ledger[c.id]
     const seq = body.split(' '),
       cut = seq.indexOf('/')
     seq.splice(cut, 1)
@@ -23293,6 +23361,14 @@ const chemistryHands = (() => {
         (diff === '电荷' ? '两侧净电荷分别为 ' : diff + ' 原子左右两侧分别有 ') + a + ' 和 ' + b + '。' + hint
       )
     }
+    // In particular (1, k, k, 1) → (1, k) balances for every k, but the
+    // stated Ba(OH)₂ and H₂SO₄ supply a fixed number of each ion.
+    if (ratioHint)
+      c.check(
+        '离子的来源',
+        ints.every((n, j) => n === Math.abs(target[j])),
+        ratioHint
+      )
     return {
       question,
       step: '配平与守恒',
@@ -23309,7 +23385,9 @@ const chemistryHands = (() => {
             map(symbols, (k, j) => equalBars(...lines[k], 180, 55 + 31 * j, k)),
           43 + 31 * symbols.length
         ),
-      caption: '初始给出的系数固定。每行按该行较大绝对值缩放，净电荷看正负号。绿色表示这一行相等。',
+      caption: ratioHint
+        ? '绿色表示这一行相等。全部变绿后，还要检查离子个数是否符合两种物质的组成。'
+        : '初始给出的系数固定。每行按该行较大绝对值缩放，净电荷看正负号。绿色表示这一行相等。',
       hint,
       explain,
     }
@@ -26210,6 +26288,8 @@ handlers.studyKit = () => {
       ? currentRun().help[view.code] || currentRun().results[view.code]
       : view.from?.kind === 'quest' && (flowRow()?.result || flowRow()?.help)
   const coaching = view.from && !helped && view.from.kind !== 'lesson'
+  const reviewed =
+    view.from?.kind === 'quest' && view.from.stage === 6 && flowRow()?.result === 'correct' && !flowRow().help
   const mod = view.aid && handsModule(view.s)
   const model = mod
     ? `<button type="button" class="kit-option" data-act="hands:${view.s.id}">${icon('compass', 20)}
@@ -26223,6 +26303,7 @@ handlers.studyKit = () => {
     '题目工具',
     `<section class="kit-menu">
    <small>${esc(view.title)}</small>
+   ${reviewed ? `<div class="actions">${journalButton(view.code)}${btn(icon('repeat', 16) + '独立重做', 'retry:' + view.code, 'text')}</div>` : ''}
    ${aid}${model}
    <button type="button" class="kit-option" data-act="pinQuestion">${icon('layers', 20)}<span><b>${label}</b><small>${note}</small></span>${icon('right', 16)}</button>
    ${view.s.custom ? '' : `<div class="kit-report">${kitIssue(view.code)}<small>会在 GitHub 打开带题号和版本的草稿。提交后公开，请勿填写个人信息。</small></div>`}

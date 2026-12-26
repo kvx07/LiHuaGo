@@ -233,7 +233,7 @@ function achievementBefore() {
   const stats = honorStats()
   return { levels: stats.medals.map(honorLevel), rank: stats.rank, light: portLevel(bySkill['C06-2']) }
 }
-function studyAchievement(previous, topic) {
+function studyAchievement(previous, topic, compact = false) {
   if (!previous) return ''
   const stats = honorStats()
   const titles = []
@@ -249,7 +249,11 @@ function studyAchievement(previous, topic) {
   }
   if (stats.rank !== previous.rank) titles.push('晋升为' + stats.rank)
   if (!titles.length) return ''
-  const art = gained.length ? honorCrest(gained[0].index, true, 29) : pixelArt('beacon', 30)
+  const art = gained.length
+    ? honorCrest(gained[0].index, true, compact ? 22 : 29)
+    : pixelArt('beacon', compact ? 23 : 30)
+  if (compact)
+    return `<div class="earned-now brief" role="status">${art}<div>${titles.map((text) => '<b>' + esc(text) + '</b>').join(' ')}</div></div>`
   const info = gained[0]?.desc || (level > previous.light ? '回到学习台查看修复后的海岸。' : topic.name)
   return `<div class="earned-now" role="status">${art}<div><b>${esc(titles.join('　'))}</b><small>${esc(info)}</small></div></div>`
 }

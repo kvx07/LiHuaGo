@@ -1374,7 +1374,17 @@ function lessonPlan(
   const context = planFactors(sub, ids, phase, minutes)
   const selected = schoolFocus(sub, scope)
   const { checks, mistakes } = topicEvidence(list, sub, scope)
-  const last = bySkill[db.last[sub]]
+  // Both the classroom and the older exercise runner use this history.
+  // A free visit beyond the chosen range must not move the school cursor.
+  const recent = db.history.find(
+    ([key, , , , mode]) => (mode === 'lesson' || mode === 'mission') && ids.has(questions[key]?.s.id)
+  )
+  const last = (recent && questions[recent[0]].s) || bySkill[db.last[sub]]
+  const lastPassed =
+    last &&
+    ids.has(last.id) &&
+    (complete(last) || (placementReady(last) && tripDone(last, 7) && !exerciseGap(last)))
+  const following = lastPassed && ['school', 'preview'].includes(phase) ? list[list.indexOf(last) + 1] : null
   const trail = firstTrail[sub].split(' ')
   const start =
     scope === 'first' &&
@@ -1474,11 +1484,19 @@ function lessonPlan(
       return mastered(s)
         ? model(21, '迁移题已通过', '隔周换一个情境，你仍能独立解答。')
         : model(20, '本关已通过', '四道分阶题已独立答对，可以按日程巩固。')
+    if (placementReady(s) && tripDone(s, 7) && !exerciseGap(s))
+      return model(19, '选练', '两题验证和真题变式都已通过。剩余分阶题可以按需练习。', { optional: true })
     if (activity && s === last && (!selected || direct))
       return model(
         6,
         '继续本关',
         `已独立完成 ${done(s)} 道。接下来试一试第 ${s.qs.findIndex((q) => !won(q)) + 1} 题。`
+      )
+    if (following === s && !needs && (!selected || direct))
+      return model(
+        direct ? 7 : 11,
+        last.ch === s.ch ? '本章下一课' : '下一章',
+        `接着「${last.name}」往下学。`
       )
     if (direct) {
       if (needs)
@@ -2242,8 +2260,20 @@ function activeStudy() {
   for (const [id, row] of Object.entries(db.scratch)) {
     const s = bySkill[id]
     if (!row.touched || !row.reading || !s || s.sub !== sub) continue
+    // A fully revealed derivation is a reading preference, not homework.
+    // Keep its position for the next visit, including for older saves.
+    if (row.reading === 'insight' && row.step === notes[id]?.steps.length) continue
+    // A student may go straight from the open example editor into a set.
+    // Keep the draft and its cursor in the lesson, but let subsequent work
+    // on the same topic take precedence. A newer draft still resumes.
+    if (
+      (row.reading === 'worked' || row.reading === 'insight') &&
+      tripSaved(s)?.visited >= row.touched &&
+      (complete(s) || placementReady(s) || flowResume(s))
+    )
+      continue
     if (row.reading === 'class') {
-      if (complete(s) || flowResume(s) || currentRun() || dayPlan()) continue
+      if (complete(s) || placementReady(s) || flowResume(s) || currentRun() || dayPlan()) continue
       const exercise = row.page === 'practice'
       const revisit = row.page === 'revisit'
       offer(
@@ -2355,11 +2385,21 @@ function activeStudy() {
       key = place === 7 ? voyage.paper?.key : undefined
     const record = tripTask(s, place, voyage.spot, key)
     const pending = flowResume(s)
-    if (!pending && (cleared.length === 7 || (complete(s) && voyage.passedPaper))) continue
-    // An accidental look at a map should not replace an existing study plan.
     const check = placementStatus(s)
+    // Count work left in the set actually started. A suggested challenge
+    // or an optional island visit is never a new unfinished assignment.
+    const openPaper =
+      (place === 7 || (place === 6 && (complete(s) || placementReady(s)))) &&
+      voyage.paper?.started &&
+      !paperDone(s, voyage.paper.key)
+    if (!pending && !openPaper) {
+      if (place === 7 && (voyage.passedPaper || complete(s) || placementReady(s))) continue
+      if (place === 6 && (complete(s) || (check?.passed && !exerciseGap(s)))) continue
+      if (cleared.length === 7 || (complete(s) && voyage.passedPaper)) continue
+    }
+    // An accidental look at a map should not replace an existing study plan.
     if (!pending && !cleared.length && !voyage.controls && !record?.tries && !check) continue
-    const n = pending?.stage || tripNext(s)
+    const n = pending?.stage || (openPaper ? 7 : tripNext(s))
     offer(
       s.code,
       n === 6 ? (check && !check.passed ? '两题验证' : '独立训练') : n === 7 ? '真题挑战' : '海岛探索',
@@ -2375,22 +2415,34 @@ function activeStudy() {
             check.flags.filter((f) => f === 1).length +
             ' / 2 题，接着做' +
             (check.target ? '模型变式。' : '基础判断。')
-          : n === 7 && check?.passed && !voyage.passedPaper
-            ? '两题独立通过，换道真题检验思路。'
-            : n === 6
-              ? '已独立完成 ' +
-                done(s) +
-                ' / ' +
-                s.qs.length +
-                ' 题，接着练「' +
-                partName(s.qs.find((q) => !won(q)) || s.transfer || s.qs[0]) +
-                '」。'
-              : n === 7
-                ? '试着把这一课的方法用到真题中。'
-                : mission.title + ' · ' + tripSteps[n] + '，已完成 ' + cleared.length + ' / 7 步。',
+          : openPaper
+            ? paperPart(s, voyage.paper.key) === 1
+              ? '第一道改编题已通过，接着做第二题。'
+              : '回到上次的真题材料，继续做第一道改编题。'
+            : n === 7 && check?.passed && !voyage.passedPaper
+              ? '两题独立通过，换道真题检验思路。'
+              : n === 6
+                ? '已独立完成 ' +
+                  done(s) +
+                  ' / ' +
+                  s.qs.length +
+                  ' 题，接着练「' +
+                  partName(s.qs.find((q) => !won(q)) || s.transfer || s.qs[0]) +
+                  '」。'
+                : n === 7
+                  ? '试着把这一课的方法用到真题中。'
+                  : mission.title + ' · ' + tripSteps[n] + '，已完成 ' + cleared.length + ' / 7 步。',
       'go:' + (pending ? flowTaskPath(pending) : tripRoute(s, n)),
       voyage.visited,
-      pending ? '回到本题' : n === 6 ? '继续练习' : n === 7 ? '真题挑战' : '继续学习',
+      pending
+        ? '回到本题'
+        : openPaper
+          ? '继续挑战'
+          : n === 6
+            ? '继续练习'
+            : n === 7
+              ? '真题挑战'
+              : '继续学习',
       topics.has(id)
     )
     tasks.at(-1).voyage = id
@@ -2829,58 +2881,63 @@ pages.log = (s, d) => {
 ;
 // home.js
 'use strict'
-function hero(s, tip, tasks) {
-  const sub = ss()
-  const plan = dayPlan()
-  const scheduled = plan?.next
-  // A real draft still comes first. A speculative "try the next stage"
-  // from a just-completed task should not replace today's remaining work.
+// The classroom exit and the desk must agree on the very next tap.
+function deskOffer(tip, tasks, plan) {
+  const s = tip.s
   const run = tasks.find(
     (a) =>
       a.within &&
       !(plan && a.voyage && !a.draft && plan.rows.some((step) => step.s.id === a.voyage && step.done))
   )
-  if (run) {
-    const heading = run.name.length > 18 ? run.name.slice(0, 17) + '…' : run.name
-    return heroPanel(
-      heading,
-      run.desc,
-      action(run.button, run.act) +
-        (plan ? planLink() : btn(icon('list') + '全部记录', 'go:log/' + sub, 'text'))
-    )
+  if (run)
+    return {
+      name: run.name.length > 18 ? run.name.slice(0, 17) + '…' : run.name,
+      desc: run.desc,
+      label: run.button,
+      act: run.act,
+      resume: true,
+    }
+  if (plan) {
+    const next = plan.next
+    return next
+      ? { name: next.s.name, desc: sessionReason(next), label: sessionAction(next), act: next.act }
+      : {
+          name: '本次安排已完成',
+          desc: '下次合上笔记，试着说出「' + plan.rows.at(-1).s.name + '」的解题依据。',
+          label: '查看复习',
+          act: 'go:review',
+        }
   }
-  if (scheduled)
-    return heroPanel(
-      scheduled.s.name,
-      sessionReason(scheduled),
-      action(sessionAction(scheduled), scheduled.act) + planLink()
-    )
-  if (plan)
-    return heroPanel(
-      '本次安排已完成',
-      '下次合上笔记，试着说出「' + plan.rows.at(-1).s.name + '」的解题依据。',
-      action('查看复习', 'go:review') + planLink()
-    )
   if (tip.tier >= 20)
-    return heroPanel(
-      '这一程已通过',
-      '当前范围的分阶练习已全部独立完成。可以回顾旧题，或扩大范围。',
-      action('查看复习', 'go:review') + btn(icon('settings') + '调整范围', 'range', 'text')
-    )
-  const fresh = !db.traveler.arrived && !hasStudied() && !db.scope[sub]
+    return {
+      name: '这一程已通过',
+      desc: '当前范围的分阶练习已全部独立完成。可以回顾旧题，或扩大范围。',
+      label: '查看复习',
+      act: 'go:review',
+    }
   const step = nextStudy(tip)
-  return heroPanel(
-    s.name,
-    step.act === 'go:lesson/' + s.id ? notes[s.id]?.classroom?.headline || s.lead : tip.detail,
-    action(step.label, step.act) +
-      (studyBudget()
-        ? planLink()
-        : fresh
-          ? btn(icon('target') + '入岛诊断', 'diag', 'text')
-          : step.act === 'go:lesson/' + s.id
-            ? ''
-            : btn(icon('book') + '看讲解', 'go:lesson/' + s.id, 'text'))
-  )
+  const lecture = step.act === 'go:lesson/' + s.id
+  return {
+    name: s.name,
+    desc: lecture ? notes[s.id]?.classroom?.headline || s.lead : tip.detail,
+    ...step,
+    lecture,
+  }
+}
+function hero(s, tip, tasks) {
+  const sub = ss()
+  const plan = dayPlan()
+  const step = deskOffer(tip, tasks, plan)
+  const fresh = !db.traveler.arrived && !hasStudied() && !db.scope[sub]
+  const secondary = () => {
+    if (plan) return planLink()
+    if (step.resume) return btn(icon('list') + '全部记录', 'go:log/' + sub, 'text')
+    if (tip.tier >= 20) return btn(icon('settings') + '调整范围', 'range', 'text')
+    if (studyBudget()) return planLink()
+    if (fresh) return btn(icon('target') + '入岛诊断', 'diag', 'text')
+    return step.lecture ? '' : btn(icon('book') + '看讲解', 'go:lesson/' + s.id, 'text')
+  }
+  return heroPanel(step.name, step.desc, action(step.label, step.act) + secondary())
 }
 function heroPanel(heading, desc, buttons) {
   return (
@@ -8642,6 +8699,14 @@ function sheetQuestion(focus = false) {
 }
 function showSheet(r) {
   liveSheet = { r, id: r.id, timer: null, start: 0 }
+  if (r.keys.length === 1 && history.state?.sourceOpen === r.keys[0] && r.id === 'one-' + r.keys[0]) {
+    const item = pastItems[r.keys[0]]
+    if (chemistrySource(item)) liveSheet.photos = true
+    else if (studentBooklet(item)) liveSheet.online = true
+    // A later reload should not make a new external request.
+    const { sourceOpen, ...rest } = history.state
+    history.replaceState(rest, '')
+  }
   $('app').innerHTML =
     sheetHead(r) +
     withdrawnNotes(r) +
@@ -10980,11 +11045,12 @@ function lessonPath(s) {
   const pending = flowResume(s)
   if (pending) return { act: 'go:' + flowTaskPath(pending), label: '继续上次' }
   if (complete(s) && tripNext(s) === 7) return { act: tripWhere(s, 7), label: '真题挑战' }
-  return { act: 'learn:' + s.id, label: done(s) ? '继续练习' : '开始练习' }
-}
-function lessonActions(s) {
-  const { act, label } = lessonPath(s)
-  return '<div class="actions">' + action(label, act) + '</div>'
+  const started = done(s)
+  return {
+    act: 'learn:' + s.id,
+    label: started ? '继续练习' : '练习 ' + s.qs.length + ' 题',
+    quick: !started && !from && !dayPlan(),
+  }
 }
 function flashQuestion(s) {
   const alternatives = shuffle(
@@ -11041,6 +11107,9 @@ handlers.flipStudy = (id, el) => {
   $('recall').open = showRecall
   $('readerBack').hidden = showRecall
   $('recallBack').hidden = !showRecall
+  $('lessonJournal').hidden = showRecall
+  if (showRecall) $('recallBack').after(el)
+  else document.querySelector('.class-topics').prepend(el)
   $('check').open = false
   el.innerHTML = icon(showRecall ? 'eye' : 'repeat', 16) + (showRecall ? '返回讲解' : '遮住讲解自测')
   el.setAttribute('aria-pressed', showRecall)
@@ -11058,7 +11127,10 @@ function markClassPart(part, classAnswer = history.state?.classAnswer) {
   if ('scrollRestoration' in history) history.scrollRestoration = 'manual'
 }
 function showClassPart(target) {
+  const group = target.closest('.class-after')
+  if (group) group.open = true
   if (target.matches('details')) target.open = true
+  if (target.id === 'trial' && !$('probeBody').childElementCount) mountProbe($('probeBody'), args[0])
   target.focus({ preventScroll: true })
   target.scrollIntoView({ block: 'start' })
 }
@@ -11098,27 +11170,29 @@ function readMore(s) {
     ${relatedCase(s)}
   </section>`
 }
-function recallCard(s, n) {
+function recallCard(s, n, path) {
   return `<details class="surface pagepiece recall recall-only" id="recall" hidden>
     <summary>${pixelArt('idea', 28)}辨认模型与回忆原理${icon('down')}</summary>
     <div id="flash"></div>
     <label for="recallWrite">${esc(n.recall)}</label><textarea id="recallWrite" rows="2" placeholder="口头回答，或在这里试着写一下"></textarea>
     <details class="solution" id="check"><summary>核对要点${icon('down', 15)}</summary>
         <p>${esc(n.check)}</p>${selfRate('lesson', s.id, db.seen[s.id])}</details>
-    <div class="actions">${btn(icon('eye', 16) + '返回讲解', 'unmask', 'text')}${lessonActions(s)}</div>
+    <div class="actions">${btn(icon('eye', 16) + '返回讲解', 'unmask', 'text')}${action(path.label, path.act)}</div>
   </details>`
 }
 handlers.unmask = () => $('unmask').click()
-function readingBar(s) {
+function readingBar(s, { act, label, quick }) {
   const parts = [
     ['insight', '讲解'],
     ['worked', '例题'],
     ['tryIt', '试一试'],
   ]
-  const { act, label } = lessonPath(s)
+  // Only one shortcut beside the reading index. Resume a question in
+  // progress before offering the two-item placement check.
+  const shortcut = quick ? checkEntrance(s) : btn(label + icon('arrow', 16), act, 'text launch')
   return `<div class="reading-nav" role="group" aria-label="本节导航">
     ${parts.map(([part, name], i) => btn(name, 'readPart:' + part, 'read-link' + (i ? '' : ' active'), i ? '' : 'aria-current="location"')).join('')}
-    <span class="spacer"></span>${btn((act.startsWith('learn:') && !done(s) ? '直接练习' : label) + icon('arrow', 16), act, 'text launch')}</div>`
+    <span class="spacer"></span><span class="class-skip${quick ? ' quick' : ''}">${shortcut}</span></div>`
 }
 
 function classNotes(s, n) {
@@ -11172,7 +11246,7 @@ function workedExample(s, n) {
       ${btn('看解题步骤' + icon('down', 15), 'showModel', 'btn')}</div></details>
     <div id="classModel">
       <ol class="class-steps">${n.classroom.steps.map(([title, body], i) => `<li><span aria-hidden="true">${i + 1}</span><h3>${esc(title)}</h3><p>${esc(body)}</p></li>`).join('')}</ol>
-      <div class="class-line"><details class="solution"><summary>看简解${icon('down', 15)}</summary><p>${esc(n.solution)}</p></details>
+      <div class="class-line">
         ${btn('试一试' + icon('arrow', 16), 'readPart:tryIt', 'text class-forward')}</div>
     </div>
   </article>`
@@ -11188,18 +11262,26 @@ handlers.showModel = () => {
 // neither feedback nor a selected answer. Reload never submits it again.
 function classAttempt(id) {
   const a = history.state?.classAnswer
-  return a?.id === id && [0, 1].includes(a.index) && typeof a.ok === 'boolean' ? a : null
+  return a?.id === id &&
+    [0, 1].includes(a.index) &&
+    typeof a.ok === 'boolean' &&
+    a.question === classQuestion(id)
+    ? a
+    : null
 }
-function tryInClass(s, n) {
+function classQuestion(id) {
+  return JSON.stringify(notes[id].classroom.quiz.slice(0, 3))
+}
+function tryInClass(s, n, path) {
   const [prompt, a, b] = n.classroom.quiz
   const saved = classAttempt(s.id)
   const answers = saved ? (saved.ok === (saved.index === 0) ? [a, b] : [b, a]) : shuffle([a, b])
   return `<section id="tryIt" class="surface class-try" tabindex="-1">
-    <h2>${pixelArt('idea', 26)}试一试<small>不计分</small></h2>
+    <h2>${pixelArt('idea', 26)}试一试<small>不计分</small>${path.quick ? btn('直接练 ' + s.qs.length + ' 题' + icon('right', 14), path.act, 'text skip-check') : ''}</h2>
     <p id="classPrompt">${esc(prompt)}</p>
     <div class="class-picks" role="group" aria-labelledby="classPrompt">${answers.map((text, i) => btn(`<b>${'AB'[i]}</b><span>${esc(text)}</span>`, 'classPick:' + s.id + ':' + Number(text === a), 'class-choice', 'aria-pressed="false"')).join('')}</div>
     <div role="status" id="classReply"></div>
-    <div class="class-proceed">${lessonActions(s)}${!complete(s) && !flowOrigin() ? checkEntrance(s) : ''}</div>
+    <div class="class-proceed">${action(path.label, path.act)}</div>
   </section>`
 }
 function clearClassReview() {
@@ -11269,21 +11351,27 @@ handlers.classPick = (id, right, el) => {
   clearClassReview()
   const ok = right === '1'
   const reply = showClassReply(id, ok, el)
-  markClassPart('tryIt', { id, ok, index: el === el.parentElement.firstElementChild ? 0 : 1 })
+  markClassPart('tryIt', {
+    id,
+    ok,
+    question: classQuestion(id),
+    index: el === el.parentElement.firstElementChild ? 0 : 1,
+  })
   const plan = dayPlan()
   if (ok && !flowOrigin() && plan?.rows.some((row) => row.kind === 'lecture' && row.s.id === id)) {
     ;(db.scratch[id] ??= {}).classDay = today()
     save()
   }
   rememberClass(bySkill[id], ok ? 'practice' : 'revisit')
-  if (reply.getBoundingClientRect().bottom > innerHeight - 10) reply.scrollIntoView({ block: 'center' })
+  const end = ok ? reply.nextElementSibling : reply
+  if (end.getBoundingClientRect().bottom > innerHeight - 12) reply.scrollIntoView({ block: 'center' })
 }
 
 function afterClass(s, n) {
   const stats = topicStats[s.id]
   const id = s.id
-  return `<div class="class-after">
-    <div class="class-topics"><h2>课后拓展</h2><div class="actions">${abilityButton(s)}${btn(icon('map', 17) + '海岛探索', 'go:' + tripRoute(s), 'text')}</div></div>
+  return `<details class="class-after">
+    <summary>${icon('book', 18)}本课资料与拓展${icon('down', 16)}</summary>
     ${
       changes[id]
         ? `<details class="class-fold" id="trial" tabindex="-1">
@@ -11299,7 +11387,11 @@ function afterClass(s, n) {
       ${btn('统计口径', 'examMethod', 'text muted')}</div>${pairDoor(s)}${featuredQuestions(s)}</div>
     </details>
     <details class="class-fold"><summary>${pixelArt(s.code, 24)}<b>同章课程与练习</b><small>${esc(s.ch.title)}</small>${icon('down', 15)}</summary>${readMore(s)}</details>
-  </div>`
+    <div class="class-topics">
+      ${btn(icon('repeat', 16) + '遮住讲解自测', 'flipStudy:' + id, 'text', 'id="unmask" aria-pressed="false"')}
+      ${abilityButton(s)}${btn(icon('map', 17) + '海岛探索', 'go:' + tripRoute(s), 'text')}
+    </div>
+  </details>`
 }
 pages.lesson = (id) => {
   const s = bySkill[id],
@@ -11307,6 +11399,7 @@ pages.lesson = (id) => {
   if (!s || !n?.classroom) return jump('course', true)
   const origin = flowOrigin()
   const source = lessonMaterial(id)
+  const path = lessonPath(s)
   const back =
     origin && origin.kind !== 'lesson'
       ? flowReturn(origin)
@@ -11315,27 +11408,25 @@ pages.lesson = (id) => {
     <div class="lessontrail">
       ${btn(icon('back', 16) + esc(back?.label || s.ch.book + ' · ' + s.ch.title), back?.act || 'go:course/' + s.code, 'text muted', 'id="readerBack"')}
       <span class="muted" id="recallBack" hidden>${subjects[s.sub]}　/　自测</span>
-      ${btn(icon('repeat', 16) + '遮住讲解自测', 'flipStudy:' + id, 'text', 'id="unmask" aria-pressed="false"')}
+      <span id="lessonJournal">${journalButton(s.id)}</span>
     </div>
-    ${recallCard(s, n)}
+    ${recallCard(s, n, path)}
     <div id="preview">
       <div class="reader-head">
         ${pixelArt(s.code, 43)}
         <div><h1>${esc(s.name)}</h1>${readingExercise(s, origin) ? exerciseLead(s, origin) : ''}</div>
-        ${journalButton(s.id)}
       </div>
       <div id="noteSlot">${journalText(id)}</div>
-      ${readingBar(s)}
+      ${readingBar(s, path)}
       ${classNotes(s, n)}
       ${workedExample(s, n)}
-      ${tryInClass(s, n)}
+      ${tryInClass(s, n, path)}
       ${afterClass(s, n)}
     </div>`
   lessonScratch(s)
   const saved = classAttempt(id)
   if (saved) showClassReply(id, saved.ok, $('tryIt').querySelectorAll('.class-choice')[saved.index])
   restoreReasoning(s, args[1])
-  if (changes[id]) mountProbe($('probeBody'), id)
   const mark = history.state?.lessonPart
   const focus = ['insight', 'worked', 'tryIt', 'revisit'].includes(mark) ? mark : args[1]
   if (focus === 'revisit') {

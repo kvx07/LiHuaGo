@@ -85,6 +85,23 @@ handlers.backToMaterial = () => {
 }
 function flowHistory(destination) {
   const [page, id, step] = destination.split('/')
+  // Starting another lesson from a graded result is a new session. Treating
+  // it as a lookup would send its practice button back to the old question.
+  // Keep the original breadcrumb for in-question references and repairs.
+  if (page === 'lesson' && route === 'quest' && args[1] === '6' && id !== args[0]) {
+    const row = flowRow()
+    if (row?.result === 'correct' && !row.help) return null
+  }
+  // Continue the exact remote page the learner explicitly opened. A link
+  // from any other screen, or to a different paper, stays opt-in.
+  if (
+    page === 'sheet' &&
+    route === 'item' &&
+    readingOriginal &&
+    destination === sheetUrl('one-' + readingOriginal.key) &&
+    (readingOriginal.photos || readingOriginal.online)
+  )
+    return { sourceOpen: readingOriginal.key }
   const reading = ['lesson', 'item', 'lab', 'handbook', 'pairs'].includes(page)
   const coaching = page === 'quest' && /^[1-5]$/.test(step)
   // Return to the same report only when a reference leads back to the
@@ -254,6 +271,15 @@ function needsClass(s, phase) {
 }
 function nextStudy(tip, minutes = studyBudget()) {
   const s = tip.s
+  if (tip.optional) {
+    const q = s.qs.find((q) => !won(q))
+    if (q)
+      return {
+        label: '选练第 ' + (q.level + 1) + ' 题',
+        act: tripWhere(s, 6, q.level),
+        time: questionMinutes(q),
+      }
+  }
   if (tip.rebuild && handsModule(s)) return { label: '动手补这一步', act: 'hands:' + s.id, time: 3 }
   if (tip.target) {
     if (tip.tier === 3 && stat(tip.target).mode === 'diagnostic' && !won(tip.target))

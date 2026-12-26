@@ -185,7 +185,7 @@ function rememberClass(s, page) {
   // that editor for the solution or the check, resume at the new step.
   const editing = active === 'worked' && page === 'worked' && $('working')?.closest('details').open
   if (flowOrigin() || lessonMaterial(s.id) || flowResume(s) || editing) return
-  if (active && active !== 'class' && active !== 'worked') return
+  if (active === 'recall') return
   if (complete(s) || currentRun()) return
   for (const id of Object.keys(db.scratch)) if (bySkill[id]?.sub === s.sub) forgetClass(bySkill[id])
   Object.assign((db.scratch[s.id] ??= {}), { page, reading: 'class', touched: Date.now() })
@@ -223,20 +223,15 @@ function lessonScratch(s) {
       save()
     }
   })
-  for (const [selector, part] of [
-    ['#worked .solution', 'worked'],
-    ['#check', 'recall'],
-  ]) {
-    const node = document.querySelector(selector)
-    node?.addEventListener('toggle', () => {
-      const state = db.scratch[s.id]
-      if (node.isConnected && node.open && state?.reading === part) {
-        delete state.reading
-        delete state.touched
-        save()
-      }
-    })
-  }
+  const check = $('check')
+  check.addEventListener('toggle', () => {
+    const state = db.scratch[s.id]
+    if (check.isConnected && check.open && state?.reading === 'recall') {
+      delete state.reading
+      delete state.touched
+      save()
+    }
+  })
   for (const id of ['working', 'recallWrite']) {
     const el = $(id)
     if (!el) continue

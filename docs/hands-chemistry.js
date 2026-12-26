@@ -2248,16 +2248,16 @@ const chemistryHands = (() => {
     }
   })
 
-  // One coefficient is fixed to remove the scale degeneracy. Other positive
-  // entries are integer unknowns. The two columns are recomputed from atoms
-  // and charges, independently of the coefficient checks.
+  // Negative entries are fixed coefficients. The bars only compare atoms
+  // and charge. Independent reactions also need the ratios in the stem.
   const ledger = {
     'C01-2': [
       '硫酸恰好中和氢氧化钡。要生成一份沉淀，还会生成几份水？',
       'Ba²⁺ OH⁻ H⁺ SO₄²⁻ / BaSO₄↓ H₂O',
       [-1, 2, 2, -1, -1, 2],
-      '每份氢氧化钡给两个氢氧根，别只配平硫酸钡沉淀。',
-      '这里沉淀、中和同时发生。硫酸钡计一份，氢离子与氢氧根分别计两份。',
+      '把 Ba(OH)₂ 和 H₂SO₄ 分别拆成离子。每个钡离子带来几个氢氧根？每个硫酸根对应几个氢离子？',
+      '每份 Ba(OH)₂ 提供 2 份 OH⁻，每份 H₂SO₄ 提供 2 份 H⁺。生成 1 份 BaSO₄ 的同时，2 份 H⁺ 和 2 份 OH⁻ 结合成 2 份水。',
+      '原子数和总电荷都对上了，再查离子的来源。Ba(OH)₂ 中每个 Ba²⁺ 对应两个 OH⁻，硫酸恰好把它们全部中和。',
     ],
     'C01-4': [
       '酸性条件下，一份高锰酸根能氧化几份亚铁离子？',
@@ -2339,7 +2339,7 @@ const chemistryHands = (() => {
     )
   }
   install(Object.keys(ledger).join(' '), '配平反应，核对守恒', (c) => {
-    const [question, body, target, hint, explain] = ledger[c.id]
+    const [question, body, target, hint, explain, ratioHint] = ledger[c.id]
     const seq = body.split(' '),
       cut = seq.indexOf('/')
     seq.splice(cut, 1)
@@ -2371,6 +2371,14 @@ const chemistryHands = (() => {
         (diff === '电荷' ? '两侧净电荷分别为 ' : diff + ' 原子左右两侧分别有 ') + a + ' 和 ' + b + '。' + hint
       )
     }
+    // In particular (1, k, k, 1) → (1, k) balances for every k, but the
+    // stated Ba(OH)₂ and H₂SO₄ supply a fixed number of each ion.
+    if (ratioHint)
+      c.check(
+        '离子的来源',
+        ints.every((n, j) => n === Math.abs(target[j])),
+        ratioHint
+      )
     return {
       question,
       step: '配平与守恒',
@@ -2387,7 +2395,9 @@ const chemistryHands = (() => {
             map(symbols, (k, j) => equalBars(...lines[k], 180, 55 + 31 * j, k)),
           43 + 31 * symbols.length
         ),
-      caption: '初始给出的系数固定。每行按该行较大绝对值缩放，净电荷看正负号。绿色表示这一行相等。',
+      caption: ratioHint
+        ? '绿色表示这一行相等。全部变绿后，还要检查离子个数是否符合两种物质的组成。'
+        : '初始给出的系数固定。每行按该行较大绝对值缩放，净电荷看正负号。绿色表示这一行相等。',
       hint,
       explain,
     }

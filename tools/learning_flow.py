@@ -45,7 +45,7 @@ def run(browser):
     assert p.locator('#insight .class-term h3').first.inner_text()=='参考系'
     assert p.locator('#worked .class-steps li').count()==3
     assert p.locator('#tryIt .class-choice').count()==2
-    click('#tryIt [data-act^="checkStart:"]')
+    click('.reading-nav [data-act^="checkStart:"]')
     assert js("route==='quest' && args[1]==='6' && !db.history.length")
     go('quest/P01-2/1')
     assert js("route==='quest' && args[1]==='1' && !db.history.length")
@@ -81,6 +81,7 @@ def run(browser):
     initial = question()
     click('.quest-heading [aria-label="知识讲解"]')
     assert js("route==='lesson' && lessonPath(bySkill[args[0]]).label==='返回本题'")
+    click('.class-after > summary')
     click('.guide-at-lesson summary')
     p.locator('.guide-at-lesson button').first.click()
     assert js("route==='handbook'")
@@ -96,6 +97,12 @@ def run(browser):
     assert js("!flowRow().pad && !flowRow().help && !flowRow().excluded")
     correct()
     assert js("won(questions['P04-3_0']) && db.history.length===2")
+    assert p.locator('.quest-response button:visible').count()==1
+    click('.quest-tutor .kit-entry')
+    assert p.locator('#modal [data-journal="P04-3_0"]').is_visible()
+    click('#modal [data-act="retry:P04-3_0"]')
+    assert js("route==='quest' && args[2]==='1' && !flowRow().result && !flowRow().help")
+    assert js("won(questions['P04-3_0']) && db.history.length===2")
     no_errors()
     print('PASS first action, placement shortcut, search, scratch, exclusions and nested reading',flush=True)
     go('quest/P04-3/6/2')
@@ -104,6 +111,8 @@ def run(browser):
     assert '传送带' in p.inner_text('.quest-feedback')
     respond('adjust')
     p.fill('#questField','8/2')
+    assert not p.locator('.quest-revisit button').first.is_visible()
+    click('.quest-revisit summary')
     click('.quest-revisit button')
     click('.quest-heading [aria-label="知识讲解"]')
     p.reload()
@@ -318,6 +327,7 @@ def run(browser):
     go('lab/experiment/0')
     p.locator('.bench-next [data-act^="go:lesson/"]').first.click()
     assert p.inner_text('#readerBack').strip()=='返回实验'
+    click('.class-after > summary')
     p.locator('.guide-at-lesson summary').first.click()
     p.locator('.guide-at-lesson button').first.click()
     click('.study-return button')

@@ -71,6 +71,8 @@ handlers.studyKit = () => {
       ? currentRun().help[view.code] || currentRun().results[view.code]
       : view.from?.kind === 'quest' && (flowRow()?.result || flowRow()?.help)
   const coaching = view.from && !helped && view.from.kind !== 'lesson'
+  const reviewed =
+    view.from?.kind === 'quest' && view.from.stage === 6 && flowRow()?.result === 'correct' && !flowRow().help
   const mod = view.aid && handsModule(view.s)
   const model = mod
     ? `<button type="button" class="kit-option" data-act="hands:${view.s.id}">${icon('compass', 20)}
@@ -84,6 +86,7 @@ handlers.studyKit = () => {
     '题目工具',
     `<section class="kit-menu">
    <small>${esc(view.title)}</small>
+   ${reviewed ? `<div class="actions">${journalButton(view.code)}${btn(icon('repeat', 16) + '独立重做', 'retry:' + view.code, 'text')}</div>` : ''}
    ${aid}${model}
    <button type="button" class="kit-option" data-act="pinQuestion">${icon('layers', 20)}<span><b>${label}</b><small>${note}</small></span>${icon('right', 16)}</button>
    ${view.s.custom ? '' : `<div class="kit-report">${kitIssue(view.code)}<small>会在 GitHub 打开带题号和版本的草稿。提交后公开，请勿填写个人信息。</small></div>`}

@@ -171,5 +171,5 @@ function checkFooter(s, n, i, row) {
     return `<div class="quest-response">${action(level === 2 ? '验证第二题' : '验证基础判断', next)}${!won(s.qs[i]) ? btn('先补这一步', tripWhere(s, i ? 5 : 3, 0), 'text') : ''}</div>`
   }
   const fix = level ? '跟做模型变式' : '回看基础判断'
-  return `<div class="quest-response">${action(fix, tripWhere(s, level ? 5 : 3, 0))}${btn('独立重做' + (level ? '变式' : '基础题'), next, 'text')}</div>`
+  return `<div class="quest-response">${action('独立重做' + (level ? '变式' : '基础题'), next)}${btn(fix, tripWhere(s, level ? 5 : 3, 0), 'text')}</div>`
 }

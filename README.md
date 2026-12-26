@@ -11,7 +11,9 @@
 - **物理**　[参考系与位移](https://kvx07.github.io/LiHuaGo/#/lesson/P01-1)从列车上的背包讲起。换到跑道图，比较走半圈和走一圈，看看位移箭头与实际走过的路有什么不同。
 - **化学**　[电离与离子方程式](https://kvx07.github.io/LiHuaGo/#/lesson/C01-2)先分清电离和溶解，再看两种溶液混合。找出始终没变的粒子，就知道离子方程式里哪些项可以消去。
 
-物理 81 课、化学 80 课都有基础讲解、图解、板书、一道分步例题和一道随堂题。例题能写草稿，随堂题不计分。答错可以回看步骤再试，答对后到「练习」继续。已学过的课可直接练习，或用两题验证。实验室和知识手册在「课程」，错题本在「复习」。
+物理 81 课、化学 80 课都有基础讲解、图解、板书和分步例题。「试一试」不计分。答错时可以回到相关概念，再试一次。答对后点「练习 4 题」，用新情境检验自己会不会做。学过的内容也可以直接用两题验证。
+
+做完练习，按页面提示学下一课或接着完成已有任务。想多练可以选「真题挑战」，两道改编题和原题分开记录。例题草稿保留在原处，配套实验和知识手册收在「本课资料与拓展」里。错题本在「复习」。
 
 ## 海岛探索
 
@@ -97,6 +99,8 @@ node tools/validate.mjs
 python3 tools/harbor.py
 python3 tools/learning_flow.py
 python3 tools/classroom.py
+python3 tools/phone_lessons.py
+python3 tools/lesson_exits.py
 python3 tools/ability.py
 python3 tools/lesson_inventory.py --check
 python3 tools/study_tools.py

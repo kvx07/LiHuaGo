@@ -628,6 +628,14 @@ function sheetQuestion(focus = false) {
 }
 function showSheet(r) {
   liveSheet = { r, id: r.id, timer: null, start: 0 }
+  if (r.keys.length === 1 && history.state?.sourceOpen === r.keys[0] && r.id === 'one-' + r.keys[0]) {
+    const item = pastItems[r.keys[0]]
+    if (chemistrySource(item)) liveSheet.photos = true
+    else if (studentBooklet(item)) liveSheet.online = true
+    // A later reload should not make a new external request.
+    const { sourceOpen, ...rest } = history.state
+    history.replaceState(rest, '')
+  }
   $('app').innerHTML =
     sheetHead(r) +
     withdrawnNotes(r) +

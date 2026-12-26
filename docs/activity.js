@@ -143,8 +143,20 @@ function activeStudy() {
   for (const [id, row] of Object.entries(db.scratch)) {
     const s = bySkill[id]
     if (!row.touched || !row.reading || !s || s.sub !== sub) continue
+    // A fully revealed derivation is a reading preference, not homework.
+    // Keep its position for the next visit, including for older saves.
+    if (row.reading === 'insight' && row.step === notes[id]?.steps.length) continue
+    // A student may go straight from the open example editor into a set.
+    // Keep the draft and its cursor in the lesson, but let subsequent work
+    // on the same topic take precedence. A newer draft still resumes.
+    if (
+      (row.reading === 'worked' || row.reading === 'insight') &&
+      tripSaved(s)?.visited >= row.touched &&
+      (complete(s) || placementReady(s) || flowResume(s))
+    )
+      continue
     if (row.reading === 'class') {
-      if (complete(s) || flowResume(s) || currentRun() || dayPlan()) continue
+      if (complete(s) || placementReady(s) || flowResume(s) || currentRun() || dayPlan()) continue
       const exercise = row.page === 'practice'
       const revisit = row.page === 'revisit'
       offer(
@@ -256,11 +268,21 @@ function activeStudy() {
       key = place === 7 ? voyage.paper?.key : undefined
     const record = tripTask(s, place, voyage.spot, key)
     const pending = flowResume(s)
-    if (!pending && (cleared.length === 7 || (complete(s) && voyage.passedPaper))) continue
-    // An accidental look at a map should not replace an existing study plan.
     const check = placementStatus(s)
+    // Count work left in the set actually started. A suggested challenge
+    // or an optional island visit is never a new unfinished assignment.
+    const openPaper =
+      (place === 7 || (place === 6 && (complete(s) || placementReady(s)))) &&
+      voyage.paper?.started &&
+      !paperDone(s, voyage.paper.key)
+    if (!pending && !openPaper) {
+      if (place === 7 && (voyage.passedPaper || complete(s) || placementReady(s))) continue
+      if (place === 6 && (complete(s) || (check?.passed && !exerciseGap(s)))) continue
+      if (cleared.length === 7 || (complete(s) && voyage.passedPaper)) continue
+    }
+    // An accidental look at a map should not replace an existing study plan.
     if (!pending && !cleared.length && !voyage.controls && !record?.tries && !check) continue
-    const n = pending?.stage || tripNext(s)
+    const n = pending?.stage || (openPaper ? 7 : tripNext(s))
     offer(
       s.code,
       n === 6 ? (check && !check.passed ? '两题验证' : '独立训练') : n === 7 ? '真题挑战' : '海岛探索',
@@ -276,22 +298,34 @@ function activeStudy() {
             check.flags.filter((f) => f === 1).length +
             ' / 2 题，接着做' +
             (check.target ? '模型变式。' : '基础判断。')
-          : n === 7 && check?.passed && !voyage.passedPaper
-            ? '两题独立通过，换道真题检验思路。'
-            : n === 6
-              ? '已独立完成 ' +
-                done(s) +
-                ' / ' +
-                s.qs.length +
-                ' 题，接着练「' +
-                partName(s.qs.find((q) => !won(q)) || s.transfer || s.qs[0]) +
-                '」。'
-              : n === 7
-                ? '试着把这一课的方法用到真题中。'
-                : mission.title + ' · ' + tripSteps[n] + '，已完成 ' + cleared.length + ' / 7 步。',
+          : openPaper
+            ? paperPart(s, voyage.paper.key) === 1
+              ? '第一道改编题已通过，接着做第二题。'
+              : '回到上次的真题材料，继续做第一道改编题。'
+            : n === 7 && check?.passed && !voyage.passedPaper
+              ? '两题独立通过，换道真题检验思路。'
+              : n === 6
+                ? '已独立完成 ' +
+                  done(s) +
+                  ' / ' +
+                  s.qs.length +
+                  ' 题，接着练「' +
+                  partName(s.qs.find((q) => !won(q)) || s.transfer || s.qs[0]) +
+                  '」。'
+                : n === 7
+                  ? '试着把这一课的方法用到真题中。'
+                  : mission.title + ' · ' + tripSteps[n] + '，已完成 ' + cleared.length + ' / 7 步。',
       'go:' + (pending ? flowTaskPath(pending) : tripRoute(s, n)),
       voyage.visited,
-      pending ? '回到本题' : n === 6 ? '继续练习' : n === 7 ? '真题挑战' : '继续学习',
+      pending
+        ? '回到本题'
+        : openPaper
+          ? '继续挑战'
+          : n === 6
+            ? '继续练习'
+            : n === 7
+              ? '真题挑战'
+              : '继续学习',
       topics.has(id)
     )
     tasks.at(-1).voyage = id

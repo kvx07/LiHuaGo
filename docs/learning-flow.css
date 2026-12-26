@@ -126,6 +126,34 @@
   font-size: 13px;
 }
 .quest-revisit,
+.quest-reflect {
+  border-top: 1px solid var(--line);
+  margin-top: 12px;
+  font-size: 14px;
+}
+.quest-reflect .reason {
+  margin-top: 0;
+}
+.quest-reflect .reason p {
+  display: none;
+}
+.quest-reflect + .quest-revisit {
+  margin-top: 0;
+}
+:is(.quest-revisit, .quest-reflect) > summary {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--accent);
+  min-height: 46px;
+  list-style: none;
+}
+:is(.quest-revisit, .quest-reflect) > summary svg:last-child {
+  margin-left: auto;
+}
+:is(.quest-revisit, .quest-reflect)[open] > summary svg:last-child {
+  transform: rotate(180deg);
+}
 .first-move {
   border-top: 1px solid var(--line);
   padding-top: 14px;
@@ -187,6 +215,18 @@
 }
 .earned-now > :first-child {
   flex: none;
+}
+.earned-now.brief {
+  padding: 0;
+  border: 0;
+  background: none;
+  gap: 8px;
+  font-size: 14px;
+}
+.earned-now.brief > div {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 12px;
 }
 .earned-now small {
   display: block;

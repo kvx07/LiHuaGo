@@ -76,6 +76,7 @@ HELPERS=r"""() => {
    const m=changes[id],body=select('#probeBody')
    need(body&&ss()===id[0],'skill')
    need(!select('.change-response'),'answer shown too early')
+   click('.class-after > summary')
    if(!full)click('[data-act="readPart:trial"]')
    if(full){
      click('[data-act="flipStudy:'+id+'"]')

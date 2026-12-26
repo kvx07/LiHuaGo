@@ -1,56 +1,61 @@
 'use strict'
-function hero(s, tip, tasks) {
-  const sub = ss()
-  const plan = dayPlan()
-  const scheduled = plan?.next
-  // A real draft still comes first. A speculative "try the next stage"
-  // from a just-completed task should not replace today's remaining work.
+// The classroom exit and the desk must agree on the very next tap.
+function deskOffer(tip, tasks, plan) {
+  const s = tip.s
   const run = tasks.find(
     (a) =>
       a.within &&
       !(plan && a.voyage && !a.draft && plan.rows.some((step) => step.s.id === a.voyage && step.done))
   )
-  if (run) {
-    const heading = run.name.length > 18 ? run.name.slice(0, 17) + '…' : run.name
-    return heroPanel(
-      heading,
-      run.desc,
-      action(run.button, run.act) +
-        (plan ? planLink() : btn(icon('list') + '全部记录', 'go:log/' + sub, 'text'))
-    )
+  if (run)
+    return {
+      name: run.name.length > 18 ? run.name.slice(0, 17) + '…' : run.name,
+      desc: run.desc,
+      label: run.button,
+      act: run.act,
+      resume: true,
+    }
+  if (plan) {
+    const next = plan.next
+    return next
+      ? { name: next.s.name, desc: sessionReason(next), label: sessionAction(next), act: next.act }
+      : {
+          name: '本次安排已完成',
+          desc: '下次合上笔记，试着说出「' + plan.rows.at(-1).s.name + '」的解题依据。',
+          label: '查看复习',
+          act: 'go:review',
+        }
   }
-  if (scheduled)
-    return heroPanel(
-      scheduled.s.name,
-      sessionReason(scheduled),
-      action(sessionAction(scheduled), scheduled.act) + planLink()
-    )
-  if (plan)
-    return heroPanel(
-      '本次安排已完成',
-      '下次合上笔记，试着说出「' + plan.rows.at(-1).s.name + '」的解题依据。',
-      action('查看复习', 'go:review') + planLink()
-    )
   if (tip.tier >= 20)
-    return heroPanel(
-      '这一程已通过',
-      '当前范围的分阶练习已全部独立完成。可以回顾旧题，或扩大范围。',
-      action('查看复习', 'go:review') + btn(icon('settings') + '调整范围', 'range', 'text')
-    )
-  const fresh = !db.traveler.arrived && !hasStudied() && !db.scope[sub]
+    return {
+      name: '这一程已通过',
+      desc: '当前范围的分阶练习已全部独立完成。可以回顾旧题，或扩大范围。',
+      label: '查看复习',
+      act: 'go:review',
+    }
   const step = nextStudy(tip)
-  return heroPanel(
-    s.name,
-    step.act === 'go:lesson/' + s.id ? notes[s.id]?.classroom?.headline || s.lead : tip.detail,
-    action(step.label, step.act) +
-      (studyBudget()
-        ? planLink()
-        : fresh
-          ? btn(icon('target') + '入岛诊断', 'diag', 'text')
-          : step.act === 'go:lesson/' + s.id
-            ? ''
-            : btn(icon('book') + '看讲解', 'go:lesson/' + s.id, 'text'))
-  )
+  const lecture = step.act === 'go:lesson/' + s.id
+  return {
+    name: s.name,
+    desc: lecture ? notes[s.id]?.classroom?.headline || s.lead : tip.detail,
+    ...step,
+    lecture,
+  }
+}
+function hero(s, tip, tasks) {
+  const sub = ss()
+  const plan = dayPlan()
+  const step = deskOffer(tip, tasks, plan)
+  const fresh = !db.traveler.arrived && !hasStudied() && !db.scope[sub]
+  const secondary = () => {
+    if (plan) return planLink()
+    if (step.resume) return btn(icon('list') + '全部记录', 'go:log/' + sub, 'text')
+    if (tip.tier >= 20) return btn(icon('settings') + '调整范围', 'range', 'text')
+    if (studyBudget()) return planLink()
+    if (fresh) return btn(icon('target') + '入岛诊断', 'diag', 'text')
+    return step.lecture ? '' : btn(icon('book') + '看讲解', 'go:lesson/' + s.id, 'text')
+  }
+  return heroPanel(step.name, step.desc, action(step.label, step.act) + secondary())
 }
 function heroPanel(heading, desc, buttons) {
   return (

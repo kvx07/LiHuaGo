@@ -3388,16 +3388,49 @@ handlers.applyBackup = async (el) => {
     return holder
   }
 
-  // Most inline formulas fit naturally. A long one on a narrow phone would
-  // widen the page because KaTeX cannot break inside a formula, so let only
-  // those formulas scroll horizontally inside the available text column.
+  // Expose only safe boundaries in the visual layer. KaTeX already divides
+  // arithmetic into bases. mhchem instead groups a whole equation into one
+  // base, so keep each ion, including its subscripts and charge, together.
+  function wrapEquation(holder) {
+    if (!holder.closest('.quest-tutor, .class-layout, .class-example, .class-try')) return false
+    const html = holder.querySelector('.katex-html')
+    if (!html) return false
+    if (html.children.length === 1 && holder.dataset.tex.startsWith('\\ce{')) {
+      const base = html.firstElementChild
+      const body = base.lastElementChild
+      if (!body?.matches('.mord') || base.children.length !== 2) return false
+      const children = Array.from(body.children)
+      const breaks = children.filter(
+        (el) => el.classList.contains('x-arrow') || (el.classList.contains('mbin') && el.textContent === '+')
+      )
+      if (!breaks.length) return false
+      const strut = base.firstElementChild
+      let line = body
+      for (const token of children) {
+        if (breaks.includes(token)) {
+          const part = base.cloneNode(false)
+          line = body.cloneNode(false)
+          part.append(strut.cloneNode(true), line)
+          html.append(part)
+        }
+        if (line !== body) line.append(token)
+      }
+    }
+    if (html.children.length < 2) return false
+    holder.classList.add('math-wrap')
+    return true
+  }
+
+  // Use normal-sized wrapped lines before resorting to shrink-to-fit or
+  // horizontal scrolling for an indivisible expression.
   function fitHolders(holders, reset = false) {
     const marks = []
     const scales = []
+    const wrapped = []
     if (reset) {
       for (const holder of holders) {
         if (!holder.classList.contains('math-inline')) continue
-        holder.classList.remove('math-scroll')
+        holder.classList.remove('math-scroll', 'math-wrap')
         holder.style.fontSize = ''
       }
     }
@@ -3417,6 +3450,14 @@ handlers.applyBackup = async (el) => {
       const width = holder.getBoundingClientRect().width
       if (width <= available + 1) continue
       const ratio = (available - 2) / width
+      if (ratio < 0.91 && wrapEquation(holder)) wrapped.push([holder, available])
+      else if (ratio >= 0.72) scales.push([holder, ratio, available])
+      else marks.push(holder)
+    }
+    for (const [holder, available] of wrapped) {
+      const width = holder.getBoundingClientRect().width
+      if (width <= available + 1) continue
+      const ratio = (available - 2) / width
       if (ratio >= 0.72) scales.push([holder, ratio, available])
       else marks.push(holder)
     }
@@ -3425,9 +3466,13 @@ handlers.applyBackup = async (el) => {
     // font-size change alone cannot guarantee a fit on narrow screens.
     // Measure only the scaled formulas, in a separate read pass.
     for (const [holder, , available] of scales) {
-      if (holder.getBoundingClientRect().width > available + 1) marks.push(holder)
+      if (Math.max(holder.scrollWidth, holder.getBoundingClientRect().width) > available + 1)
+        marks.push(holder)
     }
-    for (const holder of marks) holder.classList.add('math-scroll')
+    for (const holder of marks) {
+      holder.classList.remove('math-wrap')
+      holder.classList.add('math-scroll')
+    }
   }
 
   function flushFit() {

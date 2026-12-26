@@ -85,6 +85,8 @@ BATCH = r"""([a,b])=>{
       islandMath.typeset($('insight'))
       islandMath.fit()
       check(widths(),'lesson width')
+      one('.class-after > summary').click()
+      check($('unmask').getClientRects().length,'self-test access')
       click('flipStudy:'+id)
       const f=$('recallWrite')
       f.value='先列式再检查条件'
