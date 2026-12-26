@@ -154,6 +154,34 @@
   font-size: 1.06rem;
   font-weight: 500;
 }
+.former-draft {
+  margin: 12px 0 6px;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  font-size: 0.95rem;
+}
+.former-draft > summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  color: var(--accent);
+  font-weight: 600;
+}
+.former-draft > summary svg:last-child {
+  margin-left: auto;
+}
+.former-draft p {
+  margin: 0 0 8px;
+}
+.former-draft blockquote {
+  margin: 0 0 13px;
+  padding-left: 12px;
+  border-left: 2px solid var(--accent);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
 .class-example .attempt-steps {
   margin: 3px 0 16px;
 }

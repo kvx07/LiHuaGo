@@ -94,6 +94,30 @@ CHECK = r"""ids => {
     }
     need(one('#tryIt .primary')?.dataset.act==='learn:'+id,'practice link')
     need(!one('.katex-error,.math-error') && !islandMath.errors.length,'math rendering')
+    // Upgrade a save that predates example revisions. Original work stays
+    // editable for unchanged problems and is kept separate on a new one.
+    if(innerWidth===320){
+      const previous='<b>先画图</b> $x$ '+id, current='先列已知条件 '+id
+      db.scratch[id]={working:previous,reading:'worked',touched:Date.now()}
+      jump('lesson/'+id+'/worked',true)
+      islandMath.typeset($('preview'))
+      const legacy=one('.former-draft')
+      const changed=!!n.previousExample
+      need(!!legacy===changed && $('working').value===(changed?'':previous),'draft against wrong question')
+      if(changed){
+        need(legacy.open && source(one('.former-draft p')).includes(n.previousExample),'old example missing')
+        const old=one('.former-draft blockquote')
+        need(old.textContent===previous && !old.childElementCount,'user text changed')
+        need(document.documentElement.scrollWidth<=innerWidth+1,'previous prompt overflow')
+      }
+      one('.attempt-steps').open=true
+      $('working').value=current
+      $('working').dispatchEvent(new Event('input',{bubbles:true}))
+      render(false)
+      need($('working').value===current && visible($('working')) && validScratch(db.scratch),'new working lost')
+      if(changed)need(one('.former-draft blockquote')?.textContent===previous,'prior work replaced')
+      need(noGrade(),'upgrading a draft awarded credit')
+    }
   }
   return issues
 }"""

@@ -255,10 +255,20 @@ function classNotes(s, n) {
 }
 
 function workedExample(s, n) {
+  const draft = db.scratch[s.id]
+  const previous =
+    n.previousExample && draft?.working
+      ? `<details class="former-draft" ${draft.reading === 'worked' && !draft.classWorking ? 'open' : ''}>
+        <summary>${icon('note', 16)}先前保存的草稿${icon('down', 15)}</summary>
+        <p><b>上版例题</b>　${esc(n.previousExample)}</p>
+        <blockquote data-tex-skip>${esc(draft.working)}</blockquote>
+      </details>`
+      : ''
   return `<article class="surface class-example" id="worked" tabindex="-1">
     <h2>${pixelArt('pencil', 27)}例题讲解</h2>
     <p class="class-stem">${esc(n.example)}</p>
-    <details class="attempt-steps"><summary>${icon('pen', 15)}先写下思路${icon('down', 15)}</summary>
+    ${previous}
+    <details class="attempt-steps"><summary>${icon('pen', 15)}${previous ? '写本题的思路' : '先写下思路'}${icon('down', 15)}</summary>
       <label><span class="muted">从哪条条件入手？写好后，再对照下面的解题步骤。</span>
         <textarea id="working" maxlength="600" rows="2" placeholder="草稿自动保存在本机"></textarea></label>
       <div class="save-draft">${btn(icon('note', 15) + '存入笔记', 'keepExample:' + s.id, 'text')}

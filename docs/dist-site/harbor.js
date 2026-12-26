@@ -16767,6 +16767,11 @@ handlers.hands = (id) => {
     )
   }
 }
+// Old saves used a lesson ID alone. Keep that text with its original
+// question if the lesson now demonstrates a different problem.
+function scratchField(id, key) {
+  return key === 'working' && notes[id]?.previousExample ? 'classWorking' : key
+}
 function validScratch(entries) {
   const map = (x) => !!x && typeof x === 'object' && !Array.isArray(x)
   return (
@@ -16780,11 +16785,15 @@ function validScratch(entries) {
             ? v.touched === undefined
             : typeof v.reading === 'string' &&
               v.touched !== undefined &&
-              !!v[{ insight: 'step', worked: 'working', recall: 'recallWrite', class: 'page' }[v.reading]]) &&
+              (v.reading === 'worked'
+                ? !!(v.working || v.classWorking)
+                : !!v[{ insight: 'step', recall: 'recallWrite', class: 'page' }[v.reading]])) &&
           Object.entries(v).every(([k, x]) => {
             if (k === 'touched') return validCursorTime(x)
             if (k === 'reading') return ['insight', 'worked', 'recall', 'class'].includes(x)
             if (k === 'classDay') return Number.isSafeInteger(x) && x >= 0
+            if (k === 'classWorking')
+              return !!notes[id]?.previousExample && typeof x === 'string' && x.length <= 600
             if (k === 'page') return ['worked', 'tryIt', 'revisit', 'practice'].includes(x)
             if (k === 'step') return Number.isInteger(x) && x > 0 && x <= notes[id].steps.length
             if (k === 'view') return Number.isInteger(x) && x >= 0 && x < fieldFigures[id].views.length
@@ -16819,8 +16828,9 @@ function rememberClass(s, page) {
 }
 function readDraft(s, k, x) {
   const data = (db.scratch[s.id] ??= {})
-  if (x) data[k] = x
-  else delete data[k]
+  const field = scratchField(s.id, k)
+  if (x) data[field] = x
+  else delete data[field]
   if (k !== 'view') {
     const reading = { working: 'worked', recallWrite: 'recall', step: 'insight' }[k]
     if (x && !flowOrigin()) {
@@ -16839,7 +16849,8 @@ function readDraft(s, k, x) {
 }
 function lessonScratch(s) {
   const pad = document.querySelector('.attempt-steps')
-  pad.open = db.scratch[s.id]?.reading === 'worked'
+  const row = db.scratch[s.id]
+  pad.open = row?.reading === 'worked' && !!row[scratchField(s.id, 'working')]
   pad.addEventListener('toggle', (e) => {
     if (e.target.isConnected && !e.target.open && !flowOrigin() && db.scratch[s.id]?.reading === 'worked') {
       delete db.scratch[s.id].reading
@@ -16865,7 +16876,7 @@ function lessonScratch(s) {
     const el = $(id)
     if (!el) continue
     el.maxLength = id === 'working' ? 600 : 1200
-    el.value = db.scratch[s.id]?.[id] || ''
+    el.value = row?.[scratchField(s.id, id)] || ''
     el.addEventListener('input', () => readDraft(s, id, el.value))
   }
 }

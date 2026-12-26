@@ -458,7 +458,10 @@ function teach(id, question, steps, example, solution, recall, check) {
 function chalkLesson(id, headline, scene, figureAfter, concepts, board, steps, quiz, replacement) {
   const note = notes[id]
   if (!note || note.classroom) throw Error('课堂讲解编号重复或不存在 ' + id)
-  if (replacement) [note.example, note.solution] = replacement
+  if (replacement) {
+    if (note.example !== replacement[0]) note.previousExample = note.example
+    ;[note.example, note.solution] = replacement
+  }
   note.classroom = { headline, scene, figureAfter, concepts, board, steps, quiz }
 }
 function paper(sub, year, region, url, source, rows) {
