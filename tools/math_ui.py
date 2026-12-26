@@ -9,7 +9,31 @@ from playwright.sync_api import sync_playwright
 from exercise_all import BASE, local
 
 
+def touch_rubric(browser, url):
+    # The superscript in the third criterion used to steal taps from the
+    # second. Tap the text area of each row, not the little checkbox itself.
+    ctx = browser.new_context(viewport={"width": 360, "height": 710},
+                              is_mobile=True, has_touch=True, device_scale_factor=2)
+    page = ctx.new_page()
+    if url == BASE:
+        page.route(BASE + "**", local)
+    page.goto(url + "#/quest/C13-1/6/4", timeout=60000)
+    page.fill("#questField", "X³⁺ 有 23 个电子，中性原子有 26 个电子。")
+    page.locator('[data-quest="answer"]').tap()
+    rows = page.locator(".quest-rubric label")
+    rows.last.locator(".katex").first.wait_for()
+    page.evaluate("document.fonts.ready")
+    assert rows.count() == 3
+    for i in range(3):
+        row = rows.nth(i)
+        row.tap(timeout=4000)
+        checked = rows.locator("input").evaluate_all("nodes=>nodes.map(el=>el.checked)")
+        assert checked == [n <= i for n in range(3)], (i, checked)
+    ctx.close()
+
+
 def run(browser, url):
+    touch_rubric(browser, url)
     ctx = browser.new_context(viewport={"width": 1440, "height": 950}, reduced_motion="reduce")
     page = ctx.new_page()
     page.set_default_timeout(10000)

@@ -329,6 +329,10 @@
   margin-top: 10px;
   min-height: 42px;
 }
+/* When reviewing this example the return button already leads to the quiz. */
+.class-example.class-focus #classModel .class-line {
+  display: none;
+}
 #classReply svg {
   margin-right: 6px;
 }

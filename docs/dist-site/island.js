@@ -11415,7 +11415,10 @@ handlers.classPick = (id, right, el) => {
   }
   rememberClass(bySkill[id], ok ? 'practice' : 'revisit')
   const end = ok ? reply.nextElementSibling : reply
-  if (end.getBoundingClientRect().bottom > innerHeight - 12) reply.scrollIntoView({ block: 'center' })
+  // Keep the question in view. Centering the explanation hides the first
+  // lines under the sticky index on short screens.
+  const overflow = end.getBoundingClientRect().bottom + 20 - innerHeight
+  if (overflow > 0) window.scrollBy(0, Math.ceil(overflow))
 }
 
 function afterClass(s, n) {

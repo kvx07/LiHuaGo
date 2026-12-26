@@ -88,9 +88,11 @@ CHECK = r"""ids => {
         const linked=c.quiz[4]==='板书'?one('.class-board'):c.quiz[4]==='例题'?$('worked'):
           all('.class-term').find(t=>source(t.querySelector('h3'))===c.quiz[4])
         need(visible(pin) && pin===linked && pin.contains($('backToQuiz')),'wrong review target')
+        need(!Array.from(pin.querySelectorAll('.class-forward')).some(visible),'duplicate return from review')
         need(document.documentElement.scrollWidth<=innerWidth+1,'reminder width')
         $('backToQuiz').click()
         need(!one('.class-focus') && !$('backToQuiz') && db.scratch[id]?.page==='tryIt','release focus')
+        need(visible(one('#worked .class-forward')),'normal example link not restored')
         need(!one('#classReply p') && all('.class-choice').every(b=>!b.disabled && b.getAttribute('aria-pressed')==='false'),'retry')
       }
     }
@@ -239,6 +241,22 @@ def journey(p):
     tap('.reading-nav .launch')
     assert js("route==='quest' && args[1]==='2'")
     assert js('validScratch(db.scratch) && !islandMath.errors.length && !Object.keys(db.memory).length')
+
+    # On a short screen the explanation used to scroll the question
+    # behind the sticky index, even when all three would fit together.
+    p.set_viewport_size({'width': 320, 'height': 620})
+    js("jump('lesson/P31-2',true)")
+    tap('#worked .class-forward')
+    tap('.class-choice[data-act$=":0"]')
+    tap('#classReply .primary')
+    assert not p.locator('#worked .class-forward:visible').count()
+    tap('#backToQuiz')
+    tap('.class-choice[data-act$=":1"]')
+    p.wait_for_function("""() => {
+      const box = s => document.querySelector(s).getBoundingClientRect()
+      return box('#classPrompt').top >= box('.reading-nav').bottom &&
+        box('.class-proceed .primary').bottom <= innerHeight
+    }""")
 
 
 def main():

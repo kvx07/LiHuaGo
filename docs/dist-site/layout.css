@@ -14787,6 +14787,11 @@ dialog.big-picture[open] {
 .math-inline .katex {
   font-size: 1.08em;
 }
+/* KaTeX positions superscripts with invisible boxes that may reach into
+   another row. Keep taps on the control that actually contains the point. */
+:is(label, button) .katex-html {
+  pointer-events: none;
+}
 /* Keep the last line inline so a Chinese full stop stays with the formula.
    KaTeX bases remain indivisible, including their subscripts and charges. */
 .math-inline.math-wrap {
@@ -24266,6 +24271,10 @@ button.ability-row:hover span,
 #backToQuiz {
   margin-top: 10px;
   min-height: 42px;
+}
+/* When reviewing this example the return button already leads to the quiz. */
+.class-example.class-focus #classModel .class-line {
+  display: none;
 }
 #classReply svg {
   margin-right: 6px;
