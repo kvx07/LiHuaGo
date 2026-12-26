@@ -2,7 +2,7 @@
 // __PRECACHE__ contains only same-origin static assets. Progress and file imports
 // never enter Cache Storage. Install succeeds after the whole release verifies.
 const source = {
-  "version": "52506b55fe1cb82c",
+  "version": "891c8df2d433d34b",
   "files": {
     "dist-site/paper-organic.js?v=093d8b86a1bd6b": "sha256-CT2LhqG9a3RWURrVavvRonXS9znnnQFJTf/jtsSZTU8=",
     "dist-site/paper-reactions.js?v=7c9dfab5ce5026": "sha256-fJ36tc5QJqPXAMgs0QJ9cZ0YYXTYeyh6kDE+S1J78OE=",
@@ -21,7 +21,7 @@ const source = {
     "dist-site/sources.js?v=7caf3c9eaffae3": "sha256-fK88nq/644XTZfKKjvc3yNMal5759L6IdWaw+1ueWSw=",
     "dist-site/challenges.js?v=d4bb5a694a7e5f": "sha256-1LtaaUp+X5YXUm1cTR7C/xsDV3XXPFwf4b2tPc4o4Pk=",
     "dist-site/instruments.js?v=9b2e7cbca4f8af": "sha256-my58vKT4r8KWRKzu4GGgVTYsN8c7shdMQ/mB2NnuLig=",
-    "dist-site/island.js?v=4be1b413b43448": "sha256-S+G0E7Q0SBjE1ptmtyJy9RDqZmWZgK0nWlL/pN/6TXE=",
+    "dist-site/island.js?v=264d1ebd56f2da": "sha256-Jk0evVby2lRwA3+MGoGT9XJWFvkZQsIZwWsyG+hKCmI=",
     "dist-site/laboratory.js?v=b64ef7a50cad5d": "sha256-tk73pQytXdzPNgGkpyjv47sB1jfA+kidV+9RxG8TWwA=",
     "dist-site/challenge-art.js?v=a71ed1d8d05b8a": "sha256-px7R2NBbimiOs16XoOY0BIy4alQIINSdpOa9/O7nOGE=",
     "dist-site/exercise-art.js?v=e3214495dac7a1": "sha256-4yFEldrHodxeYjMruK/y94p/POBjXOew7atgLOo4lqE=",
@@ -31,7 +31,7 @@ const source = {
     "dist-site/learning.js?v=a65c9ffa39f22d": "sha256-plyf+jnyLVincc9aOIX4lo2B3hwXfzS8geTcQsAaZ0I=",
     "dist-site/harbor.js?v=3c5fa71d9f03fa": "sha256-PF+nHZ8D+hDyVb5r/83j7okEmnRE/lKMONRqY1NcnOo=",
     "dist-site/workshops.js?v=ebe8a9f6508080": "sha256-6+ip9lCAgOYAZYSNPkOBVQ5ZivhoYzjcDGOUm+1U4S0=",
-    "dist-site/layout.css?v=abac2f9f803b46": "sha256-q6wvn4A7RpCyU2+CVjLWxRn7w2gFLfDvUpK+Bx/1EPQ=",
+    "dist-site/layout.css?v=65d9de27bbe207": "sha256-ZdneJ7viBypXtHRXPFbTXgxTm6U2ecD0hpAqkcrO9oc=",
     "dist-site/lighthouse-192.png": "sha256-V90lsXUT2ob37zb8E1GxieljETRLPxWtEInzXEzPWhQ=",
     "dist-site/lighthouse-512.png": "sha256-MUZHRQLliyeP+8XOhRTfWIL5CRy2LqpMRxM7EwVPnXM=",
     "mark.svg": "sha256-P5jZO/R1bahsFJmhD9BvkfsxhAvnQsEVfnLWVNx1PhA=",
@@ -82,7 +82,7 @@ const source = {
     "vendor/katex/katex.min.css": "sha256-AlDsZJcd6Vi4jgzjLxwq7fjpvCbIjRalWV6cuAw7b7E=",
     "vendor/katex/katex.min.js": "sha256-+hQEmLjPyDAsvl58sb28H5Urw4s/oljt4J5z7b+adLw=",
     "vendor/katex/mhchem.min.js": "sha256-qvIBRcC47NRQzPbrDOvs4vd9jmoCww0pHyjBFntXst8=",
-    "./": "sha256-xDV4c6thnKDtQ+RCU65ZGJqlGB1lFQ4yEx2EBhGGaAA="
+    "./": "sha256-XGEiW5UPEMV+SBa6K5KB1/eCoQ4ZbUkxcyJoNs5P9Q4="
   }
 }
 const root = self.registration.scope

@@ -15,7 +15,11 @@ def check(browser,url):
         req=route.request
         assert 'referer' not in req.headers
         requests.append(req.url)
-        if '__q3.webp' in req.url:
+        # Question 2 recovers automatically. Question 3 needs a manual retry.
+        # Close question 6 before a delayed request can start.
+        if (('__q2.webp' in req.url and requests.count(req.url)==1) or
+                ('__q3.webp' in req.url and requests.count(req.url)<=2) or
+                '__q6.webp' in req.url):
             route.fulfill(status=503,body='Unavailable')
             return
         height=400 if '__q4.webp' in req.url else 420
@@ -46,6 +50,7 @@ def check(browser,url):
     assert len(requests)==count
     click('#readHere')
     pg.wait_for_selector('#examImages .photo-loaded')
+    assert requests[-1].endswith('__q2.webp') and requests.count(requests[-1])==2
     for w,h in ((320,550),(375,720),(768,950),(844,390),(1000,780),(1180,850)):
         pg.set_viewport_size({'width':w,'height':h})
         click('#growPhoto')
@@ -60,7 +65,24 @@ def check(browser,url):
         act('close')
     act('sheetGo:2')
     pg.wait_for_selector('.photo-error')
+    failed=requests[-1]
+    assert failed.endswith('__q3.webp') and requests.count(failed)==2
     assert js("document.querySelector('.photo-error a').href===chemistrySource(readingOriginal?.item||pastItems[liveSheet.r.keys[2]]).full")
+    click('#sheetBubbles button')
+    answer=js('liveSheet.r.answers[2]')
+    assert answer
+    click('#growPhoto')
+    click('#readerPhoto .photo-retry')
+    pg.wait_for_selector('#readerPhoto .photo-loaded')
+    act('close')
+    assert requests.count(failed)==3 and js('liveSheet.r.answers[2]')==answer
+    assert pg.locator('#examImages .photo-loaded').is_visible()
+    with pg.expect_response(lambda response: response.url.endswith('__q6.webp') and response.status==503):
+        act('sheetGo:5')
+    cancelled=requests[-1]
+    click('#cutPhoto')
+    pg.wait_for_timeout(1200)
+    assert requests.count(cancelled)==1 and not pg.locator('#examImages').count()
     go('sheet/C/one-C2026-福建-2')
     click('#readHere')
     pg.wait_for_selector('#examImages .photo-loaded:nth-child(2)')
@@ -148,7 +170,7 @@ def check(browser,url):
         click('#unloadPaper')
         assert js("!$('localViewer') && !liveSheet.pdf")
     assert not errors,errors
-    print('PASS opt-in images, context, zoom, in-picture answer, unavailable server, one-time handoff, local PDF paging.')
+    print('PASS opt-in images, context, zoom, answer-safe retry, cancellation, one-time handoff, local PDF paging.')
     pg.close()
 
 if __name__=='__main__':

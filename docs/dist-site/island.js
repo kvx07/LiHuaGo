@@ -9844,18 +9844,31 @@ function setupPaperReader(item) {
     const image = (src, caption, fallback = chem.full, bounds = null) => {
       const box = document.createElement('div'),
         img = new Image()
-      box.className = 'loading-source'
-      box.textContent = '正在读取' + caption + '…'
+      let retried = false
       $('examImages').append(box)
+      // Retry only the failed picture, never the other half of a shared stem
+      // or a page the student has already closed. Keep the answer sheet intact.
+      const mirror = () => {
+        if (box.isConnected && $('modal').open && $('modal').classList.contains('big-picture'))
+          refreshReader()
+      }
+      const request = () => {
+        if (!box.isConnected) return
+        box.className = 'loading-source'
+        box.textContent = '正在读取' + caption + '…'
+        mirror()
+        img.src = src
+      }
       img.referrerPolicy = 'no-referrer'
       img.alt = caption + '，' + examLabel(item)
       img.onload = () => {
+        if (!box.isConnected) return
         box.className = 'photo-loaded'
         if (bounds) {
           if (bounds[0] !== img.naturalWidth || bounds[1] !== img.naturalHeight) {
             box.className = 'photo-error'
             box.textContent = '原图版式有变化，暂不展示，避免提前露出答案。'
-            return
+            return mirror()
           }
           const frame = document.createElement('div')
           frame.className = 'only-stem'
@@ -9863,19 +9876,23 @@ function setupPaperReader(item) {
           frame.append(img)
           box.replaceChildren(frame)
         } else box.replaceChildren(img)
-        if ($('examImages')?.contains(box) && $('modal').open && $('modal').classList.contains('big-picture'))
-          refreshReader()
+        mirror()
       }
       img.onerror = () => {
+        if (!box.isConnected) return
+        if (!retried && navigator.onLine) {
+          retried = true
+          setTimeout(request, 900)
+          return
+        }
         box.className = 'photo-error'
-        box.innerHTML =
-          '暂时无法加载' +
-          esc(caption) +
-          '。请联网后重试，或查看' +
-          examLink(fallback, '原卷页', '原题上下文', '') +
-          '。'
+        box.innerHTML = `<span role="status">${esc(caption)}暂时打不开。</span>
+          <div class="actions"><button type="button" class="btn mini photo-retry">${icon('repeat', 16)}重试</button>
+            ${examLink(fallback, bounds ? '含解析的原页' : '原卷页', '原题上下文', '')}</div>`
+        box.querySelector('.photo-retry').onclick = request
+        mirror()
       }
-      img.src = src
+      request()
     }
     if (chem.lead) {
       const material = document.createElement('p')
@@ -9947,7 +9964,14 @@ function setupPaperReader(item) {
 function refreshReader() {
   const area = $('readerPhoto')
   if (!area || !$('examImages')) return
-  area.replaceChildren(...Array.from($('examImages').children).map((x) => x.cloneNode(true)))
+  area.replaceChildren(
+    ...Array.from($('examImages').children, (source) => {
+      const copy = source.cloneNode(true)
+      const retry = copy.querySelector('.photo-retry')
+      if (retry) retry.onclick = () => source.querySelector('.photo-retry')?.click()
+      return copy
+    })
+  )
 }
 function openReader(item, detail = null) {
   const r = liveSheet?.r
