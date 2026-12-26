@@ -51,6 +51,25 @@ INSTALL=r"""() => {
   }
   function layouts(){
     for(const sub of ['P','C']){
+      const key=sub==='P'?'P2023-山东-12':'C2022-重庆-14'
+      const path='sheet/'+sub+'/one-'+key
+      jump(path)
+      width()
+      need(!one('#sheetMap,#sheetProgress,.sheet-move [data-act^="sheetGo:"],.sheet-heading h2'),'single question navigation')
+      need(one('.single-source .student-paper')&&document.querySelectorAll('#app [data-act="sheetEnd"]').length===1,'single original')
+      act('sheetEnd')
+      need(one('#modal').innerText.includes('还没作答')&&!one('#modal .bubble-grid'),'blank handoff')
+      act('close')
+      act('sheetFlag')
+      act('sheetPick:B')
+      act('sheetLeave')
+      jump(path)
+      need(liveSheet.r.mark[0] && liveSheet.r.answers[0]==='B','single resume')
+      width()
+      act('sheetEnd')
+      need(one('#modal').innerText.includes('你选了 B'),'confirm selected option')
+      act('close')
+      act('sheetDrop');act('dropNow')
       jump('sheet/'+sub)
       width()
       const id=sub==='P'?'P2026-浙江（6月）':'C2026-黑吉辽蒙'
@@ -237,7 +256,7 @@ def test(browser,url):
     for w in (320,340,360,375,390,420,560,640,768,802,930,1024,1440):
         p.set_viewport_size({'width':w,'height':870})
         p.evaluate('sheetQA.layouts()')
-    print('PASS 13 responsive layouts, flags, print, notebook, drafts, retry',flush=True)
+    print('PASS 13 responsive layouts, single originals and full papers, flags, print, notebook, drafts, retry',flush=True)
     p.close()
     p=page()
     ids=p.evaluate('papers.filter(p=>choiceItems(p).length).map(p=>p.id)')

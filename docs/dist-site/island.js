@@ -8642,16 +8642,25 @@ function sheetNumberGrid(r) {
     })
     .join('')}</div>`
 }
+// A single original has no neighbouring questions or answer grid to navigate.
+// A full paper that happens to contain only one scored item keeps its context.
+function singleOriginal(r) {
+  return r.keys.length === 1 && r.id === 'one-' + r.keys[0]
+}
+function sheetExit(r) {
+  return `<div class="sheet-exit">${btn(icon('pause', 15) + '保存退出', 'sheetLeave', 'text muted')}${btn(singleOriginal(r) ? '放弃本题' : '放弃本组', 'sheetDrop', 'text muted')}</div>`
+}
 function paintSheetTools() {
-  const r = liveSheet.r,
-    { answered, total, marks } = countSheet(r)
+  const r = liveSheet.r
+  if (singleOriginal(r)) return
+  const { answered, total, marks } = countSheet(r)
   $('sheetMap').innerHTML =
     `<div class="rowhead"><h2>答题卡</h2><small role="status">已答 <b>${answered} / ${total}</b></small></div>
   <div class="sheet-meter"><i style="width:${(100 * answered) / total}%"></i></div>
   ${sheetNumberGrid(r)}
   <div class="sheet-nav">${btn('找空题 · ' + (total - answered), 'sheetJump:blank', 'text', answered === total ? 'disabled' : '')}${btn(icon('flag', 14) + '标记题 · ' + marks, 'sheetJump:flag', 'text', marks ? '' : 'disabled')}</div>
   ${btn('检查并交卷' + icon('arrow', 16), 'sheetEnd', 'btn primary')}
-  <div class="sheet-exit">${btn(icon('pause', 15) + '保存退出', 'sheetLeave', 'text muted')}${btn('放弃本组', 'sheetDrop', 'text muted')}</div>`
+  ${sheetExit(r)}`
   $('sheetProgress').textContent = `${r.index + 1} / ${total}`
 }
 function paintBubbles() {
@@ -8673,19 +8682,22 @@ function sheetQuestion(focus = false) {
     i = r.index,
     it = pastItems[r.keys[i]]
   const label = studentBooklet(it)?.label
+  const single = singleOriginal(r)
+  const tools = btn('标记', 'sheetFlag', 'text', 'id="sheetFlag"') + questionKitButton()
+  const source = `<div class="sheet-from">${examSource(it)}${label && label !== String(it.num) ? '<small>按学生卷第 ' + label + ' 题作答</small>' : ''}</div>`
   if (!$('sheetTaskHead'))
     $('sheetTask').innerHTML = '<div id="sheetTaskHead"></div><div id="sheetSource"></div>'
-  $('sheetTaskHead').innerHTML =
-    `<div class="sheet-heading"><span id="sheetProgress"></span><h2 tabindex="-1">${esc(examLabel(it))}</h2>
-  ${btn('标记', 'sheetFlag', 'text', 'id="sheetFlag"')}${questionKitButton()}</div>
-  <div class="sheet-from">${examSource(it)}${label && label !== String(it.num) ? '<small>按学生卷第 ' + label + ' 题作答</small>' : ''}</div>`
+  $('sheetTaskHead').innerHTML = single
+    ? `<div class="single-source">${source}<div class="sheet-heading">${tools}</div></div>`
+    : `<div class="sheet-heading"><span id="sheetProgress"></span><h2 tabindex="-1">${esc(examLabel(it))}</h2>${tools}</div>${source}`
   setupPaperReader(it)
   $('sheetAnswer').innerHTML = `
    <div class="bubble-head"><span id="sheetPicked" role="status"></span><small>${choiceFormat(it)} · 再点取消</small>${btn('清空', 'sheetClear', 'text muted', 'id="sheetClear"')}</div>
    <div id="sheetBubbles" role="group" aria-label="按原卷选择，再点一次取消">${sheetChoices.map((k) => btn(k, 'sheetPick:' + k, '')).join('')}</div>
-   <div class="sheet-move">${btn(icon('back', 16) + '上一题', 'sheetGo:' + (i - 1), 'btn', i ? '' : 'disabled')}${i < r.keys.length - 1 ? action('下一题', 'sheetGo:' + (i + 1)) : action('检查并交卷', 'sheetEnd')}</div>
+   <div class="sheet-move">${single ? '' : btn(icon('back', 16) + '上一题', 'sheetGo:' + (i - 1), 'btn', i ? '' : 'disabled')}${i < r.keys.length - 1 ? action('下一题', 'sheetGo:' + (i + 1)) : action('检查并交卷', 'sheetEnd')}</div>
    <details class="sheet-scratch" ${r.work[i] ? 'open' : ''}><summary>${icon('pen', 16)}演算与思路${icon('down', 15)}</summary>
-   <textarea id="sheetWork" rows="3" maxlength="360" aria-label="演算与思路" placeholder="记录关键关系或不确定的地方，交卷后可以回看。">${esc(r.work[i])}</textarea></details>`
+   <textarea id="sheetWork" rows="3" maxlength="360" aria-label="演算与思路" placeholder="记录关键关系或不确定的地方，交卷后可以回看。">${esc(r.work[i])}</textarea></details>
+   ${single ? sheetExit(r) : ''}`
   $('sheetWork').oninput = (e) => {
     r.work[i] = e.target.value
     stashSheet()
@@ -8693,13 +8705,13 @@ function sheetQuestion(focus = false) {
   paintBubbles()
   if (focus) {
     const el = $('sheetTask')
-    el.querySelector('h2').focus({ preventScroll: true })
+    el.querySelector('h2')?.focus({ preventScroll: true })
     if (el.getBoundingClientRect().top < 0 || innerWidth <= 800) el.scrollIntoView({ block: 'start' })
   }
 }
 function showSheet(r) {
   liveSheet = { r, id: r.id, timer: null, start: 0 }
-  if (r.keys.length === 1 && history.state?.sourceOpen === r.keys[0] && r.id === 'one-' + r.keys[0]) {
+  if (singleOriginal(r) && history.state?.sourceOpen === r.keys[0]) {
     const item = pastItems[r.keys[0]]
     if (chemistrySource(item)) liveSheet.photos = true
     else if (studentBooklet(item)) liveSheet.online = true
@@ -8713,7 +8725,8 @@ function showSheet(r) {
     `
  <div class="sheet-layout">
  <section class="surface sheet-task" id="sheetTask"></section>
- <aside><section class="surface sheet-answer" id="sheetAnswer"></section><div class="surface sheet-map" id="sheetMap"></div><p class="sheet-hint">按 A – D 涂选，左右键换题。开启计时后，在其他标签页读原卷也会计时。</p></aside></div>`
+ <aside><section class="surface sheet-answer" id="sheetAnswer"></section>
+ ${singleOriginal(r) ? '' : '<div class="surface sheet-map" id="sheetMap"></div><p class="sheet-hint">按 A – D 涂选，左右键换题。开启计时后，在其他标签页读原卷也会计时。</p>'}</aside></div>`
   sheetClockButton()
   sheetQuestion()
 }
@@ -8770,11 +8783,13 @@ handlers.sheetLeave = () => {
   stashSheet()
   jump(sheetUrl(''))
 }
-handlers.sheetDrop = () =>
+handlers.sheetDrop = () => {
+  const group = singleOriginal(liveSheet.r) ? '本题' : '本组'
   pop(
-    '放弃这张答题卡？',
-    `<p>将清除本组尚未提交的选项、标记和演算。已交卷的记录会保留。</p><div class="actions">${btn('继续作答', 'close', 'btn primary')}${btn('放弃本组', 'dropNow', 'btn')}</div>`
+    '放弃' + group + '？',
+    `<p>将清除${group}尚未提交的选项、标记和演算。已交卷的记录会保留。</p><div class="actions">${btn('继续作答', 'close', 'btn primary')}${btn('放弃' + group, 'dropNow', 'btn')}</div>`
   )
+}
 handlers.dropNow = () => {
   if (!liveSheet) return
   idleSheet()
@@ -8785,6 +8800,14 @@ handlers.dropNow = () => {
 handlers.sheetEnd = () => {
   const r = liveSheet?.r
   if (!r) return
+  if (singleOriginal(r)) {
+    const answer = r.answers[0]
+    return pop(
+      '确认交卷',
+      `<p>${answer ? '你选了 ' + esc(answer) + '。交卷后无法改选。' : '这题还没作答。现在交卷会计入待订正。'}</p>
+       <div class="actions">${btn(answer ? '返回修改' : '返回作答', 'close', 'btn')}${action('提交核对', 'sheetSubmit')}</div>`
+    )
+  }
   const { answered, total, blank, marks } = countSheet(r)
   pop(
     '确认交卷',
@@ -9842,8 +9865,7 @@ function setupPaperReader(item) {
         mountChem()
       }
     const image = (src, caption, fallback = chem.full, bounds = null) => {
-      const box = document.createElement('div'),
-        img = new Image()
+      const box = document.createElement('div')
       let retried = false
       $('examImages').append(box)
       // Retry only the failed picture, never the other half of a shared stem
@@ -9857,11 +9879,16 @@ function setupPaperReader(item) {
         box.className = 'loading-source'
         box.textContent = '正在读取' + caption + '…'
         mirror()
+        // WebKit can replay an error without making a second request when
+        // assigning the same URL to the image that failed.
+        const img = new Image()
+        img.referrerPolicy = 'no-referrer'
+        img.alt = caption + '，' + examLabel(item)
+        img.onload = () => show(img)
+        img.onerror = failed
         img.src = src
       }
-      img.referrerPolicy = 'no-referrer'
-      img.alt = caption + '，' + examLabel(item)
-      img.onload = () => {
+      const show = (img) => {
         if (!box.isConnected) return
         box.className = 'photo-loaded'
         if (bounds) {
@@ -9878,7 +9905,7 @@ function setupPaperReader(item) {
         } else box.replaceChildren(img)
         mirror()
       }
-      img.onerror = () => {
+      const failed = () => {
         if (!box.isConnected) return
         if (!retried && navigator.onLine) {
           retried = true

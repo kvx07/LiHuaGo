@@ -148,6 +148,8 @@ class Phone(Journey):
             expect_paper()
             self.photo('read')
         self.tap('答原题')
+        expect(p.locator('#app [data-act="sheetEnd"]')).to_have_count(1)
+        expect(p.locator('#sheetMap,#sheetProgress,.sheet-heading h2')).to_have_count(0)
         if self.sources:
             expect_paper()
             assert not p.locator('#readHere').count()
@@ -156,7 +158,9 @@ class Phone(Journey):
         self.photo('sheet')
         for letter in answers:
             self.tap(p.locator('#sheetBubbles button').filter(has_text=letter))
-        self.tap('检查并交卷', '提交核对')
+        self.tap('检查并交卷')
+        self.see('#modal', '你选了 ' + answers)
+        self.tap('提交核对')
         self.see('#app', '完全答对')
         self.see('#app', '1 / 1')
         self.photo('result')

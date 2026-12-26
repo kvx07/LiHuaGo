@@ -68,8 +68,7 @@ function setupPaperReader(item) {
         mountChem()
       }
     const image = (src, caption, fallback = chem.full, bounds = null) => {
-      const box = document.createElement('div'),
-        img = new Image()
+      const box = document.createElement('div')
       let retried = false
       $('examImages').append(box)
       // Retry only the failed picture, never the other half of a shared stem
@@ -83,11 +82,16 @@ function setupPaperReader(item) {
         box.className = 'loading-source'
         box.textContent = '正在读取' + caption + '…'
         mirror()
+        // WebKit can replay an error without making a second request when
+        // assigning the same URL to the image that failed.
+        const img = new Image()
+        img.referrerPolicy = 'no-referrer'
+        img.alt = caption + '，' + examLabel(item)
+        img.onload = () => show(img)
+        img.onerror = failed
         img.src = src
       }
-      img.referrerPolicy = 'no-referrer'
-      img.alt = caption + '，' + examLabel(item)
-      img.onload = () => {
+      const show = (img) => {
         if (!box.isConnected) return
         box.className = 'photo-loaded'
         if (bounds) {
@@ -104,7 +108,7 @@ function setupPaperReader(item) {
         } else box.replaceChildren(img)
         mirror()
       }
-      img.onerror = () => {
+      const failed = () => {
         if (!box.isConnected) return
         if (!retried && navigator.onLine) {
           retried = true
